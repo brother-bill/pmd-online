@@ -20,6 +20,7 @@ import type { SwatchDef } from './swatch-registry';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
 import { WARES_ART_CATEGORIES, waresCategory } from './shop.config';
 import NEW_FURNITURE from '../../../../docs/art/new-furniture-2026-10-04.json';
+import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.json';
 
 describe('furniture registry (doc 22 §5.1/§8)', () => {
     const all = Object.values(FURNITURE_REGISTRY);
@@ -111,9 +112,10 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         // and the animated `stove` strip. On 2026-10-04 thirty placeholders
         // (weeds among them) got PixelLab art, and later that day rug_long
         // did too, with the 122-piece collection beside it — leaving
-        // floor_tiles as the only labelled primitive.
+        // floor_tiles as the only labelled primitive. The second batch's
+        // eighteen (dolls, bathroom, kitchen and three large pieces) followed.
         const real = all.filter(def => !def.placeholder);
-        expect(real.length).toBe(219);
+        expect(real.length).toBe(237);
         expect(all.filter(def => def.placeholder).map(def => def.id)).toEqual(['floor_tiles']);
         for (const id of [
             'flowerpot_pink', 'flowerpot_white', 'hedge',
@@ -229,6 +231,29 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         for (const piece of NEW_FURNITURE.pieces.filter(piece => 'ownedBy' in piece)) {
             expect(getFurnitureDef(piece.proposedId), piece.proposedId).toBeUndefined();
         }
+    });
+
+    it('lands every piece of the second batch on its art, and none of the crafted ones', () => {
+        // docs/art/new-furniture-2026-10-04-b.json, by the same rules. Its
+        // `craftedForDoc53` sheets are the crafting ticket's (#1450) to add.
+        expect(NEW_FURNITURE_B.pieces.length).toBe(18);
+        for (const piece of NEW_FURNITURE_B.pieces) {
+            const def = getFurnitureDef(piece.proposedId);
+            expect(def, piece.proposedId).toBeDefined();
+            expect(def!.baseTexture, def!.id).toBe(piece.asset);
+            expect(def!.art, def!.id).toEqual(piece.art);
+            expect(def!.source, def!.id).toBe('wares');
+            expect(def!.shopWeight, def!.id).toBeGreaterThan(0);
+            expect(def!.footprint.w * 24, def!.id).toBe(piece.sourcePx.w);
+        }
+        for (const def of all.filter(def => def.id.startsWith('doll_'))) {
+            expect(def.category, def.id).toBe('statues');
+            expect(def.footprint, def.id).toEqual({ w: 1, h: 1 });
+            expect(def.interact, def.id).toBeUndefined();
+        }
+        const crafted = new Set(Object.keys(NEW_FURNITURE_B.craftedForDoc53));
+        expect(crafted.size).toBe(13);
+        expect(all.filter(def => crafted.has(def.baseTexture)).map(def => def.id)).toEqual([]);
     });
 
     it('never offers a wall piece for the yard, and lets you walk on every rug', () => {

@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 274,
+    "count": 305,
     "frame_ms": null,
     "sheets": [
         {
@@ -1685,6 +1685,84 @@
             "notes": []
         },
         {
+            "key": "Bath_Rubber_Duck.None",
+            "name": "Bath_Rubber_Duck",
+            "suffix": "None",
+            "image": "Bath_Rubber_Duck.None.png",
+            "json": "Bath_Rubber_Duck.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Bath_Sink.None",
+            "name": "Bath_Sink",
+            "suffix": "None",
+            "image": "Bath_Sink.None.png",
+            "json": "Bath_Sink.None.json",
+            "width": 24,
+            "height": 30,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 30,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Bath_Sink.None.png: width 24 not divisible by height 30; using single frame"
+            ]
+        },
+        {
+            "key": "Bath_Toilet.None",
+            "name": "Bath_Toilet",
+            "suffix": "None",
+            "image": "Bath_Toilet.None.png",
+            "json": "Bath_Toilet.None.json",
+            "width": 24,
+            "height": 33,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 33,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Bath_Toilet.None.png: width 24 not divisible by height 33; using single frame"
+            ]
+        },
+        {
+            "key": "Bath_Towel_Rack.None",
+            "name": "Bath_Towel_Rack",
+            "suffix": "None",
+            "image": "Bath_Towel_Rack.None.png",
+            "json": "Bath_Towel_Rack.None.json",
+            "width": 24,
+            "height": 18,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 18,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Bath_Towel_Rack.None.png: width 24 not divisible by height 18; using single frame"
+            ]
+        },
+        {
             "key": "Bathtub.None",
             "name": "Bathtub",
             "suffix": "None",
@@ -1821,6 +1899,24 @@
             "notes": [
                 "Beach_Tiki_Torch.None.png: width 24 not divisible by height 42; using single frame"
             ]
+        },
+        {
+            "key": "Bed_Canopy.None",
+            "name": "Bed_Canopy",
+            "suffix": "None",
+            "image": "Bed_Canopy.None.png",
+            "json": "Bed_Canopy.None.json",
+            "width": 48,
+            "height": 48,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 48,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
         },
         {
             "key": "Bed_Double.None",
@@ -2671,6 +2767,262 @@
             "notes": []
         },
         {
+            "key": "Crafted_Clay_Planter.None",
+            "name": "Crafted_Clay_Planter",
+            "suffix": "None",
+            "image": "Crafted_Clay_Planter.None.png",
+            "json": "Crafted_Clay_Planter.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Crafted_Clay_Planter.None.png: width 24 not divisible by height 27; using single frame"
+            ]
+        },
+        {
+            "key": "Crafted_Clay_Vase.None",
+            "name": "Crafted_Clay_Vase",
+            "suffix": "None",
+            "image": "Crafted_Clay_Vase.None.png",
+            "json": "Crafted_Clay_Vase.None.json",
+            "width": 24,
+            "height": 30,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 30,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Crafted_Clay_Vase.None.png: width 24 not divisible by height 30; using single frame"
+            ]
+        },
+        {
+            "key": "Crafted_Cloth_Banner.None",
+            "name": "Crafted_Cloth_Banner",
+            "suffix": "None",
+            "image": "Crafted_Cloth_Banner.None.png",
+            "json": "Crafted_Cloth_Banner.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Crafted_Cloth_Banner.None.png: width 24 not divisible by height 27; using single frame"
+            ]
+        },
+        {
+            "key": "Crafted_Fiber_Mat.None",
+            "name": "Crafted_Fiber_Mat",
+            "suffix": "None",
+            "image": "Crafted_Fiber_Mat.None.png",
+            "json": "Crafted_Fiber_Mat.None.json",
+            "width": 24,
+            "height": 15,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 15,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Crafted_Fiber_Mat.None.png: width 24 not divisible by height 15; using single frame"
+            ]
+        },
+        {
+            "key": "Crafted_Glass_Lamp.None",
+            "name": "Crafted_Glass_Lamp",
+            "suffix": "None",
+            "image": "Crafted_Glass_Lamp.None.png",
+            "json": "Crafted_Glass_Lamp.None.json",
+            "width": 24,
+            "height": 30,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 30,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Crafted_Glass_Lamp.None.png: width 24 not divisible by height 30; using single frame"
+            ]
+        },
+        {
+            "key": "Crafted_Iron_Lantern.None",
+            "name": "Crafted_Iron_Lantern",
+            "suffix": "None",
+            "image": "Crafted_Iron_Lantern.None.png",
+            "json": "Crafted_Iron_Lantern.None.json",
+            "width": 24,
+            "height": 36,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 36,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Crafted_Iron_Lantern.None.png: width 24 not divisible by height 36; using single frame"
+            ]
+        },
+        {
+            "key": "Crafted_Patchwork_Bed.None",
+            "name": "Crafted_Patchwork_Bed",
+            "suffix": "None",
+            "image": "Crafted_Patchwork_Bed.None.png",
+            "json": "Crafted_Patchwork_Bed.None.json",
+            "width": 48,
+            "height": 33,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 33,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Crafted_Patchwork_Bed.None.png: width 48 not divisible by height 33; using single frame"
+            ]
+        },
+        {
+            "key": "Crafted_Plank_Shelf.None",
+            "name": "Crafted_Plank_Shelf",
+            "suffix": "None",
+            "image": "Crafted_Plank_Shelf.None.png",
+            "json": "Crafted_Plank_Shelf.None.json",
+            "width": 24,
+            "height": 21,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 21,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Crafted_Plank_Shelf.None.png: width 24 not divisible by height 21; using single frame"
+            ]
+        },
+        {
+            "key": "Crafted_Plank_Table.None",
+            "name": "Crafted_Plank_Table",
+            "suffix": "None",
+            "image": "Crafted_Plank_Table.None.png",
+            "json": "Crafted_Plank_Table.None.json",
+            "width": 48,
+            "height": 39,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 39,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Crafted_Plank_Table.None.png: width 48 not divisible by height 39; using single frame"
+            ]
+        },
+        {
+            "key": "Crafted_Rustic_Stool.None",
+            "name": "Crafted_Rustic_Stool",
+            "suffix": "None",
+            "image": "Crafted_Rustic_Stool.None.png",
+            "json": "Crafted_Rustic_Stool.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Crafted_Rustic_Stool.None.png: width 24 not divisible by height 27; using single frame"
+            ]
+        },
+        {
+            "key": "Crafted_Twig_Wreath.None",
+            "name": "Crafted_Twig_Wreath",
+            "suffix": "None",
+            "image": "Crafted_Twig_Wreath.None.png",
+            "json": "Crafted_Twig_Wreath.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Crafted_Woven_Basket.None",
+            "name": "Crafted_Woven_Basket",
+            "suffix": "None",
+            "image": "Crafted_Woven_Basket.None.png",
+            "json": "Crafted_Woven_Basket.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Crafted_Yarn_Cushion.None",
+            "name": "Crafted_Yarn_Cushion",
+            "suffix": "None",
+            "image": "Crafted_Yarn_Cushion.None.png",
+            "json": "Crafted_Yarn_Cushion.None.json",
+            "width": 24,
+            "height": 21,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 21,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Crafted_Yarn_Cushion.None.png: width 24 not divisible by height 21; using single frame"
+            ]
+        },
+        {
             "key": "Crafting_Table.None",
             "name": "Crafting_Table",
             "suffix": "None",
@@ -2884,6 +3236,166 @@
             "flip_hint": false,
             "notes": [
                 "Dining_Table.None.png: width 48 not divisible by height 18; using single frame"
+            ]
+        },
+        {
+            "key": "Doll_Bulbasaur.None",
+            "name": "Doll_Bulbasaur",
+            "suffix": "None",
+            "image": "Doll_Bulbasaur.None.png",
+            "json": "Doll_Bulbasaur.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Doll_Bulbasaur.None.png: width 24 not divisible by height 27; using single frame"
+            ]
+        },
+        {
+            "key": "Doll_Charmander.None",
+            "name": "Doll_Charmander",
+            "suffix": "None",
+            "image": "Doll_Charmander.None.png",
+            "json": "Doll_Charmander.None.json",
+            "width": 24,
+            "height": 30,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 30,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Doll_Charmander.None.png: width 24 not divisible by height 30; using single frame"
+            ]
+        },
+        {
+            "key": "Doll_Eevee.None",
+            "name": "Doll_Eevee",
+            "suffix": "None",
+            "image": "Doll_Eevee.None.png",
+            "json": "Doll_Eevee.None.json",
+            "width": 24,
+            "height": 30,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 30,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Doll_Eevee.None.png: width 24 not divisible by height 30; using single frame"
+            ]
+        },
+        {
+            "key": "Doll_Jigglypuff.None",
+            "name": "Doll_Jigglypuff",
+            "suffix": "None",
+            "image": "Doll_Jigglypuff.None.png",
+            "json": "Doll_Jigglypuff.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Doll_Jigglypuff.None.png: width 24 not divisible by height 27; using single frame"
+            ]
+        },
+        {
+            "key": "Doll_Mudkip.None",
+            "name": "Doll_Mudkip",
+            "suffix": "None",
+            "image": "Doll_Mudkip.None.png",
+            "json": "Doll_Mudkip.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Doll_Mudkip.None.png: width 24 not divisible by height 27; using single frame"
+            ]
+        },
+        {
+            "key": "Doll_Psyduck.None",
+            "name": "Doll_Psyduck",
+            "suffix": "None",
+            "image": "Doll_Psyduck.None.png",
+            "json": "Doll_Psyduck.None.json",
+            "width": 24,
+            "height": 33,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 33,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Doll_Psyduck.None.png: width 24 not divisible by height 33; using single frame"
+            ]
+        },
+        {
+            "key": "Doll_Squirtle.None",
+            "name": "Doll_Squirtle",
+            "suffix": "None",
+            "image": "Doll_Squirtle.None.png",
+            "json": "Doll_Squirtle.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Doll_Squirtle.None.png: width 24 not divisible by height 27; using single frame"
+            ]
+        },
+        {
+            "key": "Doll_Togepi.None",
+            "name": "Doll_Togepi",
+            "suffix": "None",
+            "image": "Doll_Togepi.None.png",
+            "json": "Doll_Togepi.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Doll_Togepi.None.png: width 24 not divisible by height 27; using single frame"
             ]
         },
         {
@@ -3719,6 +4231,66 @@
             ]
         },
         {
+            "key": "Kitchen_Fridge.None",
+            "name": "Kitchen_Fridge",
+            "suffix": "None",
+            "image": "Kitchen_Fridge.None.png",
+            "json": "Kitchen_Fridge.None.json",
+            "width": 24,
+            "height": 36,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 36,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Kitchen_Fridge.None.png: width 24 not divisible by height 36; using single frame"
+            ]
+        },
+        {
+            "key": "Kitchen_Microwave.None",
+            "name": "Kitchen_Microwave",
+            "suffix": "None",
+            "image": "Kitchen_Microwave.None.png",
+            "json": "Kitchen_Microwave.None.json",
+            "width": 24,
+            "height": 30,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 30,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Kitchen_Microwave.None.png: width 24 not divisible by height 30; using single frame"
+            ]
+        },
+        {
+            "key": "Kitchen_Stove_Small.None",
+            "name": "Kitchen_Stove_Small",
+            "suffix": "None",
+            "image": "Kitchen_Stove_Small.None.png",
+            "json": "Kitchen_Stove_Small.None.json",
+            "width": 24,
+            "height": 33,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 33,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Kitchen_Stove_Small.None.png: width 24 not divisible by height 33; using single frame"
+            ]
+        },
+        {
             "key": "Kotatsu.None",
             "name": "Kotatsu",
             "suffix": "None",
@@ -4217,6 +4789,26 @@
             ]
         },
         {
+            "key": "Pool_Table.None",
+            "name": "Pool_Table",
+            "suffix": "None",
+            "image": "Pool_Table.None.png",
+            "json": "Pool_Table.None.json",
+            "width": 48,
+            "height": 30,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 30,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Pool_Table.None.png: width 48 not divisible by height 30; using single frame"
+            ]
+        },
+        {
             "key": "Punching_Bag.None",
             "name": "Punching_Bag",
             "suffix": "None",
@@ -4312,6 +4904,26 @@
             "flip_hint": false,
             "notes": [
                 "Shelf_Trophy.None.png: width 48 not divisible by height 30; using single frame"
+            ]
+        },
+        {
+            "key": "Snorlax_Beanbag.None",
+            "name": "Snorlax_Beanbag",
+            "suffix": "None",
+            "image": "Snorlax_Beanbag.None.png",
+            "json": "Snorlax_Beanbag.None.json",
+            "width": 48,
+            "height": 45,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 45,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Snorlax_Beanbag.None.png: width 48 not divisible by height 45; using single frame"
             ]
         },
         {
