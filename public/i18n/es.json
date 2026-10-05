@@ -3732,6 +3732,12 @@
                 "give": "Dar {{item}}",
                 "keep": "Ahora no"
             },
+            "leaveMission": {
+                "title": "Tu misión aquí no ha terminado",
+                "body": "Aún en este piso: {{jobs}}. ¿Irte de todos modos?",
+                "leave": "Irme de todos modos",
+                "stay": "Quedarme en este piso"
+            },
             "logPages": {
                 "turn": "Turno {{turn}}:",
                 "older": "Anteriores",
@@ -6790,7 +6796,8 @@
                 "sealed-declined": "Dejaste en paz la escalera sellada.",
                 "key-gone": "La Llave ya no está. El cerrojo no se mueve.",
                 "key-turned": "¡La Llave giró y el sello se rompió con un crujido!",
-                "sealed-somewhere": "Una escalera de este piso está sellada a cal y canto…"
+                "sealed-somewhere": "Una escalera de este piso está sellada a cal y canto…",
+                "mission-stayed": "Te quedaste en este piso para terminar el trabajo."
             },
             "recruit": {
                 "offer": "¡Anda! ¡{{name}} quiere unirse a tu equipo!",
@@ -6820,6 +6827,7 @@
                 "peer-friendly-fire": "¡{{name}} te alcanzó con su {{move}}!",
                 "detour-vote": "¡Un compañero encontró otro camino hacia abajo! Reuníos: salida en {{seconds}} s.",
                 "stairs-vote": "¡Un compañero encontró las escaleras! Reuníos: salida en {{seconds}} s.",
+                "stairs-vote-mission": "¡Tu misión en este piso aún no ha terminado! Termínala antes de que el equipo siga adelante.",
                 "waiting-at-stairs": "Esperas a tu grupo en las escaleras, a salvo de todo peligro. ({{seconds}} s)",
                 "turn-timed-out": "{{name}} tardó demasiado: se saltó su turno.",
                 "turn-timed-out-self": "Tardaste demasiado: se saltó tu turno.",

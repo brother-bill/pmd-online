@@ -312,6 +312,21 @@ export class TurnEngine implements TurnEngineContext {
      */
     onSealedStairs?: () => Promise<boolean>;
     /**
+     * Is a mission objective staged on THIS floor still unfinished (a
+     * client waiting, an outlaw loose, a quest item on the ground)? Read
+     * when the leader steps onto a way off the floor. Unset = nothing ever
+     * pending, so a harness that never wires it leaves exactly as before.
+     */
+    floorMissionPending?: () => boolean;
+    /**
+     * "Your mission here isn't done. Leave anyway?" (owner 2026-10-05):
+     * resolve true to leave. Unlike the staircases' own offers, unset
+     * LEAVES — the floor's exit is not an optional extra, and a harness
+     * that wires the question's trigger but not the dialog must not trap
+     * the leader on the floor.
+     */
+    onLeaveUnfinishedMission?: () => Promise<boolean>;
+    /**
      * The leader stepped up to a deliver client while carrying what they
      * want (doc 05): resolve true to hand ONE over. Unlike the staircases,
      * unset GIVES — this is a job the player accepted and walked to, and a
@@ -1124,7 +1139,9 @@ export class TurnEngine implements TurnEngineContext {
                 if (
                     (tileResult.type === 'hidden-stairs' && (await this.offerHiddenStairs())) ||
                     (tileResult.type === 'sealed-stairs' &&
-                        (await this.offerSealedStairs(tileResult.at)))
+                        (await this.offerSealedStairs(tileResult.at))) ||
+                    (tileResult.type === 'mission-stairs' &&
+                        (await this.offerLeaveUnfinishedMission(tileResult.at)))
                 ) {
                     this.store.syncEntities(this.snapshotEntities());
                     if (this.mpRoundMode?.() && this.mpFloorDone?.()) continue;
@@ -2102,7 +2119,9 @@ export class TurnEngine implements TurnEngineContext {
                         (tileResult.type === 'hidden-stairs' &&
                             (await this.offerHiddenStairs())) ||
                         (tileResult.type === 'sealed-stairs' &&
-                            (await this.offerSealedStairs(tileResult.at)))
+                            (await this.offerSealedStairs(tileResult.at))) ||
+                        (tileResult.type === 'mission-stairs' &&
+                            (await this.offerLeaveUnfinishedMission(tileResult.at)))
                     ) {
                         this.running = false;
                         this.store.syncEntities(this.snapshotEntities());
@@ -5141,12 +5160,38 @@ export class TurnEngine implements TurnEngineContext {
         this.tileHandler.resolveDelivery(offer, give, this);
     }
 
+    /**
+     * The floor's exit with a job on it still open: ask, then leave by the
+     * tile handler's own `leaveByStairs` on a yes. A no costs nothing — the
+     * step onto the stairs is spent and the leader stays on them, free to
+     * walk off and back, which asks again.
+     */
+    private async offerLeaveUnfinishedMission(at?: GridPosition): Promise<boolean> {
+        if (!at || !(await this.confirmLeavingUnfinishedMission())) return false;
+        this.tileHandler.leaveByStairs(at, this);
+        return true;
+    }
+
+    /**
+     * True when the floor may be left: nothing pending, no prompt wired, or
+     * the player said "leave anyway". The detours ask it too, after their
+     * own offer — a secret room comes back out onto the NEXT floor, so a
+     * job left here is just as left behind.
+     */
+    private async confirmLeavingUnfinishedMission(): Promise<boolean> {
+        if (!this.floorMissionPending?.() || !this.onLeaveUnfinishedMission) return true;
+        if (await this.onLeaveUnfinishedMission()) return true;
+        this.addMessage('dungeon.log.stairs.mission-stayed');
+        return false;
+    }
+
     private async offerHiddenStairs(): Promise<boolean> {
         if (!this.onHiddenStairs) return false;
         if (!(await this.onHiddenStairs())) {
             this.addMessage('dungeon.log.stairs.hidden-declined');
             return false;
         }
+        if (!(await this.confirmLeavingUnfinishedMission())) return false;
         // Leaving by the hidden staircase is still leaving with the goods.
         // Committed HERE rather than in the tile handler (where the real
         // stairs commit it) because the offer can be declined, and a
@@ -5190,6 +5235,8 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage('dungeon.log.stairs.sealed-declined');
             return false;
         }
+        // Asked before the Key leaves the bag: staying must cost nothing.
+        if (!(await this.confirmLeavingUnfinishedMission())) return false;
         if (this.store.removeFromInventory(SEALED_KEY_ITEM_ID, 1) <= 0) {
             // Something spent the last Key between the step and the answer
             // (a full-bag swap, a Sticky trap conversion). Refusing here is

@@ -4617,6 +4617,12 @@
                 "give": "Give {{item}}",
                 "keep": "Not now"
             },
+            "leaveMission": {
+                "title": "Your mission here isn't done",
+                "body": "Still on this floor: {{jobs}}. Leave anyway?",
+                "leave": "Leave anyway",
+                "stay": "Stay on this floor"
+            },
             "logPages": {
                 "turn": "Turn {{turn}}:",
                 "older": "Older",
@@ -6792,7 +6798,8 @@
                 "sealed-declined": "You left the sealed staircase alone.",
                 "key-gone": "The Key is gone. The lock does not move.",
                 "key-turned": "The Key turned, and the seal broke with a crack!",
-                "sealed-somewhere": "A staircase on this floor is sealed shut…"
+                "sealed-somewhere": "A staircase on this floor is sealed shut…",
+                "mission-stayed": "You stayed on this floor to finish the job."
             },
             "recruit": {
                 "offer": "Woah! {{name}} wants to join your team!",
@@ -6822,6 +6829,7 @@
                 "peer-friendly-fire": "{{name}}'s {{move}} caught you in the blast!",
                 "detour-vote": "A teammate found another way down! Gather up — leaving in {{seconds}}s.",
                 "stairs-vote": "A teammate found the stairs! Gather up — leaving in {{seconds}}s.",
+                "stairs-vote-mission": "Your mission on this floor isn't done yet — finish it before the party moves on!",
                 "waiting-at-stairs": "You wait on the stairs for your party — safe from harm. ({{seconds}}s)",
                 "turn-timed-out": "{{name}} took too long — their turn was skipped.",
                 "turn-timed-out-self": "You took too long — your turn was skipped.",
