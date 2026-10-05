@@ -21,7 +21,7 @@ import {
  * pay-once bounds are enforced here (`daily-records.ts` says why). Three
  * things it has to get right:
  *
- * 1. Played-ness is keyed by the UTC day the round was stamped with, and an
+ * 1. Played-ness is keyed by the game day the round was stamped with, and an
  *    exact match — a row for another day neither blocks nor permits. A
  *    reload re-reads the same row and reports the same answer.
  * 2. A day that already has a row is NOT overwritten, so a second dialog

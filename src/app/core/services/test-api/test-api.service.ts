@@ -2020,7 +2020,7 @@ export class TestApiService {
             /**
              * Turn the garden's day over WITHOUT the bed's once-a-night stamp.
              *
-             * `sleepNight()` is idempotent within a local day, because a
+             * `sleepNight()` is idempotent within a game day, because a
              * second nap is not a second night (doc 31 §2.3) — so a probe
              * watching a generation grow can only use it once. This runs the
              * same roll the bed runs, as many mornings as a spec needs.

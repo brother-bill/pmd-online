@@ -187,7 +187,7 @@ export function survivalMult(daysPlayed: number, completed: boolean): number {
 
 /**
  * One chef's banked share of a day under D5's Poké budget: `chefPay`'s D2
- * split (÷ chefs × the party bonus), paid in full until the local day's café
+ * split (÷ chefs × the party bonus), paid in full until the game day's café
  * Poké reaches `fullPayPokePerDay` and at `softCapPayMult` above — a share
  * straddling the line is split at it.
  */

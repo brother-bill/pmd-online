@@ -2,7 +2,7 @@ import { growHomeRooms } from '../../../shared/lib/home/home-growth';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import type { Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
-import { localDayKey } from '@singularity/pmd-contracts';
+import { gameDayKey } from '@singularity/pmd-contracts';
 import type { MangoQuerySelector, MangoQuerySortPart } from 'rxdb';
 import { DatabaseService } from '../database/database.service';
 import type {
@@ -2403,9 +2403,22 @@ export class SaveService {
 
     // ─── Play Yard (doc 26 §5) ───
 
-    /** Play Yard records, defaulted for saves that have never visited it. */
-    async getYardRecords(now = new Date()): Promise<YardRecords> {
-        return yardRecordsForDay((await this.getTownRecords()).yard ?? emptyYardRecords(), now);
+    /**
+     * Play Yard records as of `now` (`ServerClock.now()` — the caller's, so
+     * this service never holds a clock), defaulted for saves that have never
+     * visited it. Read-only unless the game-day heal moved the stamp, which
+     * is persisted on this read: unpersisted, a stamp ahead of today reads as
+     * "today" again after the next rollover and its tickets count twice.
+     */
+    async getYardRecords(now: Date): Promise<YardRecords> {
+        const stored = (await this.getTownRecords()).yard ?? emptyYardRecords();
+        const healed = yardRecordsForDay(stored, now);
+        if (healed === stored) return healed;
+        return this.mutateTownRecords(current => {
+            const before = current.yard ?? emptyYardRecords();
+            const yard = yardRecordsForDay(before, now);
+            return { patch: yard === before ? {} : { yard }, result: yard };
+        });
     }
 
     /**
@@ -2416,16 +2429,12 @@ export class SaveService {
      *
      * MP-1: only ever called with a result this client computed from its own
      * finished table — nothing a peer asserted reaches the ledger. The day
-     * key is the player's LOCAL day; `day-key.ts` states why.
+     * key is the game day of `now` (`ServerClock.now()`, #1453).
      */
-    async recordYardTable(
-        gameId: string,
-        result: YardResult,
-        now = new Date(),
-    ): Promise<YardAward> {
+    async recordYardTable(gameId: string, result: YardResult, now: Date): Promise<YardAward> {
         return this.mutateTownRecords(current => {
             const records = yardRecordsForDay(current.yard ?? emptyYardRecords(), now);
-            const award = recordYardResult(records, gameId, result, localDayKey(now));
+            const award = recordYardResult(records, gameId, result, gameDayKey(now));
             return { patch: { yard: award.records }, result: award };
         });
     }

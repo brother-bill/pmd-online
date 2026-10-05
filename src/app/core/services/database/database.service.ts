@@ -463,8 +463,9 @@ export interface PmdTownRecords {
 /**
  * What the home records that is NOT its layout (doc 31 §2.3, D2 / §2.1, D4).
  *
- * `sleptDay` is the LOCAL day key (doc 24's per-player pacing rule,
- * `localDayKey`) the player last slept through in their own bed — the only
+ * `sleptDay` is the game day key (`gameDayKey`, #1453; a save from before
+ * that may hold a device-local key, healed on read by `TownRecordsService`)
+ * the player last slept through in their own bed — the only
  * in-home day advance there is, and what the garden tick reads to decide a
  * night has passed for this player.
  *

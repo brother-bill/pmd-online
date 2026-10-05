@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { SparBettingService } from './spar-betting.service';
 import { PartySessionService } from './party-session.service';
+import { ServerClock } from '../clock/server-clock.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 import { SparLobbyLinks } from './spar-lobby-link';
 import type { SparLinkStamp, SparLobbyMessage, SparUndelivered } from './spar-lobby-link';
@@ -91,6 +92,7 @@ export class DojoSessionService {
     private starting = false;
     private readonly session = inject(PartySessionService);
     private readonly records = inject(TownRecordsService);
+    private readonly clock = inject(ServerClock);
 
     private readonly _ruleset = signal<DojoRuleset>(DOJO_DEFAULT_RULESET);
     /** Seated peer ids in seat order — the lobby host's list. Seat 0 opens. */
@@ -160,9 +162,14 @@ export class DojoSessionService {
      * Tickets still earnable today, so the Spar tab shows the SAME pair of
      * numbers as the Mazes tab instead of a second "12" that means something
      * else. As fresh as the record it is derived from — `refreshTickets` is
-     * what moves it, exactly like the dojo dialog's own snapshot.
+     * what moves it, exactly like the dojo dialog's own snapshot — and
+     * re-read when the game day rolls over (the `gameDay()` read is the
+     * dependency; the count itself is taken at `now()`).
      */
-    readonly ticketsEarnableToday = computed(() => ticketsEarnableToday(this._tickets()));
+    readonly ticketsEarnableToday = computed(() => {
+        this.clock.gameDay();
+        return ticketsEarnableToday(this._tickets(), this.clock.now());
+    });
 
     /** Party peers with no seat — they watch, they never fight (doc 25 §6). */
     readonly spectators = computed(() => {
@@ -215,8 +222,8 @@ export class DojoSessionService {
     };
 
     /** Refresh the ledger from the save (Spar tab open, match end). */
-    async refreshTickets(now = new Date()): Promise<void> {
-        this._tickets.set(await this.records.dojo(now));
+    async refreshTickets(): Promise<void> {
+        this._tickets.set(await this.records.dojo());
     }
 
     setRuleset(patch: Partial<DojoRuleset>): void {
