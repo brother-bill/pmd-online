@@ -11,6 +11,13 @@ import {
 import type { WorldTextRaster } from './canvas-text';
 import { renderScaleOf } from './device-pixel-canvas';
 import type { RenderScale } from './device-pixel-canvas';
+import {
+    bubbleShift,
+    bubbleWrapWidth,
+    canvasTextScaleOf,
+    cssPxPerGamePx,
+    screenTextSize,
+} from './screen-text-size';
 
 /**
  * Chat speech bubble (doc 23 §3): a frame + tail, text via the one world-text
@@ -103,6 +110,25 @@ import type { RenderScale } from './device-pixel-canvas';
  * walking. A 1920×1080 crop of the box read 11 distinct colours at rest and
  * 18 mid-walk; opaque, it is exactly two (fill and ink) either way.
  *
+ * **Unreadable on a phone (owner 2026-10-05, iPhone 13 Pro in portrait).**
+ * (1)–(7) are all about one texel per device pixel; none of them asks how
+ * many device pixels a glyph gets. A portrait phone shows a 2338-wide game
+ * in a 390 CSS px canvas, so the square's 8 world px text was 5 CSS px tall.
+ *
+ * 8. *A minimum on-screen size.* `screen-text-size.ts` measures where the text
+ *    lands (zoom × the canvas's CSS px per game px) and raises the world-px
+ *    size until the glyph box is at least `BALANCE.chatBubbleMinTextCssPx`,
+ *    times the player's text-size preference. It is a bigger RASTER, not a
+ *    stretched one, so (1)–(7) hold unchanged. Padding, tail and corners grow
+ *    by the whole part of that factor (`unit`) — the silhouette is drawn on a
+ *    grid of `unit` world px — and the wrap width grows with the text, held
+ *    inside the visible world width. Re-read on every `setPosition`, beside
+ *    the zoom and render scale, so a rotation, a resize or a settings change
+ *    lands on the next frame.
+ * 9. *Inside the camera.* A bubble that would cross the left or right edge of
+ *    the view slides its box inward (`bubbleShift`); the tail stays on the
+ *    speaker, and the slide stops where the tail would leave the box.
+ *
  * The frame is still drawn with `Graphics`. Doc 31 §7 wants it lifted from
  * `DumpAsset/Content/UI/MenuBorder.png` (fifteen ready-made nine-patch
  * frames), which is an art upload, not code — so `frame` below is the seam:
@@ -192,6 +218,16 @@ export interface SpeechBubbleMetrics {
     /** Frame box in world px — whole numbers, and `boxW` even. */
     boxW: number;
     boxH: number;
+    /** World px per frame px — padding, tail and corners multiply by it (8). */
+    unit: number;
+    /** Wrap width in world px, after growing with the text and the view cap (8). */
+    wrapWidthPx: number;
+    /** The glyph box's on-screen height in CSS px; null when the canvas is unmeasured. */
+    cssGlyphPx: number | null;
+    /** The player's text-size preference this bubble is drawn for. */
+    textScale: number;
+    /** World px the box slid sideways to stay inside the camera (9). */
+    shiftX: number;
     /** Whether the doc 31 §7 nine-patch frame was used. */
     nineSlice: boolean;
     /** Container position (the tail tip) in world px. */
@@ -228,12 +264,16 @@ function drawBubbleSilhouette(
     width: number,
     height: number,
     top: number,
+    unit = 1,
+    shift = 0,
 ): void {
+    // Every argument and row below is in frame px; one frame px is `unit`
+    // world px (8). The box slides by `shift`, the tail does not (9).
     const rows: { left: number; right: number }[] = [];
     for (let y = 0; y < height; y++) {
         const edge = Math.min(y, height - 1 - y);
         const inset = Math.max(0, 2 - edge);
-        rows.push({ left: -width / 2 + inset, right: width / 2 - inset });
+        rows.push({ left: shift - width / 2 + inset, right: shift + width / 2 - inset });
     }
     for (let y = 0; y < TAIL_HEIGHT; y++) {
         const half = Math.max(1, TAIL_HALF_WIDTH - y);
@@ -241,7 +281,7 @@ function drawBubbleSilhouette(
     }
     for (const [y, row] of rows.entries()) {
         graphics.fillStyle(0x1d1f3e, 1);
-        graphics.fillRect(row.left, top + y, row.right - row.left, 1);
+        graphics.fillRect(row.left * unit, (top + y) * unit, (row.right - row.left) * unit, unit);
         const above = rows[y - 1];
         const below = rows[y + 1];
         if (!above || !below) continue;
@@ -249,7 +289,7 @@ function drawBubbleSilhouette(
         const right = Math.min(row.right - 1, above.right, below.right);
         if (right > left) {
             graphics.fillStyle(0xfffbef, 1);
-            graphics.fillRect(left, top + y, right - left, 1);
+            graphics.fillRect(left * unit, (top + y) * unit, (right - left) * unit, unit);
         }
     }
 }
@@ -265,18 +305,41 @@ interface LiveCamera {
     zoom: number;
     roundPixels: boolean;
     renderScale: RenderScale;
+    /** Canvas CSS px per game px; null when unmeasurable (8). */
+    cssPxPerGamePx: number | null;
+    /** The player's text-size preference (8). */
+    textScale: number;
+    /** The visible world, x only (9); null for a camera that cannot say. */
+    view: { left: number; width: number } | null;
 }
 
 function liveCamera(scene: Phaser.Scene, fallbackZoom: number): LiveCamera {
     const camera = scene.cameras?.main;
     const zoom = camera?.zoom;
+    const game = gameOf(scene);
+    const worldView = camera?.worldView;
+    const view =
+        worldView && Number.isFinite(worldView.x) && worldView.width > 0
+            ? { left: worldView.x, width: worldView.width }
+            : null;
     return {
         zoom: typeof zoom === 'number' && Number.isFinite(zoom) && zoom > 0 ? zoom : fallbackZoom,
         // The game config's own default (`roundPixels: true`) when a scene
         // double has no camera at all.
         roundPixels: camera?.roundPixels ?? true,
-        renderScale: renderScaleOf(gameOf(scene)),
+        renderScale: renderScaleOf(game),
+        cssPxPerGamePx: cssPxPerGamePx(game),
+        textScale: canvasTextScaleOf(game),
+        view,
     };
+}
+
+/** What (8) resolved for one camera reading. */
+interface BubbleSizing {
+    sizeWorldPx: number;
+    unit: number;
+    wrapWidthPx: number;
+    textScale: number;
 }
 
 export function createSpeechBubble(
@@ -285,24 +348,61 @@ export function createSpeechBubble(
     options: SpeechBubbleOptions,
 ): SpeechBubble {
     const maxWidthPx = options.maxWidthPx ?? DEFAULT_MAX_WIDTH_PX;
-    let zoom = options.zoom;
-    let renderScale = renderScaleOf(gameOf(scene));
-    let raster: WorldTextRaster = worldTextRaster(zoom, options.textSizeWorldPx, renderScale);
+    const hasIcon = !!options.icon && !!scene.textures?.exists(options.icon.key);
+
+    /**
+     * (8): the text size, frame unit and wrap width this camera reading asks
+     * for. An icon is not text — it keeps its own size and the frame its
+     * authored unit.
+     */
+    const sizingFor = (camera: LiveCamera): BubbleSizing => {
+        if (hasIcon) {
+            return {
+                sizeWorldPx: options.textSizeWorldPx,
+                unit: 1,
+                wrapWidthPx: maxWidthPx,
+                textScale: camera.textScale,
+            };
+        }
+        const size = screenTextSize({
+            requestedWorldPx: options.textSizeWorldPx,
+            cssPxPerWorldPx:
+                camera.cssPxPerGamePx === null ? null : camera.zoom * camera.cssPxPerGamePx,
+            textScale: camera.textScale,
+            devicePxPerWorldPx: camera.zoom * camera.renderScale.x,
+        });
+        return {
+            sizeWorldPx: size.sizeWorldPx,
+            unit: size.unit,
+            wrapWidthPx: bubbleWrapWidth(
+                maxWidthPx,
+                size.scale,
+                camera.view?.width ?? null,
+                PADDING_X * 2 * size.unit,
+            ),
+            textScale: camera.textScale,
+        };
+    };
+
+    // The first raster is for the zoom the caller was born under; every later
+    // one follows the live camera (5).
+    let camera: LiveCamera = { ...liveCamera(scene, options.zoom), zoom: options.zoom };
+    let zoom = camera.zoom;
+    let renderScale = camera.renderScale;
+    let sizing = sizingFor(camera);
+    let raster: WorldTextRaster = worldTextRaster(zoom, sizing.sizeWorldPx, renderScale);
 
     // A loaded icon REPLACES the text; an unloaded one falls back to it, so
     // a portrait that never arrived is a named bubble, not an empty frame.
-    const icon =
-        options.icon && scene.textures?.exists(options.icon.key)
-            ? scene.add.image(0, 0, options.icon.key).setOrigin(0.5, 1)
-            : null;
+    const icon = hasIcon ? scene.add.image(0, 0, options.icon!.key).setOrigin(0.5, 1) : null;
     const label = icon
         ? null
-        : addWorldText(scene, zoom, 0, 0, text, options.textSizeWorldPx, {
+        : addWorldText(scene, zoom, 0, 0, text, sizing.sizeWorldPx, {
               color: '#1d1f3e',
               // Dark text on a light fill needs no outline, and a 3px stroke
               // on the 16px grid is 3 texels of halo the bubble reads as fuzz.
               strokeThickness: 0,
-              wordWrap: { width: maxWidthPx / raster.scale },
+              wordWrap: { width: sizing.wrapWidthPx / raster.scale },
               align: 'center',
           }).setOrigin(0.5, 1);
     if (icon) icon.setDisplaySize(options.icon!.sizeWorldPx, options.icon!.sizeWorldPx);
@@ -311,62 +411,93 @@ export function createSpeechBubble(
     const graphics = scene.add.graphics();
     const useFrame = !!options.frame && !!scene.textures?.exists(options.frame.key);
     let frameObject: Phaser.GameObjects.NineSlice | null = null;
-    let boxW = 0;
-    let boxH = 0;
+    // In frame px (one is `sizing.unit` world px); the world-px box is these × unit.
+    let boxWUnits = 0;
+    let boxHUnits = 0;
+    /** The box's sideways slide (9), in frame px. */
+    let shiftUnits = 0;
+    const boxW = (): number => boxWUnits * sizing.unit;
+    const boxH = (): number => boxHUnits * sizing.unit;
 
     /** Measure the content and draw the frame around it, all in whole world px. */
     const layout = (): void => {
+        const unit = sizing.unit;
         const contentW = icon ? options.icon!.sizeWorldPx : label!.width * raster.scale;
         const contentH = icon ? options.icon!.sizeWorldPx : label!.height * raster.scaleY;
-        boxW = evenCeil(contentW + PADDING_X * 2);
-        boxH = Math.ceil(contentH + PADDING_Y * 2);
-        const boxTop = -TAIL_HEIGHT - boxH;
+        boxWUnits = evenCeil(contentW / unit + PADDING_X * 2);
+        boxHUnits = Math.ceil(contentH / unit + PADDING_Y * 2);
+        const boxTop = -TAIL_HEIGHT - boxHUnits;
 
         graphics.clear?.();
         // Opaque — see the header.
         graphics.fillStyle(0xfffbef, 1);
-        graphics.lineStyle(1, 0x1d1f3e, 1);
+        graphics.lineStyle(unit, 0x1d1f3e, 1);
         if (useFrame) {
-            frameObject = sizeNineSliceFrame(scene, frameObject, options.frame!, boxW, boxH, boxTop);
+            frameObject = sizeNineSliceFrame(
+                scene,
+                frameObject,
+                options.frame!,
+                boxW(),
+                boxH(),
+                boxTop * unit,
+                shiftUnits * unit,
+            );
         }
         if (!frameObject) {
-            drawBubbleSilhouette(graphics, boxW, boxH, boxTop);
+            drawBubbleSilhouette(graphics, boxWUnits, boxHUnits, boxTop, unit, shiftUnits);
         } else {
             // The optional art frame has no tail. Cover its bottom stroke at
             // the opening before drawing the two exposed tail edges.
-            graphics.fillRect(-TAIL_HALF_WIDTH + 1, -TAIL_HEIGHT - 1, TAIL_HALF_WIDTH * 2 - 2, 2);
-            graphics.fillTriangle(-TAIL_HALF_WIDTH, -TAIL_HEIGHT, TAIL_HALF_WIDTH, -TAIL_HEIGHT, 0, 0);
-            graphics.lineBetween(-TAIL_HALF_WIDTH, -TAIL_HEIGHT, 0, 0);
-            graphics.lineBetween(TAIL_HALF_WIDTH, -TAIL_HEIGHT, 0, 0);
+            const tailW = TAIL_HALF_WIDTH * unit;
+            const tailH = TAIL_HEIGHT * unit;
+            graphics.fillRect(-tailW + unit, -tailH - unit, tailW * 2 - 2 * unit, 2 * unit);
+            graphics.fillTriangle(-tailW, -tailH, tailW, -tailH, 0, 0);
+            graphics.lineBetween(-tailW, -tailH, 0, 0);
+            graphics.lineBetween(tailW, -tailH, 0, 0);
         }
+        (icon ?? label)?.setPosition(shiftUnits * unit, -(TAIL_HEIGHT + PADDING_Y) * unit);
     };
 
     /**
-     * The camera zoom or the canvas's render scale moved under a live bubble —
-     * (5) and (6) in the header. Re-raster the text for the new density
-     * instead of letting it be resampled, then re-measure the frame around it
-     * (the snapped world-px size, and so the box, depend on both).
+     * The camera zoom, the canvas's render scale or the on-screen text size
+     * moved under a live bubble — (5), (6) and (8) in the header. Re-raster
+     * the text for the new density instead of letting it be resampled, then
+     * re-measure the frame around it (the snapped world-px size, and so the
+     * box, depend on all three).
      */
-    const reraster = (nextZoom: number, nextScale: RenderScale): void => {
-        zoom = nextZoom;
-        renderScale = nextScale;
-        raster = worldTextRaster(zoom, options.textSizeWorldPx, renderScale);
+    const reraster = (next: LiveCamera, nextSizing: BubbleSizing): void => {
+        zoom = next.zoom;
+        renderScale = next.renderScale;
+        sizing = nextSizing;
+        raster = worldTextRaster(zoom, sizing.sizeWorldPx, renderScale);
         if (label) {
             // Each of these re-renders the text canvas; the wrap width is in
             // 16px-grid px, so it scales with the raster.
             if (label.style.resolution !== raster.resolution) {
                 label.setResolution(raster.resolution);
             }
-            label.setWordWrapWidth(maxWidthPx / raster.scale);
+            label.setWordWrapWidth(sizing.wrapWidthPx / raster.scale);
             label.setScale(raster.scale, raster.scaleY);
-            noteWorldTextRaster(label, zoom, options.textSizeWorldPx, raster);
+            noteWorldTextRaster(label, zoom, sizing.sizeWorldPx, raster);
         }
         layout();
     };
 
+    /** (9): the slide, in frame px, that keeps the box inside the view. */
+    const shiftFor = (anchorX: number, view: LiveCamera['view']): number => {
+        if (!view) return 0;
+        const unit = sizing.unit;
+        // The furthest the box may slide before the tail's opening reaches its
+        // rounded bottom corner: half the box, less the tail and the corner.
+        const maxShift = (boxWUnits / 2 - TAIL_HALF_WIDTH - 4) * unit;
+        return (
+            bubbleShift(anchorX, boxW(), view.left, view.left + view.width, maxShift, unit) / unit
+        );
+    };
+
+    // A slide waits for the first `setPosition`: it needs the anchor.
     layout();
     const content = (icon ?? label)!;
-    content.setPosition(0, -TAIL_HEIGHT - PADDING_Y);
 
     const container = scene.add.container(
         0,
@@ -394,20 +525,33 @@ export function createSpeechBubble(
     return {
         setPosition(x: number, y: number): void {
             if (destroyed) return;
-            const camera = liveCamera(scene, zoom);
+            camera = liveCamera(scene, zoom);
+            const nextSizing = sizingFor(camera);
             if (
                 camera.zoom !== zoom ||
                 camera.renderScale.x !== renderScale.x ||
-                camera.renderScale.y !== renderScale.y
+                camera.renderScale.y !== renderScale.y ||
+                nextSizing.sizeWorldPx !== sizing.sizeWorldPx ||
+                nextSizing.unit !== sizing.unit ||
+                nextSizing.wrapWidthPx !== sizing.wrapWidthPx
             ) {
-                reraster(camera.zoom, camera.renderScale);
+                reraster(camera, nextSizing);
+            } else {
+                // Same raster; the preference and the measured size are
+                // readouts, kept current for `metrics()`.
+                sizing = nextSizing;
+            }
+            const shift = shiftFor(x, camera.view);
+            if (shift !== shiftUnits) {
+                shiftUnits = shift;
+                layout();
             }
             // Where the renderer draws the followed sprite: its own x — (4)
             position = { x, y };
             container.setPosition(position.x, position.y);
         },
         extent(): { width: number; height: number } {
-            return { width: boxW, height: TAIL_HEIGHT + boxH };
+            return { width: boxW(), height: TAIL_HEIGHT * sizing.unit + boxH() };
         },
         destroy(): void {
             if (destroyed) return;
@@ -428,8 +572,16 @@ export function createSpeechBubble(
                 screenScale: textureScreenScale(raster, zoom, renderScale),
                 screenScaleY: textureScreenScaleY(raster, zoom, renderScale),
                 scale: container.scale ?? 1,
-                boxW,
-                boxH,
+                boxW: boxW(),
+                boxH: boxH(),
+                unit: sizing.unit,
+                wrapWidthPx: sizing.wrapWidthPx,
+                cssGlyphPx:
+                    camera.cssPxPerGamePx === null || icon
+                        ? null
+                        : raster.sizeWorldPx * zoom * camera.cssPxPerGamePx,
+                textScale: sizing.textScale,
+                shiftX: shiftUnits * sizing.unit,
                 nineSlice: frameObject !== null,
                 x: position.x,
                 y: position.y,
@@ -451,6 +603,7 @@ function sizeNineSliceFrame(
     boxW: number,
     boxH: number,
     boxTop: number,
+    boxX: number,
 ): Phaser.GameObjects.NineSlice | null {
     const sourceScale = Math.max(1, Math.floor(frame.scale ?? 1));
     const corner = frame.corner * sourceScale;
@@ -461,11 +614,12 @@ function sizeNineSliceFrame(
         // NineSlice's width/height setters rebuild its vertices
         existing.width = width;
         existing.height = height;
+        existing.x = boxX;
         existing.y = boxTop;
         return existing;
     }
     const slice = scene.add.nineslice(
-        0,
+        boxX,
         boxTop,
         frame.key,
         undefined,

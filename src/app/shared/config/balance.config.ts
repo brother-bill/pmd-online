@@ -2579,6 +2579,25 @@ export const BALANCE = {
      * nearly touch the head.
      */
     chatBubbleHeadGapPx: 2,
+    /**
+     * The smallest on-screen glyph box a speech bubble's text may have, in CSS
+     * px, at text-size preference 1 (`screen-text-size.ts`). A bubble is
+     * sized in world px, so its screen size is world px × camera zoom ×
+     * canvas CSS px per game px — 21 CSS px in the square on a 1280×720
+     * window, but 5 on an iPhone 13 Pro in portrait, where a 2338-wide game
+     * is shown 390 CSS px wide (owner 2026-10-05: "I can't read what people
+     * are saying"). 14 sits above the chat widget's own 12 CSS px floor
+     * (`max(12px, …)`), so a bubble never reads smaller than the log that
+     * carries the same line. Screens already above it keep today's size, and
+     * the player's text-size preference multiplies both.
+     */
+    chatBubbleMinTextCssPx: 14,
+    /**
+     * A bubble's wrap width never exceeds this share of the visible world
+     * width, so a raised bubble on a narrow screen wraps to more lines rather
+     * than running off the edge (`bubbleWrapWidth`).
+     */
+    chatBubbleMaxViewFraction: 0.9,
     /** Visible overhead items only; gaps close over this settling interval. */
     overheadStackGapPx: 2,
     overheadStackSettleMs: 160,
