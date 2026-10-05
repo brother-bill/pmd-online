@@ -37,7 +37,10 @@ import type { GridPosition } from './turn-system/entity-types';
  *   while the stream says nothing new, the stream has missed something — a
  *   warp or a knock-back that is not a step — and the ghost snaps to
  *   presence. Any step that arrives restarts that window: the stream is
- *   alive, and it is the authority.
+ *   alive, and it is the authority. Until the stream has said ANYTHING to
+ *   this queue, presence is all there is, and it is followed at once: a
+ *   ghost is rebuilt from presence on every floor, and the steps that
+ *   arrived while its sprite loaded never reached it.
  */
 
 export interface GhostStepClock {
@@ -97,6 +100,8 @@ export class GhostStepQueue {
     private facing?: Direction8;
     /** When presence started disagreeing with the tail (scene clock). */
     private driftSince?: number;
+    /** The stream has delivered a step (even one onto the tail) since this queue began. */
+    private heard = false;
 
     constructor(
         private readonly clock: GhostStepClock,
@@ -122,6 +127,7 @@ export class GhostStepQueue {
     push(to: GridPosition): GhostStepOutcome {
         this.advance();
         const distance = chebyshev(this.tail, to);
+        this.heard = true;
         if (distance === 0) return 'ignored';
         this.driftSince = undefined;
         if (distance !== 1 || this.behindNow() + 1 > this.tuning.snapTiles) {
@@ -147,6 +153,10 @@ export class GhostStepQueue {
         if (chebyshev(presence, this.tail) === 0) {
             this.driftSince = undefined;
             return false;
+        }
+        if (!this.heard) {
+            this.snapTo(presence);
+            return true;
         }
         if (this.driftSince === undefined) {
             this.driftSince = now;

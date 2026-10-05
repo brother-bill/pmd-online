@@ -153,14 +153,31 @@ describe('GhostStepQueue (doc 55 §4.9)', () => {
         expect(queue.behind).toBe(1);
     });
 
+    it('follows presence at once until the stream has said anything', () => {
+        const { queue } = queueAt();
+        // Rebuilt on a new floor off a presence sample that was still the
+        // old floor's tile; the steps sent while the sprite loaded are gone
+        expect(queue.reconcile({ x: 7, y: 3 })).toBe(true);
+        expect(queue.pose()).toMatchObject({ x: 7, y: 3, walking: false });
+        // A step onto where presence already put it is still the stream speaking
+        expect(queue.push({ x: 7, y: 3 })).toBe('ignored');
+        expect(queue.reconcile({ x: 8, y: 3 })).toBe(false);
+        expect(queue.pose()).toMatchObject({ x: 7, y: 3 });
+    });
+
     it('snaps to presence when it disagrees with the tail past the drift window', () => {
         const { clock, queue } = queueAt();
+        queue.push({ x: 1, y: 0 });
+        clock.now = 2 * WALK;
+        queue.push({ x: 0, y: 0 });
+        clock.now = 4 * WALK;
         // The peer warped: presence says (5,5), the stream said nothing
+        const warpedAt = clock.now;
         expect(queue.reconcile({ x: 5, y: 5 })).toBe(false);
-        clock.now = BALANCE.ghostStepDriftMs;
+        clock.now = warpedAt + BALANCE.ghostStepDriftMs;
         expect(queue.reconcile({ x: 5, y: 5 })).toBe(false);
         expect(queue.pose()).toMatchObject({ x: 0, y: 0 });
-        clock.now = BALANCE.ghostStepDriftMs + 100;
+        clock.now = warpedAt + BALANCE.ghostStepDriftMs + 100;
         expect(queue.reconcile({ x: 5, y: 5 })).toBe(true);
         expect(queue.pose()).toMatchObject({ x: 5, y: 5, walking: false });
     });
@@ -181,6 +198,9 @@ describe('GhostStepQueue (doc 55 §4.9)', () => {
 
     it('a presence that agrees closes the drift window', () => {
         const { clock, queue } = queueAt();
+        queue.push({ x: 0, y: 1 });
+        queue.push({ x: 0, y: 0 });
+        clock.now = 0;
         queue.reconcile({ x: 1, y: 0 });
         clock.now = BALANCE.ghostStepDriftMs / 2;
         queue.reconcile({ x: 0, y: 0 });

@@ -1622,6 +1622,11 @@ async function main() {
                             .map(e => `${e.id}@${e.x},${e.y}:${e.hp}`)
                             .sort(),
                         ghosts: (api.hubGhosts?.() ?? []).length,
+                        // Doc 55 §4.9: where each teammate is DRAWN, against
+                        // where that teammate says it stands.
+                        selfId: api.partyState?.().selfId ?? null,
+                        self: d.player ? { x: d.player.position.x, y: d.player.position.y } : null,
+                        dungeonGhosts: api.dungeonGhosts?.() ?? [],
                     };
                 })
                 .catch(() => null);
@@ -1639,12 +1644,36 @@ async function main() {
         let compared = 0;
         let skipped = 0;
         let maxLag = 0;
+        // Ghost drawn tile vs the teammate's own, in tiles (Chebyshev). The
+        // step queue snaps past `BALANCE.ghostStepSnapTiles` (4), so anything
+        // wider is a ghost that lost its stream AND its presence back-stop.
+        const GHOST_BOUND = 4;
+        let ghostSamples = 0;
+        let ghostWorst = 0;
+        let ghostOver = 0;
+        const ghostGap = (watcher, walker) => {
+            const ghost = watcher.dungeonGhosts.find(g => g.peerId === walker.selfId);
+            if (!ghost || !walker.self) return null;
+            return Math.max(Math.abs(ghost.tileX - walker.self.x), Math.abs(ghost.tileY - walker.self.y));
+        };
         const tick = async () => {
             const [sa, sb] = await Promise.all([snap(a.page), snap(b.page)]);
             if (!sa || !sb) return;
             const diffs = [];
             if (sa.scene !== sb.scene) diffs.push(`scene A=${sa.scene} B=${sb.scene}`);
             if (sa.host && sb.host) diffs.push(`BOTH claim floor host`);
+            if (sa.floor === sb.floor && sa.active && sb.active) {
+                for (const [watcher, walker, tag] of [[sa, sb, 'A draws B'], [sb, sa, 'B draws A']]) {
+                    const gap = ghostGap(watcher, walker);
+                    if (gap === null) continue;
+                    ghostSamples++;
+                    ghostWorst = Math.max(ghostWorst, gap);
+                    if (gap > GHOST_BOUND) {
+                        ghostOver++;
+                        diffs.push(`${tag} ${gap.toFixed(2)} tiles off (bound ${GHOST_BOUND})`);
+                    }
+                }
+            }
             // seq -1 = not on a synced floor at all (mid rebuild): the two
             // enemy lists belong to different floors and diffing them is
             // meaningless, not a finding.
@@ -1675,7 +1704,8 @@ async function main() {
         reportWatch = () =>
             note(
                 `watcher: ${compared} comparable tick(s), ${skipped} skipped ` +
-                    `(streams apart; worst seq gap ${maxLag})`,
+                    `(streams apart; worst seq gap ${maxLag}); ghosts: ${ghostSamples} sample(s), ` +
+                    `worst ${ghostWorst.toFixed(2)} tiles, ${ghostOver} past the ${GHOST_BOUND}-tile bound`,
             );
     }
 
