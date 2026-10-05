@@ -1,0 +1,542 @@
+# 55 — Host-authoritative combat in party dungeons
+
+_Provenance: written 2026-10-05 by the planning run of ticket #1516, from the
+owner's co-op playtest the same day (host Cyndaquil, peer Groudon) and the
+owner's follow-up correction. **Plan only. No code has changed.** Every claim
+below was read in the code at `44cddbc2`. Line numbers drift, so a child
+re-reads its lines before building on them. The authority rule in §4 is the
+owner's, from the ticket. The defaults in §5 are this run's, each marked._
+
+> **Owner (2026-10-05):** "I did 112 damage to a wingull as groudon, but on
+> my friend's host screen I did 23 damage. The wingull died on my screen, but
+> survived in my friend's screen. That should never happen. Damage
+> calculation should be run through one person (usually the host)."
+> Plus: the host's battle log misses the peer's lines, other players' damage
+> numbers are late, teammates' blinks and item animations don't show, remote
+> walking jitters, a dead player doesn't follow down the stairs, and an
+> abandoned run lifted the first-clear cap.
+
+## §0 In one screen
+
+| # | Symptom | Cause (short) | Tickets |
+|---|---|---|---|
+| — | 112 on one screen, 23 on the other; the Wingull "survived" | **Not a second damage roll.** No code recomputes a teammate's hit (§2). The screen that read 23 was a **non-floor-host**, labelling the floor host's absolute HP update as "HP lost": 23 is a Lv 7 Wingull's whole HP. The floor host sends the killed enemy's HP **before** its `enemyDefeated`, so the non-host zeroes the body first. Then the removal, the faint, the log line and the EXP all look the enemy up through `getAllEnemies()`, which filters `hp > 0`, and find nothing. The body stands at 0 HP until the next enemy-phase sweep. The same lookup bug makes the **floor host** miss every peer kill's faint, log line and EXP. And 112 means Groudon was **uncapped**: a capped Groudon in Tiny Woods does 6–7. | 1, 3–8 |
+| 1 | The host doesn't log the peer's hits | No path writes a log line for a teammate's strike. The only one that would (`peer-defeated`) is lost to the lookup bug above | 1, 6 |
+| 2 | Teammates' damage numbers are late | The strike leaves at the attacker's hit frame. The host holds the number for the replayed swing, and third clients wait one more hop | 6 |
+| 3 | Teammates' blinks and item animations don't show | Of 15 cues, 6 replicate (§3.3). Item use and eating go on the wire as a plain `wait` | 7, 8 |
+| 4 | Remote walking jitters | A ghost glides to the **latest 100 ms presence sample** in a fixed 160 ms. The ordered per-step `peerMoved` stream it could follow drives only the collision mirror | 10 |
+| 5 | A dead player waits out the stairs timer | The downed client tells everyone else it is ready but never marks **itself** ready, so its own 10 s vote timer is what moves it | 1 |
+| 6 | The cap lifted after an abandon | No member's clear record ever crosses the wire. Only the run **starter's** does, as `hostFirstClear`. After an abandon, Rest or collapse, whoever restarts or resumes is the new starter. A veteran starter caps nobody but the newcomers | 4 |
+
+## §1 The 112 / 23 split, exactly
+
+### §1.1 Who was the floor host
+
+The floor host is not the player who made the party or started the run. It is
+the lowest Trystero id on the floor (`host-election.ts:21`,
+`floor-sync.service.ts:2013`), re-drawn every page load. The HUD crown (doc 51
+ticket 9, #543) marks it. **The code can produce a 23 on Cyndaquil's screen in
+exactly one way: Cyndaquil's client was NOT the floor host and Groudon's was.**
+If Cyndaquil had held the floor, its label for Groudon's hit would be the
+number Groudon reported, by construction (`dungeon.scene.ts:3578-3596` emits
+`damage` as received). That is the owner's own reasoning, and it holds. The
+premise that the "host" in the report was the floor host is what fails.
+
+**To confirm from a log:** `__pmdTestApi.mpLog()` / the Party Status report on
+Groudon's side shows `intent-out … (self-host)` for its strikes. The crown
+was over Groudon's name.
+
+### §1.2 Where 112 came from (Groudon's client, the floor host)
+
+- The strike resolved locally: `turn-engine.ts:2629-2663` `playCombatStrikes`
+  → `resolveMirrored` (`:2675-2699`) → `CombatResolver.resolveSingleTarget`.
+  The calc is `calculatePMDDamage(attackerSpecies, defenderSpecies, move,
+  {attackerLevel, defenderLevel, stages, abilities, hp fractions, crit,
+  weather, combatBonuses …})` (`combat-resolver.ts:1343-1385`). That is
+  **species + level**, not the body's `atk`/`spAtk`, so the level is the
+  dominant input. Then one variance draw, `randInt(16)` (`:1398`), comes from
+  `gameplayRng`, seeded `floorSeed ^ 0x9e3779b9` on each client
+  (`dungeon.scene.ts:5436`, `:6086`).
+- The label is `finalDamage`, unclamped (`combat-resolver.ts:1639-1648` →
+  `dungeon.scene.ts:4501`). So 112 is the hit, even though the Wingull had
+  far less HP.
+- 112 says Groudon was **uncapped**. The worked figures from the formula
+  (`pmd-damage.ts`, IV 31 / EV 0 attacker) against a Lv 7 Wingull: a regular
+  (typeless) attack does about 6–7 at Lv 5 and about 91–118 at Lv 32. A
+  100-power Rock move does 18–24 at Lv 5 and 90–116 at about Lv 15. Tiny
+  Woods' cap is `max(recommendedLevel 3, starterLevel 5) = 5`. A capped Groudon could
+  not deal 112. This is item 6 showing up in item 0's numbers (§3.6). Crit,
+  effectiveness and the roll index are not recoverable without the session's
+  log.
+
+### §1.3 Where 23 came from (Cyndaquil's client, not the floor host)
+
+1. Groudon's client, as floor host, put the strike on the wire at the hit
+   frame in this order (`dungeon.scene.ts:1261-1274`, with the defeat report
+   held by `holdStrikeReports` / `releaseStrikeReports`,
+   `floor-sync.service.ts:1476-1485`):
+   1. `attack` → `peerActed`;
+   2. **`hostReportStrikeHp(wingull, 23 − 112 = −89)`** → `enemyHpSet`. The
+      loop at `:1266-1270` walks the scene's `this.enemies`, which still holds
+      the KO'd body;
+   3. the released `defeatEnemy` → `enemyDefeated`.
+2. Cyndaquil's client applies `enemyHpSet` first. `setReplicatedEnemyHp`
+   (`turn-engine.ts:4691-4711`) clamps −89 to 0 and labels the **delta**,
+   `localHp − clamped = 23 − 0 = 23`. A Lv 7 Wingull's max HP is
+   `floor(95·7/100) + 7 + 10 = 23` (`entity-stats-factory.ts:97`, IV 15). So
+   **23 was the HP it had, not a damage roll**. It then sets `hp = 0` and does
+   not remove the body.
+3. `enemyDefeated` arrives. `onEnemyDefeated` (`dungeon.scene.ts:3394-3397`)
+   calls `creditSharedDefeat` (`:6755-6765`) and `removeReplicatedEnemy`
+   (`:6774-6794`). Both find the enemy through `turnEngine.getAllEnemies()`,
+   which is `this.enemies.filter(e => e.stats.hp > 0)` (`turn-engine.ts:3898`).
+   The 0-HP body isn't in it, so **both return early**: no faint, no
+   `peer-defeated` log line, **no EXP for Cyndaquil**. The roster repair skips
+   defeated ids (`enemy-roster.ts:85`), so it doesn't help.
+4. The Wingull stands on Cyndaquil's screen at 0 HP until that client's next
+   enemy phase, where the dead-enemy sweep (`turn-engine.ts:1244-1256`)
+   `destroy()`s it with no faint. Rounds are danger-scoped, so if the Wingull
+   was the last enemy in range, that tick may be a long way off. It
+   "survived".
+
+**The same lookup bug runs the other way on the floor host for every PEER
+kill.** `onEnemyDamageIntent` sets the HP to 0 first (`dungeon.scene.ts:3582`),
+then the peer's `defeatEnemy` → `enemyDefeated` → the same two early
+returns. The floor host's team is never paid for a teammate's kill, sees no
+faint and gets no log line. `peer-strike-timeline.spec.ts:130,146` calls
+`removeReplicatedEnemy` on a body at `hp: 5`, so the real order is untested.
+
+### §1.4 What the owner's correction expected, checked
+
+The owner asked for a second, independent damage calculation for peer actions
+on the host. There is none (§2: the mirror never takes a turn,
+`turn-engine.ts:1329`; `RemotePeerEntity.waitForAction` returns `wait`,
+`remote-peer-entity.ts:80`). The operator's note that peer→host intents have
+no ack or retry is out of date. Doc 39's sequenced outbox, watermark and dedupe
+are live on the floor channel (`floor-sync.service.ts:1410-1458`,
+`:2068-2129`, `:2132-2181`). What the correction got right: **two screens
+showed two different numbers for one hit, and that must be impossible.**
+Today it is possible because (a) a non-host's label is an HP delta, not the
+hit, (b) the KO order breaks removal, and (c) each client rolls its own
+strikes against its own copy. The design in §4 removes all three.
+
+## §2 Every path that computes or applies an outcome of a peer's action
+
+**On the attacking peer** (all resolve locally, with that client's RNG and
+copies):
+
+| # | Path | Where | Outcome |
+|---|---|---|---|
+| P1 | Move / regular attack | `turn-engine.ts:2629-2699` → `combat-resolver.ts:1343-1399` (calc + roll), `:1606` (HP), `:1639` (`ENTITY_DAMAGED`), `:1667` (KO) | damage, crit, eff, KO, self effects |
+| P2 | Damage report | `dungeon.scene.ts:4500-4521` → `reportEnemyDamage` → `damageEnemy` | an absolute number |
+| P3 | Status / stage on an enemy | `onEnemyEffectApplied` (`:3570`) → `enemyEffect` | statuses, stages |
+| P4 | KO report | `:4544-4559` → `reportEnemyDefeated(byPlayer)` → `defeatEnemy` | the kill, and whether the team earned it |
+| P5 | Thrown item hits | `item-use-handler.ts:1250` → the P2 path. The flight replay (`renderPeerThrow`, `:6801`) is visual | damage |
+| P6 | Orbs / used items affecting enemies | `item-use-handler.ts:153-218`, sent as a plain `wait` (`dungeon.scene.ts:1233-1235`) | local only; doc 10 §2.2's known gap |
+| P7 | Friendly fire | `attackHitPeer` / `itemHitPeer` → the target's owner applies (`:3343-3377`) | the teammate's HP |
+| P8 | Escort damage | `reportEscortDamage` → `damageEscort` | escort HP |
+| P9 | Trap on an enemy | `trapSprung` with `targetEnemyId` | statuses, stages |
+| P10 | Self-destruct | `combat-resolver.ts:573-587` | its own KO |
+| P11 | Own EXP | the engine's local award + `creditedDefeats` | XP |
+| P12 | Weather moves | applied again on observers (`renderPeerAttack` `:6844`) | weather |
+| P13 | Striking the shopkeeper | `KECLEON_THEFT {cause: 'assault'}` | shop hostility |
+
+**On the floor host** (applies the peer's outcomes; recomputes nothing):
+
+| # | Path | Where |
+|---|---|---|
+| H1 | `damageEnemy` → `hp -= reported`, `hostSetEnemyHp`, label = the reported number, no log | `floor-sync.service.ts:2228-2231` → `dungeon.scene.ts:3578-3596` |
+| H2 | `enemyEffect` → `enemyEffectSet` → every client's `applyReplicatedEnemyEffect` | `floor-host.ts:~465`, `turn-engine.ts:4663` |
+| H3 | `defeatEnemy` → `enemyDefeated` + the frozen EXP roster, on the reporter's say-so | `floor-host.ts:478-506` → `dungeon.scene.ts:3394` (the lookup bug) |
+| H4 | `damageEscort` | `dungeon.scene.ts:3597-3618` |
+| H5 | `attack` → `peerActed` (visual; dropped silently if the allowance is spent, `floor-host.ts:296`) | `floor-host.ts:280-298` |
+| H6 | HP back-stops: `hostReportStrikeHp` (own strikes), round-end `broadcastEnemyHpDiffs` | `dungeon.scene.ts:1265-1270`, `:7154-7169` |
+
+**On every other client:** `enemyHpSet` → `setReplicatedEnemyHp` (label = HP
+delta, `turn-engine.ts:4691`); `enemyDefeated` → `creditSharedDefeat` +
+`removeReplicatedEnemy`; `enemyEffectSet` → `applyReplicatedEnemyEffect`.
+
+**Where it can still split today:**
+
+- **Drops before the outbox.** `submitIntent` returns on `_desync()`
+  (`floor-sync.service.ts:1411`). Held strike reports are discarded at floor
+  teardown (`:1388`). Spending intents are dropped during
+  recovery/handover/cold join (`:1417`).
+- **Acked but discarded.** `onEnemyDamageIntent` returns when the host has no
+  living copy (`dungeon.scene.ts:3579-3581`), yet the seq is still acked.
+- **Absolute overwrites.** `enemyHpSet` overwrites every copy. A copy that
+  already died locally ignores any later HP (`turn-engine.ts:4693`), so
+  "dead here, alive there" never heals.
+- **Rolls against different copies.** Two clients' copies of one enemy can
+  differ in HP or stages (a lost `enemyEffect` is hash-invisible, doc 39 §1.2),
+  and each attacker rolls against its own.
+
+## §3 The six playtest items
+
+### §3.1 Battle log (item 1)
+
+Nothing writes a line for a teammate's strike. `renderPeerAttack`,
+`onEnemyDamageIntent` and `setReplicatedEnemyHp` only draw. The lines that do
+reach other screens: enemy status/stage lines (through
+`applyReplicatedEnemyEffect`), `peer-defeated` (lost to §1.3), shared-kill EXP
+lines, `peer-down` / `revived-by`, and friendly fire / item hits for the
+target only. Enemy attacks on teammates ARE logged everywhere (puppets replay
+`applyReplicatedHit`, `combat-resolver.ts:649-712`).
+
+### §3.2 Late numbers (item 2)
+
+A peer strike leaves at the attacker's hit frame (doc 51 ticket 6). The host
+holds the number until its replayed swing reaches the hit
+(`outcomeDelayMs`, `attack-timeline.ts:141-145`). Third clients get
+`peerActed` and then `enemyHpSet`, both relayed: one more hop. DoT, regen and
+enemy-on-enemy damage reach peers at the round-end diff, with no `byPeerId`,
+so they draw on arrival. Thrown-item damage and enemy effects are not on the
+timeline at all, so they land before their flight or swing.
+
+### §3.3 Animation audit (item 3)
+
+| Cue | Replicates to teammates today? | How |
+|---|---|---|
+| Attack swing | **yes** | `attack` → `peerActed` → `renderPeerAttack` / `AttackTimeline`. Dropped silently when the host finds the allowance spent |
+| Move VFX + hit/miss/crit sound | **yes** | `peerActed.vfx` / `sfx`, at the hit-frame offset; movesets preloaded from presence `mvs` |
+| Hurt blink on an enemy a teammate hit | **no** | neither `onEnemyDamageIntent` nor `setReplicatedEnemyHp` flashes |
+| Hurt blink on a teammate's ghost | **no** | the ghost has no flash; only your OWN body blinks on a replayed enemy hit |
+| Damage number | partial | enemies only; an enemy's hit on teammate A draws no number on teammate B (`applyReplicatedHit` emits only when `real`) |
+| Faint (enemy) | yes, **except §1.3** | `enemyDefeated` → `removeReplicatedEnemy` |
+| Faint (teammate) | partial | log + banner; ghost dims to 0.25 from presence; no faint animation |
+| Status puff / badge | enemies yes (not held to the hit); teammates badge only | `enemyEffectSet`; presence `st` → `peer-status-rigs.ts` |
+| Stat-change arrow | enemies yes; teammates persistent badge only, no one-shot arrow | `enemyEffectSet`; presence `stg` |
+| Item throw | flight only | `peerThrew` → `renderPeerThrow`, from the presence tile; the ghost turns, never plays a throw |
+| Item use (orbs …) | **no** | sent as `wait` |
+| Eating | **no** | sent as `wait`; belly is not in presence |
+| Level-up | **no** | presence `level` updates the mirror silently |
+| Mega evolution | partial | presence `mega` rebuilds the ghost; no sound, line or transition. `megaEvolve` sends no intent at all (`mirrorActionToParty` has no branch) |
+| Emote | **yes** | party `chat` action, performed on the ghost |
+
+### §3.4 Remote movement (item 4)
+
+`updateGhost` (`dungeon.scene.ts:2299-2360`) runs on the 100 ms presence
+reconcile. It kills the running tween and glides **linearly in
+`BALANCE.ghostGlideMs` (160 ms) to the latest sampled tile**. Two steps in one
+sample become one straight glide of the same 160 ms: double speed, a corner
+cut. A late sample is a pause. The ordered, gap-free `peerMoved` stream
+(`onPeerStepped`, `:3409-3415`) moves only the collision mirror. So the
+picture runs on the lossy channel while the exact one sits unused.
+
+### §3.5 Dead player and the stairs (item 5)
+
+`session.onStairsVote` (`dungeon.scene.ts:3675-3704`): a downed receiver opens
+the vote with `ready = {proposer}` and calls `signalStairsReady(floor)`. That
+tells everyone **else**. It never calls `markStairsReady(selfId)`, and
+`markStairsReady`'s participants include self (`:4011-4014`). The alive
+player resolves at once; the downed one waits `BALANCE.stairsVoteMs` (10 s).
+A second hole: a player who faints **after** the vote opened is never marked
+ready by anything (`handlePlayerDown` / `mpSpectatorDown` don't touch the
+vote), so everyone waits the full 10 s.
+
+### §3.6 The first-clear cap (item 6)
+
+`firstClearLevelCap` (`first-clear-cap.ts:72-85`) reads two inputs: this
+save's clear record and the starter's `hostFirstClear`. No member's record is
+ever sent (`PeerPresence` has none, and `missionRsp` carries missions only).
+The paths:
+
+| Path | Cap lifted for others? |
+|---|---|
+| **The next attempt is started or resumed by a veteran** (after an abandon, Rest or collapse: whoever presses Enter/Resume is the new starter, `hub-world.scene.ts:2639-2651`) | **Yes. The hole the owner hit.** |
+| Resume of a parked run (`launchFrozenRun`, `:2333-2357`): `PmdRunState` keeps no cap, so the resumer's record decides again | **Yes**, if a veteran resumes |
+| Abandon / collapse themselves | No: they mark nothing cleared (`recordClear` only on `'clear'`, `dungeon.scene.ts:4824-4848`). They only create the restart above |
+| The uncleared starter leaves mid-run | Not that run (the cap is latched at entry, `:781`). Yes for the next one |
+| Rejoin / whereabouts / late joiner / Follow | No: `describeForParty` passes the flag on |
+| Floor-host migration | No: the cap is per client, latched at entry |
+| Progress read failure | Reads as cleared (uncapped). Edge case |
+
+**The host's copy of a peer is the capped body.** Presence sends the capped
+`level` and stats (`dungeon.scene.ts:1463-1480`), and the mirror folds them
+(`remote-peer-entity.ts:166-190`). So the cap never disagrees between screens
+today. It disagrees between **members**, by design of the current rule. The
+owner's rule from this ticket replaces that: **no member enters uncapped while
+any member of the run has not cleared the dungeon.**
+
+## §4 The design
+
+### §4.1 The authority rule (amends doc 10 §2.1 rule 3)
+
+> **The floor host resolves every roll on a shared target.** A peer sends an
+> ACTION: what it does, with what, which way, and the body it does it with.
+> The host resolves damage, crit, effectiveness, accuracy, status, stages and
+> KO with its own seeded stream, against its own copies. It broadcasts ONE
+> ordered outcome event that every client renders identically, the host
+> included. Nobody else rolls.
+
+Doc 10 rule 3 currently reads "Player attacks: attacker resolves, reports
+absolute `damageEnemy`". Ticket 7 rewrites it when the behaviour flips. The
+owner-authority rule (bucket 2) is unchanged for a player's **own body**. The
+host resolves what the action does to that body (recoil, drain, self-boosts,
+Rest), and the owner applies it from the event, exactly as `attackHitPeer`
+works today. PP, belly and bag stay the owner's, spent at decision time.
+
+### §4.2 The wire (ticket 3)
+
+All new fields are optional, and every kind has a `parse*` row.
+
+| Name | Direction | Shape (sketch) | Replaces |
+|---|---|---|---|
+| `strike` intent | peer → host, **at decision** (swing start) | `{ moveName?, direction, spd, followUp?: never, sheet: CombatSheet, hitDelayMs, animMs }`. The envelope's `seq` is the action id | `attack` + `damageEnemy` + `enemyEffect` + `defeatEnemy` from that peer |
+| `CombatSheet` | inside `strike` / `useItem` | the attacker's body as the resolver reads it: species, mega forme, level, `levelCap?`, hp/maxHp, the six stats, ability, held item, the IQ skills the resolver consults, statuses, stat stages, `combatBonuses`, gender, travel speed. Ticket 5 enumerates the exact fields from `combat-resolver.ts` / `pmd-damage.ts` reads | presence-only mirror stats for this purpose |
+| `strikeResolved` event | host → all | `{ peerId, seq, moveName, direction, at, strikes: [{ vfx, sfx, hits: ReplicatedHit[] }], self?: { damage?, heal?, status?, boosts? }, log: LogLine[] }`. `ReplicatedHit` gains `hpAfter` and `fainted` | `peerActed` + `enemyHpSet` + `enemyEffectSet` for that strike |
+| `strikeRefused` event | host → all | `{ peerId, seq, reason }` | the silent `[]` for a spent allowance |
+| `useItem` intent / `itemUsed` event | both | `{ itemKey, target?, sheet? }` → `{ peerId, seq, itemKey, hits?, self?, log }` | `wait` for item use |
+| `peerCue` intent / event | both, non-spending | `{ cue: 'levelUp' \| 'megaEvolve' \| 'eat', level?, forme? }` | nothing (new) |
+| `FloorSimState.combat` | in snapshots | `'host'` when the floor host resolves strikes; absent = legacy | — |
+| `LogLine` validator | — | `parseLogLine`: key under `dungeon.log.`, params primitives or nested `LogLine`, bounded depth and length | — |
+| `MissionPlanResponse.cleared` | member → starter | `boolean`, always sent by a new build | — (ticket 4) |
+
+`enemyDefeated` (with its frozen EXP roster) stays its own event, ordered
+right after the `strikeResolved` that caused it, so the EXP fan-out is
+untouched. The reducer applies each hit's `hpAfter` to `state.enemies`, so the
+5 s hash keeps covering enemy HP.
+
+### §4.3 How the host resolves (tickets 5 and 6)
+
+- **One body per peer.** Party floors field no local allies
+  (`mayFieldLocalAllies`, doc 51 §3 E), so each human is one body: the
+  `RemotePeerEntity` mirror. The host folds the strike's `sheet` onto it
+  (`applyCombatSheet`, next to `applyPeerPresenceToMirror`). The host then
+  checks the sheet against the run's cap: a `level` above the run cap is
+  resolved at the cap and logged to the mp event log. So **one** level reaches
+  the calc, whatever a client believes.
+- **Resolution** runs `CombatResolver.strikes(mirror, action, ctx)` on the
+  host's engine at the mirror's ordered tile (`peerSharedPos`). It captures
+  `CombatResult[]`, log lines and self effects into the event. The engine's
+  local side effects (flash, number, faint) play on the host through the same
+  timeline every observer uses (§4.5).
+- **RNG: a per-action sub-stream.** `withSeededRng(mixSeed(floorSeed,
+  hashString(peerId) ^ seq), …)` (`rng.ts:44,58`). Three consequences:
+  - The host's `gameplayRng` (enemy AI) is never perturbed by a peer's
+    action, so **solo play draws exactly what it does today and
+    `combat-replay.golden.spec.ts` stays byte-identical**.
+  - A re-sent intent resolves identically: the seq table dedupes it anyway.
+  - A successor host that re-resolves an intent the old host's events never
+    delivered (doc 39 §2.6 regression) gets the same numbers if its copies
+    match.
+
+  `resolve()` is synchronous, so the scoped stream is safe. The host's
+  **own** strikes keep using `gameplayRng`, and they also produce a
+  `strikeResolved` (ticket 6), so every screen renders host and peer strikes
+  through one path.
+- **What the host refuses:** an action out of turn or over allowance, an
+  attacker that is down or at the stairs, a sheet that fails the parse. It
+  answers `strikeRefused`, ordered, so the attacker's gate un-wedges by event
+  rather than by timeout.
+- **Every side effect of a KO** that is rolled must be rolled here too. Ticket
+  6 inventories them: drops, mission progress, the Kecleon assault, Joy
+  Ribbon XP, Counter/Mirror Coat memory, Destiny Bond, Aftermath.
+
+### §4.4 The attacker's own screen (ticket 7)
+
+The swing is predicted; the outcome is not.
+
+- On decision: send `strike`, play the swing at once, and at the hit frame
+  play the move's particles along the **predicted geometry**. The tiles the
+  move reaches are deterministic; accuracy is not. No number and no HP
+  change yet.
+- At `max(hit frame, arrival of strikeResolved)` (+ projectile time): numbers,
+  hit/miss/crit sound, blink, log lines, faint, self effects.
+  - **RTT below the hit delay** (≈ 200–400 ms, per sprite): invisible, the
+    same trick doc 51 §1 plays with the walk tween.
+  - **RTT above it:** the number lags by `RTT − hitDelay`, and only the
+    number.
+- **Multi-hit and linked chains:** the host resolves the whole action. Swing
+  1 is predicted, and swings 2…n play from the event (the count is a roll), the
+  way `applyReplicatedEnemyAttack` plays an enemy's.
+- **Confused attackers** do not predict (the direction is a roll); they swing
+  when the event arrives.
+- **No answer** within `BALANCE.strikeOutcomeTimeoutMs`: the swing ends
+  without a number, the log says the move didn't go through
+  (`dungeon.log.party.strike-lost`), and the gate opens. `strikeRefused` does
+  the same at once.
+- **Solo** never enters this path (`mpRoundMode` is false), so solo is
+  unchanged.
+
+### §4.5 Every other screen, the host included (tickets 6 and 7)
+
+One `strikeResolved` drives everything on `AttackTimeline` (doc 51 §2): swing
+at 0; particles and sound at `hitDelayMs`; the number (**the hit's damage,
+never an HP delta**), the blink, status puffs and stat arrows, and the log
+lines at the hit (+ flight); the faint after. HP applies on arrival, as now.
+`setReplicatedEnemyHp`'s delta label stays only for the round-end back-stop
+(DoT, regen), which has no strike.
+
+### §4.6 Reliability: what exists and what is left
+
+Doc 39 is built on the floor channel: per-sender seq, ordered `intentsSeen`
+watermark, host dedupe, one resend sweep, bounded give-up into a snapshot, and
+the watermark migrating with the floor. `strike` rides it unchanged. **No new
+retry mechanism.** The gaps that matter once outcomes are host-only:
+
+- `submitIntent` returns silently on `_desync()` and drops spending intents
+  mid-recovery. In host mode the attacker must not swing at all then: input is
+  closed while `isCatchingUp()` / recovering (ticket 7).
+- A host that has no living copy of the target resolves a miss-on-nothing,
+  logged, rather than acking silently.
+- **Resync on mismatch:** each non-host client compares its local enemy
+  copies to `state.enemies` (HP, alive) on the reconcile tick and takes the
+  host's. The roster repair's "our own unordered kills" exclusion goes, since
+  a peer never kills locally any more (ticket 7).
+
+### §4.7 Level and stat parity (tickets 4–6)
+
+- **The run has one cap.** The starter collects every connected member's
+  `cleared` through the existing mission-plan exchange
+  (`collectMissionOffers`, `party-session.service.ts:2370-2394`). It sends
+  `hostFirstClear: true` when **any** member, itself included, has not cleared
+  the dungeon, or did not answer (§5). The field keeps its name, so an older
+  follower obeys it unchanged. Every client derives the same cap number from
+  the dungeon def. Resume runs the same collection, so `PmdRunState` needs no
+  field (no schema bump).
+- **The host resolves with the sheet, clamped to that cap** (§4.3). So a
+  client that entered uncapped by mistake still hits at the cap on every
+  screen, and the mp log says so.
+
+### §4.8 Animation cues: which event carries which (tickets 6–8)
+
+| Cue | Carried by |
+|---|---|
+| swing, VFX, hit/miss/crit sound | `strikeResolved.strikes[]` (timing from `hitDelayMs` / `animMs`) |
+| damage number, enemy blink, enemy faint, status puff, stat arrow | `strikeResolved.strikes[].hits` |
+| teammate blink + number when an enemy hits them | `enemyActed.hits` with `targetPeerId`: every client, not only the target |
+| teammate faint | `peerFainted` → a faint on the ghost, then dim |
+| teammate status puff / one-shot stat arrow | `strikeResolved.self` / `enemyActed.hits`; presence `st`/`stg` stay the persistent badge |
+| item throw | `peerThrew` + a throw animation on the ghost; the thrown item's damage comes from `itemUsed.hits` on the timeline |
+| item use, eating | `itemUsed` (+ `peerCue {eat}`) |
+| level-up, mega | `peerCue` |
+| emote | unchanged (party chat) |
+
+### §4.9 Remote movement smoothing (ticket 10)
+
+Drive the ghost from the **ordered step stream** and let presence reconcile:
+
+- Each `onPeerStepped(peerId, to)` appends to that ghost's step queue. The
+  pure `GhostStepQueue` has an injected clock and a spec.
+- The ghost walks the queue one tile at a time at the local walker's speed
+  (`walkDurationMs` / `clampStepDurationMs`, `grid-walk.ts`), holding the walk
+  cycle across queued steps.
+- **Catch-up:** more than `BALANCE.ghostStepCatchUp` (2) queued steps speeds
+  the tween up, capped. More than `BALANCE.ghostStepSnapTiles` (4) behind, or
+  a step that is not adjacent to the queue's tail, snaps to the latest.
+- **Presence becomes the back-stop:** facing and idle while the queue is
+  empty, and a snap when presence and the queue's tail disagree for longer
+  than `BALANCE.ghostStepDriftMs`.
+- A swing waits for the queue to drain, replacing `glideEndsAt`.
+
+This is interpolation of a committed, ordered stream rather than
+extrapolation: grid steps are discrete and already sequenced, so there is
+nothing to guess. Puppet enemies already replay per-step tweens from
+`enemyActed` and are out of scope.
+
+### §4.10 Dead player and the stairs (ticket 1)
+
+- **The downed receiver marks itself ready.** In the `onStairsVote` downed
+  branch, `signalStairsReady(floor)` then `markStairsReady(selfId)`, signal
+  first, because resolving tears the vote down.
+- **The same applies when the player goes down while a vote is open.**
+- A downed player **follows at once**, with no prompt (§5). Arrival already
+  revives them at 1 HP (`dungeon.scene.ts:3759-3764`).
+
+### §4.11 Migration
+
+- **Mixed builds, per floor:**
+  - A **new host** sets `FloorSimState.combat = 'host'` and still accepts
+    `attack` / `damageEnemy` / `enemyEffect` / `defeatEnemy` from a peer that
+    sends them (an older build), on today's handlers.
+  - A **new peer** sends `strike` only when the floor says `combat: 'host'`.
+    Under an older host it keeps today's outcome reports.
+  - So no party has to be all-new, and no presence flag is needed.
+  - The legacy path is deleted later, as a follow-up, not a child of this
+    plan.
+- **Goldens:**
+  - `combat-replay.golden.spec.ts` must stay byte-identical. Solo never
+    reaches the new path, and the host's peer resolution uses a scoped
+    sub-stream.
+  - Every combat ticket's acceptance includes `git diff --exit-code
+    src/testing/goldens/combat-replay.golden.json` after `pnpm run test`.
+  - Ticket 5 adds a second golden, `party-strike.golden.json`, pinning a
+    seeded peer strike resolved on a host.
+- **Sparring (doc 25) is out of scope.** Its owner-authoritative hit model
+  stays. Ticket 7 enables host mode only on co-op floors
+  (`!isSparringFloor()`).
+
+## §5 Behaviour decided by this run (the owner may override any)
+
+1. **The cap's unknowns count as uncleared.** A member who doesn't answer the
+   mission-plan request in `partyMissionPlanWaitMs`, or answers without
+   `cleared` (an older build), counts as not having cleared it. The party
+   enters capped. This errs toward the owner's "must not happen".
+2. **A late joiner does not re-cap a run in progress.** An uncleared member
+   who joins after the start is capped by their own record. The members
+   already inside keep the cap they entered with. Re-capping bodies mid-floor
+   (stats rebuilt under the player) was judged worse than the gap. It is the
+   one case the owner's rule cannot meet without that.
+3. **A downed player follows down the stairs immediately**, without a prompt.
+   They cannot act, and arrival revives them.
+4. **The attacker's own number waits for the host** (no optimistic number),
+   per the ticket. Only the swing and particles are predicted.
+5. **The puppet's HP-delta label is retired for strikes.** Every screen shows
+   the hit's damage, the same number the attacker sees.
+
+## §6 Tickets
+
+| # | Deliverable | Depends on | Runs beside |
+|---|---|---|---|
+| 1 | Co-op floor fixes now: a KO whose HP lands first still faints, logs and pays (both directions); a downed player follows down the stairs at once | — | 2, 3, 10 is after it (same scene file) |
+| 2 | Two-client probe `--combat` scenario + `__pmdTestApi.combatTrace()` | — | everything |
+| 3 | Contracts: `strike`, `strikeResolved`, `strikeRefused`, `useItem`/`itemUsed`, `peerCue`, `CombatSheet`, `LogLine` validator, `FloorSimState.combat` + reducer, `MissionPlanResponse.cleared` | — | 1, 2 |
+| 4 | The run's one first-clear cap: any uncleared member caps the party, on start and resume | 3 | 5, 10 |
+| 5 | Host strike resolver (pure engine): sheet onto mirror, scoped sub-stream, captured outcome, second golden | 3 | 4, 10 |
+| 6 | Host wiring: resolve `strike` on the floor host, broadcast `strikeResolved` for peers' AND the host's strikes, refuse with a reason, legacy handlers kept | 5 | 4 |
+| 7 | Attacker + observer client: predicted swing, outcome on the event, timeline numbers/log/blink/faint, timeout, resync, doc 10 rule 3 | 6 | 4 |
+| 8 | Items through the host: thrown-item damage, orbs on enemies, use/eat cues | 7 | — |
+| 9 | Teammate animation cues: ghost blink/number/faint, status puff and stat arrow one-shots, throw pose, level-up and mega cues | 8 (scene file; no logical dependency) | — |
+| 10 | Smooth remote walking from the ordered step stream | 1 (scene file) | 3, 4, 5 |
+
+`dungeon.scene.ts` (9,944 lines) is touched by 1, 6, 7, 8, 9 and 10, and
+`turn-engine.ts` by 1, 5–9. That chain is serial by construction. What runs
+beside it is the pure work (2, 3, 4, 5) and anything off those two files.
+
+### §6.1 Names shared by children
+
+| Name | Owner ticket | Read by |
+|---|---|---|
+| `CombatSheet`, `strike`, `strikeResolved`, `strikeRefused`, `itemUsed`, `peerCue`, `ReplicatedHit.hpAfter/fainted`, `parseLogLine` | 3 | 5–9 |
+| `FloorSimState.combat` (`'host' \| undefined`) | 3 | 6, 7 |
+| `MissionPlanResponse.cleared` | 3 | 4 |
+| `resolvePartyStrike(engine, mirror, intent, seed)` → `{ strikes, self, log, defeats }` (`turn-system/party-strike-resolver.ts`) and `applyCombatSheet(mirror, sheet)` | 5 | 6, 8 |
+| `BALANCE.strikeOutcomeTimeoutMs` | 7 | 7 |
+| `BALANCE.ghostStepCatchUp`, `ghostStepSnapTiles`, `ghostStepDriftMs` | 10 | 10 |
+| `__pmdTestApi.combatTrace()` → per-client `{ labels: {entityId, damage}[], log: string[], enemies: {id, hp, alive}[] }` | 2 | 1, 4, 6–10 (probe) |
+
+## §7 Found here, not in the request
+
+- **The KO-order lookup bug (§1.3) is the live cause of "it survived", and
+  it costs EXP both ways.** The floor host is never paid for a teammate's
+  kills, and a non-host is never paid for the floor host's. It is a few lines
+  and does not wait for the redesign (ticket 1).
+- **The owner's "host" and the floor host are different people half the
+  time.** The crown exists. The report's 23 is only possible on a
+  non-floor-host.
+- **Doc 39's outbox is built** for the floor channel. The operator's "no
+  ack/retry" note predates 2026-09-25.
+- `calculatePMDDamage` reads species + level, not `stats.atk`. Presence's
+  `atk`/`spa` fields fold onto a mirror whose attack stats nothing reads for
+  damage. Only defence-side and HP-fraction inputs use the live body.
+- `mirrorStrikeToParty` sends negative HP for a KO'd enemy (`23 − 112`). The
+  reducer stores it as is.
+- `megaEvolve` sends no intent at all in a party (not even a `wait`), so it is
+  a free action on the wire.
+- An enemy's hit on teammate A shows no number on teammate B's screen.
+- `onMissionPlanRequest` is answered only by `HubWorldScene`. A member
+  standing in a district does not answer, so under §5.1 they count as
+  uncleared. Ticket 4 moves the answer off the scene.
+- doc 02 §3.1 and `first-clear-cap.ts:39-52` describe the per-client rule
+  this replaces. Ticket 4 rewrites both.
