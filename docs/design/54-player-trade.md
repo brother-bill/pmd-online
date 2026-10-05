@@ -606,6 +606,45 @@ What it decided, for TR-4 and TR-5:
   the partner's `done` only for the requester, because the partner already
   heard "Trade complete" at `committed`. `readyDeadline` is not shown yet.
 
+**TR-4 landed 2026-10-05** (`core/services/trade/trade-session.service.ts`,
+`core/services/party/activity-busy.ts`). What it decided, for TR-5 and TR-6:
+
+- **`start()` is the boot call, and TR-5 makes it.** It runs the ledger's
+  `recover()` and rebuilds a machine per row; until it resolves, every
+  incoming `trade` message is dropped (an early `give` would otherwise get
+  `void` for a trade this side had committed). Call it before the grant
+  drain, per TR-2.
+- **The UI seam:** `live()` is one `TradeView` or null. An incoming `ask`
+  that passes every refusal becomes live at phase `asked` and fires
+  `onIncoming(view)`; answer with `accept()` / `decline()`. `offer(rows)`,
+  `ready()`, `unready()`, `cancel()` act on the live trade; `reclaim(id)`
+  on any open escrow; `dismiss()` closes the dialog (cancelling a trade
+  still negotiating, leaving a hand-over to finish in the background).
+  `request(peerId)` answers `asked`, or why not: `not-started`, `absent`,
+  `busy`, `trading`, `pending-full`.
+- **Refusing an `ask`, in this order:** no presence for the sender (nobody
+  to name: no answer, as the invite does); inside `askMinGapMs` of the
+  same peer's last counted ask (dropped, **no answer**: a flood is owed
+  nothing, and the requester's own ask times out); an id already seen
+  (dropped); a muted team name (silent `decline`); busy, cutscene included,
+  or already in a negotiation (`busy`).
+- **Only the counterparty negotiates.** `ask`/`ans`/`offer`/`ready`/
+  `unready`/`cancel`, and a `give` while still negotiating, count only from
+  the counterparty's current peer id. `give`/`take`/`void`/`fin` otherwise
+  come from anyone: a reload changes the id, and the reply key is the proof.
+- **Every orphan answers a broadcast `give` with `void`, bystanders
+  included** (TR-1's `orphanGiveReply`): a partner that reloaded before
+  committing cannot tell itself from a stranger. The requester ignores every
+  key but its partner's, so only the row holder's answer moves anything.
+- **Event log:** one `sys` entry, kind `trade`, per ask (`out` / `prompt` /
+  `busy` / `muted`), escrow and commit (`ok` / `refused`), settle, refund,
+  reclaim and `take-after-reclaim` / `take-after-refund`. The trade id is
+  kept as its first four characters; items and counts never.
+- **`BALANCE.trade.tickMs` (1 s)** drives the timeouts and resends, and the
+  timer runs only while a trade is negotiating or escrowed.
+- **The invite does not count cutscenes yet** (§11.5 stays a follow-up):
+  `injectActivityBusy()` takes `{ cutscene: true }` for the trade only.
+
 The fleet runner gives a ticket ONE predecessor, so the pure machine rides
 with the protocol (TR-1) rather than being its own ticket. The dialog is
 presentational, so it needs only TR-1 and runs beside the ledger and the
