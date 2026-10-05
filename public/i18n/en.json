@@ -6200,6 +6200,35 @@
                 "cancelled": "The trade was called off.",
                 "declined": "{{name}} said no thanks.",
                 "busy": "{{name}} is busy right now."
+            },
+            "button": "Trade",
+            "buttonAria": "Trade with {{name}}",
+            "blocked": {
+                "busy": "You can't trade right now. Finish what you're doing first.",
+                "trading": "You already have a trade open.",
+                "pendingFull": "{{max}} hand-overs are still waiting. One has to finish before you can start another.",
+                "notStarted": "Trading is still getting ready. Try again in a moment.",
+                "absent": "{{name}} isn't in the party any more."
+            },
+            "request": {
+                "title": "Trade request",
+                "body": "{{name}} would like to trade with you.",
+                "timeout": "Nothing moves until you both press Ready. This closes by itself after {{seconds}} seconds.",
+                "look": "Look",
+                "decline": "No thanks"
+            },
+            "pending": {
+                "heading": "Unfinished trades",
+                "line": "Waiting to hand over {{items}} to {{name}}. It finishes next time you're both in a party.",
+                "item": "{{count}} {{item}}",
+                "reclaim": "Take them back",
+                "reclaimAria": "Take back {{items}} from the trade with {{name}}",
+                "confirm": {
+                    "title": "Take them back?",
+                    "body": "If {{name}} already received them, they keep your items and their side of the trade is lost for good.",
+                    "yes": "Take them back",
+                    "no": "Keep waiting"
+                }
             }
         }
     },

@@ -17,6 +17,41 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { openPartyStatus } from '../party-status-dialog/party-status-dialog.component';
 import { ZosmaRowComponent } from '../zosma-row/zosma-row.component';
 import { openWorldRoster } from '../world-roster/world-roster-dialog.component';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { TradePromptService, type TradeBlock } from '../../../../core/services/trade/trade-prompt.service';
+import type { TradeRequestRefusal } from '../../../../core/services/trade/trade-session.service';
+import { BALANCE } from '../../../config/balance.config';
+import { getItemDef } from '../../../config/item-registry';
+import { mayReclaim } from '../../../lib/trade/trade-machine';
+import type { RequesterLedgerRow } from '../../../lib/multiplayer/trade-protocol';
+
+/** Why every Trade button is off (doc 54 §6.1): the reason shown under the list. */
+const TRADE_BLOCK_KEYS: Record<TradeBlock, string> = {
+    busy: 'story.trade.blocked.busy',
+    trading: 'story.trade.blocked.trading',
+    'pending-full': 'story.trade.blocked.pendingFull',
+};
+
+/** Why a press sent nothing after all: the state moved between the paint and the press. */
+const TRADE_REFUSAL_KEYS: Record<TradeRequestRefusal, string> = {
+    'not-started': 'story.trade.blocked.notStarted',
+    absent: 'story.trade.blocked.absent',
+    busy: 'story.trade.blocked.busy',
+    trading: 'story.trade.blocked.trading',
+    'pending-full': 'story.trade.blocked.pendingFull',
+};
+
+/** One open escrow as the "unfinished trades" line reads it (doc 54 §6.4). */
+interface UnfinishedTrade {
+    readonly id: string;
+    readonly name: string;
+    /** "3 Oak Wood, 1 Big Apple". */
+    readonly items: string;
+    /** Past `reclaimAfterDays`: Take them back is offered. */
+    readonly reclaimable: boolean;
+}
+
+let nextPartyDialogId = 0;
 
 /**
  * "Play together" (doc 10 §2 session lifecycle): create a party (share the
@@ -31,6 +66,13 @@ import { openWorldRoster } from '../world-roster/world-roster-dialog.component';
  * exactly as it was: the world and a party are two rooms held at once, so a
  * player can be in either or both. With no world configured it renders
  * nothing.
+ *
+ * Each member row has a Trade button (doc 54 §6.1), and under the party
+ * section a line lists the hand-overs still waiting on someone (§6.4). Both
+ * are `TradePromptService`'s; the trade table itself opens over this dialog.
+ * The buttons are `aria-disabled`, not `disabled`, while we are busy or
+ * already trading, so a pad's focus can still land on one, and the reason
+ * is one line under the list that each of them is described by.
  */
 @Component({
     selector: 'app-party-dialog',
@@ -85,12 +127,27 @@ import { openWorldRoster } from '../world-roster/world-roster-dialog.component';
                 @for (peer of session.peers(); track peer.peerId) {
                 <li class="peer">
                     <app-rank-badge [rank]="rankBadge(peer)" />
-                    {{ peer.name }} ({{ peer.species }})
+                    <span class="peer-name">{{ peer.name }} ({{ peer.species }})</span>
+                    <button
+                        type="button"
+                        class="pmd-button trade"
+                        [attr.aria-disabled]="tradeBlockText() ? 'true' : null"
+                        [attr.aria-describedby]="tradeBlockText() ? blockedId : null"
+                        [attr.aria-label]="trans.instant('story.trade.buttonAria', { name: peer.name })"
+                        (click)="trade(peer)">
+                        {{ trans.instant('story.trade.button') }}
+                    </button>
                 </li>
                 } @empty {
                 <li class="peer waiting">Waiting for teammates…</li>
                 }
             </ul>
+            @if (session.peers().length > 0) {
+            @if (tradeBlockText(); as reason) {
+            <p class="trade-note blocked" [id]="blockedId">{{ reason }}</p>
+            }
+            <p class="trade-note" role="status">{{ tradeNotice() }}</p>
+            }
             <!-- HP, conditions and measured ping for everyone listed above -->
             <button type="button" class="pmd-button" (click)="openStatus()">
                 {{ trans.instant('story.party.status.open') }}
@@ -132,6 +189,31 @@ import { openWorldRoster } from '../world-roster/world-roster-dialog.component';
             <p class="notice join-notice" role="status">{{ text }}</p>
             } @else if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
+            }
+            @if (unfinished().length > 0) {
+            <section class="unfinished" [attr.aria-labelledby]="unfinishedId">
+                <h3 class="unfinished-heading" [id]="unfinishedId">
+                    {{ trans.instant('story.trade.pending.heading') }}
+                </h3>
+                <ul class="unfinished-list">
+                    @for (row of unfinished(); track row.id) {
+                    <li class="unfinished-row">
+                        <p class="unfinished-text">
+                            {{ trans.instant('story.trade.pending.line', { items: row.items, name: row.name }) }}
+                        </p>
+                        @if (row.reclaimable) {
+                        <button
+                            type="button"
+                            class="pmd-button reclaim"
+                            [attr.aria-label]="trans.instant('story.trade.pending.reclaimAria', { items: row.items, name: row.name })"
+                            (click)="takeBack(row)">
+                            {{ trans.instant('story.trade.pending.reclaim') }}
+                        </button>
+                        }
+                    </li>
+                    }
+                </ul>
+            </section>
             }
             </div>
             }
@@ -197,6 +279,59 @@ import { openWorldRoster } from '../world-roster/world-roster-dialog.component';
                 padding: 5px 8px;
                 margin-bottom: 4px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            .peer-name {
+                flex: 1;
+            }
+
+            .trade {
+                font-size: calc(11px * var(--ui-font-scale, 1));
+            }
+
+            .trade-note {
+                margin: 0;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+                color: var(--pmd-info);
+            }
+
+            .trade-note:empty {
+                display: none;
+            }
+
+            .unfinished {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+
+            .unfinished-heading {
+                margin: 0;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+            }
+
+            .unfinished-list {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+
+            .unfinished-row {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+
+            .unfinished-text {
+                flex: 1;
+                margin: 0;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.4;
             }
 
             .peer.self {
@@ -272,6 +407,15 @@ export class PartyDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly session = inject(PartySessionService);
     private readonly dojo = inject(DojoSessionService);
+    protected readonly trades = inject(TradePromptService);
+    private readonly crashReports = inject(CrashReportService);
+
+    private readonly uid = nextPartyDialogId++;
+    /** The one reason line every disabled Trade button is described by. */
+    protected readonly blockedId = `party-trade-blocked-${this.uid}`;
+    protected readonly unfinishedId = `party-trade-unfinished-${this.uid}`;
+    /** What the last Trade press came to, when it sent nothing. */
+    protected readonly tradeNotice = signal('');
 
     protected readonly joinCode = signal('');
     protected readonly notice = signal('');
@@ -338,6 +482,70 @@ export class PartyDialogComponent {
 
     protected openRoster(): void {
         openWorldRoster(this.dialogService);
+    }
+
+    /** Why a Trade press would send nothing, in words, or null while it would. */
+    protected tradeBlockText(): string | null {
+        const block = this.trades.blocked();
+        return block === null
+            ? null
+            : String(this.trans.instant(TRADE_BLOCK_KEYS[block], { max: BALANCE.trade.maxPending }));
+    }
+
+    /** Ask this member to trade; the table opens over this dialog once the ask is out. */
+    protected trade(peer: PeerPresence): void {
+        if (this.trades.blocked() !== null) return;
+        this.tradeNotice.set('');
+        this.trades
+            .request(peer.peerId)
+            .then(outcome => {
+                if (outcome === 'asked') return;
+                this.tradeNotice.set(
+                    String(
+                        this.trans.instant(TRADE_REFUSAL_KEYS[outcome], {
+                            name: peer.name,
+                            max: BALANCE.trade.maxPending,
+                        }),
+                    ),
+                );
+            })
+            .catch(this.crashReports.reportRejection('PartyDialogComponent.trade'));
+    }
+
+    /** The ledger's open escrows, oldest first, as the "unfinished trades" line reads them. */
+    protected readonly unfinished = computed<UnfinishedTrade[]>(() => {
+        const now = Date.now();
+        return this.trades.pending().map(row => ({
+            id: row.id,
+            name: row.peerName,
+            items: this.itemList(row),
+            reclaimable: mayReclaim(row, now),
+        }));
+    });
+
+    private itemList(row: RequesterLedgerRow): string {
+        return row.out
+            .map(([itemId, qty]) =>
+                String(this.trans.instant('story.trade.pending.item', { count: qty, item: getItemDef(itemId)?.name ?? itemId })),
+            )
+            .join(', ');
+    }
+
+    /**
+     * "Take them back" (doc 54 §4.4), behind a yes/no that says the risk:
+     * if the partner did take the hand-over, this side now exists twice and
+     * theirs is lost. Focus starts on keeping the wait.
+     */
+    protected async takeBack(row: UnfinishedTrade): Promise<void> {
+        const agreed = await this.dialogService.confirm({
+            title: String(this.trans.instant('story.trade.pending.confirm.title')),
+            body: String(this.trans.instant('story.trade.pending.confirm.body', { name: row.name })),
+            confirmLabel: String(this.trans.instant('story.trade.pending.confirm.yes')),
+            cancelLabel: String(this.trans.instant('story.trade.pending.confirm.no')),
+            defaultTo: 'cancel',
+        });
+        if (!agreed) return;
+        await this.trades.reclaim(row.id);
     }
 
     protected async leave(): Promise<void> {
