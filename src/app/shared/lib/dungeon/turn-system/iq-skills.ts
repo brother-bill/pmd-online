@@ -61,12 +61,16 @@ import { hasIqSkill, iqGroupFor, calcPMDTypeEffectiveness, pmdGenerations } from
 
 /** Whether `entity` currently has `skillName` active (unlocked for its group). */
 export function active(entity: DungeonEntity, skillName: string): boolean {
-    const { iq, iqGroup } = entity.stats;
-    return iq != null && iqGroup != null && hasIqSkill(iq, iqGroup, skillName);
+    return activeStats(entity.stats, skillName);
 }
 
-/** Same check against a bare stats object (used before an entity exists). */
+/**
+ * Same check against a bare stats object (used before an entity exists). An
+ * explicit `iqSkills` list (a teammate's mirror, doc 55 §4.2) is the answer
+ * outright; everything else derives it from IQ and group.
+ */
 function activeStats(stats: EntityStats, skillName: string): boolean {
+    if (stats.iqSkills) return stats.iqSkills.includes(skillName);
     return (
         stats.iq != null && stats.iqGroup != null && hasIqSkill(stats.iq, stats.iqGroup, skillName)
     );

@@ -1,4 +1,4 @@
-import { EventBus, AppEvents } from '../../../events';
+import { EventBus, AppEvents, type EventMap } from '../../../events';
 import { areHostile, isEnemy } from './entity-queries';
 import { chebyshev, dirToDelta } from '../grid-util';
 import {
@@ -11,7 +11,13 @@ import type { PMDBeamShape, PMDDamageResult, PMDMove } from '../../pokemon-data'
 import { applyEnemyDamageTuning } from '../../../config/balance.config';
 import { DungeonConfig } from '../../../config/dungeon.config';
 import { getItemDef } from '../../../config/item-registry';
-import type { DungeonEntity, EntityAction, StatusType, TurnEngineContext } from './entity-types';
+import type {
+    CombatEvent,
+    DungeonEntity,
+    EntityAction,
+    StatusType,
+    TurnEngineContext,
+} from './entity-types';
 import { logLine, type AddMessage, type LogLine } from './log-line';
 import { statLabel } from './stat-label';
 import {
@@ -111,6 +117,24 @@ export function resultImpactDelayMs(result: {
     targetPosition?: { x: number; y: number };
 }): number {
     return impactDelayMs(result.animationType, result.attackerPosition, result.targetPosition);
+}
+
+/**
+ * Raise one combat event: on the EventBus, or — when the context captures
+ * (a host resolving a teammate's strike, doc 55 §4.3) — into its hook
+ * instead. The one way this file emits, so a capturing resolution can never
+ * leak a number or a faint onto the host's screen through a missed site.
+ */
+function emitCombat<K extends CombatEvent['event']>(
+    context: TurnEngineContext,
+    event: K,
+    payload: EventMap[K],
+): void {
+    if (context.captureCombatEvent) {
+        context.captureCombatEvent({ event, payload } as CombatEvent);
+        return;
+    }
+    EventBus.emit(event, payload);
 }
 
 /**
@@ -571,18 +595,18 @@ export class CombatResolver {
             });
         }
         if (!damp && dexEarly?.selfdestruct === 'always' && attacker.stats.hp > 0) {
-            EventBus.emit(AppEvents.SCREEN_FLASH, { preset: 'explosion' });
+            emitCombat(context, AppEvents.SCREEN_FLASH, { preset: 'explosion' });
             context.recordFatalDamage?.(attacker, { source: attacker.speciesName, move: moveName, damage: attacker.stats.hp });
             attacker.stats.hp = 0;
             context.addMessage('dungeon.log.combat.blew-up', { name: attacker.speciesName });
             context.addMessage(fainted(attacker));
-            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+            emitCombat(context, AppEvents.ENTITY_DAMAGED, {
                 entityId: attacker.id,
                 damage: attacker.stats.maxHp,
                 remainingHp: 0,
                 visualDelayMs: 0,
             });
-            EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+            emitCombat(context, AppEvents.ENTITY_DEFEATED, {
                 entityId: attacker.id,
                 defeatedBy: attacker.id,
             });
@@ -667,7 +691,7 @@ export class CombatResolver {
             }
             messages.push(tookDamage(target, hit.damage));
             if (real) {
-                EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                emitCombat(context, AppEvents.ENTITY_DAMAGED, {
                     entityId: target.id,
                     damage: hit.damage,
                     remainingHp: Math.max(0, target.stats.hp),
@@ -686,7 +710,7 @@ export class CombatResolver {
                     target.stats.hp = 0;
                     targetDefeated = true;
                     messages.push(fainted(target));
-                    EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+                    emitCombat(context, AppEvents.ENTITY_DEFEATED, {
                         entityId: target.id,
                         defeatedBy: attacker.id,
                     });
@@ -824,7 +848,7 @@ export class CombatResolver {
             });
             context.addMessage(paid);
             messages.push(paid);
-            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+            emitCombat(context, AppEvents.ENTITY_DAMAGED, {
                 entityId: attacker.id,
                 damage: cost,
                 remainingHp: attacker.stats.hp,
@@ -1636,7 +1660,7 @@ export class CombatResolver {
         });
 
         // Emit damage event (visuals wait out projectile travel time)
-        EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+        emitCombat(context, AppEvents.ENTITY_DAMAGED, {
             entityId: target.id,
             damage: finalDamage,
             remainingHp: Math.max(0, target.stats.hp),
@@ -1669,7 +1693,7 @@ export class CombatResolver {
             targetDefeated = true;
             messages.push(fainted(target));
 
-            EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+            emitCombat(context, AppEvents.ENTITY_DEFEATED, {
                 entityId: target.id,
                 defeatedBy: attacker.id,
             });
@@ -1705,7 +1729,7 @@ export class CombatResolver {
                     source: target.speciesName,
                     ability: target.stats.ability ?? '',
                 });
-                EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                emitCombat(context, AppEvents.ENTITY_DAMAGED, {
                     entityId: attacker.id,
                     damage: share,
                     remainingHp: attacker.stats.hp,
@@ -1713,7 +1737,7 @@ export class CombatResolver {
                 });
                 if (attacker.stats.hp <= 0) {
                     context.addMessage(fainted(attacker));
-                    EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+                    emitCombat(context, AppEvents.ENTITY_DEFEATED, {
                         entityId: attacker.id,
                         defeatedBy: target.id,
                     });
@@ -1744,7 +1768,7 @@ export class CombatResolver {
             context.recordFatalDamage?.(attacker, { source: 'Recoil', move: moveName, damage: recoil });
             attacker.stats.hp = Math.max(0, attacker.stats.hp - recoil);
             context.addMessage('dungeon.log.combat.recoil', { name: attacker.speciesName });
-            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+            emitCombat(context, AppEvents.ENTITY_DAMAGED, {
                 entityId: attacker.id,
                 damage: recoil,
                 remainingHp: attacker.stats.hp,
@@ -1752,7 +1776,7 @@ export class CombatResolver {
             });
             if (attacker.stats.hp <= 0) {
                 context.addMessage(fainted(attacker));
-                EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+                emitCombat(context, AppEvents.ENTITY_DEFEATED, {
                     entityId: attacker.id,
                     defeatedBy: attacker.id,
                 });
@@ -1827,14 +1851,14 @@ export class CombatResolver {
                 dealRecoil: (e: DungeonEntity, amount: number) => {
                     context.recordFatalDamage?.(e, { source: target.speciesName, move: 'Contact retaliation', damage: amount });
                     e.stats.hp = Math.max(0, e.stats.hp - amount);
-                    EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                    emitCombat(context, AppEvents.ENTITY_DAMAGED, {
                         entityId: e.id,
                         damage: amount,
                         remainingHp: e.stats.hp,
                         visualDelayMs: 0,
                     });
                     if (e.stats.hp <= 0) {
-                        EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+                        emitCombat(context, AppEvents.ENTITY_DEFEATED, {
                             entityId: e.id,
                             defeatedBy: target.id,
                         });
@@ -2265,7 +2289,7 @@ export class CombatResolver {
         target.stats.hp -= damage;
         const msg = tookDamage(target, damage);
         context.addMessage(msg);
-        EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+        emitCombat(context, AppEvents.ENTITY_DAMAGED, {
             entityId: target.id,
             damage,
             remainingHp: Math.max(0, target.stats.hp),
@@ -2282,7 +2306,7 @@ export class CombatResolver {
             target.stats.hp = 0;
             targetDefeated = true;
             context.addMessage(fainted(target));
-            EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+            emitCombat(context, AppEvents.ENTITY_DEFEATED, {
                 entityId: target.id,
                 defeatedBy: attacker.id,
             });

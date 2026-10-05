@@ -3,6 +3,8 @@ import { trapDef, trapDisplayName } from '../../../config/trap-table';
 import type { Scene } from 'phaser';
 import { emitMoveVfx, emitStrikeSfx, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import type { MoveVfxHit, StrikeSfx } from './combat-vfx';
+import { rollConfusedDirection } from './confusion-roll';
+import { replicatedHitsFromResults } from './replicated-hits';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import type { Tile } from '../../dungeon-mystery';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
@@ -68,7 +70,7 @@ import {
     terrifiedBlocksMove,
     tormentBlocksMove,
 } from './status-engine';
-import { chance, gameplayRng, pick, randInt } from '../rng';
+import { chance, gameplayRng, randInt } from '../rng';
 import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDAbilityMechanic, getPMDMove } from '../../pokemon-data';
 import {
     abilityDoubleStrikes,
@@ -112,7 +114,6 @@ import {
     iqMapSurveyor,
     iqStairSensor,
     iqAcuteSniffer,
-    iqNontraitor,
     iqBellyCapMultiplier,
     applyDeepBreatherOnEntry,
 } from './iq-skills';
@@ -4306,48 +4307,12 @@ export class TurnEngine implements TurnEngineContext {
         return true;
     }
 
-    /**
-     * MP host (doc 10 §2): serialize resolved combat outcomes for the wire.
-     * Target identity crosses clients as a peer id (player-side) or enemy
-     * id — entity object ids for remote mirrors are `peer-<peerId>` local
-     * conventions, so we map through the entity flags instead.
-     */
+    /** MP host (doc 10 §2): serialize resolved combat outcomes for the wire. */
     private buildReplicatedHits(results: CombatResult[]): ReplicatedHit[] {
-        const hits: ReplicatedHit[] = [];
-        for (const result of results) {
-            if (!result.targetId) continue; // whiff into empty air
-            const target = this.getEntitiesById(result.targetId);
-            // Struggle removes a KO'd target before returning its result, so
-            // its stable escort id is the only remaining way to serialize it.
-            if (!target && !result.targetId.startsWith('escort-')) continue;
-            const hit: ReplicatedHit = {
-                miss: !result.hit,
-                damage: result.damage,
-                crit: result.isCritical === true,
-                eff: result.typeEffectiveness,
-                status: result.statusApplied?.length ? result.statusApplied : undefined,
-                boosts:
-                    result.boostDeltas && Object.keys(result.boostDeltas).length > 0
-                        ? result.boostDeltas
-                        : undefined,
-                heal: result.healed && result.healed > 0 ? result.healed : undefined,
-            };
-            if (!target) {
-                hit.targetEscortId = result.targetId;
-            } else if (target.isRemotePeer) {
-                hit.targetPeerId = (target as { peerId?: string }).peerId;
-            } else if (target.isPlayer) {
-                hit.targetPeerId = this.localPeerId?.();
-            } else if (!target.isAlly) {
-                hit.targetEnemyId = target.id;
-            } else if (target.id.startsWith('escort-')) {
-                hit.targetEscortId = target.id;
-            } else {
-                continue; // roster allies are local-only; shared escorts use their explicit target above
-            }
-            if (hit.targetPeerId || hit.targetEnemyId || hit.targetEscortId) hits.push(hit);
-        }
-        return hits;
+        return replicatedHitsFromResults(results, {
+            entityById: id => this.getEntitiesById(id),
+            localPeerId: this.localPeerId?.(),
+        });
     }
 
     /**
@@ -5129,35 +5094,18 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * Confusion roll (doc 07 §1): 50% chance the committed action flails in a
      * random direction. Shared by the AI path (`redirectIfConfused`) and the
-     * leader's own input path, which asks BEFORE its sprite commits.
+     * leader's own input path, which asks BEFORE its sprite commits. The roll
+     * itself is `confusion-roll.ts`, which the party host resolves with too.
      */
     private rollConfusedDirection(
         entity: DungeonEntity,
         kind: 'move' | 'attack',
     ): Direction8 | 'hold' | null {
-        if (!this.statusEngine.confusionRoll(entity)) return null;
-        this.addMessage('dungeon.log.status.confusion.flailed', { name: entity.speciesName });
-
-        const dirs = Object.keys(DIRECTION_OFFSETS) as Direction8[];
-
-        // Nontraitor IQ: a confused holder won't swing at its own side. Pick
-        // only from directions with no living ally; if fully boxed in by
-        // allies, hold rather than commit friendly fire.
-        if (kind === 'attack' && iqNontraitor(entity)) {
-            const entityIsTeam = entity.isPlayer || entity.isAlly;
-            const safeDirs = dirs.filter(d => {
-                const off = DIRECTION_OFFSETS[d];
-                const occ = this.getEntityAt({
-                    x: entity.position.x + off.x,
-                    y: entity.position.y + off.y,
-                });
-                return !occ || occ.stats.hp <= 0 || (occ.isPlayer || occ.isAlly) !== entityIsTeam;
-            });
-            if (safeDirs.length === 0) return 'hold';
-            return pick(safeDirs);
-        }
-
-        return pick(dirs);
+        return rollConfusedDirection(entity, kind, {
+            confusionRoll: e => this.statusEngine.confusionRoll(e),
+            getEntityAt: pos => this.getEntityAt(pos),
+            addMessage: (key, params) => this.addMessage(key, params),
+        });
     }
 
     /**

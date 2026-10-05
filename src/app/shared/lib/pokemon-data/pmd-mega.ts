@@ -135,6 +135,15 @@ export function megaEligibility(
     return undefined;
 }
 
+/**
+ * A mega forme by its base species and forme suffix ("Charizard" + "Mega-X").
+ * What a teammate's `CombatSheet` names (doc 55 §4.2): the host rebuilds the
+ * body's types from the forme it reports, never from a stone it may not see.
+ */
+export function megaFormeByName(baseSpecies: string, forme: string): MegaForme | undefined {
+    return BY_BASE.get(normSpecies(baseSpecies))?.find(m => m.forme === forme);
+}
+
 /** Loose species match — dex base names vs roster species (case/spacing). */
 function sameSpecies(a: string, b: string): boolean {
     return normSpecies(a) === normSpecies(b);
