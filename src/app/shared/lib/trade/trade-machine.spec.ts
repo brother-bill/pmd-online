@@ -846,6 +846,12 @@ function runSchedule(seed: number): { world: World; held: number } {
     const rng = mulberry32(seed);
     const world = new World(rng);
     const initial = world.census();
+    // census() returns sorted entries, so its JSON is a canonical form: the
+    // per-step check below compares that string and only builds a vitest
+    // assertion on a mismatch. 150 seeds x 800 steps of `toEqual` cost ~2s,
+    // over the 5s default on the slower CI runner (bump run 37270315547);
+    // the check itself is unchanged and fails with the same message.
+    const initialKey = JSON.stringify(initial);
     world.drop = 0.08;
     world.dup = 0.08;
     const players = [world.clients.A, world.clients.B];
@@ -875,7 +881,8 @@ function runSchedule(seed: number): { world: World; held: number } {
         } else {
             world.forget(pickPlayer());
         }
-        expect(world.census(), `seed ${seed} step ${i}`).toEqual(initial);
+        const census = world.census();
+        if (JSON.stringify(census) !== initialKey) expect(census, `seed ${seed} step ${i}`).toEqual(initial);
     }
 
     // Mid-chaos, every trade that moved anything is settled or held: an open
