@@ -85,6 +85,13 @@ export class DungeonPlayer {
     /** When this returns true a UI layer (ground menu) owns input — gameplay polling pauses. */
     public isUiCaptured?: () => boolean;
     /**
+     * Is the player's Sprint binding held on this pad or the keyboard
+     * (`INPUT_ACTIONS.SPRINT` — Shift / B / pad Ⓑ by default)? Wired by the
+     * scene to `HeldInputService`, which owns the bindings and the keyboard.
+     * Unset, the walker never runs.
+     */
+    public sprintHeld?: (pad: Gamepad | null) => boolean;
+    /**
      * Confusion (doc 07 §1), wired by the turn engine. The leader's step and
      * swing animate straight off the keypress, so the roll has to happen HERE,
      * at the moment of commit — redirecting later would leave the sprite
@@ -129,12 +136,19 @@ export class DungeonPlayer {
     private readonly destroy$ = new Subject<void>();
     private readonly input$ = new Subject<MovementInput>();
 
-    public isBKeyHeld = false;
     private pendingIdleAfterWalk = false;
 
-    /** Run modifier: keyboard B or gamepad B. */
+    /** Run modifier: the Sprint binding, as this frame read it (`sprintHeld`). */
     public get isRunHeld(): boolean {
-        return this.isBKeyHeld || this.gamepadRunHeld;
+        return this.runHeld;
+    }
+
+    /**
+     * Once a frame, before anything moves. A menu owns the pad AND the
+     * keyboard, so neither runs underneath it.
+     */
+    private readRunHeld(pad: Gamepad | null, uiCaptured: boolean): void {
+        this.runHeld = !uiCaptured && (this.sprintHeld?.(pad) ?? false);
     }
 
     // Rotation lock (Z key / gamepad Y)
@@ -144,7 +158,7 @@ export class DungeonPlayer {
     private zKey?: Phaser.Input.Keyboard.Key;
     private prevGamepadY = false;
     private prevGamepadA = false;
-    private gamepadRunHeld = false;
+    private runHeld = false;
     private lastDiagonalTime = 0;
     private readonly DIAGONAL_GRACE_MS = 120;
 
@@ -308,7 +322,8 @@ export class DungeonPlayer {
                     if (!this.sprite?.scene || !this.shadow?.scene) return;
 
                     // Gamepad buttons: Y = rotation lock (+ target cycle),
-                    // B = run modifier, A = attack (mirrors Z / B / SPACE).
+                    // A = attack (mirrors Z / SPACE). Run is the Sprint
+                    // binding, read below for the keyboard and pad at once.
                     // Polled straight from navigator.getGamepads — Phaser's
                     // plugin misses pads connected before the canvas booted
                     // (see gamepad-poll.ts).
@@ -321,7 +336,6 @@ export class DungeonPlayer {
                         // rotation on the frame input returns to gameplay.
                         this.prevGamepadA = padButtonPressed(gamepad, LibGamepadButton.A);
                         this.prevGamepadY = padButtonPressed(gamepad, LibGamepadButton.Y);
-                        this.gamepadRunHeld = false;
                     } else if (gamepad) {
                         const yPressed = padButtonPressed(gamepad, LibGamepadButton.Y);
                         if (yPressed && !this.prevGamepadY) {
@@ -335,14 +349,11 @@ export class DungeonPlayer {
                         }
                         this.prevGamepadY = yPressed;
 
-                        this.gamepadRunHeld = padButtonPressed(gamepad, LibGamepadButton.B);
-
                         const aPressed = padButtonPressed(gamepad, LibGamepadButton.A);
                         gamepadAttack = aPressed && !this.prevGamepadA;
                         this.prevGamepadA = aPressed;
-                    } else {
-                        this.gamepadRunHeld = false;
                     }
+                    this.readRunHeld(gamepad, uiCaptured);
 
                     // A Z press swallowed mid-step fires now that we're free
                     if (
@@ -456,8 +467,8 @@ export class DungeonPlayer {
         // Convert delta from ms to seconds
         const dt = delta / 1000;
 
-        // If user toggles space mid-step, we read this.isSpaceHeld each frame
-        // to adjust movement speed. The pace is shared with every follower
+        // Sprint pressed or let go mid-step changes the pace on this frame:
+        // `isRunHeld` is re-read every frame. The pace is shared with every follower
         // (grid-walk.ts) — allies and enemies size their walk tween from it.
         const moveDistance = gridWalkSpeedPxPerSec(this.isRunHeld) * dt;
 
@@ -1245,14 +1256,6 @@ export class DungeonPlayer {
             if (!key) continue;
             bindKey(key, 'down', () => this.keyTaps.tapped(key));
         }
-
-        const BKey = kb?.addKey('B');
-        bindKey(BKey, 'down', () => {
-            this.isBKeyHeld = true;
-        });
-        bindKey(BKey, 'up', () => {
-            this.isBKeyHeld = false;
-        });
 
         // Rotation lock + enemy target cycling. Z is the default; C and R
         // are alternates so WASD players aren't reaching across the board
