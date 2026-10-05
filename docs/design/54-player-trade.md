@@ -587,6 +587,25 @@ What it decided, for TR-4 and TR-5:
   Dropping an open escrow would strand the partner's side if they had
   already committed. A new game (`resetSave`) wipes it.
 
+**TR-3 landed 2026-10-05** (`trade-dialog.component.ts`). What TR-5 adapts:
+
+- **Data:** `TradeDialogData` is `{ view, bag, actions }`. The bag is a
+  second signal of `{ itemId, qty, stickyQty }` stacks, because `TradeView`
+  carries only the table and the dialog injects no save service.
+  `TradeDialogActions` is `setOffer(rows)` (my whole side, replacing what was
+  there), `toggleReady()`, `cancel()` and `done()`. The dialog never closes
+  itself: `done()` and `cancel()` are TR-5's to turn into a close.
+- **Stages:** Ready shows while the phase is `asking`/`asked`/`open` and is
+  `aria-disabled` unless `canEdit` and something is on the table. Cancel
+  follows `canCancel`. Done shows once nothing is moving and the phase is
+  past negotiation, which includes the partner's `committed`, since its
+  `fin` may never come.
+- **The picker's ceiling** is the loose copies, capped at
+  `stackCapFor(id) × maxRows`, which is the receiving parser's bound.
+- **The live region** speaks `lastChange` and nothing else. It announces
+  the partner's `done` only for the requester, because the partner already
+  heard "Trade complete" at `committed`. `readyDeadline` is not shown yet.
+
 **TR-4 landed 2026-10-05** (`core/services/trade/trade-session.service.ts`,
 `core/services/party/activity-busy.ts`). What it decided, for TR-5 and TR-6:
 
