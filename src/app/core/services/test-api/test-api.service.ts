@@ -351,7 +351,8 @@ export class TestApiService {
         // current floor" begins for `combatTrace`.
         if (engine) {
             this.combatLabels.length = 0;
-            this.combatLogAfter = this.store.messages().at(-1) ?? null;
+            const messages = this.store.messages();
+            this.combatLogAfter = messages[messages.length - 1] ?? null;
         }
     }
 
