@@ -221,14 +221,25 @@ export const BALANCE = {
      * backstop. Only armed with two or more players standing on the floor:
      * alone (solo, or everyone else down, on the stairs or not here yet)
      * there is no timer (`turnClockPeers`).
+     *
+     * 25s since 2026-10-05 (owner: "We should add a longer grace period too,
+     * like 25 seconds for a move"). The floor host's skip timer and every
+     * client's countdown read this one value: nobody publishes a deadline,
+     * so a second copy of this number anywhere is two screens disagreeing.
      */
-    coopTurnTimeoutMs: 15_000,
+    coopTurnTimeoutMs: 25_000,
     /**
      * How long a co-op turn runs before its clock is SHOWN (over the player's
      * sprite and in the party sidebar), so an ordinary turn never flashes a
      * countdown. The clock appears with `coopTurnTimeoutMs - this` left.
      */
     coopTurnClockGraceMs: 5_000,
+    /**
+     * The sidebar's countdown is spoken twice, not once a second: when it
+     * appears, and again as a final warning once this little is left
+     * (`TurnClockAnnouncer`).
+     */
+    coopTurnClockWarnMs: 5_000,
     /**
      * The host found an overdue turn clock it could not act on yet (mid
      * replay, or the player is watching a cutscene): it looks again after

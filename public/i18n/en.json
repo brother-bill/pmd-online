@@ -3830,6 +3830,11 @@
             "waiting": "waiting for {{names}}…",
             "waiting-on": "⏳ Waiting for {{names}} · {{seconds}}s",
             "your-clock": "⏳ Your move · {{seconds}}s left",
+            "clock": {
+                "waiting": "⏳ Waiting for {{names}}",
+                "yours": "⏳ Your move",
+                "seconds": "{{seconds}}s"
+            },
             "enemy-near": "⚔ enemy near",
             "enemy-near-label": "Enemy in combat range",
             "floor-host-label": "Floor host",
