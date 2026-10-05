@@ -3226,6 +3226,29 @@ export const BALANCE = {
         /** Run ids this client remembers having been paid for. */
         settledRunsKept: 8,
     },
+    /**
+     * Player trade over the party room (doc 54 §7). The commit resend reuses
+     * `INTENT_RESEND_INTERVAL_MS`, which is wire-semantic and stays in
+     * `protocol.ts`.
+     */
+    trade: {
+        /** Rows one side may put on the table; also the parser's row bound. */
+        maxRows: 8,
+        /** Escrows a requester may have outstanding before a new trade is refused. */
+        maxPending: 3,
+        /** An unanswered `ask` (and the partner's prompt) gives up after this. */
+        askTimeoutMs: 30_000,
+        /** A Ready that has not led to a hand-over by now cancels the trade. */
+        readyTimeoutMs: 60_000,
+        /** Incoming `ask`s from one peer closer together than this are dropped. */
+        askMinGapMs: 5_000,
+        /** A `give` whose partner's peer id has gone is broadcast this often. */
+        orphanResendMs: 30_000,
+        /** An escrow older than this may be taken back (doc 54 §4.4, owner Q5). */
+        reclaimAfterDays: 7,
+        /** How long a settled partner row is kept to answer a late `give`. */
+        tombstoneDays: 90,
+    },
 } as const;
 
 /**
