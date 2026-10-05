@@ -1,5 +1,6 @@
 import type { PMDMoveRange } from '../lib/pokemon-data';
 import type { FlowerColour, FlowerSpecies, FlowerSpeciesDef } from './flower-genetics';
+import type { ThemeTag } from './dungeon-registry';
 
 // ─── the five tables ───
 //
@@ -2162,7 +2163,7 @@ export const BALANCE = {
      * here). Pearls sell on the spot — Whiscash trades them for Poké rather
      * than minting new registry items whose CDN textures don't exist yet.
      */
-    fishJunkWeights: { pearl: 30, bigPearl: 8, berry: 40, furniture: 12, lines: 10 },
+    fishJunkWeights: { pearl: 30, bigPearl: 8, berry: 40, furniture: 12, lines: 10, material: 20 },
     /** Instant sale value of a pearl / big pearl pulled from the pond. */
     fishPearlMoney: 140,
     fishBigPearlMoney: 700,
@@ -2352,6 +2353,55 @@ export const BALANCE = {
          * Watering Can keeps its own garden price (400 to buy, nothing back).
          */
         toolPrice: { buy: 300, sell: 75 },
+        /**
+         * The biome haul a clear brings home (doc 53 §2.1, `material-haul.ts`).
+         *
+         * `weight` is a row's chance within its dungeon's pool, by how common
+         * the material is THERE — not its price band: a crystal cave hauls
+         * crystal often enough to notice. A dungeon's pool is the union of its
+         * tags' rows, and an id on two of its tags takes the higher weight.
+         *
+         * Rolls are `rollsBase` plus one per `floorsPerExtraRoll` floors
+         * cleared, capped at `rollsMax`; each roll is `qtyMin`–`qtyMax` units.
+         * So a 5-floor Tiny Woods clear is 3 rolls of about 2 wood or twigs —
+         * roughly 18 Poké at sell price against its 125-Poké `clearMoney`. The
+         * haul is worth crafting, never worth farming for the till.
+         */
+        haul: {
+            weight: { common: 6, uncommon: 3, rare: 1 },
+            rollsBase: 2,
+            floorsPerExtraRoll: 5,
+            rollsMax: 6,
+            qtyMin: 1,
+            qtyMax: 3,
+            /**
+             * What each theme tag yields. Raw finds only: the intermediates
+             * (plank, nails, glass, cloth, ingot) are crafted, and leather is
+             * the workshop shelf's. `material-haul.spec.ts` fails on a
+             * `ThemeTag` with no row and on an id that is not a `material`.
+             */
+            table: {
+                forest: { common: ['wood', 'twigs'], uncommon: ['plant_fiber'], rare: [] },
+                meadow: { common: ['plant_fiber', 'twigs'], uncommon: ['wool_tuft'], rare: [] },
+                jungle: { common: ['wood', 'plant_fiber'], uncommon: ['twigs'], rare: [] },
+                grass: { common: ['plant_fiber'], uncommon: ['twigs'], rare: [] },
+                ice: { common: ['twigs'], uncommon: ['wool_tuft'], rare: ['crystal_shard'] },
+                electric: { common: ['copper_ore'], uncommon: ['wool_tuft'], rare: [] },
+                fire: { common: ['sand'], uncommon: ['iron_ore', 'copper_ore'], rare: [] },
+                water: { common: ['shell', 'sand'], uncommon: ['clay'], rare: [] },
+                cave: { common: ['clay'], uncommon: ['iron_ore', 'copper_ore'], rare: ['crystal_shard'] },
+                rock: { common: ['clay'], uncommon: ['iron_ore'], rare: ['gold_nugget'] },
+                crystal: { common: ['sand'], uncommon: ['copper_ore'], rare: ['crystal_shard'] },
+                mountain: { common: ['wood', 'twigs'], uncommon: ['iron_ore', 'feather'], rare: [] },
+                desert: { common: ['sand'], uncommon: ['clay'], rare: ['gold_nugget'] },
+                steel: { common: ['iron_ore'], uncommon: ['copper_ore'], rare: [] },
+                ruin: { common: ['clay'], uncommon: ['copper_ore'], rare: ['gold_nugget'] },
+                sky: { common: ['feather'], uncommon: ['wool_tuft'], rare: [] },
+                spooky: { common: ['twigs', 'wood'], uncommon: [], rare: [] },
+                space: { common: ['sand'], uncommon: ['iron_ore'], rare: ['crystal_shard'] },
+                poison: { common: ['plant_fiber'], uncommon: ['clay'], rare: [] },
+            } satisfies Record<ThemeTag, Record<'common' | 'uncommon' | 'rare', readonly string[]>>,
+        },
     },
 
     // ─── The garden (doc 31 §2.1, D4) ───

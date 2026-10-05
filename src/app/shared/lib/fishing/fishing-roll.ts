@@ -38,7 +38,12 @@ export type FishingCatch =
           sizeCm: number;
           isContest: boolean;
       }
-    | { kind: 'junk'; junk: FishingJunkEntry; berryItemId: string | null };
+    | {
+          kind: 'junk';
+          junk: FishingJunkEntry;
+          /** Draw 3's pick: the berry, or a `material` row's item. Named for the berry, which came first. */
+          berryItemId: string | null;
+      };
 
 /** Fixed draws per roll: junk gate, table pick, entry pick, shiny, size. */
 export const DRAWS_PER_ROLL = 5;
@@ -61,9 +66,10 @@ export function rollBite(ctx: CatchRollContext): FishingCatch {
     if (isJunk) {
         // Draw 2: junk table pick.
         const junk = FISHING_JUNK[weightedIndex(FISHING_JUNK.map(j => j.weight))];
-        // Draw 3: berry pick (or a burned draw to keep the count fixed).
+        // Draw 3: the berry's or material's pick (or a burned draw to keep
+        // the count fixed).
         let berryItemId: string | null = null;
-        if (junk.kind === 'berry' && junk.itemIds) {
+        if ((junk.kind === 'berry' || junk.kind === 'material') && junk.itemIds) {
             berryItemId = junk.itemIds[randInt(junk.itemIds.length)];
         } else {
             randInt(1);
