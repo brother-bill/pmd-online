@@ -4,9 +4,11 @@ import {
     bankTotal,
     cafeLevel,
     emptyRestaurantRecord,
+    healRestaurantRecord,
     payRun,
     payStaleBanks,
     renameCafe,
+    restaurantRecordForDay,
     restaurantRecordOf,
     settleDay,
     starGrantItem,
@@ -47,7 +49,7 @@ describe('restaurant records (doc 45 §7.3, §16.4)', () => {
         expect(two.share).toBe(Math.round((1000 / 2) * R.partyBonus[1]));
     });
 
-    it('pays half above the local day budget, and says what it held back', () => {
+    it('pays half above the game day budget, and says what it held back', () => {
         const record = { ...emptyRestaurantRecord(), dayKey: DAY, pokeToday: R.run.fullPayPokePerDay - 100 };
         const day = settleDay(record, outcome({ takings: 500 }), DAY);
         expect(day.share).toBe(100 + 400 * R.softCapPayMult);
@@ -55,9 +57,34 @@ describe('restaurant records (doc 45 §7.3, §16.4)', () => {
         expect(day.record.pokeToday).toBe(R.run.fullPayPokePerDay - 100 + day.share);
     });
 
-    it('rolls the budget over on a new local day', () => {
+    it('rolls the budget over on a new game day', () => {
         const record = { ...emptyRestaurantRecord(), dayKey: '2026-09-22', pokeToday: 99_999 };
         expect(settleDay(record, outcome(), DAY).share).toBe(600);
+    });
+
+    describe('the game-day heal (#1453)', () => {
+        /** 20:00 EDT on the 23rd — game day 2026-09-23, already the 24th in Tokyo. */
+        const NOW = new Date('2026-09-24T00:00:00Z');
+
+        it('a future JST budget stamp heals to today: no fresh budget, none lost', () => {
+            const spent = { ...emptyRestaurantRecord(), dayKey: '2026-09-24', pokeToday: R.run.fullPayPokePerDay };
+            // A full budget stays full: the share is the soft-capped one.
+            const day = settleDay(spent, outcome({ takings: 500 }), DAY);
+            expect(day.share).toBe(500 * R.softCapPayMult);
+            expect(day.record).toMatchObject({ dayKey: DAY, pokeToday: R.run.fullPayPokePerDay + day.share });
+            // A partial one keeps exactly its room.
+            const partial = restaurantRecordForDay({ ...spent, pokeToday: 100 }, DAY);
+            expect(partial).toMatchObject({ dayKey: DAY, pokeToday: 100 });
+        });
+
+        it('healRestaurantRecord moves only a stamp ahead of today, keeping its count', () => {
+            const jst = { ...emptyRestaurantRecord(), dayKey: '2026-09-24', pokeToday: 700 };
+            expect(healRestaurantRecord(jst, NOW)).toMatchObject({ dayKey: DAY, pokeToday: 700 });
+            const past = { ...emptyRestaurantRecord(), dayKey: '2026-09-22', pokeToday: 700 };
+            expect(healRestaurantRecord(past, NOW)).toBe(past);
+            const fresh = emptyRestaurantRecord();
+            expect(healRestaurantRecord(fresh, NOW)).toBe(fresh);
+        });
     });
 
     it('counts stars into café level and keeps the best day per layout', () => {

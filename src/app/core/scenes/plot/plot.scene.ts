@@ -2028,9 +2028,9 @@ export class PlotScene extends DistrictScene {
      *
      * This is the ONLY in-home day advance. `homeSleptDay` is what D4's
      * growth tick reads to decide that a night has passed for this player —
-     * the day key is the DEVICE's (doc 24's per-player pacing rule), and the
-     * stamp is idempotent within a day, so a player who naps twice does not
-     * age their garden twice and is told so.
+     * the day key is the game day (#1453), and the stamp is idempotent
+     * within a day, so a player who naps twice does not age their garden
+     * twice and is told so.
      */
     private async sleepHere(): Promise<void> {
         if (this.refuseWhileVisiting()) return;
@@ -2048,7 +2048,7 @@ export class PlotScene extends DistrictScene {
             const { advanced } = await this.records.recordHomeSleep();
             // A night in a bed IS a day for the garden (doc 31 §2.3: "passes
             // the day → the flower timer ticks"), and only on a real advance:
-            // `recordHomeSleep` is idempotent within a local day, so a second
+            // `recordHomeSleep` is idempotent within a game day, so a second
             // nap reports `advanced: false` and the garden does not age twice.
             let report: GardenRollReport | undefined;
             if (advanced) {

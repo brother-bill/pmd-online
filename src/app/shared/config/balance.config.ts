@@ -1983,7 +1983,7 @@ export const BALANCE = {
     /** Tickets for a draw — enough that a hard-fought draw isn't a waste. */
     yardTicketsPerDraw: 1,
     /**
-     * Hard ceiling per LOCAL day key. The prize wall is cosmetic (furniture,
+     * Hard ceiling per game day key. The prize wall is cosmetic (furniture,
      * quick-chat phrases, titles), so the cap exists to keep the yard a
      * pastime rather than a shift — and because there is no server to
      * referee an uncapped client-authoritative currency (doc 09).
@@ -2174,9 +2174,9 @@ export const BALANCE = {
     /** Pond tickets earned per landed Pokémon. */
     fishTicketsPerCatch: 1,
     /**
-     * Daily cap on pond tickets. LOCAL day key, like every other pacing cap
-     * — the contest species is still UTC, because that is shared content
-     * (pmd-contracts day-key.ts has the rule).
+     * Daily cap on pond tickets, per game day key — the same day the
+     * contest species is generated from, like every other pacing cap
+     * (pmd-contracts game-day.ts has the rule).
      */
     fishTicketCapPerDay: 10,
     /** Bonus tickets for catching the daily contest species (once per day). */
@@ -2950,7 +2950,7 @@ export const BALANCE = {
         specialPayMult: 1.5,
         /** Party bonus by chef count (index = chefs − 1): ÷ chefs × this (D2). */
         partyBonus: [1.0, 1.2, 1.35, 1.45],
-        /** Full pay for the first N paid services a LOCAL day, then `softCapPayMult`. */
+        /** Full pay for the first N paid services a game day, then `softCapPayMult`. */
         fullPayServicesPerDay: 5,
         softCapPayMult: 0.5,
         /** Star thresholds × (base + perChef × chefs / 4) for team size. */
@@ -3014,7 +3014,7 @@ export const BALANCE = {
                 byDay: [0.8, 0.85, 0.9, 0.95, 1, 1, 1, 1, 1, 1],
                 complete: 1.2,
             },
-            /** Full pay until the local day's café Poké reaches this, half above (D5). */
+            /** Full pay until the game day's café Poké reaches this, half above (D5). */
             fullPayPokePerDay: 3000,
             /** Checkpoints each player keeps, newest first (§13.4). */
             checkpointsKept: 3,
@@ -3026,7 +3026,7 @@ export const BALANCE = {
             playlistMax: 24,
             /**
              * A bank from a run you walked away from pays ×1.0 after this many
-             * local days, if you never start or join another run first (§16.4).
+             * game days, if you never start or join another run first (§16.4).
              */
             staleBankDays: 7,
             /** Pay-once keys (`runId:day`, a service id) each player remembers (§7.3). */

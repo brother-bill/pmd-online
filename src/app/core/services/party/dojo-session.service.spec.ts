@@ -5,6 +5,7 @@ import { DojoSessionService } from './dojo-session.service';
 import { SparBettingService } from './spar-betting.service';
 import { PartySessionService } from './party-session.service';
 import { TownRecordsService } from '../town-records/town-records.service';
+import { FakeServerClock } from '../../../../testing/fake-server-clock';
 import { emptyDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import {
@@ -142,6 +143,9 @@ function party(ids: string[]): { net: FakeNet; c: Record<string, Client>; join: 
                 { provide: PartySessionService, useValue: session },
                 { provide: SparBettingService, useValue: betting },
                 { provide: TownRecordsService, useValue: records },
+                // The real clock arms a rollover timer and a re-sync interval,
+                // which the timer-count assertions here would count.
+                new FakeServerClock('2026-09-09T16:00:00Z').provider(),
                 DojoSessionService,
             ],
             TestBed.inject(EnvironmentInjector),

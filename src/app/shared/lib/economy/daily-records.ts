@@ -9,10 +9,11 @@
  * document, and it does so inside `SaveService.mutateTownRecords`.
  *
  * **The day key here is the game day** (`ServerClock.gameDay()`, through
- * `DailyCycleService`), not `localDayKey`. Read the rule in
- * `@singularity/pmd-contracts`'s `game-day.ts` before changing that: every
- * other daily surface in the game (the mission board, the hub visitor, the
- * day's advertised pot) rolls at 02:00 America/New_York, and a record
+ * `DailyCycleService`). Read the rule in `@singularity/pmd-contracts`'s
+ * `game-day.ts` before changing that: every other daily surface in the game
+ * (the mission board, the hub visitor, the day's advertised pot) and every
+ * pacing cap (the dojo's, the yard's, the pond's, the café's budget) rolls at
+ * 02:00 America/New_York, one boundary for all of them (#1453), and a record
  * stamped on a different boundary would report "played" and "available" on
  * different days than the thing it is pacing.
  *

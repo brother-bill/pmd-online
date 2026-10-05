@@ -1,6 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { localDayKey } from '@singularity/pmd-contracts';
+import { gameDayKey, healGameDayStamp } from '@singularity/pmd-contracts';
 import { SaveService } from '../save/save.service';
+import type { PmdTownRecords } from '../database/database.service';
+import { ServerClock } from '../clock/server-clock.service';
 import {
     emptyFishingRecord,
     fishingRecordForDay,
@@ -61,12 +63,18 @@ export interface DojoWinCredit extends DojoTicketCredit {
  * Nothing a peer asserts reaches this service (MP-1) — the dojo writes only
  * what the LOCAL simulation resolved.
  *
- * The day keys differ by purpose, and the difference is load-bearing (the
- * rule is stated in `day-key.ts`): the dojo's and the pond's caps stamp the
- * DEVICE's calendar day, because a cap paces one player. The daily record is
- * the exception — it is stamped with the game day the rest of the game's
- * daily content rolls on, so that key arrives as an argument and is never
- * derived here.
+ * Every day key here is the GAME day (02:00 America/New_York, owner
+ * decision #1453; `game-day.ts` in pmd-contracts states the rule), read off
+ * `ServerClock` — the server's clock once synced, this device's before. The
+ * dojo's and the pond's caps and the bed derive it from `ServerClock.now()`;
+ * the daily record's key arrives as an argument, from the daily cycle.
+ *
+ * **Heal write-back.** A cap stamp written before #1453 is a device-local
+ * day, which east of New York runs AHEAD of the game day. The pure
+ * `*ForDay` readers clamp such a stamp to today; a read here that sees the
+ * clamp move a stamp persists it there and then. Unpersisted, the old stamp
+ * would read as "today" again after the next rollover, and the tickets it
+ * counted would count against a second day's cap.
  *
  * The RULES are pure functions elsewhere — tickets in
  * shared/lib/economy/dojo-tickets.ts, the pond Log in fishing-records.ts;
@@ -75,19 +83,33 @@ export interface DojoWinCredit extends DojoTicketCredit {
 @Injectable({ providedIn: 'root' })
 export class TownRecordsService {
     private readonly save = inject(SaveService);
+    private readonly clock = inject(ServerClock);
 
-    async dojo(now = new Date()): Promise<PmdDojoRecord> {
-        const records = await this.save.getTownRecords();
-        return dojoRecordForDay({ ...emptyDojoRecord(), ...(records.dojo ?? {}) }, now);
+    /**
+     * The dojo record as of now, its stamp healed. Read-only unless the heal
+     * moved the stamp, which is persisted on this read (heal write-back,
+     * above).
+     */
+    async dojo(): Promise<PmdDojoRecord> {
+        const now = this.clock.now();
+        const stored = storedDojo(await this.save.getTownRecords());
+        const healed = dojoRecordForDay(stored, now);
+        if (healed === stored) return healed;
+        return this.save.mutateTownRecords(current => {
+            const before = storedDojo(current);
+            const dojo = dojoRecordForDay(before, now);
+            return { patch: dojo === before ? {} : { dojo }, result: dojo };
+        });
     }
 
     /**
      * Tickets still earnable today. Rolls the counter over when the day key
-     * moved — read-only here, so a player who never wins does not write a
-     * doc just by opening the dialog.
+     * moved — read-only here (bar a heal, see `dojo()`), so a player who
+     * never wins does not write a doc just by opening the dialog.
      */
-    async dojoTicketsRemainingToday(now = new Date()): Promise<number> {
-        return ticketsEarnableToday(await this.dojo(now), now);
+    async dojoTicketsRemainingToday(): Promise<number> {
+        const now = this.clock.now();
+        return ticketsEarnableToday(await this.dojo(), now);
     }
 
     /**
@@ -96,12 +118,10 @@ export class TownRecordsService {
      * the results screen reports the truth rather than the intent — a
      * capped-out player must SEE that the cap ate the tickets.
      */
-    async recordDojoWin(bout: DojoBout, now = new Date()): Promise<DojoWinCredit> {
+    async recordDojoWin(bout: DojoBout): Promise<DojoWinCredit> {
+        const now = this.clock.now();
         return this.save.mutateTownRecords(current => {
-            const dojo = dojoRecordForDay(
-                { ...emptyDojoRecord(), ...(current.dojo ?? {}) },
-                now,
-            );
+            const dojo = dojoRecordForDay(storedDojo(current), now);
             const award = earnDojoTickets(dojo, dojoTicketsFor('win'), now);
 
             const firstClear = !dojo.firstClearedAt[bout.id];
@@ -154,12 +174,10 @@ export class TownRecordsService {
      * A forfeit never reaches here: walking off the mat is not a loss, and
      * the callers are what keep it that way.
      */
-    async recordDojoOutcome(outcome: DojoOutcome, now = new Date()): Promise<DojoTicketCredit> {
+    async recordDojoOutcome(outcome: DojoOutcome): Promise<DojoTicketCredit> {
+        const now = this.clock.now();
         return this.save.mutateTownRecords(current => {
-            const dojo = dojoRecordForDay(
-                { ...emptyDojoRecord(), ...(current.dojo ?? {}) },
-                now,
-            );
+            const dojo = dojoRecordForDay(storedDojo(current), now);
             const award = earnDojoTickets(dojo, dojoTicketsFor(outcome), now);
             return {
                 patch: { dojo: award.record },
@@ -177,19 +195,15 @@ export class TownRecordsService {
      * whether it went through; the refusal is the record coming back
      * unchanged, so a caller that ignores `spent` still cannot overdraw.
      */
-    async spendDojoTickets(
-        count = 1,
-        now = new Date(),
-    ): Promise<{ record: PmdDojoRecord; spent: boolean }> {
+    async spendDojoTickets(count = 1): Promise<{ record: PmdDojoRecord; spent: boolean }> {
+        const now = this.clock.now();
         return this.save.mutateTownRecords<{ record: PmdDojoRecord; spent: boolean }>(current => {
-            const dojo = dojoRecordForDay(
-                { ...emptyDojoRecord(), ...(current.dojo ?? {}) },
-                now,
-            );
+            const stored = storedDojo(current);
+            const dojo = dojoRecordForDay(stored, now);
             const { record, spent } = spendDojoTickets(dojo, count);
-            // Declining writes nothing at all: the refusal IS the record
-            // coming back unchanged.
-            return { patch: spent ? { dojo: record } : {}, result: { record, spent } };
+            // Declining writes nothing at all — the refusal IS the record
+            // coming back unchanged — bar a heal of the stamp it read.
+            return { patch: record === stored ? {} : { dojo: record }, result: { record, spent } };
         });
     }
 
@@ -199,14 +213,12 @@ export class TownRecordsService {
      * Same ledger as `spendDojoTickets`: the compensating half of the one
      * invariant that a ticket is spent BEFORE any match can exist.
      */
-    async refundDojoTickets(count = 1, now = new Date()): Promise<PmdDojoRecord> {
+    async refundDojoTickets(count = 1): Promise<PmdDojoRecord> {
+        const now = this.clock.now();
         return this.save.mutateTownRecords<PmdDojoRecord>(current => {
-            const dojo = dojoRecordForDay(
-                { ...emptyDojoRecord(), ...(current.dojo ?? {}) },
-                now,
-            );
-            const record = refundDojoTickets(dojo, count);
-            return { patch: record === dojo ? {} : { dojo: record }, result: record };
+            const stored = storedDojo(current);
+            const record = refundDojoTickets(dojoRecordForDay(stored, now), count);
+            return { patch: record === stored ? {} : { dojo: record }, result: record };
         });
     }
 
@@ -216,11 +228,10 @@ export class TownRecordsService {
      * The daily record as stored. Read-only, so opening the casino's Daily
      * Dig tab never writes a document by itself.
      *
-     * Deliberately NOT rolled over by day here, unlike `dojo()`: the dojo's
-     * record is a per-player pacing cap and rolls on the LOCAL day, while
-     * this one is stamped with the game day every other daily surface uses,
-     * and that key arrives as an argument rather than being derived from a
-     * clock this side controls (`daily-records.ts` states the rule).
+     * Deliberately NOT rolled over by day here, unlike `dojo()`: its key
+     * arrives as an argument, from the daily cycle that keys the rest of
+     * the day's content, rather than being derived here
+     * (`daily-records.ts` states the rule).
      */
     async daily(): Promise<PmdDailyRecord> {
         const records = await this.save.getTownRecords();
@@ -269,20 +280,27 @@ export class TownRecordsService {
     }
 
     /**
-     * The day the player last slept in their own bed (doc 31 §2.3, D2), or
-     * undefined if they never have. Read-only — walking past a bed writes
-     * nothing.
+     * The game day the player last slept in their own bed (doc 31 §2.3, D2),
+     * or undefined if they never have. Read-only — walking past a bed writes
+     * nothing — bar a heal of a stamp ahead of today (`homeSleepWrite`).
      */
     async homeSleptDay(): Promise<string | undefined> {
-        return (await this.save.getTownRecords()).home?.sleptDay;
+        const today = gameDayKey(this.clock.now());
+        const stored = (await this.save.getTownRecords()).home?.sleptDay;
+        if (healGameDayStamp(stored, today) === stored) return stored;
+        return this.save.mutateTownRecords(current => {
+            const sleptDay = healGameDayStamp(current.home?.sleptDay, today);
+            return { patch: homeSleepWrite(current, sleptDay), result: sleptDay };
+        });
     }
 
     /**
      * Sleep: stamp today as slept, and report whether that ADVANCED anything.
      *
-     * The day key is the device's (`localDayKey`), like the dojo's and the
-     * pond's caps and unlike the coin flip's — this paces one player's own
-     * garden, and nothing about it is mirrored from a server row.
+     * The day key is the game day (`ServerClock.now()`), like the dojo's and
+     * the pond's caps: one boundary for everything (#1453). A stamp from
+     * before that is a device-local day; one ahead of today's game day is a
+     * night already slept, so it is healed to today and reports no advance.
      *
      * Idempotent within a day on purpose. A bed is a piece of furniture you
      * can press E at as often as you like; the SECOND nap of an afternoon is
@@ -290,18 +308,13 @@ export class TownRecordsService {
      * instead of quietly pretending time passed twice. D4's growth tick reads
      * the stamp, so a lie here would be a garden that grows by pressing a key.
      */
-    async recordHomeSleep(now = new Date()): Promise<{ sleptDay: string; advanced: boolean }> {
-        const sleptDay = localDayKey(now);
+    async recordHomeSleep(): Promise<{ sleptDay: string; advanced: boolean }> {
+        const sleptDay = gameDayKey(this.clock.now());
         return this.save.mutateTownRecords<{ sleptDay: string; advanced: boolean }>(current => {
-            if (current.home?.sleptDay === sleptDay) {
-                // An unchanged mutation writes nothing at all, not even a
-                // fresh `updatedAt` (see `commitTownRecords`).
-                return { patch: {}, result: { sleptDay, advanced: false } };
-            }
-            return {
-                patch: { home: { ...(current.home ?? {}), sleptDay } },
-                result: { sleptDay, advanced: true },
-            };
+            const advanced = healGameDayStamp(current.home?.sleptDay, sleptDay) !== sleptDay;
+            // An unchanged mutation writes nothing at all, not even a fresh
+            // `updatedAt` (see `commitTownRecords`).
+            return { patch: homeSleepWrite(current, sleptDay), result: { sleptDay, advanced } };
         });
     }
 
@@ -346,9 +359,16 @@ export class TownRecordsService {
         });
     }
 
-    async getFishing(now = new Date()): Promise<PmdFishingRecord> {
-        const records = await this.save.getTownRecords();
-        return fishingRecordForDay(records.fishing ?? emptyFishingRecord(), now);
+    /**
+     * The pond Log as of now, its stamps healed. Read-only unless the heal
+     * moved a stamp, which is persisted on this read (heal write-back).
+     */
+    async getFishing(): Promise<PmdFishingRecord> {
+        const now = this.clock.now();
+        const stored = (await this.save.getTownRecords()).fishing ?? emptyFishingRecord();
+        const healed = fishingRecordForDay(stored, now);
+        if (healed === stored) return healed;
+        return this.mutateFishing(rec => ({ rec, result: rec }));
     }
 
     /**
@@ -358,27 +378,27 @@ export class TownRecordsService {
      *
      * An updater that hands back the record it was given declines the write,
      * which is exactly what the pond's pure helpers already do when there is
-     * nothing to record (a rod that did not move up, a line already found).
+     * nothing to record (a rod that did not move up, a line already found) —
+     * bar a heal of the stamps it was read with, which is written anyway.
      */
     async updateFishing(
         update: (rec: PmdFishingRecord) => PmdFishingRecord,
-        now = new Date(),
     ): Promise<PmdFishingRecord> {
         return this.mutateFishing(rec => {
             const next = update(rec);
             return { rec: next, result: next };
-        }, now);
+        });
     }
 
     /** `updateFishing` for helpers that also report what they did. */
     async mutateFishing<T>(
         update: (rec: PmdFishingRecord) => { rec: PmdFishingRecord; result: T },
-        now = new Date(),
     ): Promise<T> {
+        const now = this.clock.now();
         return this.save.mutateTownRecords(current => {
-            const before = fishingRecordForDay(current.fishing ?? emptyFishingRecord(), now);
-            const { rec, result } = update(before);
-            return { patch: rec === before ? {} : { fishing: rec }, result };
+            const stored = current.fishing ?? emptyFishingRecord();
+            const { rec, result } = update(fishingRecordForDay(stored, now));
+            return { patch: rec === stored ? {} : { fishing: rec }, result };
         });
     }
 
@@ -405,4 +425,18 @@ export class TownRecordsService {
             return { patch: { quickChatUnlocked: next }, result: next };
         });
     }
+}
+
+/** The stored dojo record with every field defaulted, as the rules read it. */
+function storedDojo(records: PmdTownRecords): PmdDojoRecord {
+    return { ...emptyDojoRecord(), ...(records.dojo ?? {}) };
+}
+
+/** The patch that stamps `sleptDay`, or none when the stamp already says it. */
+function homeSleepWrite(
+    current: PmdTownRecords,
+    sleptDay: string | undefined,
+): Partial<PmdTownRecords> {
+    if (!sleptDay || current.home?.sleptDay === sleptDay) return {};
+    return { home: { ...(current.home ?? {}), sleptDay } };
 }

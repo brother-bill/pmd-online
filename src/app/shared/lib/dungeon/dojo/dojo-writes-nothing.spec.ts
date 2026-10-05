@@ -24,6 +24,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdTownRecords } from '../../../../core/services/database/database.service';
 import { getDojoBout, getDojoRuleset } from '../../../config/dojo.config';
 import { BALANCE } from '../../../config/balance.config';
+import { FakeServerClock } from '../../../../../testing/fake-server-clock';
 
 /**
  * "A bout writes nothing" — the acceptance guard for the Marowak Dojo.
@@ -258,8 +259,9 @@ describe('a dojo bout persists only its own records', () => {
      * and the dojo reaches it through that owner's serialised mutator. It
      * records every save-side call, so a stray write is visible.
      */
-    function makeSave() {
+    function makeSave(seed: Partial<PmdTownRecords> = {}) {
         let stored: PmdTownRecords = {
+            ...seed,
             id: 'main',
             pendingRegistrations: [],
             pendingReleases: [],
@@ -305,9 +307,13 @@ describe('a dojo bout persists only its own records', () => {
         return { save, touched, read: () => stored };
     }
 
+    /** The game clock the service reads; 10:00Z is 06:00 EDT, game day 2026-09-09. */
+    let clock: FakeServerClock;
+
     function makeService(save: unknown): TownRecordsService {
+        clock = new FakeServerClock('2026-09-09T10:00:00Z');
         TestBed.configureTestingModule({
-            providers: [{ provide: SaveService, useValue: save }],
+            providers: [{ provide: SaveService, useValue: save }, clock.provider()],
         });
         return TestBed.inject(TownRecordsService);
     }
@@ -317,7 +323,7 @@ describe('a dojo bout persists only its own records', () => {
         const service = makeService(save);
         const bout = getDojoBout('marowak-first')!;
 
-        const credit = await service.recordDojoWin(bout, new Date('2026-09-09T10:00:00Z'));
+        const credit = await service.recordDojoWin(bout);
         expect(credit.firstClear).toBe(true);
         expect(credit.beltEarned).toBe('white');
         expect(credit.ticketsEarned).toBe(BALANCE.dojoTicketsPerWin);
@@ -337,8 +343,9 @@ describe('a dojo bout persists only its own records', () => {
         const service = makeService(save);
         const bout = getDojoBout('marowak-first')!;
 
-        await service.recordDojoWin(bout, new Date('2026-09-09T10:00:00Z'));
-        const second = await service.recordDojoWin(bout, new Date('2026-09-09T11:00:00Z'));
+        await service.recordDojoWin(bout);
+        clock.set('2026-09-09T11:00:00Z');
+        const second = await service.recordDojoWin(bout);
 
         expect(second.beltEarned).toBeNull();
         expect(second.firstClear).toBe(false);
@@ -360,14 +367,13 @@ describe('a dojo bout persists only its own records', () => {
         const { save, read } = makeSave();
         const service = makeService(save);
         const bout = getDojoBout('marowak-first')!;
-        const day = new Date('2026-09-09T10:00:00Z');
         const wins = Math.ceil(BALANCE.dojoTicketCapPerDay / BALANCE.dojoTicketsPerWin);
 
-        for (let i = 0; i < wins; i++) await service.recordDojoWin(bout, day);
+        for (let i = 0; i < wins; i++) await service.recordDojoWin(bout);
         expect(read().dojo!.tickets).toBe(BALANCE.dojoTicketCapPerDay);
-        expect(await service.dojoTicketsRemainingToday(day)).toBe(0);
+        expect(await service.dojoTicketsRemainingToday()).toBe(0);
 
-        const capped = await service.recordDojoWin(bout, day);
+        const capped = await service.recordDojoWin(bout);
         expect(capped.ticketsEarned).toBe(0);
         expect(capped.ticketsCapped).toBe(BALANCE.dojoTicketsPerWin);
         expect(read().dojo!.tickets).toBe(BALANCE.dojoTicketCapPerDay);
@@ -375,18 +381,82 @@ describe('a dojo bout persists only its own records', () => {
         expect(read().dojo!.clears['marowak-first']).toBe(wins + 1);
     });
 
-    it('rolls the cap over at the local day boundary', async () => {
+    it('rolls the cap over at the game day boundary, 02:00 New York', async () => {
         const { save } = makeSave();
         const service = makeService(save);
         const bout = getDojoBout('marowak-first')!;
         const wins = Math.ceil(BALANCE.dojoTicketCapPerDay / BALANCE.dojoTicketsPerWin);
-        for (let i = 0; i < wins; i++) {
-            await service.recordDojoWin(bout, new Date('2026-09-09T10:00:00'));
-        }
-        expect(await service.dojoTicketsRemainingToday(new Date('2026-09-09T23:00:00'))).toBe(0);
-        expect(await service.dojoTicketsRemainingToday(new Date('2026-09-10T00:30:00'))).toBe(
-            BALANCE.dojoTicketCapPerDay,
-        );
+        for (let i = 0; i < wins; i++) await service.recordDojoWin(bout);
+        // 05:59Z is 01:59 EDT: still the 9th's game day, whatever the device's.
+        clock.set('2026-09-10T05:59:00Z');
+        expect(await service.dojoTicketsRemainingToday()).toBe(0);
+        clock.set('2026-09-10T06:00:00Z');
+        expect(await service.dojoTicketsRemainingToday()).toBe(BALANCE.dojoTicketCapPerDay);
+    });
+
+    describe('heal write-back (#1453)', () => {
+        /**
+         * A save from the device-local build, in Tokyo: eight tickets
+         * earned on the 10th there, which is still the 9th's game day in New
+         * York (2026-09-09T23:00Z is 19:00 EDT).
+         */
+        const tokyo = () =>
+            makeSave({
+                dojo: {
+                    ...emptyDojoRecord(),
+                    tickets: 8,
+                    ticketDay: '2026-09-10',
+                    ticketsToday: 8,
+                },
+            });
+
+        it('a read persists the healed stamp, so tomorrow is not charged for today', async () => {
+            const { save, touched, read } = tokyo();
+            const service = makeService(save);
+            clock.set('2026-09-09T23:00:00Z');
+
+            // No second allowance, and none lost: the 8 still count today.
+            expect(await service.dojoTicketsRemainingToday()).toBe(BALANCE.dojoTicketCapPerDay - 8);
+            expect(touched).toContain('townRecords:write');
+            expect(read().dojo).toMatchObject({ ticketDay: '2026-09-09', ticketsToday: 8, tickets: 8 });
+
+            // The next game day is a fresh allowance. Unpersisted, the
+            // stamp would have read "2026-09-10" = today, and the 8 again.
+            clock.set('2026-09-10T06:00:00Z');
+            expect(await service.dojoTicketsRemainingToday()).toBe(BALANCE.dojoTicketCapPerDay);
+        });
+
+        it('a read with nothing to heal writes nothing', async () => {
+            const { save, touched } = makeSave({
+                dojo: { ...emptyDojoRecord(), ticketDay: '2026-09-09', ticketsToday: 4 },
+            });
+            const service = makeService(save);
+
+            expect(await service.dojoTicketsRemainingToday()).toBe(BALANCE.dojoTicketCapPerDay - 4);
+            expect(touched).not.toContain('townRecords:write');
+        });
+
+        it('a refused spend still persists the heal', async () => {
+            const { save, read } = makeSave({
+                dojo: { ...emptyDojoRecord(), tickets: 0, ticketDay: '2026-09-10', ticketsToday: 8 },
+            });
+            const service = makeService(save);
+
+            const { spent } = await service.spendDojoTickets();
+
+            expect(spent).toBe(false);
+            expect(read().dojo).toMatchObject({ tickets: 0, ticketDay: '2026-09-09', ticketsToday: 8 });
+        });
+
+        it('a past stamp just resets, and is not rewritten by a read', async () => {
+            const { save, touched } = makeSave({
+                dojo: { ...emptyDojoRecord(), ticketDay: '2026-09-08', ticketsToday: 12 },
+            });
+            const service = makeService(save);
+
+            expect(await service.dojoTicketsRemainingToday()).toBe(BALANCE.dojoTicketCapPerDay);
+            expect(touched).not.toContain('townRecords:write');
+        });
     });
 
     it.each([
@@ -397,7 +467,7 @@ describe('a dojo bout persists only its own records', () => {
         const { save, touched, read } = makeSave();
         const service = makeService(save);
 
-        const credit = await service.recordDojoOutcome(outcome, new Date('2026-09-09T10:00:00Z'));
+        const credit = await service.recordDojoOutcome(outcome);
         expect(credit).toEqual({ ticketsEarned: pay, ticketsCapped: 0 });
 
         const dojo = read().dojo!;
@@ -414,13 +484,12 @@ describe('a dojo bout persists only its own records', () => {
         const { save, read } = makeSave();
         const service = makeService(save);
         const bout = getDojoBout('marowak-first')!;
-        const day = new Date('2026-09-09T10:00:00Z');
         const wins = Math.ceil(BALANCE.dojoTicketCapPerDay / BALANCE.dojoTicketsPerWin);
 
-        for (let i = 0; i < wins; i++) await service.recordDojoWin(bout, day);
-        const loss = await service.recordDojoOutcome('loss', day);
+        for (let i = 0; i < wins; i++) await service.recordDojoWin(bout);
+        const loss = await service.recordDojoOutcome('loss');
         expect(loss).toEqual({ ticketsEarned: 0, ticketsCapped: BALANCE.dojoTicketsPerLoss });
-        const draw = await service.recordDojoOutcome('draw', day);
+        const draw = await service.recordDojoOutcome('draw');
         expect(draw.ticketsEarned).toBe(0);
         expect(read().dojo!.tickets).toBe(BALANCE.dojoTicketCapPerDay);
     });
