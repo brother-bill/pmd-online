@@ -9,6 +9,7 @@ import { lightingCache } from '../../../shared/lib/lighting/lighting-textures';
 import type { TownLightingService } from '../../services/town-lighting/town-lighting.service';
 import { PMDAnimationDriver, setPokemonBaseTint } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { PokemonSpriteManager } from '../../../shared/lib/dungeon/dungeon-player/pokemon-sprite-manager';
+import { newYorkTime } from '../../../../testing/civil-time';
 
 // Use the startup mock unchanged: the renderer may be imported by the shared
 // Pokémon driver before this spec loads. A local extension hid missing defaults
@@ -16,7 +17,7 @@ import type { PokemonSpriteManager } from '../../../shared/lib/dungeon/dungeon-p
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
 function clock() {
-    let date = new Date(2026, 9, 3, 21);
+    let date = newYorkTime(2026, 9, 3, 21);
     let motion = false;
     let daytime = false;
     const listeners = new Set<() => void>();
@@ -25,7 +26,7 @@ function clock() {
         profile: (profile: object) => ({ ...profile, get reducedMotion() { return motion; },
             get alwaysDaytime() { return daytime; } }),
         subscribe: (fn: () => void) => { listeners.add(fn); return () => listeners.delete(fn); },
-        set: (hour: number) => { date = new Date(2026, 9, 4, hour); },
+        set: (hour: number) => { date = newYorkTime(2026, 9, 4, hour); },
         motion: () => { motion = true; for (const listener of listeners) listener(); },
         daytime: (value: boolean) => { daytime = value; for (const listener of listeners) listener(); },
         listeners,

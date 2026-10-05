@@ -12,6 +12,7 @@ import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS, addPaintingFrame } from '../
 import { SQUARE_LIGHTING, SQUARE_WINDOW_SEEDS, SquareGuildLight, squareLightingLayers } from './square-lighting';
 import { HUB_DESCRIPTOR, SQUARE_RIVER } from './square-stations';
 import { HubWorldScene } from './hub-world.scene';
+import { newYorkTime } from '../../../../testing/civil-time';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
@@ -24,7 +25,7 @@ function harness(minute = 1260) {
         tag === 'canvas' ? canvas.make(8, 8) : create(tag, options));
     const listeners = new Set<() => void>();
     const time = {
-        now: () => new Date(2026, 9, 3, 0, minute),
+        now: () => newYorkTime(2026, 9, 3, 0, minute),
         profile: (profile: object) => ({ ...profile, reducedMotion: true }),
         subscribe: (fn: () => void) => { listeners.add(fn); return () => listeners.delete(fn); },
     };
