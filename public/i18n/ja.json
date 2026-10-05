@@ -3732,6 +3732,12 @@
                 "give": "{{item}}を わたす",
                 "keep": "いまは やめておく"
             },
+            "leaveMission": {
+                "title": "ここでの しごとが まだ おわっていない",
+                "body": "まだ この フロアに: {{jobs}}。 それでも すすむ?",
+                "leave": "それでも すすむ",
+                "stay": "この フロアに のこる"
+            },
             "logPages": {
                 "turn": "ターン{{turn}}：",
                 "older": "前へ",
@@ -6788,7 +6794,8 @@
                 "sealed-declined": "ふうじられた かいだんは そのままに した。",
                 "key-gone": "カギが ない。 じょうは びくとも しない。",
                 "key-turned": "カギが まわり ふういんが バキッと くだけた！",
-                "sealed-somewhere": "この フロアの かいだんが どこかで ふうじられている…"
+                "sealed-somewhere": "この フロアの かいだんが どこかで ふうじられている…",
+                "mission-stayed": "しごとを おえるため この フロアに のこった。"
             },
             "recruit": {
                 "offer": "おや！ {{name}}が なかまに なりたそうに している！",
@@ -6818,6 +6825,7 @@
                 "peer-friendly-fire": "{{name}}の {{move}}に まきこまれた！",
                 "detour-vote": "なかまが べつの くだりみちを みつけた！ あつまろう — {{seconds}}びょうで しゅっぱつ。",
                 "stairs-vote": "なかまが かいだんを みつけた！ あつまろう — {{seconds}}びょうで しゅっぱつ。",
+                "stairs-vote-mission": "この フロアの しごとが まだ おわっていない！ みんなが すすむ まえに かたづけよう！",
                 "waiting-at-stairs": "かいだんで なかまを まっている — ここなら あんぜんだ。（{{seconds}}びょう）",
                 "turn-timed-out": "{{name}}は じかんぎれ — ターンが とばされた。",
                 "turn-timed-out-self": "じかんぎれ — きみの ターンが とばされた。",

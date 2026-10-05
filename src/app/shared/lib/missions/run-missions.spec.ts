@@ -2,11 +2,13 @@ import type { Mission } from '@singularity/pmd-contracts';
 import {
     buildDungeonMissionPlan,
     conflictingStoryMissions,
+    isRunObjectiveDone,
     mayStageMissionItem,
     ownsRunMission,
     runMissionsFromPlan,
     runMissionsFromShared,
     selectedStoryMissionId,
+    unfinishedFloorObjectives,
 } from './run-missions';
 
 /** A doc shaped like the accepted-mission record the scene passes in. */
@@ -229,5 +231,44 @@ describe('shared run missions (doc 05 §1 + doc 10 §2)', () => {
             'tiny-woods',
         );
         expect(mayStageMissionItem(entries[0])).toBe(true);
+    });
+});
+
+describe('what the stairs ask about (owner 2026-10-05)', () => {
+    const rescue = mission({ id: 'rescue-1', type: 'rescue', target: 'Caterpie' });
+    const find = mission({ id: 'find-1', type: 'find-item' });
+    const escort = mission({ id: 'escort-1', type: 'escort' });
+    const none = new Set<string>();
+
+    it('names only objectives this floor staged and has not settled', () => {
+        const entries = [
+            { doc: { status: 'accepted' }, mission: rescue },
+            { doc: null, mission: find },
+            { doc: { status: 'accepted' }, mission: escort },
+        ];
+        // Nothing staged: a floor with nothing on it never asks, whatever
+        // `targetFloor` says (no free tile, a detour room, a later floor).
+        expect(unfinishedFloorObjectives(entries, none, none, none)).toEqual([]);
+        const staged = new Set(['rescue-1', 'find-1', 'escort-1']);
+        // The escort walks WITH the party, so leaving never abandons it.
+        expect(unfinishedFloorObjectives(entries, staged, none, none)).toEqual([rescue, find]);
+    });
+
+    it('drops an owned job once its doc settles, a shared one once its completion lands, and an item once found', () => {
+        const owned = { doc: { status: 'completed' }, mission: rescue };
+        const shared = { doc: null, mission: rescue };
+        const found = { doc: null, mission: find };
+        expect(isRunObjectiveDone(owned, none, none)).toBe(true);
+        expect(isRunObjectiveDone(shared, none, none)).toBe(false);
+        expect(isRunObjectiveDone(shared, new Set(['rescue-1']), none)).toBe(true);
+        expect(isRunObjectiveDone(found, none, new Set(['find-1']))).toBe(true);
+        expect(
+            unfinishedFloorObjectives(
+                [owned, shared, found],
+                new Set(['rescue-1', 'find-1']),
+                new Set(['rescue-1']),
+                new Set(['find-1']),
+            ),
+        ).toEqual([]);
     });
 });
