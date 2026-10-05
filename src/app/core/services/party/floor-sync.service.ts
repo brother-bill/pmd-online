@@ -1,3 +1,4 @@
+import type { ItemResolution } from '../../../shared/lib/dungeon/turn-system/item-use-handler';
 import { Injectable, inject, signal } from '@angular/core';
 import type { Signal } from '@angular/core';
 import { PartySessionService } from './party-session.service';
@@ -696,6 +697,12 @@ export class FloorSyncService {
     readonly isSyncing = this._syncing.asReadonly();
     /** The live sparring match, or null in co-op (doc 25 §4). */
     readonly match = this._match.asReadonly();
+
+    /** Item actions awaiting an ordered outcome or refusal. */
+    private readonly ownItems = new Map<number, string>();
+    onItemRefused?: (itemKey: string) => void;
+    onItemIntent?: (from: string, seq: number, intent: Extract<FloorIntent, { kind: 'useItem' }>) => ItemResolution | StrikeRefusal;
+    onItemUsed?: (item: Extract<FloorEventBody, { kind: 'itemUsed' }>, hosting: boolean) => void | Promise<void>;
 
     /** Scene callback: another peer's optimistic claim beat ours — roll back. */
     onClaimRejected?: (at: GridPos, itemKey: string, count: number) => void;
@@ -1422,6 +1429,10 @@ export class FloorSyncService {
         this.worldTickPending = false;
         this.pendingWorldReports = [];
         this._desync.set(null);
+        this.ownItems.clear();
+        this.onItemRefused = undefined;
+        this.onItemIntent = undefined;
+        this.onItemUsed = undefined;
         this.onRoundAdvanced = undefined;
         this.onRoundRebased = undefined;
         this.onTurnTimedOut = undefined;
@@ -1521,6 +1532,17 @@ export class FloorSyncService {
             },
             seq => this.ownStrikes.set(seq, strike),
         );
+    }
+
+    /** A bag use on the sequenced, retried, deduplicated action outbox. */
+    submitItem(intent: Extract<FloorIntent, { kind: 'useItem' }>): boolean {
+        if (!this.hostResolvesCombat() && !this.strikesViaHost()) return false;
+        let sent = false;
+        this.submitNumbered(intent, seq => {
+            sent = true;
+            this.ownItems.set(seq, intent.itemKey);
+        });
+        return sent;
     }
 
     /**
@@ -1661,6 +1683,7 @@ export class FloorSyncService {
             case 'attack':
                 return !intent.followUp;
             case 'strike':
+            case 'useItem':
             case 'wait':
             case 'throwItem':
                 return true;
@@ -2427,6 +2450,12 @@ export class FloorSyncService {
         if (intent.kind === 'move' && !this.state.peers[from]) {
             this.state = upsertPeer(this.state, from, intent.to, intent.roomIndex);
         }
+        if (intent.kind === 'useItem' && seq !== undefined) {
+            const events = this.host.useItem(this.state, from, seq, intent,
+                () => this.onItemIntent?.(from, seq, intent) ?? 'sheet');
+            this.broadcastAndApply(events);
+            return;
+        }
         const strike = intent.kind === 'strike' && seq !== undefined
             ? { seq, resolve: this.strikeResolver(from, seq, intent) }
             : undefined;
@@ -2881,6 +2910,10 @@ export class FloorSyncService {
                 event.body.catcherPeerId === this.session.selfId,
             );
         }
+        if (event.body.kind === 'itemUsed') {
+            if (event.body.peerId === this.session.selfId) this.ownItems.delete(event.body.seq);
+            this.waitForEffect(this.onItemUsed?.(event.body, this.host !== null));
+        }
         if (event.body.kind === 'peerThrew' && event.body.peerId !== this.session.selfId) {
             this.onPeerThrew?.({
                 peerId: event.body.peerId,
@@ -2901,7 +2934,10 @@ export class FloorSyncService {
             if (event.body.peerId === this.session.selfId) {
                 // Nothing will spend it now: the gate opens on the refusal.
                 this.releaseSpend(event.body.seq);
-                this.onStrikeRefused?.(event.body.seq, event.body.reason);
+                const item = this.ownItems.get(event.body.seq);
+                this.ownItems.delete(event.body.seq);
+                if (item) this.onItemRefused?.(item);
+                else this.onStrikeRefused?.(event.body.seq, event.body.reason);
             }
         }
         if (event.body.kind === 'peerActed' && event.body.peerId !== this.session.selfId) {
