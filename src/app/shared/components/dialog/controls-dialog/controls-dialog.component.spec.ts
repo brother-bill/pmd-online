@@ -155,7 +155,17 @@ describe('ControlsDialogComponent', () => {
         expect(names).toHaveLength(ALL_INPUT_ACTIONS.length);
         expect(new Set(names).size).toBe(ALL_INPUT_ACTIONS.length);
         const headings = [...h.el.querySelectorAll('.group-title')].map(n => n.textContent?.trim());
-        expect(headings).toEqual(['Home editor', 'Home plot', 'Menus and dialogs', 'Fishing', 'Everywhere']);
+        expect(headings).toEqual([
+            'Walking',
+            'Home editor',
+            'Home plot',
+            'Menus and dialogs',
+            'Fishing',
+            'Everywhere',
+        ]);
+        const sprint = h.row('Sprint (hold)').textContent ?? '';
+        expect(sprint).toContain('Keyboard: Shift, B');
+        expect(sprint).toContain('Controller: B button');
         const rotate = h.row('Rotate').textContent ?? '';
         expect(rotate).toContain('Keyboard: R');
         expect(rotate).toContain('Controller: X button');
@@ -226,6 +236,47 @@ describe('ControlsDialogComponent', () => {
         h.press('Z', { shiftKey: true });
         expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_UNDO)).toEqual(['shift+z']);
         expect(h.row('Undo').textContent).toContain('Keyboard: Shift + Z');
+    });
+
+    it('binds Sprint to a lone Shift — a held action is one key held', () => {
+        h = render();
+        startCapture(h, 'Sprint (hold)');
+        h.press('v');
+        expect(h.bindings.keysFor(INPUT_ACTIONS.SPRINT)).toEqual(['v']);
+
+        startCapture(h, 'Sprint (hold)');
+        h.press('Shift', { shiftKey: true });
+        expect(h.bindings.keysFor(INPUT_ACTIONS.SPRINT)).toEqual(['shift']);
+        expect(h.notice()).toBe('Sprint (hold) is now Shift.');
+        expect(h.change('Sprint (hold)').textContent?.trim()).toBe('Change');
+    });
+
+    it('binds Sprint to the bare key, never a chord, and refuses Ctrl/Alt/Meta alone', () => {
+        h = render();
+        startCapture(h, 'Sprint (hold)');
+        // Ctrl held under WASD is the browser's (Ctrl+W closes the tab).
+        h.press('Control', { ctrlKey: true });
+        expect(h.notice()).toContain("Control can't be used");
+        expect(h.change('Sprint (hold)').textContent?.trim()).toBe('Cancel');
+        h.press('Alt', { altKey: true });
+        expect(h.notice()).toContain("Alt can't be used");
+        // A modified press binds its key alone: Ctrl+K held is K held.
+        h.press('k', { ctrlKey: true });
+        expect(h.bindings.keysFor(INPUT_ACTIONS.SPRINT)).toEqual(['k']);
+    });
+
+    it('checks Sprint against the plot, where it is live beside the house verbs', () => {
+        const map = { ...DEFAULT_INPUT_BINDINGS };
+        expect(findBindingConflict(map, INPUT_ACTIONS.SPRINT, { key: 'e' })).toEqual({
+            action: INPUT_ACTIONS.HOME_INTERACT,
+            group: 'plot',
+        });
+        expect(findBindingConflict(map, INPUT_ACTIONS.HOME_RESIDENTS, { key: 'Shift' })).toEqual({
+            action: INPUT_ACTIONS.SPRINT,
+            group: 'plot',
+        });
+        // The pond does not walk, so Sprint's B is no business of Leave's.
+        expect(findBindingConflict(map, INPUT_ACTIONS.SPRINT, { button: LibGamepadButton.B })).toBeNull();
     });
 
     it('refuses a key another action on the same surface uses, and says which', () => {

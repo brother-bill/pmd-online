@@ -261,6 +261,8 @@ import { getEmoteDef } from '../../../shared/config/emote-registry';
 import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
 import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
 import { ChatService } from '../../services/chat/chat.service';
+import { HeldInputService } from '../../services/input/held-input.service';
+import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { arenaSlotsAround, buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
@@ -462,6 +464,7 @@ export class DungeonScene extends BaseScene {
     private readonly trans = inject(TranslationService);
 
     private readonly chat = inject(ChatService);
+    private readonly heldInput = inject(HeldInputService);
     /** A Monster House is live and owns the BGM (doc 30 §1.7). */
     private monsterHouseAmbush = false;
     /** How many of this ambush's wave have been dropped in — their stagger. */
@@ -2604,6 +2607,8 @@ export class DungeonScene extends BaseScene {
             this.dungeonTurnStore.moveWheelOpen() ||
             this.dialogService.hasOpenDialogs() ||
             this.chat.inputCaptured();
+        // PMD's run: hold Sprint (Shift / B / pad Ⓑ, remappable in Controls).
+        this.player.sprintHeld = pad => this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, pad);
 
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {

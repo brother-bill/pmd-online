@@ -80,6 +80,13 @@ export const INPUT_ACTIONS = {
      * against every group — see `GLOBAL_ACTIONS`.
      */
     ISSUE_REPORT: 'issue.report',
+    /**
+     * Walking: HOLD to sprint — the district walker's run pace in town
+     * (`BALANCE.walkerRunPxPerSecond`), PMD's run in a dungeon
+     * (`BALANCE.dungeonRunSpeedMultiplier`). Polled every frame rather than
+     * read off a keydown, so it goes through `HeldInputService`.
+     */
+    SPRINT: 'walk.sprint',
 } as const;
 
 export type InputAction = (typeof INPUT_ACTIONS)[keyof typeof INPUT_ACTIONS];
@@ -154,6 +161,11 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // live, and the game shell tells the shortcut so (`padClaimed`). A
     // finger reports through the deck's own Report button instead.
     [INPUT_ACTIONS.ISSUE_REPORT]: { keys: ['F8'], buttons: [LibGamepadButton.SELECT] },
+    // Shift is the PC convention (owner 2026-10-05: "should be able to
+    // sprint with Shift"). B stays beside it because it was the dungeon's
+    // run key before there was a binding, and pad B was already the run in
+    // town and in a dungeon alike.
+    [INPUT_ACTIONS.SPRINT]: { keys: ['Shift', 'b'], buttons: [LibGamepadButton.B] },
 };
 
 export const ALL_INPUT_ACTIONS: readonly InputAction[] = Object.values(INPUT_ACTIONS);
@@ -222,7 +234,18 @@ export const FISHING_ACTIONS: readonly InputAction[] = [
  */
 export const GLOBAL_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.ISSUE_REPORT];
 
-export type InputActionGroupId = 'homeEditor' | 'plot' | 'dialogs' | 'fishing' | 'global';
+/** The walker's own actions — live in every town, on the plot and in a dungeon. */
+export const WALK_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.SPRINT];
+
+/**
+ * Actions that are HELD rather than pressed: read as "is a bound key down
+ * right now" (`HeldInputService`), never off a keydown. The Controls dialog
+ * captures them as one bare key, and takes a lone Shift as that key —
+ * every other surface waits for the key a modifier modifies.
+ */
+export const HELD_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.SPRINT];
+
+export type InputActionGroupId = 'walking' | 'homeEditor' | 'plot' | 'dialogs' | 'fishing' | 'global';
 
 /** One surface's actions — the ones that are live at the same time. */
 export interface InputActionGroup {
@@ -241,8 +264,12 @@ export interface InputActionGroup {
  * `global` is the exception: its actions are live alongside all the others.
  */
 export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
+    // First, because it is the one every player uses everywhere.
+    { id: 'walking', actions: WALK_ACTIONS },
     { id: 'homeEditor', actions: HOME_EDITOR_ACTIONS },
-    { id: 'plot', actions: PLOT_ACTIONS },
+    // The plot is walked, so sprint is live beside its verbs and is checked
+    // against them; the dialog lists it under Walking and notes it here.
+    { id: 'plot', actions: [...PLOT_ACTIONS, ...WALK_ACTIONS] },
     {
         id: 'dialogs',
         actions: [...DIALOG_TAB_ACTIONS, ...DIALOG_PAGE_ACTIONS, ...DIALOG_DETAIL_ACTIONS],
@@ -340,6 +367,18 @@ export function eventToken(event: KeyboardEvent): string {
 export function unshiftedToken(event: KeyboardEvent): string | null {
     if (event.ctrlKey || event.metaKey || event.altKey || !event.shiftKey) return null;
     return event.key === ' ' ? 'space' : event.key.toLowerCase();
+}
+
+/**
+ * The bare token of the one key this event is about — no modifiers, since
+ * a held binding is one key held, and Shift held for a sprint is not a
+ * modifier of anything. `'Shift'` → `'shift'`, `'Control'` → `'ctrl'`,
+ * `'B'` → `'b'`, `' '` → `'space'`: the same spelling `keyToken` gives the
+ * authored default.
+ */
+export function heldKeyToken(event: KeyboardEvent): string {
+    if (event.key === 'Control') return 'ctrl';
+    return keyToken(event.key === ' ' ? 'space' : event.key);
 }
 
 /** Defaults, normalized once — the shape every consumer reads. */

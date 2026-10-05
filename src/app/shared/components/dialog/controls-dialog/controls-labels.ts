@@ -36,9 +36,11 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.FISHING_STRIKE]: 'story.controls.action.fishingStrike',
     [INPUT_ACTIONS.FISHING_LEAVE]: 'story.controls.action.fishingLeave',
     [INPUT_ACTIONS.ISSUE_REPORT]: 'story.controls.action.issueReport',
+    [INPUT_ACTIONS.SPRINT]: 'story.controls.action.sprint',
 };
 
 export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {
+    walking: 'story.controls.group.walking',
     homeEditor: 'story.controls.group.homeEditor',
     plot: 'story.controls.group.plot',
     dialogs: 'story.controls.group.dialogs',
