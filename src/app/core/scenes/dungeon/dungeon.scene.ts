@@ -116,6 +116,7 @@ import { carryBagIntoRun, stockDojoBag } from './carry-bag';
 import { allyRevivePrompt } from './ally-revive-prompt';
 import { mayFieldLocalAllies } from './coop-allies';
 import { deliverPrompt } from './deliver-prompt';
+import { leaveMissionPrompt } from './leave-mission-prompt';
 import {
     applyCollapseItemLoss,
     clearMoney,
@@ -133,6 +134,10 @@ import {
     runMissionsFromShared,
 } from '../../../shared/lib/missions/run-missions';
 import type { RunMission } from '../../../shared/lib/missions/run-missions';
+import {
+    isRunObjectiveDone,
+    unfinishedFloorObjectives,
+} from '../../../shared/lib/missions/run-missions';
 import { missionForPickup } from '../../../shared/lib/missions/mission-status';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
@@ -731,6 +736,12 @@ export class DungeonScene extends BaseScene {
         string,
         { at: GridPosition; itemKey: string; ownerPeerIds: string[] }
     >();
+    /**
+     * Every objective THIS floor build actually staged (client, outlaw,
+     * quest item) — what the stairs ask about (`unfinishedFloorObjectives`).
+     * Torn down with the floor (`clearFloorMissionStaging`).
+     */
+    private floorObjectiveIds = new Set<string>();
     /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
     private carryOver?: {
         stats: EntityStats;
@@ -2996,6 +3007,22 @@ export class DungeonScene extends BaseScene {
                 STORY_DIALOG_BACKDROP,
             );
 
+        // A job on this floor still open (owner 2026-10-05): every way off
+        // the floor — the exit, and the two detours after their own offer —
+        // asks "leave anyway?" first. Whoever steps on the stairs is asked,
+        // host or not, BEFORE a party's stairs vote is proposed: the vote
+        // starts on FLOOR_ADVANCED, which a "stay" never emits.
+        this.turnEngine.floorMissionPending = () =>
+            this.unfinishedFloorMissions().length > 0;
+        this.turnEngine.onLeaveUnfinishedMission = async () =>
+            this.dialogService.confirm(
+                leaveMissionPrompt(this.unfinishedFloorMissions(), (key, params) => {
+                    const value = this.trans.instant(key, params);
+                    return typeof value === 'string' ? value : key;
+                }),
+                STORY_DIALOG_BACKDROP,
+            );
+
         // A Secret Bazaar counter (doc 30 §1.3.2). The sheet, the purchase
         // and every price live in `secret-bazaar.ts`; this opens the dialog
         // and puts what came back into the log.
@@ -3692,6 +3719,13 @@ export class DungeonScene extends BaseScene {
                         : 'dungeon.log.party.stairs-vote',
                     { seconds: Math.round(BALANCE.stairsVoteMs / 1000) },
                 );
+                // The proposer was asked on their own stairs; the rest of
+                // the party is told here. A log line, not a dialog: the
+                // vote's timer moves the party on whatever we answer, so a
+                // "stay?" here would be a question with no real choice.
+                if (this.unfinishedFloorMissions().length > 0) {
+                    this.dungeonTurnStore.addMessage('dungeon.log.party.stairs-vote-mission');
+                }
                 this.stairsVote.timer = setTimeout(
                     () => void this.resolveStairsVote(),
                     BALANCE.stairsVoteMs,
@@ -4090,8 +4124,50 @@ export class DungeonScene extends BaseScene {
         // never reaches them (doc 30 §1.3.2). Sprites only: this also runs
         // for a MID-FLOOR rebuild, which re-stages the same bazaar.
         this.clearBazaarStallSprites();
+        this.clearFloorMissionStaging();
         this.entityGrid?.clear();
         this.entityGrid = undefined;
+    }
+
+    /**
+     * Take this floor's mission staging down with the floor (owner
+     * 2026-10-05). The client sprites are bare scene objects, not entities,
+     * so no other sweep reaches them: until this ran here they stood on
+     * every later floor — the boss arena included — at the pixel position
+     * they had on this one, inside a wall as often as not. Their solid
+     * tiles go too, and so do the quest-item coordinates, which the next
+     * floor's party sync would otherwise seed onto a floor where they mean
+     * nothing (`startMultiplayerFloor` hands `missionItemTiles` to the
+     * shared item ledger, and the boss floor never restages it).
+     *
+     * Also runs for a MID-floor rebuild, which restages through
+     * `spawnMissionObjectives` exactly as it always did — what changes is
+     * that the old client no longer stays behind beside the new one.
+     *
+     * `onBuiltFloor` false = the tile state may already be ANOTHER floor's
+     * (a build), so the coordinates are forgotten without being cleared.
+     */
+    private clearFloorMissionStaging(onBuiltFloor = true): void {
+        if (onBuiltFloor) {
+            for (const tile of this.missionClientTiles?.values() ?? []) {
+                this.dungeonState?.clearMissionClient(tile.x, tile.y);
+            }
+        }
+        for (const sprite of this.missionClientSprites?.values() ?? []) sprite.destroy();
+        this.missionClientSprites?.clear();
+        this.missionClientTiles?.clear();
+        this.missionItemTiles?.clear();
+        this.floorObjectiveIds?.clear();
+    }
+
+    /** This floor's staged objectives that are still open (see the stairs). */
+    private unfinishedFloorMissions(): Mission[] {
+        return unfinishedFloorObjectives(
+            this.activeMissions ?? [],
+            this.floorObjectiveIds ?? new Set(),
+            this.sharedMissionsDone ?? new Set(),
+            this.foundMissionItems ?? new Set(),
+        );
     }
 
     /**
@@ -7887,13 +7963,13 @@ export class DungeonScene extends BaseScene {
     /** HUD job tracker (doc 05): this run's objectives, human-readable. */
     private publishMissionObjectives(): void {
         this.dungeonTurnStore.setMissionObjectives(
-            this.activeMissions.map(({ doc, mission }) => ({
-                label: this.missionObjectiveLabel(mission),
-                done:
-                    this.foundMissionItems?.has(mission.id) ||
-                    (doc
-                        ? doc.status !== 'accepted'
-                        : this.sharedMissionsDone.has(mission.id)),
+            this.activeMissions.map(entry => ({
+                label: this.missionObjectiveLabel(entry.mission),
+                done: isRunObjectiveDone(
+                    entry,
+                    this.sharedMissionsDone,
+                    this.foundMissionItems ?? new Set(),
+                ),
             })),
         );
     }
@@ -8082,14 +8158,23 @@ export class DungeonScene extends BaseScene {
     /** Spawn outlaws / clients / mission items on the target floor (doc 05 §1). */
     private async spawnMissionObjectives(): Promise<void> {
         // Floor coordinates belong to this build only. A completion replay
-        // must never clear the old floor’s tile on the new floor.
-        this.missionClientTiles.clear();
-        this.missionItemTiles?.clear();
+        // must never clear the old floor’s tile on the new floor. (The
+        // floor teardown already did this; a build that skipped it must
+        // still never inherit another floor's staging.)
+        this.clearFloorMissionStaging(false);
         const floor = this.dungeonTurnStore.floorNumber();
 
         // Escorts join as fragile allies on floor 1 and must survive to the
         // target floor (doc 05 §1); respawned from carry-over between floors
         await this.spawnEscortClients(floor);
+
+        // A detour room (doc 30 §1.3) keeps the floor NUMBER of the floor it
+        // was entered from, so `targetFloor` alone would restage that
+        // floor's client in here — and at a tile drawn from that floor's
+        // generation, which is a wall of this one. Its exit leads to the
+        // NEXT floor, so the job it would stage is already behind the
+        // party. The escort above still comes along: it walks WITH you.
+        if (this.secretRoom) return;
 
         for (const entry of this.activeMissions) {
             const { mission } = entry;
@@ -8097,11 +8182,22 @@ export class DungeonScene extends BaseScene {
             if (mission.type === 'escort') continue; // handled above
 
             if (mission.type === 'defeat-outlaw' && mission.target) {
-                await this.spawnOutlaw(mission);
+                if (await this.spawnOutlaw(mission)) this.floorObjectiveIds.add(mission.id);
             } else if (mission.type === 'rescue' && mission.target) {
-                await this.spawnMissionClient(mission, 'rescue', mission.target);
+                if (await this.spawnMissionClient(mission, 'rescue', mission.target)) {
+                    this.floorObjectiveIds.add(mission.id);
+                }
             } else if (mission.type === 'deliver-item' && mission.target) {
-                await this.spawnMissionClient(mission, 'deliver', mission.client, mission.target);
+                if (
+                    await this.spawnMissionClient(
+                        mission,
+                        'deliver',
+                        mission.client,
+                        mission.target,
+                    )
+                ) {
+                    this.floorObjectiveIds.add(mission.id);
+                }
             } else if (mission.type === 'find-item' && mission.target) {
                 // The tile is drawn either way, ALWAYS: findFreeMissionTile
                 // consumes seeded draws, and the floor weather roll right after
@@ -8115,6 +8211,7 @@ export class DungeonScene extends BaseScene {
                     const ownerPeerIds = entry.ownerPeerIds ?? [];
                     const missionId = ownerPeerIds.length > 0 ? mission.id : undefined;
                     this.dungeonState.setItemAt(pos.x, pos.y, mission.target, 1, missionId);
+                    this.floorObjectiveIds.add(mission.id);
                     if (missionId) {
                         (this.missionItemTiles ??= new Map()).set(missionId, {
                             at: { ...pos },
@@ -8129,10 +8226,11 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    private async spawnOutlaw(mission: Mission): Promise<void> {
-        if (!this.entityGrid || !mission.target) return;
+    /** True when the outlaw is on the floor. */
+    private async spawnOutlaw(mission: Mission): Promise<boolean> {
+        if (!this.entityGrid || !mission.target) return false;
         const pos = this.findFreeMissionTile();
-        if (!pos) return;
+        if (!pos) return false;
         const sprite = getPMDSpriteInfo(mission.target);
 
         // Outlaws run +3 levels with a slight stat edge (doc 05 §1)
@@ -8144,7 +8242,7 @@ export class DungeonScene extends BaseScene {
             mission.target,
             { animations: animationsForMoves(moves) },
         );
-        if (!manager) return;
+        if (!manager) return false;
 
         const stats = createEntityStats(mission.target, level);
         stats.atk = Math.round(stats.atk * 1.1);
@@ -8167,6 +8265,7 @@ export class DungeonScene extends BaseScene {
         this.dungeonTurnStore.addMessage('dungeon.log.mission.outlaw-here', {
             target: mission.target,
         });
+        return true;
     }
 
     private async spawnMissionClient(
@@ -8174,9 +8273,10 @@ export class DungeonScene extends BaseScene {
         kind: 'rescue' | 'deliver',
         species: string,
         wants?: string,
-    ): Promise<void> {
+    ): Promise<boolean> {
         const pos = this.findFreeMissionTile();
-        if (!pos) return;
+        if (!pos) return false;
+        const placed = { ...pos };
         this.dungeonState.setMissionClient(pos.x, pos.y, {
             missionId: mission.id,
             species,
@@ -8184,10 +8284,14 @@ export class DungeonScene extends BaseScene {
             wants,
             stored: !!wants && this.storedDeliveryItems.has(wants),
         });
-        this.missionClientTiles.set(mission.id, { ...pos });
+        this.missionClientTiles.set(mission.id, placed);
         try {
             const sprite = getPMDSpriteInfo(species);
             const manager = await this.pokemonLoader.loadPokemon(this, sprite.spriteId, species);
+            // The floor went (or the client was rescued) while the sprite
+            // loaded: drawing it now would stand it on whatever floor is
+            // here instead — the very ghost `clearFloorMissionStaging` ends.
+            if (this.missionClientTiles.get(mission.id) !== placed) return true;
             if (manager) {
                 const driver = new PMDAnimationDriver(this, manager);
                 const sprites = driver.initSprites(tileToWorld(pos.x), tileToWorld(pos.y));
@@ -8216,6 +8320,7 @@ export class DungeonScene extends BaseScene {
         } catch {
             /* tile state alone still completes the mission */
         }
+        return true;
     }
 
     /**
