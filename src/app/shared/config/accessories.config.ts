@@ -1,4 +1,5 @@
 import type { AccessoryDefinition, AccessoryFrameRule, AccessorySlot } from '../lib/dungeon/dungeon-player/accessory-pose';
+import { craftedAccessoryEarnedBy } from './craft-recipes.config';
 
 /** Original, code-authored pixel art. '.' is transparent; no CDN deployment needed. */
 export const ACCESSORY_PALETTE = {
@@ -99,14 +100,22 @@ interface WaresOptions {
     tier?: 'plain' | 'fancy';
     /** Brim height above the head dot; a halo floats, headphones sit low. */
     y?: number;
+    /**
+     * What owns it instead of the Wardrobe shelf: a crafted piece's recipe
+     * (`craftedAccessoryEarnedBy`). Such a piece has no `waresTier`, since
+     * nobody sells it.
+     */
+    earnedBy?: string;
 }
 
 function waresPiece(
-    id: string, slot: AccessoryDefinition['slot'], pixels: readonly string[], tier: WaresOptions['tier'],
+    id: string, slot: AccessoryDefinition['slot'], pixels: readonly string[], options: WaresOptions,
     pose: Pick<AccessoryDefinition, 'anchor' | 'pivot' | 'placement' | 'directions'>,
 ): AccessoryDefinition {
+    const earnedBy = options.earnedBy ?? WARDROBE_WARES;
     return {
-        id, slot, unlock: 'earned', earnedBy: WARDROBE_WARES, waresTier: tier ?? 'plain',
+        id, slot, unlock: 'earned', earnedBy,
+        ...(earnedBy === WARDROBE_WARES ? { waresTier: options.tier ?? 'plain' } : {}),
         frameRules: HIDE_PRONE, pixels, ...pose,
     };
 }
@@ -114,7 +123,7 @@ function waresPiece(
 /** Brim on the bottom row, centred — the top hat's pose. */
 function waresHat(id: string, pixels: readonly string[], options: WaresOptions = {}): AccessoryDefinition {
     const y = options.y ?? CAFE_HAT_Y;
-    return waresPiece(id, 'hat', pixels, options.tier, {
+    return waresPiece(id, 'hat', pixels, options, {
         anchor: 'head', pivot: { x: pixels[0].length / 2, y: pixels.length - 1 },
         placement: { offset: { x: 0, y }, rotation: 0, layer: 'front', hidden: false },
         directions: y === CAFE_HAT_Y ? CAFE_HAT_DIRECTIONS : hatDirections(y),
@@ -123,7 +132,7 @@ function waresHat(id: string, pixels: readonly string[], options: WaresOptions =
 
 /** Lens line through the middle row, centred — the sunglasses' pose. */
 function waresFace(id: string, pixels: readonly string[], options: WaresOptions = {}): AccessoryDefinition {
-    return waresPiece(id, 'face', pixels, options.tier, {
+    return waresPiece(id, 'face', pixels, options, {
         anchor: 'head', pivot: { x: pixels[0].length / 2, y: Math.floor(pixels.length / 2) },
         placement: { offset: { x: 0, y: CAFE_FACE_Y }, rotation: 0, layer: 'front', hidden: false },
         directions: GLASSES_DIRECTIONS,
@@ -132,7 +141,7 @@ function waresFace(id: string, pixels: readonly string[], options: WaresOptions 
 
 /** The patch on the right eye, the strap running up off it — the monocle's pose. */
 function waresEyepatch(id: string, pixels: readonly string[], options: WaresOptions = {}): AccessoryDefinition {
-    return waresPiece(id, 'face', pixels, options.tier, {
+    return waresPiece(id, 'face', pixels, options, {
         anchor: 'head', pivot: { x: pixels[0].length - 3, y: pixels.length - 2 },
         placement: { offset: { x: 2, y: CAFE_FACE_Y }, rotation: 0, layer: 'front', hidden: false },
         directions: RIGHT_EYE_DIRECTIONS,
@@ -141,7 +150,7 @@ function waresEyepatch(id: string, pixels: readonly string[], options: WaresOpti
 
 /** Hung by its top row from the body dot — the bow tie's pose. */
 function waresNeck(id: string, pixels: readonly string[], options: WaresOptions = {}): AccessoryDefinition {
-    return waresPiece(id, 'neck', pixels, options.tier, {
+    return waresPiece(id, 'neck', pixels, options, {
         anchor: 'body', pivot: { x: pixels[0].length / 2, y: 0 },
         placement: { offset: { x: 0, y: 0 }, rotation: 0, layer: 'front', hidden: false },
         directions: NECK_DIRECTIONS,
@@ -154,7 +163,7 @@ function waresNeck(id: string, pixels: readonly string[], options: WaresOptions 
  * every other neck piece, which is why it is the one that is never hidden.
  */
 function waresCape(id: string, pixels: readonly string[], options: WaresOptions = {}): AccessoryDefinition {
-    return waresPiece(id, 'neck', pixels, options.tier, {
+    return waresPiece(id, 'neck', pixels, options, {
         anchor: 'body', pivot: { x: pixels[0].length / 2, y: 0 },
         placement: { offset: { x: 0, y: -1 }, rotation: 0, layer: 'behind', hidden: false },
         directions: {
@@ -635,6 +644,61 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
     ]),
 ];
 
+// ── Crafted at the sewing machine or the loom (doc 53 §10) ──
+// Earned by crafting, never bought: each piece's `earnedBy` names the recipe
+// in `craft-recipes.config.ts` that makes it, and the craft owns it. Posed
+// like the Wares pieces of the same slot.
+const CRAFTED_ACCESSORIES: readonly AccessoryDefinition[] = [
+    // Green knit, a ribbed cream brim and a bobble.
+    waresHat('knit-beanie', [
+        '....000....',
+        '...03330...',
+        '....000....',
+        '..0DDDDD0..',
+        '.0DCDCDCD0.',
+        '.0DDDDDDD0.',
+        '0DCDCDCDCD0',
+        '03838383830',
+        '.000000000.',
+    ], { earnedBy: craftedAccessoryEarnedBy('knit_beanie') }),
+    // A cloth band with one blue feather tucked in.
+    waresHat('feather-headband', [
+        '........00.',
+        '.......0760',
+        '......07760',
+        '......0760.',
+        '.....0760..',
+        '.....070...',
+        '.000000000.',
+        '05553335550',
+        '.000000000.',
+    ], { earnedBy: craftedAccessoryEarnedBy('feather_headband') }),
+    // Little pink shells down a cord, a cream one at the bottom.
+    waresNeck('shell-necklace', [
+        '0.......0',
+        '05.....50',
+        '.0.....0.',
+        '.80...08.',
+        '..0...0..',
+        '...050...',
+        '..05850..',
+        '..08580..',
+        '...000...',
+    ], { earnedBy: craftedAccessoryEarnedBy('shell_necklace') }),
+    // Blue woven cloth, both tails knotted to one side, a cream fringe.
+    waresNeck('cloth-scarf', [
+        '.0000000.',
+        '066776660',
+        '066666660',
+        '.0006660.',
+        '...06670.',
+        '...06660.',
+        '...06670.',
+        '...03830.',
+        '...0.0.0.',
+    ], { earnedBy: craftedAccessoryEarnedBy('cloth_scarf') }),
+];
+
 /** Art geometry belongs to each definition; renderer/depth tuning lives in BALANCE. */
 export const ACCESSORIES: readonly AccessoryDefinition[] = [
     {
@@ -826,6 +890,7 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
         ],
     },
     ...WARES_ACCESSORIES,
+    ...CRAFTED_ACCESSORIES,
 ];
 
 /** Earned (or bought) pieces are worn only once owned (doc 45 §16.7); everything else is in every wardrobe. */

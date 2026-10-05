@@ -124,12 +124,15 @@ describe('CraftingDialogComponent', () => {
 
         it('lists known recipes first, then focusable locked rows that say a scroll teaches them', async () => {
             await open();
-            const names = rowNames();
-            expect(names.slice(0, 4)).toEqual(['Plank', 'Nails x5', 'Hammer', 'Saw']);
-            // Locked rows follow, each one a row of the list like any other.
+            // The first window is all starters, in table order…
+            expect(rowNames()).toEqual(['Plank', 'Nails x5', 'Hammer', 'Saw', 'Rustic Stool', 'Fiber Mat']);
+            expect(rows().some(row => row.classList.contains('locked'))).toBe(false);
+            // …and locked rows follow, each one a row of the list like any other.
+            rows()[0].focus();
+            key(rows()[0], 'End');
+            await settle();
             const locked = rows().filter(row => row.classList.contains('locked'));
             expect(locked.length).toBeGreaterThan(0);
-            expect(rows().indexOf(locked[0])).toBe(4);
             for (const row of locked) {
                 expect(row.textContent).toContain('Locked: from a recipe scroll');
                 expect(row.hasAttribute('disabled')).toBe(false);
@@ -151,12 +154,16 @@ describe('CraftingDialogComponent', () => {
             expect(needs[1].textContent).toContain('Missing');
         });
 
-        it('says so when a station has no recipes', async () => {
+        it('lists something at every station, so the empty line never shows', async () => {
+            // The empty line is for a station added before its recipes; since
+            // doc 53 §10's pieces landed, every station makes something.
             await open({ station: 'sewing' });
-            expect(rows()).toHaveLength(0);
-            expect(document.querySelector('.empty')?.textContent).toContain('This station has no recipes yet.');
-            expect(craftButton().getAttribute('aria-disabled')).toBe('true');
-            expect(why()).toBe('Choose a recipe first.');
+            for (const tab of tabs()) {
+                tab.click();
+                await settle();
+                expect(rows().length, tab.textContent!).toBeGreaterThan(0);
+                expect(document.querySelector('.empty'), tab.textContent!).toBeNull();
+            }
         });
     });
 
@@ -198,7 +205,7 @@ describe('CraftingDialogComponent', () => {
             expect(detailName()).toBe('Hammer');
             tabs()[1].click();
             await settle();
-            expect(rowNames()).toEqual(['Iron Ingot']);
+            expect(rowNames()).toEqual(['Iron Ingot', 'Candle']);
             expect(detailName()).toBe('Iron Ingot');
         });
 
@@ -250,7 +257,7 @@ describe('CraftingDialogComponent', () => {
         });
 
         it('a locked row explains the scroll, and its Craft refuses without crafting', async () => {
-            await open();
+            await open({ station: 'anvil' });
             const locked = rows().find(row => row.classList.contains('locked'))!;
             locked.focus();
             await settle();

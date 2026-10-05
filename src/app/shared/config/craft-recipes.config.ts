@@ -7,10 +7,15 @@
  * and a dish is never an item. These rows are named `CRAFT_RECIPES` so the
  * two can never be imported for each other.
  *
- * The rows are the refining steps, the sixteen tools, and the five crafted
- * stations plus the Tool Rack (doc 53 §4.2). Crafted furniture and wardrobe
- * pieces come with their own rows (doc 53 §10), which is why `output.kind`
- * already allows them.
+ * The rows are the refining steps, the sixteen tools, the five crafted
+ * stations plus the Tool Rack (doc 53 §4.2), the craft-only furniture and
+ * wardrobe pieces (doc 53 §10), and a second route to Wares pieces.
+ *
+ * A second route never takes the first one away. The owner ruled that
+ * crafting does not gate (doc 53 §13 Q2), so a Wares piece with a recipe
+ * keeps its `shopWeight` and stays on the counter's roll. Prize and pond
+ * pieces get no recipe: a prize wall's piece is earned, the way the café's
+ * wardrobe pieces are, and a recipe would be a way around it.
  *
  * Quantities keep doc 53 §7's first invariant: what a recipe spends sells
  * for less than what it makes, so crafting a find always beats selling it
@@ -139,7 +144,7 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     tool('needle', [{ itemId: 'iron_ingot', qty: 1 }], ['tongs']),
     tool('scissors', [{ itemId: 'iron_ingot', qty: 1 }], ['hammer']),
     tool('paintbrush', [{ itemId: 'twigs', qty: 2 }, { itemId: 'feather', qty: 2 }], []),
-    tool('ruler', [{ itemId: 'plank', qty: 1 }], ['saw']),
+    tool('ruler', [{ itemId: 'plank', qty: 2 }, { itemId: 'copper_ore', qty: 1 }], ['saw']),
     tool('glue', [{ itemId: 'leather', qty: 1 }, { itemId: 'shell', qty: 2 }], []),
     tool('net', [{ itemId: 'string', qty: 3 }, { itemId: 'twigs', qty: 2 }], ['scissors']),
     tool('recipe_scroll', [{ itemId: 'plant_fiber', qty: 4 }, { itemId: 'feather', qty: 1 }], []),
@@ -160,7 +165,163 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     ),
     station('potters_wheel', [{ itemId: 'clay', qty: 6 }, { itemId: 'plank', qty: 2 }], ['saw']),
     station('tool_rack', [{ itemId: 'plank', qty: 2 }, { itemId: 'nails', qty: 2 }], ['saw', 'hammer']),
+
+    // ─── craft-only furniture (doc 53 §10) ───
+    // The four starters are what a first table makes from one forest clear
+    // and the workshop's bulk fiber (doc 53 §3.2), so none of them needs the
+    // Anvil's nails.
+    piece('rustic_stool', 'table', [{ itemId: 'plank', qty: 4 }], ['saw'], 'starter'),
+    piece('fiber_mat', 'table', [{ itemId: 'plant_fiber', qty: 8 }], [], 'starter'),
+    piece('twig_wreath', 'table', [{ itemId: 'twigs', qty: 3 }], [], 'starter'),
+    piece('woven_basket', 'table', [{ itemId: 'plant_fiber', qty: 3 }], [], 'starter'),
+    piece('plank_shelf', 'table', [{ itemId: 'plank', qty: 3 }, { itemId: 'nails', qty: 2 }], ['saw', 'hammer']),
+    piece('plank_table', 'table', [{ itemId: 'plank', qty: 6 }, { itemId: 'nails', qty: 4 }], ['saw', 'hammer']),
+    piece('iron_lantern', 'table', [{ itemId: 'iron_ingot', qty: 1 }, { itemId: 'glass', qty: 1 }], ['hammer', 'tongs']),
+    piece(
+        'glass_lamp',
+        'table',
+        [{ itemId: 'glass', qty: 2 }, { itemId: 'copper_ore', qty: 1 }, { itemId: 'string', qty: 1 }],
+        ['tongs'],
+    ),
+    piece('clay_vase', 'potter', [{ itemId: 'clay', qty: 6 }], []),
+    piece('clay_planter', 'potter', [{ itemId: 'clay', qty: 4 }, { itemId: 'plant_fiber', qty: 2 }], ['shovel']),
+    piece('yarn_cushion', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 2 }], ['needle']),
+    piece(
+        'patchwork_quilt_bed',
+        'sewing',
+        [{ itemId: 'cloth', qty: 4 }, { itemId: 'plank', qty: 6 }, { itemId: 'wool_tuft', qty: 4 }],
+        ['needle', 'saw'],
+    ),
+    piece('cloth_banner', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'twigs', qty: 2 }], ['needle']),
+
+    // ─── a second route to Wares pieces ───
+    // The thirty pieces that got art in #609, less the eleven a prize wall or
+    // the pond hands out and the weeds a thirsty flower turns into. Each one
+    // stays on the Wares roll at its old weight (doc 53 §13 Q2).
+    piece('banner', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'string', qty: 1 }, { itemId: 'twigs', qty: 1 }], ['needle']),
+    piece(
+        'bed',
+        'table',
+        [{ itemId: 'plank', qty: 8 }, { itemId: 'nails', qty: 6 }, { itemId: 'cloth', qty: 2 }],
+        ['saw', 'hammer'],
+    ),
+    piece('bookshelf', 'table', [{ itemId: 'plank', qty: 8 }, { itemId: 'nails', qty: 4 }], ['saw', 'hammer']),
+    piece('candle', 'anvil', [{ itemId: 'copper_ore', qty: 2 }, { itemId: 'string', qty: 1 }], ['tongs']),
+    piece(
+        'chair_soft',
+        'sewing',
+        [{ itemId: 'plank', qty: 4 }, { itemId: 'cloth', qty: 2 }, { itemId: 'wool_tuft', qty: 2 }],
+        ['saw', 'needle'],
+    ),
+    piece(
+        'clock',
+        'table',
+        [{ itemId: 'plank', qty: 2 }, { itemId: 'copper_ore', qty: 3 }, { itemId: 'glass', qty: 1 }, { itemId: 'nails', qty: 2 }],
+        ['saw', 'hammer'],
+    ),
+    piece('cushion', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 1 }], ['needle']),
+    piece('flowerbed', 'table', [{ itemId: 'clay', qty: 3 }, { itemId: 'plant_fiber', qty: 4 }], ['shovel']),
+    piece(
+        'lamp',
+        'table',
+        [{ itemId: 'plank', qty: 1 }, { itemId: 'glass', qty: 2 }, { itemId: 'copper_ore', qty: 1 }],
+        ['saw'],
+    ),
+    piece(
+        'mailbox',
+        'table',
+        [{ itemId: 'plank', qty: 3 }, { itemId: 'nails', qty: 1 }, { itemId: 'copper_ore', qty: 1 }],
+        ['saw', 'hammer'],
+    ),
+    piece(
+        'painting_large',
+        'table',
+        [{ itemId: 'plank', qty: 2 }, { itemId: 'cloth', qty: 2 }, { itemId: 'feather', qty: 2 }],
+        ['saw', 'paintbrush'],
+    ),
+    piece(
+        'painting_small',
+        'table',
+        [{ itemId: 'plank', qty: 1 }, { itemId: 'cloth', qty: 1 }, { itemId: 'feather', qty: 1 }],
+        ['paintbrush'],
+    ),
+    piece('plant_leafy', 'potter', [{ itemId: 'clay', qty: 4 }, { itemId: 'plant_fiber', qty: 4 }], ['shovel']),
+    piece(
+        'plant_tall',
+        'potter',
+        [{ itemId: 'clay', qty: 6 }, { itemId: 'wood', qty: 4 }, { itemId: 'plant_fiber', qty: 6 }],
+        ['shovel'],
+    ),
+    piece('rug_round', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 6 }], ['scissors']),
+    piece('vase', 'potter', [{ itemId: 'clay', qty: 3 }, { itemId: 'glass', qty: 1 }, { itemId: 'plant_fiber', qty: 2 }], []),
+    piece(
+        'well',
+        'table',
+        [{ itemId: 'clay', qty: 10 }, { itemId: 'plank', qty: 6 }, { itemId: 'iron_ingot', qty: 1 }, { itemId: 'string', qty: 2 }],
+        ['shovel', 'saw', 'hammer'],
+    ),
+    piece('window', 'table', [{ itemId: 'glass', qty: 4 }, { itemId: 'plank', qty: 3 }], ['saw']),
+
+    // ─── wardrobe pieces (doc 53 §10) ───
+    // Sewn or woven, and only these: the café's earned pieces stay the
+    // café's (doc 45 §16.7).
+    wearable('knit-beanie', 'sewing', [{ itemId: 'string', qty: 3 }, { itemId: 'wool_tuft', qty: 2 }], ['needle']),
+    wearable('feather-headband', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'feather', qty: 3 }], ['needle']),
+    wearable('shell-necklace', 'sewing', [{ itemId: 'string', qty: 2 }, { itemId: 'shell', qty: 4 }], ['scissors']),
+    wearable('cloth-scarf', 'loom', [{ itemId: 'cloth', qty: 1 }, { itemId: 'string', qty: 2 }], []),
 ];
+
+/**
+ * A piece of furniture a station makes (doc 53 §10), or a second route to a
+ * Wares piece. Scroll-learned unless it is one of the four starters.
+ */
+function piece(
+    id: string,
+    station: CraftStationId,
+    inputs: readonly CraftIngredient[],
+    tools: readonly string[],
+    learn: CraftRecipeDef['learn'] = 'scroll',
+): CraftRecipeDef {
+    return { id, station, inputs, ...(tools.length ? { tools } : {}), output: { kind: 'furniture', id, qty: 1 }, learn };
+}
+
+/**
+ * The `earnedBy` of a wardrobe piece a recipe makes (doc 53 §3.1). No
+ * milestone ever fires it: the craft is what owns the piece.
+ */
+export const CRAFTED_ACCESSORY_PREFIX = 'craft:';
+
+export function craftedAccessoryEarnedBy(recipeId: string): string {
+    return `${CRAFTED_ACCESSORY_PREFIX}${recipeId}`;
+}
+
+/** The recipe that makes a crafted wardrobe piece, from its `earnedBy`; undefined for any other piece. */
+export function craftRecipeForEarnedBy(earnedBy: string | undefined): CraftRecipeDef | undefined {
+    if (!earnedBy?.startsWith(CRAFTED_ACCESSORY_PREFIX)) return undefined;
+    const recipe = getCraftRecipe(earnedBy.slice(CRAFTED_ACCESSORY_PREFIX.length));
+    return recipe?.output.kind === 'accessory' ? recipe : undefined;
+}
+
+/**
+ * A wardrobe piece, sewn or woven (doc 53 §10). The recipe id is the
+ * piece's id in snake_case, like every other recipe id; the piece names it
+ * back through `craftedAccessoryEarnedBy`.
+ */
+function wearable(
+    accessoryId: string,
+    station: 'sewing' | 'loom',
+    inputs: readonly CraftIngredient[],
+    tools: readonly string[],
+): CraftRecipeDef {
+    return {
+        id: accessoryId.replace(/-/g, '_'),
+        station,
+        inputs,
+        ...(tools.length ? { tools } : {}),
+        output: { kind: 'accessory', id: accessoryId, qty: 1 },
+        learn: 'scroll',
+    };
+}
 
 const BY_ID: ReadonlyMap<string, CraftRecipeDef> = new Map(CRAFT_RECIPES.map(recipe => [recipe.id, recipe]));
 
