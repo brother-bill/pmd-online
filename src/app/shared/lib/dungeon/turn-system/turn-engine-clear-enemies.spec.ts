@@ -42,7 +42,7 @@ function makeEnemy(id: string, x: number): DungeonEntity {
     } as unknown as DungeonEntity;
 }
 
-function makeEngine(enemies: DungeonEntity[]) {
+function makeEngine(enemies: DungeonEntity[], tileType = 0) {
     const store = {
         inventory: () => [],
         addMessage: () => undefined,
@@ -70,7 +70,8 @@ function makeEngine(enemies: DungeonEntity[]) {
     const engine = new TurnEngine(
         store as never,
         grid,
-        { getTileAt: () => null } as never,
+        // No tiles by default; `tileType` lays one floor everywhere.
+        { getTileAt: () => (tileType ? { type: tileType } : null) } as never,
         playerAdapter as never,
         {} as never,
     );
@@ -103,5 +104,55 @@ describe('debugClearEnemies (the clearEnemies debug hook, doc 11)', () => {
     it('is a no-op on a floor that already has nothing on it', () => {
         const { engine } = makeEngine([]);
         expect(engine.debugClearEnemies()).toBe(0);
+    });
+});
+
+describe('debugClearEnemies(keep) — the combat probe keeps its target (doc 55 §6.1)', () => {
+    it('spares the ids it is told to keep, and counts only what it took', () => {
+        const enemies = [makeEnemy('enemy-0', 4), makeEnemy('enemy-1', 6), makeEnemy('enemy-2', 8)];
+        const { engine, grid } = makeEngine(enemies);
+
+        expect(engine.debugClearEnemies(['enemy-1'])).toBe(2);
+        expect(engine.getAllEnemies().map(e => e.id)).toEqual(['enemy-1']);
+        expect(grid.getAt({ x: 6, y: 3 })).toBe(enemies[1]);
+        expect(enemies[1].destroy).not.toHaveBeenCalled();
+    });
+});
+
+describe('debugStageEnemy (the stageEnemy debug hook, doc 55 §6.1)', () => {
+    it('moves the enemy on the grid and announces it as a move, like a warp', () => {
+        const enemy = makeEnemy('enemy-0', 4);
+        const { engine, grid } = makeEngine([enemy], 2);
+        const acted = vi.fn();
+        engine.onEnemyActed = acted;
+
+        expect(engine.debugStageEnemy('enemy-0', { x: 2, y: 4 })).toBe(true);
+        expect(enemy.position).toEqual({ x: 2, y: 4 });
+        expect(grid.getAt({ x: 2, y: 4 })).toBe(enemy);
+        expect(grid.getAt({ x: 4, y: 3 })).toBeUndefined();
+        // The announcement is what carries the move to a puppet's copy.
+        expect(acted).toHaveBeenCalledWith(enemy, {
+            type: 'move',
+            direction: 'down',
+            targetPosition: { x: 2, y: 4 },
+        });
+    });
+
+    it('refuses on a puppet, where a local move would be a desync of its own', () => {
+        const enemy = makeEnemy('enemy-0', 4);
+        const { engine } = makeEngine([enemy], 2);
+        engine.puppetEnemyPhase = () => true;
+
+        expect(engine.debugStageEnemy('enemy-0', { x: 2, y: 4 })).toBe(false);
+        expect(enemy.position).toEqual({ x: 4, y: 3 });
+    });
+
+    it('refuses a wall, an occupied tile and an id that is not on the floor', () => {
+        const walled = makeEngine([makeEnemy('enemy-0', 4)]);
+        expect(walled.engine.debugStageEnemy('enemy-0', { x: 2, y: 4 })).toBe(false);
+
+        const { engine } = makeEngine([makeEnemy('enemy-0', 4), makeEnemy('enemy-1', 6)], 2);
+        expect(engine.debugStageEnemy('enemy-0', { x: 6, y: 3 })).toBe(false);
+        expect(engine.debugStageEnemy('enemy-9', { x: 2, y: 4 })).toBe(false);
     });
 });

@@ -33,6 +33,7 @@
  *   node scripts/mp-two-clients.mjs --headless --watch --seconds 90
  *   node scripts/mp-two-clients.mjs --dungeon --dupe-probe   # thrown-gift dupe
  *   node scripts/mp-two-clients.mjs --dungeon --revive       # co-op revive
+ *   node scripts/mp-two-clients.mjs --headless --dungeon --combat  # one hit, two screens
  *   node scripts/mp-two-clients.mjs --stadium       # + the wardrobe scenario
  *   node scripts/mp-two-clients.mjs --headless --trade         # A and B swap stacks
  *   node scripts/mp-two-clients.mjs --headless --trade-reload  # B reloads mid hand-over
@@ -75,6 +76,13 @@
  *   --revive        (with --dungeon) run the co-op revive scenario: A goes
  *                   down away from B, B must be TOLD and must be able to
  *                   revive from the bag without walking to the body
+ *   --combat        run the two-screen combat scenario (doc 55 §6.1; implies
+ *                   --dungeon): both players beside one enemy, A then B
+ *                   strike it with `useMove` until it faints, and again on a
+ *                   second enemy with the other client landing the KO. Per
+ *                   hit it prints the number each screen drew, whether each
+ *                   logged it, both screens' HP / alive for the enemy, and
+ *                   which client held the floor; exits 1 on any split
  *   --reload        reload B and report whether it rejoins on its own
  *   --kill-host     close whichever client holds the floor, and report who
  *                   takes over (use with --dungeon)
@@ -96,6 +104,9 @@
  *    left them, which is the one bug a screenshot of ONE client cannot show.
  *  - `--revive` drives the co-op revive end to end (doc 10 §5): the notice,
  *    the bag picker, and the refund when the host refuses.
+ *  - `--combat` asks whether two screens agree about one hit: the number,
+ *    the log line, and whether the enemy is still standing (doc 55 §6.1).
+ *    It reads `__pmdTestApi.combatTrace()` on both clients after every hit.
  *  - `--stadium` asks whether a hat is replicated at all — what one client
  *    wears against what the other one DRAWS, which is a question no single
  *    browser can answer (owner 2026-09-22).
@@ -185,7 +196,8 @@ const STADIUM = flag('stadium');
 const TRADE_RELOAD = flag('trade-reload');
 const TRADE_VOID = flag('trade-void');
 const TRADE = flag('trade') || TRADE_RELOAD || TRADE_VOID;
-const DUNGEON = flag('dungeon') || ITEMS || BOSS;
+const COMBAT = flag('combat');
+const DUNGEON = flag('dungeon') || ITEMS || BOSS || COMBAT;
 const WALK = flag('walk');
 const ADVANCE = Number(opt('advance', '0'));
 const DUPE_PROBE = flag('dupe-probe');
@@ -883,6 +895,378 @@ async function runBossScenario(a, b) {
     return failures;
 }
 
+/**
+ * The two-screen combat scenario (doc 55 §6.1).
+ *
+ * "I did 112 damage to a wingull as groudon, but on my friend's host screen
+ * I did 23 damage. The wingull died on my screen, but survived in my
+ * friend's screen. That should never happen." — owner, 2026-10-05.
+ *
+ * One hit is three facts on every screen: the number drawn over the enemy,
+ * the line in the combat log, and whether the enemy is still standing. Each
+ * client can only report its own, so this reads `__pmdTestApi.combatTrace()`
+ * on both after every hit and says where they part.
+ *
+ * Both players stand beside one enemy (the floor host stages it there with
+ * `stageEnemy`, which replicates as an ordinary enemy move; everything else
+ * is cleared). A strikes, then B, with `useMove` through the real action
+ * path, until it faints. Then the same on a second enemy, with the OTHER
+ * client landing the KO, because which side kills is what decides which
+ * screen keeps a body at 0 HP (doc 55 §1.3).
+ *
+ * "Settled" is the hit's own events, not the next round: the observer
+ * passes its turn only after both screens are read, so a body the next
+ * enemy-phase sweep would quietly clear is still there to be seen. What the
+ * screens say once that round has run is printed too, for the record.
+ *
+ * Every wait is on state (a label, a log line, the floor seq, a prompt),
+ * never on a timer.
+ */
+async function runCombatScenario(a, b) {
+    const failures = [];
+    const clients = [a, b];
+    const otherOf = c => (c === a ? b : a);
+    const trace = page => page.evaluate(() => window.__pmdTestApi.combatTrace());
+    const both = async () => ({ A: await trace(a.page), B: await trace(b.page) });
+    const self = page =>
+        page.evaluate(() => {
+            const p = window.__pmdTestApi.dungeonState().player;
+            return p
+                ? { x: p.position.x, y: p.position.y, hp: p.stats.hp, dir: p.direction, moves: p.moves }
+                : null;
+        });
+    const enemiesOn = page => page.evaluate(() => window.__pmdTestApi.dungeonEnemies());
+    const cheb = (p, q) => Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y));
+    /** One screen's word on an enemy: null (gone), or its HP and whether it lives. */
+    const stateOf = (t, id) => {
+        const e = t.enemies.find(x => x.id === id);
+        return e ? { hp: e.hp, alive: e.alive } : null;
+    };
+    const showState = st =>
+        st ? (st.alive ? `${st.hp} HP` : `body standing at ${st.hp} HP`) : 'gone';
+    const sameState = (x, y) =>
+        (x === null && y === null) || (!!x && !!y && x.hp === y.hp && x.alive === y.alive);
+    const labelsOn = (t, id) => t.labels.filter(l => l.entityId === id).map(l => l.damage);
+    // `angleToDir8`'s octants (grid-util.ts), keyed by the step's sign.
+    const FACING = {
+        '1,0': 'right', '1,1': 'down-right', '0,1': 'down', '-1,1': 'down-left',
+        '-1,0': 'left', '-1,-1': 'up-left', '0,-1': 'up', '1,-1': 'up-right',
+    };
+
+    console.log('\n  ── combat: one hit, two screens ──\n');
+
+    const host = (await a.page.evaluate(() => window.__pmdTestApi.isFloorHost())) ? a : b;
+    if (!(await host.page.evaluate(() => window.__pmdTestApi.isFloorHost()))) {
+        throw new Error('neither client holds the floor — nobody can stage the enemy');
+    }
+    note(`floor host: ${host.tag} (the crown is over ${host.tag}'s name)`);
+
+    // A damaging move each. The first move of a starter can be Growl, and a
+    // status move draws no number, which would read as a hit nobody saw.
+    const BASIC = ['Scratch', 'Pound', 'Tackle', 'Ember', 'Bubble', 'Water Gun', 'Peck', 'Quick Attack'];
+    const move = {};
+    for (const c of clients) {
+        const moves = (await self(c.page))?.moves ?? [];
+        move[c.tag] = moves.find(m => BASIC.includes(m)) ?? moves[0];
+        note(`${c.tag} knows ${moves.join(', ')} — striking with ${move[c.tag]}`);
+    }
+
+    // The enemies to fight: the ones furthest from the party, so the reserve
+    // is least likely to wander into the first fight. Everything else goes.
+    const party = await Promise.all(clients.map(c => self(c.page)));
+    const roster = (await enemiesOn(host.page))
+        .map(e => ({ ...e, far: Math.min(...party.map(p => cheb(p, e))) }))
+        .sort((x, y) => y.far - x.far)
+        .slice(0, 3);
+    if (roster.length < 2) throw new Error(`the floor has ${roster.length} enemy(ies); the scenario needs 2`);
+    const keep = roster.map(e => e.id);
+    for (const c of clients) {
+        await c.page.evaluate(ids => window.__pmdTestApi.clearEnemies(ids), keep);
+    }
+    for (const c of clients) {
+        await untilView(
+            c.page,
+            t => t.enemies.length === keep.length && t.enemies.every(e => keep.includes(e.id)),
+            `${c.tag} to hold exactly ${keep.join(', ')}`,
+            10_000,
+            trace,
+        );
+    }
+    note(`fighting ${roster.map(e => `${e.species} (${e.id})`).join(', ')}; the rest are cleared`);
+
+    /** Tiles beside BOTH players that a swing from each can reach, straight lines first. */
+    const besideBoth = async () => {
+        const [pa, pb] = [await self(a.page), await self(b.page)];
+        return host.page.evaluate(([pa, pb]) => {
+            const api = window.__pmdTestApi;
+            const wall = (x, y) => (api.tileAt(x, y)?.type ?? 0) === 0;
+            // A diagonal swing is blocked by a wall on either corner.
+            const swingable = (p, t) =>
+                p.x === t.x || p.y === t.y || (!wall(t.x, p.y) && !wall(p.x, t.y));
+            const out = [];
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    const t = { x: pa.x + dx, y: pa.y + dy };
+                    if (Math.max(Math.abs(t.x - pb.x), Math.abs(t.y - pb.y)) !== 1) continue;
+                    if ((dx === 0 && dy === 0) || (t.x === pb.x && t.y === pb.y)) continue;
+                    if (!api.tileAt(t.x, t.y)?.walkableForLeader) continue;
+                    if (!swingable(pa, t) || !swingable(pb, t)) continue;
+                    out.push({ ...t, straight: [pa, pb].filter(p => p.x === t.x || p.y === t.y).length });
+                }
+            }
+            return out.sort((u, v) => v.straight - u.straight);
+        }, [pa, pb]);
+    };
+
+    /** Put `enemy` beside both players, and wait until both screens have it there. */
+    const stage = async enemy => {
+        for (let attempt = 0; attempt < 3; attempt++) {
+            const spots = await besideBoth();
+            if (!spots.length) {
+                // Too far apart to share a neighbour: B walks up to A.
+                const pa = await self(a.page);
+                const next = await b.page.evaluate(pa => {
+                    const api = window.__pmdTestApi;
+                    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                        if (api.tileAt(pa.x + dx, pa.y + dy)?.walkableForLeader) {
+                            return { x: pa.x + dx, y: pa.y + dy };
+                        }
+                    }
+                    return null;
+                }, pa);
+                if (!next) break;
+                note(`B walks up beside A (${next.x},${next.y})`);
+                await walkOnto(b, next, a);
+                continue;
+            }
+            for (const t of spots) {
+                const placed = await host.page.evaluate(
+                    ([id, x, y]) => window.__pmdTestApi.stageEnemy(id, x, y),
+                    [enemy.id, t.x, t.y],
+                );
+                if (!placed) continue;
+                for (const c of clients) {
+                    await untilView(
+                        c.page,
+                        list => list.some(e => e.id === enemy.id && e.x === t.x && e.y === t.y),
+                        `${c.tag} to see ${enemy.id} on ${t.x},${t.y}`,
+                        15_000,
+                        enemiesOn,
+                    );
+                }
+                return t;
+            }
+        }
+        throw new Error(`could not stand ${enemy.id} beside both players`);
+    };
+
+    /** Where `enemy` is on the host's screen, or null once it is gone. */
+    const whereIs = async enemy =>
+        (await enemiesOn(host.page)).find(e => e.id === enemy.id) ?? null;
+
+    /** Turn `c` to face `at`, with the rotation key a player uses (Z). */
+    const face = async (c, at) => {
+        const p = await self(c.page);
+        const want = FACING[`${Math.sign(at.x - p.x)},${Math.sign(at.y - p.y)}`];
+        await c.page.evaluate(() => document.activeElement?.blur?.());
+        await c.page.keyboard.down('z');
+        await c.page.keyboard.up('z');
+        await untilView(c.page, v => v?.dir === want, `${c.tag} to face ${want}`, 5_000, self).catch(
+            () => note(`${c.tag} did not turn to face ${want}; swinging anyway`),
+        );
+    };
+
+    const prompt = c =>
+        until(c.page, () => window.__pmdTestApi.playerPromptReady(), {
+            label: `${c.tag} at the action prompt`,
+            timeout: 45_000,
+        });
+
+    const hits = [];
+    /** One strike by `attacker` on `enemy`, read on both screens. */
+    const strike = async (attacker, enemy) => {
+        const observer = otherOf(attacker);
+        // Both at the round's prompt: the attacker to swing, the observer so
+        // that ITS wait, after the read, is what closes the round.
+        for (const c of clients) await prompt(c);
+        const me = await self(attacker.page);
+        if (!me || me.hp <= 0) throw new Error(`${attacker.tag} is down; the fight cannot go on`);
+        let at = await whereIs(enemy);
+        if (!at) throw new Error(`${enemy.id} is gone on the host before ${attacker.tag} swung`);
+        const [pa, pb] = [await self(a.page), await self(b.page)];
+        if (cheb(at, pa) !== 1 || cheb(at, pb) !== 1) at = await stage(enemy);
+
+        const n = hits.length + 1;
+        const before = await both();
+        const hostNow = (await a.page.evaluate(() => window.__pmdTestApi.isFloorHost())) ? 'A' : 'B';
+        const mpFrom = await attacker.page.evaluate(() => {
+            const log = window.__pmdTestApi.mpLog();
+            return log.length ? log[log.length - 1].t : -1;
+        });
+        const count = { A: labelsOn(before.A, enemy.id).length, B: labelsOn(before.B, enemy.id).length };
+        const drawn = (t, tag) => labelsOn(t, enemy.id).slice(count[tag]);
+        const said = (t, tag) => t.log.slice(before[tag].log.length).filter(l => l.includes(enemy.species));
+
+        await face(attacker, at);
+        await attacker.page.evaluate(m => window.__pmdTestApi.useMove(m), move[attacker.tag]);
+
+        // The attacker's own screen resolves the swing first: a number, a
+        // miss, or the body going.
+        const mine = await untilView(
+            attacker.page,
+            t =>
+                drawn(t, attacker.tag).length > 0 ||
+                said(t, attacker.tag).some(l => /missed/.test(l)) ||
+                !stateOf(t, enemy.id)?.alive,
+            `${attacker.tag}'s swing to resolve`,
+            15_000,
+            trace,
+        ).catch(() => null);
+        const expected = mine ? drawn(mine, attacker.tag).length : 0;
+        // The observer's number, when one is coming. A screen that never
+        // draws it is a finding, so this one is allowed to time out.
+        if (expected > 0) {
+            await untilView(
+                observer.page,
+                t => drawn(t, observer.tag).length >= expected,
+                `${observer.tag} to draw ${attacker.tag}'s number`,
+                8_000,
+                trace,
+            ).catch(() => {});
+        }
+        // Both floors through the same ordered event, with nothing mid-replay.
+        await untilView(
+            a.page,
+            ([x, y]) => x.seq >= 0 && x.seq === y.seq && !x.replaying && !y.replaying,
+            'both floors at one seq',
+            10_000,
+            () =>
+                Promise.all(clients.map(c => c.page.evaluate(() => window.__pmdTestApi.roundState()))),
+        ).catch(() => note(`hit ${n}: the two floors never reached one seq`));
+        // …and the two screens' word on the enemy, given a moment to agree.
+        const agreed = await untilView(
+            a.page,
+            v => sameState(stateOf(v.A, enemy.id), stateOf(v.B, enemy.id)),
+            'both screens to agree on the enemy',
+            5_000,
+            both,
+        ).catch(() => null);
+        const after = agreed ?? (await both());
+        const intent = await attacker.page.evaluate(
+            from =>
+                window.__pmdTestApi
+                    .mpLog()
+                    .filter(e => e.t > from && e.kind === 'intent-out' && / attack/.test(e.detail ?? ''))
+                    .map(e => (/\(self-host\)/.test(e.detail) ? '(self-host)' : '→host'))[0] ?? null,
+            mpFrom,
+        );
+
+        const view = {};
+        for (const c of clients) {
+            view[c.tag] = {
+                drew: drawn(after[c.tag], c.tag),
+                said: said(after[c.tag], c.tag),
+                state: stateOf(after[c.tag], enemy.id),
+            };
+        }
+        const killed = !view[attacker.tag].state?.alive;
+        const record = { n, attacker: attacker.tag, enemy, host: hostNow, intent, view, killed, problems: [] };
+        hits.push(record);
+
+        // ── the verdict on this hit ─────────────────────────────────────
+        const sameNumbers = JSON.stringify(view.A.drew) === JSON.stringify(view.B.drew);
+        if (!sameNumbers) record.problems.push(`numbers A [${view.A.drew}] vs B [${view.B.drew}]`);
+        const logged = c => {
+            const lines = view[c.tag].said;
+            const struck = view[attacker.tag].drew.length > 0;
+            const hitLine = lines.some(l => (struck ? /took \d+ damage/ : /missed/).test(l));
+            const faintLine = !killed || lines.some(l => /fainted|defeated/.test(l));
+            return hitLine && faintLine;
+        };
+        for (const c of clients) {
+            if (!logged(c)) {
+                record.problems.push(`${c.tag} logged no ${killed ? 'hit/faint' : 'hit'} line`);
+            }
+        }
+        if (!sameState(view.A.state, view.B.state)) {
+            record.problems.push(`enemy A ${showState(view.A.state)} vs B ${showState(view.B.state)}`);
+        }
+
+        const mark = ok => (ok ? '✓' : '✗');
+        console.log(
+            `  hit ${n}  ${attacker.tag} → ${enemy.species} (${enemy.id})  ·  floor host ${hostNow}` +
+                `  ·  ${attacker.tag}'s intent ${intent ?? '(none logged)'}${killed ? '  ·  KO' : ''}`,
+        );
+        console.log(
+            `    ${mark(sameNumbers)} number  A drew [${view.A.drew.join(', ')}]  ·  B drew [${view.B.drew.join(', ')}]`,
+        );
+        for (const c of clients) {
+            const lines = view[c.tag].said;
+            console.log(
+                `    ${mark(logged(c))} ${c.tag} log  ${lines.length ? lines.map(l => `"${l}"`).join(' ') : '—'}`,
+            );
+        }
+        console.log(
+            `    ${mark(sameState(view.A.state, view.B.state))} enemy   A ${showState(view.A.state)}  ·  B ${showState(view.B.state)}`,
+        );
+        for (const p of record.problems) failures.push(`hit ${n} (${attacker.tag} → ${enemy.id}): ${p}`);
+
+        // Close the round. The enemy phase runs now, sweep and all.
+        await observer.page.evaluate(() => window.__pmdTestApi.waitTurn());
+        if (killed) {
+            for (const c of clients) await prompt(c).catch(e => note(`${c.tag}: ${e.message}`));
+            const settled = await both();
+            console.log(
+                `      after the round: A ${showState(stateOf(settled.A, enemy.id))}  ·  B ${showState(stateOf(settled.B, enemy.id))}`,
+            );
+        }
+        return record;
+    };
+
+    // ── the fights ───────────────────────────────────────────────────────
+    //
+    // The first enemy: A, then B, until it falls. Each after that has a
+    // designated killer, the client that has not landed a KO yet: the other
+    // one keeps swinging only while the enemy has more HP than half again
+    // its hardest hit so far (a crit is 1.5×), and otherwise passes the
+    // swing over.
+    const hardest = { A: 0, B: 0 };
+    const koBy = { A: 0, B: 0 };
+    for (const [index, enemy] of roster.entries()) {
+        if (koBy.A && koBy.B) break;
+        const killer = index === 0 ? null : koBy.A ? b : a;
+        console.log(
+            `\n  ${enemy.species} (${enemy.id})${killer ? `, ${killer.tag} to land the KO` : ', A then B'}\n`,
+        );
+        await stage(enemy);
+        for (let turn = 0; turn < 16; turn++) {
+            const hp = (await whereIs(enemy))?.hp ?? 0;
+            if (hp <= 0) break;
+            let attacker = turn % 2 === 0 ? a : b;
+            if (killer && attacker !== killer) {
+                const reach = hardest[attacker.tag] ? Math.ceil(hardest[attacker.tag] * 1.5) + 1 : Infinity;
+                if (hp <= reach) attacker = killer;
+            }
+            const record = await strike(attacker, enemy);
+            hardest[attacker.tag] = Math.max(hardest[attacker.tag], ...record.view[attacker.tag].drew, 0);
+            if (record.killed) {
+                koBy[attacker.tag]++;
+                break;
+            }
+        }
+    }
+
+    // ── the verdict ──────────────────────────────────────────────────────
+    console.log('\n  ── verdict ──\n');
+    note(`${hits.length} hit(s); KOs landed — A: ${koBy.A}, B: ${koBy.B}; floor host ${host.tag}`);
+    if (!koBy.A || !koBy.B) {
+        failures.push(`the scenario never had ${!koBy.A ? 'A' : 'B'} land a KO, so half of it is unmeasured`);
+    }
+    const split = hits.filter(h => h.problems.length);
+    note(`${split.length} of ${hits.length} hit(s) split the two screens`);
+    return failures;
+}
+
 /** Set by --watch; prints how much of the run was actually comparable. */
 let reportWatch = () => {};
 
@@ -1038,6 +1422,26 @@ async function main() {
             // The scenario is the whole run only when nothing else was
             // asked for. Every other flag drives the SAME pair afterwards,
             // so returning here would silently skip it.
+            if (
+                !WATCH && SECONDS === 0 && !BOSS && !COMBAT &&
+                !RELOAD && !KILL_HOST && !DUPE_PROBE && !REVIVE && !WALK && ADVANCE <= 0
+            ) {
+                await browser.close();
+                return;
+            }
+        }
+
+        if (COMBAT) {
+            // Before --boss: it needs an ordinary floor with wild Pokémon on
+            // it, and it leaves one (it clears all but the ones it fights).
+            const failures = await runCombatScenario(a, b);
+            if (failures.length) {
+                console.log(`\n  ✗ ${failures.length} combat disagreement(s)\n`);
+                for (const f of failures) console.log(`      ${f}`);
+                await browser.close();
+                process.exit(1);
+            }
+            console.log('\n  ✓ both screens agreed on every hit\n');
             if (
                 !WATCH && SECONDS === 0 && !BOSS &&
                 !RELOAD && !KILL_HOST && !DUPE_PROBE && !REVIVE && !WALK && ADVANCE <= 0
@@ -1516,11 +1920,15 @@ function viewOf(page) {
     }, PROBE_ITEM);
 }
 
-/** Wait until `fn(view)` holds on this client, then return that view. */
-async function untilView(page, fn, label, timeout = 30_000) {
+/**
+ * Wait until `fn(view)` holds on this client, then return that view. `read`
+ * is what a view IS: the dupe probe's bag-and-floor by default, and the
+ * combat scenario passes its own.
+ */
+async function untilView(page, fn, label, timeout = 30_000, read = viewOf) {
     const deadline = Date.now() + timeout;
     for (;;) {
-        const view = await viewOf(page);
+        const view = await read(page);
         if (fn(view)) return view;
         if (Date.now() > deadline) {
             throw new Error(`timed out waiting for ${label} — saw ${JSON.stringify(view)}`);
