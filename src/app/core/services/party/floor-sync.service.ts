@@ -835,6 +835,7 @@ export class FloorSyncService {
         moveName?: string;
         at?: GridPos;
         hits?: ReplicatedHit[];
+        swap?: boolean;
     }) => void | Promise<void>;
     /**
      * Authoritative enemy HP from the host — non-hosts clamp their copy.
@@ -1831,6 +1832,11 @@ export class FloorSyncService {
         this.submitIntent({ kind: 'move', to, roomIndex, spd, swap });
     }
 
+    /** One of our allies traded places with the calm shopkeeper (`shopkeeperSwap`). */
+    reportShopkeeperSwap(from: GridPos, to: GridPos): void {
+        this.submitIntent({ kind: 'shopkeeperSwap', from, to });
+    }
+
     /** Spend our Reviver Seed on a fallen teammate (doc 10 §5). */
     reviveTeammate(targetPeerId: string): void {
         this.submitIntent({ kind: 'reviveTeammate', targetPeerId });
@@ -2626,8 +2632,10 @@ export class FloorSyncService {
             }));
         }
         // Host-authoritative enemy replication: the host already executed
-        // these in its own engine — only puppet clients replay them
-        if (event.body.kind === 'enemyActed' && !this.host) {
+        // these in its own engine — only puppet clients replay them. The
+        // exception is the shopkeeper trading places with a walker (`swap`):
+        // the host's sim ordered that step without ever taking it.
+        if (event.body.kind === 'enemyActed' && (!this.host || event.body.swap)) {
             this.waitForEffect(this.onEnemyActed?.({
                 enemyId: event.body.enemyId,
                 action: event.body.action,
@@ -2636,6 +2644,7 @@ export class FloorSyncService {
                 moveName: event.body.moveName,
                 at: event.body.at,
                 hits: event.body.hits,
+                swap: event.body.swap,
             }));
         }
         if (event.body.kind === 'enemyHpSet' && !this.host) {
