@@ -31,6 +31,7 @@ import { parseFloorSnapshot } from './parse';
 import { DOJO_DEFAULT_RULESET, normalizeRuleset } from './dojo-ruleset';
 import type { DojoRuleset } from './dojo-ruleset';
 import { BALANCE } from '../../config/balance.config';
+import { KECLEON_SHOPKEEPER_ID } from '../../config/kecleon-shop.config';
 
 const HOST = 'aaa-host';
 const PEER = 'bbb-peer';
@@ -978,6 +979,96 @@ describe('teammate pass-through swap (doc 10 §4, PMD swap rule)', () => {
             swap: true,
         });
         expect(events).toHaveLength(0);
+    });
+});
+
+/**
+ * Walking past the calm Kecleon shopkeeper (owner 2026-10-05). The mover's
+ * own engine traded places locally and sent `swap: true`; the host orders his
+ * half as an ordinary enemy step, ahead of the mover's, so shared state — the
+ * thing every client's drift check compares against — agrees with the swap.
+ * A hostile shopkeeper is any other enemy: the step is 'occupied'.
+ */
+describe('walking past the Kecleon shopkeeper (owner 2026-10-05)', () => {
+    /** HOST at 5,5 — PEER at 6,5 — shopkeeper at 5,6, below the host. */
+    function withKeeper(state: FloorSimState): FloorSimState {
+        return seedEnemies(state, [
+            {
+                enemyId: KECLEON_SHOPKEEPER_ID,
+                pos: { x: 5, y: 6 },
+                dir: 'down',
+                species: 'Kecleon',
+                level: 50,
+                shiny: false,
+            },
+        ]);
+    }
+    const intoKeeper = { kind: 'move', to: { x: 5, y: 6 }, roomIndex: 0, swap: true } as const;
+
+    it('a deliberate step into a calm shopkeeper orders his step, then the mover’s', () => {
+        const host = new FloorHost(2);
+        let state = withKeeper(seedState());
+        const events = host.validate(state, HOST, intoKeeper);
+
+        expect(events.map(e => e.body.kind)).not.toContain('moveRejected');
+        expect(events[0].body).toEqual({
+            kind: 'enemyActed',
+            enemyId: KECLEON_SHOPKEEPER_ID,
+            action: 'move',
+            direction: 'up',
+            to: { x: 5, y: 5 },
+        });
+        expect(events[1].body).toMatchObject({ kind: 'peerMoved', peerId: HOST, to: { x: 5, y: 6 } });
+
+        for (const event of events) state = applyEvent(state, event);
+        expect(state.peers[HOST].pos).toEqual({ x: 5, y: 6 });
+        expect(state.enemies?.[KECLEON_SHOPKEEPER_ID]?.pos).toEqual({ x: 5, y: 5 });
+    });
+
+    it('replays to identical hashes on an independent sim', () => {
+        const host = new FloorHost(2);
+        let authoritative = withKeeper(seedState());
+        const log: FloorEvent[] = [];
+        for (const event of host.validate(authoritative, HOST, intoKeeper)) {
+            log.push(event);
+            authoritative = applyEvent(authoritative, event);
+        }
+        expect(floorStateHash(replay(log, withKeeper(seedState())))).toBe(
+            floorStateHash(authoritative),
+        );
+    });
+
+    it('a hostile shopkeeper is an enemy like any other — the step is occupied', () => {
+        const host = new FloorHost(2);
+        const state = { ...withKeeper(seedState()), shopHostile: true };
+        const events = host.validate(state, HOST, intoKeeper);
+        expect(events).toHaveLength(1);
+        expect(events[0].body).toMatchObject({ kind: 'moveRejected', peerId: HOST, reason: 'occupied' });
+    });
+
+    it('no swap flag (the mover thought the tile was empty) is still a rejection', () => {
+        const host = new FloorHost(2);
+        const events = host.validate(withKeeper(seedState()), HOST, { ...intoKeeper, swap: undefined });
+        expect(events.map(e => e.body.kind)).toEqual(['moveRejected']);
+    });
+
+    it('a mover the host does not see beside him is rejected, never a teleport', () => {
+        const host = new FloorHost(2);
+        // The host's shared tile is two rows above him: a stale view of the board
+        let state = withKeeper(seedState());
+        state = upsertPeer(state, HOST, { x: 5, y: 3 }, 0);
+        const events = host.validate(state, HOST, intoKeeper);
+        expect(events.map(e => e.body.kind)).toEqual(['moveRejected']);
+        expect(state.enemies?.[KECLEON_SHOPKEEPER_ID]?.pos).toEqual({ x: 5, y: 6 });
+    });
+
+    it('only the shopkeeper trades places — any other enemy is still occupied', () => {
+        const host = new FloorHost(2);
+        const state = seedEnemies(seedState(), [
+            { enemyId: 'kecleon-thief-hunter-0', pos: { x: 5, y: 6 }, dir: 'down', species: 'Kecleon', level: 50, shiny: false },
+        ]);
+        const events = host.validate(state, HOST, intoKeeper);
+        expect(events.map(e => e.body.kind)).toEqual(['moveRejected']);
     });
 });
 

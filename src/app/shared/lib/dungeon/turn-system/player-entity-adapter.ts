@@ -14,6 +14,7 @@ import type { EntityGrid } from './entity-grid';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
 import { isRooted } from './status-engine';
+import { isCalmShopkeeper } from './entity-queries';
 import type { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 
 export class PlayerEntityAdapter implements DungeonEntity {
@@ -152,6 +153,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
             // A teammate MID-STEP is the exception (2026-09-22): a walking
             // body is solid, and the step is refused this frame exactly as a
             // step into an enemy is — the leader waits for them to land.
+            // A calm shopkeeper swaps the same way (owner 2026-10-05).
+            if (isCalmShopkeeper(entity)) return false;
             return !entity.isAlly || entity.midStep === true;
         };
         // Ingrain (doc 30 §1.1, G4c): the engine's `canMoveTo` never sees the

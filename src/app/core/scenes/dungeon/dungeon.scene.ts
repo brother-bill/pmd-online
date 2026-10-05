@@ -1249,7 +1249,7 @@ export class DungeonScene extends BaseScene {
                 to,
                 this.roomIndexAt(to),
                 spd,
-                this.turnEngine?.consumeLastMoveSwappedPeer() || undefined,
+                this.turnEngine?.consumeLastMoveSwap() || undefined,
             );
         }
     }
@@ -1317,7 +1317,14 @@ export class DungeonScene extends BaseScene {
         // index still owns `from` — exactly the split rollback is meant to fix.
         // A stale teammate mirror yields the authoritative tile; a real body
         // does not, and the caller retries without ever stacking entities.
-        if (!this.entityGrid.claimStep(this.playerAdapter, from, { ...at })) return false;
+        // The one real body that trades back is the shopkeeper our own
+        // refused walk past him put there (owner 2026-10-05).
+        if (
+            !this.turnEngine?.swapBackShopkeeper(at) &&
+            !this.entityGrid.claimStep(this.playerAdapter, from, { ...at })
+        ) {
+            return false;
+        }
         this.playerAdapter.warpTo({ ...at });
         this.lastReportedPos = { ...at };
         if (message) this.dungeonTurnStore.addMessage(message);
@@ -2091,10 +2098,18 @@ export class DungeonScene extends BaseScene {
     }
 
     /** Move a collision mirror from the ordered floor position stream. */
-    private reconcileCommittedPeerPosition(peerId: string, to: GridPosition): void {
+    private reconcileCommittedPeerPosition(
+        peerId: string,
+        to: GridPosition,
+        opts: { ordered?: boolean } = {},
+    ): void {
         const mirror = this.peerMirrors.get(peerId);
         if (!mirror || !this.entityGrid?.isIndexed(mirror)) return;
         if (mirror.position.x === to.x && mirror.position.y === to.y) return;
+        // A teammate walked past the calm shopkeeper (owner 2026-10-05). Only
+        // on the ORDERED step, never a presence sample: the host has accepted
+        // the swap by then, and a sample can run ahead of a step it refuses.
+        if (opts.ordered && this.turnEngine?.swapPeerPastShopkeeper(mirror, to)) return;
         // Another stale peer mirror yields; a player/enemy body keeps the
         // tile and the next ordered/presence reconciliation retries.
         this.entityGrid.claimStep(mirror, { ...mirror.position }, { ...to });
@@ -3415,7 +3430,7 @@ export class DungeonScene extends BaseScene {
                 // Move the collision marker from the ordered event immediately.
                 // Waiting for presence here leaves the host's next enemy phase
                 // pathing against a stale peer tile.
-                this.reconcileCommittedPeerPosition(peerId, to);
+                this.reconcileCommittedPeerPosition(peerId, to, { ordered: true });
                 this.checkPeerMonsterHouse(to.x, to.y);
             };
             // A teammate's item hit the floor — materialize it here too.
