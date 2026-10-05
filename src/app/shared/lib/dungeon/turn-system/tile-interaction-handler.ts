@@ -24,6 +24,12 @@ export interface TileInteractionResult {
         | 'hidden-stairs'
         /** A sealed staircase the party has a Key for (doc 30 §1.3.3). */
         | 'sealed-stairs'
+        /**
+         * The floor's exit, with a mission objective on this floor still
+         * unfinished: the engine asks before `leaveByStairs` (owner
+         * 2026-10-05).
+         */
+        | 'mission-stairs'
         /** The leader stepped up to a Secret Bazaar counter (doc 30 §1.3.2). */
         | 'bazaar-stall'
         | 'item'
@@ -71,6 +77,25 @@ export class TileInteractionHandler {
         private readonly dungeonState: DungeonStateManager,
         private readonly store: DungeonTurnStore,
     ) {}
+
+    /**
+     * Take the floor's exit: settle the shop, say so, play the departure
+     * column and advance. The one way off a floor by its own staircase —
+     * the plain step and the "leave anyway" answer both come through here.
+     */
+    leaveByStairs(pos: GridPosition, context: TurnEngineContext): void {
+        // Down the stairs with unpaid goods IS the theft (no sheet — the
+        // shop is behind you). Committed BEFORE the floor advances, so
+        // the ledger is settled while the floor it belongs to still exists.
+        commitShopTheft(this.store, (key, params) => context.addMessage(key, params));
+        const floor = this.store.floorNumber() + 1;
+        context.addMessage('dungeon.log.tile.stairs-found');
+        // The departure column (doc 30 §3.3) goes out BEFORE the advance:
+        // the floor the party is leaving is the one it has to play on,
+        // and FLOOR_ADVANCED tears that floor down.
+        emitColumn('stairs-departure', { at: pos });
+        EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor });
+    }
 
     checkTile(
         entity: DungeonEntity,
@@ -174,17 +199,15 @@ export class TileInteractionHandler {
                 }
                 return { type: 'sealed-stairs', at: { x: pos.x, y: pos.y } };
             }
-            // Down the stairs with unpaid goods IS the theft (no sheet — the
-            // shop is behind you). Committed BEFORE the floor advances, so
-            // the ledger is settled while the floor it belongs to still exists.
-            commitShopTheft(this.store, (key, params) => context.addMessage(key, params));
-            const floor = this.store.floorNumber() + 1;
-            context.addMessage('dungeon.log.tile.stairs-found');
-            // The departure column (doc 30 §3.3) goes out BEFORE the advance:
-            // the floor the party is leaving is the one it has to play on,
-            // and FLOOR_ADVANCED tears that floor down.
-            emitColumn('stairs-departure', { at: pos });
-            EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor });
+            // A job on this floor still open (a client waiting, an outlaw
+            // loose, a quest item on the ground) turns the exit into a
+            // question, asked by the engine — and, like the two staircases
+            // above, BEFORE the theft commit: a floor you decided not to
+            // leave is not one you walked out of with the goods.
+            if (context.floorMissionPending?.()) {
+                return { type: 'mission-stairs', at: { x: pos.x, y: pos.y } };
+            }
+            this.leaveByStairs(pos, context);
             return { type: 'stairs', haltTurnLoop: true };
         }
 

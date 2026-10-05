@@ -234,3 +234,46 @@ export function deliveryItemsLeftHome(
             stored.has(mission.target),
     );
 }
+
+/**
+ * Is this run objective settled, as far as the HUD tracker and the stairs
+ * are concerned? Our own job is settled once its doc leaves `accepted`; a
+ * teammate's once its ordered completion reached us; a find-item once the
+ * item is in hand (it still has to be carried out, but not from THIS floor).
+ */
+export function isRunObjectiveDone<D extends { status: string }>(
+    entry: RunMission<D>,
+    sharedDone: ReadonlySet<string>,
+    found: ReadonlySet<string>,
+): boolean {
+    if (found.has(entry.mission.id)) return true;
+    return entry.doc ? entry.doc.status !== 'accepted' : sharedDone.has(entry.mission.id);
+}
+
+/**
+ * The objectives this floor actually staged — a client standing on it, an
+ * outlaw on it, a quest item lying on it — that are not done yet. These are
+ * what taking the stairs would walk away from, so they are what the "leave
+ * anyway?" prompt names.
+ *
+ * `stagedHere` is the floor build's own record, never `targetFloor`: an
+ * objective whose tile could not be found, a detour room (which shares the
+ * floor number of the floor it left) and an escort (who leaves WITH you)
+ * stage nothing, and a floor that holds nothing to come back for must not
+ * ask.
+ */
+export function unfinishedFloorObjectives<D extends { status: string }>(
+    entries: readonly RunMission<D>[],
+    stagedHere: ReadonlySet<string>,
+    sharedDone: ReadonlySet<string>,
+    found: ReadonlySet<string>,
+): Mission[] {
+    return entries
+        .filter(
+            entry =>
+                stagedHere.has(entry.mission.id) &&
+                entry.mission.type !== 'escort' &&
+                !isRunObjectiveDone(entry, sharedDone, found),
+        )
+        .map(entry => entry.mission);
+}

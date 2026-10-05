@@ -481,6 +481,11 @@ export interface TurnEngineContext {
     reportEnemyItemEffect?(enemyId: string, statuses: string[]): void;
     /** MP: true on a non-host client (enemy state is host-authoritative). */
     isMpPuppet?(): boolean;
+    /**
+     * A mission objective staged on THIS floor is still unfinished, so its
+     * exit staircase asks before leaving (owner 2026-10-05).
+     */
+    floorMissionPending?(): boolean;
     /** An ARMED (unsprung) Monster House tile — House Avoider routes around it. */
     isArmedMonsterHouseAt?(pos: GridPosition): boolean;
     /** Run the full defeat pipeline (XP, Aftermath, faint, removal, recruit).

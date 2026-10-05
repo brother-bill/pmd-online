@@ -47,8 +47,7 @@ describe('DungeonPlayer.displaceWalkTo', () => {
             animationDriver: driver,
             currentGridPosition: { ...at },
             currentDirection: 'down',
-            isBKeyHeld: false,
-            gamepadRunHeld: false,
+            runHeld: false,
             turnLocked: false,
         }) as unknown as DungeonPlayer;
         const priv = player as unknown as Record<string, unknown>;

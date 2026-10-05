@@ -117,6 +117,7 @@ import { carryBagIntoRun, stockDojoBag } from './carry-bag';
 import { allyRevivePrompt } from './ally-revive-prompt';
 import { mayFieldLocalAllies } from './coop-allies';
 import { deliverPrompt } from './deliver-prompt';
+import { leaveMissionPrompt } from './leave-mission-prompt';
 import {
     applyCollapseItemLoss,
     clearMoney,
@@ -134,6 +135,10 @@ import {
     runMissionsFromShared,
 } from '../../../shared/lib/missions/run-missions';
 import type { RunMission } from '../../../shared/lib/missions/run-missions';
+import {
+    isRunObjectiveDone,
+    unfinishedFloorObjectives,
+} from '../../../shared/lib/missions/run-missions';
 import { missionForPickup } from '../../../shared/lib/missions/mission-status';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
@@ -210,6 +215,7 @@ import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { haulFor, haulGrantId } from '../../../shared/lib/crafting/material-haul';
 import { SyncService } from '../../services/sync/sync.service';
 import { PartySessionService } from '../../services/party/party-session.service';
+import type { StairsVotePayload } from '../../services/party/party-session.service';
 import { FloorSyncService } from '../../services/party/floor-sync.service';
 import type { FloorAdoption, ReplicatedTrap } from '../../services/party/floor-sync.service';
 import type { PmdRosterEntry } from '../../services/database/database.service';
@@ -255,6 +261,8 @@ import { getEmoteDef } from '../../../shared/config/emote-registry';
 import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
 import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
 import { ChatService } from '../../services/chat/chat.service';
+import { HeldInputService } from '../../services/input/held-input.service';
+import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { arenaSlotsAround, buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
@@ -456,6 +464,7 @@ export class DungeonScene extends BaseScene {
     private readonly trans = inject(TranslationService);
 
     private readonly chat = inject(ChatService);
+    private readonly heldInput = inject(HeldInputService);
     /** A Monster House is live and owns the BGM (doc 30 §1.7). */
     private monsterHouseAmbush = false;
     /** How many of this ambush's wave have been dropped in — their stagger. */
@@ -732,6 +741,12 @@ export class DungeonScene extends BaseScene {
         string,
         { at: GridPosition; itemKey: string; ownerPeerIds: string[] }
     >();
+    /**
+     * Every objective THIS floor build actually staged (client, outlaw,
+     * quest item) — what the stairs ask about (`unfinishedFloorObjectives`).
+     * Torn down with the floor (`clearFloorMissionStaging`).
+     */
+    private floorObjectiveIds = new Set<string>();
     /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
     private carryOver?: {
         stats: EntityStats;
@@ -1269,9 +1284,11 @@ export class DungeonScene extends BaseScene {
             this.submitAttack(strike, this.playerAdapter.stats.travelSpeed ?? 1);
             if (!this.floorSync.isHosting()) return;
             for (const enemy of this.enemies) {
-                if (this.lastEnemyHpSync.get(enemy.id) === enemy.stats.hp) continue;
-                this.lastEnemyHpSync.set(enemy.id, enemy.stats.hp);
-                this.floorSync.hostReportStrikeHp(enemy.id, enemy.stats.hp);
+                // Overkill leaves a body below zero; the wire says 0
+                const hp = Math.max(0, enemy.stats.hp);
+                if (this.lastEnemyHpSync.get(enemy.id) === hp) continue;
+                this.lastEnemyHpSync.set(enemy.id, hp);
+                this.floorSync.hostReportStrikeHp(enemy.id, hp);
             }
         } finally {
             this.floorSync.releaseStrikeReports();
@@ -2597,6 +2614,8 @@ export class DungeonScene extends BaseScene {
             this.dungeonTurnStore.moveWheelOpen() ||
             this.dialogService.hasOpenDialogs() ||
             this.chat.inputCaptured();
+        // PMD's run: hold Sprint (Shift / B / pad Ⓑ, remappable in Controls).
+        this.player.sprintHeld = pad => this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, pad);
 
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
@@ -3008,6 +3027,22 @@ export class DungeonScene extends BaseScene {
                 STORY_DIALOG_BACKDROP,
             );
 
+        // A job on this floor still open (owner 2026-10-05): every way off
+        // the floor — the exit, and the two detours after their own offer —
+        // asks "leave anyway?" first. Whoever steps on the stairs is asked,
+        // host or not, BEFORE a party's stairs vote is proposed: the vote
+        // starts on FLOOR_ADVANCED, which a "stay" never emits.
+        this.turnEngine.floorMissionPending = () =>
+            this.unfinishedFloorMissions().length > 0;
+        this.turnEngine.onLeaveUnfinishedMission = async () =>
+            this.dialogService.confirm(
+                leaveMissionPrompt(this.unfinishedFloorMissions(), (key, params) => {
+                    const value = this.trans.instant(key, params);
+                    return typeof value === 'string' ? value : key;
+                }),
+                STORY_DIALOG_BACKDROP,
+            );
+
         // A Secret Bazaar counter (doc 30 §1.3.2). The sheet, the purchase
         // and every price live in `secret-bazaar.ts`; this opens the dialog
         // and puts what came back into the log.
@@ -3403,10 +3438,8 @@ export class DungeonScene extends BaseScene {
             // sim — the award reads the species and level off our own copy
             // of the enemy, which is the one thing in this that never
             // crossed the wire.
-            this.floorSync.onEnemyDefeated = (enemyId, byPeerId, participants) => {
-                this.creditSharedDefeat(enemyId, participants);
-                this.removeReplicatedEnemy(enemyId, byPeerId);
-            };
+            this.floorSync.onEnemyDefeated = (enemyId, byPeerId, participants) =>
+                this.takeTeammateKill(enemyId, byPeerId, participants);
             // Only BALANCE.multiplayerXpShare 'split' reads this.
             this.turnEngine.xpParticipantCount = enemyId =>
                 Math.max(1, this.floorSync.defeatParticipants(enemyId).length);
@@ -3500,25 +3533,7 @@ export class DungeonScene extends BaseScene {
             // the roles live.
             this.turnEngine.puppetEnemyPhase = () => !this.floorSync.isHosting();
             this.turnEngine.localPeerId = () => this.session.selfId;
-            // Down-not-out (doc 10 §5): while any teammate still stands in
-            // the dungeon, our faint spectates instead of collapsing.
-            // In a spar it is ALWAYS down-not-out: losing a match must never
-            // collapse a team or end a run (doc 25 §5) — you sit the rest of
-            // the game out and watch, then walk away exactly as you arrived.
-            this.turnEngine.mpSpectatorDown = () => {
-                if (!this.session.isActive()) return false;
-                // Death leaves the board and leaves the round, arena or
-                // co-op (owner report 2026-09-21): the host orders it so our
-                // corpse stops reserving a corridor tile and stops being
-                // waited on for a turn we can no longer take. Reported
-                // before the verdict below, because the party we are about
-                // to spectate needs the floor unblocked either way.
-                this.floorSync.reportSelfFainted();
-                if (this.floorSync.isSparringFloor()) return true;
-                return this.session
-                    .peers()
-                    .some(p => p.hp > 0 && (p.location ?? 'dungeon') === 'dungeon');
-            };
+            this.turnEngine.mpSpectatorDown = () => this.goDownNotOut();
             // Waiting on the stairs = done with the floor: idle safely aside
             this.turnEngine.mpFloorDone = () =>
                 this.waitingAtStairs || this.floorSync.isSpectator() ||
@@ -3558,17 +3573,8 @@ export class DungeonScene extends BaseScene {
             this.turnEngine.onShopkeeperSwapped = (from, to) =>
                 this.floorSync.reportShopkeeperSwap(from, to);
             this.floorSync.onEnemyActed = act => this.applyReplicatedEnemyAction(act);
-            this.floorSync.onEnemyHpSet = (enemyId, hp, byPeerId) => {
-                this.lastEnemyHpSync.set(enemyId, hp);
-                // The HP is ours at once; the number waits for the strike
-                // that caused it to land on this screen (doc 51 §2)
-                const at = this.enemies.find(e => e.id === enemyId)?.position;
-                this.turnEngine?.setReplicatedEnemyHp(
-                    enemyId,
-                    hp,
-                    this.attackTimeline.outcomeDelayMs(byPeerId, at),
-                );
-            };
+            this.floorSync.onEnemyHpSet = (enemyId, hp, byPeerId) =>
+                this.applyReplicatedEnemyHp(enemyId, hp, byPeerId);
             this.floorSync.onEscortMoved = (escortId, to, direction) =>
                 this.turnEngine?.applyReplicatedEscortMove(escortId, to, direction as Direction8);
             this.floorSync.onEscortHpSet = (escortId, hp) => {
@@ -3590,25 +3596,8 @@ export class DungeonScene extends BaseScene {
                     e.status ?? [],
                     e.boosts ?? {},
                 );
-            this.floorSync.onEnemyDamageIntent = (enemyId, damage, fromPeerId) => {
-                if (!this.floorSync.isHosting() || !this.turnEngine) return;
-                const enemy = this.enemies.find(e => e.id === enemyId);
-                if (!enemy || enemy.stats.hp <= 0) return;
-                enemy.stats.hp = Math.max(0, enemy.stats.hp - damage);
-                this.lastEnemyHpSync.set(enemyId, enemy.stats.hp);
-                this.floorSync.hostSetEnemyHp(enemyId, enemy.stats.hp, fromPeerId);
-                // The host sees the teammate's hit as a floating number
-                // too (its own enemyHpSet event is host-authored — the
-                // puppet-side delta emit never runs here), at that
-                // teammate's hit on this screen, not on arrival (doc 51 §2)
-                EventBus.emit(AppEvents.ENTITY_DAMAGED, {
-                    entityId: enemyId,
-                    damage,
-                    remainingHp: enemy.stats.hp,
-                    visualDelayMs: this.attackTimeline.outcomeDelayMs(fromPeerId, enemy.position),
-                    replicated: true,
-                });
-            };
+            this.floorSync.onEnemyDamageIntent = (enemyId, damage, fromPeerId) =>
+                this.applyTeammateEnemyDamage(enemyId, damage, fromPeerId);
             this.floorSync.onEscortDamageIntent = (escortId, damage) => {
                 if (!this.floorSync.isHosting()) return;
                 const escort = this.entityGrid?.getAllAllies().find(ally => ally.id === escortId);
@@ -3687,36 +3676,8 @@ export class DungeonScene extends BaseScene {
             this.faintingEnemies.clear();
             this.peerMirrors.clear(); // fresh grid per floor build
             // Stair vote (doc 10 §3): teammates' proposals/readiness land here
-            this.session.onStairsVote = (payload, fromPeerId) => {
-                const floor = this.dungeonTurnStore.floorNumber();
-                if (payload.floor !== floor) return;
-                if (this.stairsVote) {
-                    this.markStairsReady(fromPeerId);
-                    return;
-                }
-                // A teammate took a staircase that is not the floor's exit
-                // (doc 30 §1.3): the whole party detours, so latch the
-                // DESTINATION here too — which room it is rides the message,
-                // because a peer who knew only "not the exit" would build
-                // the wrong one.
-                this.detourPending = detourFromWireCode(payload.secret);
-                this.stairsVote = { floor, ready: new Set([fromPeerId]) };
-                this.dungeonTurnStore.addMessage(
-                    this.detourPending
-                        ? 'dungeon.log.party.detour-vote'
-                        : 'dungeon.log.party.stairs-vote',
-                    { seconds: Math.round(BALANCE.stairsVoteMs / 1000) },
-                );
-                this.stairsVote.timer = setTimeout(
-                    () => void this.resolveStairsVote(),
-                    BALANCE.stairsVoteMs,
-                );
-                // A downed spectator can't walk to the stairs — count them
-                // ready at once so they never anchor the stairs wait
-                if (this.playerAdapter && this.playerAdapter.stats.hp <= 0) {
-                    this.session.signalStairsReady(floor);
-                }
-            };
+            this.session.onStairsVote = (payload, fromPeerId) =>
+                this.joinTeammateStairsVote(payload, fromPeerId);
             this.session.onStairsReady = (payload, fromPeerId) => {
                 if (this.stairsVote && payload.floor === this.stairsVote.floor) {
                     this.markStairsReady(fromPeerId);
@@ -3966,6 +3927,59 @@ export class DungeonScene extends BaseScene {
 
     // ─── Stair vote (doc 10 §3): wait-for-party window before advancing ───
 
+    /** A teammate opened (or joined) the stair vote for a floor. */
+    private joinTeammateStairsVote(payload: StairsVotePayload, fromPeerId: string): void {
+        const floor = this.dungeonTurnStore.floorNumber();
+        if (payload.floor !== floor) return;
+        if (this.stairsVote) {
+            this.markStairsReady(fromPeerId);
+            return;
+        }
+        // A teammate took a staircase that is not the floor's exit
+        // (doc 30 §1.3): the whole party detours, so latch the
+        // DESTINATION here too — which room it is rides the message,
+        // because a peer who knew only "not the exit" would build
+        // the wrong one.
+        this.detourPending = detourFromWireCode(payload.secret);
+        this.stairsVote = { floor, ready: new Set([fromPeerId]) };
+        this.dungeonTurnStore.addMessage(
+            this.detourPending
+                ? 'dungeon.log.party.detour-vote'
+                : 'dungeon.log.party.stairs-vote',
+            { seconds: Math.round(BALANCE.stairsVoteMs / 1000) },
+        );
+        // The proposer was asked on their own stairs; the rest of
+        // the party is told here. A log line, not a dialog: the
+        // vote's timer moves the party on whatever we answer, so a
+        // "stay?" here would be a question with no real choice.
+        if (this.unfinishedFloorMissions().length > 0) {
+            this.dungeonTurnStore.addMessage('dungeon.log.party.stairs-vote-mission');
+        }
+        this.stairsVote.timer = setTimeout(
+            () => void this.resolveStairsVote(),
+            BALANCE.stairsVoteMs,
+        );
+        // A downed spectator can't walk to the stairs — count them
+        // ready at once so they never anchor the stairs wait
+        if (this.playerAdapter && this.playerAdapter.stats.hp <= 0) {
+            this.followStairsVoteDowned();
+        }
+    }
+
+    /**
+     * A downed player follows the party down at once, no prompt — arrival
+     * revives at 1 HP (doc 55 §3.5). Ready in the party's tally AND in our
+     * own: `markStairsReady` counts us among the participants, so telling
+     * only the others left this client waiting out the full vote window.
+     * The party is told first, because resolving tears the vote down.
+     */
+    private followStairsVoteDowned(): void {
+        const vote = this.stairsVote;
+        if (!vote || vote.floor !== this.dungeonTurnStore.floorNumber()) return;
+        this.session.signalStairsReady(vote.floor);
+        this.markStairsReady(this.session.selfId);
+    }
+
     /**
      * Stepping stairs with party members on the floor opens (or joins) a 30s
      * vote instead of advancing at once. Returns true when the vote owns the
@@ -4105,8 +4119,50 @@ export class DungeonScene extends BaseScene {
         // never reaches them (doc 30 §1.3.2). Sprites only: this also runs
         // for a MID-FLOOR rebuild, which re-stages the same bazaar.
         this.clearBazaarStallSprites();
+        this.clearFloorMissionStaging();
         this.entityGrid?.clear();
         this.entityGrid = undefined;
+    }
+
+    /**
+     * Take this floor's mission staging down with the floor (owner
+     * 2026-10-05). The client sprites are bare scene objects, not entities,
+     * so no other sweep reaches them: until this ran here they stood on
+     * every later floor — the boss arena included — at the pixel position
+     * they had on this one, inside a wall as often as not. Their solid
+     * tiles go too, and so do the quest-item coordinates, which the next
+     * floor's party sync would otherwise seed onto a floor where they mean
+     * nothing (`startMultiplayerFloor` hands `missionItemTiles` to the
+     * shared item ledger, and the boss floor never restages it).
+     *
+     * Also runs for a MID-floor rebuild, which restages through
+     * `spawnMissionObjectives` exactly as it always did — what changes is
+     * that the old client no longer stays behind beside the new one.
+     *
+     * `onBuiltFloor` false = the tile state may already be ANOTHER floor's
+     * (a build), so the coordinates are forgotten without being cleared.
+     */
+    private clearFloorMissionStaging(onBuiltFloor = true): void {
+        if (onBuiltFloor) {
+            for (const tile of this.missionClientTiles?.values() ?? []) {
+                this.dungeonState?.clearMissionClient(tile.x, tile.y);
+            }
+        }
+        for (const sprite of this.missionClientSprites?.values() ?? []) sprite.destroy();
+        this.missionClientSprites?.clear();
+        this.missionClientTiles?.clear();
+        this.missionItemTiles?.clear();
+        this.floorObjectiveIds?.clear();
+    }
+
+    /** This floor's staged objectives that are still open (see the stairs). */
+    private unfinishedFloorMissions(): Mission[] {
+        return unfinishedFloorObjectives(
+            this.activeMissions ?? [],
+            this.floorObjectiveIds ?? new Set(),
+            this.sharedMissionsDone ?? new Set(),
+            this.foundMissionItems ?? new Set(),
+        );
     }
 
     /**
@@ -6648,7 +6704,9 @@ export class DungeonScene extends BaseScene {
             this.settleMissionCompletion(missionId);
         }
         for (const enemyId of state.defeatedEnemies) {
-            const enemy = this.turnEngine?.getAllEnemies().find(e => e.id === enemyId);
+            // At any HP: a body zeroed by its KO's HP waits here for a
+            // defeat report this snapshot is standing in for
+            const enemy = this.turnEngine?.findEnemyBody(enemyId);
             if (!enemy) continue;
             // Upstream has no acks (doc 10 §4): a defeat event that never
             // reached us would otherwise cost us the EXP of a fight we were
@@ -6755,6 +6813,83 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * Our leader fell in co-op. True = down, not out: we spectate (and wait
+     * for a revive) instead of collapsing the run.
+     *
+     * Down-not-out (doc 10 §5): while any teammate still stands in the
+     * dungeon, our faint spectates instead of collapsing. In a spar it is
+     * ALWAYS down-not-out: losing a match must never collapse a team or end
+     * a run (doc 25 §5) — you sit the rest of the game out and watch, then
+     * walk away exactly as you arrived.
+     */
+    private goDownNotOut(): boolean {
+        if (!this.session.isActive()) return false;
+        // Death leaves the board and leaves the round, arena or co-op
+        // (owner report 2026-09-21): the host orders it so our corpse stops
+        // reserving a corridor tile and stops being waited on for a turn we
+        // can no longer take. Reported before the verdict below, because the
+        // party we are about to spectate needs the floor unblocked either way.
+        this.floorSync.reportSelfFainted();
+        if (this.floorSync.isSparringFloor()) return true;
+        const down = this.session
+            .peers()
+            .some(p => p.hp > 0 && (p.location ?? 'dungeon') === 'dungeon');
+        // A vote already open for this floor: we follow the party down. A
+        // microtask, so the engine finishes our faint (its log line, the
+        // entity sync) before the vote can resolve under it.
+        if (down && this.stairsVote) queueMicrotask(() => this.followStairsVoteDowned());
+        return down;
+    }
+
+    /** The host's HP for an enemy, which a non-host takes as its own. */
+    private applyReplicatedEnemyHp(enemyId: string, hp: number, byPeerId?: string): void {
+        this.lastEnemyHpSync.set(enemyId, hp);
+        // The HP is ours at once; the number waits for the strike
+        // that caused it to land on this screen (doc 51 §2)
+        const at = this.enemies.find(e => e.id === enemyId)?.position;
+        this.turnEngine?.setReplicatedEnemyHp(
+            enemyId,
+            hp,
+            this.attackTimeline.outcomeDelayMs(byPeerId, at),
+        );
+    }
+
+    /** FLOOR HOST: a teammate's hit on an enemy, which we make authoritative. */
+    private applyTeammateEnemyDamage(enemyId: string, damage: number, fromPeerId: string): void {
+        if (!this.floorSync.isHosting() || !this.turnEngine) return;
+        const enemy = this.enemies.find(e => e.id === enemyId);
+        if (!enemy || enemy.stats.hp <= 0) return;
+        enemy.stats.hp = Math.max(0, enemy.stats.hp - damage);
+        this.lastEnemyHpSync.set(enemyId, enemy.stats.hp);
+        this.floorSync.hostSetEnemyHp(enemyId, enemy.stats.hp, fromPeerId);
+        // The host sees the teammate's hit as a floating number
+        // too (its own enemyHpSet event is host-authored — the
+        // puppet-side delta emit never runs here), at that
+        // teammate's hit on this screen, not on arrival (doc 51 §2)
+        EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+            entityId: enemyId,
+            damage,
+            remainingHp: enemy.stats.hp,
+            visualDelayMs: this.attackTimeline.outcomeDelayMs(fromPeerId, enemy.position),
+            replicated: true,
+        });
+    }
+
+    /**
+     * A teammate's kill: bank our share BEFORE the body leaves the sim —
+     * the award reads the species and level off our own copy of the enemy,
+     * which is the one thing in this that never crossed the wire.
+     */
+    private takeTeammateKill(
+        enemyId: string,
+        byPeerId: string | undefined,
+        participants: readonly string[],
+    ): void {
+        this.creditSharedDefeat(enemyId, participants);
+        this.removeReplicatedEnemy(enemyId, byPeerId);
+    }
+
+    /**
      * EXP fan-out (owner report 2026-09-21). A teammate landed the kill; if
      * the host's frozen roster says we were in that fight, our team is paid
      * for it here, on our own client, through the engine's normal award —
@@ -6772,7 +6907,8 @@ export class DungeonScene extends BaseScene {
     private creditSharedDefeat(enemyId: string, participants: readonly string[]): void {
         if (!participants.includes(this.session.selfId)) return;
         if (this.creditedDefeats.has(enemyId)) return;
-        const enemy = this.turnEngine?.getAllEnemies().find(e => e.id === enemyId);
+        // By id at any HP: the KO's HP reached us first (doc 55 §1.3)
+        const enemy = this.turnEngine?.findEnemyBody(enemyId);
         if (!enemy) return;
         this.creditedDefeats.add(enemyId);
         void this.turnEngine?.awardSharedExperience(
@@ -6790,7 +6926,9 @@ export class DungeonScene extends BaseScene {
      */
     private removeReplicatedEnemy(enemyId: string, byPeerId?: string): void {
         const engine = this.turnEngine;
-        const enemy = engine?.getAllEnemies().find(e => e.id === enemyId);
+        // At any HP — the KO's `enemyHpSet(0)` lands before this report, on
+        // the host's own strikes and on a teammate's alike (doc 55 §1.3)
+        const enemy = engine?.findEnemyBody(enemyId);
         if (!engine || !enemy) return;
         const faintInMs = this.attackTimeline.outcomeDelayMs(byPeerId, enemy.position);
         enemy.stats.hp = 0;
@@ -7907,13 +8045,13 @@ export class DungeonScene extends BaseScene {
     /** HUD job tracker (doc 05): this run's objectives, human-readable. */
     private publishMissionObjectives(): void {
         this.dungeonTurnStore.setMissionObjectives(
-            this.activeMissions.map(({ doc, mission }) => ({
-                label: this.missionObjectiveLabel(mission),
-                done:
-                    this.foundMissionItems?.has(mission.id) ||
-                    (doc
-                        ? doc.status !== 'accepted'
-                        : this.sharedMissionsDone.has(mission.id)),
+            this.activeMissions.map(entry => ({
+                label: this.missionObjectiveLabel(entry.mission),
+                done: isRunObjectiveDone(
+                    entry,
+                    this.sharedMissionsDone,
+                    this.foundMissionItems ?? new Set(),
+                ),
             })),
         );
     }
@@ -8102,14 +8240,23 @@ export class DungeonScene extends BaseScene {
     /** Spawn outlaws / clients / mission items on the target floor (doc 05 §1). */
     private async spawnMissionObjectives(): Promise<void> {
         // Floor coordinates belong to this build only. A completion replay
-        // must never clear the old floor’s tile on the new floor.
-        this.missionClientTiles.clear();
-        this.missionItemTiles?.clear();
+        // must never clear the old floor’s tile on the new floor. (The
+        // floor teardown already did this; a build that skipped it must
+        // still never inherit another floor's staging.)
+        this.clearFloorMissionStaging(false);
         const floor = this.dungeonTurnStore.floorNumber();
 
         // Escorts join as fragile allies on floor 1 and must survive to the
         // target floor (doc 05 §1); respawned from carry-over between floors
         await this.spawnEscortClients(floor);
+
+        // A detour room (doc 30 §1.3) keeps the floor NUMBER of the floor it
+        // was entered from, so `targetFloor` alone would restage that
+        // floor's client in here — and at a tile drawn from that floor's
+        // generation, which is a wall of this one. Its exit leads to the
+        // NEXT floor, so the job it would stage is already behind the
+        // party. The escort above still comes along: it walks WITH you.
+        if (this.secretRoom) return;
 
         for (const entry of this.activeMissions) {
             const { mission } = entry;
@@ -8117,11 +8264,22 @@ export class DungeonScene extends BaseScene {
             if (mission.type === 'escort') continue; // handled above
 
             if (mission.type === 'defeat-outlaw' && mission.target) {
-                await this.spawnOutlaw(mission);
+                if (await this.spawnOutlaw(mission)) this.floorObjectiveIds.add(mission.id);
             } else if (mission.type === 'rescue' && mission.target) {
-                await this.spawnMissionClient(mission, 'rescue', mission.target);
+                if (await this.spawnMissionClient(mission, 'rescue', mission.target)) {
+                    this.floorObjectiveIds.add(mission.id);
+                }
             } else if (mission.type === 'deliver-item' && mission.target) {
-                await this.spawnMissionClient(mission, 'deliver', mission.client, mission.target);
+                if (
+                    await this.spawnMissionClient(
+                        mission,
+                        'deliver',
+                        mission.client,
+                        mission.target,
+                    )
+                ) {
+                    this.floorObjectiveIds.add(mission.id);
+                }
             } else if (mission.type === 'find-item' && mission.target) {
                 // The tile is drawn either way, ALWAYS: findFreeMissionTile
                 // consumes seeded draws, and the floor weather roll right after
@@ -8135,6 +8293,7 @@ export class DungeonScene extends BaseScene {
                     const ownerPeerIds = entry.ownerPeerIds ?? [];
                     const missionId = ownerPeerIds.length > 0 ? mission.id : undefined;
                     this.dungeonState.setItemAt(pos.x, pos.y, mission.target, 1, missionId);
+                    this.floorObjectiveIds.add(mission.id);
                     if (missionId) {
                         (this.missionItemTiles ??= new Map()).set(missionId, {
                             at: { ...pos },
@@ -8149,10 +8308,11 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    private async spawnOutlaw(mission: Mission): Promise<void> {
-        if (!this.entityGrid || !mission.target) return;
+    /** True when the outlaw is on the floor. */
+    private async spawnOutlaw(mission: Mission): Promise<boolean> {
+        if (!this.entityGrid || !mission.target) return false;
         const pos = this.findFreeMissionTile();
-        if (!pos) return;
+        if (!pos) return false;
         const sprite = getPMDSpriteInfo(mission.target);
 
         // Outlaws run +3 levels with a slight stat edge (doc 05 §1)
@@ -8164,7 +8324,7 @@ export class DungeonScene extends BaseScene {
             mission.target,
             { animations: animationsForMoves(moves) },
         );
-        if (!manager) return;
+        if (!manager) return false;
 
         const stats = createEntityStats(mission.target, level);
         stats.atk = Math.round(stats.atk * 1.1);
@@ -8187,6 +8347,7 @@ export class DungeonScene extends BaseScene {
         this.dungeonTurnStore.addMessage('dungeon.log.mission.outlaw-here', {
             target: mission.target,
         });
+        return true;
     }
 
     private async spawnMissionClient(
@@ -8194,9 +8355,10 @@ export class DungeonScene extends BaseScene {
         kind: 'rescue' | 'deliver',
         species: string,
         wants?: string,
-    ): Promise<void> {
+    ): Promise<boolean> {
         const pos = this.findFreeMissionTile();
-        if (!pos) return;
+        if (!pos) return false;
+        const placed = { ...pos };
         this.dungeonState.setMissionClient(pos.x, pos.y, {
             missionId: mission.id,
             species,
@@ -8204,10 +8366,14 @@ export class DungeonScene extends BaseScene {
             wants,
             stored: !!wants && this.storedDeliveryItems.has(wants),
         });
-        this.missionClientTiles.set(mission.id, { ...pos });
+        this.missionClientTiles.set(mission.id, placed);
         try {
             const sprite = getPMDSpriteInfo(species);
             const manager = await this.pokemonLoader.loadPokemon(this, sprite.spriteId, species);
+            // The floor went (or the client was rescued) while the sprite
+            // loaded: drawing it now would stand it on whatever floor is
+            // here instead — the very ghost `clearFloorMissionStaging` ends.
+            if (this.missionClientTiles.get(mission.id) !== placed) return true;
             if (manager) {
                 const driver = new PMDAnimationDriver(this, manager);
                 const sprites = driver.initSprites(tileToWorld(pos.x), tileToWorld(pos.y));
@@ -8236,6 +8402,7 @@ export class DungeonScene extends BaseScene {
         } catch {
             /* tile state alone still completes the mission */
         }
+        return true;
     }
 
     /**
