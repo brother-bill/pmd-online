@@ -3326,18 +3326,33 @@ export class TestApiService {
                             };
                             direction: string;
                             walking: boolean;
+                            steps: {
+                                pose(): { x: number; y: number };
+                                tail: { x: number; y: number };
+                                behind: number;
+                            };
                         }
                     >;
                 };
                 if (!scene?.ghostSprites) return [];
-                return [...scene.ghostSprites.entries()].map(([peerId, g]) => ({
-                    peerId,
-                    x: g.sprite.x,
-                    y: g.sprite.y,
-                    direction: g.direction,
-                    walking: g.walking,
-                    anim: g.sprite.anims?.currentAnim?.key ?? null,
-                }));
+                return [...scene.ghostSprites.entries()].map(([peerId, g]) => {
+                    const pose = g.steps.pose();
+                    return {
+                        peerId,
+                        x: g.sprite.x,
+                        y: g.sprite.y,
+                        direction: g.direction,
+                        walking: g.walking,
+                        anim: g.sprite.anims?.currentAnim?.key ?? null,
+                        // Doc 55 §4.9: the TILE the step queue draws it on
+                        // (fractional mid-step), the tile it heads for, and
+                        // how many steps it is behind
+                        tileX: pose.x,
+                        tileY: pose.y,
+                        tail: g.steps.tail,
+                        behind: g.steps.behind,
+                    };
+                });
             },
 
             /** Live enemy roster (id/pos/facing/hp) — MP replication asserts. */

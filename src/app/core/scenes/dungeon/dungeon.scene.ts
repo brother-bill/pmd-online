@@ -183,6 +183,7 @@ import {
 } from '../../../shared/lib/dungeon/screen-flash';
 import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
 import { chebyshev, manhattan } from '../../../shared/lib/dungeon/grid-util';
+import { GhostStepQueue } from '../../../shared/lib/dungeon/ghost-step-queue';
 import { animateItemThrow } from '../../../shared/lib/dungeon/item-throw-animation';
 import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-animation';
 import { itemThrowPath } from '../../../shared/lib/dungeon/turn-system/item-throw-path';
@@ -564,10 +565,12 @@ export class DungeonScene extends BaseScene {
             driver: PMDAnimationDriver;
             direction: Direction8;
             walking: boolean;
-            /** Peer's last reported mid-step flag — holds the walk cycle between glides. */
+            /** Peer's last reported mid-step flag — holds the walk cycle across a drained queue. */
             lastMv?: number;
-            /** When the current glide tween lands (scene clock) — a swing waits for it. */
-            glideEndsAt?: number;
+            /** Their ordered steps, walked tile by tile (doc 55 §4.9) — a swing waits for it to drain. */
+            steps: GhostStepQueue;
+            /** The tile-space pose last written to the sprite, so an unchanged one is never rewritten. */
+            drawn?: { x: number; y: number };
             /** A replayed swing owns the animation until its idle cue. */
             swinging?: boolean;
         }
@@ -1472,6 +1475,7 @@ export class DungeonScene extends BaseScene {
     private syncPartyPresence(): void {
         if (!this.session.isActive()) return;
         // Per-frame (not throttled): markers must track sprites smoothly
+        this.driveGhosts();
         this.updateWaitMarkers();
         this.updateGhostStatusMarkers();
         const now = Date.now();
@@ -2321,9 +2325,11 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Glide + walk-animate a teammate ghost toward its reported tile, and
-     * mirror the reported facing when standing — hard-snapping an idle-down
-     * sprite every 200ms read as teleporting statues.
+     * The presence half of a teammate's ghost (doc 55 §4.9). Its walking is
+     * the ordered step stream's (`onPeerStepped` → `GhostStepQueue`, drawn by
+     * `driveGhosts`); presence is the back-stop — the facing and the idle
+     * while no step is queued, and a snap when its tile and the queue's tail
+     * have disagreed past `BALANCE.ghostStepDriftMs`.
      */
     private updateGhost(
         ghost: NonNullable<ReturnType<DungeonScene['ghostSprites']['get']>>,
@@ -2338,47 +2344,13 @@ export class DungeonScene extends BaseScene {
         // samples would never spring it here — this just catches a teammate
         // standing on it when we arrive.
         this.checkPeerMonsterHouse(tileX, tileY);
-        const targetX = tileToWorld(tileX);
-        const targetY = tileToWorld(tileY);
-        const dx = targetX - ghost.sprite.x;
-        const dy = targetY - ghost.sprite.y;
-        const idleDir = reportedDir ?? ghost.direction;
         ghost.lastMv = reportedMv;
-
-        if (Math.hypot(dx, dy) > 1) {
-            const moveDir = this.directionFromDelta(dx, dy) ?? idleDir;
-            // A replayed swing keeps its animation; the glide still moves
-            // the body, so a late position sample cannot cut the attack
-            if (!ghost.swinging && (!ghost.walking || moveDir !== ghost.direction)) {
-                ghost.driver.playWalk(moveDir);
-                ghost.walking = true;
-                ghost.direction = moveDir;
-            }
-            // One tween at a time per ghost — reconcile ticks every 100ms
-            this.tweens.killTweensOf(ghost.sprite);
-            this.tweens.killTweensOf(ghost.shadow);
-            ghost.glideEndsAt = this.time.now + BALANCE.ghostGlideMs;
-            this.tweens.add({
-                targets: [ghost.sprite, ghost.shadow],
-                x: targetX,
-                y: targetY,
-                duration: BALANCE.ghostGlideMs,
-                ease: 'Linear',
-                onComplete: () => {
-                    // Peer still mid-step (mv=1): hold the walk cycle so the
-                    // next glide continues it seamlessly instead of the old
-                    // idle-flicker between every 160ms tween
-                    if (!ghost.swinging && ghost.walking && ghost.lastMv !== 1) {
-                        ghost.walking = false;
-                        ghost.direction = idleDir;
-                        ghost.driver.setIdle(idleDir);
-                    }
-                },
-            });
-        } else if (ghost.swinging) {
-            // The swing's own idle cue settles it (AttackTimeline)
-        } else if (ghost.walking && reportedMv === 0) {
-            // Arrived and the peer reports standing — settle to idle
+        ghost.steps.reconcile({ x: tileX, y: tileY });
+        if (ghost.steps.behind > 0 || ghost.swinging) return;
+        // Nothing queued: presence owns the facing and the idle. The swing's
+        // own idle cue settles a swinging ghost (AttackTimeline).
+        const idleDir = reportedDir ?? ghost.direction;
+        if (ghost.walking && reportedMv !== 1) {
             ghost.walking = false;
             ghost.direction = idleDir;
             ghost.driver.setIdle(idleDir);
@@ -2388,13 +2360,38 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    /** 8-way direction from a pixel delta (ghost movement inference). */
-    private directionFromDelta(dx: number, dy: number): Direction8 | undefined {
-        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return undefined;
-        const horizontal = Math.abs(dx) > 0.5 ? (dx > 0 ? 'right' : 'left') : '';
-        const vertical = Math.abs(dy) > 0.5 ? (dy > 0 ? 'down' : 'up') : '';
-        if (horizontal && vertical) return `${vertical}-${horizontal}` as Direction8;
-        return (horizontal || vertical) as Direction8;
+    /**
+     * Per frame: draw every ghost where its step queue says it is, and hold
+     * the walk cycle while a step is in flight. A drained queue keeps the
+     * cycle while presence still reports the peer mid-step (mv=1), so a step
+     * that arrives a frame late continues the walk instead of flickering to
+     * idle between tiles.
+     */
+    private driveGhosts(): void {
+        for (const ghost of this.ghostSprites.values()) {
+            const pose = ghost.steps.pose();
+            if (!ghost.drawn || ghost.drawn.x !== pose.x || ghost.drawn.y !== pose.y) {
+                ghost.drawn = { x: pose.x, y: pose.y };
+                const x = tileToWorld(pose.x);
+                const y = tileToWorld(pose.y);
+                ghost.sprite.setPosition(x, y);
+                ghost.shadow.setPosition(x, y);
+            }
+            // A replayed swing keeps its animation; the queue still moves
+            // the body, so a step arriving mid-swing cannot cut the attack
+            if (ghost.swinging) continue;
+            if (pose.walking) {
+                const dir = pose.facing ?? ghost.direction;
+                if (!ghost.walking || dir !== ghost.direction) {
+                    ghost.driver.playWalk(dir);
+                    ghost.walking = true;
+                    ghost.direction = dir;
+                }
+            } else if (ghost.walking && ghost.lastMv !== 1) {
+                ghost.walking = false;
+                ghost.driver.setIdle(ghost.direction);
+            }
+        }
     }
 
     private async spawnGhost(
@@ -2442,6 +2439,8 @@ export class DungeonScene extends BaseScene {
                 driver,
                 direction: 'down',
                 walking: false,
+                // Starts where presence last put them; the stream walks it on
+                steps: new GhostStepQueue({ now: () => this.time.now }, { x: latest.x, y: latest.y }),
             });
         } finally {
             if (this.ghostsLoading.get(peerId) === identity) {
@@ -3457,6 +3456,8 @@ export class DungeonScene extends BaseScene {
                 // pathing against a stale peer tile.
                 this.reconcileCommittedPeerPosition(peerId, to);
                 this.checkPeerMonsterHouse(to.x, to.y);
+                // …and the ghost walks it, one tile per step (doc 55 §4.9)
+                this.ghostSprites.get(peerId)?.steps.push(to);
             };
             // A teammate's item hit the floor — materialize it here too.
             //
@@ -6999,9 +7000,9 @@ export class DungeonScene extends BaseScene {
         if (act.moveName) this.turnEngine?.applyWeatherMove(act.moveName);
         const ghost = this.ghostSprites.get(act.peerId);
         const dir = (act.direction || ghost?.direction || 'down') as Direction8;
-        // A ghost still gliding onto its tile swings when it gets there,
+        // A ghost still walking its queued steps swings when it gets there,
         // rather than never (the old walking gate dropped the swing)
-        const glideLeft = ghost?.walking ? Math.max(0, (ghost.glideEndsAt ?? 0) - this.time.now) : 0;
+        const walkLeft = ghost?.steps.drainsInMs() ?? 0;
         const vfx = act.vfx ?? [];
         this.attackTimeline.strike(
             act.peerId,
@@ -7016,7 +7017,7 @@ export class DungeonScene extends BaseScene {
                 },
                 idle: () => this.settleGhost(act.peerId),
             },
-            { vfx, startDelayMs: glideLeft },
+            { vfx, startDelayMs: walkLeft },
         );
     }
 
