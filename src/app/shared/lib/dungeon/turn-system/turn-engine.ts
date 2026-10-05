@@ -3464,10 +3464,38 @@ export class TurnEngine implements TurnEngineContext {
      * grid, PP tracking and sprite — and not a second one that could drift.
      * Returns how many it removed.
      */
-    debugClearEnemies(): number {
-        const live = [...this.enemies];
+    debugClearEnemies(keep: readonly string[] = []): number {
+        const live = this.enemies.filter(enemy => !keep.includes(enemy.id));
         for (const enemy of live) this.removeEntity(enemy);
         return live.length;
+    }
+
+    /**
+     * Stand one wild Pokémon on `pos` (`__pmdTestApi.stageEnemy`): the
+     * combat probe's "both players beside one enemy" (doc 55 §6.1), which a
+     * walk cannot set up reliably while the enemy's own AI keeps moving it.
+     *
+     * Floor host or solo only. The move is announced exactly as
+     * `warpEntity` announces a warped enemy, so every puppet's copy lands on
+     * the same tile. A puppet refuses, because a local move there is a
+     * desync of the probe's own making. A wall or an occupied tile refuses
+     * too. Returns whether the enemy moved.
+     */
+    debugStageEnemy(enemyId: string, pos: GridPosition): boolean {
+        if (this.isPuppet()) return false;
+        const enemy = this.getAllEnemies().find(e => e.id === enemyId);
+        if (!enemy || !this.isWalkable(pos) || !this.isWalkableFor(enemy, pos)) return false;
+        if (this.getEntityAt(pos)) return false;
+        const from = { ...enemy.position };
+        enemy.position = { ...pos };
+        this.entityGrid.moveEntity(enemy, from, pos);
+        this.onEnemyActed?.(enemy, {
+            type: 'move',
+            direction: enemy.direction,
+            targetPosition: { ...pos },
+        });
+        this.store.syncEntities(this.snapshotEntities());
+        return true;
     }
 
     /**
