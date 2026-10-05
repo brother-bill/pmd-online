@@ -15,10 +15,8 @@ import {
 import { ChatService } from '../chat/chat.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { DialogService } from '../dialog/dialog.service';
-import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
-import { RestaurantSessionService } from '../restaurant/restaurant-session.service';
+import { injectActivityBusy } from './activity-busy';
 import { PartySessionService } from './party-session.service';
-import { TableSessionService } from './table-session.service';
 
 /**
  * Where an invite we sent stands, as its roster row reads it (doc 50 §7a.2):
@@ -58,9 +56,8 @@ export class PartyInviteService {
     private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
     private readonly crashReports = inject(CrashReportService);
-    private readonly run = inject(DungeonRunService);
-    private readonly table = inject(TableSessionService);
-    private readonly kitchen = inject(RestaurantSessionService);
+    /** The shared test (`activity-busy.ts`); an invite does not count a cutscene (doc 54 §11.5). */
+    private readonly isBusy = injectActivityBusy();
     private readonly injector = inject(Injector);
 
     private readonly _outcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
@@ -161,22 +158,6 @@ export class PartyInviteService {
             return;
         }
         this.prompt(invite.c, from, alias);
-    }
-
-    /**
-     * Away in a dungeon (a run, or the world's away pin on our own roster
-     * row), in a spar, at a table or on a kitchen shift (§7a.2). Read only.
-     */
-    private isBusy(): boolean {
-        const self = this.session.worldSelfId();
-        const awayInWorld = this.session.worldRoster().some(entry => entry.id === self && entry.away !== undefined);
-        return (
-            awayInWorld ||
-            this.run.isActive() ||
-            this.run.sparring() !== null ||
-            this.table.isOpen() ||
-            this.kitchen.active
-        );
     }
 
     private prompt(code: string, from: string, inviter: string): void {

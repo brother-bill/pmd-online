@@ -1,5 +1,7 @@
 import { RHYTHM_ACTIONS } from '../../../shared/lib/multiplayer/rhythm-protocol';
 import type { RhythmMessage } from '../../../shared/lib/multiplayer/rhythm-protocol';
+import { TRADE_ACTIONS } from '../../../shared/lib/multiplayer/trade-protocol';
+import type { TradeMessage } from '../../../shared/lib/multiplayer/trade-protocol';
 import { joinFailureCategory } from '../../../shared/lib/multiplayer/connection-diagnostics';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
@@ -167,6 +169,7 @@ import {
     parseRunStart,
     parseRhythmMessage,
     parseStairsVote,
+    parseTradeMessage,
     parseTableBye,
     parseTableEvent,
     parseTableHello,
@@ -920,6 +923,17 @@ export class PartySessionService {
     onRhythmSessionLeave?: () => void;
     private sendRhythmAction?: (message: RhythmMessage, target?: string) => void;
 
+    // ─── player trade (doc 54 §1.1, §3) — the party room only, never the world ───
+    /** Every parsed `trade` message, with the transport sender. `TradeSessionService` owns this slot. */
+    onTradeMessage?: (message: TradeMessage, fromPeerId: string) => void;
+    /** Someone joined: a reloaded partner has a new peer id, so an orphaned `give` is rebroadcast. */
+    onTradePeerJoin?: (peerId: string) => void;
+    /** A peer's link went: a trade with them that has not escrowed is cancelled. */
+    onTradePeerLeave?: (peerId: string) => void;
+    /** We left the party: every counterparty is gone at once. */
+    onTradeSessionLeave?: () => void;
+    private sendTradeAction?: (message: TradeMessage, to?: string) => void;
+
     // ─── the café (doc 45 §3.3) ───
     /** Every parsed `ck*` message. `RestaurantSessionService` owns this slot. */
     onKitchenMessage?: (message: KitchenMessage, fromPeerId: string) => void;
@@ -1340,6 +1354,20 @@ export class PartySessionService {
             const message = parseRhythmMessage(payload);
             if (message) this.onRhythmMessage?.(message, context.peerId);
         };
+        // Player trade (doc 54 §3): one action, every message targeted but
+        // the post-reload `give` (see `sendTrade`). Never a world action: the
+        // relay carries no trade message, by decision (§1.2).
+        const trade = makeAction(TRADE_ACTIONS.message);
+        this.sendTradeAction = (message, to) => {
+            if (!isCurrentRoom()) return;
+            if (to === undefined) void trade.send(message as never);
+            else void trade.send(message as never, { target: to } as never);
+        };
+        trade.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const message = parseTradeMessage(payload);
+            if (message) this.onTradeMessage?.(message, context.peerId);
+        };
         // Home visiting (doc 22 §6.1): the owner sends their layout to the
         // ONE peer who walked onto their plot. Targeted like `snap`, and for
         // the same reason — a house is 12 KB and only the visitor wants it.
@@ -1422,6 +1450,7 @@ export class PartySessionService {
             this.broadcastPresence();
             this.onKitchenPeerJoin?.(peerId);
             this.onRhythmPeerJoin?.(peerId);
+            this.onTradePeerJoin?.(peerId);
             this.onSparLobbyPeer?.(peerId, true);
             // …and anything we said into an empty room now has an ear. Sent
             // AFTER presence so the receiver already knows whose line it is
@@ -1441,6 +1470,7 @@ export class PartySessionService {
             this.onSparLobbyPeer?.(peerId, false);
             this.onKitchenPeerLeave?.(peerId);
             this.onRhythmPeerLeave?.(peerId);
+            this.onTradePeerLeave?.(peerId);
             this.onCutscenePeerLeave?.(peerId);
             const next = new Map(this._peers());
             const departed = next.get(peerId);
@@ -1552,6 +1582,8 @@ export class PartySessionService {
         this.sendKitchenAction = undefined;
         this.sendRhythmAction = undefined;
         if (room) this.onRhythmSessionLeave?.();
+        this.sendTradeAction = undefined;
+        if (room) this.onTradeSessionLeave?.();
         this.sendHomeSnapAction = undefined;
         this.sendChatAction = undefined;
         this.sendWhereRequestAction = undefined;
@@ -2296,6 +2328,19 @@ export class PartySessionService {
     /** Stadium broadcast, or a targeted discovery/clock reply. */
     sendRhythm(message: RhythmMessage, target?: string): void {
         this.sendRhythmAction?.(message, target);
+    }
+
+    /**
+     * One `trade` message (doc 54 §3.4): targeted at `toPeerId`. The one
+     * broadcast is a `give` whose partner's peer id is gone (either side
+     * reloaded), because only the holder of that trade's row can answer it;
+     * any other kind without a target is refused here, so a negotiation can
+     * never leak to the rest of the party. False when nothing was sent.
+     */
+    sendTrade(message: TradeMessage, toPeerId?: string): boolean {
+        if (!this.sendTradeAction || (toPeerId === undefined && message.k !== 'give')) return false;
+        this.sendTradeAction(message, toPeerId);
+        return true;
     }
 
     /** One `ck*` message (doc 45 §3.3): broadcast, or targeted when `toPeerId` is given. */
