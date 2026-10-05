@@ -50,6 +50,7 @@ const COLLECTION_OF_EXPORT: Record<string, string> = {
     pmdPendingGrantSchema: 'pmdPendingGrants',
     pmdUnlockLedgerSchema: 'pmdUnlockLedger',
     pmdFurnitureTransferSchema: 'pmdFurnitureTransfers',
+    pmdTradeSchema: 'pmdTrades',
     pmdHomeSchema: 'pmdHome',
     pmdRunStateSchema: 'pmdRunState',
 };

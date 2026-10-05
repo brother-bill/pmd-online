@@ -76,6 +76,10 @@ class FakeDatabaseService {
         // A restore drops the in-flight transfer ledger: its rows describe
         // the save being replaced (doc 22 §5.4).
         pmdFurnitureTransfers: new FakeCollection('id'),
+        // The trade ledger (doc 54 §4.1) is local-only and a restore keeps
+        // it: its rows are promises to another player, not facts about the
+        // save being replaced.
+        pmdTrades: new FakeCollection('id'),
     };
 
     /** Collections a later ticket registers (doc 22 home, doc 19 §8 records). */
@@ -292,5 +296,34 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
 
         const after = await save.getProfile();
         expect((after.story as unknown as Row)['standing']).toEqual({ kecleon: 3 });
+    });
+
+    it('keeps the trade ledger out of the blob, and keeps it through a restore (doc 54 §4.1)', async () => {
+        // An open escrow still owes the partner a `give` and this save a
+        // settle or a refund, whichever bag the restore brought back. Dropping
+        // the row would strand the partner's side if they already committed.
+        const escrow = {
+            id: 'AAAAAAAAAAAAAAAAAAAAAA',
+            role: 'requester',
+            phase: 'escrowed',
+            h: 1,
+            out: [['oran_berry', 1]],
+            in: [],
+            expectOut: { oran_berry: 0 },
+            outTaken: true,
+            peerKey: 'BBBBBBBBBBB',
+            peerName: 'Teddiursa',
+            peerSpecies: 'teddiursa',
+            createdAt: 1,
+            settledAt: null,
+        };
+        await db.store['pmdTrades'].insert(escrow);
+
+        const pushed = await sync.buildSaveBlob();
+        expect(JSON.stringify(pushed)).not.toContain(escrow.id);
+        await save.importBlob(PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(pushed))));
+
+        const kept = await db.store['pmdTrades'].findOne(escrow.id).exec();
+        expect(kept?.toJSON()).toEqual(escrow);
     });
 });

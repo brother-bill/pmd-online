@@ -2323,6 +2323,7 @@ export class SaveService {
             'pmdPendingGrants',
             'pmdUnlockLedger',
             'pmdFurnitureTransfers',
+            'pmdTrades',
             'pmdHome',
             'pmdTownRecords',
         ]) {

@@ -330,7 +330,7 @@ redeploy to carry it.
      row `void` and answers `void`. A `void` row answers every later `give`
      the same way.
   3. Grant the requester's rows through `ItemGrantService.grant({ id:
-     'trade:<id>:<itemId>', source: 'trade', interactive: true })`.
+     'trade:<id>:<itemId>', source: 'generic', interactive: true })`.
   4. Patch to `committed`.
   5. Send `take`.
 
@@ -556,6 +556,36 @@ the tickets after it:
 - **Session duties left for TR-4:** the seen-id set, busy/mute/rate limit,
   `maxPending` (`mayOpenTrade`), routing `peer`/`sender`/`party`, and
   `orphanGiveReply` for an id with no machine and no row.
+
+**TR-2 landed 2026-10-05** (`core/services/trade/trade-ledger.service.ts`).
+What it decided, for TR-4 and TR-5:
+
+- **One more row fact, `outTaken`.** It is written once every removal has
+  landed, before the partner's grants. Without it, a trade with the same
+  item on both sides reads wrong after a crash between a grant and the
+  `committed` mark: the grant lifts the stack back above `expectOut`, which
+  reads as "never removed", and roll-forward would take the side twice. The
+  spec pins that case.
+- **`expectOut` is exact, never clamped.** A stack already short of its row
+  gets a negative value, which no stack can reach. So that row is never
+  mistaken for a landed removal, and never "put back" by a refusal.
+- **A put-back goes straight to the bag** (`addToBag`), not through a grant:
+  those copies left the bag a moment earlier. Removal is re-entrant. A row
+  already at or below `expectOut` counts as taken, so a page that died half
+  way through a put-back finishes the refusal on boot.
+- **`recover()` grants silently** (`interactive: false`). An incoming side
+  with no room stays owed for the next drain. Call it before the drain and
+  before gameplay: a reload's reading of a stack assumes nothing else moved
+  it. Live writes default to `interactive: true`.
+- **The seam for TR-4:** `apply(command)` carries out the machine's
+  `escrow` / `commit` / `grant` / `mark` commands and returns the event the
+  machine expects. `settle` / `refund` / `reclaim` are the same writes keyed
+  by trade id. `pending` is the open-escrow signal, filled by `recover()`
+  or any write. Every write runs on one chain.
+- **A cloud-save restore keeps the ledger** (`save-round-trip.spec.ts`). Its
+  rows are promises to another player, not facts about the replaced save.
+  Dropping an open escrow would strand the partner's side if they had
+  already committed. A new game (`resetSave`) wipes it.
 
 The fleet runner gives a ticket ONE predecessor, so the pure machine rides
 with the protocol (TR-1) rather than being its own ticket. The dialog is
