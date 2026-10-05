@@ -66,6 +66,7 @@ function harness() {
         applyWeatherMove: vi.fn(),
         getAllEnemies: () => live,
         getEntitiesById: (id: string) => live.find(e => e.id === id),
+        findEnemyBody: (id: string) => live.find(e => e.id === id),
         removeEntity: vi.fn((entity: typeof enemy, opts?: { keepBody?: boolean }) => {
             live = live.filter(e => e !== entity);
             if (!opts?.keepBody) entity.destroy();
