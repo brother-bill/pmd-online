@@ -63,6 +63,7 @@ const SHARED_KEYS = [
     'world_map.hint.open',
     'world_map.hint.back',
     'world_map.hint.move',
+    'world_map.hint.road',
 ];
 
 /** The `{{param}}` names each templated key must keep in every locale. */

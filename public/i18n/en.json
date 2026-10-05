@@ -220,7 +220,8 @@
         "hint": {
             "open": "Enter/A: open",
             "back": "Esc/B: back",
-            "move": "Arrows/D-pad: move"
+            "move": "Arrows/D-pad: move",
+            "road": "Tab: along the road"
         }
     },
     "natures": {

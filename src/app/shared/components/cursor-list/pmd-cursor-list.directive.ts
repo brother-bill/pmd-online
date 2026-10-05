@@ -190,8 +190,14 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
      * output on. Stated as a mode rather than an output because there is no
      * honest way to ask an Angular output whether anybody is listening, and
      * "declined into the void" is precisely the keyboard trap above.
+     *
+     * `'pass-all'` — `'pass'` for Up/Down too: the list keeps the cursor,
+     * Home/End and the page keys, and every arrow goes to the owner. For a
+     * list whose rows are laid out in 2D (the world map's nodes), where the
+     * owner picks the row an arrow lands on by where it is on screen and
+     * moves the cursor itself.
      */
-    readonly arrowsOut = input<'walk' | 'pass'>('walk');
+    readonly arrowsOut = input<'walk' | 'pass' | 'pass-all'>('walk');
 
     protected readonly dialogLists = inject(PmdDialogLists, { optional: true });
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -410,6 +416,18 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         this.setCursor(target);
     }
 
+    /**
+     * A move the PLAYER made to a row the owner picked — a `'pass-all'`
+     * list's arrow, aimed by where the rows are on screen. `moveTo` with the
+     * navigate blip, and like every move the list makes itself, nothing at
+     * all when it would not move.
+     */
+    stepTo(index: number): void {
+        if (index < 0 || index >= this.total() || index === this.cursor()) return;
+        this.setCursor(index);
+        this.blip();
+    }
+
     /** Home / End. */
     toEdge(edge: -1 | 1): void {
         if (this.total() === 0) return;
@@ -472,10 +490,9 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         }
         switch (event.key) {
             case 'ArrowUp':
-                this.moveCursor(-1);
-                break;
             case 'ArrowDown':
-                this.moveCursor(1);
+                if (this.arrowsOut() === 'pass-all') return;
+                this.moveCursor(event.key === 'ArrowUp' ? -1 : 1);
                 break;
             case 'Home':
                 this.toEdge(-1);
@@ -491,7 +508,7 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
                 // its own — it hands the direction back. Outside one there is
                 // no walk to hand it to, and the right answer is to touch the
                 // event at all: leave it to bubble.
-                if (this.arrowsOut() === 'pass') return;
+                if (this.arrowsOut() !== 'walk') return;
                 {
                     const direction = event.key === 'ArrowRight' ? 1 : -1;
                     if (!this.dialogLists?.switchFrom(this, direction)) {
