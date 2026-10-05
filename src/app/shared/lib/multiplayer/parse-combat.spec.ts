@@ -1,0 +1,337 @@
+import { initialFloorState, upsertPeer } from './floor-state';
+import {
+    parseCombatSheet,
+    parseFloorEvent,
+    parseFloorIntent,
+    parseFloorSnapshot,
+    parseIntentEnvelope,
+    parseLogLine,
+    parseMissionPlanResponse,
+} from './parse';
+import type { CombatSheet, FloorEventBody, FloorIntent, ReplicatedHit } from './protocol';
+
+/**
+ * The host-authoritative combat wire (doc 55 §4.2, ticket 3): every new kind
+ * has a parse row, and each row both passes the game's own traffic and
+ * refuses a forged or oversize payload. Nothing sends these yet — tickets
+ * 5–9 do — so this spec is what holds the contract until they land.
+ */
+
+/** Through JSON, the way the bytes actually cross the wire. */
+const wire = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
+
+const event = (body: unknown) => parseFloorEvent(wire({ seq: 7, floor: 2, body }));
+
+const SHEET: CombatSheet = {
+    species: 'Cyndaquil',
+    level: 12,
+    levelCap: 10,
+    hp: 30,
+    maxHp: 34,
+    atk: 20,
+    def: 15,
+    spAtk: 24,
+    spDef: 18,
+    speed: 22,
+    ability: 'Blaze',
+    heldItem: 'power_band',
+    iqSkills: ['Type-Advantage Master'],
+    statuses: ['burn'],
+    statStages: { atk: 12, def: 10, accuracy: 8 },
+    combatBonuses: { atk: 3, spAtk: 2 },
+    gender: 'M',
+    travelSpeed: 1,
+};
+
+const HIT: ReplicatedHit = {
+    targetEnemyId: 'enemy-3',
+    damage: 18,
+    crit: true,
+    eff: 2,
+    status: ['burn'],
+    boosts: { def: -2 },
+    hpAfter: 4,
+    fainted: false,
+};
+
+const STRIKE_RESOLVED: FloorEventBody = {
+    kind: 'strikeResolved',
+    peerId: 'bbb-peer',
+    seq: 41,
+    moveName: 'Ember',
+    direction: 'up-right',
+    at: { x: 6, y: 5 },
+    spd: 1,
+    strikes: [
+        {
+            vfx: [{ particleKey: 'ember', attacker: { x: 6, y: 5 }, target: { x: 7, y: 4 } }],
+            sfx: { outcome: 'hit', eff: 2, impactMs: 120 },
+            hits: [HIT],
+        },
+        { vfx: [], hits: [{ targetEnemyId: 'enemy-3', damage: 0, miss: true }] },
+    ],
+    self: { damage: 3, heal: 1, status: ['burn'], boosts: { atk: 1 } },
+    log: [
+        { key: 'dungeon.log.attack.used', params: { name: 'Cyndaquil', move: 'Ember' } },
+        {
+            key: 'dungeon.log.stat.fell',
+            params: { name: 'Rattata', stat: { key: 'dungeon.log.stat.name.def' }, amount: 2 },
+        },
+    ],
+};
+
+/** A `{ key }` chain `levels` deep: the line, its param, that param's param… */
+function nested(levels: number): unknown {
+    let line: unknown = { key: 'dungeon.log.stat.name.atk' };
+    for (let i = 1; i < levels; i++) line = { key: 'dungeon.log.stat.rose', params: { stat: line } };
+    return line;
+}
+
+describe('host-authoritative combat: intents (doc 55 §4.2)', () => {
+    const intents: FloorIntent[] = [
+        {
+            kind: 'strike',
+            moveName: 'Ember',
+            direction: 'up-right',
+            spd: 2,
+            sheet: SHEET,
+            hitDelayMs: 300,
+            animMs: 640,
+        },
+        { kind: 'strike', direction: 'down', sheet: {} },
+        { kind: 'useItem', itemKey: 'oran_berry', target: 'ccc-friend', spd: 1, sheet: SHEET },
+        { kind: 'useItem', itemKey: 'oran_berry' },
+        { kind: 'peerCue', cue: 'levelUp', level: 13 },
+        { kind: 'peerCue', cue: 'megaEvolve', forme: 'Mega-X' },
+        { kind: 'peerCue', cue: 'eat' },
+    ];
+
+    it.each(intents.map(intent => [intent.kind, intent] as const))('%s round-trips', (_kind, intent) => {
+        expect(parseFloorIntent(wire(intent))).toEqual(intent);
+    });
+
+    it('a strike rides the ordinary envelope, whose seq is its action id', () => {
+        const envelope = { from: 'bbb-peer', floor: 2, seq: 41, sentAt: 1000, intent: intents[0] };
+        expect(parseIntentEnvelope(wire(envelope))).toEqual(envelope);
+    });
+
+    it.each([
+        ['no sheet', { kind: 'strike', direction: 'down' }],
+        ['a sheet that is not a record', { kind: 'strike', direction: 'down', sheet: [] }],
+        ['a direction that is not one of the eight', { kind: 'strike', direction: 'north', sheet: {} }],
+        ['an empty move name', { kind: 'strike', moveName: '', direction: 'down', sheet: {} }],
+        ['a forged swing length', { kind: 'strike', direction: 'down', sheet: {}, animMs: 600_000 }],
+        ['an item this build does not know', { kind: 'useItem', itemKey: 'master_ball_9000' }],
+        ['a malformed sheet on an item use', { kind: 'useItem', itemKey: 'oran_berry', sheet: { gender: 'X' } }],
+        ['an unknown cue', { kind: 'peerCue', cue: 'dance' }],
+        ['a level past every bound', { kind: 'peerCue', cue: 'levelUp', level: 1e9 }],
+    ])('refuses %s', (_why, raw) => {
+        expect(parseFloorIntent(wire(raw))).toBeNull();
+    });
+});
+
+describe('the CombatSheet validator clamps numbers and refuses shapes', () => {
+    it('passes an honest body through unchanged', () => {
+        expect(parseCombatSheet(wire(SHEET))).toEqual(SHEET);
+    });
+
+    it('clamps every number into its bound instead of refusing the body', () => {
+        expect(
+            parseCombatSheet({
+                level: 999,
+                levelCap: 0,
+                hp: 90,
+                maxHp: 40,
+                atk: -5,
+                speed: 5e9,
+                statStages: { atk: 30, def: -3, speed: 10.6 },
+                combatBonuses: { atk: 5e9 },
+                travelSpeed: 9,
+            }),
+        ).toEqual({
+            level: 200,
+            levelCap: 1,
+            hp: 40,
+            maxHp: 40,
+            atk: 0,
+            speed: 1_000_000,
+            statStages: { atk: 20, def: 0, speed: 11 },
+            combatBonuses: { atk: 1_000_000 },
+            travelSpeed: 4,
+        });
+        expect(parseCombatSheet({ travelSpeed: 0.1 })).toEqual({ travelSpeed: 0.5 });
+    });
+
+    it.each([
+        ['a non-number stat', { atk: '20' }],
+        ['NaN, which JSON turns into null', wire({ hp: NaN })],
+        ['Infinity', { level: Infinity }],
+        ['a stage key the engine does not have', { statStages: { luck: 10 } }],
+        ['a bonus key the engine does not have', { combatBonuses: { hp: 10 } }],
+        ['an oversize species label', { species: 'x'.repeat(65) }],
+        ['an IQ skill list longer than the IQ table', { iqSkills: Array.from({ length: 200 }, (_, i) => `s${i}`) }],
+        ['a status list that is not a list', { statuses: 'burn' }],
+        ['a gender that is neither M nor F', { gender: 'N' }],
+    ])('refuses %s', (_why, raw) => {
+        expect(parseCombatSheet(raw)).toBeNull();
+    });
+});
+
+describe('host-authoritative combat: events (doc 55 §4.2)', () => {
+    const bodies: FloorEventBody[] = [
+        STRIKE_RESOLVED,
+        {
+            kind: 'strikeResolved',
+            peerId: 'aaa-host',
+            seq: 1,
+            moveName: 'attack',
+            direction: 'down',
+            at: { x: 1, y: 1 },
+            strikes: [],
+            log: [],
+        },
+        { kind: 'strikeRefused', peerId: 'bbb-peer', seq: 41, reason: 'allowance' },
+        { kind: 'strikeRefused', peerId: 'bbb-peer', seq: 42, reason: 'sheet' },
+        {
+            kind: 'itemUsed',
+            peerId: 'bbb-peer',
+            seq: 43,
+            itemKey: 'oran_berry',
+            spd: 1,
+            hits: [HIT],
+            self: { heal: 10 },
+            log: [{ key: 'dungeon.log.item.warped', params: { name: 'Rattata' } }],
+        },
+        { kind: 'itemUsed', peerId: 'bbb-peer', seq: 44, itemKey: 'oran_berry', log: [] },
+        { kind: 'peerCue', peerId: 'bbb-peer', cue: 'levelUp', level: 13 },
+        { kind: 'peerCue', peerId: 'bbb-peer', cue: 'megaEvolve', forme: 'Mega' },
+    ];
+
+    it.each(bodies.map(body => [body.kind, body] as const))('%s round-trips', (_kind, body) => {
+        expect(event(body)).toEqual({ seq: 7, floor: 2, body });
+    });
+
+    it('carries hpAfter and fainted on an enemyActed hit, and leaves an older host\'s hit as it was', () => {
+        const fresh = event({
+            kind: 'enemyActed', enemyId: 'enemy-3', action: 'attack', direction: 'down',
+            hits: [{ targetEnemyId: 'enemy-4', damage: 9, hpAfter: 0, fainted: true }],
+        });
+        expect(fresh?.body).toMatchObject({ hits: [{ hpAfter: 0, fainted: true }] });
+
+        const legacy = event({
+            kind: 'enemyActed', enemyId: 'enemy-3', action: 'attack', direction: 'down',
+            hits: [{ targetPeerId: 'bbb-peer', damage: 9 }],
+        });
+        const hit = legacy?.body.kind === 'enemyActed' ? legacy.body.hits?.[0] : undefined;
+        expect(hit).toBeDefined();
+        expect('hpAfter' in hit!).toBe(false);
+        expect('fainted' in hit!).toBe(false);
+    });
+
+    const resolved = (over: Record<string, unknown>) => ({ ...STRIKE_RESOLVED, ...over });
+    const swing = STRIKE_RESOLVED.kind === 'strikeResolved' ? STRIKE_RESOLVED.strikes[0] : undefined;
+
+    it.each([
+        ['a seq of 0 (envelope seqs start at 1)', resolved({ seq: 0 })],
+        ['no tile', resolved({ at: undefined })],
+        ['no log', resolved({ log: undefined })],
+        ['a strikes list past its bound', resolved({ strikes: Array.from({ length: 17 }, () => swing) })],
+        ['a log past its bound', resolved({ log: Array.from({ length: 65 }, () => ({ key: 'dungeon.log.x' })) })],
+        [
+            'a swing with too many hits',
+            resolved({ strikes: [{ vfx: [], hits: Array.from({ length: 33 }, () => HIT) }] }),
+        ],
+        ['a swing without its vfx list', resolved({ strikes: [{ hits: [] }] })],
+        ['a negative hpAfter', resolved({ strikes: [{ vfx: [], hits: [{ ...HIT, hpAfter: -1 }] }] })],
+        ['a fractional hpAfter', resolved({ strikes: [{ vfx: [], hits: [{ ...HIT, hpAfter: 1.5 }] }] })],
+        ['a non-boolean fainted', resolved({ strikes: [{ vfx: [], hits: [{ ...HIT, fainted: 1 }] }] })],
+        ['negative self-damage', resolved({ self: { damage: -4 } })],
+        ['a log line outside the combat log', resolved({ log: [{ key: 'story.hub.welcome' }] })],
+        ['an unknown refusal', { kind: 'strikeRefused', peerId: 'bbb-peer', seq: 1, reason: 'because' }],
+        ['an item use without its log', { kind: 'itemUsed', peerId: 'bbb-peer', seq: 1, itemKey: 'oran_berry' }],
+        ['an item use of an unknown item', { kind: 'itemUsed', peerId: 'p', seq: 1, itemKey: 'nope', log: [] }],
+        ['a cue event without its peer', { kind: 'peerCue', cue: 'eat' }],
+    ])('refuses %s', (_why, body) => {
+        expect(event(body)).toBeNull();
+    });
+});
+
+describe('parseLogLine (doc 30 §1.7 lines on the wire)', () => {
+    it('passes a combat line, with or without params, and nested lines', () => {
+        expect(parseLogLine({ key: 'dungeon.log.party.strike-lost' })).toEqual({
+            key: 'dungeon.log.party.strike-lost',
+        });
+        const line = {
+            key: 'dungeon.log.stat.rose',
+            params: { name: 'Pikachu', amount: 2, empty: '', stat: { key: 'dungeon.log.stat.name.atk' } },
+        };
+        expect(parseLogLine(wire(line))).toEqual(line);
+    });
+
+    it("accepts the turn system's story.dungeon stragglers, and nothing else outside dungeon.log", () => {
+        expect(parseLogLine({ key: 'story.dungeon.item.no-effect' })).not.toBeNull();
+        expect(parseLogLine({ key: 'story.dungeon.status.unaffected' })).not.toBeNull();
+        expect(parseLogLine({ key: 'story.hub.welcome' })).toBeNull();
+        expect(parseLogLine({ key: 'dungeon.logx' })).toBeNull();
+        expect(parseLogLine({ key: '' })).toBeNull();
+    });
+
+    it('bounds nesting depth', () => {
+        expect(parseLogLine(nested(3))).not.toBeNull();
+        expect(parseLogLine(nested(4))).toBeNull();
+        expect(parseLogLine(nested(500))).toBeNull();
+    });
+
+    it.each([
+        ['a key that is not a string', { key: 7 }],
+        ['an oversize key', { key: `dungeon.log.${'x'.repeat(100)}` }],
+        ['params that are not a record', { key: 'dungeon.log.x', params: ['a'] }],
+        ['too many params', {
+            key: 'dungeon.log.x',
+            params: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`p${i}`, i])),
+        }],
+        ['an oversize string param', { key: 'dungeon.log.x', params: { name: 'x'.repeat(129) } }],
+        ['a boolean param', { key: 'dungeon.log.x', params: { ok: true } }],
+        ['a null param (JSON NaN)', wire({ key: 'dungeon.log.x', params: { damage: NaN } })],
+        ['a nested line outside the combat log', { key: 'dungeon.log.x', params: { s: { key: 'story.hub.x' } } }],
+        ['a record that is not a line', 'dungeon.log.x'],
+    ])('refuses %s', (_why, raw) => {
+        expect(parseLogLine(raw)).toBeNull();
+    });
+});
+
+describe('FloorSimState.combat in a snapshot', () => {
+    const base = upsertPeer(initialFloorState(2, 'aaa-host'), 'aaa-host', { x: 5, y: 5 }, 0);
+
+    it("keeps 'host' and leaves a legacy floor without the field", () => {
+        expect(parseFloorSnapshot(wire({ ...base, combat: 'host' }))?.combat).toBe('host');
+        const legacy = parseFloorSnapshot(wire(base));
+        expect(legacy).not.toBeNull();
+        expect('combat' in legacy!).toBe(false);
+    });
+
+    it('refuses any other combat model', () => {
+        expect(parseFloorSnapshot(wire({ ...base, combat: 'peer' }))).toBeNull();
+        expect(parseFloorSnapshot(wire({ ...base, combat: true }))).toBeNull();
+    });
+});
+
+describe('MissionPlanResponse.cleared (doc 55 §4.7)', () => {
+    const response = { requestId: 3, dungeonId: 'tiny-woods', missions: [] };
+
+    it('keeps a real boolean, either way', () => {
+        expect(parseMissionPlanResponse({ ...response, cleared: true })).toEqual({ ...response, cleared: true });
+        expect(parseMissionPlanResponse({ ...response, cleared: false })).toEqual({ ...response, cleared: false });
+    });
+
+    it("leaves an older build's answer without the field", () => {
+        const parsed = parseMissionPlanResponse(response);
+        expect(parsed).toEqual(response);
+        expect('cleared' in parsed!).toBe(false);
+    });
+
+    it('refuses anything that is not a boolean', () => {
+        expect(parseMissionPlanResponse({ ...response, cleared: 'yes' })).toBeNull();
+        expect(parseMissionPlanResponse({ ...response, cleared: 1 })).toBeNull();
+    });
+});

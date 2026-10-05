@@ -34,7 +34,11 @@ import type {
     FloorSimState,
 } from './floor-state';
 import { PRESENCE_LOCATIONS } from '../../config/scene-registry';
+import { DEFAULT_PMD_STAT_STAGES } from '../pokemon-data/pmd-types';
+import { IQ_SKILLS } from '../pokemon-data/pmd-iq-data.generated';
+import type { LogLine, LogParams } from '../dungeon/turn-system/log-line';
 import type {
+    CombatSheet,
     FloorEvent,
     FloorEventBody,
     FloorHistoryRequest,
@@ -47,13 +51,15 @@ import type {
     PartyInvitePayload,
     PartyInviteReplyPayload,
     PartyWhereabouts,
+    PeerSelfEffect,
     PeerStrikeSfx,
     PeerStrikeTiming,
     PeerVfxHit,
     ReplicatedHit,
+    ResolvedStrike,
     RunStartPayload,
 } from './protocol';
-import { PARTY_INVITE_REPLIES } from './protocol';
+import { PARTY_INVITE_REPLIES, PEER_CUES, STRIKE_REFUSALS } from './protocol';
 import type { DungeonMissionPlan } from '../missions/run-missions';
 import type {
     TableEvent,
@@ -377,6 +383,163 @@ const amount = (value: unknown): number | null => {
     return n === null || n < 0 ? null : n;
 };
 
+// ─── host-authoritative combat (doc 55 §4.2) ───
+
+/**
+ * Where a combat log line's key may live. `dungeon.log.` is the combat log's
+ * own namespace (doc 30 §1.7) and the rule. `story.dungeon.` is the turn
+ * system's four stragglers that still log under the dungeon UI's namespace
+ * (`story.dungeon.item.no-effect`, `.item.orb-thrown`, `.item.orb-no-effect`,
+ * `.status.unaffected`): a host resolving an orb or a status move against an
+ * immune foe puts exactly those in an outcome's `log`, and refusing them here
+ * would drop the whole event on every screen. Moving those keys under
+ * `dungeon.log.` is what lets this shrink to one namespace. A regex rather
+ * than a list of strings because `i18n-keys.spec.ts` reads any quoted
+ * `dungeon.…` literal as a key that must have an English row.
+ */
+const LOG_KEY_NAMESPACE = /^(?:dungeon\.log|story\.dungeon)\./;
+/** The longest `dungeon.log.*` key is 42 characters today. */
+const MAX_LOG_KEY_CHARS = 96;
+/** The most placeholders one `dungeon.log.*` line has is 6. */
+const MAX_LOG_PARAMS = 8;
+/** A species, move, item or team name; a team name is the long one (128). */
+const MAX_LOG_PARAM_CHARS = 128;
+/**
+ * A line, its nested params, and theirs. The engine nests one level today
+ * (a stat's name inside "rose"/"fell"), so three is room, not a guess.
+ */
+const MAX_LOG_DEPTH = 3;
+/** Log lines on one outcome: room for a long linked chain, not for a forged 10 000. */
+const MAX_LOG_LINES = 64;
+/** Swings in one resolved action (multi-hit, a linked chain, Extra Striker). */
+const MAX_STRIKES = 16;
+/** PMD stat stages run 0–20, 10 neutral (`combat-resolver.ts`). */
+const MAX_STAT_STAGE = 20;
+/** Travel speed: half (0.5) to quad (4), the clamp the engine applies. */
+const MIN_TRAVEL_SPEED = 0.5;
+const MAX_TRAVEL_SPEED = 4;
+/** A combat stat or HP on a sheet. A bound, not a balance number. */
+const MAX_SHEET_STAT = 1_000_000;
+const STAT_STAGE_KEYS = Object.keys(DEFAULT_PMD_STAT_STAGES);
+const BONUS_KEYS = ['atk', 'def', 'spAtk', 'spDef'] as const;
+
+/**
+ * One combat log line (doc 30 §1.7): a key in the combat log's namespace and
+ * params that are a string, a number, or a nested line — the `LogLine` the
+ * HUD resolves at render time. Depth, param count and string length are all
+ * bounded, so a forged line cannot nest forever or print a novel.
+ */
+export function parseLogLine(raw: unknown, depth = 1): LogLine | null {
+    if (depth > MAX_LOG_DEPTH || !isRecord(raw)) return null;
+    const key = id(raw['key'], MAX_LOG_KEY_CHARS);
+    if (!key || !LOG_KEY_NAMESPACE.test(key)) return null;
+    if (raw['params'] === undefined) return { key };
+    const params = map<LogParams[string]>(raw['params'], MAX_LOG_PARAMS, value => {
+        if (typeof value === 'string') return text(value, MAX_LOG_PARAM_CHARS);
+        if (typeof value === 'number') return num(value);
+        return parseLogLine(value, depth + 1);
+    });
+    return params ? { key, params } : null;
+}
+
+const logLines = (value: unknown): LogLine[] | null =>
+    list(value, MAX_LOG_LINES, entry => parseLogLine(entry));
+
+/**
+ * A number clamped into [min, max] — the sheet's rule (doc 55 §4.2). Not a
+ * number at all, or not a finite one, is still a refusal: that is a forged
+ * body, where an out-of-range one is only a body this build would cap.
+ */
+function clamped(value: unknown, min: number, max: number): number | null {
+    const n = num(value);
+    return n === null ? null : Math.min(max, Math.max(min, n));
+}
+
+const clampedInt = (value: unknown, min: number, max: number): number | null => {
+    const n = clamped(value, min, max);
+    return n === null ? null : Math.round(n);
+};
+
+const sheetStat = (value: unknown): number | null => clampedInt(value, 0, MAX_SHEET_STAT);
+
+/**
+ * The attacker's body (`CombatSheet`). Labels must be labels and lists must
+ * be bounded, as everywhere in this file; NUMBERS are clamped rather than
+ * refused, so an honest client's body always arrives and the host resolves
+ * at most at the bounds. `heldItem` is a label, not `itemKey()`: it never
+ * enters a bag, and the resolver ignores an item this build does not know.
+ */
+export function parseCombatSheet(raw: unknown): CombatSheet | null {
+    if (!isRecord(raw)) return null;
+    const labels = {
+        species: optional(raw['species'], v => id(v)),
+        megaForme: optional(raw['megaForme'], v => id(v)),
+        ability: optional(raw['ability'], v => id(v)),
+        heldItem: optional(raw['heldItem'], v => id(v)),
+    };
+    const numbers = {
+        level: optional(raw['level'], v => clampedInt(v, 1, MAX_LEVEL)),
+        levelCap: optional(raw['levelCap'], v => clampedInt(v, 1, MAX_LEVEL)),
+        hp: optional(raw['hp'], sheetStat),
+        maxHp: optional(raw['maxHp'], v => clampedInt(v, 1, MAX_SHEET_STAT)),
+        atk: optional(raw['atk'], sheetStat),
+        def: optional(raw['def'], sheetStat),
+        spAtk: optional(raw['spAtk'], sheetStat),
+        spDef: optional(raw['spDef'], sheetStat),
+        speed: optional(raw['speed'], sheetStat),
+        travelSpeed: optional(raw['travelSpeed'], v =>
+            clamped(v, MIN_TRAVEL_SPEED, MAX_TRAVEL_SPEED),
+        ),
+    };
+    const iqSkills = optional(raw['iqSkills'], v => list(v, IQ_SKILLS.length, entry => id(entry)));
+    const sheetStatuses = optional(raw['statuses'], statuses);
+    const statStages = optional(raw['statStages'], v =>
+        map(v, STAT_STAGE_KEYS.length, (entry, key) =>
+            STAT_STAGE_KEYS.includes(key) ? clampedInt(entry, 0, MAX_STAT_STAGE) : null,
+        ),
+    );
+    const combatBonuses = optional(raw['combatBonuses'], v =>
+        map(v, BONUS_KEYS.length, (entry, key) =>
+            oneOf(key, BONUS_KEYS) ? clampedInt(entry, -MAX_SHEET_STAT, MAX_SHEET_STAT) : null,
+        ),
+    );
+    const gender = optional(raw['gender'], v => oneOf(v, ['M', 'F'] as const));
+    if (Object.values(labels).some(bad) || Object.values(numbers).some(bad)) return null;
+    if (bad(iqSkills) || bad(sheetStatuses) || bad(statStages) || bad(combatBonuses) || bad(gender)) {
+        return null;
+    }
+    const sheet: CombatSheet = {};
+    for (const [key, value] of Object.entries({ ...labels, ...numbers })) {
+        if (value !== undefined) (sheet as Record<string, unknown>)[key] = value;
+    }
+    // HP above max is a body no reducer writes; cap it rather than refuse it.
+    if (sheet.hp !== undefined && sheet.maxHp !== undefined) sheet.hp = Math.min(sheet.hp, sheet.maxHp);
+    if (iqSkills !== undefined) sheet.iqSkills = iqSkills;
+    if (sheetStatuses !== undefined) sheet.statuses = sheetStatuses;
+    if (statStages !== undefined) sheet.statStages = statStages;
+    if (combatBonuses !== undefined) sheet.combatBonuses = combatBonuses;
+    if (gender !== undefined) sheet.gender = gender;
+    return sheet;
+}
+
+/** What an outcome did to the actor's own body (`PeerSelfEffect`). */
+function selfEffect(value: unknown): PeerSelfEffect | null {
+    if (!isRecord(value)) return null;
+    const damage = optional(value['damage'], amount);
+    const heal = optional(value['heal'], amount);
+    const status = optional(value['status'], statuses);
+    const stages = optional(value['boosts'], boosts);
+    if (bad(damage) || bad(heal) || bad(status) || bad(stages)) return null;
+    const out: PeerSelfEffect = {};
+    if (damage !== undefined) out.damage = damage;
+    if (heal !== undefined) out.heal = heal;
+    if (status !== undefined) out.status = status;
+    if (stages !== undefined) out.boosts = stages;
+    return out;
+}
+
+const cueLevel = (value: unknown): number | null => int(value, 1, MAX_LEVEL);
+
 export function parseFloorIntent(raw: unknown): FloorIntent | null {
     if (!isRecord(raw)) return null;
     switch (raw['kind']) {
@@ -594,6 +757,47 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             const missionId = id(raw['missionId']);
             return missionId ? { kind: 'completeMission', missionId } : null;
         }
+        case 'strike': {
+            const moveName = optional(raw['moveName'], v => id(v));
+            const direction = oneOf(raw['direction'], DIR_ORDER);
+            const spd = optional(raw['spd'], num);
+            const sheet = parseCombatSheet(raw['sheet']);
+            const hitDelayMs = optional(raw['hitDelayMs'], strikeMs);
+            const animMs = optional(raw['animMs'], strikeMs);
+            if (!direction || !sheet || bad(moveName) || bad(spd) || bad(hitDelayMs) || bad(animMs)) {
+                return null;
+            }
+            return {
+                kind: 'strike',
+                moveName: moveName ?? undefined,
+                direction,
+                spd: spd ?? undefined,
+                sheet,
+                hitDelayMs: hitDelayMs ?? undefined,
+                animMs: animMs ?? undefined,
+            };
+        }
+        case 'useItem': {
+            const key = itemKey(raw['itemKey']);
+            const target = optional(raw['target'], v => id(v));
+            const spd = optional(raw['spd'], num);
+            const sheet = optional(raw['sheet'], parseCombatSheet);
+            if (!key || bad(target) || bad(spd) || bad(sheet)) return null;
+            return {
+                kind: 'useItem',
+                itemKey: key,
+                target: target ?? undefined,
+                spd: spd ?? undefined,
+                sheet: sheet ?? undefined,
+            };
+        }
+        case 'peerCue': {
+            const cue = oneOf(raw['cue'], PEER_CUES);
+            const level = optional(raw['level'], cueLevel);
+            const forme = optional(raw['forme'], v => id(v));
+            if (!cue || bad(level) || bad(forme)) return null;
+            return { kind: 'peerCue', cue, level: level ?? undefined, forme: forme ?? undefined };
+        }
         default:
             return null;
     }
@@ -631,9 +835,16 @@ function replicatedHits(value: unknown): ReplicatedHit[] | null {
         const status = optional(entry['status'], statuses);
         const stages = optional(entry['boosts'], boosts);
         const heal = optional(entry['heal'], amount);
+        const hpAfter = optional(entry['hpAfter'], v => int(v, 0, Number.MAX_SAFE_INTEGER));
+        const fainted = optional(entry['fainted'], flag);
         if (damage === null) return null;
         if (bad(targetPeerId) || bad(targetEnemyId) || bad(targetEscortId) || bad(miss) || bad(crit)) return null;
-        if (bad(eff) || bad(status) || bad(stages) || bad(heal)) return null;
+        if (bad(eff) || bad(status) || bad(stages) || bad(heal) || bad(hpAfter) || bad(fainted)) return null;
+        // Absent stays absent: an `enemyActed` hit from an older host has
+        // neither field, and must read back exactly as it was sent.
+        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted'> = {};
+        if (hpAfter !== undefined) outcome.hpAfter = hpAfter;
+        if (fainted !== undefined) outcome.fainted = fainted;
         return {
             targetPeerId: targetPeerId ?? undefined,
             targetEnemyId: targetEnemyId ?? undefined,
@@ -645,9 +856,23 @@ function replicatedHits(value: unknown): ReplicatedHit[] | null {
             status: status ?? undefined,
             boosts: stages ?? undefined,
             heal: heal ?? undefined,
+            ...outcome,
         };
     });
 }
+
+/** One swing of a resolved action (`ResolvedStrike`). */
+function resolvedStrike(value: unknown): ResolvedStrike | null {
+    if (!isRecord(value)) return null;
+    const hitVfx = vfx(value['vfx']);
+    const sfx = optional(value['sfx'], strikeSfx);
+    const hits = replicatedHits(value['hits']);
+    if (!hitVfx || !hits || bad(sfx)) return null;
+    return sfx === undefined ? { vfx: hitVfx, hits } : { vfx: hitVfx, sfx, hits };
+}
+
+/** An intent's envelope seq, echoed by the outcome that answers it. */
+const actionSeq = (value: unknown): number | null => int(value, 1, Number.MAX_SAFE_INTEGER);
 
 function parseFloorEventBody(raw: unknown): FloorEventBody | null {
     if (!isRecord(raw)) return null;
@@ -1048,6 +1273,66 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             if (!hostId) return null;
             return { kind: 'hostChanged', hostId };
         }
+        case 'strikeResolved': {
+            const peerId = id(raw['peerId']);
+            const seq = actionSeq(raw['seq']);
+            const moveName = id(raw['moveName']);
+            const direction = oneOf(raw['direction'], DIR_ORDER);
+            const at = tile(raw['at']);
+            const spd = optional(raw['spd'], num);
+            const strikes = list(raw['strikes'], MAX_STRIKES, resolvedStrike);
+            const self = optional(raw['self'], selfEffect);
+            const log = logLines(raw['log']);
+            if (!peerId || seq === null || !moveName || !direction || !at || !strikes || !log) return null;
+            if (bad(spd) || bad(self)) return null;
+            return {
+                kind: 'strikeResolved',
+                peerId,
+                seq,
+                moveName,
+                direction,
+                at,
+                spd: spd ?? undefined,
+                strikes,
+                self: self ?? undefined,
+                log,
+            };
+        }
+        case 'strikeRefused': {
+            const peerId = id(raw['peerId']);
+            const seq = actionSeq(raw['seq']);
+            const reason = oneOf(raw['reason'], STRIKE_REFUSALS);
+            if (!peerId || seq === null || !reason) return null;
+            return { kind: 'strikeRefused', peerId, seq, reason };
+        }
+        case 'itemUsed': {
+            const peerId = id(raw['peerId']);
+            const seq = actionSeq(raw['seq']);
+            const key = itemKey(raw['itemKey']);
+            const spd = optional(raw['spd'], num);
+            const hits = optional(raw['hits'], replicatedHits);
+            const self = optional(raw['self'], selfEffect);
+            const log = logLines(raw['log']);
+            if (!peerId || seq === null || !key || !log || bad(spd) || bad(hits) || bad(self)) return null;
+            return {
+                kind: 'itemUsed',
+                peerId,
+                seq,
+                itemKey: key,
+                spd: spd ?? undefined,
+                hits: hits ?? undefined,
+                self: self ?? undefined,
+                log,
+            };
+        }
+        case 'peerCue': {
+            const peerId = id(raw['peerId']);
+            const cue = oneOf(raw['cue'], PEER_CUES);
+            const level = optional(raw['level'], cueLevel);
+            const forme = optional(raw['forme'], v => id(v));
+            if (!peerId || !cue || bad(level) || bad(forme)) return null;
+            return { kind: 'peerCue', peerId, cue, level: level ?? undefined, forme: forme ?? undefined };
+        }
         case 'stateHash': {
             const hash = int(raw['hash'], 0, 0xffffffff);
             if (hash === null) return null;
@@ -1370,12 +1655,14 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     );
     const teams = optional(raw['teams'], v => map(v, MAX_SEATS, entry => id(entry)));
     const match = optional(raw['match'], matchState);
+    // Who resolves strikes (doc 55 §4.11). Absent is the legacy floor.
+    const combat = optional(raw['combat'], v => oneOf(v, ['host'] as const));
 
     if (floor === null || seq === null || hostId === null || !peers || round === null) return null;
     if (!items || !defeatedEnemies || !reinforcements) return null;
     if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(escorts) || bad(carriedEscorts) || bad(teams) || bad(match)) return null;
     if (bad(missionIds) || bad(completedMissions) || bad(missionItemClaims)) return null;
-    if (bad(atStairs) || bad(stairsTransitions)) return null;
+    if (bad(atStairs) || bad(stairsTransitions) || bad(combat)) return null;
     if (
         bad(enemyParticipants) ||
         bad(traps) ||
@@ -1420,6 +1707,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (shopHostile !== undefined) state.shopHostile = shopHostile;
     if (shopDebts !== undefined) state.shopDebts = shopDebts;
     if (shopTransactions !== undefined) state.shopTransactions = shopTransactions;
+    if (combat !== undefined) state.combat = combat;
     return state;
 }
 
@@ -1464,7 +1752,11 @@ export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | nu
     const request = parseMissionPlanRequest(raw);
     if (!request || !isRecord(raw)) return null;
     const missions = missionList(raw['missions']);
-    return missions ? { ...request, missions } : null;
+    // Doc 55 §4.7: a real boolean, or absent (an older build, which the
+    // starter counts as not cleared). Anything else refuses, per rule 1.
+    const cleared = optional(raw['cleared'], flag);
+    if (!missions || bad(cleared)) return null;
+    return cleared === undefined ? { ...request, missions } : { ...request, missions, cleared };
 }
 
 /**
