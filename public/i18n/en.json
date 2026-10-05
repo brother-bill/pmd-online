@@ -1143,6 +1143,61 @@
                 "1": "It will keep. You know where to find it."
             }
         },
+        "crafting": {
+            "title": "Crafting",
+            "stations": "Crafting stations",
+            "station": {
+                "table": "Crafting Table",
+                "anvil": "Anvil",
+                "spinning": "Spinning Wheel",
+                "loom": "Loom",
+                "sewing": "Sewing Machine",
+                "potter": "Potter's Wheel"
+            },
+            "recipes": "Recipes",
+            "empty": "This station has no recipes yet.",
+            "row": {
+                "ready": "Ready",
+                "not-ready": "Not ready",
+                "locked": "Locked: from a recipe scroll",
+                "many": "{{item}} x{{qty}}"
+            },
+            "makes": "Makes {{qty}}",
+            "source": {
+                "scroll": "You have not learned this recipe yet. A recipe scroll teaches it."
+            },
+            "materials": "Materials",
+            "have-need": "{{have}} of {{need}}",
+            "short": "Short",
+            "tools": "Tools (kept)",
+            "tool": {
+                "owned": "Owned",
+                "missing": "Missing",
+                "none": "No tools needed"
+            },
+            "craft": "Craft",
+            "why": {
+                "none": "Choose a recipe first.",
+                "loading": "Checking your bag and storage...",
+                "locked": "Learn this recipe from a recipe scroll first.",
+                "tools": "Needs {{tools}}.",
+                "short": "Not enough {{items}}.",
+                "short-item": "{{item}} ({{have}} of {{need}})"
+            },
+            "announce": {
+                "bag": "Crafted {{qty}} {{item}}.",
+                "storage": "Crafted {{qty}} {{item}}. Your bag is full, so it went to storage.",
+                "owed": "Crafted {{qty}} {{item}}. There is no room for it yet; it will be waiting when you are back in town.",
+                "declined": "Crafted {{qty}} {{item}}, and left it behind.",
+                "wardrobe": "Crafted {{item}}. It is in your wardrobe now."
+            },
+            "refused": {
+                "owned": "You already own {{item}}.",
+                "unknown": "That recipe cannot be made in this version of the game."
+            },
+            "error": "The craft did not go through. Please try again.",
+            "close": "Close"
+        },
         "wardrobe": {
             "title": "Wardrobe",
             "hint": "Choose one hat, one face piece and one necklace for this Pokémon. Save to wear them.",

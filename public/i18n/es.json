@@ -258,6 +258,61 @@
                 "1": "Puede esperar. Ya sabes dónde encontrarlo."
             }
         },
+        "crafting": {
+            "title": "Fabricación",
+            "stations": "Estaciones de fabricación",
+            "station": {
+                "table": "Mesa de trabajo",
+                "anvil": "Yunque",
+                "spinning": "Rueca",
+                "loom": "Telar",
+                "sewing": "Máquina de coser",
+                "potter": "Torno de alfarero"
+            },
+            "recipes": "Recetas",
+            "empty": "Esta estación aún no tiene recetas.",
+            "row": {
+                "ready": "Lista",
+                "not-ready": "Falta algo",
+                "locked": "Bloqueada: de un pergamino de receta",
+                "many": "{{item}} x{{qty}}"
+            },
+            "makes": "Fabrica {{qty}}",
+            "source": {
+                "scroll": "Aún no conoces esta receta. Un pergamino de receta te la enseña."
+            },
+            "materials": "Materiales",
+            "have-need": "{{have}} de {{need}}",
+            "short": "Falta",
+            "tools": "Herramientas (no se gastan)",
+            "tool": {
+                "owned": "La tienes",
+                "missing": "Te falta",
+                "none": "No necesita herramientas"
+            },
+            "craft": "Fabricar",
+            "why": {
+                "none": "Primero elige una receta.",
+                "loading": "Revisando tu bolsa y tu almacén...",
+                "locked": "Primero aprende esta receta con un pergamino de receta.",
+                "tools": "Necesitas: {{tools}}.",
+                "short": "No tienes suficiente: {{items}}.",
+                "short-item": "{{item}} ({{have}} de {{need}})"
+            },
+            "announce": {
+                "bag": "Fabricaste {{qty}} {{item}}.",
+                "storage": "Fabricaste {{qty}} {{item}}. Tu bolsa está llena, así que fue al almacén.",
+                "owed": "Fabricaste {{qty}} {{item}}. Aún no hay sitio; te esperará cuando vuelvas al pueblo.",
+                "declined": "Fabricaste {{qty}} {{item}} y lo dejaste atrás.",
+                "wardrobe": "Fabricaste {{item}}. Ya está en tu vestuario."
+            },
+            "refused": {
+                "owned": "Ya tienes {{item}}.",
+                "unknown": "Esa receta no se puede fabricar en esta versión del juego."
+            },
+            "error": "No se pudo fabricar. Inténtalo de nuevo.",
+            "close": "Cerrar"
+        },
         "wardrobe": {
             "title": "Vestuario",
             "hint": "Elige un sombrero, un accesorio para la cara y un collar para este Pokémon. Guarda para llevarlos.",

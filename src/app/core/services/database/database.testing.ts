@@ -163,6 +163,7 @@ export function fakeDatabaseService(seed: {
     pendingGrants?: Row[];
     home?: Row[];
     furnitureTransfers?: Row[];
+    trades?: Row[];
     unlockLedger?: Row[];
     /** What `DatabaseService.getProgress()` answers; absent = a fresh save. */
     progress?: Row;
@@ -177,6 +178,7 @@ export function fakeDatabaseService(seed: {
         pmdPendingGrants: new FakeCollection('id', seed.pendingGrants ?? []),
         pmdHome: new FakeCollection('id', seed.home ?? []),
         pmdFurnitureTransfers: new FakeCollection('id', seed.furnitureTransfers ?? []),
+        pmdTrades: new FakeCollection('id', seed.trades ?? []),
         pmdUnlockLedger: new FakeCollection('id', seed.unlockLedger ?? []),
     };
     return {
