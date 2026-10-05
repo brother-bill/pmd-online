@@ -206,6 +206,7 @@ import { ProgressService } from '../../services/progress/progress.service';
 import { ProgressionService } from '../../services/progression/progression.service';
 import { SaveService } from '../../services/save/save.service';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
+import { haulFor, haulGrantId } from '../../../shared/lib/crafting/material-haul';
 import { SyncService } from '../../services/sync/sync.service';
 import { PartySessionService } from '../../services/party/party-session.service';
 import { FloorSyncService } from '../../services/party/floor-sync.service';
@@ -4868,6 +4869,23 @@ export class DungeonScene extends BaseScene {
                     qty: bossDrop.qty,
                     source: 'boss',
                 });
+                // The biome haul (doc 53 §2.1): crafting materials themed
+                // on where the run went. Its own stream off the run seed,
+                // never `gameplayRng`, so it cannot move the boss drop above
+                // or any floor. Every co-op member rolls the same haul into
+                // their own save; nothing is sent. Once per run per
+                // material, like the boss drop.
+                const runSeed = this.run.runSeed();
+                const haul = haulFor(def.themeTags, this.dungeonTurnStore.floorNumber(), runSeed);
+                results.haul = haul;
+                for (const entry of haul) {
+                    await this.grants.grant({
+                        id: haulGrantId(def.id, runSeed, entry.itemId),
+                        itemId: entry.itemId,
+                        qty: entry.qty,
+                        source: 'haul',
+                    });
+                }
             }
             if (!revisit && !isRaid) {
                 results.firstClear = true;

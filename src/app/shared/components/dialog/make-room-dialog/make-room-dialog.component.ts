@@ -65,6 +65,7 @@ const SOURCE_KEYS: Record<string, string> = {
     bonus: 'story.grant.from.bonus',
     dig: 'story.grant.from.dig',
     boss: 'story.grant.from.boss',
+    haul: 'story.grant.from.haul',
     clear: 'story.grant.from.clear',
     dojo: 'story.grant.from.dojo',
     loot: 'story.grant.from.loot',
