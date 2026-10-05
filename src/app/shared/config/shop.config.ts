@@ -216,10 +216,14 @@ export function dailyShopStock(
 
     // Each counter carries exactly its own category: green Kecleon
     // consumables + ordinary held items, purple TMs, the cousin furniture.
-    // Mega stones always sit at their own counter (handled above).
+    // Mega stones always sit at their own counter (handled above). Crafting
+    // materials and tools are never a daily roll: they are sold from a fixed
+    // workshop shelf (doc 53 §2.3). `shopWeight: 0` already keeps them out;
+    // this line stops a later weight from putting a Saw in the rotation.
     const candidates = Object.entries(SHOP_PRICING).filter(([key, p]) => {
         const item = ITEM_REGISTRY[key];
         if (!item || p.shopWeight <= 0 || item.megaStone) return false;
+        if (item.category === 'material' || item.category === 'tool') return false;
         if (kind === 'wares') return item.category === 'furniture';
         if (item.category === 'furniture') return false;
         return (item.category === 'tm') === (kind === 'tms');

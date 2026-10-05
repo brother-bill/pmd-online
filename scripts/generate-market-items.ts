@@ -66,7 +66,26 @@ const isVaultEligible = (item: ItemDef): boolean =>
 const bandFor = (refBuy: number): string =>
     refBuy < 100 ? 'common' : refBuy < 500 ? 'uncommon' : refBuy < 2000 ? 'rare' : 'unique';
 
-const rows = Object.values(ITEM_REGISTRY).sort((a, b) => a.id.localeCompare(b.id));
+/**
+ * Crafting stock and tools never reach the market (doc 53 §1.4). The owner
+ * settled it on 2026-10-04 (doc 53 §13 Q1): "materials should not be
+ * tradeable on the market, but players can trade between each other in a
+ * session" — so this is permanent, not a holding position, and it covers the
+ * tools too. Player-to-player hand-offs are a separate in-session feature
+ * and never touch this table.
+ *
+ * The rows are OMITTED rather than emitted `vaultEligible: false`. Either
+ * keeps them off the Import stall, but omission is what keeps
+ * `BOARD_REWARD_POOLS` and the stall byte-identical for every id that
+ * existed before (pmd-contracts `board-rewards.ts` excludes the two
+ * categories as well, for the day this filter is ever deleted). The one row
+ * that leaves is the Watering Can's, which was never eligible.
+ */
+const OFF_MARKET_CATEGORIES: ReadonlySet<ItemDef['category']> = new Set(['material', 'tool']);
+
+const rows = Object.values(ITEM_REGISTRY)
+    .filter(item => !OFF_MARKET_CATEGORIES.has(item.category))
+    .sort((a, b) => a.id.localeCompare(b.id));
 
 if (rows.length < MIN_ROWS) {
     console.error(
@@ -117,6 +136,10 @@ const content = `// GENERATED FILE — DO NOT EDIT BY HAND.
 //   refSell       = ItemDef.sellPrice
 //   vaultEligible = !megaStone && !evolutionItem && id !== 'poke_money'
 //   band          = refBuy < 100 ? common : < 500 ? uncommon : < 2000 ? rare : unique
+//
+// Crafting materials and tools have no row at all (pmd-online doc 53 §1.4):
+// the owner ruled them off the market for good, and an absent row keeps the
+// Import stall and the board's reward pools exactly as they were.
 //
 // "Vault-eligible" is a WHITELIST OF WHAT THE SERVER ITSELF CREATES, not a
 // filter on anything a client sends — nothing enters the vault from a client
