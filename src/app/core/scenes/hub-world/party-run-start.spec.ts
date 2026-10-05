@@ -1,0 +1,120 @@
+import { TestBed } from '@angular/core/testing';
+import type { Mission } from '@singularity/pmd-contracts';
+import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
+import type { MissionOfferCollection } from '../../services/party/party-session.service';
+import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
+import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
+import { startPartyRun, type PartyRunStartDeps } from './party-run-start';
+
+/**
+ * The run's ONE first-clear cap, from the starter's side (doc 55 §4.7,
+ * owner 2026-10-05): whoever presses Enter or Resume asks every member, and
+ * the run start carries `hostFirstClear` when the starter or ANY member has
+ * not cleared the dungeon. The hole this closes: a veteran pressing Enter
+ * after an abandon lifted the cap for every other veteran while a newcomer
+ * stood beside them (the playtest's Groudon at 112).
+ */
+
+const DEF = DUNGEON_REGISTRY[0];
+
+type Sent = {
+    dungeonId: string;
+    runSeed: number;
+    extras: Omit<RunStartPayload, 'dungeonId' | 'runSeed'>;
+};
+
+describe('startPartyRun — one first-clear cap per run', () => {
+    let run: DungeonRunService;
+    let sent: Sent[];
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        run = TestBed.inject(DungeonRunService);
+        run.startRun(DEF, 4242);
+        sent = [];
+    });
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    function deps(
+        starterCleared: boolean,
+        collection: Partial<MissionOfferCollection>,
+    ): PartyRunStartDeps {
+        return {
+            session: {
+                collectMissionOffers: async (_dungeonId: string, mine: Mission[]) => ({
+                    offers: [{ peerId: 'me', missions: mine }],
+                    membersCleared: true,
+                    ...collection,
+                }),
+                broadcastRunStart: (dungeonId, runSeed, extras) => {
+                    sent.push({ dungeonId, runSeed, extras: extras ?? {} });
+                },
+            },
+            answer: {
+                acceptedMissions: async () => [],
+                isCleared: async dungeonId => {
+                    expect(dungeonId).toBe(DEF.id);
+                    return starterCleared;
+                },
+            },
+            run,
+            chooseStory: async () => undefined,
+        };
+    }
+
+    it('a veteran starter with an uncleared member caps everyone, the starter included', async () => {
+        await startPartyRun(deps(true, { membersCleared: false }), DEF.id);
+
+        expect(sent).toHaveLength(1);
+        expect(sent[0].extras.hostFirstClear).toBe(true);
+        // Latched on the starter's own run too: its dungeon scene reads it.
+        expect(run.hostFirstClear()).toBe(true);
+    });
+
+    it('an uncleared starter caps everyone even when every member has cleared it', async () => {
+        await startPartyRun(deps(false, { membersCleared: true }), DEF.id);
+
+        expect(sent[0].extras.hostFirstClear).toBe(true);
+        expect(run.hostFirstClear()).toBe(true);
+    });
+
+    it('everyone has cleared it: no cap, and the field is absent rather than false', async () => {
+        await startPartyRun(deps(true, { membersCleared: true }), DEF.id);
+
+        expect('hostFirstClear' in sent[0].extras).toBe(false);
+        expect(run.hostFirstClear()).toBe(false);
+    });
+
+    it('a resume asks again: a veteran resuming with a newcomer keeps the cap', async () => {
+        // The parked run keeps no cap (`PmdRunState` has no field), and the
+        // last start latched nothing this resume could read back.
+        run.setHostFirstClear(false);
+
+        await startPartyRun(deps(true, { membersCleared: false }), DEF.id, { floor: 6 });
+
+        expect(sent[0]).toEqual({
+            dungeonId: DEF.id,
+            runSeed: 4242,
+            extras: expect.objectContaining({ floor: 6, hostFirstClear: true }),
+        });
+        expect(run.hostFirstClear()).toBe(true);
+    });
+
+    it('a resume with everyone cleared lifts a cap the last start carried', async () => {
+        run.setHostFirstClear(true);
+
+        await startPartyRun(deps(true, { membersCleared: true }), DEF.id, { floor: 3 });
+
+        expect(sent[0].extras.floor).toBe(3);
+        expect('hostFirstClear' in sent[0].extras).toBe(false);
+        expect(run.hostFirstClear()).toBe(false);
+    });
+
+    it('still broadcasts the negotiated mission plan with the cap', async () => {
+        await startPartyRun(deps(true, { membersCleared: false }), DEF.id);
+
+        expect(sent[0].extras.missionPlan).toEqual({ dungeonId: DEF.id, entries: [] });
+        expect(run.missionPlan()).toEqual({ dungeonId: DEF.id, entries: [] });
+    });
+});
