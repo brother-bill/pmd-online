@@ -3,6 +3,7 @@ import {
     pmdHomeSchema,
     pmdProfileSchema,
     pmdRunStateSchema,
+    pmdTradeSchema,
 } from './database.schema';
 
 describe('pmdRunStateSchema', () => {
@@ -92,6 +93,30 @@ describe('pmdFurnitureTransferSchema (doc 22 §5.4)', () => {
         // the clamp belongs in code, not in a stored schema.
         for (const field of ['direction', 'status', 'outcome'] as const) {
             expect(pmdFurnitureTransferSchema.properties[field]).toEqual({ type: 'string' });
+        }
+    });
+});
+
+describe('pmdTradeSchema (doc 54 §4.1)', () => {
+    it('is a fresh collection at version 0 — nothing to migrate', () => {
+        expect(pmdTradeSchema.version).toBe(0);
+        expect(pmdTradeSchema.primaryKey).toBe('id');
+    });
+
+    it('requires the facts a reload reads to roll a trade forward', () => {
+        // `out` and `expectOut` are how a reload tells which removals landed,
+        // `in` is what the grants credit, `h` what a repeated `give` is
+        // answered against. A row missing any of them could only be guessed at.
+        expect(pmdTradeSchema.required).toEqual([
+            'id', 'role', 'phase', 'h', 'out', 'in', 'expectOut', 'peerName', 'peerSpecies', 'createdAt',
+        ]);
+    });
+
+    it('stores role and phase as free strings', () => {
+        // The clamp belongs in code (TradeLedgerService leaves a row it
+        // cannot read alone), as `pmdFurnitureTransfers.status` does.
+        for (const field of ['role', 'phase'] as const) {
+            expect(pmdTradeSchema.properties[field]).toEqual({ type: 'string' });
         }
     });
 });

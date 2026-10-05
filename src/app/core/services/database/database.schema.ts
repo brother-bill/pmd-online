@@ -548,6 +548,103 @@ export const pmdFurnitureTransferSchema = {
     required: ['id', 'itemId', 'direction', 'instanceId', 'expectOwned', 'status', 'createdAt'],
 };
 
+/**
+ * The player-trade ledger (doc 54 §4.1, TR-2): one row per trade this side
+ * has put items behind.
+ *
+ * A trade moves items out of one bag and into another across two clients,
+ * and nothing joins the writes: not two collections on this device (the
+ * bag and the grant ledger), and certainly not the other player's. So every
+ * decision is written HERE before any item moves, and each row carries the
+ * facts a reload needs to READ how far the writes got instead of guessing:
+ * `expectOut` (what each of my stacks reads once my side has left) and
+ * `outTaken` (every removal landed, so the next step is the grants). The
+ * credits go through `ItemGrantService` under deterministic ids
+ * (`trade:<id>:<itemId>`), which is what makes a resend, a duplicate or a
+ * replayed message a no-op instead of a second copy.
+ *
+ * A NEW collection at version 0, not a field on `pmdTownRecords`: one row
+ * per trade beats a read-modify-write array, and a new top-level property
+ * there would cost that schema a version bump (the precedent is
+ * `pmdUnlockLedger`).
+ *
+ * Local-only, like `pmdPendingGrants` and `pmdFurnitureTransfers`: NOT in
+ * the sync blob. An in-flight hand-over is not durable player property, and
+ * pmd-contracts would need an api-time redeploy to carry it.
+ */
+export const pmdTradeSchema = {
+    version: 0,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        /** The trade id the requester minted (22 base64url characters). */
+        id: {
+            type: 'string',
+            maxLength: 64,
+        },
+        /** 'requester' (escrows first) or 'partner' (commits in one step). */
+        role: {
+            type: 'string',
+        },
+        /**
+         * Requester: escrowing → escrowed → done | refunded | reclaimed.
+         * Partner: committing → committed → done | void. A free string, as
+         * `pmdFurnitureTransfers.status` is: the clamp belongs in code.
+         */
+        phase: {
+            type: 'string',
+        },
+        /** The terms hash both sides pressed Ready on. */
+        h: {
+            type: 'number',
+        },
+        /** The rows I give, as `[itemId, qty]` pairs. */
+        out: {
+            type: 'array',
+            items: { type: 'array' },
+        },
+        /** The rows I get, as `[itemId, qty]` pairs. */
+        in: {
+            type: 'array',
+            items: { type: 'array' },
+        },
+        /**
+         * Per item of `out`, my bag stack once that row has left. A stack
+         * still above it is a removal that never landed.
+         */
+        expectOut: {
+            type: 'object',
+        },
+        /**
+         * Every removal of `out` landed. Written before the partner's
+         * grants, because a grant of an item that is ALSO on my side would
+         * lift that stack back above `expectOut` and read as "not removed".
+         */
+        outTaken: {
+            type: 'boolean',
+        },
+        /** Requester only: the partner's reply key, which `take`/`void` must carry. */
+        peerKey: {
+            type: 'string',
+        },
+        /** Display only: the "unfinished trades" line. */
+        peerName: {
+            type: 'string',
+        },
+        peerSpecies: {
+            type: 'string',
+        },
+        /** Epoch ms, this device's clock. */
+        createdAt: {
+            type: 'number',
+        },
+        settledAt: {
+            type: ['number', 'null'],
+        },
+    },
+    required: ['id', 'role', 'phase', 'h', 'out', 'in', 'expectOut', 'peerName', 'peerSpecies', 'createdAt'],
+};
+
 /** Accepted missions (doc 05 §1): cap 8, mission payload stored verbatim. */
 export const pmdMissionSchema = {
     version: 0,

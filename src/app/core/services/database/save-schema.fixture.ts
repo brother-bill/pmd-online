@@ -448,6 +448,11 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         "fingerprint": "5eee2a84",
         "previous": null
     },
+    "pmdTrades": {
+        "version": 0,
+        "fingerprint": "641084dd",
+        "previous": null
+    },
     "pmdHome": {
         "version": 2,
         "fingerprint": "840dda54",

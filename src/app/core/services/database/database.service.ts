@@ -4,7 +4,7 @@ import type { RxDatabase, RxCollection, RxCollectionCreator, RxStorage } from 'r
 import { addRxPlugin, removeRxDatabase } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagMigrations, pmdBagSchema, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, pmdUnlockLedgerSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagMigrations, pmdBagSchema, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, pmdTradeSchema, pmdUnlockLedgerSchema, quizAnswerSchema } from './database.schema';
 import type {
     PendingPrize,
     QueuedRegistration,
@@ -288,6 +288,39 @@ export interface PmdFurnitureTransfer {
     settledAt?: string;
 }
 
+/**
+ * One trade this side has put items behind (doc 54 §4.1). Written before
+ * any item moves; see pmdTradeSchema for what each fact lets a reload read.
+ *
+ * Typed structurally, with `phase` a plain string, so this module keeps no
+ * dependency on the shared lib: `TradeLedgerService` is the one place that
+ * turns a stored row into the trade machine's `TradeLedgerRow`, and it
+ * leaves a row it cannot read alone.
+ */
+export interface PmdTrade {
+    /** The requester-minted trade id. */
+    id: string;
+    role: 'requester' | 'partner';
+    phase: string;
+    /** The terms hash both sides pressed Ready on. */
+    h: number;
+    /** `[itemId, qty]` pairs: what I give. */
+    out: [string, number][];
+    /** `[itemId, qty]` pairs: what I get. */
+    in: [string, number][];
+    /** Per item of `out`, my bag stack once that row has left. */
+    expectOut: Record<string, number>;
+    /** Every removal of `out` landed; the next step is the grants. */
+    outTaken?: boolean;
+    /** Requester only: the partner's reply key. */
+    peerKey?: string;
+    peerName: string;
+    peerSpecies: string;
+    /** Epoch ms. */
+    createdAt: number;
+    settledAt: number | null;
+}
+
 export type PmdMissionStatus = 'accepted' | 'completed' | 'claimed';
 
 export interface PmdMissionDoc {
@@ -532,6 +565,7 @@ interface DatabaseCollections {
     pmdPendingGrants: RxCollection<PmdPendingGrant>;
     pmdUnlockLedger: RxCollection<PmdUnlockLedgerRow>;
     pmdFurnitureTransfers: RxCollection<PmdFurnitureTransfer>;
+    pmdTrades: RxCollection<PmdTrade>;
     pmdRunState: RxCollection<PmdRunState>;
     pmdHome: RxCollection<PmdHome>;
     pmdTownRecords: RxCollection<PmdTownRecords>;
@@ -667,6 +701,12 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
         // no in-flight transfers, which is what it had.
         pmdFurnitureTransfers: {
             schema: pmdFurnitureTransferSchema,
+        },
+        // New at version 0 as well (doc 54 §4.1): a save that predates
+        // player trade arrives with no trades in flight, which is what
+        // it had.
+        pmdTrades: {
+            schema: pmdTradeSchema,
         },
         pmdHome: {
             schema: pmdHomeSchema,
