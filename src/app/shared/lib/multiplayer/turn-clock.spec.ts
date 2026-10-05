@@ -1,13 +1,14 @@
 import { BALANCE } from '../../config/balance.config';
-import { TurnClockLayer, turnClockLabel, visibleTurnClocks } from './turn-clock';
+import { TurnClockAnnouncer, TurnClockLayer, turnClockLabel, visibleTurnClocks } from './turn-clock';
 
 describe('visibleTurnClocks (owner report 2026-09-30)', () => {
     const T = BALANCE.coopTurnTimeoutMs;
     const G = BALANCE.coopTurnClockGraceMs;
 
-    it('is the 15s co-op turn, shown after a 5s grace', () => {
-        expect(T).toBe(15_000);
+    it('is the 25s co-op turn (owner 2026-10-05), shown after a 5s grace', () => {
+        expect(T).toBe(25_000);
         expect(G).toBe(5_000);
+        expect(BALANCE.coopTurnClockWarnMs).toBeLessThan(T - G);
     });
 
     it('shows nothing during the grace, so an ordinary turn never flashes a clock', () => {
@@ -40,6 +41,44 @@ describe('visibleTurnClocks (owner report 2026-09-30)', () => {
 
     it('is a glyph and a number: the meaning is never in a colour (WCAG 1.4.1)', () => {
         expect(turnClockLabel(8)).toBe('⏳ 8');
+    });
+});
+
+describe('TurnClockAnnouncer (owner report 2026-10-05)', () => {
+    const warn = Math.ceil(BALANCE.coopTurnClockWarnMs / 1000);
+
+    /** Feed a whole countdown in and keep only the cues that CHANGED. */
+    function spoken(announcer: TurnClockAnnouncer, id: string, from: number): string[] {
+        const said: string[] = [];
+        let last = '';
+        for (let s = from; s >= 0; s--) {
+            const cue = announcer.update(id, s);
+            const text = cue ? `${cue.final ? 'final' : 'start'} ${cue.seconds}` : '';
+            if (text !== last) said.push(text);
+            last = text;
+        }
+        return said;
+    }
+
+    it('speaks a countdown twice: when it appears, and at the final warning', () => {
+        expect(spoken(new TurnClockAnnouncer(), 'yours@1', 20)).toEqual([
+            'start 20',
+            `final ${warn}`,
+        ]);
+    });
+
+    it('a new clock starts over; no clock clears the region', () => {
+        const announcer = new TurnClockAnnouncer();
+        spoken(announcer, 'yours@1', 20);
+        expect(announcer.update('yours@2', 20)).toEqual({ seconds: 20, final: false });
+        expect(announcer.update(null, 0)).toBeNull();
+        expect(announcer.update('yours@2', 12)).toEqual({ seconds: 12, final: false });
+    });
+
+    it('a clock first seen inside the warning goes straight to it, once', () => {
+        expect(spoken(new TurnClockAnnouncer(), 'wait:Bo@9', warn - 1)).toEqual([
+            `final ${warn - 1}`,
+        ]);
     });
 });
 

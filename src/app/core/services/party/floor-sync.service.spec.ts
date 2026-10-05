@@ -2714,7 +2714,7 @@ describe('FloorSyncService — the co-op turn timeout (owner report 2026-09-30)'
     const timedOut = (sent: FloorEvent[]) =>
         sent.filter(e => e.body.kind === 'peerWaited' && e.body.timedOut === true);
 
-    it('skips the stalled player’s turn once, at 15s, and the round goes on on both clients', async () => {
+    it('skips the stalled player’s turn once, at 25s, and the round goes on on both clients', async () => {
         const net = new FakeNet();
         const { host, guest } = party(net);
         const skipped = { host: vi.fn(), guest: vi.fn() };
@@ -2729,6 +2729,10 @@ describe('FloorSyncService — the co-op turn timeout (owner report 2026-09-30)'
         // Both screens run the guest's clock, and only the guest's.
         expect([...host.sync.turnClocks().keys()]).toEqual([GUEST]);
         expect([...guest.sync.turnClocks().keys()]).toEqual([GUEST]);
+        // …on the same deadline: the guest's countdown reaches 0 the moment
+        // the host's timer skips them, because both read one BALANCE value.
+        expect(guest.sync.turnClocks().get(GUEST)).toBe(host.sync.turnClocks().get(GUEST));
+        expect(host.sync.turnClocks().get(GUEST)! - Date.now()).toBe(BALANCE.coopTurnTimeoutMs);
 
         await vi.advanceTimersByTimeAsync(BALANCE.coopTurnTimeoutMs - 1);
         net.flush();
@@ -2772,7 +2776,7 @@ describe('FloorSyncService — the co-op turn timeout (owner report 2026-09-30)'
             { kind: 'peerWaited', peerId: HOST_ID, timedOut: true },
         ]);
         expect(guest.sync.round()).toBe(1);
-        // Round 1 starts a fresh 15s for both.
+        // Round 1 starts a fresh 25s for both.
         const deadline = host.sync.turnClocks().get(GUEST)!;
         expect(deadline - Date.now()).toBe(BALANCE.coopTurnTimeoutMs);
         expect(guest.sync.turnClocks().get(GUEST)).toBe(deadline);
