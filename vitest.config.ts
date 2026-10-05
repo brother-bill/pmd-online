@@ -41,8 +41,10 @@ const MiB = 1024 ** 2;
  *   1138 MiB each at 3 workers, 498–805 at 8), so fewer workers are heavier
  *   each, and the sum is what this bounds.
  *
- * So an idle 32 GB box still gets its 23 CPU workers, and an 8 GiB container
- * gets 5 instead of 23. Re-measure when the suite has grown a lot: run it at
+ * The helper reads the config inside `ng test`, after the build, and counts
+ * what the run already holds (~2.4 GiB then) as the run's, so main is the
+ * whole cost here. An idle 32 GB box still gets its 23 CPU workers, and an
+ * 8 GiB container 4–5 instead of 23. Re-measure when the suite has grown a lot: run it at
  * a few `VITEST_MAX_WORKERS` values and sum the tree's RSS.
  */
 const SUITE_MEMORY = { mainBytes: 4096 * MiB, workerBytes: 512 * MiB };
