@@ -7,6 +7,10 @@ import { AssetService } from '../../core/services/asset.service';
 import { fakePhaserScene, makeSpriteManifest } from '../../../testing/phaser-scene.fake';
 import { PokemonSpriteManager } from '../lib/dungeon/dungeon-player/pokemon-sprite-manager';
 import type { SpriteVariant } from '../lib/dungeon/dungeon-player/sprite-variant';
+import { PMDAnimationDriver } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
+import { InputBindingsService } from '../../core/services/input/input-bindings.service';
+import { INPUT_ACTIONS } from '../config/input-bindings.config';
+import { BALANCE } from '../config/balance.config';
 import { HubWorldPlayer } from './HubWorldPlayer';
 
 function mount(deferManifest = false, variant?: SpriteVariant) {
@@ -234,5 +238,68 @@ describe('HubWorldPlayer coat', () => {
         // The base atlases are already in Phaser's cache from the first
         // body, so nothing is queued from the shiny folder.
         expect(folders(f, from).has('0000/0001')).toBe(false);
+    });
+});
+
+/**
+ * Sprint (owner 2026-10-05: "should be able to sprint with Shift"). The
+ * walker reads the player's binding through `HeldInputService`, so these
+ * press real keys on window — the same events a browser delivers.
+ */
+describe('HubWorldPlayer sprint', () => {
+    const shift = (type: 'keydown' | 'keyup') =>
+        window.dispatchEvent(new KeyboardEvent(type, { key: 'Shift', code: 'ShiftLeft' }));
+
+    /** The speed the walker last asked Arcade for, world px a second. */
+    function lastSpeed(f: ReturnType<typeof mount>): number {
+        const setVelocity = (f.player.sprite.body as unknown as { setVelocity: Mock }).setVelocity;
+        const [vx, vy] = setVelocity.mock.lastCall as [number, number];
+        return Math.hypot(vx, vy);
+    }
+
+    afterEach(() => shift('keyup'));
+
+    it('walks at the walk pace, and at the sprint pace while Shift is held', async () => {
+        const f = mount();
+        await initialized(f);
+        const playWalk = vi.spyOn(PMDAnimationDriver.prototype, 'playWalk');
+        f.key.isDown = true; // every direction key in the fake: up-left
+
+        f.events.emit('update');
+        expect(lastSpeed(f)).toBeCloseTo(BALANCE.walkerWalkPxPerSecond, 6);
+        expect(playWalk).toHaveBeenLastCalledWith('up-left', false);
+
+        shift('keydown');
+        f.events.emit('update');
+        expect(lastSpeed(f)).toBeCloseTo(BALANCE.walkerRunPxPerSecond, 6);
+        // The legs keep pace with the ground.
+        expect(playWalk).toHaveBeenLastCalledWith('up-left', BALANCE.walkerRunLegsTimeScale);
+
+        shift('keyup');
+        f.events.emit('update');
+        expect(lastSpeed(f)).toBeCloseTo(BALANCE.walkerWalkPxPerSecond, 6);
+    });
+
+    it('is a real sprint, and its legs are derived from the two paces', () => {
+        expect(BALANCE.walkerRunPxPerSecond).toBeGreaterThan(BALANCE.walkerWalkPxPerSecond);
+        expect(BALANCE.walkerRunLegsTimeScale).toBe(
+            BALANCE.walkerRunPxPerSecond / BALANCE.walkerWalkPxPerSecond,
+        );
+    });
+
+    it('follows a remap, and does not move at all while UI owns input', async () => {
+        const f = mount();
+        await initialized(f);
+        f.key.isDown = true;
+        TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.SPRINT, { keys: ['v'] });
+
+        shift('keydown');
+        f.events.emit('update');
+        expect(lastSpeed(f)).toBeCloseTo(BALANCE.walkerWalkPxPerSecond, 6);
+
+        // A dialog or the chat field owns input: no walk, so no sprint either.
+        f.player.isUiCaptured = () => true;
+        f.events.emit('update');
+        expect(lastSpeed(f)).toBe(0);
     });
 });

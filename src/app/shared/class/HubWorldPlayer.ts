@@ -11,6 +11,8 @@ import { angleToDir8 } from '../lib/dungeon/grid-util';
 import { getPMDMove } from '../lib/pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padVector } from '../lib/input/gamepad-poll';
+import { HeldInputService } from '../../core/services/input/held-input.service';
+import { INPUT_ACTIONS } from '../config/input-bindings.config';
 import { PlayerLifetime } from './player-lifetime';
 import { fitWalkerBody } from './walker-body';
 import { BALANCE } from '../config/balance.config';
@@ -20,6 +22,7 @@ export class HubWorldPlayer {
     public shadow!: Phaser.GameObjects.Sprite;
 
     private readonly assetService = inject(AssetService);
+    private readonly heldInput = inject(HeldInputService);
     private pokemonManager!: PokemonSpriteManager;
     private animationDriver!: PMDAnimationDriver;
     private currentDirection: Direction8 = 'down';
@@ -29,7 +32,6 @@ export class HubWorldPlayer {
     private isRunning = false;
     private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
     private wasd?: { w: Phaser.Input.Keyboard.Key; a: Phaser.Input.Keyboard.Key; s: Phaser.Input.Keyboard.Key; d: Phaser.Input.Keyboard.Key };
-    private runKey?: Phaser.Input.Keyboard.Key;
     private prevGamepadA = false;
     private isInitialized = false;
     private readonly lifetime: PlayerLifetime;
@@ -169,7 +171,6 @@ export class HubWorldPlayer {
     private setupControls() {
         const kb = this.scene.input.keyboard;
         this.cursors = kb?.createCursorKeys();
-        this.runKey = kb?.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
         // WASD moves alongside the arrows (2026-07-15)
         if (kb) {
             this.wasd = { w: kb.addKey('W'), a: kb.addKey('A'), s: kb.addKey('S'), d: kb.addKey('D') };
@@ -238,8 +239,8 @@ export class HubWorldPlayer {
         // navigator-polled (not Phaser's plugin): see gamepad-poll.ts
         const gamepad = activeGamepad();
 
-        // Check for running (keyboard SHIFT or gamepad B)
-        this.isRunning = (this.runKey?.isDown ?? false) || padButtonPressed(gamepad, LibGamepadButton.B);
+        // Sprint: the player's binding (Shift / B / pad Ⓑ by default), held
+        this.isRunning = this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, gamepad);
         const speed = this.isRunning ? this.RUN_SPEED : this.WALK_SPEED;
 
         // Calculate velocity based on input
@@ -305,7 +306,10 @@ export class HubWorldPlayer {
     }
 
     private playWalk() {
-        this.animationDriver.playWalk(this.currentDirection);
+        this.animationDriver.playWalk(
+            this.currentDirection,
+            this.isRunning ? BALANCE.walkerRunLegsTimeScale : false,
+        );
     }
 
     private setIdle() {
