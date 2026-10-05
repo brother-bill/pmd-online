@@ -240,6 +240,12 @@ export interface EntityAction {
      * draws no extra number from the seeded RNG stream.
      */
     accuracyScale?: number;
+    /**
+     * The swing was committed without its animation (`SwingGate` 'defer'):
+     * the floor host rolls where it goes, and the leader plays it when the
+     * outcome arrives (doc 55 §4.4).
+     */
+    deferredSwing?: boolean;
 }
 
 /**
@@ -259,6 +265,21 @@ export type ConfusionRedirect = (
     kind: 'move' | 'attack',
     intended: Direction8,
 ) => Direction8 | 'hold' | null;
+
+/**
+ * May the leader swing right now, and how (doc 55 §4.4)? Asked when an attack
+ * commits — the spacebar's, a move picked in the menu — before its sprite
+ * plays anything:
+ *
+ *  - `'swing'`  — play it now, as ever
+ *  - `'defer'`  — commit the attack, but play nothing yet: on a host-combat
+ *                 floor a confused swing's direction is the floor host's
+ *                 roll, so it swings when the outcome arrives
+ *  - `'refuse'` — ignore the input: the strike could not reach the host
+ *                 (the floor is recovering or catching up), and a swing with
+ *                 no outcome coming is one nobody else will ever see
+ */
+export type SwingGate = 'swing' | 'defer' | 'refuse';
 
 export interface EntityStats {
     hp: number;

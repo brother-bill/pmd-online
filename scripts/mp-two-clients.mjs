@@ -1156,8 +1156,13 @@ async function runCombatScenario(a, b) {
             from =>
                 window.__pmdTestApi
                     .mpLog()
-                    .filter(e => e.t > from && e.kind === 'intent-out' && / attack/.test(e.detail ?? ''))
-                    .map(e => (/\(self-host\)/.test(e.detail) ? '(self-host)' : '→host'))[0] ?? null,
+                    // `attack` from the floor host (and under an older one),
+                    // `strike` from a non-host on a host-combat floor (doc 55 §4.4)
+                    .filter(e => e.t > from && e.kind === 'intent-out' && / (attack|strike)\b/.test(e.detail ?? ''))
+                    .map(e => {
+                        const kind = / strike\b/.test(e.detail) ? 'strike' : 'attack';
+                        return `${kind} ${/\(self-host\)/.test(e.detail) ? '(self-host)' : '→host'}`;
+                    })[0] ?? null,
             mpFrom,
         );
 

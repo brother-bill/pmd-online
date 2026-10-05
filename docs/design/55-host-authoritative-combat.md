@@ -359,6 +359,36 @@ The swing is predicted; the outcome is not.
 - **Solo** never enters this path (`mpRoundMode` is false), so solo is
   unchanged.
 
+As built (ticket 7):
+
+- The engine's attack branch asks `strikesViaHost()` (session active, not the
+  floor host, `combat: 'host'`, not a spar). There it decides what is the
+  owner's — a seal, Taunt, no PP — and spends PP for **every move of a
+  linked chain** at decision time, since the host casts the whole chain.
+  Then `onHostStrike` sends the `strike` with `combatSheetOf(leader)`, and
+  at the hit frame `predictStrikeVfx` draws the move's particles on the tiles
+  `RangeResolver` says it reaches. No RNG is drawn for the strike on the
+  attacker's screen (PP Saver aside, which is the owner's).
+- The scene puts that swing on the attacker's own `AttackTimeline`, so the
+  outcome lands at `outcomeDelayMs(self)`: `max(hit frame, arrival)` plus
+  the flight, exactly as a teammate's does on an observer. Swings 2…n play
+  on the leader (`playResolvedSwing`) queued behind it. The turn ends when
+  the last swing does (`HostStrikeTicket.settled`).
+- Confusion: the swing gate (`SwingGate`, asked at the spacebar and at a
+  menu pick) answers `'defer'` for a confused leader, so the attack commits
+  with no animation and every swing plays from the event, in the host's
+  direction. It answers `'refuse'` while `isCatchingUp()` — nothing swings.
+- A charge turn: the event's log carries `dungeon.log.combat.charging`, and
+  the attacker records `stats.charging` itself, so its own engine fires the
+  release next turn (the sheet names it in `charging`).
+- Struggle goes to the host as the regular attack.
+- The timeout releases the spend (`abandonStrike`) but leaves the strike in
+  the outbox. An answer after it is drawn as any screen draws it, and lands
+  on every copy.
+- Under an older host nothing changes: the floor has no `combat`, and the
+  peer resolves and reports as before. Thrown items still report
+  `damageEnemy`/`defeatEnemy` on a host-combat floor until ticket 8.
+
 ### §4.5 Every other screen, the host included (tickets 6 and 7)
 
 One `strikeResolved` drives everything on `AttackTimeline` (doc 51 §2): swing
@@ -384,6 +414,14 @@ retry mechanism.** The gaps that matter once outcomes are host-only:
   copies to `state.enemies` (HP, alive) on the reconcile tick and takes the
   host's. The roster repair's "our own unordered kills" exclusion goes, since
   a peer never kills locally any more (ticket 7).
+
+  As built: `takeHostEnemyVitals` runs on the reconcile tick before the
+  roster repair. A living copy takes the host's HP; a copy at 0 HP the host
+  has standing gets back up; one the host has at 0 but not yet defeated is
+  left to its defeat. A body gone altogether is the repair's to rebuild,
+  now without the exclusion; `placeSharedEnemy` still holds off while our
+  own `defeatEnemy` for it sits unacknowledged in the outbox (a thrown item,
+  until ticket 8).
 
 ### §4.7 Level and stat parity (tickets 4–6)
 
@@ -535,7 +573,7 @@ beside it is the pure work (2, 3, 4, 5) and anything off those two files.
 | `MissionPlanResponse.cleared` | 3 | 4 |
 | `resolvePartyStrike(ctx, mirror, intent, { floorSeed, seq }, { localPeerId? })` → `{ direction, confused, strikes, self, log, defeats, extraPp }` (`turn-system/party-strike-resolver.ts`) and `applyCombatSheet(mirror, sheet, runCap?)` → `{ level, sentLevel, cap?, clamped }` (built: ticket 5) | 5 | 6, 8 |
 | `HostStrikeOutcome`, `FloorHost.strike` / `resolvedStrike` / `strikeRefusal` (`floor-host.ts`); `FloorSyncService.onStrikeIntent` / `onStrikeResolved` / `onStrikeRefused`, `submitHostStrike`, `floorCombat()` / `hostResolvesCombat()`; `resolveHostedStrike` (`core/scenes/dungeon/host-strike.ts`); `strikeResolved.followUp` / `hitDelayMs` / `animMs` (built: ticket 6) | 6 | 7, 8 |
-| `BALANCE.strikeOutcomeTimeoutMs` | 7 | 7 |
+| `BALANCE.strikeOutcomeTimeoutMs` (5 s); `FloorSyncService.strikesViaHost()` / `submitStrike` / `abandonStrike` / `onOwnStrikeResolved` / `defeatReportPending`; `TurnEngine.strikesViaHost` / `onHostStrike` (`HostStrikeRequest` → `HostStrikeTicket`) / `applyOwnStrikeSelf`; `combatSheetOf` (`turn-system/combat-sheet.ts`); `predictStrikeVfx` (`turn-system/predicted-strike.ts`); `SwingGate` (`PlayerEntityAdapter.setSwingGate`); `applyReplicatedEnemyEffect(…, { quiet })` (built: ticket 7) | 7 | 8, 9 |
 | `BALANCE.ghostStepCatchUp`, `ghostStepSnapTiles`, `ghostStepDriftMs` | 10 | 10 |
 | `__pmdTestApi.combatTrace()` → per-client `{ labels: {entityId, damage}[], log: string[], enemies: {id, hp, alive}[] }` | 2 | 1, 4, 6–10 (probe) |
 

@@ -118,7 +118,7 @@ import {
     applyDeepBreatherOnEntry,
 } from './iq-skills';
 import { addCombatBonus } from './entity-stats-factory';
-import type { ReplicatedHit } from '../../multiplayer/protocol';
+import type { CombatSheet, PeerSelfEffect, ReplicatedHit } from '../../multiplayer/protocol';
 import type { SecondaryTerrainKind } from './terrain-traversal';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
@@ -136,6 +136,8 @@ import { hitsAllySide, WEATHER_SETTING_MOVES } from './move-support';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RangeResolver } from './range-resolver';
+import { combatSheetOf } from './combat-sheet';
+import { predictStrikeVfx } from './predicted-strike';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
 import { PPTracker } from './pp-tracker';
@@ -193,6 +195,35 @@ export interface PlayerStrike {
     hits: ReplicatedHit[];
     /** Every log line the strike printed here, in order — the event carries them. */
     log: LogLine[];
+}
+
+/**
+ * One of the leader's attacks on a host-combat floor, as a non-host (doc 55
+ * §4.4): what goes to the floor host at decision time, and what the swing
+ * will draw at its hit frame before the host has said anything.
+ */
+export interface HostStrikeRequest {
+    /** The turn's attack, Encore applied: what the host resolves. */
+    action: EntityAction;
+    /** The leader's body as the host's resolver reads it. */
+    sheet: CombatSheet;
+    /** Swing start → hit frame, and → the animation's end (doc 51 §2). */
+    hitDelayMs: number;
+    animMs: number;
+    /** The particles drawn at the hit frame. Empty when nothing is predicted. */
+    vfx: MoveVfxHit[];
+    /** No swing played: the host rolls a confused leader's direction. */
+    deferred: boolean;
+}
+
+/** A strike on its way to the floor host (`onHostStrike`). */
+export interface HostStrikeTicket {
+    /**
+     * Resolves once the outcome has been drawn — every swing of it played,
+     * its number, log and self effects landed — with true, or with false the
+     * moment it is known that none is coming (refused, or timed out).
+     */
+    settled: Promise<boolean>;
 }
 
 /** Which await hit the bound — the labels `getPacingReport()` reports. */
@@ -314,6 +345,20 @@ export class TurnEngine implements TurnEngineContext {
      * chain's next move, an Extra Striker swing) is a `followUp`.
      */
     onPlayerStrikeHit?: (strike: PlayerStrike) => void;
+    /**
+     * Co-op, host-combat floor, and we are NOT its host (doc 55 §4.4): the
+     * floor host resolves our strikes. Then nothing about an attack is rolled
+     * here — its outcome arrives as the host's `strikeResolved` — and the
+     * attack branch sends a `strike` at decision time through `onHostStrike`
+     * instead of resolving. Unset (solo, the host itself, a spar, a legacy
+     * floor) is false: every strike resolves here as it always has.
+     */
+    strikesViaHost?: () => boolean;
+    /**
+     * Send one of our strikes to the floor host (doc 55 §4.4). Null when it
+     * could not be sent (the floor is recovering), which ends the swing.
+     */
+    onHostStrike?: (strike: HostStrikeRequest) => HostStrikeTicket | null;
     /** In-battle mega evolution (2026-07-16): the scene runs the transform. */
     onMegaEvolve?: () => Promise<void> | void;
     /**
@@ -1050,6 +1095,9 @@ export class TurnEngine implements TurnEngineContext {
                 if (!this.running) break;
             }
 
+            /** A host-combat strike went out at decision time (`executeHostStrike`). */
+            let strikeOnWire = false;
+
             // Handle useItem action
             if (playerAction.type === 'useItem' && playerAction.itemKey) {
                 // The bag's one target picker answers WHO, in two flavours the
@@ -1198,6 +1246,11 @@ export class TurnEngine implements TurnEngineContext {
                         break;
                     }
                 }
+            } else if (playerAction.type === 'attack' && this.strikesViaHost?.() && this.onHostStrike) {
+                // === Attack branch, host-combat floor (doc 55 §4.4) ===
+                // The floor host resolves it; nothing about it is rolled here.
+                playerAction = this.applyEncore(this.playerAdapter, playerAction);
+                strikeOnWire = await this.executeHostStrike(playerAction, this.onHostStrike);
             } else if (playerAction.type === 'attack') {
                 // === Attack branch ===
                 // Encore rewrites the swing before it is spent — the leader
@@ -1242,7 +1295,7 @@ export class TurnEngine implements TurnEngineContext {
             // An attack whose strike resolved is already on the wire (sent at
             // its hit frame); one refused before it could (a seal, no PP)
             // still spends the turn, so it mirrors here like any action.
-            const mirroredAtHit = this.attackMirror?.sent === true;
+            const mirroredAtHit = strikeOnWire || this.attackMirror?.sent === true;
             this.attackMirror = null;
             if (!playerAction.synthetic && !mirroredAtHit) this.onPlayerActionCommitted?.(playerAction);
 
@@ -2476,6 +2529,117 @@ export class TurnEngine implements TurnEngineContext {
                 { ...playerAction, moveName: chain[step], accuracyScale: scale },
                 true,
             );
+        }
+    }
+
+    /**
+     * The leader's attack on a host-combat floor, as a non-host (doc 55 §4.4).
+     * The swing is predicted; the outcome is not.
+     *
+     * What is the owner's is decided here, at decision time, exactly as the
+     * local branch decides it: a seal, Taunt or fright refuses the cast, and
+     * PP is spent — for every move a linked chain will cast, since the host
+     * resolves the whole chain. Then the `strike` goes out (`onHostStrike`),
+     * the swing plays on, and at its hit frame the move's particles play
+     * along the tiles it reaches (`predictStrikeVfx`) with no number and no
+     * HP change. The number, the sound, the blinks, the log and our own self
+     * effects are the scene's to draw when the host's answer is in.
+     *
+     * A confused leader predicts nothing (`deferredSwing`): the host rolls
+     * the direction and the scene plays every swing from its answer.
+     *
+     * Struggle goes to the floor host as the regular attack: it is this
+     * engine's own special case (`applyStruggleDamage`), not a cast the
+     * host's resolver makes, and a leader with no PP left swings the way the
+     * spacebar does.
+     *
+     * Returns whether the turn reached the wire. A cast refused here did
+     * not, and mirrors as an ordinary spent attack, like the local branch's.
+     */
+    private async executeHostStrike(
+        playerAction: EntityAction,
+        send: (strike: HostStrikeRequest) => HostStrikeTicket | null,
+    ): Promise<boolean> {
+        const adapter = this.playerAdapter;
+        const animDone = adapter.executeAction(playerAction, this);
+        let action = playerAction;
+        const moveName = playerAction.moveName;
+        if (moveName) {
+            const categoryRefusal = this.categoryRefusal(adapter, moveName);
+            let refused = true;
+            if (this.isMoveSealed(adapter.id, moveName)) {
+                this.addMessage('dungeon.log.move.sealed', { move: moveName });
+            } else if (categoryRefusal) {
+                this.addMessage(categoryRefusal, { name: adapter.speciesName, move: moveName });
+            } else if (this.mustStruggle(adapter, playerAction)) {
+                this.addMessage('dungeon.log.move.struggle', { name: adapter.speciesName });
+                action = { ...playerAction, moveName: undefined };
+                refused = false;
+            } else if (!playerAction.chargedRelease && !this.ppTracker.canUseMove(adapter.id, moveName)) {
+                this.addMessage('dungeon.log.move.no-pp', { move: moveName });
+            } else {
+                refused = false;
+                if (!playerAction.chargedRelease) this.spendChainPp(playerAction);
+            }
+            if (refused) {
+                await this.awaitAnimation(animDone, 'player-attack');
+                return false;
+            }
+        }
+
+        const deferred = action.deferredSwing === true;
+        const direction = action.direction ?? adapter.direction;
+        const hitDelayMs = Math.round(adapter.getAttackHitDelayMs?.() ?? 0);
+        const vfx = deferred ? [] : predictStrikeVfx(adapter, action, this);
+        const ticket = send({
+            action: { ...action, direction },
+            sheet: combatSheetOf(adapter, {
+                moveLinks: this.getMoveLinks(),
+                charging: action.chargedRelease ? moveName : undefined,
+            }),
+            hitDelayMs,
+            animMs: Math.round(adapter.getAttackAnimMs?.() ?? 0),
+            vfx,
+            deferred,
+        });
+        if (!ticket) {
+            this.addMessage('dungeon.log.party.strike-lost', { name: adapter.speciesName });
+            await this.awaitAnimation(animDone, 'player-attack');
+            return true;
+        }
+        if (!deferred) {
+            if (hitDelayMs > 0) await this.delayMs(hitDelayMs);
+            emitMoveVfx(vfx, direction);
+        }
+        const landed = await ticket.settled;
+        await this.awaitAnimation(animDone, 'player-attack');
+        if (landed && moveName) {
+            // Owner-local, as in the local branch: the floor's weather flips
+            // on every screen from its own copy of the event, and Double
+            // Team's speed is this body's.
+            this.checkWeatherMove(moveName);
+            await this.checkSpeedMove(moveName, adapter);
+        }
+        this.store.syncEntities(this.snapshotEntities());
+        if (adapter.stats.hp <= 0) await this.handlePlayerDown();
+        return true;
+    }
+
+    /**
+     * PP for a cast the floor host resolves (doc 55 §4.1: PP is the owner's,
+     * spent at decision time) — one per move the linked chain will cast, each
+     * with its own PP Saver chance, as the local branch spends them strike by
+     * strike. A link already out of PP is the host's to try anyway; it costs
+     * nothing here.
+     */
+    private spendChainPp(playerAction: EntityAction): void {
+        const adapter = this.playerAdapter;
+        const chain = this.linkedChainFor(playerAction);
+        for (const link of chain.length > 0 ? chain : [playerAction.moveName!]) {
+            if (!this.ppTracker.canUseMove(adapter.id, link)) continue;
+            if (!iqPpSaver(adapter) || gameplayRng() >= PP_SAVER_CHANCE) {
+                this.ppTracker.deductPP(adapter.id, link);
+            }
         }
     }
 
@@ -4765,6 +4929,44 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * What the floor host's resolution of OUR strike did to our own body —
+     * recoil, a drain, a self boost, Rest (doc 55 §4.1: the host resolves it,
+     * the owner applies it). Its lines are already in the strike's log, which
+     * every screen prints, so nothing here prints a second copy; the number,
+     * the blink and the stat arrows still play. A down it causes is the
+     * attack turn's to settle (`executeHostStrike`).
+     */
+    applyOwnStrikeSelf(self: PeerSelfEffect): void {
+        const adapter = this.playerAdapter;
+        if (adapter.stats.hp <= 0) return;
+        const damage = Math.max(0, Math.round(self.damage ?? 0));
+        if (damage > 0) {
+            this.recordFatalDamage(adapter, { source: adapter.speciesName, move: 'Recoil', damage });
+            adapter.stats.hp = Math.max(0, adapter.stats.hp - damage);
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                entityId: adapter.id,
+                damage,
+                remainingHp: adapter.stats.hp,
+                replicated: true,
+            });
+            void adapter.playDamageFlash?.();
+        }
+        const heal = Math.max(0, Math.round(self.heal ?? 0));
+        if (heal > 0 && adapter.stats.hp > 0) {
+            adapter.stats.hp = Math.min(adapter.stats.maxHp, adapter.stats.hp + heal);
+        }
+        for (const status of self.status ?? []) {
+            if (this.statusEngine.apply(adapter, status as StatusType)) {
+                emitStatusBeam(statusBeamKey(status as StatusType), adapter.position);
+            }
+        }
+        if (self.boosts && Object.keys(self.boosts).length > 0) {
+            CombatResolver.applyStatStageDeltas(adapter, self.boosts, []);
+        }
+        this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
      * The last committed player move locally swapped with something the
      * floor host keeps a position for — a peer mirror or the shopkeeper —
      * so its move intent must carry `swap: true`.
@@ -4935,21 +5137,32 @@ export class TurnEngine implements TurnEngineContext {
         return applied;
     }
 
-    /** MP: replay a peer-inflicted enemy status/stage effect on our copy. */
+    /**
+     * MP: replay a peer-inflicted enemy status/stage effect on our copy.
+     *
+     * `quiet` is a host-resolved strike's (doc 55 §4.5): its lines are in the
+     * event's own log, which every screen prints with the hit, so applying
+     * the effect here prints nothing — the host's screen printed each once.
+     */
     applyReplicatedEnemyEffect(
         enemyId: string,
         status: string[],
         boosts: Record<string, number>,
+        opts: { quiet?: boolean } = {},
     ): void {
         const enemy = this.enemies.find(e => e.id === enemyId);
         if (!enemy || enemy.stats.hp <= 0) return;
         for (const statusName of status) {
-            this.applyStatusToEntity(enemy, statusName as StatusType);
+            if (!opts.quiet) {
+                this.applyStatusToEntity(enemy, statusName as StatusType);
+            } else if (this.statusEngine.apply(enemy, statusName as StatusType)) {
+                emitStatusBeam(statusBeamKey(statusName as StatusType), enemy.position);
+            }
         }
         if (Object.keys(boosts).length > 0) {
             const messages: LogLine[] = [];
             CombatResolver.applyStatStageDeltas(enemy, boosts, messages);
-            for (const msg of messages) this.addMessage(msg);
+            if (!opts.quiet) for (const msg of messages) this.addMessage(msg);
         }
         this.store.syncEntities(this.snapshotEntities());
     }

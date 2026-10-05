@@ -8,7 +8,7 @@ import type { Subscription } from 'rxjs';
 import { Subject, merge, take, tap } from 'rxjs';
 import { map, withLatestFrom, filter, share, takeUntil } from 'rxjs/operators';
 import type { IDungeonAnimationDriver, Direction8 } from './pmd-animation-driver';
-import type { ConfusionRedirect, EntityAction } from '../turn-system/entity-types';
+import type { ConfusionRedirect, EntityAction, SwingGate } from '../turn-system/entity-types';
 import { getPMDMove } from '../../pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padDirection } from '../../input/gamepad-poll';
@@ -98,6 +98,12 @@ export class DungeonPlayer {
      * walking one way while the grid moved another.
      */
     public confusionRedirect?: ConfusionRedirect;
+    /**
+     * Whether the spacebar's swing may play now (doc 55 §4.4), wired by the
+     * scene on a host-combat floor. Unset is `'swing'`, which is every solo
+     * run and every floor whose strikes resolve here.
+     */
+    public swingGate?: () => SwingGate;
     private debugText?: Phaser.GameObjects.Text;
     private currentActionName: string | null = null;
 
@@ -1186,6 +1192,25 @@ export class DungeonPlayer {
         this.onTurnActionComplete?.(held);
     }
 
+    /**
+     * A swing whose direction is the floor host's roll (`SwingGate` 'defer'):
+     * commit the attack, play nothing, and let the engine go on — it swings
+     * the leader when the outcome arrives. Both callbacks fire together, as
+     * in `spendTurnHolding`, because there is no animation to wait on.
+     */
+    private commitDeferredSwing(): void {
+        this.isAttacking = false;
+        const decided = this.onTurnActionDecided;
+        if (!decided) return;
+        const action: EntityAction = {
+            type: 'attack',
+            direction: this.currentDirection as Direction8,
+            deferredSwing: true,
+        };
+        decided(action);
+        this.onTurnActionComplete?.(action);
+    }
+
     private startMovement(dx: number, dy: number) {
         this.targetGridPosition = {
             x: this.currentGridPosition.x + dx,
@@ -1346,10 +1371,19 @@ export class DungeonPlayer {
     }
 
     private startAttackAnimation() {
+        const gate = this.swingGate?.() ?? 'swing';
+        if (gate === 'refuse') {
+            this.isAttacking = false;
+            return;
+        }
         this.isMoving = false;
         this.targetGridPosition = null;
         this.hasArrivedAtTile = false;
         this.cancelPendingWalkToIdle();
+        if (gate === 'defer') {
+            this.commitDeferredSwing();
+            return;
+        }
 
         // Confusion (doc 07 §1): swing somewhere else entirely. Rotating
         // before the animation keeps the swing, the log and the targeting

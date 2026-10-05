@@ -886,8 +886,19 @@ export class FloorSyncService {
         strike: Extract<FloorEventBody, { kind: 'strikeResolved' }>,
         hosting: boolean,
     ) => void | Promise<void>;
-    /** The floor host would not resolve one of OUR strikes (ticket 7 reads it). */
+    /**
+     * The floor host would not resolve one of OUR strikes (doc 55 §4.4). Its
+     * spend is already released by the time this runs: the turn gate opens on
+     * the refusal, not on the receipt behind it.
+     */
     onStrikeRefused?: (seq: number, reason: StrikeRefusal) => void;
+    /**
+     * The floor host resolved one of OUR strikes (doc 55 §4.4): on a
+     * non-host attacker's screen, the outcome its predicted swing was
+     * waiting for. The host's own strikes never come back here — its engine
+     * resolved them.
+     */
+    onOwnStrikeResolved?: (strike: Extract<FloorEventBody, { kind: 'strikeResolved' }>) => void;
     /** A teammate threw an item — replay the flight from their tile (visual). */
     onPeerThrew?: (t: { peerId: string; direction: string; itemKey: string }) => void;
     /** A teammate attacked — replay the swing on their ghost (visual). */
@@ -957,6 +968,16 @@ export class FloorSyncService {
      */
     hostResolvesCombat(): boolean {
         return this.host !== null && this.state?.combat === 'host';
+    }
+
+    /**
+     * We are NOT this floor's host, and it resolves every strike (doc 55
+     * §4.4): our attacks go to it as a `strike` at decision time and nothing
+     * about them is rolled here. False under a legacy host (no `combat`),
+     * on the host itself, and on a spar (the stamp skips one).
+     */
+    strikesViaHost(): boolean {
+        return this.host === null && this.state?.combat === 'host' && !this.isSparringFloor();
     }
 
     /** Authority named by the applied floor state (shared-cutscene barriers reuse it). */
@@ -1500,6 +1521,45 @@ export class FloorSyncService {
             },
             seq => this.ownStrikes.set(seq, strike),
         );
+    }
+
+    /**
+     * One of OUR strikes, for the floor host to resolve (doc 55 §4.4), on the
+     * sequenced outbox like any intent — numbered, retried, deduped. Returns
+     * its seq, which the host's `strikeResolved` / `strikeRefused` will name,
+     * or null when it was not sent: not a host-combat floor, a desync, or a
+     * recovery that drops spending intents. The attacker treats null as a
+     * strike that never went through.
+     */
+    submitStrike(intent: Extract<FloorIntent, { kind: 'strike' }>): number | null {
+        if (!this.strikesViaHost()) return null;
+        const numbered: number[] = [];
+        this.submitNumbered(intent, seq => numbered.push(seq));
+        return numbered[0] ?? null;
+    }
+
+    /**
+     * Stop waiting on one of our strikes (doc 55 §4.4): the attacker gave up
+     * on its answer (`BALANCE.strikeOutcomeTimeoutMs`), so its spend stops
+     * holding the turn gate. The outbox keeps it — a late answer still lands
+     * on every copy — but our next action is no longer queued behind it.
+     */
+    abandonStrike(seq: number): void {
+        this.releaseSpend(seq);
+    }
+
+    /** Is a `defeatEnemy` of ours for `enemyId` still unacknowledged? */
+    defeatReportPending(enemyId: string): boolean {
+        return this.intentOutbox.entries.some(
+            entry => entry.payload.kind === 'defeatEnemy' && entry.payload.enemyId === enemyId,
+        );
+    }
+
+    /** One in-flight spend no longer holds the turn gate. */
+    private releaseSpend(seq: number): void {
+        const before = this.pendingSpends.length;
+        this.pendingSpends = this.pendingSpends.filter(pending => pending !== seq);
+        if (this.pendingSpends.length !== before) this.refreshRoundSignals();
     }
 
     /**
@@ -2736,7 +2796,15 @@ export class FloorSyncService {
         // The roster is read back off the reducer rather than the event body
         // so both halves of the fan-out (this, and the snapshot back-stop
         // below) quote the same frozen list.
-        if (event.body.kind === 'enemyDefeated' && event.body.byPeerId !== this.session.selfId) {
+        // On a host-combat floor a non-host's own kill is the host's too
+        // (doc 55 §4.4): nothing removed or paid for it here, so it takes
+        // the same path a teammate's does. `creditedDefeats` keeps a kill
+        // this client did settle (a thrown item) from paying twice.
+        const ownKillIsOrdered = !this.host && this.state.combat === 'host';
+        if (
+            event.body.kind === 'enemyDefeated' &&
+            (event.body.byPeerId !== this.session.selfId || ownKillIsOrdered)
+        ) {
             this.onEnemyDefeated?.(
                 event.body.enemyId,
                 event.body.byPeerId,
@@ -2821,13 +2889,18 @@ export class FloorSyncService {
             });
         }
         // A host-resolved strike (doc 55 §4.5): the attacker's own client is
-        // the one screen that does not replay it — it swung already.
+        // the one screen that does not replay it — it swung already, and
+        // draws the outcome onto that swing (§4.4).
         if (event.body.kind === 'strikeResolved' && event.body.peerId !== this.session.selfId) {
             this.waitForEffect(this.onStrikeResolved?.(event.body, this.host !== null));
+        } else if (event.body.kind === 'strikeResolved' && !this.host) {
+            this.onOwnStrikeResolved?.(event.body);
         }
         if (event.body.kind === 'strikeRefused') {
             mplog('host', `strike #${event.body.seq} from ${sid(event.body.peerId)} refused: ${event.body.reason}`);
             if (event.body.peerId === this.session.selfId) {
+                // Nothing will spend it now: the gate opens on the refusal.
+                this.releaseSpend(event.body.seq);
                 this.onStrikeRefused?.(event.body.seq, event.body.reason);
             }
         }
