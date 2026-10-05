@@ -18,6 +18,7 @@ import type { RoomLayout } from '../../../shared/lib/home/placement';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
+import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 
 /**
  * Async home visiting — the account layer (design doc 22 §6.2, T2c).
@@ -341,7 +342,7 @@ function toDirectoryEntry(row: unknown): HomeDirectoryEntry | null {
     return {
         key: `async:${userId}`,
         kind: 'account',
-        teamName: typeof raw['teamName'] === 'string' ? raw['teamName'] : 'Rescue Team',
+        teamName: typeof raw['teamName'] === 'string' ? raw['teamName'] : DEFAULT_TEAM_NAME,
         leaderSpecies:
             typeof raw['leaderSpecies'] === 'string' ? raw['leaderSpecies'] : 'Unknown',
         badge: typeof raw['badge'] === 'string' ? raw['badge'] : RANK_TIERS[0].badge.glyph,

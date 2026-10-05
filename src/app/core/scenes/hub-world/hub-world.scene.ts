@@ -41,6 +41,7 @@ import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/
 import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
+import { openTeamNameDialog } from '../../../shared/components/dialog/team-name-dialog/team-name-dialog.component';
 import { TeamManagementDialogComponent } from '../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
 import { ExpeditionBoardDialogComponent } from '../../../shared/components/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import type {
@@ -97,6 +98,7 @@ import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
 import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { ChatService } from '../../services/chat/chat.service';
+import { TeamNameService } from '../../services/team/team-name.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import type { StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
@@ -213,6 +215,7 @@ export class HubWorldScene extends DistrictScene {
     private readonly featureGates = inject(FeatureGateService);
     private readonly homeDeeds = inject(HomeDeedsService);
     private readonly chat = inject(ChatService);
+    private readonly teamNames = inject(TeamNameService);
 
     /** The F3 gallery's preview stage while this visit is live (doc 30 §4). */
     private galleryStage: HubGalleryStage | null = null;
@@ -1840,7 +1843,33 @@ export class HubWorldScene extends DistrictScene {
             console.error('[Hub] owed-grant delivery failed', error);
         }
         if (!this.scene.isActive()) return;
-        await this.maybePlayStoryCutscenes();
+        const beat = await this.maybePlayStoryCutscenes();
+        // The team is named where it forms: right after the awakening on a
+        // new save, or — for a save from before naming existed — on the first
+        // entry with no beat of its own. Any other beat already had this
+        // entry's attention, and the prompt keeps until the next one.
+        if (beat === null || beat === 'act1.awakening') await this.maybeAskTeamName();
+    }
+
+    /**
+     * The one-time "name your rescue team" prompt (`needsTeamNamePrompt`).
+     * However it closes, it is not asked again (`TeamNameDialogComponent`);
+     * the Tab menu's Team name row is the way back to it.
+     */
+    private async maybeAskTeamName(): Promise<void> {
+        try {
+            if (!(await this.teamNames.needsPrompt())) return;
+            if (!this.scene.isActive() || this.cutsceneActive || this.dialogService.hasOpenDialogs()) {
+                return;
+            }
+            const current = await this.teamNames.current();
+            this.dialogBusy = true;
+            openTeamNameDialog(this.dialogService, { mode: 'first', current }).closed.subscribe(
+                () => (this.dialogBusy = false),
+            );
+        } catch (error) {
+            console.error('[Hub] team-name prompt failed', error);
+        }
     }
 
     /**
@@ -1884,8 +1913,10 @@ export class HubWorldScene extends DistrictScene {
      * chain had (awakening, Team Alakazam, the bell, the charter, the plot).
      * What stays with the scene is what the registry cannot express: whether
      * there is a cast to stage a beat with, and the Team Alakazam story flag.
+     *
+     * Resolves with the beat it played, or null when this entry had none.
      */
-    private async maybePlayStoryCutscenes(): Promise<void> {
+    private async maybePlayStoryCutscenes(): Promise<string | null> {
         try {
             await this.progress.whenLoaded();
             // Full cast (hero + Partner). Null pre-quiz or on partner-less
@@ -1899,31 +1930,31 @@ export class HubWorldScene extends DistrictScene {
             const due = castScript ? await this.raiseStoryMoment({ kind: 'hub-enter' }) : null;
             const beat = castScript ? due?.beat.id : await this.castlessHubBeat();
             const script = castScript ?? (await this.buildLeaderStandInScript());
-            if (!beat || !script) return;
+            if (!beat || !script) return null;
 
             switch (beat) {
                 case 'act1.awakening':
                     await this.playAwakening(script);
                     await this.recordStoryBeat(due, beat);
-                    return;
+                    return beat;
                 case 'act1.alakazam-sighting':
                     // The scene's own one-shot flag predates the beat and is
                     // still the gate it has always checked.
-                    if (await this.save.getStoryFlag('team-alakazam-intro')) return;
+                    if (await this.save.getStoryFlag('team-alakazam-intro')) return null;
                     await this.playTeamAlakazam(script);
                     await this.save.setStoryFlag('team-alakazam-intro');
                     await this.recordStoryBeat(due, beat);
-                    return;
+                    return beat;
                 case 'act1.vignette-bell':
                     await this.playVignetteBell(script);
                     await this.recordStoryBeat(due, beat);
-                    return;
+                    return beat;
                 case 'square.charter':
                     await this.playCharter(script);
                     await this.recordStoryBeat(due, beat);
                     // The recovered charter opens the Team Log, once, right here
                     this.openSimpleDialog(TeamLogDialogComponent);
-                    return;
+                    return beat;
                 case 'square.plot':
                     await this.playPlotGrant(script);
                     await this.recordStoryBeat(due, beat);
@@ -1933,7 +1964,7 @@ export class HubWorldScene extends DistrictScene {
                     // path has to produce the identical save.
                     await this.homeDeeds.grantPlot();
                     this.openPlotRoad();
-                    return;
+                    return beat;
                 // The `square.pond` unlock scene went south with the pond (doc
                 // 32 §6 H3): it stages Whiscash at his own station, and that
                 // station is on the Landing's pier now, so `LandingScene` plays
@@ -1943,6 +1974,7 @@ export class HubWorldScene extends DistrictScene {
         } catch (error) {
             console.error('[Story] cutscene failed', error);
         }
+        return null;
     }
 
     /**

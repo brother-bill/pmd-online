@@ -104,6 +104,7 @@ import {
     projectToScreenPx,
     signFlips,
 } from '../../../shared/lib/rendering/camera-jitter-model';
+import { TEAM_NAMED_FLAG } from '../../../shared/lib/team/team-name';
 
 /** One damage number a screen drew (`CombatTrace.labels`). */
 export interface CombatTraceLabel {
@@ -501,6 +502,10 @@ export class TestApiService {
         if (opts?.starter) {
             await this.save.completeQuiz(opts.starter.nature, opts.starter.species);
         }
+        // The square's one-time team-name prompt is answered, as the boot's
+        // `completeQuiz` hook answers it: a reset that walks home would
+        // otherwise open a dialog over the next test's square.
+        await this.save.setStoryFlag(TEAM_NAMED_FLAG);
         await this.progression.refresh();
         // The Charter's rows as a SIGNAL (chat's gate reads it): the square
         // only re-evaluates on entry, and a reset that leaves the player
@@ -1293,14 +1298,21 @@ export class TestApiService {
             highestUnlockedIndex: () => this.progress.highestUnlockedIndex(),
 
             // ─── setup shortcuts (deterministic e2e arrangement) ───
-            completeQuiz: (nature: string, starter: string) => {
+            completeQuiz: async (nature: string, starter: string) => {
                 // Remembered, so the first `resetGame` of a worker does not
                 // rebuild a square that is already drawing the right leader.
                 // The BOOT stamps the starter through this hook, and without
                 // the note `lastStarterSpecies` would still be null and the
                 // very first reset would restart the scene for nothing.
                 this.lastStarterSpecies = starter;
-                return this.save.completeQuiz(nature, starter);
+                // …and the square's one-time team-name prompt is spent with
+                // it, like the entry beats the boot spends: a suite that has
+                // nothing to say about the team's name must not find a dialog
+                // waiting in the square. A spec of the prompt clears it with
+                // `setStoryFlag('team-named', false)`.
+                const leader = await this.save.completeQuiz(nature, starter);
+                await this.save.setStoryFlag(TEAM_NAMED_FLAG);
+                return leader;
             },
             /**
              * Rename the team — the name a peer's client floats over this

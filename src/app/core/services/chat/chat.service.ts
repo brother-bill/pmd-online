@@ -24,6 +24,7 @@ import {
 } from '../../../shared/lib/chat/chat-protocol';
 import type { ChatEntry, ChatPayload } from '../../../shared/lib/chat/chat-protocol';
 import type { EventMap, TypedEventEmitter } from '../../../shared/events/event-types';
+import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 
 /**
  * profile.settings keys (flat scalars — the settings object is
@@ -226,7 +227,7 @@ export class ChatService {
     readonly unlockedPhraseIds = signal<ReadonlySet<string>>(new Set());
 
     /** Our own name/rank for local log lines (mirrors presence identity). */
-    private selfName = 'Rescue Team';
+    private selfName = DEFAULT_TEAM_NAME;
     private selfRank = RANK_TIERS[0];
 
     private readonly _inputFocused = signal(false);
@@ -631,6 +632,14 @@ export class ChatService {
 
     markRead(): void {
         this._unread.set(0);
+    }
+
+    /**
+     * The team was renamed (`TeamNameService`): our own log lines carry the
+     * new name from here on. `selfName` is otherwise read once, at boot.
+     */
+    renameSelf(name: string): void {
+        this.selfName = name;
     }
 
     // ─── mutes (stored by team-name hash — selfId is per page load) ───
