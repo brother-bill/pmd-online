@@ -17,6 +17,7 @@ import {
     spriteFallbackUrl,
 } from './sprite-fallback';
 import type { SpriteFaultReason } from './sprite-fallback';
+import { dungeonActorDepth, isDungeonYSorted } from '../dungeon-depth';
 
 const outdoorTints = new WeakMap<GameObjects.Sprite, LightingRegistration>();
 
@@ -130,6 +131,10 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     /** Hidden by the driver until a live shadow frame can be drawn. */
     private shadowHidden = false;
     private releaseLighting?: () => void;
+    /** Stops this body's y-sort (`dungeon-depth.ts`); set only in a sorted scene. */
+    private releaseDepthSort?: () => void;
+    /** A caller placed the body at a depth of its own (`pinDepth`): the sort keeps off. */
+    private depthPinned = false;
 
     /**
      * `manager` may be undefined — a load that came back empty — and
@@ -168,6 +173,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     initSprites(x: number, y: number) {
         this.accessoryRig?.destroy();
         this.releaseLighting?.();
+        this.releaseDepthSort?.();
         // Never render Phaser's missing texture while the atlas is loading.
         this.shadow = this.scene.add.sprite(x, y, '').setDepth(9);
         this.shadow.visible = false;
@@ -192,6 +198,12 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         };
         this.releaseLighting = release;
         body.once?.('destroy', release);
+        // Before the accessories mount: the rig's postupdate reads the body's
+        // depth, so the sort has to have run first in the same frame.
+        if (isDungeonYSorted(this.scene)) {
+            this.accessoryDepthOffset = BALANCE.accessoryDepthOffsetSorted;
+            this.startDepthSort(body);
+        }
         this.mountAccessories();
         // A sprite with no manager at all shows the placeholder from its
         // first frame, not Phaser's missing-texture box. (A broken one is
@@ -199,6 +211,41 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         if (this.fallbackState !== 'none') this.showPlaceholder();
         else if (!this.manager) this.live();
         return { sprite: this.sprite, shadow: this.shadow };
+    }
+
+    /**
+     * Draw the body at `depth` and stop sorting it — for a cutscene that puts
+     * an actor over or under the floor on purpose. Outside a y-sorted scene
+     * this is just `setDepth`.
+     */
+    pinDepth(depth: number): void {
+        this.depthPinned = true;
+        this.sprite?.setDepth(depth);
+    }
+
+    /**
+     * Keep the body at its feet's depth (`dungeonActorDepth`) for as long as
+     * it lives. Every frame, not once per step: a walk is a tween, and a body
+     * crossing a row has to change places with its neighbours mid-step.
+     */
+    private startDepthSort(body: GameObjects.Sprite): void {
+        const events = this.scene.events;
+        const sort = () => {
+            if (this.depthPinned || !body.scene) return;
+            const depth = dungeonActorDepth(body.y);
+            if (body.depth !== depth) body.setDepth(depth);
+        };
+        let released = false;
+        const release = () => {
+            if (released) return;
+            released = true;
+            events.off('postupdate', sort);
+            body.off?.('destroy', release);
+        };
+        events.on('postupdate', sort);
+        body.once?.('destroy', release);
+        this.releaseDepthSort = release;
+        sort();
     }
 
     getAccessories(): string[] {
