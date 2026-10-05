@@ -763,7 +763,7 @@ export const pmdRunStateSchema = {
  * but not carried across a cloud restore.
  */
 export const pmdTownRecordsSchema = {
-    version: 6,
+    version: 7,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -861,6 +861,15 @@ export const pmdTownRecordsSchema = {
          * in v5.
          */
         wardrobe: {
+            type: 'object',
+        },
+        /**
+         * Crafting (doc 53 §5): `{ v: 1, known }`, the recipe ids this player
+         * has learned. Opaque like `restaurant` — `craftingRecordOf`
+         * sanitises it, and keeps ids this build does not know so a save
+         * from a newer build round-trips. Added in v7.
+         */
+        crafting: {
             type: 'object',
         },
         /** Mints that have not reached the server yet. */
