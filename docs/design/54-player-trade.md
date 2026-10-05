@@ -139,9 +139,9 @@ accident (§11.1).
 |---|---|---|
 | `material` (doc 53 CR-1) | **yes** | the owner's words |
 | `food`, `berry`, `seed`, `drink`, `orb`, `tm`, `throwable` | **yes** | ordinary consumable stacks, per the brief's default |
-| `held` | owner (Q1) | team gear; the Watering Can is still `held` until CR-1 |
-| `tool` (doc 53 CR-1) | owner (Q1) | never consumed, so one copy is permanent value |
-| `furniture` | owner (Q2) | covers both Wares pieces and doc 53's crafted-only pieces, which the category cannot tell apart |
+| `held` | **yes** (owner, Q1) | team gear, freely given; the Watering Can moves to `tool` in CR-1 (#625, merged) |
+| `tool` (doc 53 CR-1) | **never** (owner, Q1) | never consumed, so one copy is permanent value |
+| `furniture` | **yes** (owner, Q2) | Wares and crafted-only pieces alike: crafted-only means made, not bought |
 | `key` | **never** | the brief; the Key and the Link Box (`:775, :802`) |
 | `box` | **never** | the deposit box (`:825`) is a fixture, not goods |
 
@@ -554,7 +554,25 @@ optional polish for TR-5.
 
 ---
 
-## §10 Questions for the owner
+## §10 Questions for the owner — ANSWERED 2026-10-04
+
+**Owner, 2026-10-04: "Handle all questions using best recommended."** Every
+recommendation below is now the decision, and the build implements it (not
+the earlier conservative default):
+
+| Q | Decision |
+|---|---|
+| Q1 held items / tools | **Held items tradeable; tools NOT** (a tool is permanent value). |
+| Q2 furniture | **All furniture tradeable**, crafted-only included — "made, not bought", not "not given". No `craftedOnly` flag needed for trade. |
+| Q3 Poké | **Not tradeable** (a P2P transfer is mintable, §5). |
+| Q4 wardrobe pieces | **Not tradeable.** |
+| Q5 escrow with a partner who never returns | **Take back after 7 days.** |
+| Q6 strangers in Zosma without a party | **No** — invite, then trade. |
+
+Key items stay untradeable (unchanged). The questions as first asked follow.
+
+### The questions as asked
+
 
 The build ships the default for each one. Each answer is a one-row change.
 
