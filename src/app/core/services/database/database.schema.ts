@@ -811,7 +811,7 @@ export const pmdTownRecordsSchema = {
         },
         /**
          * The home on the west-road plot, for the things that are NOT part of
-         * its layout (doc 31 §2.3, D2): `{ sleptDay }`, the local day key the
+         * its layout (doc 31 §2.3, D2): `{ sleptDay }`, the game day key the
          * player last slept through in their own bed.
          *
          * Here rather than in `pmdHome` because the layout document is a

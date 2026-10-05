@@ -1,17 +1,15 @@
-import { healDayKey } from '@singularity/pmd-contracts';
+import { gameDayKey, healGameDayStamp } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 
 /**
  * Play-ticket accounting for the Play Yard (design doc 19 §5.1 / doc 26 §5).
  *
- * Pure and total: no I/O, no clock of its own — the caller passes the day key
- * it resolved, so an offline player earns tickets on their own clock and
- * nothing here can throw or block. That key is the player's LOCAL calendar
- * day (`localDayKey`, pmd-contracts): the yard's cap paces one player, and
- * `day-key.ts` states why every pacing cap uses the local boundary while
- * shared content uses UTC. It used to be `toISOString()`, which is UTC —
- * named local, documented local, UTC in fact — so a player west of UTC got a
- * second full allowance hours early, every day.
+ * Pure and total: no I/O, no clock of its own — the caller passes the
+ * instant (`ServerClock.now()`) or the day key it resolved from one, so an
+ * offline player still earns tickets and nothing here can throw or block.
+ * That key is the GAME day (`gameDayKey`, 02:00 America/New_York — owner
+ * decision #1453): the cap rolls at the same instant as the daily content,
+ * for every player, whatever their device's zone.
  *
  * The rule this module exists to make unbreakable: **NPC and peer wins pay
  * exactly the same.** There is no opponent parameter to differ on. The yard
@@ -35,8 +33,9 @@ export interface YardRecords {
     /** Unspent play tickets. */
     tickets: number;
     /**
-     * LOCAL day key `earnedToday` belongs to; a different key resets the
-     * counter. Local, never UTC — this is a pacing cap (see day-key.ts).
+     * Game day key `earnedToday` belongs to; a different key resets the
+     * counter. Older saves hold a device-local key, healed on read
+     * (`yardRecordsForDay`).
      */
     day: string;
     /** Tickets earned under the current day key (cap check). */
@@ -54,12 +53,14 @@ export function emptyYardRecords(): YardRecords {
 }
 
 /**
- * The records as of `now`, with a stored stamp healed onto the local-day
- * boundary (`healDayKey`). Read through this and a save written by a build
- * that stamped UTC is never mistaken for a day it does not belong to.
+ * The records as of `now`, with a stored stamp healed onto the game day
+ * (`healGameDayStamp`): a stamp ahead of today — a device-local key written
+ * east of New York — is clamped to today, so its tickets keep counting
+ * against today's cap. Hands back the SAME object when nothing moved; a new
+ * one is a heal for the caller to persist (see `dojoRecordForDay`).
  */
-export function yardRecordsForDay(records: YardRecords, now: Date = new Date()): YardRecords {
-    const healed = healDayKey(records.day, now) ?? '';
+export function yardRecordsForDay(records: YardRecords, now: Date): YardRecords {
+    const healed = healGameDayStamp(records.day, gameDayKey(now)) ?? '';
     return healed === records.day ? records : { ...records, day: healed };
 }
 

@@ -13,7 +13,7 @@ import {
 } from '../../config/restaurant-quests.config';
 import { getPMDSpecies } from '../pokemon-data/pmd-species-adapter';
 import type { KitchenState } from '../kitchen/kitchen-machine';
-import type { PmdRestaurantRecord } from './restaurant-records';
+import { restaurantRecordForDay, type PmdRestaurantRecord } from './restaurant-records';
 
 /**
  * Spinda's daily quests (doc 45 §16.4) — pure, like `restaurant-records.ts`.
@@ -285,7 +285,6 @@ export function claimQuest(
     current: PmdRestaurantRecord,
     questId: string,
     dayKey: string,
-    localDayKey: string,
 ): QuestClaim | QuestClaimRefusal {
     const row = questRows(current, dayKey).find(r => r.def.id === questId);
     if (!row) return 'unknown';
@@ -299,9 +298,12 @@ export function claimQuest(
     const reward = resolveQuestReward(row.def, current, dayKey);
     let paid = 0;
     if (reward.kind === 'poke') {
-        const today = record.dayKey === localDayKey ? (record.pokeToday ?? 0) : 0;
+        // The board and the budget are on the one game day (#1453), so the
+        // budget rolls over (or heals) to the board's own key.
+        record = restaurantRecordForDay(record, dayKey);
+        const today = record.pokeToday ?? 0;
         paid = budgetedPoke(reward.amount, today);
-        record = { ...record, dayKey: localDayKey, pokeToday: today + paid };
+        record = { ...record, pokeToday: today + paid };
     } else if (reward.kind === 'record') {
         record = { ...record, records: [...(record.records ?? []), reward.track] };
     }

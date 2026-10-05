@@ -11,6 +11,7 @@ import { YardPrizeService } from './yard-prize.service';
 import { emptyYardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import { getYardPrize, yardPrizeGrantId } from '../../../shared/config/yard-prizes';
+import { FakeServerClock } from '../../../../testing/fake-server-clock';
 
 /**
  * The prize wall end to end, over the real save layer: `SaveService`'s
@@ -20,7 +21,8 @@ import { getYardPrize, yardPrizeGrantId } from '../../../shared/config/yard-priz
  * thing read here, and the real service boots the whole party layer.
  */
 
-const NOW = new Date(2026, 8, 28, 12);
+/** Noon in New York, game day 2026-09-28. */
+const NOW = '2026-09-28T16:00:00Z';
 const CHESS = 'yard-table-chess';
 const GOOD_GAME = 'yard-phrase-good-game';
 const REGULAR = 'yard-title-regular';
@@ -49,6 +51,7 @@ function setup(yard: Partial<YardRecords> = {}) {
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
             { provide: DialogService, useValue: { open: () => { throw new Error('no panel'); } } },
             { provide: ChatService, useValue: { unlockedPhraseIds: unlocked } },
+            new FakeServerClock(NOW).provider(),
         ],
     });
     const c = fake.collections;
@@ -65,7 +68,7 @@ describe('YardPrizeService — buying (doc 26 §5)', () => {
     it('a table: spends the tickets and hands the piece over to the bag', async () => {
         const h = setup({ tickets: 35 });
 
-        const bought = await h.wall.buy(CHESS, NOW);
+        const bought = await h.wall.buy(CHESS);
 
         expect(bought).toMatchObject({ ok: true, delivery: 'bag' });
         expect(h.town().yard).toMatchObject({ tickets: 5, prizes: [CHESS] });
@@ -78,7 +81,7 @@ describe('YardPrizeService — buying (doc 26 §5)', () => {
     it('a phrase: spends the tickets, stores the unlock, and puts it on the menu now', async () => {
         const h = setup({ tickets: 6 });
 
-        const bought = await h.wall.buy(GOOD_GAME, NOW);
+        const bought = await h.wall.buy(GOOD_GAME);
 
         expect(bought).toMatchObject({ ok: true, delivery: 'unlocked' });
         expect(h.town().yard).toMatchObject({ tickets: 0, prizes: [GOOD_GAME] });
@@ -91,7 +94,7 @@ describe('YardPrizeService — buying (doc 26 §5)', () => {
     it('a title: refused as not on sale, with nothing spent — nothing can hand one over yet', async () => {
         const h = setup({ tickets: 50 });
 
-        const refused = await h.wall.buy(REGULAR, NOW);
+        const refused = await h.wall.buy(REGULAR);
 
         expect(refused).toMatchObject({ ok: false, reason: 'not-on-sale', short: 0 });
         expect(h.town().yard).toMatchObject({ tickets: 50, prizes: [] });
@@ -101,7 +104,7 @@ describe('YardPrizeService — buying (doc 26 §5)', () => {
         const h = setup({ tickets: 25 });
         const before = h.town().updatedAt;
 
-        const refused = await h.wall.buy(CHESS, NOW);
+        const refused = await h.wall.buy(CHESS);
 
         expect(refused).toMatchObject({ ok: false, reason: 'short', short: 5 });
         expect(h.town().yard).toMatchObject({ tickets: 25, prizes: [] });
@@ -112,9 +115,9 @@ describe('YardPrizeService — buying (doc 26 §5)', () => {
 
     it('refuses a second buy of a one-time prize, and charges nothing for it', async () => {
         const h = setup({ tickets: 20 });
-        await h.wall.buy(GOOD_GAME, NOW);
+        await h.wall.buy(GOOD_GAME);
 
-        const again = await h.wall.buy(GOOD_GAME, NOW);
+        const again = await h.wall.buy(GOOD_GAME);
 
         expect(again).toMatchObject({ ok: false, reason: 'owned' });
         expect(h.town().yard).toMatchObject({ tickets: 14, prizes: [GOOD_GAME] });
@@ -123,16 +126,28 @@ describe('YardPrizeService — buying (doc 26 §5)', () => {
     it('two presses racing each other buy the prize once', async () => {
         const h = setup({ tickets: 70 });
 
-        const [first, second] = await Promise.all([h.wall.buy(CHESS, NOW), h.wall.buy(CHESS, NOW)]);
+        const [first, second] = await Promise.all([h.wall.buy(CHESS), h.wall.buy(CHESS)]);
 
         expect([first.ok, second.ok].sort()).toEqual([false, true]);
         expect(h.town().yard).toMatchObject({ tickets: 40, prizes: [CHESS] });
         expect(h.bag()).toEqual([{ itemId: 'chess_table', qty: 1 }]);
     });
 
+    it('a refusal still persists a healed day stamp (#1453), and nothing else', async () => {
+        // A device-local stamp from Tokyo: already the 29th there, still the
+        // 28th's game day in New York. The refusal writes no spend, but the
+        // heal is written, or tomorrow would read this stamp as "today".
+        const h = setup({ tickets: 25, day: '2026-09-29', earnedToday: 12 });
+
+        const refused = await h.wall.buy(CHESS);
+
+        expect(refused).toMatchObject({ ok: false, reason: 'short', short: 5 });
+        expect(h.town().yard).toMatchObject({ tickets: 25, prizes: [], day: '2026-09-28', earnedToday: 12 });
+    });
+
     it('refuses an id the wall does not carry', async () => {
         const h = setup({ tickets: 99 });
-        await expect(h.wall.buy('yard-nothing', NOW)).resolves.toMatchObject({
+        await expect(h.wall.buy('yard-nothing')).resolves.toMatchObject({
             ok: false,
             reason: 'unknown',
         });
@@ -145,8 +160,8 @@ describe('YardPrizeService — reconcile', () => {
         // A tab that died between the payment and the delivery.
         const h = setup({ tickets: 0, prizes: [CHESS, GOOD_GAME] });
 
-        const ledger = await h.wall.reconcile(NOW);
-        await h.wall.reconcile(NOW);
+        const ledger = await h.wall.reconcile();
+        await h.wall.reconcile();
 
         expect(ledger.prizes).toEqual([CHESS, GOOD_GAME]);
         expect(h.bag()).toEqual([{ itemId: 'chess_table', qty: 1 }]);

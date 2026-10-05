@@ -1,4 +1,3 @@
-import { localDayKey } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import {
     canSpendDojoTickets,
@@ -13,9 +12,13 @@ import {
 } from './dojo-tickets';
 import type { PmdDojoRecord } from './dojo-tickets';
 
-const MORNING = new Date(2026, 8, 9, 10, 0);
-const EVENING = new Date(2026, 8, 9, 23, 30);
-const NEXT_DAY = new Date(2026, 8, 10, 0, 30);
+// Game days (02:00 America/New_York, #1453); September is EDT, UTC-4.
+/** 10:00 EDT — game day 2026-09-09. */
+const MORNING = new Date('2026-09-09T14:00:00Z');
+/** 01:30 EDT on the 10th — still game day 2026-09-09. */
+const EVENING = new Date('2026-09-10T05:30:00Z');
+/** 02:30 EDT on the 10th — game day 2026-09-10. */
+const NEXT_DAY = new Date('2026-09-10T06:30:00Z');
 
 /** Win `count` bouts on one instant. */
 function winStreak(record: PmdDojoRecord, count: number, now = MORNING): PmdDojoRecord {
@@ -51,12 +54,22 @@ describe('dojo tickets — one ledger, one cap, one meaning (audit F3)', () => {
         expect(BALANCE.dojoTicketCapPerDay).toBe(BALANCE.dojoTicketsPerWin * 6);
     });
 
-    it('rolls the allowance over at the LOCAL day boundary', () => {
+    it('rolls the allowance over at the game day boundary, not midnight', () => {
         const wins = Math.ceil(BALANCE.dojoTicketCapPerDay / BALANCE.dojoTicketsPerWin);
         const full = winStreak(emptyDojoRecord(), wins);
         expect(ticketsEarnableToday(full, EVENING)).toBe(0);
         expect(ticketsEarnableToday(full, NEXT_DAY)).toBe(BALANCE.dojoTicketCapPerDay);
-        expect(full.ticketDay).toBe(localDayKey(MORNING));
+        expect(full.ticketDay).toBe('2026-09-09');
+    });
+
+    it('a ticket earned at 05:59Z and one at 06:00Z (EDT) land on different days', () => {
+        const before = earnDojoTickets(emptyDojoRecord(), 1, new Date('2026-09-10T05:59:00Z'));
+        expect(before.record.ticketDay).toBe('2026-09-09');
+        const after = earnDojoTickets(before.record, 1, new Date('2026-09-10T06:00:00Z'));
+        expect(after.record.ticketDay).toBe('2026-09-10');
+        // A new day, so its own count: the 05:59 ticket was yesterday's.
+        expect(after.record.ticketsToday).toBe(1);
+        expect(after.record.tickets).toBe(2);
     });
 
     it('spending draws down the same balance the mazes filled', () => {
@@ -110,35 +123,48 @@ describe('dojo tickets — one ledger, one cap, one meaning (audit F3)', () => {
         expect(JSON.stringify(record)).toBe(snapshot);
     });
 
-    it('heals a future-dated stamp instead of paying a second allowance', () => {
-        // What a save stamped on the UTC boundary looks like west of UTC: the
-        // counter is full and dated TOMORROW. Reading that as "not today" is
-        // the free reset the boundary change must not hand out.
-        const stale: PmdDojoRecord = {
+    it('heals a future JST stamp without granting a second allowance', () => {
+        // A save from the device-local build in Tokyo: 2026-09-10 08:00 JST
+        // is 2026-09-09 19:00 EDT, so its full counter is dated a day AHEAD
+        // of the game day. Reading that as "not today" would be a free reset.
+        const jst: PmdDojoRecord = {
             ...emptyDojoRecord(),
-            ticketDay: localDayKey(NEXT_DAY),
+            ticketDay: '2026-09-10',
             ticketsToday: BALANCE.dojoTicketCapPerDay,
             tickets: BALANCE.dojoTicketCapPerDay,
         };
-        expect(dojoRecordForDay(stale, MORNING).ticketDay).toBe(localDayKey(MORNING));
-        expect(ticketsEarnableToday(stale, MORNING)).toBe(0);
-        expect(earnDojoTickets(stale, BALANCE.dojoTicketsPerWin, MORNING).granted).toBe(0);
-
-        // A genuinely older stamp still rolls over, as it always did.
-        const yesterday = { ...stale, ticketDay: '2026-09-08' };
-        expect(ticketsEarnableToday(yesterday, MORNING)).toBe(BALANCE.dojoTicketCapPerDay);
+        expect(dojoRecordForDay(jst, MORNING).ticketDay).toBe('2026-09-09');
+        expect(ticketsEarnableToday(jst, MORNING)).toBe(0);
+        expect(earnDojoTickets(jst, BALANCE.dojoTicketsPerWin, MORNING).granted).toBe(0);
     });
 
-    it('never loses a ticket a player already earned', () => {
-        const stale: PmdDojoRecord = {
+    it('heals a future JST stamp without losing an allowance either', () => {
+        const jst: PmdDojoRecord = {
             ...emptyDojoRecord(),
-            ticketDay: localDayKey(NEXT_DAY),
-            ticketsToday: BALANCE.dojoTicketCapPerDay,
-            tickets: BALANCE.dojoTicketCapPerDay,
+            ticketDay: '2026-09-10',
+            ticketsToday: 4,
+            tickets: 4,
         };
-        // The heal moves the STAMP, never the balance.
-        expect(dojoRecordForDay(stale, MORNING).tickets).toBe(BALANCE.dojoTicketCapPerDay);
-        expect(canSpendDojoTickets(dojoRecordForDay(stale, MORNING))).toBe(true);
+        // The heal moves the STAMP, never the balance or the count: the 4
+        // earned stay earned, and today still has exactly cap − 4 of room.
+        const healed = dojoRecordForDay(jst, MORNING);
+        expect(healed).toMatchObject({ ticketDay: '2026-09-09', ticketsToday: 4, tickets: 4 });
+        expect(ticketsEarnableToday(jst, MORNING)).toBe(BALANCE.dojoTicketCapPerDay - 4);
+        expect(canSpendDojoTickets(healed, 4)).toBe(true);
+        // …and once the stamp is the healed one, the next game day is fresh.
+        expect(ticketsEarnableToday(healed, NEXT_DAY)).toBe(BALANCE.dojoTicketCapPerDay);
+    });
+
+    it('resets on a past stamp, and hands back the same record when nothing heals', () => {
+        const yesterday: PmdDojoRecord = {
+            ...emptyDojoRecord(),
+            ticketDay: '2026-09-08',
+            ticketsToday: BALANCE.dojoTicketCapPerDay,
+        };
+        expect(dojoRecordForDay(yesterday, MORNING)).toBe(yesterday);
+        expect(ticketsEarnableToday(yesterday, MORNING)).toBe(BALANCE.dojoTicketCapPerDay);
+        const fresh = emptyDojoRecord();
+        expect(dojoRecordForDay(fresh, MORNING)).toBe(fresh);
     });
 
     it('refunds an aborted spar to the balance without touching the earn cap', () => {

@@ -44,6 +44,7 @@ import { mplog } from '../../../shared/lib/multiplayer/mp-debug';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
+import { ServerClock } from '../clock/server-clock.service';
 
 /**
  * Owns the ONE table this client is sitting at (design doc 26 §2).
@@ -87,6 +88,7 @@ const TABLE_INTENT_TIMING: OutboxTiming = {
 export class TableSessionService {
     private readonly session = inject(PartySessionService);
     private readonly save = inject(SaveService);
+    private readonly clock = inject(ServerClock);
 
     private def: MinigameDef<unknown, unknown> | null = null;
     private host: TableHost<unknown, unknown> | null = null;
@@ -650,13 +652,11 @@ export class TableSessionService {
             // paid inside the same critical section, so a yard win and a dojo
             // win in the same session cannot clobber each other.
             //
-            // The day key is the player's LOCAL day, resolved in there — it
-            // used to be `toISOString()`, which is UTC, and a player west of
-            // UTC collected a second full allowance hours early every day.
-            // `GET pmd/day` (doc 21 §4.2) plugs in when it lands; until then —
-            // and whenever it is unreachable — the device clock is the answer,
-            // never a block.
-            this._award.set(await this.save.recordYardTable(state.gameId, result));
+            // The day key is the game day of `ServerClock.now()` (#1453):
+            // the server's clock once synced, and the device's before that
+            // or whenever api-time is unreachable — never a block.
+            const now = this.clock.now();
+            this._award.set(await this.save.recordYardTable(state.gameId, result, now));
         } catch {
             // A save failure must not eat the result the player just watched.
             this._award.set(null);

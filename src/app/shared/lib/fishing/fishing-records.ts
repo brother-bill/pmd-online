@@ -3,18 +3,19 @@
  * TownRecordsService; everything here is immutable-in/immutable-out so the
  * day-key, ticket-cap and contest rules can be specced without a database.
  *
- * Two day keys live in this record, and they are different ON PURPOSE — the
- * one place in the save where that is true, and it is stated here so nobody
- * has to guess (day-key.ts in pmd-contracts has the rule):
+ * Two day keys live in this record, and since #1453 they are on the SAME
+ * boundary, the game day (`gameDayKey`, 02:00 America/New_York; game-day.ts
+ * in pmd-contracts has the rule):
  *
- * - `ticketDayKey` is a pacing cap, so it is the player's LOCAL calendar day.
- * - `contestDayKey` tracks a bonus for catching the day's CONTEST species,
- *   and that species is generated from the shared UTC day key so every
- *   client and api-time name the same fish. The claim has to be stamped on
- *   the same boundary as the thing it claims, so it stays UTC.
+ * - `ticketDayKey` is the pacing cap's stamp. It used to be the device's
+ *   local day, so an older save may hold a local key — healed on read.
+ * - `contestDayKey` stamps the bonus for catching the day's CONTEST species,
+ *   which is generated from the game day so every client and api-time name
+ *   the same fish. It used to be the UTC day, which runs ahead of the game
+ *   day for a few hours each night — healed on read the same way.
  */
 
-import { healDayKey } from '@singularity/pmd-contracts';
+import { gameDayKey, healGameDayStamp } from '@singularity/pmd-contracts';
 
 import { fishingOwnables } from '../../config/fishing.config';
 
@@ -36,7 +37,7 @@ export interface PmdFishingRecord {
     linesFound: number;
     /** Pond ticket balance (doc 27 §7 prizes). */
     tickets: number;
-    /** LOCAL day key the ticket counter below belongs to (a pacing cap). */
+    /** Game day key the ticket counter below belongs to (a pacing cap). */
     ticketDayKey?: string;
     /** Tickets earned under ticketDayKey (daily cap). */
     ticketsToday?: number;
@@ -78,24 +79,30 @@ export function applyCatch(
 }
 
 /**
- * The record as of `now`, with a stored ticket stamp healed onto the
- * local-day boundary (`healDayKey`). The pond stamped UTC before the two
- * boundaries were reconciled, so read through this and an existing save is
- * never read as a day it does not belong to.
+ * The record as of `now`, with both stamps healed onto the game day
+ * (`healGameDayStamp`): one ahead of today — a device-local ticket stamp
+ * written east of New York, a UTC contest stamp from the evening before — is
+ * clamped to today, so what it counted stays counted. Hands back the SAME
+ * object when nothing moved; a new one is a heal for the caller to persist
+ * (see `dojoRecordForDay`).
  */
-export function fishingRecordForDay(
-    rec: PmdFishingRecord,
-    now: Date = new Date(),
-): PmdFishingRecord {
-    const healed = healDayKey(rec.ticketDayKey, now);
-    return healed === rec.ticketDayKey ? rec : { ...rec, ticketDayKey: healed };
+export function fishingRecordForDay(rec: PmdFishingRecord, now: Date): PmdFishingRecord {
+    const today = gameDayKey(now);
+    const ticketDayKey = healGameDayStamp(rec.ticketDayKey, today);
+    const contestDayKey = healGameDayStamp(rec.contestDayKey, today);
+    if (ticketDayKey === rec.ticketDayKey && contestDayKey === rec.contestDayKey) return rec;
+    // A heal only ever moves a stamp that was there, so neither key below
+    // can add an `undefined` field to the stored record.
+    return {
+        ...rec,
+        ...(ticketDayKey ? { ticketDayKey } : {}),
+        ...(contestDayKey ? { contestDayKey } : {}),
+    };
 }
 
 /**
  * Ticket earnings under the daily cap. A new day key resets the counter. The
- * key is the player's LOCAL day (a pacing cap paces one player) — unlike
- * `claimContest` below, which is stamped on the shared game day because the
- * contest species it pays for is generated from that day.
+ * key is the game day, the same one `claimContest` below is stamped with.
  */
 export function awardTickets(
     rec: PmdFishingRecord,
