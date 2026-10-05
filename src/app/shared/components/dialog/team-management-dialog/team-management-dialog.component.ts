@@ -39,6 +39,7 @@ import type { PmdRowMenuItem } from '../../menu/pmd-row-menu/pmd-row-menu.compon
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import type { PendingPrize } from '../../../lib/registry/registry-types';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/species-portrait';
 import { rankProgress, xpForLevel } from '../../../lib/dungeon/progression';
 import { rankBadgeView } from '../../../config/rank.config';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
@@ -54,7 +55,6 @@ import { filterableTypes } from '../../../lib/roster/species-filter';
 import { createEntityStats } from '../../../lib/dungeon/turn-system/entity-stats-factory';
 import {
     getPMDSpecies,
-    getPMDSpriteInfo,
     getPMDMove,
     describeMove,
     calcPMDTypeEffectiveness,
@@ -1780,20 +1780,8 @@ export class TeamManagementDialogComponent {
         );
         await Promise.all(
             species.map(async name => {
-                try {
-                    const id = getPMDSpriteInfo(name).spriteId;
-                    const { variant } = await this.portraits.getTraitsForVariant(id);
-                    if (!variant || variant.traits.length === 0) return;
-                    const trait =
-                        variant.traits.find(t => t.toLowerCase() === 'normal') ??
-                        variant.traits[0];
-                    await this.portraits.preloadTraits(id, variant, [trait]);
-                    this.portraitUrls.update(m =>
-                        new Map(m).set(name, this.portraits.buildImageUrl(id, variant, trait)),
-                    );
-                } catch {
-                    /* placeholder stays */
-                }
+                const url = await loadSpeciesPortraitUrl(this.portraits, name);
+                if (url) this.portraitUrls.update(m => new Map(m).set(name, url));
             }),
         );
     }

@@ -68,7 +68,8 @@ describe('host-ordered enemy movement versus an optimistic local player', () => 
                 isHosting: () => false,
                 selfSharedPos: () => ({ ...committed }),
             },
-            turnEngine: { applyReplicatedEnemyMove },
+            // No shopkeeper on this board: the rollback has nobody to trade back
+            turnEngine: { applyReplicatedEnemyMove, swapBackShopkeeper: () => false },
             lastReportedPos: { ...contested },
             dungeonTurnStore: { addMessage: (message: unknown) => void messages.push(message) },
         }) as DungeonScene;

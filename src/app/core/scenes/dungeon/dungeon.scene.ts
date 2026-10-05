@@ -1264,7 +1264,7 @@ export class DungeonScene extends BaseScene {
                 to,
                 this.roomIndexAt(to),
                 spd,
-                this.turnEngine?.consumeLastMoveSwappedPeer() || undefined,
+                this.turnEngine?.consumeLastMoveSwap() || undefined,
             );
         }
     }
@@ -1334,7 +1334,14 @@ export class DungeonScene extends BaseScene {
         // index still owns `from` — exactly the split rollback is meant to fix.
         // A stale teammate mirror yields the authoritative tile; a real body
         // does not, and the caller retries without ever stacking entities.
-        if (!this.entityGrid.claimStep(this.playerAdapter, from, { ...at })) return false;
+        // The one real body that trades back is the shopkeeper our own
+        // refused walk past him put there (owner 2026-10-05).
+        if (
+            !this.turnEngine?.swapBackShopkeeper(at) &&
+            !this.entityGrid.claimStep(this.playerAdapter, from, { ...at })
+        ) {
+            return false;
+        }
         this.playerAdapter.warpTo({ ...at });
         this.lastReportedPos = { ...at };
         if (message) this.dungeonTurnStore.addMessage(message);
@@ -3562,6 +3569,9 @@ export class DungeonScene extends BaseScene {
                 }
             };
             this.turnEngine.onRoundCompleted = () => this.broadcastEnemyHpDiffs();
+            // An ally walked past the calm shopkeeper: the host orders his half
+            this.turnEngine.onShopkeeperSwapped = (from, to) =>
+                this.floorSync.reportShopkeeperSwap(from, to);
             this.floorSync.onEnemyActed = act => this.applyReplicatedEnemyAction(act);
             this.floorSync.onEnemyHpSet = (enemyId, hp, byPeerId) =>
                 this.applyReplicatedEnemyHp(enemyId, hp, byPeerId);
@@ -5975,6 +5985,8 @@ export class DungeonScene extends BaseScene {
             );
             // A same-floor rebuild must not calm an already provoked shop.
             shopkeeper.isPassive = !this.dungeonTurnStore.shopHostile();
+            // Where he goes back to after a walk past him (owner 2026-10-05)
+            shopkeeper.shopPost = { ...door };
             if (!this.turnEngine.addEnemy(shopkeeper)) return;
             this.shopkeeper = shopkeeper;
             this.enemies = this.turnEngine.getAllEnemies() as EnemyEntity[];
@@ -7046,9 +7058,12 @@ export class DungeonScene extends BaseScene {
         moveName?: string;
         at?: { x: number; y: number };
         hits?: ReplicatedHit[];
+        swap?: boolean;
     }): Promise<void> | void {
         const engine = this.turnEngine;
-        if (!engine || this.floorSync.isHosting()) return;
+        // The host replays only the shopkeeper's trades (`swap`): its own sim
+        // ordered them without taking them (owner 2026-10-05).
+        if (!engine || (this.floorSync.isHosting() && !act.swap)) return;
         const dir = (act.direction || 'down') as Direction8;
         if (act.action === 'move' && act.to) {
             this.yieldOptimisticPlayerTile(act.to);
