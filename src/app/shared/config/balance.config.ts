@@ -411,10 +411,28 @@ export const BALANCE = {
      */
     peerStrikeMaxLagMs: 2_000,
     /**
-     * One glide of a teammate's ghost toward its latest presence tile. A
-     * swing that arrives mid-glide starts when the glide lands.
+     * A teammate's ghost walks their ordered steps one tile at a time at the
+     * walk pace (doc 55 §4.9, `GhostStepQueue`). More than this many steps
+     * unfinished and the step in flight speeds up — doubling per extra
+     * step, capped at `dungeonRunSpeedMultiplier` — so a burst catches up
+     * tile by tile instead of cutting the corner.
      */
-    ghostGlideMs: 160,
+    ghostStepCatchUp: 2,
+    /**
+     * More steps than this behind and the ghost jumps to the newest one
+     * rather than sprinting: no walk closes that gap honestly. A step that
+     * is not adjacent to the last one queued (a gap, a warp) snaps too.
+     */
+    ghostStepSnapTiles: 4,
+    /**
+     * Presence is the back-stop: when its tile and the step queue's tail
+     * disagree this long with no new step arriving, the stream missed a
+     * reposition that is not a step (a warp, a knock-back) and the ghost
+     * snaps to presence. Ten presence samples — long enough that the
+     * host-relayed stream trailing the direct presence broadcast never
+     * trips it, short enough that a warped teammate is right within a second.
+     */
+    ghostStepDriftMs: 1_000,
     /**
      * A non-host that could not build an enemy body the shared roster names
      * (a sprite load failed) asks again after this long, rather than on the

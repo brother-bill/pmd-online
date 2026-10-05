@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DungeonScene } from './dungeon.scene';
 import { AttackTimeline } from '../../../shared/lib/dungeon/turn-system/attack-timeline';
 import { AppEvents, EventBus } from '../../../shared/events';
+import { GhostStepQueue, ghostStepMs } from '../../../shared/lib/dungeon/ghost-step-queue';
 
 /**
  * Doc 51 §2 (ticket 7), at the scene seam: a teammate's strike reaches us at
@@ -47,8 +48,13 @@ function harness() {
         playNamed: vi.fn(() => log('swing')),
         setIdle: vi.fn(() => log('idle')),
     };
-    const ghost = { driver, direction: 'down', walking: false } as {
-        driver: typeof driver; direction: string; walking: boolean; glideEndsAt?: number; swinging?: boolean;
+    const ghost = {
+        driver,
+        direction: 'down',
+        walking: false,
+        steps: new GhostStepQueue({ now: () => clock.now }, { x: 1, y: 1 }),
+    } as {
+        driver: typeof driver; direction: string; walking: boolean; steps: GhostStepQueue; swinging?: boolean;
     };
     const enemy = {
         id: 'enemy-1',
@@ -113,13 +119,17 @@ describe("a teammate's strike on the observer's screen (doc 51 §2)", () => {
         expect(beats).toEqual(['0 swing', '300 sfx:use', '300 sfx:hit', '300 particle', '700 idle']);
     });
 
-    it('a ghost still gliding onto its tile swings when the glide lands, instead of never', () => {
+    it('a ghost still walking its queued steps swings when the queue drains, instead of never', () => {
         const { clock, beats, ghost, scene, strike } = harness();
+        // Two steps from the ordered stream, then the strike that followed them
         ghost.walking = true;
-        ghost.glideEndsAt = 120;
+        ghost.steps.push({ x: 2, y: 1 });
+        ghost.steps.push({ x: 3, y: 1 });
+        const lands = 2 * ghostStepMs({ x: 1, y: 1 }, { x: 2, y: 1 });
+        expect(lands).toBe(500);
         call(scene, 'renderPeerAttack', strike);
-        clock.advanceTo(2000);
-        expect(beats).toEqual(['120 swing', '420 sfx:use', '420 sfx:hit', '420 particle', '820 idle']);
+        clock.advanceTo(3000);
+        expect(beats).toEqual(['500 swing', '800 sfx:use', '800 sfx:hit', '800 particle', '1200 idle']);
         expect(ghost.walking).toBe(false);
         expect(ghost.swinging).toBe(false);
     });
