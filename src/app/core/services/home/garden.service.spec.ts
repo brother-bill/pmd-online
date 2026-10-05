@@ -6,6 +6,7 @@ import { HomeVisitStore } from './home-visit.store';
 import { SaveService } from '../save/save.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 import { DailyCycleService } from '../daily/daily-cycle.service';
+import { ServerClock } from '../clock/server-clock.service';
 import { WATERING_CAN_ID } from '../../../shared/config/item-registry';
 import { emptyGardenRecord, rollGarden } from '../../../shared/lib/home/garden';
 import type { FlowerState, PmdGardenRecord } from '../../../shared/lib/home/garden';
@@ -20,6 +21,8 @@ describe('GardenService daily watering and save recovery', () => {
     let rooms: RoomLayout[];
     let visiting: boolean;
     let hasCan: boolean;
+    let trusted: boolean;
+    let paid: number;
     let failAfterLayout: boolean;
     let garden: GardenService;
     let applyRooms: ReturnType<typeof vi.fn>;
@@ -36,8 +39,15 @@ describe('GardenService daily watering and save recovery', () => {
         TestBed.configureTestingModule({ providers: [
             GardenService,
             { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: day }) } },
+            { provide: ServerClock, useValue: { trusted: () => trusted } },
             { provide: SaveService, useValue: {
                 getBag: async () => hasCan ? [{ itemId: WATERING_CAN_ID, qty: 1 }] : [],
+                // Hybrid tickets, tallied rather than stored: what a spec asks is how many were paid.
+                mutateTownRecords: async (fn: (current: { yard?: { tickets: number } }) => {
+                    patch: { yard: { tickets: number } };
+                }) => {
+                    paid += fn({ yard: { tickets: 0 } }).patch.yard.tickets;
+                },
             } },
             { provide: TownRecordsService, useValue: {
                 garden: async () => copy(rec),
@@ -70,6 +80,8 @@ describe('GardenService daily watering and save recovery', () => {
         }] }];
         visiting = false;
         hasCan = true;
+        trusted = true;
+        paid = 0;
         failAfterLayout = false;
         configure();
     });
@@ -151,5 +163,104 @@ describe('GardenService daily watering and save recovery', () => {
         hasCan = false;
         expect(await garden.water('yard', 'a')).toEqual({ ok: false, reason: 'no-can' });
         expect(rooms).toEqual(initial);
+    });
+
+    describe('only a trusted clock moves the garden (#1453)', () => {
+        /** A watered bud of the hybrid `222` tulip: its next morning is a first bloom that pays. */
+        function hybridBud(): void {
+            rooms[0].placed[0].state = { genes: '222', stage: 'bud', wateredDay: day, birthDay: day };
+        }
+
+        it('rolls nothing past the pointer and pays no tickets while the clock is untrusted', async () => {
+            hybridBud();
+            const initialRooms = copy(rooms);
+            const initialRec = copy(rec);
+            trusted = false;
+            day = '2026-09-16';
+            const report = await garden.rollToToday();
+            expect(report.rolled).toBe(false);
+            expect(report.dayKey).toBe('2026-09-15');
+            expect((await garden.rollForSleep()).rolled).toBe(false);
+            expect(await garden.today()).toBe('2026-09-15');
+            expect(rooms).toEqual(initialRooms);
+            expect(rec).toEqual(initialRec);
+            expect(paid).toBe(0);
+            expect(applyRooms).not.toHaveBeenCalled();
+        });
+
+        it('still waters, on the pointer day, while the clock is untrusted', async () => {
+            trusted = false;
+            day = '2026-09-16';
+            expect(await garden.water('yard', 'a')).toEqual({ ok: true, dayKey: '2026-09-15', stage: 'bloom' });
+            expect(rooms[0].placed[0].state?.wateredDay).toBe('2026-09-15');
+            expect(await garden.water('yard', 'a')).toEqual({ ok: false, reason: 'already-watered' });
+            expect(rec.rolledDay).toBe('2026-09-15');
+        });
+
+        it('lets a garden with no pointer set one on the device day, growing nothing', async () => {
+            rec = { ...emptyGardenRecord(), seed: 99 };
+            hybridBud();
+            const initialRooms = copy(rooms);
+            trusted = false;
+            const report = await garden.rollToToday();
+            expect(report.dayKey).toBe(day);
+            expect(rec.rolledDay).toBe(day);
+            expect(rooms).toEqual(initialRooms);
+            expect(paid).toBe(0);
+        });
+
+        it('catches up across two missed days, tickets and all, once a sync makes the clock trusted', async () => {
+            hybridBud();
+            const initialRooms = copy(rooms);
+            const initialRec = copy(rec);
+            trusted = false;
+            day = '2026-09-17';
+            expect((await garden.rollToToday()).rolled).toBe(false);
+            expect(paid).toBe(0);
+
+            trusted = true;
+            const report = await garden.rollToToday();
+            expect(report.rolled).toBe(true);
+            expect(report.dayKey).toBe('2026-09-17');
+            expect(rec.rolledDay).toBe('2026-09-17');
+            expect(report.tickets).toBeGreaterThan(0);
+            expect(paid).toBe(report.tickets);
+
+            // The same two days as a device that was never offline.
+            const caughtUp = { rooms: copy(rooms), rec: copy(rec), paid };
+            rooms = initialRooms;
+            rec = initialRec;
+            paid = 0;
+            configure();
+            for (const next of ['2026-09-16', '2026-09-17']) {
+                day = next;
+                await garden.rollToToday();
+            }
+            expect({ rooms, rec, paid }).toEqual(caughtUp);
+        });
+
+        it('grants nothing for a device clock wound forward while untrusted', async () => {
+            hybridBud();
+            trusted = false;
+            day = '2026-10-15';
+            expect((await garden.rollToToday()).rolled).toBe(false);
+            expect((await garden.rollForSleep()).rolled).toBe(false);
+            // Watered on the pointer day already, and the wound clock is no new day.
+            expect(await garden.water('yard', 'a')).toEqual({ ok: false, reason: 'already-watered' });
+            expect(rec.rolledDay).toBe('2026-09-15');
+            expect(rooms[0].placed[0].state?.stage).toBe('bud');
+            expect(rec.firstBloom).toEqual({});
+            expect(paid).toBe(0);
+        });
+
+        it('leaves debugAdvanceDay exempt: one morning past the pointer, untrusted or not', async () => {
+            hybridBud();
+            trusted = false;
+            day = '2026-10-15';
+            const report = await garden.debugAdvanceDay();
+            expect(report.rolled).toBe(true);
+            expect(report.dayKey).toBe('2026-09-16');
+            expect(rooms[0].placed[0].state?.stage).toBe('bloom');
+        });
     });
 });
