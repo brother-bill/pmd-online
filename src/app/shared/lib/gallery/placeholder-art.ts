@@ -51,7 +51,7 @@ import type { GalleryRow } from './asset-gallery';
 export type ArtSource = 'lift' | 'recolour' | 'generate';
 
 /**
- * A ledger shelf. The ten Wares tabs (nine furniture categories plus
+ * A ledger shelf. The eleven Wares art tabs (ten furniture categories plus
  * `wallpaper`, which is the swatch registry's) and one more: `chrome`, for
  * art the renderer wants that no shop sells.
  */
@@ -60,7 +60,7 @@ export type LedgerCategory = FurnitureCategory | 'wallpaper' | 'chrome';
 /**
  * Grouping order for the report and the doc table.
  *
- * The first ten are `WARES_ART_CATEGORIES` in its own order, verbatim — the
+ * The first eleven are `WARES_ART_CATEGORIES` in its own order, verbatim — the
  * ledger groups the way the shop shelves do, so "what is missing from
  * Seating" is a question you can carry from one to the other.
  * `placeholder-art.spec.ts` fails if the two drift apart.
@@ -80,6 +80,7 @@ export const LEDGER_CATEGORY_ORDER: readonly LedgerCategory[] = [
     'rugs',
     'wallpaper',
     'floor',
+    'workshop',
     'chrome',
 ] as const;
 
@@ -94,6 +95,7 @@ export const LEDGER_CATEGORY_LABELS: Record<LedgerCategory, string> = {
     rugs: 'Rugs',
     wallpaper: 'Wallpaper',
     floor: 'Floor',
+    workshop: 'Workshop',
     chrome: 'Scene chrome',
 };
 
@@ -152,6 +154,8 @@ const SOURCE_BY_CATEGORY: Record<LedgerCategory, ArtSource> = {
     // §4 D6 B3: carpets and wallpapers, twelve each, on RD Tile.
     wallpaper: 'generate',
     floor: 'generate',
+    // Doc 53 §10: the stations are PixelLab pieces, like the 2026-10-04 set.
+    workshop: 'generate',
     // §1: `Shadows.png` is in the dump already.
     chrome: 'lift',
 };

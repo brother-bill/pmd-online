@@ -15,7 +15,14 @@ import { HomeTerrainService } from '../../../../core/services/home/home-terrain.
 import { SWATCH_LIST } from '../../../config/swatch-registry';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { DailyCycleService } from '../../../../core/services/daily/daily-cycle.service';
-import { dailyShopStock, wardrobeShelf, wardrobeWareAccessory } from '../../../config/shop.config';
+import {
+    dailyShopStock,
+    scrollWareRecipe,
+    wardrobeShelf,
+    wardrobeWareAccessory,
+    workshopShelf,
+} from '../../../config/shop.config';
+import { PendingGrantStore } from '../../../../core/services/grant/pending-grant.store';
 import { WardrobeOwnershipService } from '../../../../core/services/wardrobe/wardrobe-ownership.service';
 import type { PmdTownRecords } from '../../../../core/services/database/database.service';
 import type { TownRecordsMutation } from '../../../../core/services/save/save.service';
@@ -440,6 +447,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
                         getLeader: async () => null,
                         getBag: async () => [],
                         getStorage: async () => [],
+                        getHome: async () => ({ id: 'main' }),
                         getTownRecords: async () => ({}),
                     },
                 },
@@ -764,6 +772,7 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
         getLeader = async () => null;
         getBag = async () => [];
         getStorage = async () => [];
+        getHome = async () => ({ id: 'main' });
         addToBag = vi.fn(async () => true);
         spendMoney = async (amount: number) => {
             if (amount > this.money) return false;
@@ -884,3 +893,154 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
     });
 });
 
+
+describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () => {
+    let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
+    const DAY = '2026-10-05';
+
+    class WorkshopSave {
+        money = 5_000;
+        bag: { itemId: string; qty: number; stickyQty?: number }[] = [];
+        storage: { itemId: string; qty: number; lockedQty: number }[] = [];
+        rooms: Record<string, unknown>[] = [];
+        town = { id: 'main' } as PmdTownRecords;
+        getProfile = async () => ({ money: this.money, rankPoints: 0 });
+        getLeader = async () => null;
+        getBag = async () => this.bag.map(row => ({ stickyQty: 0, ...row }));
+        getStorage = async () => this.storage;
+        getHome = async () => ({ id: 'main', rooms: this.rooms });
+        canAddToBag = vi.fn(async () => true);
+        addToBag = vi.fn(async (itemId: string, qty = 1) => {
+            const row = this.bag.find(r => r.itemId === itemId);
+            if (row) row.qty += qty;
+            else this.bag.push({ itemId, qty });
+            return true;
+        });
+        spendMoney = async (amount: number) => {
+            if (amount > this.money) return false;
+            this.money -= amount;
+            return true;
+        };
+        getTownRecords = async () => ({ ...this.town });
+        mutateTownRecords = async <T>(
+            mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
+        ): Promise<T> => {
+            const { patch, result } = mutate({ ...this.town });
+            this.town = { ...this.town, ...patch };
+            return result;
+        };
+    }
+    let save: WorkshopSave;
+
+    beforeEach(async () => {
+        save = new WorkshopSave();
+        await TestBed.configureTestingModule({
+            imports: [KecleonShopDialogComponent],
+            providers: [
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: DIALOG_DATA, useValue: { kind: 'wares' } },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        instant: (key: string, params?: object) =>
+                            params ? `${key} ${JSON.stringify(params)}` : key,
+                    },
+                },
+                { provide: SaveService, useValue: save },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: DAY }) } },
+                { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
+                { provide: PendingGrantStore, useValue: {} },
+                { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
+                {
+                    provide: EmoteService,
+                    useValue: { owned: signal(new Set<string>()), isOwned: () => false },
+                },
+                { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
+                {
+                    provide: HomeTerrainService,
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                },
+            ],
+        }).compileComponents();
+    });
+    afterEach(() => fixture?.destroy());
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 4; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+    }
+
+    async function openWorkshop(): Promise<HTMLElement> {
+        fixture?.destroy();
+        fixture = TestBed.createComponent(KecleonShopDialogComponent);
+        fixture.detectChanges();
+        await settle();
+        const el = fixture.nativeElement as HTMLElement;
+        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === 'Workshop')!.click();
+        fixture.detectChanges();
+        return el;
+    }
+
+    const labels = (el: HTMLElement): string[] =>
+        [...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')].map(
+            b => b.getAttribute('aria-label')!,
+        );
+
+    async function buy(el: HTMLElement, name: string): Promise<void> {
+        const index = labels(el).findIndex(label => label.startsWith(name));
+        expect(index, `${name} is not on the shelf`).toBeGreaterThanOrEqual(0);
+        el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')[index].click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        await settle();
+    }
+
+    const shelf = (known: ReadonlySet<string> = new Set()) =>
+        workshopShelf({ dateUtc: DAY, ownsCraftingTable: false, ownedTools: new Set(), known });
+
+    it('stocks the table, the basic tools, bundles and the day\'s scrolls on its own tab', async () => {
+        const el = await openWorkshop();
+        const today = labels(el);
+        expect(today).toHaveLength(shelf().length);
+        expect(today[0]).toMatch(/^Crafting Table, /);
+        expect(today.some(label => label.startsWith(`Wood ×${BALANCE.crafting.workshopBundle}, `))).toBe(true);
+        expect(today.some(label => label.startsWith('story.shop.workshop.scroll.name'))).toBe(true);
+    });
+
+    it('sells a bundle as one press: the whole bundle into the bag, at the bundle price', async () => {
+        const el = await openWorkshop();
+        const bundle = BALANCE.crafting.workshopBundle;
+        await buy(el, `Wood ×${bundle}`);
+        expect(save.canAddToBag).toHaveBeenCalledWith('wood', bundle);
+        expect(save.addToBag).toHaveBeenCalledWith('wood', bundle);
+        expect(save.money).toBe(5_000 - BALANCE.crafting.materialPrice.common.buy * bundle);
+        // A bundle never runs out.
+        expect(labels(el).some(label => label.startsWith(`Wood ×${bundle}, `))).toBe(true);
+    });
+
+    it('teaches a scroll into the known set, never the bag, and takes its row off', async () => {
+        const el = await openWorkshop();
+        const scroll = shelf().find(entry => scrollWareRecipe(entry.itemKey))!;
+        const recipe = scrollWareRecipe(scroll.itemKey)!;
+        const before = labels(el).length;
+        await buy(el, `story.shop.workshop.scroll.name`);
+        expect(save.money).toBe(5_000 - BALANCE.crafting.scrollPrice);
+        expect(save.addToBag).not.toHaveBeenCalled();
+        expect(save.town.crafting?.known).toContain(recipe.id);
+        expect(el.querySelector('.notice')!.textContent).toContain('story.shop.workshop.scroll.bought');
+        expect(labels(el)).toHaveLength(before - 1);
+    });
+
+    it('takes the table off once it is placed, and a tool once it is in storage', async () => {
+        save.rooms = [{ id: 'main', placed: [{ instanceId: 't-1', furnitureId: 'crafting_table' }] }];
+        save.storage = [{ itemId: 'saw', qty: 1, lockedQty: 0 }];
+        const el = await openWorkshop();
+        expect(labels(el).some(label => label.startsWith('Crafting Table, '))).toBe(false);
+        expect(labels(el).some(label => label.startsWith('Saw, '))).toBe(false);
+        expect(labels(el).some(label => label.startsWith('Hammer, '))).toBe(true);
+    });
+});

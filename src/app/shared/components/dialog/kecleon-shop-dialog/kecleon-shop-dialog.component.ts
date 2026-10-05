@@ -34,10 +34,13 @@ import {
     emoteShelf,
     gardenShelf,
     groundShelf,
+    WORKSHOP_TOOLS,
+    scrollWareRecipe,
     swatchShelf,
     wardrobeShelf,
     wardrobeWareAccessory,
     waresCategory,
+    workshopShelf,
 } from '../../../config/shop.config';
 import { WardrobeOwnershipService } from '../../../../core/services/wardrobe/wardrobe-ownership.service';
 import { wardrobeKey } from '../../../config/accessories.config';
@@ -51,7 +54,9 @@ import { HomeTerrainService } from '../../../../core/services/home/home-terrain.
 import { getEmoteDef } from '../../../config/emote-registry';
 import { EmoteService } from '../../../../core/services/emote/emote.service';
 import type { ShopKind, ShopStockEntry, WaresCategory } from '../../../config/shop.config';
-import { isPlaceholderFurniture } from '../../../config/furniture-registry';
+import { CRAFTING_TABLE_ID, isPlaceholderFurniture } from '../../../config/furniture-registry';
+import { CraftingService } from '../../../../core/services/crafting/crafting.service';
+import { isFurniturePlaced, ownedCopies } from '../../../lib/home/transfer-recovery';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { hasItemIcon } from '../../../lib/items/item-icon';
@@ -819,6 +824,7 @@ export class KecleonShopDialogComponent {
     private readonly records = inject(TownRecordsService);
     private readonly emotes = inject(EmoteService);
     private readonly wardrobe = inject(WardrobeOwnershipService);
+    private readonly crafting = inject(CraftingService);
     private readonly terrains = inject(HomeTerrainService);
     private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslateService);
@@ -974,6 +980,28 @@ export class KecleonShopDialogComponent {
      */
     protected readonly garden = signal<ShopStockEntry[]>([]);
 
+    /** What the workshop's one-time rows ask of the save; null until first read. */
+    private readonly workshopOwned = signal<{ table: boolean; tools: ReadonlySet<string> } | null>(null);
+
+    /**
+     * The workshop shelf (doc 53 §2.3): the Crafting Table and the basic
+     * tools until you own them, the bulk materials, and the day's recipe
+     * scrolls you do not know yet. Off the known set's signal, so a scroll
+     * bought takes its own row off, and off the refresh count, so a paid
+     * refresh re-rolls the scrolls with the furniture.
+     */
+    protected readonly workshop = computed<ShopStockEntry[]>(() => {
+        const owned = this.workshopOwned();
+        if (this.kind !== 'wares' || !this.shelfDay() || !owned) return [];
+        return workshopShelf({
+            dateUtc: this.shelfDay(),
+            ownsCraftingTable: owned.table,
+            ownedTools: owned.tools,
+            known: this.crafting.known(),
+            refreshCount: this.refreshCount(),
+        });
+    });
+
     /**
      * The Ground shelf (doc 33 §3, W5a): one row, always in stock, no roll.
      * Wares only — the other three brothers do not sell land.
@@ -992,6 +1020,7 @@ export class KecleonShopDialogComponent {
         ...this.pricedStock(),
         ...this.swatches(),
         ...this.garden(),
+        ...this.workshop(),
         ...this.wardrobeRows(),
         ...this.emoteRows(),
         ...this.ground(),
@@ -1024,7 +1053,11 @@ export class KecleonShopDialogComponent {
         // An emote's (or a Wardrobe piece's) cell carries its id; its NAME is
         // an i18n key, and the shelf is built by a pure config function that
         // cannot translate. This is the one place that can.
-        const name = this.rowName(entry.itemKey);
+        // A bundle says how many in its NAME, where a single ware's count
+        // would be stock: "Wood ×10" is what one press buys.
+        const name = entry.bundle
+            ? `${this.rowName(entry.itemKey)} ×${entry.bundle}`
+            : this.rowName(entry.itemKey);
         return {
             key: entry.itemKey,
             name,
@@ -1225,6 +1258,7 @@ export class KecleonShopDialogComponent {
 
     protected glyphFor(key: string): string {
         if (key === TERRAIN_WARE_ID) return '⛰';
+        if (scrollWareRecipe(key)) return '📜';
         return getEmoteDef(key)?.glyph ?? '?';
     }
 
@@ -1309,6 +1343,7 @@ export class KecleonShopDialogComponent {
                 ground: this.t(this.terrains.def().nameKey),
             });
         }
+        if (scrollWareRecipe(key)) return this.t('story.shop.workshop.scroll.info');
         return describeItem(key);
     }
 
@@ -1446,13 +1481,26 @@ export class KecleonShopDialogComponent {
             await this.buyGround();
             return;
         }
+        // Nor is a recipe scroll (doc 53 §3.3): what it grants is a recipe
+        // in the known set, read straight off the counter.
+        if (scrollWareRecipe(entry.itemKey)) {
+            await this.buyScroll(entry);
+            return;
+        }
+        // Throwable ammo sells by the handful (3–5), matching floor drops —
+        // one rock per purchase made ammo pointless to buy. A workshop bundle
+        // is a fixed count, so it is the one the bag has to fit.
+        const bundle =
+            entry.bundle ??
+            (getItemDef(entry.itemKey)?.category === 'throwable' ? 3 + Math.floor(Math.random() * 3) : 1);
+        const fits = entry.bundle ?? 1;
         // Rank bag cap applies to hub buys too (doc 04 DoD) — but a full
         // bag OFFERS the make-room panel rather than just saying no (owner,
         // 2026-09-12). Checked before any money moves, and re-checked after,
         // so a player who made no room is never charged.
-        if (!(await this.save.canAddToBag(entry.itemKey))) {
-            const madeRoom = await this.grants.offerRoomFor(entry.itemKey, 1, 'shop');
-            if (!madeRoom || !(await this.save.canAddToBag(entry.itemKey))) {
+        if (!(await this.save.canAddToBag(entry.itemKey, fits))) {
+            const madeRoom = await this.grants.offerRoomFor(entry.itemKey, fits, 'shop');
+            if (!madeRoom || !(await this.save.canAddToBag(entry.itemKey, fits))) {
                 this.notice.set('Kecleon: “Your bag is stuffed full! Make some room first.”');
                 return;
             }
@@ -1462,16 +1510,10 @@ export class KecleonShopDialogComponent {
             this.notice.set("Kecleon: “You're a little short on Poké, friend!”");
             return;
         }
-        // Throwable ammo sells by the handful (3–5), matching floor drops —
-        // one rock per purchase made ammo pointless to buy
-        const bundle =
-            getItemDef(entry.itemKey)?.category === 'throwable'
-                ? 3 + Math.floor(Math.random() * 3)
-                : 1;
         await this.save.addToBag(entry.itemKey, bundle);
-        // Only the daily ROLL is ledgered. The garden, swatch, emote and
-        // ground shelves are not rolls — each takes itself off the shelf by
-        // what the player owns — so a sale there has nothing to book.
+        // Only the daily ROLL is ledgered. The garden, workshop, swatch,
+        // emote and ground shelves are not rolls — each takes itself off the
+        // shelf by what the player owns — so a sale there has nothing to book.
         if (this.stock().some(r => r.itemKey === entry.itemKey)) {
             await this.bookSale(entry.itemKey);
         }
@@ -1537,6 +1579,24 @@ export class KecleonShopDialogComponent {
         }
         await this.wardrobe.grant([def.id]);
         this.notice.set(this.t('story.shop.wardrobe.bought', { name: this.rowName(entry.itemKey) }));
+        await this.refresh();
+    }
+
+    /**
+     * Buy a recipe scroll (doc 53 §3.3): money first, then the recipe, as
+     * `buyEmote` does — a player who is short is never taught. Learning it
+     * is what takes the row off the shelf.
+     */
+    private async buyScroll(entry: ShopStockEntry): Promise<void> {
+        const recipe = scrollWareRecipe(entry.itemKey);
+        if (!recipe || this.crafting.known().has(recipe.id)) return;
+        const paid = await this.save.spendMoney(entry.buyPrice);
+        if (!paid) {
+            this.notice.set("Kecleon: “You're a little short on Poké, friend!”");
+            return;
+        }
+        await this.crafting.learn([recipe.id]);
+        this.notice.set(this.t('story.shop.workshop.scroll.bought', { name: this.rowName(entry.itemKey) }));
         await this.refresh();
     }
 
@@ -1626,6 +1686,13 @@ export class KecleonShopDialogComponent {
         }
         const piece = wardrobeWareAccessory(itemKey);
         if (piece) return this.t(wardrobeKey(piece.id));
+        const recipe = scrollWareRecipe(itemKey);
+        if (recipe) {
+            const output = recipe.output.kind === 'accessory'
+                ? this.t(wardrobeKey(recipe.output.id))
+                : (ITEM_CONFIGS[recipe.output.id]?.name ?? recipe.output.id);
+            return this.t('story.shop.workshop.scroll.name', { item: output });
+        }
         const emote = getEmoteDef(itemKey);
         return emote ? this.t(emote.nameKey) : (ITEM_CONFIGS[itemKey]?.name ?? itemKey);
     }
@@ -1717,5 +1784,14 @@ export class KecleonShopDialogComponent {
         this.garden.set(
             gardenShelf({ ownsWateringCan, wildRows: unlockedWildRows(record) }),
         );
+        // The workshop's one-time rows read the same two places, and the
+        // table a third: a placed table left the bag for the room, and is
+        // still the player's (doc 53 §2.3).
+        const [home] = await Promise.all([this.save.getHome(), this.crafting.load()]);
+        const owned = (itemId: string) => ownedCopies(itemId, [...bag, ...stored]) > 0;
+        this.workshopOwned.set({
+            table: owned(CRAFTING_TABLE_ID) || isFurniturePlaced(home.rooms, CRAFTING_TABLE_ID),
+            tools: new Set(WORKSHOP_TOOLS.filter(owned)),
+        });
     }
 }

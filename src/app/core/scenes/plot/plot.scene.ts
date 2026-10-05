@@ -88,7 +88,7 @@ import {
     yardDoorCell,
 } from '../../../shared/lib/home/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
-import { homeTableOpening, resolveHomeInteract, seatCell } from '../../../shared/lib/home/home-interact';
+import { homeCraftingOpening, homeTableOpening, resolveHomeInteract, seatCell } from '../../../shared/lib/home/home-interact';
 import type { HomeInteraction, InteractTarget } from '../../../shared/lib/home/home-interact';
 import {
     CELL_PX,
@@ -115,6 +115,8 @@ import { StorageDialogComponent } from '../../../shared/components/dialog/storag
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
 import type { TableDialogData } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
+import { CraftingDialogComponent } from '../../../shared/components/dialog/crafting-dialog/crafting-dialog.component';
+import type { CraftingDialogData } from '../../../shared/components/dialog/crafting-dialog/crafting-dialog.component';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { districtArtVisit } from '../district/district-lighting';
 import { litPlotDescriptor, plotStructureTarget } from './plot-lighting';
@@ -1944,6 +1946,17 @@ export class PlotScene extends DistrictScene {
                 this.openHomeDialog(TableDialogComponent, data);
                 return true;
             }
+            case 'craft': {
+                // The crafting dialog on this station's tab, with a tab for
+                // every station kind on the plot (doc 53 §4.3): the house and
+                // the yard, ours at home and the host's on a visit. What it
+                // spends and makes is always the presser's own save.
+                const opening = homeCraftingOpening(target.def, this.plotRooms());
+                if (!opening) return false;
+                const data: CraftingDialogData = opening;
+                this.openHomeDialog(CraftingDialogComponent, data);
+                return true;
+            }
         }
     }
 
@@ -2357,8 +2370,12 @@ export class PlotScene extends DistrictScene {
     }
 
     private interiorRooms(): RoomLayout[] {
-        return (this.visits.snapshot()?.rooms ?? this.editor.rooms())
-            .filter(room => room.id !== EXTERIOR_ID);
+        return this.plotRooms().filter(room => room.id !== EXTERIOR_ID);
+    }
+
+    /** Every room on the plot, the yard included: a visitor's copy, or our own save. */
+    private plotRooms(): readonly RoomLayout[] {
+        return this.visits.snapshot()?.rooms ?? this.editor.rooms();
     }
 
     private async openRoomDoor(): Promise<void> {

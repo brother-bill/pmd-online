@@ -1,12 +1,20 @@
 import {
     SHOP_PRICING,
+    WORKSHOP_MATERIALS,
+    WORKSHOP_TOOLS,
     dailyShopStock,
+    scrollWareId,
+    scrollWareRecipe,
     swatchShelf,
     wardrobeShelf,
     wardrobeWareAccessory,
     wardrobeWareId,
     waresCategory,
+    workshopShelf,
 } from './shop.config';
+import type { ShopStockEntry } from './shop.config';
+import { CRAFT_RECIPES, starterCraftRecipeIds } from './craft-recipes.config';
+import { CRAFTING_TABLE_ID } from './furniture-registry';
 import { ACCESSORIES, waresAccessories } from './accessories.config';
 import { getEmoteDef } from './emote-registry';
 import { ITEM_CONFIGS } from '../types/dungeon-item-types';
@@ -197,5 +205,91 @@ describe('wardrobeShelf — the Wardrobe shelf at Kecleon Wares (2026-10-04)', (
             expect(wardrobeWareAccessory(wardrobeWareId(id))).toBeUndefined();
         }
         expect(wardrobeWareAccessory(ACCESSORIES.at(-1)!.id)).toBeUndefined();
+    });
+});
+
+describe('workshopShelf — the Workshop shelf at Kecleon Wares (doc 53 §2.3)', () => {
+    const DAY = '2026-10-05';
+    const fresh = (over: Partial<Parameters<typeof workshopShelf>[0]> = {}): ShopStockEntry[] =>
+        workshopShelf({ dateUtc: DAY, ownsCraftingTable: false, ownedTools: new Set(), known: new Set(), ...over });
+    const scrolls = (rows: ShopStockEntry[]) => rows.filter(row => scrollWareRecipe(row.itemKey));
+    const scrollRecipes = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll');
+
+    it('stocks the Crafting Table, the basic tools and every bulk material until owned', () => {
+        const ids = fresh().map(row => row.itemKey);
+        expect(ids[0]).toBe(CRAFTING_TABLE_ID);
+        for (const id of [...WORKSHOP_TOOLS, ...WORKSHOP_MATERIALS]) expect(ids, id).toContain(id);
+        for (const row of fresh()) expect(waresCategory(row.itemKey), row.itemKey).toBe('workshop');
+    });
+
+    it('takes the table and each tool off once owned, and never the bulk rows', () => {
+        const ids = fresh({ ownsCraftingTable: true, ownedTools: new Set(WORKSHOP_TOOLS) }).map(row => row.itemKey);
+        expect(ids).not.toContain(CRAFTING_TABLE_ID);
+        for (const id of WORKSHOP_TOOLS) expect(ids, id).not.toContain(id);
+        for (const id of WORKSHOP_MATERIALS) expect(ids, id).toContain(id);
+    });
+
+    it('sells materials by the BALANCE bundle, at the material price each', () => {
+        const bundle = BALANCE.crafting.workshopBundle;
+        for (const id of WORKSHOP_MATERIALS) {
+            const row = fresh().find(entry => entry.itemKey === id)!;
+            expect(row.bundle, id).toBe(bundle);
+            expect(row.buyPrice, id).toBe(ITEM_REGISTRY[id].buyPrice * bundle);
+            expect(ITEM_REGISTRY[id].category, id).toBe('material');
+        }
+        for (const id of WORKSHOP_TOOLS) expect(ITEM_REGISTRY[id].category, id).toBe('tool');
+    });
+
+    it("rolls the same day's scrolls for everyone, BALANCE.crafting.workshopScrolls of them", () => {
+        const today = scrolls(fresh());
+        expect(today).toHaveLength(BALANCE.crafting.workshopScrolls);
+        expect(scrolls(fresh())).toEqual(today);
+        for (const row of today) {
+            expect(scrollWareRecipe(row.itemKey)!.learn).toBe('scroll');
+            expect(row.buyPrice).toBe(BALANCE.crafting.scrollPrice);
+            // Not an item: nothing to sell back, and no registry row to be.
+            expect(row.sellPrice).toBe(0);
+            expect(ITEM_REGISTRY[row.itemKey]).toBeUndefined();
+        }
+        expect(scrolls(fresh({ refreshCount: 1 }))).not.toEqual(today);
+    });
+
+    it('offers every scroll recipe within one cycle of days', () => {
+        const cycle = Math.ceil(scrollRecipes.length / BALANCE.crafting.workshopScrolls);
+        const seen = new Set<string>();
+        const start = Date.parse(`${DAY}T00:00:00Z`);
+        for (let d = 0; d < 2 * cycle; d++) {
+            const day = new Date(start + d * 86_400_000).toISOString().slice(0, 10);
+            for (const row of scrolls(fresh({ dateUtc: day }))) seen.add(row.itemKey);
+        }
+        expect([...seen].sort()).toEqual(scrollRecipes.map(recipe => scrollWareId(recipe.id)).sort());
+    });
+
+    it('drops a known recipe after the roll, without changing the others', () => {
+        const today = scrolls(fresh());
+        const learned = scrollWareRecipe(today[0].itemKey)!.id;
+        const after = scrolls(fresh({ known: new Set([learned]) }));
+        expect(after).toEqual(today.slice(1));
+    });
+
+    it('never sells a starter as a scroll, nor anything that is not a recipe', () => {
+        for (const id of starterCraftRecipeIds()) expect(scrollWareRecipe(scrollWareId(id)), id).toBeUndefined();
+        expect(scrollWareRecipe('plank')).toBeUndefined();
+        expect(scrollWareRecipe(scrollWareId('no_such_recipe'))).toBeUndefined();
+    });
+
+    it('never lets a buy-craft-sell loop make money (doc 53 §7, second invariant)', () => {
+        // Every recipe whose inputs are ALL on the shelf: what the shelf asks
+        // for them is at least what the output sells back for.
+        const unitPrice = new Map(
+            WORKSHOP_MATERIALS.map(id => [id, ITEM_REGISTRY[id].buyPrice] as const),
+        );
+        for (const recipe of CRAFT_RECIPES) {
+            if (recipe.output.kind === 'accessory') continue;
+            if (!recipe.inputs.every(input => unitPrice.has(input.itemId))) continue;
+            const cost = recipe.inputs.reduce((sum, input) => sum + unitPrice.get(input.itemId)! * input.qty, 0);
+            const back = ITEM_REGISTRY[recipe.output.id].sellPrice * recipe.output.qty;
+            expect(cost, `${recipe.id}: costs ${cost}, sells ${back}`).toBeGreaterThanOrEqual(back);
+        }
     });
 });

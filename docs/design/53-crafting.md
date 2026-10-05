@@ -466,6 +466,21 @@ has (`shop.config.ts:314-316`). The only exception is the bulk material rows.
 Ownership is read from the bag **and** storage, as the can's is
 (`kecleon-shop-dialog.component.ts:1626-1631`).
 
+**As built (2026-10-05, the stations + shelf ticket).** The shelf is the
+`workshop` tab, after Floor. Where the build differs from the table above:
+
+- **Tools:** Hammer, Saw **and Tongs** (`WORKSHOP_TOOLS`). The Tongs are the
+  one tool between a new table and its first nails (plank → ingot → nails).
+- **Bulk materials:** Wood, Plant Fiber **and Leather** (`WORKSHOP_MATERIALS`),
+  Leather because no dungeon hauls it. A bundle row carries `bundle` on its
+  `ShopStockEntry`, and the bag-cap check asks for the whole bundle.
+- **Scrolls:** a daily ROTATION, `BALANCE.crafting.workshopScrolls` (3) a day,
+  walked like the Wardrobe shelf's (the two share `rotation()`), with known
+  recipes dropped after the roll. One `scrollPrice` (250): recipe rows carry no
+  band. A scroll row's id is `scroll:<recipeId>`.
+- **Ownership** of the table reads bag, storage and every placed room
+  (`isFurniturePlaced`); a tool reads bag and storage.
+
 ### 2.4 Follow-ups, not v1
 
 - **Gardening and tree harvest.** Nothing in the game is harvested today.
@@ -643,6 +658,13 @@ roll and `FLOOR_LOOT_POOL` filter on those fields (`shop.config.ts:217`,
 `item-registry.ts:924-927`), so new rows change neither. Each row is built
 with `placeholder()` (`furniture-registry.ts:288-298`) until its art lands
 (§10). A placeholder row is "a first-class state, not a bug" (`:21-25`).
+
+**As built (2026-10-05):** the source values are `'wares'` for the Crafting
+Table (Kecleon sells it, so it is an ordinary market row) and `'craft'` for
+every recipe-made piece, which the market generator omits. The station rows
+use the live CDN art (`ownedBy` in `docs/art/new-furniture-2026-10-04.json`),
+not `placeholder()`, and file under a new `workshop` `FurnitureCategory`. The
+stations' recipes are `table` scroll recipes in `craft-recipes.config.ts`.
 
 Crafting happens **at a placed station** on a plot. It never happens from the
 bag, and never at a station that is still an item in storage. Walking to the

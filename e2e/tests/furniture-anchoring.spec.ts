@@ -270,4 +270,56 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
             );
         }).toPass({ timeout: 30_000 });
     });
+
+    test('walking up to a Crafting Table and pressing E opens the crafting dialog on its tab', async ({ game }) => {
+        // doc 53 §4: a `station` row is the `craft` verb, and the dispatcher's
+        // `craft` case is the seam no unit spec reaches — the walk-up, the
+        // key, and `CraftingDialogComponent` opening over the room.
+        const { page } = game;
+        await standOnThePlot(page);
+        test.skip(!(await assetsReachable(page, ['objects/Crafting_Table.None.png'])), 'game asset CDN unreachable here');
+
+        // 2×1 from (3,3): the same row the stool stands on, so the walk up
+        // from the doorway meets it the same way.
+        const placed = await place(page, 'crafting_table', 3, 3);
+        expect(placed.placed, `the table was refused: ${placed.announcement}`).toBe(true);
+
+        await expect(async () => {
+            const opened = await page.evaluate(() =>
+                (window as any).__pmdTestApi.openPlotHouse(),
+            );
+            expect(opened).toBe(true);
+        }).toPass({ timeout: 60_000 });
+
+        await page.keyboard.down('ArrowUp');
+        try {
+            await page.waitForFunction(
+                () => (window as any).__pmdTestApi.homeInteract()?.furnitureId === 'crafting_table',
+                { timeout: 30_000 },
+            );
+        } finally {
+            await page.keyboard.up('ArrowUp');
+        }
+        await expect(async () => {
+            const state = await homeInteract(page);
+            expect(state.verb, 'the table offers no verb').toBe('craft');
+            expect(state.refused).toBe(false);
+            expect(state.swallowed, 'the interact key is still being swallowed').toBe(false);
+            expect(state.residentUnderCursor, 'somebody is standing at the table').toBe(false);
+        }).toPass({ timeout: 30_000 });
+
+        // A swallowed press is dropped by design, so the retry is another
+        // press — guarded on the dialog, so a press that DID open it is
+        // never followed by one that lands inside it.
+        const dialog = page.locator('app-crafting-dialog');
+        await expect(async () => {
+            if ((await dialog.count()) === 0) await page.keyboard.press('e');
+            await expect(dialog).toBeVisible({ timeout: 3_000 });
+        }).toPass({ timeout: 30_000 });
+
+        // Opened on the station that was pressed: its tab is the selected one.
+        await expect(dialog.locator('[role="tab"][aria-selected="true"]')).toHaveText(/Crafting Table/);
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+    });
 });

@@ -7,9 +7,10 @@
  * and a dish is never an item. These rows are named `CRAFT_RECIPES` so the
  * two can never be imported for each other.
  *
- * The launch rows are the refining steps and the sixteen tools. Furniture,
- * the stations themselves and wardrobe pieces come with their own rows
- * (doc 53 §10), which is why `output.kind` already allows them.
+ * The rows are the refining steps, the sixteen tools, and the five crafted
+ * stations plus the Tool Rack (doc 53 §4.2). Crafted furniture and wardrobe
+ * pieces come with their own rows (doc 53 §10), which is why `output.kind`
+ * already allows them.
  *
  * Quantities keep doc 53 §7's first invariant: what a recipe spends sells
  * for less than what it makes, so crafting a find always beats selling it
@@ -54,6 +55,16 @@ export interface CraftRecipeDef {
 
 function item(id: string, qty = 1): CraftOutput {
     return { kind: 'item', id, qty };
+}
+
+/**
+ * A station (or the Tool Rack), made at the Crafting Table and learned from a
+ * scroll (doc 53 §4.2). A station never needs anything only it, or a station
+ * made after it, can make: the Anvil is raw ore and wood, never ingots, so
+ * the first anvil is reachable from the table alone.
+ */
+function station(id: string, inputs: readonly CraftIngredient[], tools: readonly string[]): CraftRecipeDef {
+    return { id, station: 'table', inputs, tools, output: { kind: 'furniture', id, qty: 1 }, learn: 'scroll' };
 }
 
 /**
@@ -134,6 +145,21 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     tool('recipe_scroll', [{ itemId: 'plant_fiber', qty: 4 }, { itemId: 'feather', qty: 1 }], []),
     tool('blueprint', [{ itemId: 'plant_fiber', qty: 4 }, { itemId: 'feather', qty: 1 }], ['ruler']),
     tool('toolbox', [{ itemId: 'plank', qty: 3 }, { itemId: 'nails', qty: 4 }], ['hammer', 'saw']),
+
+    // ─── stations (doc 53 §4.2) ───
+    // Wheel → loom → machine is the textile chain: each needs what the one
+    // before it makes. The Crafting Table itself is not here — it is bought
+    // (doc 53 §2.3), because nothing can be crafted before there is one.
+    station('anvil', [{ itemId: 'iron_ore', qty: 4 }, { itemId: 'wood', qty: 4 }], ['hammer']),
+    station('spinning_wheel', [{ itemId: 'plank', qty: 3 }, { itemId: 'twigs', qty: 4 }], ['saw', 'hammer']),
+    station('loom', [{ itemId: 'plank', qty: 4 }, { itemId: 'string', qty: 4 }], ['saw', 'hammer']),
+    station(
+        'sewing_machine',
+        [{ itemId: 'iron_ingot', qty: 2 }, { itemId: 'nails', qty: 5 }, { itemId: 'cloth', qty: 1 }],
+        ['hammer', 'needle'],
+    ),
+    station('potters_wheel', [{ itemId: 'clay', qty: 6 }, { itemId: 'plank', qty: 2 }], ['saw']),
+    station('tool_rack', [{ itemId: 'plank', qty: 2 }, { itemId: 'nails', qty: 2 }], ['saw', 'hammer']),
 ];
 
 const BY_ID: ReadonlyMap<string, CraftRecipeDef> = new Map(CRAFT_RECIPES.map(recipe => [recipe.id, recipe]));
