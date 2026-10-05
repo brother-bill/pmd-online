@@ -1,0 +1,267 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { signal } from '@angular/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
+import {
+    PartySessionService,
+    type PeerPresence,
+} from '../../../../core/services/party/party-session.service';
+import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
+import { ChatService } from '../../../../core/services/chat/chat.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { AssetService } from '../../../../core/services/asset.service';
+import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
+import { BALANCE } from '../../../config/balance.config';
+import type { PeerConnectionView } from '../../../lib/multiplayer/party-status';
+import { PartySidebarComponent } from './party-sidebar.component';
+
+/**
+ * The party rail holds still while a turn clock comes, ticks and goes (owner
+ * report 2026-10-05: "the right side UI is getting clunky. Lots of shifting
+ * UI, I think because of the timer"), and a screen reader hears that clock
+ * twice, not once a second.
+ *
+ * jsdom does no layout, so "holds still" is asserted as structure: the
+ * rail's children are the same elements in the same order with and without
+ * a clock, and the clock's slot is only ever made invisible. The CSS that
+ * gives the slot its fixed one-line height is pinned at the bottom.
+ */
+
+const PACK_DIR = ['public/i18n', 'apps/pmd-online/public/i18n']
+    .map(path => join(process.cwd(), path))
+    .find(existsSync)!;
+const EN = JSON.parse(readFileSync(join(PACK_DIR, 'en.json'), 'utf-8')) as Record<string, unknown>;
+
+function lookup(key: string): unknown {
+    let node: unknown = EN;
+    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
+    return node;
+}
+
+const transStub = {
+    instant: (key: string, params?: Record<string, unknown>) => {
+        const text = lookup(key);
+        if (typeof text !== 'string') throw new Error(`missing en.json key: ${key}`);
+        return text.replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? ''));
+    },
+};
+
+const NOW = 7_000_000;
+const SELF = 'me';
+const BO = 'bo';
+const T = BALANCE.coopTurnTimeoutMs;
+const G = BALANCE.coopTurnClockGraceMs;
+
+function peer(peerId: string, name: string): PeerPresence {
+    return {
+        peerId,
+        name,
+        species: 'Eevee',
+        badge: '',
+        rankTier: 0,
+        location: 'dungeon',
+        floor: 3,
+        hp: 20,
+        maxHp: 30,
+        x: 0,
+        y: 0,
+        level: 9,
+        st: '',
+        lastSeen: NOW,
+    };
+}
+
+class FakeSession {
+    readonly selfId = SELF;
+    readonly isActive = signal(true);
+    readonly peers = signal<PeerPresence[]>([peer(BO, 'Bo')]);
+    connectionFor(): PeerConnectionView {
+        return { state: 'connected', rttMs: 48 };
+    }
+}
+
+interface RoundPeer {
+    peerId: string;
+    spent: number;
+    allowance: number;
+    lastAction: string | null;
+    inDanger: boolean;
+    engaged: boolean;
+    downed: boolean;
+}
+
+/** A two-player co-op floor, in a fight, round 0. */
+class FakeFloorSync {
+    readonly isSyncing = signal(true);
+    readonly myTurn = signal(true);
+    readonly round = signal(0);
+    readonly hostId = signal<string | null>(BO);
+    readonly match = signal(null);
+    readonly turnClocks = signal<ReadonlyMap<string, number>>(new Map());
+    readonly roundPeers = signal<RoundPeer[]>([
+        { peerId: SELF, spent: 0, allowance: 1, lastAction: null, inDanger: true, engaged: true, downed: false },
+        { peerId: BO, spent: 0, allowance: 1, lastAction: null, inDanger: true, engaged: true, downed: false },
+    ]);
+    isSpectator = () => false;
+    isEliminated = () => false;
+    isTeammate = () => true;
+    seats = () => [];
+}
+
+function render() {
+    const session = new FakeSession();
+    const floorSync = new FakeFloorSync();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: PartySessionService, useValue: session },
+            { provide: FloorSyncService, useValue: floorSync },
+            { provide: TranslationService, useValue: transStub },
+            { provide: DialogService, useValue: {} },
+            { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
+            {
+                provide: ChatService,
+                useValue: { chatEnabled: () => false, isMuted: () => false, toggleMute: vi.fn() },
+            },
+            {
+                provide: DungeonTurnStore,
+                useValue: {
+                    dungeonActive: signal(true),
+                    playerEntity: signal(null),
+                    entities: signal([]),
+                },
+            },
+        ],
+    });
+    const fixture: ComponentFixture<PartySidebarComponent> =
+        TestBed.createComponent(PartySidebarComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const slot = () => root.querySelector<HTMLElement>('.wait-line')!;
+    const live = () =>
+        root.querySelector<HTMLElement>('.sr-only[role="status"]')!.textContent!.trim();
+    /** The rail's own children, by class: what a reflow would reorder. */
+    const shape = () =>
+        [...root.querySelector('aside')!.children].map(el => `${el.tagName}.${el.classList[0]}`);
+    /** Let `seconds` of wall clock pass, one heartbeat at a time. */
+    const tick = (seconds = 1) => {
+        for (let i = 0; i < seconds; i++) {
+            vi.advanceTimersByTime(1000);
+            fixture.detectChanges();
+        }
+    };
+    return { fixture, floorSync, root, slot, live, shape, tick };
+}
+
+describe('party sidebar turn clock (owner report 2026-10-05)', () => {
+    beforeEach(() => vi.useFakeTimers({ now: NOW }));
+    afterEach(() => vi.useRealTimers());
+
+    it('reserves the clock slot while the floor syncs: present, empty and invisible', () => {
+        const { slot, live } = render();
+        expect(slot()).not.toBeNull();
+        expect(slot().classList).toContain('idle');
+        expect(slot().textContent!.trim()).toBe('');
+        expect(slot().getAttribute('aria-hidden')).toBe('true');
+        expect(live()).toBe('');
+    });
+
+    it('our clock fills the slot after the grace without adding, removing or moving anything', () => {
+        const { fixture, floorSync, slot, shape, tick } = render();
+        floorSync.turnClocks.set(new Map([[SELF, NOW + T]]));
+        fixture.detectChanges();
+        const before = shape();
+
+        // Inside the grace: an ordinary turn shows nothing.
+        tick(G / 1000 - 1);
+        expect(slot().classList).toContain('idle');
+
+        tick();
+        expect(slot().classList).not.toContain('idle');
+        expect(slot().querySelector('.wait-label')!.textContent!.trim()).toBe('⏳ Your move');
+        expect(slot().querySelector('.wait-secs')!.textContent!.trim()).toBe(`${(T - G) / 1000}s`);
+        expect(shape()).toEqual(before);
+
+        tick(3);
+        expect(slot().querySelector('.wait-secs')!.textContent!.trim()).toBe(
+            `${(T - G) / 1000 - 3}s`,
+        );
+        expect(shape()).toEqual(before);
+
+        // We act: the clock goes, the slot stays.
+        floorSync.myTurn.set(false);
+        floorSync.turnClocks.set(new Map());
+        fixture.detectChanges();
+        expect(slot().classList).toContain('idle');
+        expect(shape()).toEqual(before);
+    });
+
+    it('a screen reader hears the countdown twice — at the start and the final warning', () => {
+        const { fixture, floorSync, live, tick } = render();
+        floorSync.turnClocks.set(new Map([[SELF, NOW + T]]));
+        fixture.detectChanges();
+        const heard: string[] = [];
+        let last = live();
+        for (let s = 0; s < T / 1000 + 2; s++) {
+            tick();
+            if (live() !== last) heard.push(live());
+            last = live();
+        }
+        const warn = BALANCE.coopTurnClockWarnMs / 1000;
+        expect(heard).toEqual([
+            `⏳ Your move · ${(T - G) / 1000}s left`,
+            `⏳ Your move · ${warn}s left`,
+        ]);
+    });
+
+    it('waiting on a teammate also waits out the grace, then names them in the same slot', () => {
+        const { fixture, floorSync, slot, live, shape, tick } = render();
+        const before = shape();
+        floorSync.myTurn.set(false);
+        floorSync.roundPeers.update(peers =>
+            peers.map(p => (p.peerId === SELF ? { ...p, spent: 1, lastAction: 'Wait' } : p)),
+        );
+        floorSync.turnClocks.set(new Map([[BO, NOW + T]]));
+        fixture.detectChanges();
+        expect(slot().classList).toContain('idle');
+        expect(live()).toBe('');
+
+        tick(G / 1000);
+        expect(slot().querySelector('.wait-label')!.textContent!.trim()).toBe('⏳ Waiting for Bo');
+        expect(live()).toBe(`⏳ Waiting for Bo · ${(T - G) / 1000}s`);
+        expect(shape()).toEqual(before);
+    });
+});
+
+describe('party sidebar layout CSS (owner report 2026-10-05)', () => {
+    const SOURCE = readFileSync(
+        join(
+            PACK_DIR,
+            '../../src/app/shared/components/overlays/dungeon-hud-overlay/party-sidebar.component.ts',
+        ),
+        'utf8',
+    );
+    const rule = (selector: string) => {
+        const at = SOURCE.indexOf(`\n            ${selector} {`);
+        expect(at, selector).toBeGreaterThan(-1);
+        return SOURCE.slice(at, SOURCE.indexOf('}', at));
+    };
+
+    it('the clock slot is one fixed line, hidden rather than removed', () => {
+        const slot = rule('.wait-line');
+        expect(slot).toMatch(/\bheight: calc\(/);
+        expect(slot).toContain('white-space: nowrap');
+        expect(rule('.wait-line.idle')).toContain('visibility: hidden');
+        expect(rule('.wait-line.idle')).not.toContain('display: none');
+        expect(rule('.wait-secs')).toContain('font-variant-numeric: tabular-nums');
+    });
+
+    it('nothing that changes each round or each ping can wrap a line taller', () => {
+        expect(rule('.banner-line')).toContain('white-space: nowrap');
+        expect(rule('.turn-banner')).toMatch(/min-height: calc\(2 \*/);
+        expect(rule('.peer-name')).toContain('white-space: nowrap');
+        expect(rule('.ping-chip')).toContain('font-variant-numeric: tabular-nums');
+        expect(rule('.ping-chip')).toMatch(/min-width: \d+ch/);
+    });
+});

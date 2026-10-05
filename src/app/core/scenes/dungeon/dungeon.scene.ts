@@ -19,6 +19,7 @@ import { SimpleDungeonRenderer } from '../../../shared/lib/dungeon/dungeon-rende
 import { DungeonObjectManager } from '../../../shared/lib/dungeon/dungeon-object-manager/dungeon-object-manager';
 import { DungeonItemManager } from '../../../shared/lib/dungeon/dungeon-item-manager/dungeon-item-manager';
 import { DungeonStateManager } from '../../../shared/lib/dungeon/dungeon-state';
+import { dungeonPropDepth, enableDungeonYSort } from '../../../shared/lib/dungeon/dungeon-depth';
 import { DialogService } from '../../services/dialog/dialog.service';
 import { StorySayService } from '../../services/dialog/story-say.service';
 import { DialogDungeonGeneratorComponent } from '../../../shared/components/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
@@ -906,6 +907,10 @@ export class DungeonScene extends BaseScene {
     override onInit() {}
 
     override async onCreate() {
+        // Pokémon and standing props sort by their feet (dungeon-depth.ts).
+        // First, before any driver builds a body.
+        enableDungeonYSort(this);
+
         // Hold the floor invisible until entities are spawned — the tilemap
         // renders synchronously in buildDungeon, several awaits before
         // enemies/allies exist (visible pop-in otherwise). Camera alpha so
@@ -9944,7 +9949,11 @@ export class DungeonScene extends BaseScene {
         );
     }
 
-    /** The golden treasure chest prop (texture lives on the CDN item set). */
+    /**
+     * The golden treasure chest prop (texture lives on the CDN item set).
+     * Sorted with the Pokémon by its tile row, so the hero walking up to it
+     * from below draws over it (owner 2026-10-05).
+     */
     private async placeGoldenChest(pos: GridPosition): Promise<{ destroy(): void } | null> {
         const key = 'Chest_Gold.None';
         if (!this.textures.exists(key)) {
@@ -9961,7 +9970,7 @@ export class DungeonScene extends BaseScene {
         const chest = this.add
             .image(tileToWorld(pos.x), tileToWorld(pos.y), key)
             .setDisplaySize(tile, tile)
-            .setDepth(500);
+            .setDepth(dungeonPropDepth(pos.y));
         return { destroy: () => chest.destroy() };
     }
 

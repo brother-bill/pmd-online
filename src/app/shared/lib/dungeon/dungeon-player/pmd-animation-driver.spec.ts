@@ -5,6 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import { PMDAnimationDriver, setPokemonBaseTint } from './pmd-animation-driver';
+import { BALANCE } from '../../../config/balance.config';
+import { tileToWorld } from '../../../config/dungeon.config';
+import { dungeonActorDepth, dungeonPropDepth, enableDungeonYSort } from '../dungeon-depth';
 
 // Measured from assets.tahatime.com/sprites/0025/0000/{Idle,Walk,Attack}-Shadow.json
 // and manifest.json on 2026-10-02. Idle is a 240×448 sheet, NOT a sprite that
@@ -59,7 +62,7 @@ function atlasFrames(key: string, prefix: string, info: typeof ATLAS.Idle) {
     return frames;
 }
 
-async function setup(initial = ['Idle', 'Walk', 'Attack']) {
+async function setup(initial = ['Idle', 'Walk', 'Attack'], opts: { ySorted?: boolean } = {}) {
     const manifest = makeSpriteManifest(Object.keys(ATLAS));
     const xml = new DOMParser().parseFromString(`<AnimData><Anims>${Object.entries(ATLAS).map(([name, info]) =>
         `<Anim><Name>${name}</Name><FrameWidth>${info.width}</FrameWidth><FrameHeight>${info.height}</FrameHeight>` +
@@ -112,6 +115,7 @@ async function setup(initial = ['Idle', 'Walk', 'Attack']) {
     });
     const manager = new PokemonSpriteManager(fake.scene, '0025', { animations: initial });
     await manager.loadStandalone();
+    if (opts.ySorted) enableDungeonYSort(fake.scene);
     const driver = new PMDAnimationDriver(fake.scene, manager);
     const { sprite, shadow } = driver.initSprites(100, 200);
     return { fake, manager, driver, sprite, shadow, tints };
@@ -236,5 +240,61 @@ describe('PMDAnimationDriver shadow masks', () => {
         shadow.setVisible(false);
         driver.playWalk('down');
         expect(shadow.visible).toBe(false);
+    });
+});
+
+// Owner 2026-10-05: the Bidoof chest drew over the hero walking up to it from
+// below. Bodies in a dungeon sort by their feet now, and the chest with them.
+describe('PMDAnimationDriver dungeon y-sort', () => {
+    it('keeps the flat depth 10 in a scene that does not sort (the towns sort their own)', async () => {
+        const { fake, sprite, shadow } = await setup();
+        sprite.y = 900;
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.depth).toBe(10);
+        expect(shadow.depth).toBe(9);
+    });
+
+    it('draws the body at its feet depth from the first frame, and follows a walk every frame', async () => {
+        const { fake, sprite, shadow } = await setup(undefined, { ySorted: true });
+        expect(sprite.depth).toBe(dungeonActorDepth(200));
+        // Halfway through a step south: the depth moves with the tween, not per tile
+        sprite.y = 212;
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.depth).toBe(dungeonActorDepth(212));
+        expect(sprite.depth).toBeGreaterThan(dungeonActorDepth(200));
+        // Shadows stay flat, under every body and every standing prop
+        expect(shadow.depth).toBe(9);
+    });
+
+    it('puts the hero in front of a chest from below and behind it from above', async () => {
+        const chestRow = 5;
+        const { fake, sprite } = await setup(undefined, { ySorted: true });
+        sprite.y = tileToWorld(chestRow + 1);
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.depth).toBeGreaterThan(dungeonPropDepth(chestRow));
+        sprite.y = tileToWorld(chestRow - 1);
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.depth).toBeLessThan(dungeonPropDepth(chestRow));
+    });
+
+    it('brackets accessories by the sorted offset, which never reaches a neighbouring row', async () => {
+        const { driver } = await setup(undefined, { ySorted: true });
+        const offset = (driver as unknown as { accessoryDepthOffset: number }).accessoryDepthOffset;
+        expect(offset).toBe(BALANCE.accessoryDepthOffsetSorted);
+    });
+
+    it('stops sorting a body a cutscene pinned, and one that was destroyed', async () => {
+        const pinned = await setup(undefined, { ySorted: true });
+        pinned.driver.pinDepth(9000);
+        pinned.sprite.y = 400;
+        pinned.fake.fireSceneEvent('postupdate');
+        expect(pinned.sprite.depth).toBe(9000);
+
+        const gone = await setup(undefined, { ySorted: true });
+        const setDepth = vi.spyOn(gone.sprite, 'setDepth');
+        gone.sprite.emit('destroy');
+        gone.sprite.y = 400;
+        gone.fake.fireSceneEvent('postupdate');
+        expect(setDepth).not.toHaveBeenCalled();
     });
 });

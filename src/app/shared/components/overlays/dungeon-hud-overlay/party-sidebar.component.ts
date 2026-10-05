@@ -17,7 +17,7 @@ import { FloorSyncService } from '../../../../core/services/party/floor-sync.ser
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
-import { visibleTurnClocks } from '../../../lib/multiplayer/turn-clock';
+import { TurnClockAnnouncer, visibleTurnClocks } from '../../../lib/multiplayer/turn-clock';
 import { teamLetter, teamShape } from '../../../lib/multiplayer/dojo-ruleset';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
@@ -82,60 +82,78 @@ import { locationKeyFor } from '../../../config/scene-registry';
                 t(sparring() ? 'story.party.sidebar.match' : 'story.party.sidebar.members')
             ">
             @if (floorSync.isSyncing()) {
+            <!-- Nothing in the rail may move when the turn changes hands
+                 (owner report 2026-10-05: "lots of shifting UI"). In a
+                 fight the banner is two lines that never wrap — the round,
+                 then whose move — with a long name list cut short (the
+                 whole of it is still in the DOM for a screen reader), and
+                 it is never shorter than those two lines while exploring.
+                 Only the "down" sentence may run longer: it is the way
+                 back, so it is never cut. -->
             <div class="turn-banner" role="status" [class.mine]="floorSync.myTurn()" [class.roam]="!anyEngaged()">
-                @if (sparring()) {
-                <!-- Arena banner (doc 25 §6): round, game, and whose move -->
-                <span class="round-no">{{ matchLabel() }}</span>
-                @if (spectating()) {
-                — {{ t('story.dojo.match.spectating') }}
-                } @else if (selfEliminated()) {
-                — {{ t('story.dojo.match.you-down') }}
+                @if (sparring() || (!selfDown() && anyEngaged())) {
+                <span class="banner-line">
+                    <span class="round-no">{{
+                        sparring()
+                            ? matchLabel()
+                            : t('story.party.round', { round: floorSync.round() + 1 })
+                    }}</span>
+                    @if (selfInDanger()) {
+                    <span
+                        class="danger-chip"
+                        role="img"
+                        [attr.aria-label]="t('story.party.enemy-near-label')"
+                        >{{ t('story.party.enemy-near') }}</span
+                    >
+                    }
+                </span>
+                <span class="banner-line">{{ turnStatus() }}</span>
                 } @else {
-                {{
-                    floorSync.myTurn()
-                        ? '— ' + t('story.dojo.match.your-move')
-                        : '— ' + t('story.dojo.match.waiting', { names: waitingLabel() })
-                }}
+                <span class="banner-text">
+                    {{ selfDown() ? t('story.party.down') : t('story.party.exploring') }}
+                    @if (selfInDanger()) {
+                    <span
+                        class="danger-chip"
+                        role="img"
+                        [attr.aria-label]="t('story.party.enemy-near-label')"
+                        >{{ t('story.party.enemy-near') }}</span
+                    >
+                    }
+                </span>
                 }
-                } @else if (selfDown()) {
-                {{ t('story.party.down') }}
-                } @else if (!anyEngaged()) {
-                {{ t('story.party.exploring') }}
-                } @else {
-                <span class="round-no">{{
-                    t('story.party.round', { round: floorSync.round() + 1 })
+            </div>
+            <!-- The turn clock's slot (doc 10 §3). Who the round is gated on
+                 once WE have acted, or our own seconds left — either way
+                 only after the clock's grace, like the sprite's bubble. The
+                 box is always here while the floor syncs and is only made
+                 invisible when empty, at a fixed one-line height, so the
+                 clock appearing, ticking or going never moves a thing below
+                 it. A peer parked on the stairs is never on it: they left
+                 the round, so nothing is waiting for them.
+
+                 It is aria-hidden because it changes every second; the
+                 region after it is what a screen reader hears, and that
+                 speaks twice per clock (TurnClockAnnouncer). -->
+            <div class="wait-line" aria-hidden="true" [class.idle]="!clockLine()">
+                @if (clockLine(); as clock) {
+                <span class="wait-label">{{
+                    clock.kind === 'wait'
+                        ? t('story.party.clock.waiting', { names: clock.names })
+                        : t('story.party.clock.yours')
                 }}</span>
+                <span class="wait-secs">{{
+                    t('story.party.clock.seconds', { seconds: clock.seconds })
+                }}</span>
+                }
+            </div>
+            <div class="sr-only" role="status" aria-live="polite">
+                @if (clockCue(); as cue) {
                 {{
-                    floorSync.myTurn()
-                        ? '— ' + t('story.party.your-move')
-                        : '— ' + t('story.party.waiting', { names: waitingLabel() })
+                    cue.kind === 'wait'
+                        ? t('story.party.waiting-on', { names: cue.names, seconds: cue.seconds })
+                        : t('story.party.your-clock', { seconds: cue.seconds })
                 }}
                 }
-                @if (selfInDanger()) {
-                <span
-                    class="danger-chip"
-                    role="img"
-                    [attr.aria-label]="t('story.party.enemy-near-label')"
-                    >{{ t('story.party.enemy-near') }}</span
-                >
-                }
-            </div>
-            }
-            @if (waitingOn(); as wait) {
-            <!-- Who the round is actually gated on, and how long that can
-                 still last (doc 10 §3). The banner above says "waiting for
-                 …" in passing; this line is the answer to "am I stuck?" —
-                 named players, and the AFK backstop counting down. A peer
-                 parked on the stairs is never on it: they left the round,
-                 so nothing is waiting for them. -->
-            <div class="wait-line" role="status" aria-live="polite">
-                {{ t('story.party.waiting-on', { names: wait.names, seconds: wait.seconds }) }}
-            </div>
-            } @else if (ownClock(); as clock) {
-            <!-- Our own turn clock, in words: the sprite's countdown is
-                 visual, and this is what a screen reader hears instead. -->
-            <div class="wait-line" role="status" aria-live="polite">
-                {{ t('story.party.your-clock', { seconds: clock.seconds }) }}
             </div>
             }
             @if (floorSync.hostId() === session.selfId) {
@@ -161,6 +179,9 @@ import { locationKeyFor } from '../../../config/scene-registry';
             }
             @for (peer of session.peers(); track peer.peerId) {
             <div class="peer" [class.opponent]="isOpponent(peer.peerId)">
+                <!-- One line, always: the name gives way (ellipsis) to the
+                     chips on the right, so a round chip changing from "…"
+                     to "✓ Attack 1/2" never wraps the card taller -->
                 <div class="peer-name">
                     @if (teamMarkFor(peer.peerId); as mark) {
                     <!-- Sides read as SHAPE + LETTER; colour carries nothing -->
@@ -168,7 +189,7 @@ import { locationKeyFor } from '../../../config/scene-registry';
                     <span class="sr-only">{{ mark.label }}. </span>
                     }
                     <app-rank-badge [rank]="rankBadge(peer)" />
-                    {{ peer.name }}
+                    <span class="peer-label">{{ peer.name }}</span>
                     @if (peer.peerId === floorSync.hostId()) {
                     <!-- The floor host (doc 51 §5): a crown for the eye, the
                          word for a screen reader. Never in town — hostId is
@@ -196,6 +217,7 @@ import { locationKeyFor } from '../../../config/scene-registry';
                         {{ chat.isMuted(peer.name) ? '🔇' : '🔈' }}
                     </button>
                     }
+                    <span class="peer-chips">
                     @if (isDown(peer.peerId)) {
                     <!-- Doc 10 §5: a body on the floor, said in the rail as
                          well as in the log — glyph AND word, like every other
@@ -219,6 +241,7 @@ import { locationKeyFor } from '../../../config/scene-registry';
                     @if (roundChipFor(peer.peerId); as chip) {
                     <span class="round-chip" [class.done]="chip.done">{{ chip.label }}</span>
                     }
+                    </span>
                 </div>
                 <div class="peer-detail">
                     @if (sparring()) {
@@ -299,6 +322,29 @@ import { locationKeyFor } from '../../../config/scene-registry';
                 color: var(--pmd-info);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 text-align: center;
+                /* Two lines tall whatever it says, so a fight starting or
+                   ending never resizes it (the wait slot below holds still
+                   for the same reason). Explicit line-height: the box is
+                   sized in lines, and the emoji in these strings come from
+                   the fallback face, whose normal line is taller. */
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                box-sizing: content-box;
+                line-height: 1.3;
+                min-height: calc(2 * 1.3 * 11px * var(--ui-font-scale, 1));
+            }
+
+            /* One line, never wrapped: a long list of names is cut short
+               for the eye rather than pushing the rail down */
+            .banner-line {
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .turn-banner .danger-chip {
+                margin-left: 4px;
             }
 
             .turn-banner.mine {
@@ -315,7 +361,10 @@ import { locationKeyFor } from '../../../config/scene-registry';
                 font-weight: bold;
             }
 
-            /* Reads as a note under the banner, not a second banner */
+            /* Reads as a note under the banner, not a second banner. A
+               reserved box: one line, a fixed height, hidden rather than
+               removed when there is no clock — so it never moves the cards
+               below it when it comes, ticks or goes. */
             .wait-line {
                 background: var(--hud-panel-bg);
                 border: var(--hud-panel-border);
@@ -324,11 +373,75 @@ import { locationKeyFor } from '../../../config/scene-registry';
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: var(--pmd-gold-bright);
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                text-align: center;
+                display: flex;
+                justify-content: space-between;
+                gap: 6px;
+                white-space: nowrap;
+                box-sizing: content-box;
+                line-height: 1.3;
+                height: calc(1.3 * 10px * var(--ui-font-scale, 1));
+                overflow: hidden;
+                transition:
+                    opacity 0.2s ease,
+                    visibility 0.2s;
+            }
+
+            .wait-line.idle {
+                opacity: 0;
+                visibility: hidden;
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                .wait-line {
+                    transition: none;
+                }
+            }
+
+            .wait-label {
+                flex: 1 1 auto;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            /* Same-width digits, right-aligned in a box wide enough for
+               two of them, so 10s becoming 9s moves nothing */
+            .wait-secs {
+                flex: none;
+                min-width: 3ch;
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+
+            /* The name row is one line whatever its chips say: the name
+               shrinks (and is cut with an ellipsis) before anything wraps */
+            .peer-name {
+                display: flex;
+                align-items: center;
+                gap: 2px;
+                white-space: nowrap;
+            }
+
+            .peer-label {
+                flex: 0 1 auto;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .peer-chips {
+                margin-left: auto;
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                flex: 0 1 auto;
+                min-width: 0;
             }
 
             .round-chip {
-                float: right;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 color: var(--pmd-gold-bright);
                 opacity: 0.9;
@@ -339,8 +452,7 @@ import { locationKeyFor } from '../../../config/scene-registry';
             }
 
             .danger-chip {
-                float: right;
-                margin-left: 4px;
+                flex: none;
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 color: #ff8a65;
             }
@@ -349,8 +461,7 @@ import { locationKeyFor } from '../../../config/scene-registry';
                shows when both are true (the chip is the more urgent fact,
                and a body has no combat range of its own). */
             .down-chip {
-                float: right;
-                margin-left: 4px;
+                flex: none;
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 font-weight: bold;
                 color: #ff8a80;
@@ -397,9 +508,15 @@ import { locationKeyFor } from '../../../config/scene-registry';
                 margin-left: 4px;
             }
 
+            /* A fixed minimum width and same-width digits: the round trip
+               is re-measured every few seconds, and 48ms becoming 112ms
+               must not re-wrap the line beside it and grow the card */
             .ping-chip {
                 float: right;
                 margin-left: 4px;
+                min-width: 8ch;
+                text-align: right;
+                font-variant-numeric: tabular-nums;
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 opacity: 0.85;
             }
@@ -736,49 +853,99 @@ export class PartySidebarComponent implements OnDestroy {
     }
 
     /**
-     * "Waiting for <name> · <n>s", or null when we are not waiting on anyone.
-     *
-     * Shown only once WE have nothing left to do (`!myTurn`) — that is the
-     * moment a stalled round is indistinguishable from a broken one, and it
-     * is what this line exists to answer. The seconds are the soonest of the
-     * named players' co-op turn clocks (`FloorSyncService.turnClocks`, 15s a
-     * turn): every client builds them from the same ordered events, so the
-     * number agrees on both screens without anyone publishing it. No clock
-     * (one player standing) means no line: the banner already names them.
+     * The banner's second line in a fight: whose move it is. Its own line
+     * (no leading dash) so it can be cut short without touching the round.
      */
-    protected waitingOn(): { names: string; seconds: number } | null {
-        if (!this.floorSync.isSyncing() || this.floorSync.myTurn()) return null;
-        const names = this.laggardNames();
-        if (names.length === 0) return null;
-        // Read the tick so the countdown re-renders (zoneless: nothing else
-        // in this component moves between rounds)
-        this.clockTick();
-        const now = Date.now();
-        const deadlines = [...this.floorSync.turnClocks()]
-            .filter(([peerId]) => peerId !== this.session.selfId)
-            .map(([, at]) => at);
-        if (deadlines.length === 0) return null;
-        return {
-            names: names.join(', '),
-            seconds: Math.max(0, Math.ceil((Math.min(...deadlines) - now) / 1000)),
-        };
+    protected turnStatus(): string {
+        const mine = this.floorSync.myTurn();
+        if (this.sparring()) {
+            if (this.spectating()) return this.t('story.dojo.match.spectating');
+            if (this.selfEliminated()) return this.t('story.dojo.match.you-down');
+            return mine
+                ? this.t('story.dojo.match.your-move')
+                : this.t('story.dojo.match.waiting', { names: this.waitingLabel() });
+        }
+        return mine
+            ? this.t('story.party.your-move')
+            : this.t('story.party.waiting', { names: this.waitingLabel() });
     }
 
     /**
-     * "Your move · <n>s left" — the text twin of the clock over OUR sprite
-     * (owner report 2026-09-30), on the same grace, so a screen reader hears
-     * that the turn is about to be skipped when a sighted player would see
-     * it. Null in solo, before the grace, and once we have acted.
+     * What the clock slot shows, or null to hold it empty. Either "Waiting
+     * for <names> · <n>s" once WE have nothing left to do (the moment a
+     * stalled round is indistinguishable from a broken one), or "Your move ·
+     * <n>s" — the text twin of the clock over OUR sprite (owner report
+     * 2026-09-30).
+     *
+     * Both wait out the clock's grace (`visibleTurnClocks`), like the
+     * sprite's bubble: until 2026-10-05 the waiting line came up the instant
+     * we acted, so every ordinary free-roam step blinked it on and off. The
+     * seconds are the soonest of the co-op turn clocks
+     * (`FloorSyncService.turnClocks`, `BALANCE.coopTurnTimeoutMs` a turn):
+     * every client builds them from the same ordered events, so the number
+     * agrees on both screens without anyone publishing it. No clock (one
+     * player standing, or solo) means an empty slot.
+     *
+     * `id` names the clock for the announcer — whose, and which deadline.
      */
-    protected ownClock(): { seconds: number } | null {
-        if (!this.floorSync.isSyncing() || !this.floorSync.myTurn()) return null;
-        this.clockTick();
-        const mine = visibleTurnClocks(this.floorSync.turnClocks(), Date.now()).find(
-            view => view.peerId === this.session.selfId,
-        );
-        // An object, not the number: 0s left is still a line to read
-        return mine ? { seconds: mine.seconds } : null;
-    }
+    protected readonly clockLine = computed(
+        (): {
+            id: string;
+            kind: 'wait' | 'yours';
+            names: string;
+            seconds: number;
+        } | null => {
+            if (!this.floorSync.isSyncing()) return null;
+            // Read the tick so the countdown re-renders (zoneless: nothing
+            // else here moves between rounds)
+            this.clockTick();
+            const clocks = this.floorSync.turnClocks();
+            const views = visibleTurnClocks(clocks, Date.now());
+            const selfId = this.session.selfId;
+            if (this.floorSync.myTurn()) {
+                const mine = views.find(view => view.peerId === selfId);
+                if (!mine) return null;
+                return {
+                    id: `yours@${clocks.get(selfId)}`,
+                    kind: 'yours',
+                    names: '',
+                    seconds: mine.seconds,
+                };
+            }
+            const names = this.laggardNames();
+            const soonest = views.find(view => view.peerId !== selfId);
+            if (names.length === 0 || !soonest) return null;
+            const label = names.join(', ');
+            return {
+                id: `wait:${label}@${clocks.get(soonest.peerId)}`,
+                kind: 'wait',
+                names: label,
+                seconds: soonest.seconds,
+            };
+        },
+        { equal: (a, b) => a === b || (!!a && !!b && a.id === b.id && a.seconds === b.seconds) },
+    );
+
+    private readonly announcer = new TurnClockAnnouncer();
+
+    /**
+     * What the live region says about the clock: struck when the clock
+     * appears and again at the final warning, and held word for word in
+     * between — the visible slot ticks once a second and is aria-hidden, so
+     * a screen reader is told twice per clock, not twenty times.
+     */
+    protected readonly clockCue = computed(
+        () => {
+            const line = this.clockLine();
+            const cue = this.announcer.update(line?.id ?? null, line?.seconds ?? 0);
+            return line && cue ? { kind: line.kind, names: line.names, seconds: cue.seconds } : null;
+        },
+        {
+            equal: (a, b) =>
+                a === b ||
+                (!!a && !!b && a.kind === b.kind && a.names === b.names && a.seconds === b.seconds),
+        },
+    );
 
     /** Per-peer round status chip — only players the round is gated on. */
     protected roundChipFor(

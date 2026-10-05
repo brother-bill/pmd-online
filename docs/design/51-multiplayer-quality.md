@@ -381,7 +381,8 @@ re-anchors the engine (`TurnEngine.rebaseExternalRound`,
 the floor already is. With the rebase removed, both repro specs fail with
 "World round gap".
 
-**Safety net.** No player's turn can now hold a co-op round past 15s. Each
+**Safety net.** No player's turn can now hold a co-op round past 25s (15s
+until 2026-10-05). Each
 waited-on player has a clock (`BALANCE.coopTurnTimeoutMs`), and at expiry
 the host waits out the rest of their allowance as ordered
 `peerWaited { timedOut }` events. A clock shows over the sprite after 5s,
