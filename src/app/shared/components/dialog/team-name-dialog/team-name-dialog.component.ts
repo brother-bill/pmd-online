@@ -152,7 +152,9 @@ export type TeamNameDialogResult = string;
 
             .field {
                 min-height: 32px;
-                padding: 4px 8px;
+                /* Room for the dialogs' one inset focus ring (styles.scss),
+                   which is painted 5px in from the border edge. */
+                padding: 6px 8px;
                 /* A colour, not --pmd-menu-border (a border-IMAGE value). White
                    at 0.5 holds 4.6:1 against the frame's navy (WCAG 1.4.11),
                    the café sign field's measurement. */
@@ -162,11 +164,6 @@ export type TeamNameDialogResult = string;
                 font: inherit;
                 font-size: 14px;
                 line-height: 1.3;
-            }
-
-            .field:focus-visible {
-                outline: 2px solid var(--pmd-gold);
-                outline-offset: 1px;
             }
 
             .field[aria-invalid='true'] {
