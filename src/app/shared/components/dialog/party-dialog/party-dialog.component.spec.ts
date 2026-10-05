@@ -12,6 +12,10 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { PartyDialogComponent } from './party-dialog.component';
 import { PartyStatusDialogComponent } from '../party-status-dialog/party-status-dialog.component';
 import { environment } from '../../../../../environments/environment';
+import { TradePromptService, type TradeBlock } from '../../../../core/services/trade/trade-prompt.service';
+import type { TradeRequestOutcome } from '../../../../core/services/trade/trade-session.service';
+import type { RequesterLedgerRow } from '../../../lib/multiplayer/trade-protocol';
+import { BALANCE } from '../../../config/balance.config';
 
 /**
  * "Play together": creating a party is a LOCAL act.
@@ -65,13 +69,29 @@ class FakeSession {
     }
 }
 
-async function setup() {
+/** The trade surface the dialog reads (doc 54 §6.1, §6.4); the real one is `trade-prompt.service.spec.ts`'s. */
+class FakeTrades {
+    readonly block = signal<TradeBlock | null>(null);
+    readonly pending = signal<readonly RequesterLedgerRow[]>([]);
+    outcome: TradeRequestOutcome = 'asked';
+    readonly request = vi.fn(async (_peerId: string) => this.outcome);
+    readonly reclaim = vi.fn(async (_tradeId: string) => undefined);
+
+    blocked(): TradeBlock | null {
+        return this.block();
+    }
+}
+
+async function setup(opts: { confirm?: boolean } = {}) {
     const session = new FakeSession();
+    const trades = new FakeTrades();
+    const confirm = vi.fn(async () => opts.confirm ?? false);
     const close = vi.fn();
     await TestBed.configureTestingModule({
         imports: [PartyDialogComponent],
         providers: [
             { provide: PartySessionService, useValue: session },
+            { provide: TradePromptService, useValue: trades },
             { provide: DojoSessionService, useValue: { listen: vi.fn(), refreshTickets: vi.fn() } },
             // The Zosma row's services; with no world configured it renders nothing.
             { provide: WorldDirectoryService, useValue: { load: async () => null } },
@@ -84,7 +104,10 @@ async function setup() {
                         params ? `${key} ${JSON.stringify(params)}` : key,
                 },
             },
-            { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => false, open: vi.fn() } },
+            {
+                provide: DialogService,
+                useValue: { walkFocus: vi.fn(), drivesInput: () => false, open: vi.fn(), confirm },
+            },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
             {
                 provide: LibGamepadService,
@@ -103,7 +126,7 @@ async function setup() {
         Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(
             b => (b.textContent ?? '').trim() === name,
         );
-    return { fixture, root, session, close, button };
+    return { fixture, root, session, trades, confirm, close, button };
 }
 
 afterEach(() => TestBed.resetTestingModule());
@@ -299,5 +322,168 @@ describe('PartyDialogComponent — the Zosma row', () => {
         const create = ui.button('Create a party')!;
         expect(row!.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(ui.button('Join')).toBeDefined();
+    });
+});
+
+describe('PartyDialogComponent — trading (doc 54 §6.1)', () => {
+    const TEDDI = { peerId: 'p-teddi', name: 'Teddi', species: 'Teddiursa' };
+
+    async function inParty(opts: { confirm?: boolean } = {}) {
+        const ui = await setup(opts);
+        await ui.session.createParty();
+        ui.session.peers.set([TEDDI]);
+        ui.fixture.detectChanges();
+        await ui.fixture.whenStable();
+        const trade = () => ui.root.querySelector<HTMLButtonElement>('button.trade')!;
+        const reason = () => ui.root.querySelector('.trade-note.blocked');
+        return { ...ui, trade, reason };
+    }
+
+    it('puts a native Trade button on each member row, named for the member', async () => {
+        const ui = await inParty();
+        const trade = ui.trade();
+        expect(trade.closest('li')?.textContent).toContain('Teddi (Teddiursa)');
+        expect(trade.getAttribute('type')).toBe('button');
+        expect(trade.getAttribute('aria-label')).toBe('story.trade.buttonAria {"name":"Teddi"}');
+        expect(trade.textContent?.trim()).toBe('story.trade.button');
+        expect(trade.getAttribute('aria-disabled')).toBeNull();
+        expect(ui.reason()).toBeNull();
+        // Not on "You", and no row at all with nobody else here.
+        expect(ui.root.querySelector('.peer.self button')).toBeNull();
+    });
+
+    it('asks the member on a press', async () => {
+        const ui = await inParty();
+        ui.trade().click();
+        await ui.fixture.whenStable();
+        expect(ui.trades.request).toHaveBeenCalledWith('p-teddi');
+    });
+
+    for (const [block, key] of [
+        ['busy', 'story.trade.blocked.busy'],
+        ['trading', 'story.trade.blocked.trading'],
+        ['pending-full', 'story.trade.blocked.pendingFull'],
+    ] as const) {
+        it(`is aria-disabled while ${block}, described by the reason shown under the list`, async () => {
+            const ui = await inParty();
+            ui.trades.block.set(block);
+            ui.fixture.detectChanges();
+            const trade = ui.trade();
+            // aria-disabled, not disabled: a pad's focus can still land on it.
+            expect(trade.disabled).toBe(false);
+            expect(trade.getAttribute('aria-disabled')).toBe('true');
+            const reason = ui.reason()!;
+            expect(reason.textContent).toContain(key);
+            if (block === 'pending-full') expect(reason.textContent).toContain(`"max":${BALANCE.trade.maxPending}`);
+            expect(trade.getAttribute('aria-describedby')).toBe(reason.id);
+            trade.click();
+            await ui.fixture.whenStable();
+            expect(ui.trades.request).not.toHaveBeenCalled();
+        });
+    }
+
+    it('comes back on, and the reason goes, when the block lifts', async () => {
+        const ui = await inParty();
+        ui.trades.block.set('trading');
+        ui.fixture.detectChanges();
+        ui.trades.block.set(null);
+        ui.fixture.detectChanges();
+        expect(ui.trade().getAttribute('aria-disabled')).toBeNull();
+        expect(ui.trade().hasAttribute('aria-describedby')).toBe(false);
+        expect(ui.reason()).toBeNull();
+    });
+
+    it('says why a press sent nothing, in a status line', async () => {
+        const ui = await inParty();
+        ui.trades.outcome = 'absent';
+        ui.trade().click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        const status = ui.root.querySelector('.trade-note[role="status"]')!;
+        expect(status.textContent).toContain('story.trade.blocked.absent');
+        expect(status.textContent).toContain('"name":"Teddi"');
+    });
+});
+
+describe('PartyDialogComponent — unfinished trades (doc 54 §6.4)', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+
+    function escrow(id: string, ageDays: number, phase: RequesterLedgerRow['phase'] = 'escrowed'): RequesterLedgerRow {
+        return {
+            id,
+            role: 'requester',
+            phase,
+            h: 1,
+            out: [
+                ['oran_berry', 3],
+                ['big_apple', 1],
+            ],
+            in: [],
+            peerKey: 'KKKKKKKKKKK',
+            peerName: 'Teddi',
+            peerSpecies: 'Teddiursa',
+            createdAt: Date.now() - ageDays * DAY_MS,
+            settledAt: null,
+            expectOut: {},
+        };
+    }
+
+    async function withPending(rows: RequesterLedgerRow[], opts: { confirm?: boolean } = {}) {
+        const ui = await setup(opts);
+        ui.trades.pending.set(rows);
+        ui.fixture.detectChanges();
+        return ui;
+    }
+
+    it('lists each open escrow, with no party needed, and nothing when there is none', async () => {
+        const none = await setup();
+        expect(none.root.querySelector('.unfinished')).toBeNull();
+        TestBed.resetTestingModule();
+
+        const ui = await withPending([escrow('t1', 1)]);
+        const section = ui.root.querySelector('.unfinished')!;
+        expect(section.textContent).toContain('story.trade.pending.heading');
+        const line = section.querySelector('.unfinished-text')!.textContent!;
+        expect(line).toContain('story.trade.pending.line');
+        expect(line).toContain('"name":"Teddi"');
+        expect(line).toContain('story.trade.pending.item');
+        // Too young to take back.
+        expect(section.querySelector('button.reclaim')).toBeNull();
+    });
+
+    it('offers Take them back only once reclaimAfterDays have passed', async () => {
+        const ui = await withPending([
+            escrow('young', BALANCE.trade.reclaimAfterDays - 1),
+            escrow('old', BALANCE.trade.reclaimAfterDays + 1),
+            // Still being written: nothing to take back yet, whatever its age.
+            escrow('writing', BALANCE.trade.reclaimAfterDays + 1, 'escrowing'),
+        ]);
+        const rows = ui.root.querySelectorAll('.unfinished-row');
+        expect(rows).toHaveLength(3);
+        expect(rows[0].querySelector('button.reclaim')).toBeNull();
+        expect(rows[1].querySelector('button.reclaim')).not.toBeNull();
+        expect(rows[2].querySelector('button.reclaim')).toBeNull();
+    });
+
+    it('asks first, saying the risk, with focus on keeping the wait — and a no takes nothing back', async () => {
+        const ui = await withPending([escrow('old', BALANCE.trade.reclaimAfterDays + 1)], { confirm: false });
+        ui.root.querySelector<HTMLButtonElement>('button.reclaim')!.click();
+        await ui.fixture.whenStable();
+        expect(ui.confirm).toHaveBeenCalledTimes(1);
+        expect(ui.confirm).toHaveBeenCalledWith({
+            title: 'story.trade.pending.confirm.title',
+            body: 'story.trade.pending.confirm.body {"name":"Teddi"}',
+            confirmLabel: 'story.trade.pending.confirm.yes',
+            cancelLabel: 'story.trade.pending.confirm.no',
+            defaultTo: 'cancel',
+        });
+        expect(ui.trades.reclaim).not.toHaveBeenCalled();
+    });
+
+    it('takes them back on a yes', async () => {
+        const ui = await withPending([escrow('old', BALANCE.trade.reclaimAfterDays + 1)], { confirm: true });
+        ui.root.querySelector<HTMLButtonElement>('button.reclaim')!.click();
+        await ui.fixture.whenStable();
+        expect(ui.trades.reclaim).toHaveBeenCalledWith('old');
     });
 });

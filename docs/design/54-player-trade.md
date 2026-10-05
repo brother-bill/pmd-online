@@ -645,6 +645,39 @@ What it decided, for TR-4 and TR-5:
 - **The invite does not count cutscenes yet** (§11.5 stays a follow-up):
   `injectActivityBusy()` takes `{ cutscene: true }` for the trade only.
 
+**TR-5 landed 2026-10-05** (`core/services/trade/trade-prompt.service.ts`,
+`trade-request-dialog/**`, the Play Together rows). What it decided, for
+TR-6:
+
+- **`TradePromptService` is the one adapter.** `PhaserGameComponent` builds
+  it, and its constructor makes the boot call, `start()`. It owns
+  `onIncoming`, the request prompt and the table, and the party dialog
+  reads `blocked()`, `request()`, `pending` and `reclaim()` from it.
+- **The asker's table opens at once** on `asked`. It says "Waiting for
+  ‹name›…" with Cancel, and a `declined`/`busy` answer ends there with Done.
+  The partner's table opens after Look's `accept()` has landed, and only
+  if the trade is `open` by then.
+- **The prompt closes itself, and answers nothing,** once `live()` leaves
+  `asked` without it: the asker cancelled, or the machine's own
+  `askTimeoutMs` ran first. The component's own timer, on the same number,
+  declines.
+- **Every table close is `dismiss()`, but only of its own trade.** A newer
+  `ask` (the session lets one through once the old trade stopped moving)
+  closes a finished table without ending the new trade. Cancel is
+  `cancel()` and then a close. The table's view is a `linkedSignal` that
+  keeps the last view of its trade, so it can show how the trade ended.
+- **The bag is re-read on every phase change.** `SaveService.getBag()` is
+  not a signal, and the hand-over is what moves stacks.
+- **The Trade button is `aria-disabled`, not `disabled`** (the roster's
+  rule: a pad's focus stays). One reason line under the list is each
+  button's `aria-describedby`: busy, already trading, or `maxPending`
+  escrows. A press that is refused anyway (`absent`, `not-started`) says
+  why in a status line.
+- **The unfinished-trades line** shows whether or not you are in a party.
+  It lists `escrowing` rows too, but offers Take them back only on an
+  `escrowed` row past `reclaimAfterDays` (`mayReclaim`). The confirm opens
+  with focus on Keep waiting (`defaultTo: 'cancel'`).
+
 The fleet runner gives a ticket ONE predecessor, so the pure machine rides
 with the protocol (TR-1) rather than being its own ticket. The dialog is
 presentational, so it needs only TR-1 and runs beside the ledger and the
