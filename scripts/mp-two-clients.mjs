@@ -1625,7 +1625,13 @@ async function main() {
                         // Doc 55 §4.9: where each teammate is DRAWN, against
                         // where that teammate says it stands.
                         selfId: api.partyState?.().selfId ?? null,
-                        self: d.player ? { x: d.player.position.x, y: d.player.position.y } : null,
+                        // The walker's own SPRITE, in tiles (24px, centred):
+                        // drawn against drawn. The store's player entity lags
+                        // a floor rebuild and read two players on one tile.
+                        self: (() => {
+                            const px = api.playerPos?.();
+                            return px ? { x: px.x / 24 - 0.5, y: px.y / 24 - 0.5 } : null;
+                        })(),
                         dungeonGhosts: api.dungeonGhosts?.() ?? [],
                     };
                 })
@@ -1670,7 +1676,12 @@ async function main() {
                     ghostWorst = Math.max(ghostWorst, gap);
                     if (gap > GHOST_BOUND) {
                         ghostOver++;
-                        diffs.push(`${tag} ${gap.toFixed(2)} tiles off (bound ${GHOST_BOUND})`);
+                        const g = watcher.dungeonGhosts.find(x => x.peerId === walker.selfId);
+                        diffs.push(
+                            `${tag} ${gap.toFixed(2)} tiles off (bound ${GHOST_BOUND}): drawn ` +
+                                `${g.tileX.toFixed(2)},${g.tileY.toFixed(2)} → ${g.tail.x},${g.tail.y} ` +
+                                `(${g.behind} behind), walker at ${walker.self.x.toFixed(2)},${walker.self.y.toFixed(2)}`,
+                        );
                     }
                 }
             }
