@@ -3277,7 +3277,7 @@
                 "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet — flowers, and a can to water them with, are still to come.",
                 "sleep": {
                     "title": "Turn in for the night?",
-                    "confirm": "The bedding is turned down and the lamp is low. Rest here a while. Flowers wait for the daily reset at midnight UTC.",
+                    "confirm": "The bedding is turned down and the lamp is low. Rest here a while. Flowers wait for the daily reset at 2 AM US Eastern (ET).",
                     "yes": "Sleep",
                     "no": "Not yet"
                 },
