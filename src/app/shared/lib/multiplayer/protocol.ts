@@ -99,12 +99,14 @@ export interface RunStartPayload {
      */
     raidWeekKey?: string;
     /**
-     * Expeditions only: the run's STARTER (the party's host for this run)
-     * has not cleared this dungeon, so the WHOLE party enters under the
-     * first-clear cap (doc 02 §3.1, owner 2026-10-05) — a member who has
-     * cleared it included. Absent means the host has cleared it, or the host
-     * is on a build that predates the field; either way each member's own
-     * clear record decides, as before. Never sent as `false`.
+     * Expeditions only: the run's starter OR some member it asked has not
+     * cleared this dungeon (or did not say), so the WHOLE party enters under
+     * the first-clear cap (doc 02 §3.1, doc 55 §4.7, owner 2026-10-05) — a
+     * member who has cleared it included. The name predates the any-member
+     * rule and is kept so an older follower obeys it unchanged. Absent means
+     * every member asked has cleared it, or the starter is on a build that
+     * predates the field; either way each member's own clear record decides.
+     * Never sent as `false`.
      */
     hostFirstClear?: true;
 }

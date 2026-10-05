@@ -387,8 +387,9 @@ const amount = (value: unknown): number | null => {
 
 /**
  * Where a combat log line's key may live. `dungeon.log.` is the combat log's
- * own namespace (doc 30 §1.7) and the rule. `story.dungeon.` is the turn
- * system's four stragglers that still log under the dungeon UI's namespace
+ * own namespace (doc 30 §1.7) and the rule. The story.dungeon namespace is
+ * the turn system's four stragglers that still log under the dungeon UI's
+ * namespace
  * (`story.dungeon.item.no-effect`, `.item.orb-thrown`, `.item.orb-no-effect`,
  * `.status.unaffected`): a host resolving an orb or a status move against an
  * immune foe puts exactly those in an outcome's `log`, and refusing them here
