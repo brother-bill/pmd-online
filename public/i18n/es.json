@@ -218,7 +218,8 @@
         "hint": {
             "open": "Intro/A: abrir",
             "back": "Esc/B: volver",
-            "move": "Flechas/cruceta: mover"
+            "move": "Flechas/cruceta: mover",
+            "road": "Tab: por el camino"
         }
     },
     "story": {

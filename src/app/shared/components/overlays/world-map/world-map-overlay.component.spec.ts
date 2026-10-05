@@ -137,8 +137,12 @@ function nodeButtons(root: HTMLElement): HTMLButtonElement[] {
     return [...root.querySelectorAll<HTMLButtonElement>('button.node')];
 }
 
-function key(fixture: ComponentFixture<WorldMapOverlayComponent>, value: string): KeyboardEvent {
-    const event = new KeyboardEvent('keydown', { key: value, cancelable: true });
+function key(
+    fixture: ComponentFixture<WorldMapOverlayComponent>,
+    value: string,
+    init: KeyboardEventInit = {},
+): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { key: value, cancelable: true, ...init });
     fixture.componentInstance.onKeydown(event);
     fixture.detectChanges();
     return event;
@@ -285,12 +289,12 @@ describe('WorldMapOverlayComponent', () => {
         expect(raid.textContent).toContain(levels);
     });
 
-    it('walks the road with every arrow and opens the node with Enter; Escape backs out', async () => {
+    it('moves with the arrows and opens the node with Enter; Escape backs out', async () => {
         const { fixture, map, dialogOpen } = setup({ arrived: [HOME], cleared: [] });
         const answer = map.open();
         await settle(fixture);
         const buttons = nodeButtons(fixture.nativeElement);
-        // Left/Right are passed by the list and land here.
+        // The arrows are passed by the list and land here.
         expect(key(fixture, 'ArrowRight').defaultPrevented).toBe(true);
         await settle(fixture);
         expect(document.activeElement).toBe(buttons[1]);
@@ -343,14 +347,113 @@ describe('WorldMapOverlayComponent', () => {
         expect(map.isOpen()).toBe(false);
     });
 
-    it('takes the pad: d-pad walks, A opens, B backs out', async () => {
+    /**
+     * Owner, 2026-10-05: the top row's road runs right-to-left, so when the
+     * arrows stepped along the road, Right moved the cursor LEFT there. They
+     * point at the screen now (`nearest-in-direction.spec.ts` holds the
+     * geometry against the real layout); this holds the wiring.
+     */
+    it('arrows go where they point on screen, even where the road runs backwards', async () => {
+        const { fixture, map } = setup({ arrived: [HOME], cleared: [] });
+        void map.open();
+        await settle(fixture);
+        const byId = (id: string) => nodeButtons(fixture.nativeElement).find(b => b.dataset['node'] === id)!;
+        byId('the-sunless-span').focus();
+        key(fixture, 'ArrowLeft');
+        await settle(fixture);
+        expect(document.activeElement).toBe(byId('the-hollow-crown'));
+        key(fixture, 'ArrowRight');
+        key(fixture, 'ArrowRight');
+        await settle(fixture);
+        expect(document.activeElement).toBe(byId('the-riftfall-isles'));
+        key(fixture, 'ArrowDown');
+        await settle(fixture);
+        expect(document.activeElement).toBe(byId('the-northern-reach'));
+        // WASD too.
+        key(fixture, 'w');
+        await settle(fixture);
+        expect(document.activeElement).toBe(byId('the-riftfall-isles'));
+    });
+
+    it('stays put when nothing lies that way — still the map’s key, never a wrap', async () => {
+        const { fixture, map } = setup({ arrived: [HOME], cleared: [] });
+        void map.open();
+        await settle(fixture);
+        const buttons = nodeButtons(fixture.nativeElement);
+        expect(document.activeElement).toBe(buttons[0]);
+        expect(key(fixture, 'ArrowDown').defaultPrevented).toBe(true);
+        expect(key(fixture, 'ArrowLeft').defaultPrevented).toBe(true);
+        await settle(fixture);
+        expect(document.activeElement).toBe(buttons[0]);
+    });
+
+    it('gets Up and Down through the cursor list from a focused node (pass-all)', async () => {
+        const { fixture, map } = setup({ arrived: [HOME], cleared: [] });
+        void map.open();
+        await settle(fixture);
+        const byId = (id: string) => nodeButtons(fixture.nativeElement).find(b => b.dataset['node'] === id)!;
+        const spine = byId('the-spine-of-the-sky');
+        spine.focus();
+        // A real keydown on the row: before, the list ate Up as "previous
+        // along the road" and stopped it before the map ever heard it.
+        const event = new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true });
+        spine.dispatchEvent(event);
+        await settle(fixture);
+        expect(event.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(byId('the-sunless-span'));
+    });
+
+    it('keeps the road order on Tab / Shift+Tab, and lets Tab leave at either end', async () => {
+        const { fixture, map } = setup({ arrived: [HOME], cleared: [] });
+        void map.open();
+        await settle(fixture);
+        const buttons = nodeButtons(fixture.nativeElement);
+        // Back from the first node: not ours — the browser moves focus on.
+        expect(key(fixture, 'Tab', { shiftKey: true }).defaultPrevented).toBe(false);
+        expect(key(fixture, 'Tab').defaultPrevented).toBe(true);
+        await settle(fixture);
+        expect(document.activeElement).toBe(buttons[1]);
+        key(fixture, 'Tab', { shiftKey: true });
+        await settle(fixture);
+        expect(document.activeElement).toBe(buttons[0]);
+        // From the road's last node Tab goes on to the close button.
+        buttons[buttons.length - 1].focus();
+        expect(key(fixture, 'Tab').defaultPrevented).toBe(false);
+        // And from off the road (the close button), Tab is the browser's.
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.close')!.focus();
+        expect(key(fixture, 'Tab').defaultPrevented).toBe(false);
+    });
+
+    it('names Tab in the hint row', async () => {
+        const { fixture, map } = setup({ arrived: [HOME], cleared: [] });
+        void map.open();
+        await settle(fixture);
+        const hints = (fixture.nativeElement as HTMLElement).querySelector('.card-hints')!.textContent!;
+        expect(hints).toContain(lookup('world_map.hint.move'));
+        expect(hints).toContain(lookup('world_map.hint.road'));
+    });
+
+    it('takes the pad: the d-pad points, LB/RB jump to the ends, A opens, B backs out', async () => {
         const { fixture, map, pad, dialogOpen } = setup({ arrived: [HOME], cleared: [] });
         const answer = map.open();
         await settle(fixture);
         const buttons = nodeButtons(fixture.nativeElement);
+        // Nothing below the Wilds: Down stays put, Right moves on.
         pad.next({ type: 'down', action: 'worldMapDown' });
         await settle(fixture);
+        expect(document.activeElement).toBe(buttons[0]);
+        pad.next({ type: 'down', action: 'worldMapRight' });
+        await settle(fixture);
         expect(document.activeElement).toBe(buttons[1]);
+        pad.next({ type: 'down', action: 'worldMapUp' });
+        await settle(fixture);
+        expect(document.activeElement).toBe(buttons[0]);
+        pad.next({ type: 'down', action: 'worldMapLeft' });
+        await settle(fixture);
+        expect(document.activeElement).toBe(buttons[0]);
+        pad.next({ type: 'down', action: 'worldMapFirst' });
+        await settle(fixture);
+        expect(document.activeElement).toBe(buttons[0]);
         pad.next({ type: 'down', action: 'worldMapLast' });
         await settle(fixture);
         expect(document.activeElement).toBe(buttons[buttons.length - 1]);

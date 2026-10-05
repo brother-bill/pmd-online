@@ -43,6 +43,8 @@ import {
     worldMapOffset,
     worldMapRegionState,
 } from '../../../config/world-map.config';
+import type { NavDirection } from '../../../lib/input/nearest-in-direction';
+import { nearestInDirection } from '../../../lib/input/nearest-in-direction';
 import { lockReasonLabel } from '../../../lib/progression/lock-reason-label';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
@@ -102,16 +104,16 @@ const PAD_BUTTONS = {
     [PAD.LAST]: LibGamepadButton.RB,
 } as const;
 
-/** The walker's keys, mirrored onto the road like the dialog bridge does. */
-const KEY_STEP: Readonly<Record<string, -1 | 1>> = {
-    ArrowLeft: -1,
-    ArrowUp: -1,
-    a: -1,
-    w: -1,
-    ArrowRight: 1,
-    ArrowDown: 1,
-    d: 1,
-    s: 1,
+/** The walker's keys: each one points where it points on screen. */
+const KEY_DIRECTION: Readonly<Record<string, NavDirection>> = {
+    ArrowLeft: 'left',
+    ArrowUp: 'up',
+    ArrowRight: 'right',
+    ArrowDown: 'down',
+    a: 'left',
+    w: 'up',
+    d: 'right',
+    s: 'down',
 };
 
 /** Frames per state in node-frame.png: locked, open, cleared (§4.3). */
@@ -139,16 +141,25 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
  * the font scale, so the labels still track the 1.4.4 preference while the
  * map always fills the screen.
  *
- * ## The road is one-dimensional, so the cursor is too (§6.1)
+ * ## The arrows point at the screen; the order is the road's (§6.1)
  *
  * The nodes are an appPmdCursorList — not a third roving model (doc 29 §7a)
- * — whose rows happen to be absolutely positioned. All four arrows walk the
- * road, because the graph is a chain: every node has one predecessor and one
- * successor, and a 2D walk over it would invent choices the data does not
- * contain. The list owns the CURSOR; this component owns the INPUT, since it
- * sits over the canvas rather than in a dialog — it bails while any dialog
- * is open, because the second level (§7) IS one, and two surfaces answering
- * the same arrow is the bug that rule exists for.
+ * — whose rows happen to be absolutely positioned. The LIST is in road
+ * order: that is the DOM order, the tab order and every row's position in
+ * its set, so a screen reader and Tab walk the road one node at a time.
+ *
+ * The ARROWS (keys, WASD, d-pad) go where they point on screen —
+ * `nearestInDirection` over the nodes' stage positions — and stay put when
+ * nothing lies that way. They used to step along the road, which reads fine
+ * until the road turns back: on the top row it runs right-to-left, so Right
+ * moved the cursor LEFT (owner, 2026-10-05). Home/End and LB/RB still jump
+ * to the road's two ends.
+ *
+ * The list owns the CURSOR; this component owns the INPUT, since it sits
+ * over the canvas rather than in a dialog — the list passes it every arrow
+ * (`arrowsOut="pass-all"`), and this bails while any dialog is open, because
+ * the second level (§7) IS one, and two surfaces answering the same arrow is
+ * the bug that rule exists for.
  *
  * ## The second level (§7)
  *
@@ -283,7 +294,7 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
                 class="nodes"
                 [appPmdCursorList]="nodes()"
                 [pageSize]="nodes().length"
-                arrowsOut="pass"
+                arrowsOut="pass-all"
                 #list="appPmdCursorList"
                 [ariaLabel]="listLabel()">
                 @for (slot of list.window(); track slot.item.id) { @let node = slot.item;
@@ -1248,9 +1259,12 @@ export class WorldMapOverlayComponent {
         this.t('world_map.list', { total: this.nodes().length }),
     );
     protected readonly hints = computed(() =>
-        [this.t('world_map.hint.open'), this.t('world_map.hint.back'), this.t('world_map.hint.move')].join(
-            ' · ',
-        ),
+        [
+            this.t('world_map.hint.open'),
+            this.t('world_map.hint.back'),
+            this.t('world_map.hint.move'),
+            this.t('world_map.hint.road'),
+        ].join(' · '),
     );
 
     constructor() {
@@ -1312,12 +1326,16 @@ export class WorldMapOverlayComponent {
                 if (event.type !== 'down' || !this.ownsInput()) return;
                 switch (event.action) {
                     case PAD.UP:
-                    case PAD.LEFT:
-                        this.step(-1);
+                        this.go('up');
                         break;
                     case PAD.DOWN:
+                        this.go('down');
+                        break;
+                    case PAD.LEFT:
+                        this.go('left');
+                        break;
                     case PAD.RIGHT:
-                        this.step(1);
+                        this.go('right');
                         break;
                     case PAD.FIRST:
                         this.edge(-1);
@@ -1375,13 +1393,16 @@ export class WorldMapOverlayComponent {
     }
 
     /**
-     * The keyboard: every arrow (and the walker's WASD) walks the road,
-     * Home/End jump to its ends, Enter/Space open the node under the cursor,
-     * Escape goes back to the square.
+     * The keyboard: every arrow (and the walker's WASD) moves to the nearest
+     * node that way on screen, Tab/Shift+Tab step along the road, Home/End
+     * jump to its ends, Enter/Space open the node under the cursor, Escape
+     * goes back to the square.
      *
-     * Up/Down/Home/End usually never arrive here — the cursor list handles
-     * them on a focused row and stops the event; Left/Right it passes, as a
-     * list outside a dialog must. Every key this handles is prevented, which
+     * Home/End usually never arrive here — the cursor list handles them on a
+     * focused row and stops the event; the arrows it passes (`pass-all`).
+     * Tab at either end of the road is not ours either: it leaves the road
+     * the browser's way, to the close button, so the road never traps focus.
+     * Every key this handles is prevented, which
      * also keeps Phaser (listening on window, and skipping a prevented
      * event) from hearing the same Escape as "open audio settings" — and
      * Enter as "open the gate" — the moment the map is gone.
@@ -1394,9 +1415,11 @@ export class WorldMapOverlayComponent {
             return;
         }
         if (event.altKey || event.ctrlKey || event.metaKey) return;
-        const step = KEY_STEP[event.key];
-        if (step !== undefined) {
-            this.step(step);
+        const direction = KEY_DIRECTION[event.key];
+        if (direction !== undefined) {
+            this.go(direction);
+        } else if (event.key === 'Tab') {
+            if (!this.alongRoad(event.shiftKey ? -1 : 1)) return;
         } else if (event.key === 'Home' || event.key === 'End') {
             this.edge(event.key === 'Home' ? -1 : 1);
         } else if (event.key === 'Enter' || event.key === ' ') {
@@ -1412,7 +1435,8 @@ export class WorldMapOverlayComponent {
         event.preventDefault();
     }
 
-    private step(delta: -1 | 1): void {
+    /** An arrow: the nearest node that way on screen, or nowhere (no wrap). */
+    private go(direction: NavDirection): void {
         const list = this.list();
         if (!list) return;
         // Focus left the road (a tap on the close button, a click on the
@@ -1422,7 +1446,25 @@ export class WorldMapOverlayComponent {
             list.focusCursor();
             return;
         }
+        const next = nearestInDirection(
+            this.nodes().map(node => node.def),
+            list.cursor(),
+            direction,
+        );
+        if (next !== null) list.stepTo(next);
+    }
+
+    /**
+     * Tab: one node along the road. False — and the press left to the
+     * browser — when focus is not on the road or the road ends that way.
+     */
+    private alongRoad(delta: -1 | 1): boolean {
+        const list = this.list();
+        if (!list?.holdsFocus()) return false;
+        const next = list.cursor() + delta;
+        if (next < 0 || next >= this.nodes().length) return false;
         list.moveCursor(delta);
+        return true;
     }
 
     private edge(direction: -1 | 1): void {
