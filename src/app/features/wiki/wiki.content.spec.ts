@@ -4,8 +4,8 @@ import { stallSlotsForTier } from '@singularity/pmd-contracts';
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, abilityGapSentence, ACCURACY_STAGES,
     BLOCKED_MOVES, DUNGEON_SCALE_TABLE, FOOD_TABLE, HELD_TABLE, IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE,
-    MOVE_SUPPORT, RANK_TABLE, REGION_TABLE, SEED_ORB_TABLE,
-    SPECS_TABLE, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TRAP_TABLE_WIKI,
+    MATERIAL_TABLE, MOVE_SUPPORT, RANK_TABLE, REGION_TABLE, SEED_ORB_TABLE,
+    SPECS_TABLE, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TRAP_TABLE_WIKI,
     TYPE_CHART, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE, XRAY_ITEMS,
     ZOOM_ITEMS,
 } from './wiki.content';
@@ -266,6 +266,8 @@ describe('player wiki derived tables', () => {
             FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
             // doc 30 §1.3.3–§1.3.4: the Key and the eight deposit boxes.
             KEY_BOX_TABLE,
+            // doc 53 §1: crafting stock and tools, the Watering Can among them.
+            MATERIAL_TABLE, TOOL_TABLE,
         ];
         const listed = catalogue.flatMap(table => table.rows.map(row => row[0]));
         for (const name of listed) expect(names.has(name), name).toBe(true);
@@ -275,6 +277,13 @@ describe('player wiki derived tables', () => {
         for (const table of catalogue) {
             for (const row of table.rows) expect(row[1].length, row[0]).toBeGreaterThan(5);
         }
+    });
+
+    it('files the Watering Can with the tools, not the held items (doc 53 §1.2)', () => {
+        expect(TOOL_TABLE.rows.map(row => row[0])).toContain('Watering Can');
+        expect(HELD_TABLE.rows.map(row => row[0])).not.toContain('Watering Can');
+        expect(HELD_TABLE.caption).not.toMatch(/tool/i);
+        expect(MATERIAL_TABLE.rows.length).toBeGreaterThan(0);
     });
 
     it('finds the Specs by the flags the engine gates on, not by id', () => {

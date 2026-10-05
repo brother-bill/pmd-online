@@ -65,9 +65,20 @@ const HELD_CATEGORIES = new Set<ItemCategory>([
     ItemCategory.Scarf,
 ]);
 
+/**
+ * "Base & garden": what you keep at home. Crafting stock and tools join the
+ * furniture there (doc 53 §1.3), or they would fall through to "Dungeon items"
+ * — the one place none of them is any use.
+ */
+const BASE_CATEGORIES = new Set<ItemCategory>([
+    ItemCategory.Furniture,
+    ItemCategory.Material,
+    ItemCategory.Tool,
+]);
+
 function kindOf(itemId: string): Exclude<StorageKind, 'all'> {
     const category = ITEM_CONFIGS[itemId]?.category;
-    if (category === ItemCategory.Furniture) return 'base';
+    if (category && BASE_CATEGORIES.has(category)) return 'base';
     if (category && HELD_CATEGORIES.has(category)) return 'held';
     return 'dungeon';
 }
