@@ -1,0 +1,325 @@
+import { vi } from 'vitest';
+
+// EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
+// jsdom, so the package is stubbed — from the ONE shared factory, which has
+// real emitter semantics. Never re-inline a stub emitter here; see
+// `src/testing/phaser.mock.ts` for why an inert one is dangerous.
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+import { mulberry32 } from '@singularity/pmd-contracts';
+import { AppEvents, EventBus } from '../../../events';
+import { gameplayRng, seedGameplayRng, withSeededRng } from '../rng';
+import { DIRECTION_OFFSETS } from '../grid-util';
+import { rollConfusedDirection } from './confusion-roll';
+import { applyCombatSheet, RemotePeerEntity } from './remote-peer-entity';
+import {
+    partyStrikeSeed,
+    resolvePartyStrike,
+    type PartyStrikeIntent,
+    type PartyStrikeResolution,
+} from './party-strike-resolver';
+import { StatusEngine } from './status-engine';
+import {
+    FLOOR_SEED,
+    PEER_ID,
+    SHEET,
+    partyStrikeWorld,
+} from '../../../../../testing/party-strike.harness';
+import type { CombatSheet } from '../../multiplayer/protocol';
+
+/**
+ * The floor host resolving a teammate's strike (doc 55 §4.3, ticket 5): the
+ * sheet folded onto the mirror, the action run through the host's engine on
+ * a per-action sub-stream, and everything it did captured rather than
+ * printed. Nothing here touches the network — ticket 6 wires it.
+ */
+
+const RIGHT: PartyStrikeIntent = { direction: 'right' };
+
+function resolve(
+    intent: PartyStrikeIntent,
+    seq = 1,
+    sheet: CombatSheet = SHEET,
+    runCap?: number,
+): PartyStrikeResolution {
+    const world = partyStrikeWorld(sheet, runCap);
+    return resolvePartyStrike(world.ctx, world.mirror, intent, { floorSeed: FLOOR_SEED, seq });
+}
+
+describe('resolvePartyStrike: determinism (doc 55 §4.3)', () => {
+    it('resolves the same (floor seed, peer, seq) to byte-identical outcomes', () => {
+        for (const intent of [RIGHT, { moveName: 'Double Kick', direction: 'right' }]) {
+            for (const seq of [1, 2, 17]) {
+                expect(JSON.stringify(resolve(intent, seq))).toBe(JSON.stringify(resolve(intent, seq)));
+            }
+        }
+    });
+
+    it('seeds the action from the floor, the sender and its seq', () => {
+        expect(partyStrikeSeed(FLOOR_SEED, PEER_ID, 3)).toBe(partyStrikeSeed(FLOOR_SEED, PEER_ID, 3));
+        expect(partyStrikeSeed(FLOOR_SEED, PEER_ID, 3)).not.toBe(partyStrikeSeed(FLOOR_SEED, PEER_ID, 4));
+        expect(partyStrikeSeed(FLOOR_SEED, PEER_ID, 3)).not.toBe(partyStrikeSeed(FLOOR_SEED, 'ccc-peer', 3));
+    });
+
+    it('never advances the host gameplay stream', () => {
+        seedGameplayRng(777);
+        resolve({ moveName: 'Double Kick', direction: 'right' }, 5);
+        resolve(RIGHT, 6, { ...SHEET, statuses: ['confusion'] });
+        expect(gameplayRng()).toBe(mulberry32(777)());
+    });
+});
+
+describe('resolvePartyStrike: one strikes[] entry per swing', () => {
+    it('gives a multi-hit move one entry per hit', () => {
+        // Double Kick is a fixed two-hit move; Rattata at Lv 10 survives one.
+        const outcome = resolve({ moveName: 'Double Kick', direction: 'right' }, 2, { ...SHEET, level: 6 });
+        expect(outcome.strikes).toHaveLength(2);
+        for (const strike of outcome.strikes) {
+            expect(strike.hits).toHaveLength(1);
+            expect(strike.hits[0].targetEnemyId).toBe('enemy-0');
+        }
+    });
+
+    it('gives a linked chain one entry per move, and says so', () => {
+        const outcome = resolve({ moveName: 'Thunder Shock', direction: 'right' }, 3);
+        expect(outcome.strikes).toHaveLength(2);
+        expect(outcome.log.map(line => line.key)).toContain('dungeon.log.move.linked-chain');
+    });
+
+    it('casts the move alone when its slot does not link', () => {
+        const outcome = resolve({ moveName: 'Thunder Shock', direction: 'right' }, 3, {
+            ...SHEET,
+            moveLinks: [false, false, false],
+        });
+        expect(outcome.strikes).toHaveLength(1);
+    });
+});
+
+describe('resolvePartyStrike: a confused attacker', () => {
+    const confused: CombatSheet = { ...SHEET, statuses: ['confusion'] };
+
+    /** The roll alone, on a fresh copy of the action's own sub-stream. */
+    function expectedDirection(seq: number): string {
+        const mirror = new RemotePeerEntity(PEER_ID, 'Pikachu', 12, { x: 2, y: 2 });
+        applyCombatSheet(mirror, confused);
+        const flail = withSeededRng(partyStrikeSeed(FLOOR_SEED, PEER_ID, seq), () =>
+            rollConfusedDirection(mirror, 'attack', {
+                confusionRoll: entity => new StatusEngine().confusionRoll(entity),
+                getEntityAt: () => undefined,
+                addMessage: () => undefined,
+            }),
+        );
+        return typeof flail === 'string' && flail !== 'hold' ? flail : 'right';
+    }
+
+    it('takes its direction from the sub-stream', () => {
+        let redirected = 0;
+        for (let seq = 1; seq <= 24; seq++) {
+            const outcome = resolve(RIGHT, seq, confused);
+            expect(outcome.direction).toBe(expectedDirection(seq));
+            expect(outcome.confused).toBe(outcome.direction !== 'right');
+            if (outcome.confused) {
+                redirected++;
+                expect(outcome.log[0].key).toBe('dungeon.log.status.confusion.flailed');
+            }
+        }
+        // Half of all swings flail; 24 seqs that never did would be a dead roll.
+        expect(redirected).toBeGreaterThan(0);
+        expect(redirected).toBeLessThan(24);
+    });
+
+    it('rolls no confusion for a clear-headed attacker', () => {
+        for (let seq = 1; seq <= 8; seq++) {
+            const outcome = resolve(RIGHT, seq);
+            expect(outcome.direction).toBe('right');
+            expect(outcome.confused).toBe(false);
+        }
+    });
+});
+
+describe('resolvePartyStrike: what it captures', () => {
+    it('emits nothing on the EventBus and prints nothing on the host log', () => {
+        const damaged = vi.fn();
+        const defeated = vi.fn();
+        EventBus.on(AppEvents.ENTITY_DAMAGED, damaged);
+        EventBus.on(AppEvents.ENTITY_DEFEATED, defeated);
+        const world = partyStrikeWorld();
+        world.enemies[0].stats.hp = 1;
+        const outcome = resolvePartyStrike(world.ctx, world.mirror, RIGHT, { floorSeed: FLOOR_SEED, seq: 1 });
+
+        expect(damaged).not.toHaveBeenCalled();
+        expect(defeated).not.toHaveBeenCalled();
+        expect(world.hostLog).toEqual([]);
+        expect(outcome.log.length).toBeGreaterThan(0);
+    });
+
+    it('captures the lines the host hooks print through their own this.addMessage', () => {
+        // Thunder Shock's paralysis secondary lands through the host's
+        // applyStatusToEntity, which logs via `this` — find a seq where it does.
+        for (let seq = 1; seq <= 60; seq++) {
+            const world = partyStrikeWorld({ ...SHEET, moveLinks: [false, false, false] });
+            const outcome = resolvePartyStrike(
+                world.ctx,
+                world.mirror,
+                { moveName: 'Thunder Shock', direction: 'right' },
+                { floorSeed: FLOOR_SEED, seq },
+            );
+            if (!outcome.strikes[0].hits[0]?.status?.includes('paralysis')) continue;
+            expect(world.hostLog).toEqual([]);
+            expect(outcome.log.some(line => line.key.startsWith('dungeon.log.status.paralysis'))).toBe(true);
+            return;
+        }
+        throw new Error('no seq in 1..60 paralysed the target');
+    });
+
+    it('reports a KO with its HP, its faint and its enemy id', () => {
+        const world = partyStrikeWorld();
+        world.enemies[0].stats.hp = 1;
+        for (let seq = 1; seq <= 10; seq++) {
+            world.enemies[0].stats.hp = 1;
+            const outcome = resolvePartyStrike(world.ctx, world.mirror, RIGHT, { floorSeed: FLOOR_SEED, seq });
+            const hit = outcome.strikes[0].hits[0];
+            if (!hit || hit.miss) continue;
+            expect(hit).toMatchObject({ targetEnemyId: 'enemy-0', hpAfter: 0, fainted: true });
+            expect(outcome.defeats).toEqual(['enemy-0']);
+            return;
+        }
+        throw new Error('no seq in 1..10 landed the swing');
+    });
+
+    it('reports recoil as the attacker\'s own damage, and gives its HP back as a data field', () => {
+        for (let seq = 1; seq <= 20; seq++) {
+            const world = partyStrikeWorld();
+            const outcome = resolvePartyStrike(
+                world.ctx,
+                world.mirror,
+                { moveName: 'Take Down', direction: 'right' },
+                { floorSeed: FLOOR_SEED, seq },
+            );
+            const hit = outcome.strikes[0].hits[0];
+            if (!hit || hit.miss || hit.damage === 0) continue;
+            // Take Down recoils a quarter of what it dealt (dex 1/4).
+            expect(outcome.self.damage).toBe(Math.max(1, Math.floor(hit.damage / 4)));
+            expect(world.mirror.stats.hp).toBe(SHEET.hp! - outcome.self.damage!);
+            const descriptor = Object.getOwnPropertyDescriptor(world.mirror.stats, 'hp');
+            expect(descriptor).toMatchObject({ writable: true, enumerable: true });
+            expect(descriptor?.get).toBeUndefined();
+            return;
+        }
+        throw new Error('no seq in 1..20 landed Take Down');
+    });
+
+    it('reports a self boost as stage deltas for the owner to apply', () => {
+        const outcome = resolve({ moveName: 'Swords Dance', direction: 'right' }, 1);
+        expect(outcome.strikes).toHaveLength(1);
+        // +2 mainline stages = +4 on the PMD 0-20 scale (doc 07 §3).
+        expect(outcome.self.boosts).toEqual({ atk: 4 });
+        // Reported once, as `self` — never also as a hit on its own peer id.
+        expect(outcome.strikes[0].hits).toEqual([]);
+        expect(outcome.strikes[0].vfx.length).toBeGreaterThan(0);
+    });
+
+    it('releases a charged move without charging it again', () => {
+        const world = partyStrikeWorld();
+        const charge = resolvePartyStrike(
+            world.ctx,
+            world.mirror,
+            { moveName: 'Solar Beam', direction: 'right' },
+            { floorSeed: FLOOR_SEED, seq: 1 },
+        );
+        expect(charge.log.map(line => line.key)).toContain('dungeon.log.combat.charging');
+        expect(world.mirror.stats.charging?.moveName).toBe('Solar Beam');
+
+        const release = resolvePartyStrike(
+            world.ctx,
+            world.mirror,
+            { moveName: 'Solar Beam', direction: 'right' },
+            { floorSeed: FLOOR_SEED, seq: 2 },
+        );
+        expect(release.log[0].key).toBe('dungeon.log.combat.unleashed');
+        expect(release.log.map(line => line.key)).not.toContain('dungeon.log.combat.charging');
+        expect(world.mirror.stats.charging).toBeUndefined();
+    });
+});
+
+describe('applyCombatSheet (doc 55 §4.3)', () => {
+    const fresh = () => new RemotePeerEntity(PEER_ID, 'Pikachu', 5, { x: 2, y: 2 });
+
+    it('folds the whole body onto the mirror', () => {
+        const mirror = fresh();
+        const fold = applyCombatSheet(mirror, {
+            ...SHEET,
+            heldItem: 'power_band',
+            iqSkills: ['Sure-Hit Attacker'],
+            statuses: ['burn'],
+            statStages: { atk: 14 },
+            combatBonuses: { atk: 3 },
+            lastDamageTaken: { physical: 9 },
+        });
+        expect(fold).toEqual({ level: 12, sentLevel: 12, cap: undefined, clamped: false });
+        expect(mirror.stats).toMatchObject({
+            level: 12,
+            hp: 34,
+            maxHp: 34,
+            ability: 'Static',
+            iqSkills: ['Sure-Hit Attacker'],
+            combatBonuses: { atk: 3 },
+            gender: 'M',
+            lastDamageTaken: { physical: 9 },
+        });
+        // A sheet's stages are a whole map: what it does not name is neutral.
+        expect(mirror.stats.statStages).toMatchObject({ atk: 14, def: 10, accuracy: 10 });
+        expect(mirror.heldItem).toBe('power_band');
+        expect(mirror.statuses).toEqual([{ type: 'burn', turnsLeft: -1 }]);
+        expect(mirror.moves).toEqual(SHEET.moves);
+        expect(mirror.moveLinks).toEqual(SHEET.moveLinks);
+    });
+
+    it('resolves a level above the run cap AT the cap, and says so', () => {
+        const mirror = fresh();
+        const fold = applyCombatSheet(mirror, { ...SHEET, level: 60, hp: 100, maxHp: 200 }, 8);
+        expect(fold).toEqual({ level: 8, sentLevel: 60, cap: 8, clamped: true });
+        expect(mirror.stats.level).toBe(8);
+        expect(mirror.stats.levelCap).toBe(8);
+        // The uncapped body's numbers are not trusted: rebuilt at the cap,
+        // keeping the HP fraction it reported.
+        expect(mirror.stats.hp).toBe(Math.round(mirror.stats.maxHp / 2));
+        expect(mirror.stats.maxHp).toBeLessThan(200);
+    });
+
+    it('takes the tighter of the body\'s own cap and the run\'s', () => {
+        expect(applyCombatSheet(fresh(), { ...SHEET, level: 30, levelCap: 9 }, 15)).toMatchObject({
+            level: 9,
+            cap: 9,
+            clamped: true,
+        });
+        expect(applyCombatSheet(fresh(), { ...SHEET, level: 7 }, 15)).toMatchObject({
+            level: 7,
+            cap: 15,
+            clamped: false,
+        });
+    });
+
+    it('hits at the cap: an uncapped sheet resolves exactly like the capped one', () => {
+        const uncapped = resolve(RIGHT, 4, { ...SHEET, level: 70 }, 12);
+        const capped = resolve(RIGHT, 4, SHEET, 12);
+        expect(uncapped.strikes).toEqual(capped.strikes);
+    });
+
+    it('rebuilds a mega forme\'s types from the forme it reports', () => {
+        const mirror = new RemotePeerEntity(PEER_ID, 'Charizard', 30, { x: 2, y: 2 });
+        applyCombatSheet(mirror, { species: 'Charizard', megaForme: 'Mega-X', level: 30 });
+        expect(mirror.megaForme).toBe('Mega-X');
+        expect(mirror.stats.types).toEqual(['Fire', 'Dragon']);
+    });
+
+    it('keeps what the mirror holds for a field the sheet leaves out', () => {
+        const mirror = fresh();
+        applyCombatSheet(mirror, SHEET);
+        applyCombatSheet(mirror, { hp: 20 });
+        expect(mirror.stats).toMatchObject({ level: 12, hp: 20, maxHp: 34, ability: 'Static' });
+        expect(Object.keys(DIRECTION_OFFSETS)).toContain(mirror.direction);
+    });
+});

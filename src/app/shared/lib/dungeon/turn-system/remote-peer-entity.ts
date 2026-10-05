@@ -8,6 +8,9 @@ import type {
     StatusType,
 } from './entity-types';
 import { createEntityStats } from './entity-stats-factory';
+import { megaFormeByName } from '../../pokemon-data';
+import { DEFAULT_PMD_STAT_STAGES } from '../../pokemon-data/pmd-types';
+import type { CombatSheet } from '../../multiplayer/protocol';
 
 /**
  * Sprite-less grid marker mirroring a remote teammate (doc 10 §2): it makes
@@ -66,10 +69,15 @@ export class RemotePeerEntity implements DungeonEntity {
     megaForme?: string;
     /** Owner mid-step right now (presence `mv`) — solid, not swappable. */
     midStep = false;
+    /** The owner's held item, from its `CombatSheet` (target-side hooks read it). */
+    heldItem?: string | null;
+    /** The owner's move-link flags (doc 30 §1.6), from its `CombatSheet`. */
+    moveLinks: boolean[] = [];
 
     constructor(
         readonly peerId: string,
-        readonly speciesName: string,
+        /** Rewritten only by `applyCombatSheet`, from the owner's own body. */
+        public speciesName: string,
         level: number,
         public position: GridPosition,
     ) {
@@ -187,4 +195,108 @@ export function applyPeerPresenceToMirror(
     for (const [key, stage] of Object.entries(peerPresenceStatStages(peer.stg))) {
         if (key in stages) stages[key] = stage;
     }
+}
+/** What `applyCombatSheet` resolved the body's level to, and why. */
+export interface CombatSheetFold {
+    /** The level the host resolves at. */
+    level: number;
+    /** The level the sheet claimed (the mirror's own when it sent none). */
+    sentLevel: number;
+    /** The tightest cap in force: the body's own `levelCap`, the run's. */
+    cap?: number;
+    /** The sheet claimed more than the cap, and the cap won. Log it (doc 55 §4.7). */
+    clamped: boolean;
+}
+
+/**
+ * Fold a teammate's `CombatSheet` onto their grid mirror before the floor
+ * host resolves their strike (doc 55 §4.3). The sheet is the attacker's body
+ * as `combat-resolver.ts` and `pmd-damage.ts` read it, so after this the
+ * host resolves with that body and not with presence's partial copy:
+ *
+ * - `speciesName` + `level` are what the damage calc builds the attacker
+ *   from (it reads species and level, never `stats.atk`), so those two are
+ *   the numbers that matter most and the cap applies to them;
+ * - `types` are rebuilt from the species, or its mega forme, since Curse and
+ *   the type-keyed IQ checks read them and no sheet carries them;
+ * - ability, held item, IQ skills, statuses, stages, combat bonuses, gender,
+ *   travel speed, HP, the moveset and its links, the charge in progress and
+ *   the Counter memory are taken as sent.
+ *
+ * A field the sheet leaves out keeps whatever the mirror holds (the
+ * contract's rule), except `statStages`, which is a whole map when present:
+ * a stage it does not name is neutral.
+ *
+ * `runCap` is the run's one first-clear cap (doc 55 §4.7). A sheet level
+ * above it, or above the body's own `levelCap`, resolves AT the cap, and the
+ * six stats and max HP are then rebuilt at that level (keeping the HP
+ * fraction) rather than trusted, because they were the uncapped body's.
+ */
+export function applyCombatSheet(
+    mirror: RemotePeerEntity,
+    sheet: CombatSheet,
+    runCap?: number,
+): CombatSheetFold {
+    const stats = mirror.stats;
+    if (sheet.species) mirror.speciesName = sheet.species;
+    if (sheet.megaForme !== undefined) mirror.megaForme = sheet.megaForme || undefined;
+
+    const sentLevel = sheet.level ?? stats.level;
+    const caps = [sheet.levelCap, runCap].filter((cap): cap is number => cap !== undefined);
+    const cap = caps.length > 0 ? Math.min(...caps) : undefined;
+    const clamped = cap !== undefined && sentLevel > cap;
+    const level = Math.max(1, clamped ? cap : sentLevel);
+    stats.level = level;
+    if (sheet.levelCap !== undefined || clamped) stats.levelCap = cap;
+
+    // The body the species and forme say, at the level it resolves at:
+    // the source of the types always, and of the numbers when capped.
+    const forme = mirror.megaForme ? megaFormeByName(mirror.speciesName, mirror.megaForme) : undefined;
+    const rebuilt = createEntityStats(forme?.megaSpecies ?? mirror.speciesName, level);
+    stats.types = rebuilt.types;
+    stats.traversal = rebuilt.traversal;
+
+    if (clamped) {
+        const maxHp = sheet.maxHp ?? stats.maxHp;
+        const fraction = maxHp > 0 ? (sheet.hp ?? stats.hp) / maxHp : 1;
+        stats.maxHp = rebuilt.maxHp;
+        stats.hp = Math.round(rebuilt.maxHp * Math.max(0, Math.min(1, fraction)));
+        stats.atk = rebuilt.atk;
+        stats.def = rebuilt.def;
+        stats.spAtk = rebuilt.spAtk;
+        stats.spDef = rebuilt.spDef;
+        stats.speed = rebuilt.speed;
+    } else {
+        if (sheet.maxHp !== undefined) stats.maxHp = Math.max(1, sheet.maxHp);
+        if (sheet.hp !== undefined) stats.hp = Math.min(sheet.hp, stats.maxHp);
+        if (sheet.atk !== undefined && sheet.atk > 0) stats.atk = sheet.atk;
+        if (sheet.def !== undefined && sheet.def > 0) stats.def = sheet.def;
+        if (sheet.spAtk !== undefined && sheet.spAtk > 0) stats.spAtk = sheet.spAtk;
+        if (sheet.spDef !== undefined && sheet.spDef > 0) stats.spDef = sheet.spDef;
+        if (sheet.speed !== undefined && sheet.speed > 0) stats.speed = sheet.speed;
+    }
+
+    if (sheet.ability !== undefined) stats.ability = sheet.ability;
+    if (sheet.heldItem !== undefined) mirror.heldItem = sheet.heldItem;
+    if (sheet.iqSkills !== undefined) stats.iqSkills = [...sheet.iqSkills];
+    // Same two-clocks rule as presence: the owner ticks its own conditions.
+    if (sheet.statuses !== undefined) mirror.statuses = peerPresenceStatuses(sheet.statuses.join(','));
+    if (sheet.statStages !== undefined) {
+        const stages: Record<string, number> = { ...DEFAULT_PMD_STAT_STAGES };
+        for (const [key, stage] of Object.entries(sheet.statStages)) {
+            if (key in stages) stages[key] = Math.max(0, Math.min(20, stage));
+        }
+        stats.statStages = stages as unknown as typeof stats.statStages;
+    }
+    if (sheet.combatBonuses !== undefined) stats.combatBonuses = { ...sheet.combatBonuses };
+    if (sheet.gender !== undefined) stats.gender = sheet.gender;
+    if (sheet.travelSpeed !== undefined) stats.travelSpeed = sheet.travelSpeed;
+    if (sheet.moves !== undefined) mirror.moves = [...sheet.moves];
+    if (sheet.moveLinks !== undefined) mirror.moveLinks = [...sheet.moveLinks];
+    if (sheet.charging !== undefined) {
+        stats.charging = { moveName: sheet.charging, direction: mirror.direction };
+    }
+    if (sheet.lastDamageTaken !== undefined) stats.lastDamageTaken = { ...sheet.lastDamageTaken };
+
+    return { level, sentLevel, cap, clamped };
 }
