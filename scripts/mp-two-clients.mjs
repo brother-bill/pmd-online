@@ -34,6 +34,10 @@
  *   node scripts/mp-two-clients.mjs --dungeon --dupe-probe   # thrown-gift dupe
  *   node scripts/mp-two-clients.mjs --dungeon --revive       # co-op revive
  *   node scripts/mp-two-clients.mjs --stadium       # + the wardrobe scenario
+ *   node scripts/mp-two-clients.mjs --headless --trade         # A and B swap stacks
+ *   node scripts/mp-two-clients.mjs --headless --trade-reload  # B reloads mid hand-over
+ *   node scripts/mp-two-clients.mjs --headless --trade-void    # B reloads before committing
+ *   node scripts/mp-two-clients.mjs --help          # this text
  *
  * Flags:
  *   --url <u>       default http://localhost:4201
@@ -45,6 +49,19 @@
  *                   both walk to the dance floor, and what each client draws
  *                   on the OTHER's body is compared — equipped outside,
  *                   changed inside, and across a reload → rejoin
+ *   --trade         run the player-trade scenario (doc 54): A asks B, B
+ *                   accepts on the real prompt, A offers 3 Oran Berries and
+ *                   B 2 Apples, both press Ready, and the probe prints both
+ *                   bags and both pmdTrades ledgers
+ *   --trade-reload  the same trade, with B reloaded between `give` and
+ *                   `take`: B commits, its `take` is lost on the way to A
+ *                   (`tradeDropIncoming`), B reloads and rejoins, and A's
+ *                   resent `give` is answered from B's ledger row. Both
+ *                   settle and the summed counts must be unchanged
+ *   --trade-void    the same trade, with B reloaded after both Readys but
+ *                   before B has seen A's `give`: B comes back holding
+ *                   nothing for that trade, answers `void`, and A's escrow
+ *                   is refunded
  *   --boss          run the boss-arena spawn scenario (implies --dungeon):
  *                   both jump to the arena, sit through the cutscene, and
  *                   the tiles they end up on are compared across clients
@@ -63,6 +80,7 @@
  *                   takes over (use with --dungeon)
  *   --seconds <n>   exit after n seconds (default: stay open until Ctrl-C)
  *   --quiet         suppress the [MPSync] stream, keep desync reports
+ *   --help, -h      print this text and exit
  *
  * This is a DEBUG harness, not a spec: it asserts nothing and fails nothing.
  * It exists so a human (or an agent) can watch two clients disagree — with
@@ -81,7 +99,29 @@
  *  - `--stadium` asks whether a hat is replicated at all — what one client
  *    wears against what the other one DRAWS, which is a question no single
  *    browser can answer (owner 2026-09-22).
+ *  - `--trade`, `--trade-reload` and `--trade-void` drive one player trade
+ *    each (doc 54 §8) and check where every item ended up. "Exactly once
+ *    across a reload" is a property of two saves at once, which no unit
+ *    spec holds and no single browser can show.
  */
+
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+    // The header above is the help: one text, so the flags cannot drift
+    // from what `--help` says about them. Printed before Playwright is
+    // even resolved, so it needs no browser and no dev server.
+    const { readFileSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    const source = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+    const header = source.slice(source.indexOf('/**') + 3, source.indexOf('*/'));
+    console.log(
+        header
+            .split('\n')
+            .map(line => line.replace(/^ \* ?/, '').replace(/^ \*$/, ''))
+            .join('\n')
+            .trim(),
+    );
+    process.exit(0);
+}
 
 import { createRequire } from 'node:module';
 
@@ -142,6 +182,9 @@ const WATCH = flag('watch');
 const ITEMS = flag('items');
 const BOSS = flag('boss');
 const STADIUM = flag('stadium');
+const TRADE_RELOAD = flag('trade-reload');
+const TRADE_VOID = flag('trade-void');
+const TRADE = flag('trade') || TRADE_RELOAD || TRADE_VOID;
 const DUNGEON = flag('dungeon') || ITEMS || BOSS;
 const WALK = flag('walk');
 const ADVANCE = Number(opt('advance', '0'));
@@ -534,6 +577,207 @@ async function runStadiumScenario(a, b) {
 }
 
 /**
+ * The player-trade scenarios (doc 54 §8, TR-6).
+ *
+ * Every one is the same trade, and the flag decides where a reload lands:
+ *
+ *  - `swap`: nobody reloads. A asks, B accepts on the real prompt (the
+ *    `alertdialog`'s Look button), A offers 3 Oran Berries and B 2 Apples,
+ *    B presses Ready and then A, which is what starts A's escrow.
+ *  - `reload` (`--trade-reload`): B commits, but its `take` never reaches
+ *    A (A drops incoming `take` with `tradeDropIncoming`, the stand-in for a
+ *    message lost to the reload). So A sits escrowed and B sits committed,
+ *    and THEN B reloads. Without the drop the window between `give` and
+ *    `take` is a few milliseconds, and a probe that tried to reload into it
+ *    would usually test the swap instead and say nothing. B must come back,
+ *    rebuild its trade from its `pmdTrades` row, and answer A's resent
+ *    `give` with the same `take`; both settle, nothing doubles.
+ *  - `void` (`--trade-void`): both press Ready, A escrows, and B reloads
+ *    before it has seen A's `give` (B drops incoming `give` until the reload
+ *    clears it). B has no row and no live trade for that id, so it answers
+ *    `void`, and A refunds its escrow. "Before Ready" in the ticket reads
+ *    as before B's side of the hand-over: a reload before B's own Ready
+ *    would only cancel a trade nothing had moved in, and A would hold no
+ *    escrow to refund.
+ *
+ * Items are SET, not added (`seedBag`), so the totals are known whatever
+ * the quiz handed out, and the check that matters is arithmetic: per item,
+ * A's bag + B's bag + any escrow still open is the same at the end as at
+ * the start.
+ */
+async function runTradeScenario(a, b, mode) {
+    const failures = [];
+    const check = (label, ok, detail = '') => {
+        console.log(`  ${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
+        if (!ok) failures.push(label);
+    };
+
+    const GIVE = 'oran_berry';
+    const TAKE = 'apple_red';
+    const ITEMS = [GIVE, TAKE];
+    const state = c => c.page.evaluate(() => window.__pmdTestApi.tradeState());
+    const bag = c => c.page.evaluate(() => window.__pmdTestApi.getBag());
+    const rowOf = async (c, id) => (await state(c)).ledger.find(r => r.id === id) ?? null;
+    /** Per traded item: loose and stuck copies in the bag, plus what an open escrow holds. */
+    const holdings = async c => {
+        const [rows, s] = await Promise.all([bag(c), state(c)]);
+        const held = Object.fromEntries(ITEMS.map(id => [id, rows.find(r => r.itemId === id)?.qty ?? 0]));
+        for (const row of s.ledger) {
+            if (row.role !== 'requester' || !['escrowing', 'escrowed'].includes(row.phase)) continue;
+            for (const [id, qty] of row.out) if (id in held) held[id] += qty;
+        }
+        return held;
+    };
+    const totals = async () => {
+        const [ha, hb] = await Promise.all([holdings(a), holdings(b)]);
+        return Object.fromEntries(ITEMS.map(id => [id, ha[id] + hb[id]]));
+    };
+    /**
+     * A trade crosses the wire as messages and lands as database writes,
+     * and a resend after a rejoin waits on `orphanResendMs` (30s) when the
+     * join-time one is missed. Poll; a fixed sleep is a flake or a tax.
+     */
+    const settles = async (fn, timeout = 20_000) => {
+        const deadline = Date.now() + timeout;
+        for (;;) {
+            if (await fn().catch(() => false)) return true;
+            if (Date.now() > deadline) return false;
+            await new Promise(r => setTimeout(r, 250));
+        }
+    };
+    const phaseIs = (c, phases) => async () => phases.includes((await state(c)).live?.phase);
+    const rowIs = (c, id, phases) => async () => phases.includes((await rowOf(c, id))?.phase);
+    const printBoth = async label => {
+        for (const c of [a, b]) {
+            const [rows, s] = await Promise.all([bag(c), state(c)]);
+            note(`${c.tag} bag ${label}: ${rows.map(r => `${r.itemId}×${r.qty}`).join(' ') || 'empty'}`);
+            note(
+                `${c.tag} ledger ${label}: ` +
+                    (s.ledger
+                        .map(r => `${r.id.slice(0, 4)} ${r.role} ${r.phase} out=${JSON.stringify(r.out)} in=${JSON.stringify(r.in)}`)
+                        .join(' | ') || 'empty'),
+            );
+        }
+    };
+
+    console.log(`\n  ── player trade: ${mode} ──\n`);
+
+    // ── setup: known stacks on both sides ───────────────────────────────────
+    await a.page.evaluate(rows => window.__pmdTestApi.seedBag(rows), [[GIVE, 5], [TAKE, 0]]);
+    await b.page.evaluate(rows => window.__pmdTestApi.seedBag(rows), [[GIVE, 0], [TAKE, 4]]);
+    const before = await totals();
+    note(`totals before: ${JSON.stringify(before)}`);
+
+    // ── ask, and accept on the real prompt ──────────────────────────────────
+    const peers = (await state(a)).peers;
+    check('A sees exactly one party member to trade with', peers.length === 1, JSON.stringify(peers));
+    if (peers.length !== 1) return failures;
+    const asked = await a.page.evaluate(name => window.__pmdTestApi.tradeAsk(name), peers[0].name);
+    check(`A asks ${peers[0].name} to trade`, asked === 'asked', asked);
+    if (asked !== 'asked') return failures;
+    const id = (await state(a)).live?.id;
+
+    check('B is asked', await settles(phaseIs(b, ['asked'])), JSON.stringify((await state(b)).live));
+    await b.page.locator('[role=alertdialog] button.look').click();
+    check('B accepts on the prompt and both tables are open',
+        (await settles(phaseIs(a, ['open']))) && (await settles(phaseIs(b, ['open']))));
+
+    // ── offers ──────────────────────────────────────────────────────────────
+    await a.page.evaluate(rows => window.__pmdTestApi.tradeOffer(rows), [[GIVE, 3]]);
+    await b.page.evaluate(rows => window.__pmdTestApi.tradeOffer(rows), [[TAKE, 2]]);
+    const sees = (c, rows) => async () => JSON.stringify((await state(c)).live?.theirs) === JSON.stringify(rows);
+    check('each side sees the other\'s offer',
+        (await settles(sees(a, [[TAKE, 2]]))) && (await settles(sees(b, [[GIVE, 3]]))));
+
+    // ── the hold that puts the reload where the flag says ──────────────────
+    if (mode === 'reload') await a.page.evaluate(() => window.__pmdTestApi.tradeDropIncoming(['take']));
+    if (mode === 'void') await b.page.evaluate(() => window.__pmdTestApi.tradeDropIncoming(['give']));
+
+    // ── Ready: B first, so A's own Ready is the second and starts the escrow
+    await b.page.evaluate(() => window.__pmdTestApi.tradeReady());
+    check('A sees B Ready', await settles(async () => (await state(a)).live?.theirReady === true));
+    await a.page.evaluate(() => window.__pmdTestApi.tradeReady());
+
+    if (mode === 'swap') {
+        check('A settles (done)', await settles(rowIs(a, id, ['done'])), JSON.stringify(await rowOf(a, id)));
+        check('B settles (done)', await settles(rowIs(b, id, ['done'])), JSON.stringify(await rowOf(b, id)));
+    } else {
+        check('A escrows its side', await settles(rowIs(a, id, ['escrowed'])), JSON.stringify(await rowOf(a, id)));
+        if (mode === 'reload') {
+            check('B commits, and its take is lost on the way',
+                await settles(rowIs(b, id, ['committed'])), JSON.stringify(await rowOf(b, id)));
+            check('A is still escrowed when B reloads', (await rowOf(a, id))?.phase === 'escrowed');
+        } else {
+            check('B has not committed when it reloads', (await rowOf(b, id)) === null,
+                JSON.stringify(await rowOf(b, id)));
+        }
+        await printBoth('before B reloads');
+        note('reloading B…');
+        await b.page.reload({ waitUntil: 'domcontentloaded' });
+        // The old page is gone, so nothing it sent can still be on its way;
+        // the next `take` is the reloaded B answering from its row.
+        if (mode === 'reload') await a.page.evaluate(() => window.__pmdTestApi.tradeDropIncoming([]));
+        check('B rejoins its party on its own', await rejoinAfterReload(b));
+        if (mode === 'reload') {
+            check('A settles from the reloaded B\'s take (done)',
+                await settles(rowIs(a, id, ['done']), 90_000), JSON.stringify(await rowOf(a, id)));
+            // `fin` is sent once per `take`; a lost one leaves B's row at
+            // `committed`, which is settled for B (doc 54 §3.4).
+            check('B is settled (committed or done)',
+                await settles(rowIs(b, id, ['committed', 'done'])), JSON.stringify(await rowOf(b, id)));
+        } else {
+            check('A\'s escrow is refunded on B\'s void',
+                await settles(rowIs(a, id, ['refunded']), 90_000), JSON.stringify(await rowOf(a, id)));
+            check('B holds no row for the trade', (await rowOf(b, id)) === null,
+                JSON.stringify(await rowOf(b, id)));
+        }
+    }
+
+    // ── where everything ended up ───────────────────────────────────────────
+    await printBoth('after');
+    const after = await totals();
+    note(`totals after: ${JSON.stringify(after)}`);
+    check('per item, the summed counts are unchanged',
+        ITEMS.every(item => after[item] === before[item]),
+        `${JSON.stringify(before)} → ${JSON.stringify(after)}`);
+    const [ha, hb] = await Promise.all([holdings(a), holdings(b)]);
+    const swapped = mode !== 'void';
+    const want = swapped
+        ? { a: { [GIVE]: 2, [TAKE]: 2 }, b: { [GIVE]: 3, [TAKE]: 2 } }
+        : { a: { [GIVE]: 5, [TAKE]: 0 }, b: { [GIVE]: 0, [TAKE]: 4 } };
+    check(swapped ? 'each side holds what it traded for' : 'both bags are back where they started',
+        JSON.stringify(ha) === JSON.stringify(want.a) && JSON.stringify(hb) === JSON.stringify(want.b),
+        `A ${JSON.stringify(ha)} B ${JSON.stringify(hb)}`);
+    return failures;
+}
+
+/**
+ * Reload → Play → back in the party, the way `--reload` does it, for a
+ * scenario that needs the client back rather than a report on whether it
+ * came. Answers whether the rejoin happened.
+ */
+async function rejoinAfterReload(c) {
+    await until(c.page, () => window.__pmdTestApi !== undefined, {
+        label: `${c.tag} test api after reload`,
+        timeout: 90_000,
+    });
+    await c.page.evaluate(() => {
+        window.__mpDebug = true;
+    });
+    await c.page.getByRole('option', { name: /^play$/i }).click();
+    try {
+        await until(c.page, () => window.__pmdTestApi.partyState().rejoin.status === 'rejoined', {
+            label: `${c.tag} rejoins its party`,
+            timeout: 90_000,
+        });
+        return true;
+    } catch (e) {
+        note(`${c.tag}: ${e.message}`);
+        return false;
+    }
+}
+
+/**
  * The boss-arena spawn scenario (owner report 2026-09-21).
  *
  * "When we load into a boss cutscene, after the scene ends and the fight
@@ -713,6 +957,31 @@ async function main() {
         console.log('\n  all Stadium wardrobe steps passed\n');
         // The scenario is the whole run only when nothing else was asked for
         // (the `--items` rule, and its reason).
+        if (
+            !WATCH && SECONDS === 0 && !DUNGEON && !TRADE &&
+            !RELOAD && !KILL_HOST && !DUPE_PROBE && !REVIVE && !WALK && ADVANCE <= 0
+        ) {
+            await browser.close();
+            return;
+        }
+    }
+
+    // ── player trade ───────────────────────────────────────────────────────
+    //
+    // In town, like the Stadium: a trade is refused inside a dungeon run
+    // (doc 54 §1.3). One scenario a run; `--trade-reload` and `--trade-void`
+    // each imply `--trade`.
+    if (TRADE) {
+        const mode = TRADE_RELOAD ? 'reload' : TRADE_VOID ? 'void' : 'swap';
+        if (TRADE_RELOAD && TRADE_VOID) note('--trade-reload and --trade-void both given; running --trade-reload');
+        const failures = await runTradeScenario(a, b, mode);
+        if (failures.length) {
+            console.log(`\n  ${failures.length} trade step(s) FAILED\n`);
+            for (const f of failures) console.log(`      ${f}`);
+            await browser.close();
+            process.exit(1);
+        }
+        console.log('\n  all trade steps passed\n');
         if (
             !WATCH && SECONDS === 0 && !DUNGEON &&
             !RELOAD && !KILL_HOST && !DUPE_PROBE && !REVIVE && !WALK && ADVANCE <= 0
