@@ -4,7 +4,7 @@ import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singula
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DailyCycleService } from '../../core/services/daily/daily-cycle.service';
+import { ServerClock } from '../../core/services/clock/server-clock.service';
 import { DialogService } from '../../core/services/dialog/dialog.service';
 import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
@@ -48,9 +48,31 @@ function fakeFishing() {
 let fishing = fakeFishing();
 const soundFx = { play: vi.fn() };
 
+/** `ServerClock` at a pinned instant; `resync` is a re-sync that moves it. */
+function fakeClock(iso: string) {
+    let now = new Date(iso);
+    const listeners = new Set<() => void>();
+    return {
+        now: () => now,
+        ensureSynced: async () => true,
+        onSync: (listener: () => void) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        },
+        resync(next: string) {
+            now = new Date(next);
+            for (const listener of listeners) listener();
+        },
+        listeners,
+    };
+}
+let clock = fakeClock('2026-09-25T16:00:00.000Z');
+
 function render() {
     const loop = { sleep: vi.fn(), wake: vi.fn() };
     fishing = fakeFishing();
+    // Noon in New York (EDT): day.
+    clock = fakeClock('2026-09-25T16:00:00.000Z');
     soundFx.play.mockReset();
     TestBed.configureTestingModule({
         imports: [LakesideViewComponent],
@@ -60,7 +82,7 @@ function render() {
             { provide: SaveService, useValue: { getLeader: () => Promise.resolve(undefined) } },
             { provide: FishingService, useValue: fishing as unknown as FishingService },
             { provide: LibSoundFxService, useValue: soundFx },
-            { provide: DailyCycleService, useValue: { resolve: async () => ({ serverTime: '2026-09-25T12:00:00.000Z' }) } },
+            { provide: ServerClock, useValue: clock },
         ],
     });
     // jsdom has no WebGL. The renderer failure path still mounts accessible
@@ -124,6 +146,21 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         fixture.componentInstance.setSceneDescription(null);
         fixture.detectChanges();
         expect(canvas.getAttribute('aria-label')).toContain('story.fishing.ui.lake.scene.day');
+    });
+
+    it('reads ServerClock in New York time and repaints when a re-sync moves it', async () => {
+        const { fixture, el } = render();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const canvas = el.querySelector('canvas')!;
+        expect(canvas.getAttribute('aria-label')).toContain('story.fishing.ui.lake.scene.day');
+        // 09:00Z is 05:00 EDT: still night in New York, though the UTC
+        // clock the lake used to read says day.
+        clock.resync('2026-09-26T09:00:00.000Z');
+        fixture.detectChanges();
+        expect(canvas.getAttribute('aria-label')).toContain('story.fishing.ui.lake.scene.night');
+        fixture.destroy();
+        expect(clock.listeners.size).toBe(0);
     });
 
     it('shows an accessible explanation and leave action when WebGL is unavailable', async () => {
