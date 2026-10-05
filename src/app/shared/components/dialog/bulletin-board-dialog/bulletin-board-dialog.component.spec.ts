@@ -196,7 +196,9 @@ describe('BulletinBoardDialogComponent', () => {
         // America/New_York): the board is the GAME day's, as the dialog's.
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date('2026-10-05T01:30:00Z'));
-        onTestFinished(() => vi.useRealTimers());
+        onTestFinished(() => {
+            vi.useRealTimers();
+        });
         const board = generateDailyBoard(gameDayKey(new Date()));
         const doc = (id: string, status: string) => ({
             id,
