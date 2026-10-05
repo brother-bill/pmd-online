@@ -534,6 +534,7 @@ beside it is the pure work (2, 3, 4, 5) and anything off those two files.
 | `FloorSimState.combat` (`'host' \| undefined`) | 3 | 6, 7 |
 | `MissionPlanResponse.cleared` | 3 | 4 |
 | `resolvePartyStrike(ctx, mirror, intent, { floorSeed, seq }, { localPeerId? })` → `{ direction, confused, strikes, self, log, defeats, extraPp }` (`turn-system/party-strike-resolver.ts`) and `applyCombatSheet(mirror, sheet, runCap?)` → `{ level, sentLevel, cap?, clamped }` (built: ticket 5) | 5 | 6, 8 |
+| `HostStrikeOutcome`, `FloorHost.strike` / `resolvedStrike` / `strikeRefusal` (`floor-host.ts`); `FloorSyncService.onStrikeIntent` / `onStrikeResolved` / `onStrikeRefused`, `submitHostStrike`, `floorCombat()` / `hostResolvesCombat()`; `resolveHostedStrike` (`core/scenes/dungeon/host-strike.ts`); `strikeResolved.followUp` / `hitDelayMs` / `animMs` (built: ticket 6) | 6 | 7, 8 |
 | `BALANCE.strikeOutcomeTimeoutMs` | 7 | 7 |
 | `BALANCE.ghostStepCatchUp`, `ghostStepSnapTiles`, `ghostStepDriftMs` | 10 | 10 |
 | `__pmdTestApi.combatTrace()` → per-client `{ labels: {entityId, damage}[], log: string[], enemies: {id, hp, alive}[] }` | 2 | 1, 4, 6–10 (probe) |

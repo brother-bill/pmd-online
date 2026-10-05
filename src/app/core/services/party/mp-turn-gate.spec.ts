@@ -333,12 +333,23 @@ describe('co-op turn gate and strike wire order (doc 51 §1)', () => {
         await vi.advanceTimersByTimeAsync(HIT_MS);
         expect(fx.swingSettled()).toBe(false);
         expect(roundCompleted).not.toHaveBeenCalled();
+        // A host-combat floor (doc 55 ticket 6): ONE ordered outcome, the
+        // hit's HP after it riding the hit, in place of `peerActed` + HP.
         const kinds = session.sent.map(event => event.body.kind);
-        expect(kinds).toContain('enemyHpSet');
-        expect(kinds.indexOf('peerActed')).toBeLessThan(kinds.indexOf('enemyHpSet'));
+        expect(kinds).toContain('strikeResolved');
+        expect(kinds).not.toContain('peerActed');
+        expect(kinds).not.toContain('enemyHpSet');
         expect(fx.enemy.stats.hp).toBeLessThan(1000);
-        expect(session.sent.find(event => event.body.kind === 'enemyHpSet')?.body)
-            .toEqual({ kind: 'enemyHpSet', enemyId: 'enemy-1', hp: fx.enemy.stats.hp, byPeerId: HOST });
+        const resolved = session.sent.find(event => event.body.kind === 'strikeResolved')?.body;
+        expect(resolved).toMatchObject({
+            kind: 'strikeResolved',
+            peerId: HOST,
+            moveName: 'Tackle',
+            direction: 'right',
+            hitDelayMs: HIT_MS,
+            animMs: SWING_MS,
+            strikes: [{ hits: [{ targetEnemyId: 'enemy-1', hpAfter: fx.enemy.stats.hp }] }],
+        });
         await fx.stop();
     });
 });

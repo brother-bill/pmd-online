@@ -186,6 +186,13 @@ export interface PlayerStrike {
     animMs: number;
     /** A later strike of a turn the first one already spent. */
     followUp: boolean;
+    /**
+     * What it did, for the floor host's own `strikeResolved` (doc 55
+     * ticket 6): each target's hit with its HP after (`hpAfter`) and KO.
+     */
+    hits: ReplicatedHit[];
+    /** Every log line the strike printed here, in order — the event carries them. */
+    log: LogLine[];
 }
 
 /** Which await hit the bound — the labels `getPacingReport()` reports. */
@@ -459,6 +466,8 @@ export class TurnEngine implements TurnEngineContext {
      * strike of the player's is ever mirrored as one.
      */
     private attackMirror: { action: EntityAction; sent: boolean } | null = null;
+    /** Lines `addMessage` printed while one mirrored strike resolved (`resolveMirrored`). */
+    private strikeLog: LogLine[] | null = null;
 
     /** Wakes a loop parked on the closed turn gate (`waitForTurnGate`). */
     private wakeTurnGate: (() => void) | null = null;
@@ -2836,10 +2845,13 @@ export class TurnEngine implements TurnEngineContext {
         if (!mirror || !this.onPlayerStrikeHit) return resolve();
         this.onPlayerStrikeResolving?.();
         let results: CombatResult[] = [];
+        this.strikeLog = [];
         try {
             results = resolve();
             return results;
         } finally {
+            const log = this.strikeLog;
+            this.strikeLog = null;
             const followUp = mirror.sent;
             mirror.sent = true;
             this.onPlayerStrikeHit({
@@ -2849,6 +2861,13 @@ export class TurnEngine implements TurnEngineContext {
                 hitDelayMs: Math.round(attacker.getAttackHitDelayMs?.() ?? 0),
                 animMs: Math.round(attacker.getAttackAnimMs?.() ?? 0),
                 followUp,
+                // Read now, before the KO'd bodies leave the grid.
+                hits: replicatedHitsFromResults(
+                    results,
+                    { entityById: id => this.getEntitiesById(id), localPeerId: this.localPeerId?.() },
+                    true,
+                ),
+                log,
             });
         }
     }
@@ -3115,6 +3134,7 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     addMessage(key: string | LogLine, params?: LogParams): void {
+        this.strikeLog?.push(typeof key === 'string' ? logLine(key, params) : key);
         this.store.addMessage(key, params);
     }
 
@@ -4056,25 +4076,39 @@ export class TurnEngine implements TurnEngineContext {
      * Aftermath ability: when the holder faints, a small explosion damages
      * adjacent entities (deterministic). Enemy-side HP changes reconcile via the
      * periodic state hash, like other host-side ability effects (doc 10).
+     *
+     * Returns the blast's damage, or 0 when nothing went off. The floor host
+     * runs it for a teammate's KO (doc 55 ticket 6) with `say` writing into
+     * that strike's outcome log and `spares` keeping player-side bodies out:
+     * those are their owners' to hurt, and the attacker's share rides the
+     * outcome's `self`.
      */
-    private applyAftermath(defeated: DungeonEntity): void {
-        if (getPMDAbilityMechanic(defeated.stats.ability)?.kind !== 'faintExplode') return;
+    applyAftermath(
+        defeated: DungeonEntity,
+        opts: {
+            say?: (key: string, params?: LogParams) => void;
+            spares?: (entity: DungeonEntity) => boolean;
+        } = {},
+    ): number {
+        if (getPMDAbilityMechanic(defeated.stats.ability)?.kind !== 'faintExplode') return 0;
+        const say = opts.say ?? ((key: string, params?: LogParams) => this.addMessage(key, params));
         // Damp: "explosions cannot occur while this Pokémon is on the floor",
         // and Aftermath is an explosion. Same guard the Self-Destruct moves
         // get in the resolver, asked of the same floor roster.
         const damp = abilitySuppressesExplosions(this.everyoneOnFloor());
         if (damp) {
-            this.addMessage('dungeon.log.ability.prevents-explosions', {
+            say('dungeon.log.ability.prevents-explosions', {
                 name: damp.speciesName,
                 ability: damp.stats.ability ?? '',
             });
-            return;
+            return 0;
         }
         const dmg = Math.max(1, Math.round(defeated.stats.maxHp * 0.25));
         let hit = false;
         for (const d of ROW_MAJOR_OFFSETS) {
             const e = this.getEntityAt({ x: defeated.position.x + d.x, y: defeated.position.y + d.y });
             if (!e || e.stats.hp <= 0 || e.id === defeated.id || e.isRemotePeer) continue;
+            if (opts.spares?.(e)) continue;
             this.recordFatalDamage(e, { source: defeated.speciesName, move: 'Aftermath', damage: dmg });
             e.stats.hp = Math.max(0, e.stats.hp - dmg);
             hit = true;
@@ -4085,8 +4119,9 @@ export class TurnEngine implements TurnEngineContext {
             });
         }
         if (hit) {
-            this.addMessage('dungeon.log.ability.aftermath', { name: defeated.speciesName });
+            say('dungeon.log.ability.aftermath', { name: defeated.speciesName });
         }
+        return dmg;
     }
 
     getAllEnemies(): DungeonEntity[] {
@@ -4929,7 +4964,7 @@ export class TurnEngine implements TurnEngineContext {
      * applied now; its damage number waits `visualDelayMs` — the teammate's
      * strike that caused it still has to land on this screen (doc 51 §2).
      */
-    setReplicatedEnemyHp(enemyId: string, hp: number, visualDelayMs = 0): void {
+    setReplicatedEnemyHp(enemyId: string, hp: number, visualDelayMs = 0, label?: number): void {
         const enemy = this.enemies.find(e => e.id === enemyId);
         if (!enemy || enemy.stats.hp <= 0) return;
         const clamped = Math.max(0, Math.min(enemy.stats.maxHp, hp));
@@ -4937,7 +4972,10 @@ export class TurnEngine implements TurnEngineContext {
         // (host's or another peer's attack, DoT ticks): the authoritative
         // clamp IS the damage report. The attacker's own client already
         // subtracted optimistically, so its delta is 0 — no double number.
-        const delta = enemy.stats.hp - clamped;
+        // A host-resolved strike passes its hit's own damage as `label`
+        // instead (doc 55 §5.5): the number every screen shows is the hit,
+        // never what was left of the target.
+        const delta = label ?? enemy.stats.hp - clamped;
         enemy.stats.hp = clamped;
         if (delta > 0) {
             EventBus.emit(AppEvents.ENTITY_DAMAGED, {

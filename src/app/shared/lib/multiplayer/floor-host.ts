@@ -1,15 +1,20 @@
 import { BALANCE } from '../../config/balance.config';
 import { KECLEON_SHOPKEEPER_ID } from '../../config/kecleon-shop.config';
 import { chebyshev, deltaToDir } from '../dungeon/grid-util';
+import { logLine, type LogLine } from '../dungeon/turn-system/log-line';
 import type {
     FloorEvent,
     FloorEventBody,
     FloorIntent,
     GridPos,
+    PeerSelfEffect,
     PeerVfxHit,
     ReplicatedHit,
+    ResolvedStrike,
+    StrikeRefusal,
 } from './protocol';
 import type { FloorSimState } from './floor-state';
+import { fitStrikeMs, fitStrikeOutcome } from './parse';
 import {
     applyEvent,
     clampAllowance,
@@ -49,6 +54,34 @@ interface BufferedPeerHit {
     speed?: number;
 }
 
+/**
+ * What the floor host's engine made of one strike (doc 55 §4.3): a peer's,
+ * resolved from its `strike` intent by `resolvePartyStrike`, or the host's
+ * own, resolved by its own engine at its hit frame. `FloorHost` turns it
+ * into the ordered `strikeResolved` and everything a KO sets off.
+ */
+export interface HostStrikeOutcome {
+    /** The move, or the regular attack's wire name. */
+    moveName: string;
+    /** Where the action went (a confused swing's is the roll's). */
+    direction: string;
+    /** The attacker's tile when it resolved. */
+    at: GridPos;
+    spd?: number;
+    strikes: ResolvedStrike[];
+    self?: PeerSelfEffect;
+    log: LogLine[];
+    /** Enemies the action knocked out, in the order they fell. */
+    defeats: readonly string[];
+    hitDelayMs?: number;
+    animMs?: number;
+    /** A later swing of a turn its first swing already spent. */
+    followUp?: boolean;
+}
+
+/** Admits a `strike` and resolves it: the outcome, or why it would not. */
+export type StrikeResolver = () => HostStrikeOutcome | StrikeRefusal;
+
 /** Live HP the host reads from presence when a match needs it. */
 export type PeerVitals = Record<string, { hp: number; maxHp: number } | undefined>;
 
@@ -60,9 +93,13 @@ export type PeerVitals = Record<string, { hp: number; maxHp: number } | undefine
 const ACTION_INTENTS: ReadonlySet<FloorIntent['kind']> = new Set<FloorIntent['kind']>([
     'move',
     'attack',
+    'strike',
     'wait',
     'throwItem',
 ]);
+
+/** An outlaw's enemy id is its mission's (`spawnOutlaw`). */
+const OUTLAW_PREFIX = 'outlaw-';
 
 /**
  * Host-side intent validation (design doc 10 §2): the floor host runs this
@@ -180,8 +217,22 @@ export class FloorHost {
     /**
      * Validate an intent against the authoritative state.
      * Returns the ordered events to broadcast, or [] when rejected.
+     *
+     * A `strike` needs the floor host's engine to resolve, so it arrives with
+     * its envelope `seq` and the resolver (`strike`); one validated without
+     * them has nothing to answer and nothing to resolve with.
      */
-    validate(state: FloorSimState, from: string, intent: FloorIntent): FloorEvent[] {
+    validate(
+        state: FloorSimState,
+        from: string,
+        intent: FloorIntent,
+        strike?: { seq: number; resolve: StrikeResolver },
+    ): FloorEvent[] {
+        // Before the downed drop below: a strike is ANSWERED either way, so
+        // the attacker's gate opens on an ordered event (doc 55 §4.3).
+        if (intent.kind === 'strike') {
+            return strike ? this.strike(state, from, strike.seq, intent.spd, strike.resolve) : [];
+        }
         // A downed player takes no turns (owner report 2026-09-21): they are
         // out of the round until a revive, so an action intent from them is
         // dropped OUTRIGHT rather than rejected — a `moveRejected` would warp
@@ -845,6 +896,131 @@ export class FloorHost {
             default:
                 return [];
         }
+    }
+
+    // ─── host-authoritative combat (doc 55 §4.3) ───
+
+    /**
+     * Why a strike from `from` would not be resolved, or null to resolve it.
+     * The same three things that drop an `attack` (`validate` above): a
+     * fallen attacker, one parked on the stairs (out of the round), and an
+     * allowance already spent this round.
+     */
+    strikeRefusal(state: FloorSimState, from: string, spd?: number): StrikeRefusal | null {
+        if (isDowned(state, from)) return 'downed';
+        if (isAtStairs(state, from)) return 'atStairs';
+        if (this.allowanceSpent(state, from, spd)) return 'allowance';
+        return null;
+    }
+
+    /**
+     * A peer's `strike` (doc 55 §4.3), charged exactly like an `attack`: a
+     * refusal is ANSWERED (`strikeRefused`, ordered) rather than dropped, so
+     * the attacker's gate opens on an event and not on a timeout. Admitted,
+     * it runs `resolve` — the scene's engine — and orders what came out.
+     *
+     * A sender with no body on this floor's board has no tile to strike
+     * from, which is the `'sheet'` refusal: there is no body to fold its
+     * sheet onto.
+     */
+    strike(
+        state: FloorSimState,
+        from: string,
+        seq: number,
+        spd: number | undefined,
+        resolve: StrikeResolver,
+    ): FloorEvent[] {
+        const refusal = this.strikeRefusal(state, from, spd) ?? (state.peers[from] ? null : 'sheet');
+        if (refusal) return [this.refuseStrike(from, seq, refusal)];
+        const outcome = resolve();
+        if (typeof outcome === 'string') return [this.refuseStrike(from, seq, outcome)];
+        return this.resolvedStrike(state, from, seq, outcome);
+    }
+
+    refuseStrike(peerId: string, seq: number, reason: StrikeRefusal): FloorEvent {
+        return this.emit({ kind: 'strikeRefused', peerId, seq, reason });
+    }
+
+    /**
+     * Order a resolved strike: ONE `strikeResolved`, then an `enemyDefeated`
+     * (with the frozen EXP roster, exactly as `defeatEnemy` freezes it) for
+     * each KO in the order they fell, then what those hits set off on the
+     * floor. Every client renders that one ordered outcome.
+     *
+     * Not refused here. The host's OWN strike reaches this directly: it has
+     * already happened on the authoritative copies, so refusing it would only
+     * hide it from everybody else (a spend past the allowance is capped by
+     * the reducer, like an over-allowance move).
+     *
+     * The side effects are rolled here because the resolver's own reports
+     * never fire for a peer's strike (`captureCombatEvent` drops them):
+     * - a calm shopkeeper who took damage turns the shop (`shopTurnedHostile`,
+     *   the assault the attacker's own `KECLEON_THEFT` used to report);
+     * - a fallen outlaw completes its agreed mission (`missionCompleted`);
+     * - a fallen escort is lost (`escortDefeated`).
+     * Each is idempotent against the report the host's own engine still
+     * sends for its own strike (the reducer and `validate` refuse a repeat).
+     */
+    resolvedStrike(
+        state: FloorSimState,
+        from: string,
+        seq: number,
+        outcome: HostStrikeOutcome,
+    ): FloorEvent[] {
+        const hits = outcome.strikes.flatMap(strike => strike.hits);
+        const log = [...outcome.log];
+        const after: FloorEventBody[] = [];
+        const fallen = new Set<string>();
+        for (const enemyId of outcome.defeats) {
+            if (fallen.has(enemyId) || isEnemyDefeated(state, enemyId)) continue;
+            fallen.add(enemyId);
+            after.push({
+                kind: 'enemyDefeated',
+                enemyId,
+                byPeerId: from,
+                participants: defeatRoster(state, enemyId, from),
+            });
+        }
+        for (const hit of hits) {
+            const escort = hit.targetEscortId ? state.escorts?.[hit.targetEscortId] : undefined;
+            if (!hit.fainted || !escort || escort.defeated) continue;
+            if (after.some(body => body.kind === 'escortDefeated' && body.escortId === hit.targetEscortId)) continue;
+            after.push({ kind: 'escortDefeated', escortId: hit.targetEscortId! });
+        }
+        for (const enemyId of fallen) {
+            if (!enemyId.startsWith(OUTLAW_PREFIX)) continue;
+            const missionId = enemyId.slice(OUTLAW_PREFIX.length);
+            if (!(state.missionIds ?? []).includes(missionId)) continue;
+            if ((state.completedMissions ?? []).includes(missionId)) continue;
+            log.push(logLine('dungeon.log.mission.outlaw-defeated'));
+            after.push({ kind: 'missionCompleted', missionId, byPeerId: from });
+        }
+        const assault = hits.some(
+            hit => hit.targetEnemyId === KECLEON_SHOPKEEPER_ID && !hit.miss && hit.damage > 0,
+        );
+        if (assault && BALANCE.kecleonAggro.onDamage && !state.shopHostile) {
+            log.push(logLine('dungeon.log.shop.thief'));
+            after.push({ kind: 'shopTurnedHostile', byPeerId: from, value: 0 });
+        }
+        const fit = fitStrikeOutcome({ log, strikes: outcome.strikes });
+        const hitDelayMs = fitStrikeMs(outcome.hitDelayMs);
+        const animMs = fitStrikeMs(outcome.animMs);
+        const resolved = this.emit({
+            kind: 'strikeResolved',
+            peerId: from,
+            seq,
+            moveName: outcome.moveName,
+            direction: outcome.direction,
+            at: { ...outcome.at },
+            ...(outcome.spd !== undefined ? { spd: outcome.spd } : {}),
+            strikes: fit.strikes,
+            ...(outcome.self && Object.keys(outcome.self).length > 0 ? { self: outcome.self } : {}),
+            log: fit.log,
+            ...(hitDelayMs !== undefined ? { hitDelayMs } : {}),
+            ...(animMs !== undefined ? { animMs } : {}),
+            ...(outcome.followUp ? { followUp: true as const } : {}),
+        });
+        return this.spendAndMaybeAdvance(state, [resolved, ...after.map(body => this.emit(body))]);
     }
 
     /** Prefer an owner who picked it; otherwise transfer to a present owner. */

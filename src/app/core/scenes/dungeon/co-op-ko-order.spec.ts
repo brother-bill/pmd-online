@@ -129,6 +129,7 @@ function harness(options: { hosting: boolean }) {
         lastEnemyHpSync: new Map<string, number>(),
         creditedDefeats: new Set<string>(),
         faintingEnemies: new Map(),
+        strikeFaints: new Set<string>(),
         dungeonTurnStore: { addMessage: (key: string) => void log.push(key) },
         // adoptSharedFloor's other chores — not what this file is about
         reconcileReplicatedEscorts: () => Promise.resolve(),
@@ -241,6 +242,8 @@ describe("a teammate's KO whose HP lands before its defeat report (doc 55 §1.3)
             enemies: [enemy],
             floorSync: {
                 isHosting: () => true,
+                // A legacy floor: the host still sends its strike's HP
+                hostResolvesCombat: () => false,
                 submitIntent: vi.fn(),
                 hostReportStrikeHp: (id: string, hp: number) => void reports.push([id, hp]),
                 releaseStrikeReports: vi.fn(),
