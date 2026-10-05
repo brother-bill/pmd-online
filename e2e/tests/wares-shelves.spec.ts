@@ -63,7 +63,7 @@ const SHELVES = [
     'Rugs',
     'Wallpaper',
     'Floor',
-    // Crafting (doc 53 §2.3): the Crafting Table, tools, bulk materials and
+    // Crafting (doc 53 §2.3): the stations, tools, bulk materials and
     // the day's recipe scrolls.
     'Workshop',
     // The ground under all of them (doc 33 §3, W5a): one row that moves the

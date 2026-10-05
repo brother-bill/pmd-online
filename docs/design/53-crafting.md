@@ -34,8 +34,9 @@ build from._
     the run seed. It never draws from `gameplayRng`.
   - A `material` kind on the **fishing junk** table.
   - A Kecleon **workshop shelf** at the Wares counter, built on the
-    `gardenShelf` pattern. It sells the Crafting Table, basic tools, wood and
-    fiber in bulk, and recipe scrolls.
+    `gardenShelf` pattern. It sells the Crafting Table (and, since
+    2026-10-05, every other station), basic tools, wood and fiber in bulk,
+    and recipe scrolls.
   - Harvesting trees and breaking furniture down are follow-ups. Nothing is
     harvested in the game today.
 - **Recipes** (§3). A starter set becomes known once you own a Crafting Table.
@@ -484,6 +485,13 @@ Ownership is read from the bag **and** storage, as the can's is
   recipes to 55, which keeps a cycle near eleven days rather than nineteen.
 - **Ownership** of the table reads bag, storage and every placed room
   (`isFurniturePlaced`); a tool reads bag and storage.
+- **Every station, not just the table (2026-10-05, §13 Q2).** The shelf
+  stocks all six stations (`WORKSHOP_STATIONS`: the table, then the Anvil,
+  Spinning Wheel, Loom, Sewing Machine and Potter's Wheel) at their
+  furniture band, each until you own one, read the table's way. The five a
+  recipe also makes stay `source: 'craft'`, so they are still off the
+  market. The Tool Rack crafts nothing and is not a station, so it is
+  crafted only.
 
 ### 2.4 Follow-ups, not v1
 
@@ -685,12 +693,16 @@ bench is the whole point of the fiction.
 | Station (`id`) | `CraftingStation` | Recipes | How you get it |
 |---|---|---|---|
 | Crafting Table (`crafting_table`) | `table` | furniture, tools, `plank`, `nails`, and the other stations | workshop shelf |
-| Anvil (`anvil`) | `anvil` | `iron_ingot`, `metal_fittings` (the "metal pieces") | `table` recipe, scroll from the shelf |
-| Spinning Wheel (`spinning_wheel`) | `spinning-wheel` | `string` (fiber), `yarn` (wool) | `table` recipe, scroll from the shelf |
-| Loom (`loom`) | `loom` | `cloth` (from string or yarn) | `table` recipe, scroll from the shelf |
-| Sewing Machine (`sewing_machine`) | `sewing-machine` | wardrobe accessories, cushions, quilts, banners (cloth-based) | `table` recipe, scroll (rare, haul or prize) |
-| Potter's Wheel (`potters_wheel`) | `potters-wheel` | `glass` (sand + coal), clay pieces | `table` recipe, scroll from the shelf |
+| Anvil (`anvil`) | `anvil` | `iron_ingot`, `metal_fittings` (the "metal pieces") | workshop shelf, or `table` recipe, scroll from the shelf |
+| Spinning Wheel (`spinning_wheel`) | `spinning-wheel` | `string` (fiber), `yarn` (wool) | workshop shelf, or `table` recipe, scroll from the shelf |
+| Loom (`loom`) | `loom` | `cloth` (from string or yarn) | workshop shelf, or `table` recipe, scroll from the shelf |
+| Sewing Machine (`sewing_machine`) | `sewing-machine` | wardrobe accessories, cushions, quilts, banners (cloth-based) | workshop shelf, or `table` recipe, scroll (rare, haul or prize) |
+| Potter's Wheel (`potters_wheel`) | `potters-wheel` | `glass` (sand + coal), clay pieces | workshop shelf, or `table` recipe, scroll from the shelf |
 | Tool Rack (`tool_rack`) | — | **none**: decor only | `table` recipe |
+
+The "workshop shelf" on the five crafted stations is the owner's ruling of
+2026-10-05 (§13 Q2): a learned recipe must never be unusable for want of a
+station nobody sells.
 
 The textile stations are a **chain**: wheel → loom → machine. The brief
 listed "sewing machine / loom / spinning wheel: cloth/string/wool +
@@ -1162,7 +1174,7 @@ pointer bump, as usual.
 
 ---
 
-## §13 Questions for the owner — ANSWERED 2026-10-04
+## §13 Questions for the owner — ANSWERED 2026-10-04 (Q2 reversed 2026-10-05)
 
 **Owner, 2026-10-04:** "materials should not be tradeable on the market, but
 players can trade between each other in a session. crafting should not gate."
@@ -1181,8 +1193,42 @@ players can trade between each other in a session. crafting should not gate."
   and `tool: 'owner'` (doc 54 §11.1). TR-1 landed second (2026-10-05) and
   added `material: 'yes'`, `tool: 'never'` — the owner had by then ruled
   tools untradeable (doc 54 §10 Q1).
-- **Q2: no gating.** Everything buyable stays buyable; recipes make only the
-  crafted-only pieces (§10).
+- **Q2: ~~no gating.~~ REVERSED 2026-10-05: crafting gates.** The owner,
+  2026-10-05: "I don't like how most craftables can be purchased. The
+  crafting table sure, but others should be gated behind their recipes
+  more. You can sell them, but not buy them typically." As built:
+  - **One rule.** `isCraftGated` (`shop.config.ts`) is true for every
+    furniture or wardrobe piece a `CRAFT_RECIPES` row makes, except a
+    station. The Wares daily roll (`dailyShopStock`) and the Wardrobe shelf
+    skip a gated piece, so a new recipe takes its piece off the counter with
+    no row edited. The rows keep their `shopWeight` and `source`: a zeroed
+    weight would also move `FLOOR_LOOT_POOL` for the two `floorLoot` pieces
+    (it falls back to `shopWeight`), and moving a `source` to `craft` would
+    drop the piece from the generated market table and reshuffle the Import
+    stall.
+  - **What left the counter:** the eighteen Wares pieces that had a second
+    route (`banner`, `bed`, `bookshelf`, `candle`, `chair_soft`, `clock`,
+    `cushion`, `flowerbed`, `lamp`, `mailbox`, `painting_large`,
+    `painting_small`, `plant_leafy`, `plant_tall`, `rug_round`, `vase`,
+    `well`, `window`). The crafted-only pieces and wardrobe pieces were
+    never sold. Every recipe among them is a scroll on the workshop
+    rotation, at a station the shelf sells, with tools the shelf sells or a
+    recipe makes (`shop.config.spec.ts`, "leaves no gated piece
+    unobtainable"). Tools and refined materials are crafting stock, not
+    pieces, and are not gated.
+  - **Stations stay buyable**, all six now (§2.3): the five a recipe also
+    makes joined the Crafting Table on the workshop shelf.
+  - **Selling is unchanged.** An owned piece sells back at the Wares counter
+    at its band's price, and nothing a player owns is touched.
+  - **Not gated:** `candle` and `cushion` are still `floorLoot`, so a floor
+    can drop one and the Secret Bazaar can trade one back; neither is a
+    buy. Kecleon Imports (api-time) can still stock any vault-eligible
+    piece, these eighteen included, and the Post Vault still lists them
+    between players: taking them off is a market-table regeneration and an
+    api-time contract change, so it is a separate ticket.
+  - **The roll stays full.** `BALANCE.wareStockSize` is unchanged; the spec
+    holds the remaining weighted catalogue to at least three full rolls
+    (`3 × wareStockSize.max`) and a rank-20 roll to exactly `max`.
 
 The original questions are kept below for the record.
 

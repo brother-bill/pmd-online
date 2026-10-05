@@ -16,6 +16,8 @@ import { SWATCH_LIST } from '../../../config/swatch-registry';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { DailyCycleService } from '../../../../core/services/daily/daily-cycle.service';
 import {
+    SHOP_PRICING,
+    WORKSHOP_STATIONS,
     dailyShopStock,
     scrollWareRecipe,
     wardrobeShelf,
@@ -921,6 +923,16 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
             this.money -= amount;
             return true;
         };
+        removeFromBag = vi.fn(async (itemId: string, qty = 1) => {
+            const row = this.bag.find(r => r.itemId === itemId);
+            if (!row || row.qty < qty) return false;
+            row.qty -= qty;
+            this.bag = this.bag.filter(r => r.qty > 0);
+            return true;
+        });
+        earnMoney = vi.fn(async (amount: number) => {
+            this.money += amount;
+        });
         getTownRecords = async () => ({ ...this.town });
         mutateTownRecords = async <T>(
             mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
@@ -999,10 +1011,22 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         await settle();
     }
 
+    /** The five stations the table can also make: owning them fits the rest of the shelf in one window. */
+    const CRAFTED_STATIONS = WORKSHOP_STATIONS.filter(id => id !== 'crafting_table');
+    const ownCraftedStations = () => {
+        save.storage = CRAFTED_STATIONS.map(itemId => ({ itemId, qty: 1, lockedQty: 0 }));
+    };
     const shelf = (known: ReadonlySet<string> = new Set()) =>
-        workshopShelf({ dateUtc: DAY, ownsCraftingTable: false, ownedTools: new Set(), known });
+        workshopShelf({ dateUtc: DAY, ownedStations: new Set(CRAFTED_STATIONS), ownedTools: new Set(), known });
+
+    it('stocks every station first, the Crafting Table leading', async () => {
+        const today = labels(await openWorkshop());
+        const names = WORKSHOP_STATIONS.map(id => ITEM_CONFIGS[id].name);
+        expect(today.slice(0, names.length).map(label => label.split(', ')[0])).toEqual(names);
+    });
 
     it('stocks the table, the basic tools, bundles and the day\'s scrolls on its own tab', async () => {
+        ownCraftedStations();
         const el = await openWorkshop();
         const today = labels(el);
         expect(today).toHaveLength(shelf().length);
@@ -1023,6 +1047,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
     });
 
     it('teaches a scroll into the known set, never the bag, and takes its row off', async () => {
+        ownCraftedStations();
         const el = await openWorkshop();
         const scroll = shelf().find(entry => scrollWareRecipe(entry.itemKey))!;
         const recipe = scrollWareRecipe(scroll.itemKey)!;
@@ -1035,11 +1060,34 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         expect(labels(el)).toHaveLength(before - 1);
     });
 
-    it('takes the table off once it is placed, and a tool once it is in storage', async () => {
-        save.rooms = [{ id: 'main', placed: [{ instanceId: 't-1', furnitureId: 'crafting_table' }] }];
+    it('buys back a piece Kecleon no longer sells, at its unchanged price (doc 53 §13 Q2)', async () => {
+        // The bed has a recipe, so it left the daily roll; owning one still sells.
+        expect(dailyShopStock(DAY, 20, 'wares').some(entry => entry.itemKey === 'bed')).toBe(false);
+        save.bag = [{ itemId: 'bed', qty: 1 }];
+        const el = await openWorkshop();
+        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === 'Sell')!.click();
+        fixture.detectChanges();
+        await buy(el, 'Bed');
+        expect(save.removeFromBag).toHaveBeenCalledWith('bed', 1);
+        expect(save.money).toBe(5_000 + SHOP_PRICING['bed'].sellPrice);
+    });
+
+    it('takes a station off once it is placed, and a tool once it is in storage', async () => {
+        save.rooms = [
+            {
+                id: 'main',
+                placed: [
+                    { instanceId: 't-1', furnitureId: 'crafting_table' },
+                    { instanceId: 'l-1', furnitureId: 'loom' },
+                ],
+            },
+        ];
         save.storage = [{ itemId: 'saw', qty: 1, lockedQty: 0 }];
         const el = await openWorkshop();
         expect(labels(el).some(label => label.startsWith('Crafting Table, '))).toBe(false);
+        expect(labels(el).some(label => label.startsWith('Loom, '))).toBe(false);
+        // A station you do not own is still for sale (doc 53 §13 Q2).
+        expect(labels(el).some(label => label.startsWith('Anvil, '))).toBe(true);
         expect(labels(el).some(label => label.startsWith('Saw, '))).toBe(false);
         expect(labels(el).some(label => label.startsWith('Hammer, '))).toBe(true);
     });

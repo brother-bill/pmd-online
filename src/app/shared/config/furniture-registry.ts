@@ -96,7 +96,14 @@ export type FurnitureSize = 'decor' | 'small' | 'medium' | 'large';
 /**
  * Where a piece can be obtained. `craft` is a piece only a recipe makes
  * (doc 53 §4.1): never a Wares roll, and never on the market (the owner's
- * ruling on crafted-only pieces, doc 53 §13 Q1).
+ * ruling on crafted-only pieces, doc 53 §13 Q1). The stations are `craft`
+ * too and are also sold on the workshop shelf (`WORKSHOP_STATIONS`).
+ *
+ * Not what decides the Wares roll for a recipe's piece: since 2026-10-05
+ * a piece a recipe makes is never rolled whatever its `source` says
+ * (`isCraftGated`, doc 53 §13 Q2), so a `wares` row with a recipe is one
+ * Kecleon USED to sell. The value stays because the market table is
+ * generated from it, and moving it would reshuffle the Import stall.
  */
 export type FurnitureSource = 'wares' | 'loot' | 'prize' | 'fishing' | 'craft';
 
@@ -348,7 +355,7 @@ const LABELS: Record<string, string> = {
     patchwork_quilt_bed: 'Patchwork Bed', cloth_banner: 'Cloth Banner',
 };
 
-/** The Crafting Table (doc 53 §3.2): the one station Kecleon sells. */
+/** The Crafting Table (doc 53 §3.2): the one station no recipe makes. */
 export const CRAFTING_TABLE_ID = 'crafting_table';
 
 type FurnitureRow = Omit<
@@ -3580,8 +3587,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // (the `ownedBy` rows of new-furniture-2026-10-04.json), so none of them
     // passes through `placeholder()`. A `station` row declares no `interact`;
     // the station IS the verb. `shopWeight: 0` on every row keeps them out of
-    // the Wares daily roll: the table is the workshop shelf's (doc 53 §2.3),
-    // and the rest are made by a recipe.
+    // the Wares daily roll: every station is a fixed row on the workshop shelf
+    // (doc 53 §2.3, `WORKSHOP_STATIONS`), the five a recipe also makes
+    // included, so a learned recipe is never stuck for want of its station.
     prop(CRAFTING_TABLE_ID, 'Crafting_Table.None', {
         art: { w: 32, h: 28 },
         footprint: { w: 2, h: 1 },

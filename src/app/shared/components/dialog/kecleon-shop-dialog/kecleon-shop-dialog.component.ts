@@ -34,6 +34,7 @@ import {
     emoteShelf,
     gardenShelf,
     groundShelf,
+    WORKSHOP_STATIONS,
     WORKSHOP_TOOLS,
     scrollWareRecipe,
     swatchShelf,
@@ -54,7 +55,7 @@ import { HomeTerrainService } from '../../../../core/services/home/home-terrain.
 import { getEmoteDef } from '../../../config/emote-registry';
 import { EmoteService } from '../../../../core/services/emote/emote.service';
 import type { ShopKind, ShopStockEntry, WaresCategory } from '../../../config/shop.config';
-import { CRAFTING_TABLE_ID, isPlaceholderFurniture } from '../../../config/furniture-registry';
+import { isPlaceholderFurniture } from '../../../config/furniture-registry';
 import { CraftingService } from '../../../../core/services/crafting/crafting.service';
 import { isFurniturePlaced, ownedCopies } from '../../../lib/home/transfer-recovery';
 import { rankForRp } from '../../../lib/dungeon/progression';
@@ -981,11 +982,11 @@ export class KecleonShopDialogComponent {
     protected readonly garden = signal<ShopStockEntry[]>([]);
 
     /** What the workshop's one-time rows ask of the save; null until first read. */
-    private readonly workshopOwned = signal<{ table: boolean; tools: ReadonlySet<string> } | null>(null);
+    private readonly workshopOwned = signal<{ stations: ReadonlySet<string>; tools: ReadonlySet<string> } | null>(null);
 
     /**
-     * The workshop shelf (doc 53 §2.3): the Crafting Table and the basic
-     * tools until you own them, the bulk materials, and the day's recipe
+     * The workshop shelf (doc 53 §2.3): the stations and the basic tools
+     * until you own them, the bulk materials, and the day's recipe
      * scrolls you do not know yet. Off the known set's signal, so a scroll
      * bought takes its own row off, and off the refresh count, so a paid
      * refresh re-rolls the scrolls with the furniture.
@@ -995,7 +996,7 @@ export class KecleonShopDialogComponent {
         if (this.kind !== 'wares' || !this.shelfDay() || !owned) return [];
         return workshopShelf({
             dateUtc: this.shelfDay(),
-            ownsCraftingTable: owned.table,
+            ownedStations: owned.stations,
             ownedTools: owned.tools,
             known: this.crafting.known(),
             refreshCount: this.refreshCount(),
@@ -1784,13 +1785,13 @@ export class KecleonShopDialogComponent {
         this.garden.set(
             gardenShelf({ ownsWateringCan, wildRows: unlockedWildRows(record) }),
         );
-        // The workshop's one-time rows read the same two places, and the
-        // table a third: a placed table left the bag for the room, and is
-        // still the player's (doc 53 §2.3).
+        // The workshop's one-time rows read the same two places, and a
+        // station a third: a placed station left the bag for the room, and
+        // is still the player's (doc 53 §2.3).
         const [home] = await Promise.all([this.save.getHome(), this.crafting.load()]);
         const owned = (itemId: string) => ownedCopies(itemId, [...bag, ...stored]) > 0;
         this.workshopOwned.set({
-            table: owned(CRAFTING_TABLE_ID) || isFurniturePlaced(home.rooms, CRAFTING_TABLE_ID),
+            stations: new Set(WORKSHOP_STATIONS.filter(id => owned(id) || isFurniturePlaced(home.rooms, id))),
             tools: new Set(WORKSHOP_TOOLS.filter(owned)),
         });
     }
