@@ -5330,6 +5330,35 @@
                 "cancelled": "Se canceló el intercambio.",
                 "declined": "{{name}} dijo que no, gracias.",
                 "busy": "{{name}} está ocupado ahora mismo."
+            },
+            "button": "Intercambiar",
+            "buttonAria": "Intercambiar con {{name}}",
+            "blocked": {
+                "busy": "Ahora no puedes intercambiar. Termina primero lo que estás haciendo.",
+                "trading": "Ya tienes un intercambio abierto.",
+                "pendingFull": "Hay {{max}} entregas pendientes. Tiene que terminar una antes de empezar otra.",
+                "notStarted": "Los intercambios aún se están preparando. Inténtalo de nuevo en un momento.",
+                "absent": "{{name}} ya no está en el grupo."
+            },
+            "request": {
+                "title": "Petición de intercambio",
+                "body": "{{name}} quiere intercambiar contigo.",
+                "timeout": "No se mueve nada hasta que los dos pulséis Listo. Esto se cierra solo tras {{seconds}} segundos.",
+                "look": "Ver",
+                "decline": "No, gracias"
+            },
+            "pending": {
+                "heading": "Intercambios sin terminar",
+                "line": "Esperando para entregar {{items}} a {{name}}. Se completará la próxima vez que estéis los dos en un grupo.",
+                "item": "{{count}} {{item}}",
+                "reclaim": "Recuperarlos",
+                "reclaimAria": "Recuperar {{items}} del intercambio con {{name}}",
+                "confirm": {
+                    "title": "¿Recuperarlos?",
+                    "body": "Si {{name}} ya los recibió, se quedará con tus objetos y su parte del intercambio se perderá para siempre.",
+                    "yes": "Recuperarlos",
+                    "no": "Seguir esperando"
+                }
             }
         }
     },
