@@ -336,15 +336,17 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
         });
 
         /**
-         * Online, the gate's viewer is the would-be host: entering from here
-         * starts the run, and a host's first clear caps every entrant (owner,
-         * 2026-10-05) — a teammate who has cleared it too.
+         * Online, the run has ONE cap (owner, 2026-10-05; doc 55 §4.7): any
+         * entrant's first clear caps every entrant, a teammate who has
+         * cleared it too. The viewer's own record is the only one this gate
+         * can read before the run starts.
          */
-        describe('online, where the host decides for the party', () => {
+        describe('online, where any member’s first clear caps the party', () => {
             const cap = Math.max(dungeonLevel(TINY_WOODS.index), BALANCE.starterLevel);
             const VETERAN = { peerId: 'peer-vet', species: 'Lucario', level: 40, name: 'Vet' };
             const ROOKIE = { peerId: 'peer-new', species: 'Pichu', level: 1, name: 'New' };
-            const hostNote = () => fill('dungeon_select.info.first_clear.party_host', { level: cap });
+            const selfNote = () => fill('dungeon_select.info.first_clear.party_self', { level: cap });
+            const anyNote = () => fill('dungeon_select.info.first_clear.party_any', { level: cap });
 
             it('a first clear for you caps every entrant over it, and the note says why', async () => {
                 cleared = false;
@@ -361,7 +363,8 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                 // Under the cap is untouched, online as solo.
                 expect(rookie).toContain(fill('dungeon_select.info.member_level', { level: 1 }));
                 expect(rookie).not.toContain('capped');
-                expect(partyRows().some(text => text.includes(hostNote()))).toBe(true);
+                expect(partyRows().some(text => text.includes(selfNote()))).toBe(true);
+                expect(partyRows().some(text => text.includes(anyNote()))).toBe(false);
                 // The rules name everyone it touches, teammates included.
                 expect(rules()).toContain(
                     fill('dungeon_select.info.first_clear.affects', {
@@ -374,17 +377,30 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                 );
             });
 
-            it('once you have cleared it, states plain levels and no host note', async () => {
+            it('once you have cleared it, says a teammate’s first clear may still cap the party', async () => {
                 peers = [VETERAN];
                 await open();
                 row(/tiny woods/i).click();
                 await settle();
 
+                // No verdict on any row: this client cannot read the
+                // teammate's record until the run starts.
                 const [you, veteran] = partyRows();
                 expect(you).toContain(fill('dungeon_select.info.member_level', { level: 20 }));
                 expect(veteran).toContain(fill('dungeon_select.info.member_level', { level: 40 }));
-                expect(info()!.textContent).not.toContain('capped');
-                expect(partyRows().some(text => text.includes(hostNote()))).toBe(false);
+                expect(partyRows().some(text => text.includes(anyNote()))).toBe(true);
+                expect(partyRows().some(text => text.includes(selfNote()))).toBe(false);
+                expect(rules()).toEqual([
+                    fill('dungeon_select.info.first_clear.rule_party', { level: cap }),
+                    fill('dungeon_select.info.first_clear.affects_party', {
+                        level: cap,
+                        names: [
+                            fill('dungeon_select.info.first_clear.member', { species: 'Piplup', level: 20 }),
+                            fill('dungeon_select.info.first_clear.member', { species: 'Lucario', level: 40 }),
+                        ].join(', '),
+                    }),
+                    fill('dungeon_select.info.first_clear.terms'),
+                ]);
             });
         });
     });

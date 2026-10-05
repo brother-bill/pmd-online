@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
+import { ProgressService } from '../progress/progress.service';
+import { BALANCE } from '../../../shared/config/balance.config';
 import type { ChatPayload } from '../../../shared/lib/chat/chat-protocol';
 import type { Mission } from '@singularity/pmd-contracts';
 
@@ -121,10 +123,33 @@ const line = (text: string, seq: number): ChatPayload => ({
     seq,
 });
 
+const makeMission = (id: string): Mission => ({
+    id,
+    kind: 'daily',
+    type: 'rescue',
+    dungeonId: 'tiny-woods',
+    targetFloor: 2,
+    client: 'Caterpie',
+    target: 'Caterpie',
+    difficulty: 1,
+    reward: { money: 100, rp: 10 },
+});
+
 describe('party chat round trip', () => {
     const sessions: PartySessionService[] = [];
+    /**
+     * What every GUEST's save says when a starter asks (one root injector
+     * serves every session here; the starter's own side is passed in).
+     */
+    let guestMissions: Mission[];
+    let guestClearedIds: string[];
+    /** A progress record that never loads: the member cannot answer. */
+    let guestSilent: boolean;
 
     beforeEach(() => {
+        guestMissions = [];
+        guestClearedIds = [];
+        guestSilent = false;
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -132,6 +157,19 @@ describe('party chat round trip', () => {
                     useValue: {
                         getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
                         getLeader: async () => ({ species: 'Pikachu' }),
+                        getMissions: async () =>
+                            guestMissions.map(mission => ({
+                                status: 'accepted',
+                                missionJson: mission,
+                            })),
+                    },
+                },
+                {
+                    provide: ProgressService,
+                    useValue: {
+                        whenLoaded: () =>
+                            guestSilent ? new Promise<void>(() => undefined) : Promise.resolve(),
+                        isCleared: (id: string) => guestClearedIds.includes(id),
                     },
                 },
             ],
@@ -176,27 +214,104 @@ describe('party chat round trip', () => {
     it('collects a connected guest’s accepted missions with transport ownership', async () => {
         const { rooms, linkPeers } = partyBus();
         const host = await connect();
-        const guest = await connect();
+        await connect();
         linkPeers(rooms[0], rooms[1]);
-        const makeMission = (id: string): Mission => ({
-            id,
-            kind: 'daily',
-            type: 'rescue',
-            dungeonId: 'tiny-woods',
-            targetFloor: 2,
-            client: 'Caterpie',
-            target: 'Caterpie',
-            difficulty: 1,
-            reward: { money: 100, rp: 10 },
-        });
-        guest.onMissionPlanRequest = async dungeonId =>
-            dungeonId === 'tiny-woods' ? [makeMission('guest-job')] : [];
+        guestMissions = [makeMission('guest-job'), { ...makeMission('elsewhere'), dungeonId: 'other' }];
+        guestClearedIds = ['tiny-woods'];
 
         await expect(host.collectMissionOffers('tiny-woods', [makeMission('host-job')]))
-            .resolves.toEqual([
-                { peerId: host.selfId, missions: [makeMission('host-job')] },
-                { peerId: rooms[1].peerId, missions: [makeMission('guest-job')] },
-            ]);
+            .resolves.toEqual({
+                offers: [
+                    { peerId: host.selfId, missions: [makeMission('host-job')] },
+                    { peerId: rooms[1].peerId, missions: [makeMission('guest-job')] },
+                ],
+                membersCleared: true,
+            });
+    });
+
+    /**
+     * The run's ONE first-clear cap (doc 55 §4.7): the same request carries
+     * each member's clear record back to the starter.
+     */
+    describe('the first-clear answer', () => {
+        it('a member who has not cleared it says so, and the starter hears "not everyone"', async () => {
+            const { rooms, linkPeers } = partyBus();
+            const host = await connect();
+            await connect();
+            linkPeers(rooms[0], rooms[1]);
+            guestClearedIds = ['some-other-dungeon'];
+
+            const collected = await host.collectMissionOffers('tiny-woods', []);
+            expect(collected.membersCleared).toBe(false);
+        });
+
+        it('one uncleared member among veterans is enough', async () => {
+            const { rooms, linkPeers } = partyBus();
+            const host = await connect();
+            await connect();
+            await connect();
+            linkPeers(rooms[0], rooms[1]);
+            linkPeers(rooms[0], rooms[2]);
+            // Guest 1 is a veteran (the shared fake answers for both), and
+            // guest 2 answers as an older build would: no `cleared` at all.
+            guestClearedIds = ['tiny-woods'];
+            rooms[2].actions.get('missionReq')!.onMessage = (payload, context) =>
+                void rooms[2].actions
+                    .get('missionRsp')!
+                    .send({ ...(payload as object), missions: [] }, { target: context.peerId });
+
+            const collected = await host.collectMissionOffers('tiny-woods', []);
+            // Both answered (in whatever order they landed) — and one "no" is enough.
+            expect(collected.offers.map(offer => offer.peerId).sort()).toEqual(
+                [host.selfId, rooms[1].peerId, rooms[2].peerId].sort(),
+            );
+            expect(collected.membersCleared).toBe(false);
+        });
+
+        it('a silent member counts as not cleared once the window closes (doc 55 §5.1)', async () => {
+            vi.useFakeTimers();
+            try {
+                const { rooms, linkPeers } = partyBus();
+                const host = await connect();
+                await connect();
+                linkPeers(rooms[0], rooms[1]);
+                guestClearedIds = ['tiny-woods'];
+                guestSilent = true;
+
+                const pending = host.collectMissionOffers('tiny-woods', [makeMission('host-job')]);
+                await vi.advanceTimersByTimeAsync(BALANCE.partyMissionPlanWaitMs);
+                await expect(pending).resolves.toEqual({
+                    offers: [{ peerId: host.selfId, missions: [makeMission('host-job')] }],
+                    membersCleared: false,
+                });
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it('a member answers from wherever they stand — no scene registers anything', async () => {
+            // The answer used to be `HubWorldScene`'s, so a member in a
+            // district never answered and silently capped the party. Nothing
+            // here builds a scene: the session answers from the save alone.
+            const { rooms, linkPeers } = partyBus();
+            const host = await connect();
+            await connect();
+            linkPeers(rooms[0], rooms[1]);
+            guestClearedIds = ['tiny-woods'];
+
+            const collected = await host.collectMissionOffers('tiny-woods', []);
+            expect(collected.membersCleared).toBe(true);
+        });
+
+        it('alone in the party, there is nobody to ask', async () => {
+            partyBus();
+            const host = await connect();
+
+            await expect(host.collectMissionOffers('tiny-woods', [])).resolves.toEqual({
+                offers: [{ peerId: host.selfId, missions: [] }],
+                membersCleared: true,
+            });
+        });
     });
 
     it('holds what was said before anyone was reachable, and sends it when they are', async () => {

@@ -188,12 +188,26 @@ import type { SparBetMessage } from '../../../shared/lib/multiplayer/spar-bettin
 import { parseSparBetMessage } from '../../../shared/lib/multiplayer/spar-betting';
 import type { ChatPayload } from '../../../shared/lib/chat/chat-protocol';
 import type { DungeonMissionOffer } from '../../../shared/lib/missions/run-missions';
+import { everyMemberCleared } from '../../../shared/lib/dungeon/progression/first-clear-cap';
+import { CrashReportService } from '../crash-report/crash-report.service';
+import { MissionPlanAnswerService } from './mission-plan-answer';
 import type {
     SharedCutsceneRequest,
     SharedCutsceneSignal,
     SharedCutsceneState,
 } from '../../../shared/lib/multiplayer/cutscene-barrier';
 import { leaveLegacyCutscene, localCutsceneForLegacyPeer } from '../../../shared/lib/multiplayer/cutscene-barrier';
+
+/**
+ * What a starter's mission-plan request gathered (`collectMissionOffers`):
+ * every member's accepted missions, and whether every member asked has
+ * cleared the dungeon — the starter's own record is not in it.
+ */
+export interface MissionOfferCollection {
+    offers: DungeonMissionOffer[];
+    /** False when any member has not cleared it, did not answer, or answered without `cleared`. */
+    membersCleared: boolean;
+}
 
 /**
  * Where a peer's x/y live: 'dungeon' positions are grid tiles on `floor`,
@@ -817,8 +831,6 @@ export class PartySessionService {
 
     /** Hub registers this to react to a party member starting a run. */
     onRunStart?: (payload: RunStartPayload) => void;
-    /** Hub supplies this device's accepted jobs when a starter negotiates a run. */
-    onMissionPlanRequest?: (dungeonId: string) => Promise<Mission[]>;
     /**
      * Floor host handler: validate incoming intents (doc 10 §2).
      *
@@ -952,7 +964,7 @@ export class PartySessionService {
         {
             dungeonId: string;
             expected: Set<string>;
-            offers: Map<string, Mission[]>;
+            offers: Map<string, { missions: Mission[]; cleared?: boolean }>;
             finish: () => void;
         }
     >();
@@ -1154,12 +1166,24 @@ export class PartySessionService {
             if (!isCurrentRoom()) return;
             const request = parseMissionPlanRequest(payload);
             if (!request) return;
-            const answer = this.onMissionPlanRequest;
-            if (!answer) return;
-            void answer(request.dungeonId).then(missions => {
-                if (!isCurrentRoom()) return;
-                this.sendMissionPlanResponseAction?.({ ...request, missions }, context.peerId);
-            });
+            // Answered here, not by a scene (doc 55 ticket 4): a member in a
+            // district, the café or a home answers exactly as one in the
+            // square, because a silence caps the whole party (§5.1).
+            void this.injector
+                .get(MissionPlanAnswerService)
+                .answer(request.dungeonId)
+                .then(({ missions, cleared }) => {
+                    if (!isCurrentRoom()) return;
+                    this.sendMissionPlanResponseAction?.(
+                        { ...request, missions, cleared },
+                        context.peerId,
+                    );
+                })
+                .catch(error =>
+                    this.injector
+                        .get(CrashReportService)
+                        .reportRejection('PartySessionService.missionPlanAnswer')(error),
+                );
         };
         missionResponses.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
@@ -1173,7 +1197,10 @@ export class PartySessionService {
             ) {
                 return;
             }
-            collector.offers.set(context.peerId, response.missions);
+            collector.offers.set(context.peerId, {
+                missions: response.missions,
+                cleared: response.cleared,
+            });
             if (collector.offers.size === collector.expected.size) collector.finish();
         };
 
@@ -2352,40 +2379,49 @@ export class PartySessionService {
     broadcastRunStart(
         dungeonId: string,
         runSeed: number,
-        extras?: {
-            floor?: number;
-            missions?: Mission[];
-            missionPlan?: RunStartPayload['missionPlan'];
-            raidWeekKey?: string;
-        },
+        extras?: Omit<RunStartPayload, 'dungeonId' | 'runSeed'>,
     ): void {
         this.sendRunStartAction?.({ dungeonId, runSeed, ...extras });
     }
 
     /**
-     * Gather each currently connected member's accepted missions. A peer
-     * that does not answer within the bounded negotiation window contributes
-     * nothing; it still follows the resulting authoritative plan.
+     * Gather each currently connected member's accepted missions and clear
+     * record for one dungeon. A peer that does not answer within the bounded
+     * negotiation window contributes no missions and counts as NOT having
+     * cleared it (doc 55 §5.1), as does an older build's answer without
+     * `cleared`; it still follows the resulting authoritative plan.
      */
     collectMissionOffers(
         dungeonId: string,
         ownMissions: Mission[],
         timeoutMs = BALANCE.partyMissionPlanWaitMs,
-    ): Promise<DungeonMissionOffer[]> {
+    ): Promise<MissionOfferCollection> {
         const expected = new Set(Object.keys(this.room?.getPeers() ?? {}));
         if (!this.sendMissionPlanRequestAction || expected.size === 0) {
-            return Promise.resolve([{ peerId: this.selfId, missions: ownMissions }]);
+            return Promise.resolve({
+                offers: [{ peerId: this.selfId, missions: ownMissions }],
+                membersCleared: true,
+            });
         }
         const requestId = ++this.missionPlanRequestSeq;
         return new Promise(resolve => {
-            const offers = new Map<string, Mission[]>();
+            const offers = new Map<string, { missions: Mission[]; cleared?: boolean }>();
             const finish = () => {
                 if (!this.missionPlanCollectors.delete(requestId)) return;
                 clearTimeout(timer);
-                resolve([
-                    { peerId: this.selfId, missions: ownMissions },
-                    ...[...offers.entries()].map(([peerId, missions]) => ({ peerId, missions })),
-                ]);
+                resolve({
+                    offers: [
+                        { peerId: this.selfId, missions: ownMissions },
+                        ...[...offers.entries()].map(([peerId, offer]) => ({
+                            peerId,
+                            missions: offer.missions,
+                        })),
+                    ],
+                    membersCleared: everyMemberCleared(
+                        expected,
+                        new Map([...offers].map(([peerId, offer]) => [peerId, offer.cleared])),
+                    ),
+                });
             };
             this.missionPlanCollectors.set(requestId, { dungeonId, expected, offers, finish });
             const timer = setTimeout(finish, timeoutMs);

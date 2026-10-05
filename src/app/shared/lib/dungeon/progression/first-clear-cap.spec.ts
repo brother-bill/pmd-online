@@ -4,11 +4,15 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
 import { BALANCE } from '../../../config/balance.config';
 import { DUNGEON_REGISTRY, recommendedLevel } from '../../../config/dungeon-registry';
 import { PIT_ENTRY_LEVEL } from '../../../config/pit-config';
-import { firstClearCapPreview } from '../../../components/dialog/dungeon-select-dialog/dungeon-entry-info';
+import {
+    firstClearCapPreview,
+    partyFirstClearCapPreview,
+} from '../../../components/dialog/dungeon-select-dialog/dungeon-entry-info';
 import { applyLevelSync } from '../dojo/level-sync';
 import { createRosterStats } from '../turn-system/entity-stats-factory';
 import {
     bankedLevel,
+    everyMemberCleared,
     firstClearEntrant,
     firstClearLevelCap,
     strictestLevelCap,
@@ -280,6 +284,70 @@ describe('first-clear level cap (doc 02 §3.1)', () => {
                 .filter(member => firstClearEntrant(member, preview.level) !== member)
                 .map(member => member.species);
             expect(preview.affected.map(member => member.species)).toEqual(cappedIds);
+        });
+    });
+
+    /**
+     * The run's ONE cap (owner, 2026-10-05; doc 55 §4.7): no member enters
+     * uncapped while any member of the run has not cleared the dungeon.
+     */
+    describe('one cap per party run', () => {
+        it('every member asked answered cleared: nobody brings the cap', () => {
+            const answers = new Map([
+                ['peer-a', true],
+                ['peer-b', true],
+            ]);
+            expect(everyMemberCleared(['peer-a', 'peer-b'], answers)).toBe(true);
+        });
+
+        it('one member has not cleared it: the party is capped', () => {
+            const answers = new Map([
+                ['peer-a', true],
+                ['peer-b', false],
+            ]);
+            expect(everyMemberCleared(['peer-a', 'peer-b'], answers)).toBe(false);
+        });
+
+        it('a silent member counts as not cleared (doc 55 §5.1)', () => {
+            expect(everyMemberCleared(['peer-a', 'peer-b'], new Map([['peer-a', true]]))).toBe(false);
+        });
+
+        it('an older build answering without `cleared` counts as not cleared', () => {
+            const answers = new Map<string, boolean | undefined>([['peer-a', undefined]]);
+            expect(everyMemberCleared(['peer-a'], answers)).toBe(false);
+        });
+
+        it('an answer from someone never asked changes nothing', () => {
+            expect(everyMemberCleared([], new Map([['stranger', false]]))).toBe(true);
+        });
+
+        it('a cleared save under `hostFirstClear` enters capped, a veteran included', () => {
+            expect(
+                firstClearLevelCap(DUNGEON_20, { kind: 'expedition', cleared: true, hostFirstClear: true }),
+            ).toBe(20);
+        });
+
+        describe('the online gate', () => {
+            const entrants = [
+                { species: 'Charmander', level: 30 },
+                { species: 'Pichu', level: 9 },
+            ];
+
+            it('your own first clear makes the cap certain', () => {
+                expect(partyFirstClearCapPreview(DUNGEON_20, false, entrants)).toEqual({
+                    level: 20,
+                    affected: [{ species: 'Charmander', ownLevel: 30 }],
+                    certain: true,
+                });
+            });
+
+            it('cleared, it still states the cap any teammate could bring — as a possibility', () => {
+                expect(partyFirstClearCapPreview(DUNGEON_20, true, entrants)).toEqual({
+                    level: 20,
+                    affected: [{ species: 'Charmander', ownLevel: 30 }],
+                    certain: false,
+                });
+            });
         });
     });
 });

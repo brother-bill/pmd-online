@@ -644,11 +644,12 @@ export class DungeonRunService {
     }
 
     /**
-     * The run's host has not cleared this dungeon (`RunStartPayload.
-     * hostFirstClear`, owner 2026-10-05): the whole party enters under the
-     * first-clear cap. The starter sets it from its own record as it
-     * broadcasts; a follower from the payload it obeyed. Every run start
-     * clears it, so it can only ever describe the run it was set for.
+     * Some member of the run has not cleared this dungeon (`RunStartPayload.
+     * hostFirstClear`, owner 2026-10-05, doc 55 §4.7): the whole party enters
+     * under the first-clear cap. The starter sets it from its own record and
+     * every member's answer as it broadcasts (`party-run-start.ts`); a
+     * follower from the payload it obeyed. Every run start clears it, so it
+     * can only ever describe the run it was set for.
      */
     private _hostFirstClear = false;
 
