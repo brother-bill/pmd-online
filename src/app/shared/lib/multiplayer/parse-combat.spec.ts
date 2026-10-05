@@ -103,11 +103,29 @@ describe('host-authoritative combat: intents (doc 55 §4.2)', () => {
             animMs: 640,
         },
         { kind: 'strike', direction: 'down', sheet: {} },
-        { kind: 'useItem', itemKey: 'oran_berry', target: 'ccc-friend', spd: 1, sheet: SHEET },
+        {
+            kind: 'useItem',
+            itemKey: 'oran_berry',
+            target: 'ccc-friend',
+            spd: 1,
+            sheet: SHEET,
+            action: 'use',
+            direction: 'up-right',
+        },
         { kind: 'useItem', itemKey: 'oran_berry' },
+        {
+            kind: 'throwItem',
+            itemKey: 'gravelerock',
+            direction: 'right',
+            spd: 1,
+            sheet: SHEET,
+            hitDelayMs: 220,
+            animMs: 520,
+        },
         { kind: 'peerCue', cue: 'levelUp', level: 13 },
         { kind: 'peerCue', cue: 'megaEvolve', forme: 'Mega-X' },
         { kind: 'peerCue', cue: 'eat' },
+        { kind: 'peerCue', cue: 'give', itemKey: 'power_band', targetPeerId: 'ccc-friend' },
     ];
 
     it.each(intents.map(intent => [intent.kind, intent] as const))('%s round-trips', (_kind, intent) => {
@@ -125,7 +143,10 @@ describe('host-authoritative combat: intents (doc 55 §4.2)', () => {
         ['a direction that is not one of the eight', { kind: 'strike', direction: 'north', sheet: {} }],
         ['an empty move name', { kind: 'strike', moveName: '', direction: 'down', sheet: {} }],
         ['a forged swing length', { kind: 'strike', direction: 'down', sheet: {}, animMs: 600_000 }],
+        ['a throw without a valid combat sheet', { kind: 'throwItem', direction: 'down', itemKey: 'gravelerock', sheet: { gender: 'X' } }],
+        ['a throw with an invalid direction', { kind: 'throwItem', direction: 'north', itemKey: 'gravelerock', sheet: {} }],
         ['an item this build does not know', { kind: 'useItem', itemKey: 'master_ball_9000' }],
+        ['an item use with an invalid facing', { kind: 'useItem', itemKey: 'oran_berry', direction: 'north' }],
         ['a malformed sheet on an item use', { kind: 'useItem', itemKey: 'oran_berry', sheet: { gender: 'X' } }],
         ['an unknown cue', { kind: 'peerCue', cue: 'dance' }],
         ['a level past every bound', { kind: 'peerCue', cue: 'levelUp', level: 1e9 }],
@@ -207,6 +228,12 @@ describe('host-authoritative combat: events (doc 55 §4.2)', () => {
             peerId: 'bbb-peer',
             seq: 43,
             itemKey: 'oran_berry',
+            action: 'throw',
+            direction: 'up-right',
+            at: { x: 6, y: 5 },
+            flight: { from: { x: 6, y: 5 }, to: { x: 8, y: 3 }, pierce: true, impactMs: 180 },
+            displacement: { from: { x: 7, y: 4 }, to: { x: 6, y: 4 } },
+            vfx: [{ particleKey: 'oran', attacker: { x: 6, y: 5 }, target: { x: 7, y: 4 } }],
             spd: 1,
             hits: [HIT],
             self: { heal: 10 },
@@ -215,6 +242,7 @@ describe('host-authoritative combat: events (doc 55 §4.2)', () => {
         { kind: 'itemUsed', peerId: 'bbb-peer', seq: 44, itemKey: 'oran_berry', log: [] },
         { kind: 'peerCue', peerId: 'bbb-peer', cue: 'levelUp', level: 13 },
         { kind: 'peerCue', peerId: 'bbb-peer', cue: 'megaEvolve', forme: 'Mega' },
+        { kind: 'peerCue', peerId: 'bbb-peer', cue: 'give', itemKey: 'power_band', targetPeerId: 'ccc-friend' },
     ];
 
     it.each(bodies.map(body => [body.kind, body] as const))('%s round-trips', (_kind, body) => {
@@ -255,6 +283,18 @@ describe('host-authoritative combat: events (doc 55 §4.2)', () => {
         ['a negative hpAfter', resolved({ strikes: [{ vfx: [], hits: [{ ...HIT, hpAfter: -1 }] }] })],
         ['a fractional hpAfter', resolved({ strikes: [{ vfx: [], hits: [{ ...HIT, hpAfter: 1.5 }] }] })],
         ['a non-boolean fainted', resolved({ strikes: [{ vfx: [], hits: [{ ...HIT, fainted: 1 }] }] })],
+        [
+            'a malformed item flight',
+            {
+                kind: 'itemUsed', peerId: 'bbb-peer', seq: 45, itemKey: 'oran_berry', log: [],
+                flight: { from: { x: 1, y: 1 }, to: { x: 2, y: 2 }, pierce: 'yes' },
+            },
+        ],
+        [
+            'a malformed hit displacement',
+            resolved({ strikes: [{ vfx: [], hits: [{ ...HIT, displacement: { from: { x: 1, y: 1 } } }] }] }),
+        ],
+        ['an item use with an invalid impact timing', { kind: 'itemUsed', peerId: 'p', seq: 1, itemKey: 'oran_berry', log: [], hitDelayMs: 600_000 }],
         ['negative self-damage', resolved({ self: { damage: -4 } })],
         ['a log line outside the combat log', resolved({ log: [{ key: 'story.hub.welcome' }] })],
         ['an unknown refusal', { kind: 'strikeRefused', peerId: 'bbb-peer', seq: 1, reason: 'because' }],

@@ -231,6 +231,25 @@ export interface PeerStrikeTiming {
     sfx?: PeerStrikeSfx;
 }
 
+/** The item action a host outcome is replaying on the actor's body. */
+export const PEER_ITEM_ACTIONS = ['use', 'eat', 'give', 'throw'] as const;
+export type PeerItemAction = (typeof PEER_ITEM_ACTIONS)[number];
+
+/** The resolved flight of a thrown item, in floor tiles. */
+export interface PeerItemFlight {
+    from: GridPos;
+    to: GridPos;
+    pierce: boolean;
+    /** Flight duration from launch to impact, when the host measured it. */
+    impactMs?: number;
+}
+
+/** A host-resolved move of a hit target, in floor tiles. */
+export interface PeerDisplacement {
+    from: GridPos;
+    to: GridPos;
+}
+
 /**
  * The attacker's body as the host's resolver reads it (doc 55 §4.2), riding
  * a `strike` (and optionally a `useItem`). The host folds it onto its mirror
@@ -309,7 +328,7 @@ export interface ResolvedStrike {
  * Non-spending animation cues a peer raises for its own body (doc 55 §4.8):
  * a level-up, a mega evolution, eating.
  */
-export const PEER_CUES = ['levelUp', 'megaEvolve', 'eat'] as const;
+export const PEER_CUES = ['levelUp', 'megaEvolve', 'eat', 'give'] as const;
 export type PeerCue = (typeof PEER_CUES)[number];
 
 /**
@@ -415,8 +434,20 @@ export type FloorIntent =
           status?: string[];
           boosts?: Record<string, number>;
       }
-    /** I threw an item — peers replay the flight from my tile (visual). */
-    | { kind: 'throwItem'; direction: string; itemKey: string; spd?: number }
+    /**
+     * I threw an item. The sheet is optional for older hosts; host-combat
+     * throws include it so damage and secondary effects resolve once, on the
+     * floor host, just like a `strike`.
+     */
+    | {
+          kind: 'throwItem';
+          direction: string;
+          itemKey: string;
+          spd?: number;
+          sheet?: CombatSheet;
+          hitDelayMs?: number;
+          animMs?: number;
+      }
     /**
      * An item left my bag onto the floor (Trip trap, full-bag swap). Costs no
      * action — it's a consequence of one already spent. Without this the
@@ -545,9 +576,25 @@ export type FloorIntent =
      * targets (doc 55 §4.2). `target` is the peer the item is used on, for
      * the items that take a per-Pokémon target; absent means myself.
      */
-    | { kind: 'useItem'; itemKey: string; target?: string; spd?: number; sheet?: CombatSheet }
+    | {
+          kind: 'useItem';
+          itemKey: string;
+          target?: string;
+          /** Bag action/facing captured at commit time for host replay. */
+          action?: PeerItemAction;
+          direction?: string;
+          spd?: number;
+          sheet?: CombatSheet;
+      }
     /** A non-spending animation cue for my own body (see `PEER_CUES`). */
-    | { kind: 'peerCue'; cue: PeerCue; level?: number; forme?: string }
+    | {
+          kind: 'peerCue';
+          cue: PeerCue;
+          level?: number;
+          forme?: string;
+          itemKey?: string;
+          targetPeerId?: string;
+      }
     /** A locally satisfied mission objective, ordered once by the host. */
     | { kind: 'completeMission'; missionId: string };
 
@@ -745,7 +792,16 @@ export type FloorEventBody =
           boosts?: Record<string, number>;
       }
     /** A peer threw an item — replay the flight from their tile (visual). */
-    | { kind: 'peerThrew'; peerId: string; direction: string; itemKey: string }
+    | {
+          kind: 'peerThrew';
+          peerId: string;
+          direction: string;
+          itemKey: string;
+          flight?: PeerItemFlight;
+          hitDelayMs?: number;
+          animMs?: number;
+          impactMs?: number;
+      }
     /**
      * A peer's item hit the floor — everyone else materializes it there.
      * The drop enters the claim ledger as a NEW instance, so it can be
@@ -908,13 +964,36 @@ export type FloorEventBody =
           peerId: string;
           seq: number;
           itemKey: string;
+          /** What the observer should animate: use, eat, give, or throw. */
+          action?: PeerItemAction;
+          /** The actor's facing when the item action was committed. */
+          direction?: string;
+          /** Actor tile at action resolution; legacy events omit it. */
+          at?: GridPos;
+          /** Throw path, when this item action has a projectile flight. */
+          flight?: PeerItemFlight;
+          /** Movement caused by the item, e.g. a warp or knockback. */
+          displacement?: PeerDisplacement;
+          /** Item particles replayed at the same geometry on every client. */
+          vfx?: PeerVfxHit[];
           spd?: number;
           hits?: ReplicatedHit[];
           self?: PeerSelfEffect;
           log: LogLine[];
+          hitDelayMs?: number;
+          animMs?: number;
+          impactMs?: number;
       }
-    /** A peer's level-up / mega / eating cue, fanned out. No state changes. */
-    | { kind: 'peerCue'; peerId: string; cue: PeerCue; level?: number; forme?: string }
+    /** A peer's level-up / mega / eating / giving cue, fanned out. */
+    | {
+          kind: 'peerCue';
+          peerId: string;
+          cue: PeerCue;
+          level?: number;
+          forme?: string;
+          itemKey?: string;
+          targetPeerId?: string;
+      }
     | { kind: 'stateHash'; hash: number };
 
 export interface FloorEvent {
@@ -969,6 +1048,10 @@ export interface ReplicatedHit {
     hpAfter?: number;
     /** This hit knocked the target out. The ordered `enemyDefeated` still follows. */
     fainted?: boolean;
+    /** Projectile geometry for an item or move hit, when it has a flight. */
+    flight?: PeerItemFlight;
+    /** Host-resolved movement caused by this hit. */
+    displacement?: PeerDisplacement;
 }
 
 /** Presence-sweep cadence: host checks for departed/hub peers this often. */
