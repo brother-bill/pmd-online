@@ -92,7 +92,7 @@ const LILY_TABLE: Record<string, FlowerColour> = {
 // the walker's pace below rather than tuned beside it (playtest 2026-09-27:
 // a separately tuned 90/63 made the chef walk slower on shift than off it).
 
-/** The district walker's walk and run (hold Ⓑ / SHIFT) pace, world px a second. */
+/** The district walker's walk and sprint (`INPUT_ACTIONS.SPRINT`: hold Shift / B / pad Ⓑ) pace, world px a second. */
 const WALKER_WALK_PX_PER_SECOND = 160;
 const WALKER_RUN_PX_PER_SECOND = 240;
 /** Café machine ticks a second (50 ms a tick). */
@@ -942,7 +942,10 @@ export const BALANCE = {
      * which reads as shake and, under `pixelArt: true`, as blur.
      */
     dungeonWalkSpeedPxPerSec: 96,
-    /** Run button (B / SPACE) multiplier on the walk speed above. */
+    /**
+     * PMD's run — hold Sprint (`INPUT_ACTIONS.SPRINT`: Shift / B / pad Ⓑ by
+     * default) — as a multiplier on the walk speed above.
+     */
     dungeonRunSpeedMultiplier: 4,
     /**
      * The most a DRIFTED follower may outrun the pace above while closing the
@@ -2731,8 +2734,18 @@ export const BALANCE = {
     walkUpPromptRadiusPx: 56,
     /** `HubWorldPlayer`'s walk pace, world px a second (≈ 10 cells/s at 16 px). The café shift derives from it. */
     walkerWalkPxPerSecond: WALKER_WALK_PX_PER_SECOND,
-    /** `HubWorldPlayer`'s run pace (hold Ⓑ / SHIFT), world px a second. */
+    /**
+     * `HubWorldPlayer`'s sprint pace — hold Sprint (`INPUT_ACTIONS.SPRINT`:
+     * Shift / B / pad Ⓑ by default, remappable in Controls) — world px a
+     * second. Towns, the square, the plot and the club all walk on it.
+     */
     walkerRunPxPerSecond: WALKER_RUN_PX_PER_SECOND,
+    /**
+     * The walk cycle's speed while sprinting — DERIVED, so the feet keep
+     * pace with the ground: a sprint at the walk's leg speed reads as
+     * sliding, and the dungeon's 2.5× would be a cartoon at 1.5× the pace.
+     */
+    walkerRunLegsTimeScale: WALKER_RUN_PX_PER_SECOND / WALKER_WALK_PX_PER_SECOND,
     /** One sprite footprint between ambient townsfolk, including diagonals. */
     ambientNpcSpacingPx: 24,
     /**
