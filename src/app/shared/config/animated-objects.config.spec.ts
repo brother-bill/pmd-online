@@ -226,6 +226,10 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
         // …and the crafting stations it left for doc 53 (its `ownedBy` rows).
         'anvil', 'crafting_table', 'loom', 'potters_wheel', 'sewing_machine', 'spinning_wheel',
         'tool_rack',
+        // …and what those stations make (its `craftedForDoc53` sheets).
+        'clay_planter', 'clay_vase', 'cloth_banner', 'fiber_mat', 'glass_lamp', 'iron_lantern',
+        'patchwork_quilt_bed', 'plank_shelf', 'plank_table', 'rustic_stool', 'twig_wreath',
+        'woven_basket', 'yarn_cushion',
     ]);
 
     /** doc 31 §3's ceiling for a sheet: 1×1 to 4×3, art may overhang upward. */

@@ -392,8 +392,13 @@
                 "cafe-three-stars": "パッチールのカフェで1回の営業期間に3日★3を取る",
                 "cafe-day-10": "パッチールのカフェで10日目をクリアする",
                 "cafe-remix": "パッチールのカフェでリミックスをクリアする",
-                "wares": "カクレオンの雑貨店「アクセサリー」の棚で販売"
-            }
+                "wares": "カクレオンの雑貨店「アクセサリー」の棚で販売",
+                "craft": "{{station}}でつくれる（レシピのまきもので おぼえる）"
+            },
+            "knit-beanie": "ボンボンつきニット帽",
+            "feather-headband": "羽根のヘアバンド",
+            "shell-necklace": "貝がらのネックレス",
+            "cloth-scarf": "手織りのマフラー"
         },
         "bazaar": {
             "purse": "もちがね：{{money}}ポケ",
@@ -2234,7 +2239,20 @@
                 "loom": "はたおりき",
                 "sewing_machine": "ミシン",
                 "potters_wheel": "ろくろ",
-                "tool_rack": "どうぐ かけ"
+                "tool_rack": "どうぐ かけ",
+                "rustic_stool": "木のこしかけ",
+                "plank_shelf": "板のたな",
+                "plank_table": "板のテーブル",
+                "woven_basket": "あみかご",
+                "twig_wreath": "小枝のリース",
+                "fiber_mat": "くさあみマット",
+                "iron_lantern": "鉄のランタン",
+                "glass_lamp": "ガラスのランプ",
+                "clay_vase": "ねんどのつぼ",
+                "clay_planter": "ねんどのうえきばち",
+                "yarn_cushion": "毛糸のクッション",
+                "patchwork_quilt_bed": "パッチワークのベッド",
+                "cloth_banner": "布のたれまく"
             },
             "editor": {
                 "title": "模様替え",

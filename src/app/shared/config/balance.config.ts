@@ -2363,9 +2363,13 @@ export const BALANCE = {
         /**
          * Recipe scrolls on the shelf a day. A ROTATION over every scroll
          * recipe, like the Wardrobe shelf's, so each one is on the shelf at
-         * least once a cycle and none can be starved by an unlucky seed.
+         * least once a cycle and none can be starved by an unlucky seed —
+         * which makes the shelf the scroll source every scroll recipe has.
+         * Five, not three, since the crafted furniture and wardrobe pieces
+         * (doc 53 §10) more than doubled the catalogue: a cycle is about
+         * eleven days rather than nineteen.
          */
-        workshopScrolls: 3,
+        workshopScrolls: 5,
         /**
          * What a recipe scroll costs. A scroll is not an item: buying one
          * teaches the recipe and nothing enters the bag (doc 53 §3.3).

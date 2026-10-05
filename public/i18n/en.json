@@ -1277,8 +1277,13 @@
                 "cafe-three-stars": "Earn 3★ on three days of one run at Spinda's Café",
                 "cafe-day-10": "Complete day 10 at Spinda's Café",
                 "cafe-remix": "Complete a Remix run at Spinda's Café",
-                "wares": "Sold on the Wardrobe shelf at Kecleon Wares"
-            }
+                "wares": "Sold on the Wardrobe shelf at Kecleon Wares",
+                "craft": "Made at the {{station}}, once a recipe scroll teaches you how"
+            },
+            "knit-beanie": "Knit bobble hat",
+            "feather-headband": "Feather headband",
+            "shell-necklace": "Shell necklace",
+            "cloth-scarf": "Woven scarf"
         },
         "bazaar": {
             "purse": "You have {{money}} Poké.",
@@ -3119,7 +3124,20 @@
                 "loom": "Loom",
                 "sewing_machine": "Sewing Machine",
                 "potters_wheel": "Potter's Wheel",
-                "tool_rack": "Tool Rack"
+                "tool_rack": "Tool Rack",
+                "rustic_stool": "Rustic Stool",
+                "plank_shelf": "Plank Shelf",
+                "plank_table": "Plank Table",
+                "woven_basket": "Woven Basket",
+                "twig_wreath": "Twig Wreath",
+                "fiber_mat": "Fiber Mat",
+                "iron_lantern": "Iron Lantern",
+                "glass_lamp": "Glass Lamp",
+                "clay_vase": "Clay Vase",
+                "clay_planter": "Clay Planter",
+                "yarn_cushion": "Yarn Cushion",
+                "patchwork_quilt_bed": "Patchwork Bed",
+                "cloth_banner": "Cloth Banner"
             },
             "editor": {
                 "title": "Home Editor",

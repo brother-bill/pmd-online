@@ -115,9 +115,10 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         // did too, with the 122-piece collection beside it — leaving
         // floor_tiles as the only labelled primitive. The second batch's
         // eighteen (dolls, bathroom, kitchen and three large pieces) followed,
-        // and the seven crafting stations of doc 53 §4 (2026-10-05).
+        // and the seven crafting stations of doc 53 §4 (2026-10-05), then the
+        // thirteen pieces they make (doc 53 §10).
         const real = all.filter(def => !def.placeholder);
-        expect(real.length).toBe(244);
+        expect(real.length).toBe(257);
         expect(all.filter(def => def.placeholder).map(def => def.id)).toEqual(['floor_tiles']);
         for (const id of [
             'flowerpot_pink', 'flowerpot_white', 'hedge',
@@ -269,9 +270,10 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         expect(getFurnitureDef('crafting_table')!.footprint).toEqual({ w: 2, h: 1 });
     });
 
-    it('lands every piece of the second batch on its art, and none of the crafted ones', () => {
+    it('lands every piece of the second batch on its art, the crafted ones as craft-only rows', () => {
         // docs/art/new-furniture-2026-10-04-b.json, by the same rules. Its
-        // `craftedForDoc53` sheets are the crafting ticket's (#1450) to add.
+        // `craftedForDoc53` sheets are the crafted pieces of doc 53 §10,
+        // which `craft-recipes.config.spec.ts` holds to their recipes.
         expect(NEW_FURNITURE_B.pieces.length).toBe(18);
         for (const piece of NEW_FURNITURE_B.pieces) {
             const def = getFurnitureDef(piece.proposedId);
@@ -289,7 +291,9 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         }
         const crafted = new Set(Object.keys(NEW_FURNITURE_B.craftedForDoc53));
         expect(crafted.size).toBe(13);
-        expect(all.filter(def => crafted.has(def.baseTexture)).map(def => def.id)).toEqual([]);
+        const rows = all.filter(def => crafted.has(def.baseTexture));
+        expect(rows).toHaveLength(13);
+        for (const def of rows) expect(def.source, def.id).toBe('craft');
     });
 
     it('never offers a wall piece for the yard, and lets you walk on every rug', () => {
