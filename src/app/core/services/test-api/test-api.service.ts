@@ -1,4 +1,4 @@
-import { Injectable, inject, isDevMode } from '@angular/core';
+import { Injectable, Injector, inject, isDevMode } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
@@ -77,6 +77,10 @@ import { PartySessionService } from '../party/party-session.service';
 import { MpEventLogService } from '../party/mp-event-log.service';
 import { PartyRejoinService } from '../party/party-rejoin.service';
 import { WorldConfigService } from '../world/world-config.service';
+import { TradeLedgerService } from '../trade/trade-ledger.service';
+import { TradePromptService } from '../trade/trade-prompt.service';
+import { TradeSessionService } from '../trade/trade-session.service';
+import type { TradeMessageKind, TradeRow } from '../../../shared/lib/multiplayer/trade-protocol';
 import { partyTagMark } from '../../../shared/config/party-tag.config';
 import { EmoteService } from '../emote/emote.service';
 import { HubChatterService } from '../story/hub-chatter.service';
@@ -292,6 +296,16 @@ export class TestApiService {
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly audioGraph = inject(AudioGraphService);
     private readonly worldConfig = inject(WorldConfigService);
+    /**
+     * Resolves the trade services at the first trade hook, never at install:
+     * `PhaserGameComponent` builds `TradePromptService`, and its constructor
+     * is the trade's boot call (`start()`, doc 54 §9 TR-5). A debug build
+     * must not move that call earlier than the shipped one makes it.
+     */
+    private readonly injector = inject(Injector);
+    /** Incoming trade kinds `tradeDropIncoming` is discarding. */
+    private readonly tradeDropKinds = new Set<TradeMessageKind>();
+    private tradeDropInstalled = false;
 
     /** Live turn engine, registered by the dungeon scene while a run plays. */
     private turnEngine?: TurnEngine;
@@ -304,6 +318,31 @@ export class TestApiService {
 
     registerTurnEngine(engine: TurnEngine | undefined): void {
         this.turnEngine = engine;
+    }
+
+    /**
+     * Discard incoming trade messages of `kinds` on THIS page, after the
+     * party room has parsed them and before `TradeSessionService` sees them:
+     * a message lost in transit, on demand. `[]` lets everything through
+     * again, and so does a reload (the set lives in the page).
+     *
+     * It wraps the party session's `onTradeMessage`, which the trade session
+     * sets in its constructor, so the trade session is resolved first: a
+     * trade session built afterwards would overwrite the wrapper.
+     */
+    private dropIncomingTrade(kinds: readonly TradeMessageKind[]): TradeMessageKind[] {
+        this.injector.get(TradeSessionService);
+        if (!this.tradeDropInstalled) {
+            const inner = this.session.onTradeMessage;
+            this.session.onTradeMessage = (message, from) => {
+                if (this.tradeDropKinds.has(message.k)) return;
+                inner?.(message, from);
+            };
+            this.tradeDropInstalled = true;
+        }
+        this.tradeDropKinds.clear();
+        for (const kind of kinds) this.tradeDropKinds.add(kind);
+        return [...this.tradeDropKinds];
     }
 
     /**
@@ -2626,6 +2665,79 @@ export class TestApiService {
                 peers: this.session.peers().length,
                 rejoin: { status: this.rejoin.status(), code: this.rejoin.code() },
             }),
+
+            // ─── player trade (doc 54 TR-6) ───
+            //
+            // What `mp-two-clients.mjs --trade`, `--trade-reload` and
+            // `--trade-void` drive. Every hook acts through the same session
+            // calls the trade table makes, and resolves once the session's
+            // chain is idle (`TradeSessionService.idle`), so a read straight
+            // after one sees what it did. The incoming prompt is answered by
+            // clicking it, as a player does.
+
+            /**
+             * The live trade as the table shows it (`TradeView`, or null),
+             * every `pmdTrades` row, the party members a trade can be asked
+             * of, and the kinds `tradeDropIncoming` is discarding.
+             */
+            tradeState: async () => {
+                const trades = this.injector.get(TradeSessionService);
+                await trades.idle();
+                return {
+                    live: trades.live(),
+                    ledger: await this.injector.get(TradeLedgerService).rows(),
+                    peers: this.session.peers().map(p => ({ peerId: p.peerId, name: p.name })),
+                    dropping: [...this.tradeDropKinds],
+                };
+            },
+            /**
+             * The Trade button on `peerName`'s Play Together row: asks, and
+             * opens this side's table on `asked`. Answers the session's
+             * outcome, or `absent` / `ambiguous` when the name names no
+             * member or more than one.
+             */
+            tradeAsk: async (peerName: string) => {
+                const matches = this.session.peers().filter(p => p.name === peerName);
+                if (matches.length !== 1) return matches.length === 0 ? 'absent' : 'ambiguous';
+                const outcome = await this.injector.get(TradePromptService).request(matches[0].peerId);
+                await this.injector.get(TradeSessionService).idle();
+                return outcome;
+            },
+            /** My whole side of the live trade, `[itemId, qty][]` (clears both Readys). */
+            tradeOffer: async (rows: TradeRow[]) => {
+                const trades = this.injector.get(TradeSessionService);
+                await trades.offer(rows);
+                await trades.idle();
+                return trades.live();
+            },
+            /** Press Ready on the live trade's current terms. */
+            tradeReady: async () => {
+                const trades = this.injector.get(TradeSessionService);
+                await trades.ready();
+                await trades.idle();
+                return trades.live();
+            },
+            /**
+             * Lose every incoming trade message of `kinds` on this page
+             * until called again (`[]` lets all through). How the probe
+             * holds a hand-over open across a reload: a `take` that never
+             * arrives, or a `give` that never did. Answers the kinds now
+             * dropped.
+             */
+            tradeDropIncoming: (kinds: TradeMessageKind[]) => this.dropIncomingTrade(kinds),
+            /**
+             * Set the bag's count of each listed item to exactly `qty`
+             * (0 removes the stack), loose, and leave every other stack as
+             * it was. `addToBag` only adds, so a starter kit or an earlier
+             * run on the same page would leave the trade probe's totals
+             * unknown. Answers the bag.
+             */
+            seedBag: async (rows: TradeRow[]) => {
+                const listed = new Map(rows);
+                const kept = (await this.save.getBag()).filter(row => !listed.has(row.itemId));
+                await this.save.setBag([...kept, ...rows.map(([itemId, qty]) => ({ itemId, qty }))]);
+                return this.save.getBag();
+            },
 
             /**
              * The party room's connectivity as an exported report carries it

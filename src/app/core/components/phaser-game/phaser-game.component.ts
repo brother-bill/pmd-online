@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { SparArenaEntryService } from '../../services/party/spar-arena-entry.service';
 import { PartyInviteService } from '../../services/party/party-invite.service';
+import { TradePromptService } from '../../services/trade/trade-prompt.service';
 import { PartyRejoinService } from '../../services/party/party-rejoin.service';
 import type { AfterViewInit, ElementRef, OnDestroy, OnInit } from '@angular/core';
 import {
@@ -170,6 +171,10 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // The same for Zosma's party invites (doc 50 §7a.2): one can land
         // before this client has opened the world roster that sends them.
         inject(PartyInviteService);
+        // And for a party member's trade request (doc 54 §6.2). Building it
+        // also makes the trade session's boot call, which rolls the trade
+        // ledger forward before gameplay can move a bag stack (TR-2, TR-4).
+        inject(TradePromptService);
         // Touch devices: match the game's internal aspect to the VIEWPORT so
         // FIT fills the screen edge-to-edge in landscape (no letterbox bands
         // — the camera just shows more world horizontally). The DOM HUD keeps
