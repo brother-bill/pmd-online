@@ -9,6 +9,7 @@ import {
     inject,
     signal,
     untracked,
+    viewChild,
     viewChildren,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
@@ -21,6 +22,8 @@ import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portr
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import type { RankBadgeView } from '../../../config/rank.config';
+import type { StoryPortraitMode, StoryPortraitPlacement, StoryPortraitRoom } from './story-portrait-placement';
+import { STORY_PORTRAIT, placeStoryPortrait } from './story-portrait-placement';
 
 /** A speaking character, drawn as a PMD portrait beside the text box. */
 export interface StorySpeaker {
@@ -96,6 +99,30 @@ const EMOTION_ALIASES: Record<string, string[]> = {
  * for story quests). Blocks until the last line is advanced. Speaker
  * portraits render top-right of the box, PMD-style.
  *
+ * ## The face never leaves the screen
+ *
+ * The box is pinned to the bottom of the screen and the face floats 96px
+ * above it, so a tall box (a long line, a choice list, a portrait phone, a
+ * large UI scale) used to carry the face off the top edge (owner,
+ * 2026-10-05). `story-portrait-placement.ts` owns the rule: above when it
+ * fits, otherwise docked in a column inside the box, or stacked over the
+ * text when the box is too narrow for a column. Three things keep that
+ * decision from moving anything while a line types:
+ *
+ * - the line slot reserves the WHOLE line's height from its first frame
+ *   (an invisible copy in the same grid cell), so the box no longer grows as
+ *   the text crawls — the box's final height is known when the line starts;
+ * - the rule is applied in an after-render hook, which writes the placement
+ *   class straight onto the DOM before the frame is painted, so a line that
+ *   docks is never seen undocked first. It measures the height the box is
+ *   GOING to have, not the one `FrameHeightSmoother` is still easing from;
+ * - once the face is inside, it stays inside until the speaker changes (or
+ *   the viewport resizes), so one speaker's lines never move it back and
+ *   forth.
+ *
+ * It re-runs on a line change, a choice appearing, the end of the entry
+ * animation and a window resize — never per typed character.
+ *
  * ## Nothing here may blink
  *
  * A scripted scene is a sequence of small changes to ONE panel — the line
@@ -146,6 +173,9 @@ const EMOTION_ALIASES: Record<string, string[]> = {
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent, RankBadgeComponent],
+    host: {
+        '[style.--story-portrait-gap.px]': 'portraitGap',
+    },
     template: `
         <!--
             Keyboard advance lives ONLY on the document HostListener below.
@@ -158,66 +188,83 @@ const EMOTION_ALIASES: Record<string, string[]> = {
             [label]="t('story.box.label')"
             aria-live="polite"
             (click)="advance()">
-            @if (speaker(); as who) {
-                <!-- Painted for as long as someone is speaking, image or no
-                     image: this box holding its place IS the fix for the
-                     jarring swap. aria-hidden because the speaker is named
-                     in the line's own text. -->
-                <div class="portrait-frame" aria-hidden="true">
-                    <div class="portrait">
-                        @if (portraitUrl(); as url) {
-                            <img class="portrait-image" [src]="url" [alt]="''" />
+            <!-- The portrait's placement (above / docked / stacked) is a
+                 class on this element, written by layoutPortrait() before
+                 the frame is painted. -->
+            <div #storyBody class="story-body">
+                @if (speaker(); as who) {
+                    <!-- Painted for as long as someone is speaking, image or no
+                         image: this box holding its place IS the fix for the
+                         jarring swap. aria-hidden because the speaker is named
+                         in the line's own text. -->
+                    <div class="portrait-frame" aria-hidden="true">
+                        <div #portraitBox class="portrait">
+                            @if (portraitUrl(); as url) {
+                                <img class="portrait-image" [src]="url" [alt]="''" />
+                            }
+                        </div>
+                        @if (who.name; as name) {
+                            <span #speakerName class="speaker-name">{{ name }}</span>
                         }
                     </div>
-                    @if (who.name; as name) {
-                        <span class="speaker-name">{{ name }}</span>
-                    }
-                </div>
-            }
-            @if (badge(); as rank) {
-                <!-- The rank-up ceremony's badge. Sits above the line rather
-                     than inside it: the text types out, and a glyph that
-                     appears one character at a time is not a badge. -->
-                <p class="line-badge">
-                    <app-rank-badge [rank]="rank" [decorative]="true" />
-                </p>
-            }
-            <p class="story-line">
-                @for (part of parts(); track $index) {
-                    @if (part.item) {
-                        <span class="item-text">{{ part.text }}</span>
-                    } @else {
-                        <span>{{ part.text }}</span>
-                    }
                 }
-            </p>
-            @if (choiceVisible()) {
-                <div class="choice-list" role="group" [attr.aria-label]="t('story.box.choices')">
-                    @for (opt of currentChoice()!.options; track opt.key; let i = $index) {
+                <div class="story-text">
+                    @if (badge(); as rank) {
+                        <!-- The rank-up ceremony's badge. Sits above the line rather
+                             than inside it: the text types out, and a glyph that
+                             appears one character at a time is not a badge. -->
+                        <p class="line-badge">
+                            <app-rank-badge [rank]="rank" [decorative]="true" />
+                        </p>
+                    }
+                    <div class="line-slot">
+                        <p class="story-line">
+                            @for (part of parts(); track $index) {
+                                @if (part.item) {
+                                    <span class="item-text">{{ part.text }}</span>
+                                } @else {
+                                    <span>{{ part.text }}</span>
+                                }
+                            }
+                        </p>
+                        <!-- The WHOLE line, invisible, in the same grid cell: the
+                             slot is as tall as the finished line from its first
+                             frame, so the box reaches its height once instead of
+                             growing as the text types. The text is generated
+                             content (an attribute, not a text node), so the box's
+                             textContent and its live region still hold only what
+                             has been typed. -->
+                        <p class="story-line story-line-sizer" aria-hidden="true" [attr.data-text]="fullText()"></p>
+                    </div>
+                    @if (choiceVisible()) {
+                        <div class="choice-list" role="group" [attr.aria-label]="t('story.box.choices')">
+                            @for (opt of currentChoice()!.options; track opt.key; let i = $index) {
+                                <button
+                                    #optionEl
+                                    type="button"
+                                    class="choice-option"
+                                    [class.focused]="focusedOption() === i"
+                                    (focus)="focusedOption.set(i)"
+                                    (click)="pickAt(i); $event.stopPropagation()">
+                                    <span class="choice-cursor" aria-hidden="true">{{
+                                        focusedOption() === i ? '▶' : ''
+                                    }}</span>
+                                    {{ opt.label }}
+                                </button>
+                            }
+                        </div>
+                    } @else if (!idle()) {
                         <button
-                            #optionEl
                             type="button"
-                            class="choice-option"
-                            [class.focused]="focusedOption() === i"
-                            (focus)="focusedOption.set(i)"
-                            (click)="pickAt(i); $event.stopPropagation()">
-                            <span class="choice-cursor" aria-hidden="true">{{
-                                focusedOption() === i ? '▶' : ''
-                            }}</span>
-                            {{ opt.label }}
+                            class="advance-hint"
+                            [class.ready]="typingDone()"
+                            [attr.aria-label]="t('story.box.advance')"
+                            (click)="advance(); $event.stopPropagation()">
+                            <span aria-hidden="true">▼</span>
                         </button>
                     }
                 </div>
-            } @else if (!idle()) {
-                <button
-                    type="button"
-                    class="advance-hint"
-                    [class.ready]="typingDone()"
-                    [attr.aria-label]="t('story.box.advance')"
-                    (click)="advance(); $event.stopPropagation()">
-                    <span aria-hidden="true">▼</span>
-                </button>
-            }
+            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -244,6 +291,21 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                 cursor: pointer;
             }
 
+            /* The body's one child. A flex column like the frame body it sits
+               in, so the badge, the line and the choices lay out exactly as
+               they did as the frame body's own children. Not positioned, on
+               purpose: the floating portrait and the advance hint still
+               anchor to the frame, outside the body's scroll clip. */
+            .story-body,
+            .story-text {
+                display: flex;
+                flex-direction: column;
+            }
+
+            /* Above the box (story-portrait-placement.ts, mode above): the
+               placement this box always had. Kept in step with
+               STORY_PORTRAIT.aboveOffset, which is what layoutPortrait()
+               measures it against. */
             .portrait-frame {
                 position: absolute;
                 right: 8px;
@@ -254,14 +316,59 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                 gap: 2px;
             }
 
+            /* Docked: the face takes a column of its own on the right (the
+               side it floats on) and the text wraps beside it. Sticky, so a
+               box at its height cap that auto-scrolls its text keeps the
+               face in view. The bottom margin keeps the name label clear of
+               the advance hint in the corner. */
+            .story-body.portrait-docked {
+                flex-direction: row;
+                align-items: flex-start;
+                gap: var(--story-portrait-gap);
+            }
+
+            .story-body.portrait-docked .story-text {
+                flex: 1 1 0;
+                min-width: 0;
+            }
+
+            .story-body.portrait-docked .portrait-frame {
+                order: 1;
+                flex: none;
+                position: sticky;
+                top: 0;
+                right: auto;
+                margin-bottom: 8px;
+            }
+
+            /* Stacked: too narrow for a column, so the face (name under it,
+               as above the box) sits over the text instead, on the right.
+               Sticky for the same reason, across the full row and with the
+               panel fill, so scrolled text passes under it. */
+            .story-body.portrait-stacked {
+                gap: 6px;
+            }
+
+            .story-body.portrait-stacked .portrait-frame {
+                position: sticky;
+                top: 0;
+                right: auto;
+                z-index: 1;
+                align-self: stretch;
+                align-items: flex-end;
+                background: rgba(16, 24, 48, 0.95);
+            }
+
             /* The RESERVED box. Its size, border and fill belong to the frame
                and never to the image, so a portrait that is still decoding
                (or a species with no portrait at all) leaves a painted panel
                rather than a hole — and nothing below it moves when the image
-               finally lands. */
+               finally lands. Inside the box it may be drawn smaller; the
+               size comes from the placement rule, never below 40px. */
             .portrait {
-                width: 80px;
-                height: 80px;
+                flex: none;
+                width: var(--story-portrait-size, 80px);
+                height: var(--story-portrait-size, 80px);
                 box-sizing: border-box;
                 border: 3px solid #f8f8f8;
                 border-radius: 6px;
@@ -289,6 +396,26 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                 margin: 0;
                 line-height: 1.5;
                 min-height: 1.5em;
+            }
+
+            /* The typed line and its invisible whole stacked in ONE cell:
+               the slot takes the taller, which is always the whole line. */
+            .line-slot {
+                display: grid;
+            }
+
+            .line-slot > .story-line {
+                grid-area: 1 / 1;
+                min-width: 0;
+            }
+
+            .story-line-sizer {
+                visibility: hidden;
+                pointer-events: none;
+            }
+
+            .story-line-sizer::before {
+                content: attr(data-text);
             }
 
             /* Twice the line's size: this is the ceremony, not a bullet. */
@@ -429,6 +556,18 @@ export class StoryTextDialogComponent {
     private static readonly CHAR_MS = 25;
 
     private readonly optionEls = viewChildren<ElementRef<HTMLButtonElement>>('optionEl');
+    private readonly storyBody = viewChild.required<ElementRef<HTMLElement>>('storyBody');
+    private readonly portraitBox = viewChild<ElementRef<HTMLElement>>('portraitBox');
+    private readonly speakerName = viewChild<ElementRef<HTMLElement>>('speakerName');
+
+    protected readonly portraitGap = STORY_PORTRAIT.dockGap;
+    /** Where the face is drawn right now (see `layoutPortrait`). */
+    private portraitPlacement: StoryPortraitPlacement = {
+        mode: 'above',
+        size: STORY_PORTRAIT.size,
+    };
+    /** The speaker whose run of lines the placement belongs to. */
+    private placementRun: number | null = null;
 
     private readonly currentLine = computed<StoryLine>(() => {
         const raw = this.lines()[this.index()] ?? '';
@@ -462,9 +601,14 @@ export class StoryTextDialogComponent {
         return parts.length ? parts : [{ text, item: false }];
     });
 
-    private readonly totalChars = computed(() =>
-        this.fullParts().reduce((n, p) => n + p.text.length, 0),
+    /** The whole line with its `[item]` markers taken out — the slot's sizer. */
+    protected readonly fullText = computed(() =>
+        this.fullParts()
+            .map(p => p.text)
+            .join(''),
     );
+
+    private readonly totalChars = computed(() => this.fullText().length);
 
     protected readonly typingDone = computed(() => this.typed() >= this.totalChars());
 
@@ -498,6 +642,17 @@ export class StoryTextDialogComponent {
                 if (el && this.documentRef.activeElement !== el) el.focus();
             });
         });
+        // The face's placement, decided before the frame paints — on what
+        // changes the box's height (the line, its speaker, a choice
+        // appearing), never on a typed character.
+        afterRenderEffect(() => {
+            this.lines();
+            this.index();
+            this.speaker();
+            this.choiceVisible();
+            untracked(() => this.layoutPortrait());
+        });
+        this.watchViewport();
         this.showLine();
     }
 
@@ -597,9 +752,7 @@ export class StoryTextDialogComponent {
     private startTyping(): void {
         this.stopTyping();
         this.typed.set(0);
-        const flat = this.fullParts()
-            .map(p => p.text)
-            .join('');
+        const flat = this.fullText();
         const startedAt = performance.now();
         this.typeTimer = setInterval(() => {
             const owed = Math.min(
@@ -625,6 +778,106 @@ export class StoryTextDialogComponent {
             clearInterval(this.typeTimer);
             this.typeTimer = undefined;
         }
+    }
+
+    /**
+     * Put the face where it fits (`placeStoryPortrait`) and write that onto
+     * the DOM synchronously, so the frame that paints the line already
+     * carries it. `restart` (a resize) forgets the current speaker's run:
+     * the box's width and height have both changed under it.
+     */
+    private layoutPortrait(restart = false): void {
+        const body = this.storyBody().nativeElement;
+        const run = this.speaker()?.dexNo ?? null;
+        if (restart || run !== this.placementRun) {
+            this.placementRun = run;
+            this.portraitPlacement = { mode: 'above', size: STORY_PORTRAIT.size };
+        }
+        // The current placement goes on first, so what is measured below is
+        // the layout it is being judged in (after a restart: above).
+        this.applyPortraitPlacement(body, this.portraitPlacement);
+        const room = this.measurePortraitRoom(body);
+        if (!room) return;
+        this.portraitPlacement = placeStoryPortrait(room, this.portraitPlacement.mode);
+        this.applyPortraitPlacement(body, this.portraitPlacement);
+    }
+
+    /**
+     * The room the face has, in design px. Null when there is no face, or
+     * nothing has been laid out (a detached box, jsdom), which leaves the
+     * placement as it is.
+     *
+     * Every length is read as a client rect and divided by the face's own
+     * rendered size over its CSS size. That ratio is the pane zoom
+     * (`--ui-magnification`) by construction — including mid-way through
+     * the entry animation's scale — so nothing here has to know how the
+     * pane is zoomed.
+     */
+    private measurePortraitRoom(body: HTMLElement): StoryPortraitRoom | null {
+        const portrait = this.portraitBox()?.nativeElement;
+        const frame = portrait?.closest('.portrait-frame');
+        if (!portrait || !frame) return null;
+        const scale =
+            portrait.getBoundingClientRect().width / this.portraitPlacement.size;
+        if (!(scale > 0)) return null;
+        const bodyRect = body.getBoundingClientRect();
+        // How much taller the box is about to get: its content against the
+        // scroll region that shows it. FrameHeightSmoother holds the frame at
+        // its old height for a beat and then eases, and deciding on the held
+        // height would dock the face part-way into the line.
+        const region = body.parentElement?.getBoundingClientRect();
+        const growth = region ? bodyRect.height - region.height : 0;
+        const wrapper = body.closest('.cdk-global-overlay-wrapper');
+        const view = this.documentRef.defaultView;
+        const safeTop =
+            wrapper && view
+                ? wrapper.getBoundingClientRect().top +
+                  (parseFloat(view.getComputedStyle(wrapper).paddingTop) || 0)
+                : 0;
+        const label = this.speakerName()?.nativeElement.getBoundingClientRect().width ?? 0;
+        return {
+            clearanceAbove: (frame.getBoundingClientRect().top - growth - safeTop) / scale,
+            contentWidth: bodyRect.width / scale,
+            labelWidth: label / scale,
+        };
+    }
+
+    /** Placement → DOM. Writes only what changed (the frame watches classes). */
+    private applyPortraitPlacement(body: HTMLElement, placement: StoryPortraitPlacement): void {
+        const modes: StoryPortraitMode[] = ['docked', 'stacked'];
+        for (const mode of modes) {
+            const on = placement.mode === mode;
+            if (body.classList.contains(`portrait-${mode}`) !== on) {
+                body.classList.toggle(`portrait-${mode}`, on);
+            }
+        }
+        const size = placement.mode === 'above' ? '' : `${placement.size}px`;
+        if (body.style.getPropertyValue('--story-portrait-size') !== size) {
+            if (size) body.style.setProperty('--story-portrait-size', size);
+            else body.style.removeProperty('--story-portrait-size');
+        }
+    }
+
+    /**
+     * Re-decide when the viewport changes (a phone rotating, a window
+     * resized) and once the entry animation has finished: it scales the
+     * pane, and a face that only just fits is measured a few px off while
+     * it runs.
+     */
+    private watchViewport(): void {
+        const view = this.documentRef.defaultView;
+        if (!view) return;
+        const onResize = (): void => this.layoutPortrait(true);
+        const onAnimationEnd = (event: Event): void => {
+            const host = this.storyBody().nativeElement.closest('cdk-dialog-container');
+            if (event.target === host) this.layoutPortrait();
+        };
+        view.addEventListener('resize', onResize);
+        this.documentRef.addEventListener('animationend', onAnimationEnd, true);
+        inject(DestroyRef).onDestroy(() => {
+            view.removeEventListener('resize', onResize);
+            this.documentRef.removeEventListener('animationend', onAnimationEnd, true);
+        });
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
