@@ -557,6 +557,25 @@ the tickets after it:
   `maxPending` (`mayOpenTrade`), routing `peer`/`sender`/`party`, and
   `orphanGiveReply` for an id with no machine and no row.
 
+**TR-3 landed 2026-10-05** (`trade-dialog.component.ts`). What TR-5 adapts:
+
+- **Data:** `TradeDialogData` is `{ view, bag, actions }`. The bag is a
+  second signal of `{ itemId, qty, stickyQty }` stacks, because `TradeView`
+  carries only the table and the dialog injects no save service.
+  `TradeDialogActions` is `setOffer(rows)` (my whole side, replacing what was
+  there), `toggleReady()`, `cancel()` and `done()`. The dialog never closes
+  itself: `done()` and `cancel()` are TR-5's to turn into a close.
+- **Stages:** Ready shows while the phase is `asking`/`asked`/`open` and is
+  `aria-disabled` unless `canEdit` and something is on the table. Cancel
+  follows `canCancel`. Done shows once nothing is moving and the phase is
+  past negotiation, which includes the partner's `committed`, since its
+  `fin` may never come.
+- **The picker's ceiling** is the loose copies, capped at
+  `stackCapFor(id) × maxRows`, which is the receiving parser's bound.
+- **The live region** speaks `lastChange` and nothing else. It announces
+  the partner's `done` only for the requester, because the partner already
+  heard "Trade complete" at `committed`. `readyDeadline` is not shown yet.
+
 The fleet runner gives a ticket ONE predecessor, so the pure machine rides
 with the protocol (TR-1) rather than being its own ticket. The dialog is
 presentational, so it needs only TR-1 and runs beside the ledger and the

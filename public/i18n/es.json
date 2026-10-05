@@ -5191,6 +5191,76 @@
                     "no-answer": "{{name}} no ha respondido"
                 }
             }
+        },
+        "trade": {
+            "title": "Intercambio con {{name}}",
+            "ready": "Listo",
+            "cancel": "Cancelar",
+            "done": "Hecho",
+            "badge": {
+                "ready": "Listo",
+                "notReady": "No listo"
+            },
+            "mine": {
+                "heading": "Tu lado",
+                "bag": "Tu bolsa",
+                "bagEmpty": "Tu bolsa está vacía.",
+                "hint": "Elige un objeto de tu bolsa para ponerlo en la mesa.",
+                "offer": "Tu oferta, {{count}} de {{max}} filas",
+                "offerEmpty": "Aún no hay nada en tu lado.",
+                "remove": "Quitar",
+                "removeAria": "Quitar {{count}} {{item}} de tu oferta",
+                "onTable": "{{count}} en la mesa",
+                "looseOnly": "Se pueden ofrecer {{count}}"
+            },
+            "theirs": {
+                "heading": "Lado de {{name}}",
+                "offer": "Lo que ofrece {{name}}",
+                "empty": "{{name}} aún no ha ofrecido nada."
+            },
+            "reason": {
+                "untradeable": "Esto no se puede intercambiar.",
+                "sticky": "Todas las copias están pegadas a ti, así que no puedes darlas."
+            },
+            "pick": {
+                "label": "Cuántos {{item}} ofrecer",
+                "back": "Volver a tu bolsa",
+                "put": "Poner en la mesa",
+                "update": "Cambiar la cantidad",
+                "putAria": "Ofrecer {{count}} {{item}}"
+            },
+            "qty": {
+                "label": "Cuántos",
+                "less": "Uno menos",
+                "more": "Uno más",
+                "valuetext": "{{count}} de {{max}}"
+            },
+            "notice": {
+                "full": "En la mesa caben {{max}} tipos de objeto. Quita uno primero."
+            },
+            "state": {
+                "handingOver": "Entregando…",
+                "asking": "Esperando la respuesta de {{name}}…"
+            },
+            "live": {
+                "joined": "{{name}} se unió al intercambio.",
+                "added": "{{name}} añadió {{count}} {{item}}.",
+                "removed": "{{name}} retiró {{item}} de la mesa.",
+                "changed": "{{name}} ahora ofrece {{count}} {{item}}.",
+                "theirChangeClearedReady": "La oferta cambió, así que pulsa Listo otra vez.",
+                "readyCleared": "Tu oferta cambió: los dos tenéis que pulsar Listo otra vez.",
+                "theirReady": "{{name}} está listo.",
+                "theirUnready": "{{name}} ya no está listo."
+            },
+            "result": {
+                "done": "Intercambio completado.",
+                "refunded": "La entrega no se completó. Tus objetos han vuelto a tu bolsa.",
+                "reclaimed": "Recuperaste tus objetos.",
+                "void": "El intercambio no se completó. No cambió nada de manos.",
+                "cancelled": "Se canceló el intercambio.",
+                "declined": "{{name}} dijo que no, gracias.",
+                "busy": "{{name}} está ocupado ahora mismo."
+            }
         }
     },
     "species": {
