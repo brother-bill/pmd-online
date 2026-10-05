@@ -218,7 +218,7 @@ export class CutsceneStage {
         const { sprite, shadow } = driver.initSprites(at.x, at.y);
         driver.ensureAnimations();
         driver.setIdle(opts.facing ?? 'down');
-        if (opts.depth !== undefined) sprite.setDepth(opts.depth);
+        if (opts.depth !== undefined) driver.pinDepth(opts.depth);
 
         const actor = new StageActor(this.scene, driver, sprite, shadow, opts.walkSpeed);
         if (opts.facing) actor.direction = opts.facing;
