@@ -34,6 +34,14 @@ that true.
 > event; every list route uses doc 28 §7's keyset paging helper. Read doc 28
 > §2–§4 before §3 here.
 
+> **2026-10-04 addendum — in-session player trade ([doc 54](54-player-trade.md)).**
+> The owner decided (doc 53 §13) that players may hand bag items, materials
+> first, to each other inside a live party session. That is a P2P hand-off
+> between two client-authoritative saves. It never touches the Post Vault,
+> the market or Imports, and everything this document says about what may
+> enter the market is unchanged. "Never tradeable" below means never tradeable
+> **through the Trade Post**.
+
 ## §1 Fiction: the Post
 
 Doc 20 §4.2 gives Pelipper a disposition (postal regulation 7-C), a want (the
