@@ -8,6 +8,7 @@ import { LightingSpriteFixture, sceneFixture, textureFixture } from './lighting-
 import { syncLightingDraw } from './town-lighting';
 import { windowMask } from './window-mask';
 import openings from './square-window-fixture.json';
+import { newYorkTime } from '../../../../testing/civil-time';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
@@ -74,7 +75,7 @@ describe('square night regressions', () => {
             const layer = { layer: { name, data: [[tile]] } } as unknown as Phaser.Tilemaps.TilemapLayer;
             return { tile, layer };
         });
-        const clock = { now: () => new Date(2026, 9, 4, 21), profile: (p: object) => p, subscribe: () => () => {} };
+        const clock = { now: () => newYorkTime(2026, 9, 4, 21), profile: (p: object) => p, subscribe: () => () => {} };
         const lighting = DistrictLighting.create(scene, { lighting: {} }, clock as unknown as TownLightingService)!;
         lighting.mount({ tileLayers: layers.map(({ layer }) => layer) });
         await lighting.ready();

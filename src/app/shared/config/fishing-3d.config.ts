@@ -211,8 +211,9 @@ export const FISHING_3D = {
     /** Day <-> night cross-fade. Reduced motion cuts instead (doc 44 §3.1). */
     dayNightBlendMs: 1200,
     /**
-     * The device-clock day (D3): dusk 18:00-20:00, night 20:00-06:00, dawn
-     * 06:00-08:00. Dusk and dawn ramp the day/night blend linearly across
+     * The lake's day (D3), in New York civil hours of the server instant
+     * (#1453), the town lighting's clock: dusk 18:00-20:00, night
+     * 20:00-06:00, dawn 06:00-08:00. Dusk and dawn ramp the day/night blend linearly across
      * their two hours, passing through their own palette at the midpoint.
      */
     clock: { duskStartHour: 18, nightStartHour: 20, dawnStartHour: 6, dayStartHour: 8 },
