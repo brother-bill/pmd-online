@@ -30,6 +30,7 @@ import { InjectableService } from '../../services/injectable/injectable.service'
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../services/asset.service';
 import { AudioSettingsService } from '../../services/audio-settings/audio-settings.service';
+import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
 import { TouchDeviceService } from '../../services/touch-device/touch-device.service';
 import { DungeonMoveWheelComponent } from '../../../shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component';
 import { TouchControlsComponent } from '../../../shared/components/overlays/touch-controls/touch-controls.component';
@@ -44,6 +45,7 @@ import { Cafe3dOverlayService } from '../../services/restaurant/cafe-3d-overlay.
 import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
 import { installDevicePixelCanvas } from '../../../shared/lib/canvas-text/device-pixel-canvas';
+import { setCanvasTextScale } from '../../../shared/lib/canvas-text/screen-text-size';
 import { TitleVideoService } from '../../services/title-video/title-video.service';
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { provideSpriteFallback } from '../../../shared/lib/dungeon/dungeon-player/sprite-fallback';
@@ -86,6 +88,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly uiOverlayAssetLoaderService = inject(UiOverlayAssetLoaderService);
     private readonly assetService = inject(AssetService);
     private readonly audioSettings = inject(AudioSettingsService);
+    private readonly uiSettings = inject(UiSettingsService);
     private readonly titleVideo = inject(TitleVideoService);
     private readonly crashReports = inject(CrashReportService);
     private readonly inputBindings = inject(InputBindingsService);
@@ -199,6 +202,13 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         effect(() => {
             const gain = this.audioSettings.sfxGain();
             if (this.game) this.game.sound.volume = gain;
+        });
+        // Canvas text cannot read --ui-magnification, so the player's text
+        // size reaches the speech bubbles here instead: they read it per
+        // frame (screen-text-size.ts) and re-raster on the next one.
+        effect(() => {
+            const textScale = this.uiSettings.scale();
+            if (this.game) setCanvasTextScale(this.game, textScale);
         });
 
         this.uiOverlayAssetLoaderService.loadFont();
@@ -323,6 +333,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // The effect above only re-fires on slider changes — apply the
         // persisted gain to the freshly created game once here
         this.game.sound.volume = this.audioSettings.sfxGain();
+        setCanvasTextScale(this.game, this.uiSettings.scale());
         // setTimeout(() => {
         //     this.game?.destroy(true);
         // }, 30000);
