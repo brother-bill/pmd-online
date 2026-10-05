@@ -1,0 +1,377 @@
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { TranslationService } from '@singularity/ngx-utils';
+import { DatabaseService, type PmdPendingGrant } from '../database/database.service';
+import { fakeDatabaseService, type FakeCollection } from '../database/database.testing';
+import { DialogService } from '../dialog/dialog.service';
+import { CrashReportService } from '../crash-report/crash-report.service';
+import { ItemGrantService } from '../grant/item-grant.service';
+import { PendingGrantStore } from '../grant/pending-grant.store';
+import { SaveService } from '../save/save.service';
+import { WardrobeOwnershipService } from '../wardrobe/wardrobe-ownership.service';
+import { CraftingService } from './crafting.service';
+import { starterCraftRecipeIds, type CraftRecipeDef } from '../../../shared/config/craft-recipes.config';
+import { rankForRp } from '../../../shared/lib/dungeon/progression';
+
+/**
+ * Doc 53 §3.4 and its ticket: refusals write nothing, the spend is the
+ * resolver's plan written in one go, tools stay, and the output is owed
+ * BEFORE the inputs leave — so a tab dying between spend and delivery (or in
+ * the middle of the spend) never loses it. A "reload" here is a fresh set of
+ * services over the SAME collections, which is what a page reload produces.
+ */
+
+type Row = Record<string, unknown>;
+
+interface Seed {
+    bag?: Row[];
+    storage?: Row[];
+    townRecords?: Row[];
+}
+
+function setup(seed: Seed = {}) {
+    const fake = fakeDatabaseService({
+        profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '' }],
+        bag: seed.bag ?? [],
+        storage: seed.storage ?? [],
+        // The doc exists, so a refusal's read cannot be a first-use create.
+        townRecords: seed.townRecords ?? [{ id: 'main' }],
+    });
+    const reported: { where: string; error: unknown }[] = [];
+    const build = () => {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: DatabaseService, useValue: fake.service },
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                // Dismissed: an interactive grant with no room stays owed.
+                { provide: DialogService, useValue: { open: () => ({ closed: of(undefined) }) } },
+                {
+                    provide: CrashReportService,
+                    useValue: {
+                        reportRejection: (where: string) => (error: unknown) => reported.push({ where, error }),
+                    },
+                },
+            ],
+        });
+        return {
+            crafting: TestBed.inject(CraftingService),
+            grants: TestBed.inject(ItemGrantService),
+            save: TestBed.inject(SaveService),
+            wardrobe: TestBed.inject(WardrobeOwnershipService),
+            ledger: TestBed.inject(PendingGrantStore),
+        };
+    };
+    return { ...build(), collections: fake.collections, reported, reload: build };
+}
+
+type Collections = ReturnType<typeof setup>['collections'];
+
+const bagOf = (c: Collections) => c.pmdBag.rows as { itemId: string; qty: number; stickyQty?: number }[];
+const storageOf = (c: Collections) => c.pmdStorage.rows as { itemId: string; qty: number; lockedQty?: number }[];
+const ledgerOf = (c: Collections) => c.pmdPendingGrants.rows as unknown as PmdPendingGrant[];
+const qtyIn = (rows: { itemId: string; qty: number }[], itemId: string) => rows.find(r => r.itemId === itemId)?.qty ?? 0;
+
+/** Every collection a craft could write, as plain data. */
+function snapshot(c: Collections): string {
+    return JSON.stringify([c.pmdBag.rows, c.pmdStorage.rows, c.pmdPendingGrants.rows, c.pmdTownRecords.rows]);
+}
+
+/** A collection whose writes throw from now on — a tab dying mid-spend. */
+function failWrites(collection: FakeCollection<Row>): void {
+    const findOne = collection.findOne.bind(collection);
+    collection.findOne = (id: string) => ({
+        exec: async () => {
+            const doc = await findOne(id).exec();
+            if (!doc) return doc;
+            return new Proxy(doc, {
+                get: (target, prop: string) =>
+                    prop === 'remove' || prop === 'incrementalPatch'
+                        ? async () => {
+                              throw new Error('tab died');
+                          }
+                        : Reflect.get(target, prop),
+            });
+        },
+    });
+}
+
+/** Wood ×2 + iron ore ×1 → a Hammer: a starter with no tools. */
+const HAMMER_STOCK = [
+    { itemId: 'wood', qty: 2 },
+    { itemId: 'iron_ore', qty: 1 },
+];
+
+afterEach(() => TestBed.resetTestingModule());
+
+describe('CraftingService — known recipes', () => {
+    it('knows the starter set before anything is stored, plus what the save records', async () => {
+        const h = setup({ townRecords: [{ id: 'main', crafting: { v: 1, known: ['iron_ingot', 'from_a_newer_build'] } }] });
+        expect([...h.crafting.known()]).toEqual(starterCraftRecipeIds());
+        const known = await h.crafting.load();
+        expect(known.has('iron_ingot')).toBe(true);
+        expect(known.has('plank')).toBe(true);
+        // Kept, as the record keeps it; the table filters on display.
+        expect(known.has('from_a_newer_build')).toBe(true);
+    });
+
+    it('learns through mutateTownRecords, once, keeping sibling keys, and survives a reload', async () => {
+        const h = setup({ townRecords: [{ id: 'main', restaurant: { v: 1, xp: 4 } }] });
+        expect(await h.crafting.learn(['iron_ingot', 'not_a_recipe', 'iron_ingot'])).toEqual(['iron_ingot']);
+        expect(h.crafting.known().has('iron_ingot')).toBe(true);
+        expect(h.collections.pmdTownRecords.rows[0]['crafting']).toEqual({ v: 1, known: ['iron_ingot'] });
+        expect(h.collections.pmdTownRecords.rows[0]['restaurant']).toEqual({ v: 1, xp: 4 });
+
+        const upsert = vi.spyOn(h.collections.pmdTownRecords, 'upsert');
+        expect(await h.crafting.learn(['iron_ingot'])).toEqual([]);
+        expect(upsert).not.toHaveBeenCalled();
+
+        expect((await h.reload().crafting.load()).has('iron_ingot')).toBe(true);
+    });
+});
+
+describe('CraftingService.craft — refusals write nothing', () => {
+    it('refuses a recipe this build does not have', async () => {
+        const h = setup({ bag: HAMMER_STOCK });
+        const before = snapshot(h.collections);
+        expect(await h.crafting.craft('no_such_recipe')).toEqual({ ok: false, reason: 'unknown' });
+        expect(snapshot(h.collections)).toBe(before);
+    });
+
+    it('refuses a recipe the player has not learned', async () => {
+        const h = setup({ bag: [{ itemId: 'iron_ore', qty: 3 }, { itemId: 'tongs', qty: 1 }] });
+        const before = snapshot(h.collections);
+        const result = await h.crafting.craft('iron_ingot');
+        expect(result).toMatchObject({ ok: false, reason: 'not-known' });
+        expect(snapshot(h.collections)).toBe(before);
+    });
+
+    it('refuses a short input, and says which', async () => {
+        const h = setup({ bag: [{ itemId: 'wood', qty: 1 }, { itemId: 'iron_ore', qty: 1 }] });
+        const before = snapshot(h.collections);
+        const result = await h.crafting.craft('hammer');
+        expect(result).toMatchObject({
+            ok: false,
+            reason: 'short',
+            craftability: { missingInputs: [{ itemId: 'wood', need: 2, have: 1 }], missingTools: [] },
+        });
+        expect(snapshot(h.collections)).toBe(before);
+    });
+
+    it('refuses a missing tool', async () => {
+        const h = setup({ bag: HAMMER_STOCK });
+        const before = snapshot(h.collections);
+        expect(await h.crafting.craft('saw')).toMatchObject({
+            ok: false,
+            reason: 'short',
+            craftability: { missingInputs: [], missingTools: ['hammer'] },
+        });
+        expect(snapshot(h.collections)).toBe(before);
+    });
+
+    it('does not count stuck bag copies as "have"', async () => {
+        const h = setup({ bag: [{ itemId: 'wood', qty: 2, stickyQty: 1 }, { itemId: 'iron_ore', qty: 1 }] });
+        const before = snapshot(h.collections);
+        expect(await h.crafting.craft('hammer')).toMatchObject({ ok: false, reason: 'short' });
+        expect(snapshot(h.collections)).toBe(before);
+    });
+});
+
+describe('CraftingService.craft — spend and deliver', () => {
+    it('spends the inputs and delivers the output to the bag through the ledger, under a craft: id', async () => {
+        const h = setup({ bag: HAMMER_STOCK });
+        expect(await h.crafting.craft('hammer')).toMatchObject({ ok: true, delivery: 'bag' });
+        expect(bagOf(h.collections)).toEqual([{ itemId: 'hammer', qty: 1 }]);
+        const [row] = ledgerOf(h.collections);
+        expect(row.id).toMatch(/^craft:hammer:[0-9a-f-]{36}$/);
+        expect(row).toMatchObject({ itemId: 'hammer', qty: 1, source: 'craft', status: 'settled', outcome: 'bag' });
+    });
+
+    it('never removes a tool', async () => {
+        const h = setup({ bag: [...HAMMER_STOCK, { itemId: 'hammer', qty: 1 }] });
+        expect(await h.crafting.craft('saw')).toMatchObject({ ok: true, delivery: 'bag' });
+        expect(qtyIn(bagOf(h.collections), 'hammer')).toBe(1);
+        expect(qtyIn(bagOf(h.collections), 'saw')).toBe(1);
+        expect(qtyIn(bagOf(h.collections), 'wood')).toBe(0);
+    });
+
+    it('spends loose bag copies, then storage, then locked storage — and leaves stuck copies stuck', async () => {
+        const h = setup({
+            bag: [{ itemId: 'wood', qty: 2, stickyQty: 1 }],
+            storage: [
+                { itemId: 'wood', qty: 0, lockedQty: 3 },
+                { itemId: 'iron_ore', qty: 2, lockedQty: 0 },
+            ],
+        });
+        expect(await h.crafting.craft('hammer')).toMatchObject({ ok: true });
+        expect(bagOf(h.collections).find(r => r.itemId === 'wood')).toEqual({ itemId: 'wood', qty: 1, stickyQty: 1 });
+        expect(storageOf(h.collections).find(r => r.itemId === 'wood')).toEqual({ itemId: 'wood', qty: 0, lockedQty: 2 });
+        expect(storageOf(h.collections).find(r => r.itemId === 'iron_ore')).toEqual({ itemId: 'iron_ore', qty: 1, lockedQty: 0 });
+    });
+
+    it('delivers a multi-copy output whole', async () => {
+        const h = setup({
+            bag: [{ itemId: 'wool_tuft', qty: 1 }],
+            townRecords: [{ id: 'main', crafting: { v: 1, known: ['string'] } }],
+        });
+        expect(await h.crafting.craft('string')).toMatchObject({ ok: true, delivery: 'bag' });
+        expect(bagOf(h.collections)).toEqual([{ itemId: 'string', qty: 2 }]);
+    });
+
+    it('falls back to storage when the bag has no slot, via the grant ledger', async () => {
+        // Every slot holds something the craft does not spend, so spending
+        // frees none of them.
+        const h = setup({
+            bag: Array.from({ length: rankForRp(0).bagSlots }, (_, i) => ({ itemId: `filler_${i}`, qty: 1 })),
+            storage: HAMMER_STOCK,
+        });
+        expect(await h.crafting.craft('hammer')).toMatchObject({ ok: true, delivery: 'storage' });
+        expect(qtyIn(storageOf(h.collections), 'hammer')).toBe(1);
+        expect(qtyIn(bagOf(h.collections), 'hammer')).toBe(0);
+        expect(ledgerOf(h.collections)[0]).toMatchObject({ status: 'settled', outcome: 'storage' });
+    });
+
+    it('leaves the output owed when neither side has room, and the drain hands it over once there is', async () => {
+        const tier = rankForRp(0);
+        const h = setup({
+            bag: Array.from({ length: tier.bagSlots }, (_, i) => ({ itemId: `filler_${i}`, qty: 1 })),
+            // Full again once the three inputs leave.
+            storage: [...HAMMER_STOCK, { itemId: 'pebble', qty: tier.storageCap }],
+        });
+        expect(await h.crafting.craft('hammer', { interactive: true })).toMatchObject({ ok: true, delivery: 'owed' });
+        expect(ledgerOf(h.collections)[0]).toMatchObject({ status: 'queued', itemId: 'hammer' });
+
+        h.collections.pmdBag.rows = h.collections.pmdBag.rows.slice(1);
+        expect(await h.grants.drain()).toMatchObject([{ itemId: 'hammer', destination: 'bag' }]);
+    });
+
+    it('lets only one of two racing crafts spend stock that covers one', async () => {
+        const h = setup({ bag: HAMMER_STOCK });
+        const [a, b] = await Promise.all([h.crafting.craft('hammer'), h.crafting.craft('hammer')]);
+        expect([a.ok, b.ok].sort()).toEqual([false, true]);
+        expect([a, b].find(r => !r.ok)).toMatchObject({ reason: 'short' });
+        expect(bagOf(h.collections)).toEqual([{ itemId: 'hammer', qty: 1 }]);
+        expect(ledgerOf(h.collections)).toHaveLength(1);
+    });
+});
+
+describe('CraftingService.craft — a crash never loses the output', () => {
+    it('a delivery that fails after the spend leaves the output owed, reported, and delivered after a reload', async () => {
+        const h = setup({ bag: HAMMER_STOCK });
+        vi.spyOn(h.grants, 'grant').mockRejectedValue(new Error('IndexedDB went away'));
+
+        expect(await h.crafting.craft('hammer')).toMatchObject({ ok: true, delivery: 'owed' });
+        expect(h.reported).toEqual([{ where: 'crafting', error: expect.any(Error) }]);
+        // Inputs gone, output owed.
+        expect(bagOf(h.collections)).toEqual([]);
+        expect(ledgerOf(h.collections)[0]).toMatchObject({ itemId: 'hammer', status: 'queued', source: 'craft' });
+
+        const reloaded = h.reload();
+        expect(await reloaded.grants.drain()).toMatchObject([{ itemId: 'hammer', destination: 'bag' }]);
+        expect(bagOf(h.collections)).toEqual([{ itemId: 'hammer', qty: 1 }]);
+    });
+
+    it('the ledger row is written before the spend completes: a tab dying mid-spend still owes the output', async () => {
+        const h = setup({ bag: [{ itemId: 'wood', qty: 2 }], storage: [{ itemId: 'iron_ore', qty: 1 }] });
+        failWrites(h.collections.pmdStorage);
+
+        await expect(h.crafting.craft('hammer')).rejects.toThrow('tab died');
+        // The bag half landed, the storage half did not — and the output is
+        // owed anyway.
+        expect(bagOf(h.collections)).toEqual([]);
+        expect(ledgerOf(h.collections)).toHaveLength(1);
+        expect(ledgerOf(h.collections)[0]).toMatchObject({ itemId: 'hammer', status: 'queued' });
+
+        const reloaded = h.reload();
+        expect(await reloaded.grants.drain()).toMatchObject([{ itemId: 'hammer', destination: 'bag' }]);
+    });
+
+    it('a ledger write that fails spends nothing', async () => {
+        const h = setup({ bag: HAMMER_STOCK });
+        vi.spyOn(h.ledger, 'enqueue').mockRejectedValue(new Error('quota'));
+
+        await expect(h.crafting.craft('hammer')).rejects.toThrow('quota');
+        expect(bagOf(h.collections)).toEqual(HAMMER_STOCK);
+    });
+});
+
+describe('CraftingService.craft — an accessory output', () => {
+    // No accessory row is in the table yet (doc 53 §10), so this one is
+    // synthetic, known through the record (which keeps ids it cannot name).
+    const TOQUE: CraftRecipeDef = {
+        id: 'golden_toque',
+        station: 'sewing',
+        inputs: [{ itemId: 'cloth', qty: 1 }],
+        output: { kind: 'accessory', id: 'golden-toque', qty: 1 },
+        learn: 'scroll',
+    };
+    const KNOWN = [{ id: 'main', crafting: { v: 1, known: ['golden_toque'] } }];
+
+    it('owns the piece through the wardrobe and writes no ledger row', async () => {
+        const h = setup({ bag: [{ itemId: 'cloth', qty: 2 }], townRecords: KNOWN });
+        expect(await h.crafting.craftRecipe(TOQUE)).toMatchObject({ ok: true, delivery: 'wardrobe' });
+        expect(h.wardrobe.owned().has('golden-toque')).toBe(true);
+        expect(qtyIn(bagOf(h.collections), 'cloth')).toBe(1);
+        expect(ledgerOf(h.collections)).toEqual([]);
+    });
+
+    it('is idempotent: an owned piece refuses, and spends nothing', async () => {
+        const h = setup({ bag: [{ itemId: 'cloth', qty: 2 }], townRecords: KNOWN });
+        await h.crafting.craftRecipe(TOQUE);
+        const before = snapshot(h.collections);
+        expect(await h.crafting.craftRecipe(TOQUE)).toMatchObject({ ok: false, reason: 'owned' });
+        expect(snapshot(h.collections)).toBe(before);
+    });
+
+    it('lets only one of two racing crafts of the same piece pay for it', async () => {
+        const h = setup({ bag: [{ itemId: 'cloth', qty: 2 }], townRecords: KNOWN });
+        const results = await Promise.all([h.crafting.craftRecipe(TOQUE), h.crafting.craftRecipe(TOQUE)]);
+        expect(results.map(r => r.ok).sort()).toEqual([false, true]);
+        expect(results.find(r => !r.ok)).toMatchObject({ reason: 'owned' });
+        expect(qtyIn(bagOf(h.collections), 'cloth')).toBe(1);
+    });
+
+    it('refuses a piece the wardrobe could not own (not an earned catalogue row)', async () => {
+        const h = setup({ bag: [{ itemId: 'cloth', qty: 1 }], townRecords: KNOWN });
+        const before = snapshot(h.collections);
+        const free = { ...TOQUE, output: { ...TOQUE.output, id: 'not-a-piece' } };
+        expect(await h.crafting.craftRecipe(free)).toMatchObject({ ok: false, reason: 'unknown' });
+        expect(snapshot(h.collections)).toBe(before);
+    });
+});
+
+describe('SaveService.spendItems', () => {
+    it('is all-or-nothing: one short step refuses the whole spend, and record never runs', async () => {
+        const h = setup({ bag: [{ itemId: 'wood', qty: 5 }], storage: [{ itemId: 'sand', qty: 1 }] });
+        const before = snapshot(h.collections);
+        const record = vi.fn(async () => true);
+        const spent = await h.save.spendItems(
+            [
+                { itemId: 'wood', from: 'bag', qty: 2 },
+                { itemId: 'sand', from: 'storage', qty: 2 },
+            ],
+            { record },
+        );
+        expect(spent).toBe(false);
+        expect(record).not.toHaveBeenCalled();
+        expect(snapshot(h.collections)).toBe(before);
+    });
+
+    it('a record that answers false spends nothing', async () => {
+        const h = setup({ bag: [{ itemId: 'wood', qty: 5 }] });
+        expect(await h.save.spendItems([{ itemId: 'wood', from: 'bag', qty: 2 }], { record: async () => false })).toBe(false);
+        expect(bagOf(h.collections)).toEqual([{ itemId: 'wood', qty: 5 }]);
+    });
+
+    it('sums steps on the same row, and refuses a non-positive quantity', async () => {
+        const h = setup({ storage: [{ itemId: 'sand', qty: 2, lockedQty: 2 }] });
+        expect(await h.save.spendItems([{ itemId: 'sand', from: 'storage', qty: 0 }])).toBe(false);
+        expect(
+            await h.save.spendItems([
+                { itemId: 'sand', from: 'storage', qty: 2 },
+                { itemId: 'sand', from: 'storageLocked', qty: 2 },
+            ]),
+        ).toBe(true);
+        expect(storageOf(h.collections)).toEqual([]);
+    });
+});

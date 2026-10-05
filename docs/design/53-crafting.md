@@ -606,14 +606,20 @@ Bag and storage are separate RxDB collections, one document per item
 (`pmdBagSchema` `primaryKey: 'itemId'`, `database.schema.ts:266-268`). RxDB
 has no cross-document transaction (`save.service.ts:381-393`).
 
-**Decided:** inputs leave first and the output arrives second. A process
-killed between steps 2 and 3 costs one craft's inputs. It never duplicates an
-output. That is the same exposure `buyEmote` accepts for money. It is
-bounded, since a recipe uses tens of Poké of material, and it is local
-IndexedDB with no network in between. The deed purchase needed a receipt
-(`save.service.ts:379-393`) because it moves a loan. If a playtest ever shows
-lost inputs, the furniture-transfer journal (`pmdFurnitureTransferSchema`,
-`database.schema.ts:497`) is the existing pattern to copy.
+**Superseded by the CraftingService ticket (2026-10-05):** a crash between
+spend and delivery must never lose the output. The spend is
+`SaveService.spendItems`, one queued write over bag and storage that
+re-checks the plan, then runs a `record` hook BEFORE its first removal. For
+an item, that hook writes the owed-grant row (`craft:<recipeId>:<uuid>`). For
+an accessory, it owns the piece in the wardrobe. A process killed anywhere
+after that point leaves the output owed, and the next drain hands it over.
+The window that remains is between the record and the last removal, and it
+errs toward the player: the output is owed while some inputs may still be
+held. `crafting.service.spec.ts` kills the tab mid-spend and after the spend
+to prove it. The first draft's order (inputs first, a crash costs one craft's
+inputs) is what this replaced. If the free-craft window ever matters, the
+furniture-transfer journal (`pmdFurnitureTransferSchema`) is the pattern for
+a roll-forward record.
 
 ---
 
