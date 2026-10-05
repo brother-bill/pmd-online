@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { ServerClock } from '../clock/server-clock.service';
 import { DailyCycleService } from '../daily/daily-cycle.service';
 import { SaveService } from '../save/save.service';
 import { TownRecordsService } from '../town-records/town-records.service';
@@ -38,6 +39,19 @@ import type { RoomLayout } from '../../../shared/lib/home/placement';
  *
  * A pending result is journalled with the seed before writing the layout;
  * interrupted saves replay that result before advancing the day pointer.
+ *
+ * ## Only a trusted clock moves the garden (owner decision, #1453)
+ *
+ * A roll grants progress — seedlings, crosses, hybrid tickets, Wild rows —
+ * so it only moves the pointer to a day the SERVER's clock vouches for.
+ * While `ServerClock.trusted()` is false the day is this device's, which a
+ * player can wind, so every live entry point (`rollToToday`, `rollForSleep`,
+ * watering) reaches no further than the garden's stored `rolledDay`:
+ * watering still works, on the pointer's day, and a garden with no pointer
+ * yet may still set one. The first roll after a sync makes the clock
+ * trusted catches up every missed day exactly as it always did — nothing is
+ * lost by being offline, only deferred. `debugAdvanceDay` is exempt: it is
+ * `?debug` and the test API, and moving the day is what it is for.
  *
  * ## Owner-authoritative (MP-1, doc 22 §6)
  *
@@ -85,6 +99,7 @@ export type WaterResult =
 export class GardenService {
     private readonly save = inject(SaveService);
     private readonly daily = inject(DailyCycleService);
+    private readonly clock = inject(ServerClock);
     private pending: Promise<unknown> = Promise.resolve();
 
     /** Serialize watering and rollover, including callers arriving together. */
@@ -102,9 +117,25 @@ export class GardenService {
         return this.records.garden();
     }
 
-    /** The daily service owns the game-day boundary, including its offline fallback. */
+    /**
+     * The garden's day: the game day (02:00 America/New_York, owned by the
+     * daily service) on a trusted clock, never behind the stored pointer —
+     * and while the clock is untrusted, the pointer itself.
+     */
     async today(): Promise<string> {
-        return gardenDayKey(await this.records.garden(), (await this.daily.resolve()).dayKey);
+        return gardenDayKey(await this.records.garden(), await this.reachableDay());
+    }
+
+    /**
+     * The furthest day a live roll may reach. Resolve FIRST: it is what
+     * attempts the sync, so the trust read after it is this call's answer.
+     * Untrusted, that is the stored pointer — or, with none yet, the device's
+     * day, which only sets the pointer and grows nothing.
+     */
+    private async reachableDay(): Promise<string> {
+        const { dayKey } = await this.daily.resolve();
+        if (this.clock.trusted()) return dayKey;
+        return (await this.records.garden()).rolledDay ?? dayKey;
     }
 
     /** Is there a Watering Can in the bag? The `water` verb's one gate. */
@@ -115,7 +146,7 @@ export class GardenService {
 
     /** Catch up every missed daily boundary before drawing or watering. */
     rollToToday(): Promise<GardenRollReport> {
-        return this.serial(async () => this.rollTo((await this.daily.resolve()).dayKey));
+        return this.serial(async () => this.rollTo(await this.reachableDay()));
     }
 
     /** Rest never grants an extra daily watering or breeding attempt. */
@@ -123,7 +154,11 @@ export class GardenService {
         return this.rollToToday();
     }
 
-    /** Explicit test hook; the scene exposes it only behind ?debug. */
+    /**
+     * Explicit test hook; the scene exposes it only behind ?debug. Exempt
+     * from the trusted-clock gate — it rolls one day past `today()`, which
+     * untrusted is the pointer, so it is always exactly one morning.
+     */
     debugAdvanceDay(): Promise<GardenRollReport> {
         return this.serial(async () => this.rollTo(dayKeyAdd(await this.today(), 1)));
     }
@@ -136,7 +171,7 @@ export class GardenService {
         if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
         if (!(await this.hasWateringCan())) return { ok: false, reason: 'no-can' };
         // Resolve yesterday before replacing its water stamp with today's.
-        const report = await this.rollTo((await this.daily.resolve()).dayKey);
+        const report = await this.rollTo(await this.reachableDay());
         if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
 
         const room = this.editor.rooms().find(r => r.id === roomId);
