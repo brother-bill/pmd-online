@@ -1422,9 +1422,9 @@ export class SaveService {
     }
 
     /** Whether one more of this item fits under the rank's slot cap. */
-    async canAddToBag(itemId: string): Promise<boolean> {
+    async canAddToBag(itemId: string, qty = 1): Promise<boolean> {
         const [bag, cap] = await Promise.all([this.getBag(), this.getBagCap()]);
-        return rowsFit(bag, itemId, 1, cap);
+        return rowsFit(bag, itemId, qty, cap);
     }
 
     /**

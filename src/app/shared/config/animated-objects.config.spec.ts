@@ -223,6 +223,9 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
         'doll_bulbasaur', 'doll_charmander', 'doll_eevee', 'doll_jigglypuff', 'doll_mudkip',
         'doll_psyduck', 'doll_squirtle', 'doll_togepi', 'kitchen_fridge', 'kitchen_microwave',
         'kitchen_stove_small', 'pool_table', 'snorlax_beanbag',
+        // …and the crafting stations it left for doc 53 (its `ownedBy` rows).
+        'anvil', 'crafting_table', 'loom', 'potters_wheel', 'sewing_machine', 'spinning_wheel',
+        'tool_rack',
     ]);
 
     /** doc 31 §3's ceiling for a sheet: 1×1 to 4×3, art may overhang upward. */

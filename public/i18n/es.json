@@ -2227,7 +2227,14 @@
                 "snorlax_beanbag": "Puf de Snorlax",
                 "pool_table": "Mesa de billar",
                 "bed_canopy": "Cama con dosel",
-                "gummi_table": "Mesa de Gummi Drop"
+                "gummi_table": "Mesa de Gummi Drop",
+                "crafting_table": "Mesa de trabajo",
+                "anvil": "Yunque",
+                "spinning_wheel": "Rueca",
+                "loom": "Telar",
+                "sewing_machine": "Máquina de coser",
+                "potters_wheel": "Torno de alfarero",
+                "tool_rack": "Estante de herramientas"
             },
             "editor": {
                 "title": "Editor de la casa",
@@ -2441,7 +2448,8 @@
                     "chest": "Almacén",
                     "water": "Regar",
                     "water-done": "Regada",
-                    "water-wilted": "Regar (marchitándose)"
+                    "water-wilted": "Regar (marchitándose)",
+                    "craft": "Fabricar"
                 },
                 "stand": "Levantarse",
                 "nothing-to-water": "Aquí nada tiene sed. Todavía no hay nada plantado: las flores, y una regadera para regarlas, están por llegar.",
@@ -3642,6 +3650,13 @@
                 "empty": "Kecleon: «¡Ya tienes todo lo del estante de Vestuario de hoy! Mañana traigo piezas nuevas.»",
                 "info": "Pieza de Vestuario ({{slot}}). Es tuya para siempre: cualquier miembro del equipo puede llevarla (Equipo → Vestuario).",
                 "bought": "¡Has comprado {{name}}! Póntelo desde Equipo → Vestuario."
+            },
+            "workshop": {
+                "scroll": {
+                    "name": "Receta de {{item}}",
+                    "info": "Un pergamino de receta. Al comprarlo aprendes la receta para siempre, y no ocupa sitio en la bolsa. Fabrícala en la estación que indica la receta.",
+                    "bought": "¡Aprendida: {{name}}! Está en la lista de fabricación de su estación."
+                }
             }
         },
         "dungeon": {

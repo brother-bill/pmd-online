@@ -63,10 +63,15 @@ const SHELVES = [
     'Rugs',
     'Wallpaper',
     'Floor',
+    // Crafting (doc 53 §2.3): the Crafting Table, tools, bulk materials and
+    // the day's recipe scrolls.
+    'Workshop',
     // The ground under all of them (doc 33 §3, W5a): one row that moves the
     // whole base to another camp.
     'Ground',
-    // Not a thing for the house at all (doc 23 §11.4) — an emote goes on you.
+    // Not things for the house at all (doc 23 §11.4) — a hat and an emote
+    // go on you.
+    'Wardrobe',
     'Emotes',
 ];
 
@@ -75,7 +80,7 @@ const SHELVES = [
  * something other than what this spec is about — and, for Ground, would move
  * the base out from under the rest of the suite.
  */
-const NOT_SHOPPING: readonly string[] = ['Ground', 'Emotes'];
+const NOT_SHOPPING: readonly string[] = ['Ground', 'Wardrobe', 'Emotes'];
 
 
 
