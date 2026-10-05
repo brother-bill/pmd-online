@@ -422,6 +422,14 @@ export interface DungeonEntity {
      */
     isPassive?: boolean;
     /**
+     * The shopkeeper's own tile (doc 30 §1.3): the ring tile he stood on when
+     * the shop opened. A walk past him trades places (owner 2026-10-05), and
+     * on his next turn of nobody doing so he steps back toward it
+     * (`TurnEngine.shopkeeperReturnStep`). Unset on a copy built from the
+     * host's roster, where the nearest ring tile stands in.
+     */
+    shopPost?: GridPosition;
+    /**
      * Decoy (Substitute / PMD's Decoy Maker, doc 30 §1.1): a bait body on
      * the caster's side that foes aggro onto instead of the real target.
      * It stands on the grid and it can be hit, and that is ALL it is — it

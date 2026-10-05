@@ -417,6 +417,16 @@ export type FloorIntent =
      */
     | { kind: 'kecleonTheft'; cause?: 'unpaid' | 'assault' }
     /**
+     * One of my party's allies (a roster ally, or the escort the host
+     * simulates) walked into the calm Kecleon shopkeeper and they traded
+     * places (owner 2026-10-05): he stood on `from` and stands on `to` now.
+     * Allies are not in shared state, so this carries only his half. Costs
+     * no action — the ally's step was the round's, not the player's. The
+     * host orders it as an `enemyActed` step with `swap`; refused, it
+     * re-asserts the tile he is really on, which trades the ally back.
+     */
+    | { kind: 'shopkeeperSwap'; from: GridPos; to: GridPos }
+    /**
      * The owner has resolved some or all of their host-visible Kecleon debt.
      * Payment settles every held ware. A return names the original shelf
      * tiles that were physically restored; sticky/consumed wares stay owed.
@@ -682,6 +692,13 @@ export type FloorEventBody =
           at?: GridPos;
           /** Host-resolved outcome, one entry per target (attacks only). */
           hits?: ReplicatedHit[];
+          /**
+           * The calm shopkeeper trading places with somebody who walked into
+           * him (owner 2026-10-05) — a step the host's own sim never took,
+           * so the HOST replays this one too. Idempotent where he already
+           * stands; onto one of the replaying client's own allies, a trade.
+           */
+          swap?: boolean;
       }
     /** Authoritative enemy HP (host-applied damage from any peer). */
     /**
