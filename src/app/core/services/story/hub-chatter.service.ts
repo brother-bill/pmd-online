@@ -1,10 +1,12 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { hubVisitorForDayKey, utcDayKey } from '@singularity/pmd-contracts';
+import { hubVisitorForDayKey } from '@singularity/pmd-contracts';
 import { SaveService } from '../save/save.service';
 import { StoryStateService } from './story-state.service';
+import { ServerClock } from '../clock/server-clock.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { dayKeyWeekday } from '../../../shared/lib/time/day-key';
 import {
     HUB_CHATTER,
     chatterLineKeys,
@@ -63,10 +65,11 @@ export class HubChatterService {
     private readonly save = inject(SaveService);
     private readonly storyState = inject(StoryStateService);
     private readonly trans = inject(TranslationService);
+    private readonly serverClock = inject(ServerClock);
 
     /** Snapshot minus presence, rebuilt per hub entry; null = say nothing. */
     private snapshot: Omit<ChatterState, 'present'> | null = null;
-    /** UTC day key of the snapshot — half of the deterministic seed. */
+    /** Game day key of the snapshot — half of the deterministic seed. */
     private dayKey = '';
     /** Interpolation params injected into every line ({{player}} and friends). */
     private params: Record<string, string> = {};
@@ -89,8 +92,11 @@ export class HubChatterService {
      * and whenever something that gates a line may have changed (a station
      * dialog closing, a story beat landing). Never throws: a read that fails
      * leaves the town silent, which is a thing towns do.
+     *
+     * `dayKey` is the game day the town is talking on — the server clock's,
+     * so two players in the square hear the same day.
      */
-    async refresh(now: Date = new Date()): Promise<boolean> {
+    async refresh(dayKey: string = this.serverClock.gameDay()): Promise<boolean> {
         try {
             const [profile, party, cast] = await Promise.all([
                 this.save.getProfile(),
@@ -103,7 +109,7 @@ export class HubChatterService {
             // future writer needs no migration and this reader no change.
             const standing = (record as { standing?: Record<string, number> }).standing ?? {};
 
-            this.dayKey = utcDayKey(now);
+            this.dayKey = dayKey;
             this.params = {
                 team: profile.teamName ?? '',
                 player: cast?.current.hero.name ?? '',
@@ -114,7 +120,8 @@ export class HubChatterService {
                 beats: stripPrefix(record.beats),
                 choices: stripChoicePrefix(record.choices),
                 standing,
-                weekday: now.getUTCDay(),
+                // The game day's calendar weekday, not the device's.
+                weekday: dayKeyWeekday(dayKey) ?? -1,
                 // Deterministic from the shared table — the same answer
                 // api-time would give, computed here, with no request.
                 visitor: hubVisitorForDayKey(this.dayKey)?.species ?? null,

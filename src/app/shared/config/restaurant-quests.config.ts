@@ -1,7 +1,7 @@
 /**
  * Spinda's Café — daily quests, milestones and café cosmetics (doc 45 §16.4).
  *
- * Data only. The rules that read it — which three quests a UTC day draws,
+ * Data only. The rules that read it — which three quests a game day draws,
  * how a finished day moves their progress, which milestones a day or a run
  * earns, what the shop sells — are in `shared/lib/economy/restaurant-quests.ts`
  * and `restaurant-rewards.ts`, pure and colocated with their specs.
@@ -84,7 +84,7 @@ export const QUEST_POOL: readonly QuestDef[] = [
 ];
 
 export const RESTAURANT_QUESTS = {
-    /** Quests a UTC day draws from the pool. */
+    /** Quests a game day draws from the pool. */
     perDay: 3,
     /**
      * A `record` quest when the player already owns every record pays this

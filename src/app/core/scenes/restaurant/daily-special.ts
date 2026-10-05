@@ -3,9 +3,9 @@ import { RECIPES } from '../../../shared/config/recipes.config';
 import type { DishDef } from '../../../shared/config/recipes.config';
 
 /**
- * Today's special (doc 45 §1.5): one dish a day, picked from the UTC day key
- * — `utcDayKey` + `hashString`, both from `pmd-contracts` — so it is the same
- * dish for everybody, offline, with no server. It pays ×1.5 when it is on a
+ * Today's special (doc 45 §1.5): one dish a day, picked from the game day key
+ * (`ServerClock.gameDay()`) with `hashString` from `pmd-contracts` — so it is
+ * the same dish for everybody, offline, with no request of its own. It pays ×1.5 when it is on a
  * service's menu (`KitchenSetup.special`) and it is what the facade's A-frame
  * chalks up.
  *

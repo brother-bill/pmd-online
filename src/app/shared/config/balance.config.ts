@@ -2344,7 +2344,7 @@ export const BALANCE = {
     flowerCloneChance: 0.25,
     /** Maximum new seedlings per room per day, also bounded by home slots. */
     flowerSpreadLimit: 2,
-    /** Refresh an open plot across the daily service's UTC boundary. */
+    /** Refresh an open plot across the daily service's game-day boundary. */
     gardenDayCheckMs: 60_000,
     /**
      * How big the "it drank today" mark is on a flower that is NOT a bloom,
@@ -2421,7 +2421,7 @@ export const BALANCE = {
      * Doc 31 §2.1: "a bloom that goes 3 days unwatered *wilts* … and one more
      * day dies to a `Weeds` prop", so these are 3 and 4 and the gap between
      * them is exactly the one day of grace that makes a wilt recoverable.
-     * Measured against the daily cycle's UTC day. Offline catch-up replays
+     * Measured against the daily cycle's game day. Offline catch-up replays
      * the same rain, growth and thirst as visiting on each intervening day.
      */
     flowerWiltDays: 3,
@@ -2769,7 +2769,7 @@ export const BALANCE = {
     /**
      * Hub shop (green/purple/wares) refresh cost progression. Each refresh
      * on the same day costs more than the last; a cap prevents a player from
-     * grinding through Poké. Refreshes reset every UTC day.
+     * grinding through Poké. Refreshes reset every game day.
      */
     shopRefresh: {
         /** Poké cost of the first refresh (items, tms, or wares). */

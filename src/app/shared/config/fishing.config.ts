@@ -336,7 +336,7 @@ export function fishingOwnables(): readonly FishingOwnable[] {
 /**
  * The day's contest species — one seeded pick over common + uncommon, keyed
  * on `hash(dayKey + 'fish')` so every client (and an offline one) agrees.
- * Uses the same UTC day key as the daily board (`utcDayKey`, pmd-contracts).
+ * Keyed on the same game day as the daily board (`ServerClock.gameDay()`).
  *
  * Draws from its own stream, never the gameplay RNG (established pattern:
  * seeded day-key pickers stay off it so a contest lookup can never consume a

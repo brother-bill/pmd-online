@@ -13,7 +13,6 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import { utcDayKey } from '@singularity/pmd-contracts';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
@@ -92,6 +91,7 @@ import { Cafe3dSessionAdapter } from './cafe-3d-session';
 import type { Cafe3dFrame } from './cafe-3d-interpolation';
 import { cafe3dFacingCell, cafe3dTargetCue } from './cafe-3d-cues';
 import { Cafe3dWorkInput } from './cafe3d-work-input';
+import { ServerClock } from '../../core/services/clock/server-clock.service';
 
 interface ParkableLoop {
     sleep(): void;
@@ -251,6 +251,7 @@ export class Cafe3dViewComponent {
     private readonly assets = inject(AssetService);
     private readonly lobby = inject(RestaurantLobbyService);
     private readonly records = inject(RestaurantRecordsService);
+    private readonly serverClock = inject(ServerClock);
     private readonly planning = inject(RestaurantPlanningService);
     private readonly hud = inject(RestaurantHudStore);
     private readonly party = inject(PartySessionService);
@@ -748,7 +749,7 @@ export class Cafe3dViewComponent {
             pay,
             this.records.runNotesFor(run.id),
             this.records.record(),
-            utcDayKey(new Date()),
+            this.serverClock.gameDay(),
         );
         if (!data) return;
         const ref = this.panels.open<RestaurantSummaryComponent, RestaurantSummaryData>(RestaurantSummaryComponent, {

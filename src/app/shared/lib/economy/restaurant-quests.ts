@@ -18,15 +18,15 @@ import type { PmdRestaurantRecord } from './restaurant-records';
 /**
  * Spinda's daily quests (doc 45 §16.4) — pure, like `restaurant-records.ts`.
  *
- * **The same three for everybody.** A UTC day key (`utcDayKey`) hashed with
- * `hashString` picks three quests from the pool and the day's customer type,
- * the daily special's mechanism (`daily-special.ts`) with its own salt — so a
- * party shares its goals, offline, with no server.
+ * **The same three for everybody.** A game day key (`ServerClock.gameDay()`)
+ * hashed with `hashString` picks three quests from the pool and the day's
+ * customer type, the daily special's mechanism (`daily-special.ts`) with its
+ * own salt — so a party shares its goals, offline, with no server.
  *
  * **Counted from what every client already has.** Each settled day's
  * replicated final state is reduced to `QuestDayFacts` and added to this
  * player's board; nobody's count depends on a peer. A board belongs to ONE
- * UTC day: the first settle or read on a new day starts it empty.
+ * game day: the first settle or read on a new day starts it empty.
  *
  * **Claimed once per day key.** A claim writes the quest id to `claimed` in
  * the same pure step that resolves the reward; the grant id
@@ -111,13 +111,13 @@ export function questTypes(): readonly TypeName[] {
     return questTypesCache;
 }
 
-/** The customer type a UTC day's type quest names ('Normal' if the data is missing). */
+/** The customer type a game day's type quest names ('Normal' if the data is missing). */
 export function questTypeFor(dayKey: string): TypeName {
     const types = questTypes();
     return types.length > 0 ? types[hashString(`restaurant-quest-type:${dayKey}`) % types.length] : 'Normal';
 }
 
-/** The day's quests: `perDay` distinct rows of the pool, by the UTC day key. */
+/** The day's quests: `perDay` distinct rows of the pool, by the game day key. */
 export function dailyQuests(dayKey: string, pool: readonly QuestDef[] = QUEST_POOL): QuestDef[] {
     const left = [...pool];
     const picked: QuestDef[] = [];
