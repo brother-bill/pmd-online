@@ -588,6 +588,9 @@ export class DungeonScene extends BaseScene {
     /** Peer id → the moveset whose particle sheets we already fetched. */
     private readonly peerMovesPreloaded = new Map<string, string>();
 
+    /** Last published leader level, including levels gained from items. */
+    private lastCueLevel?: number;
+
     /** Same-floor party ghosts (doc 10 §2 presence), keyed by peer id. */
     private ghostSprites = new Map<
         string,
@@ -608,6 +611,8 @@ export class DungeonScene extends BaseScene {
             drawn?: { x: number; y: number };
             /** A replayed swing owns the animation until its idle cue. */
             swinging?: boolean;
+            fainting?: boolean;
+            blinking?: boolean;
         }
     >();
     private ghostsLoading = new Map<string, string>();
@@ -1588,6 +1593,10 @@ export class DungeonScene extends BaseScene {
 
         const adapter = this.playerAdapter;
         if (adapter) {
+            if (this.lastCueLevel !== undefined && adapter.stats.level > this.lastCueLevel) {
+                this.floorSync.submitIntent({ kind: 'peerCue', cue: 'levelUp', level: adapter.stats.level });
+            }
+            this.lastCueLevel = adapter.stats.level;
             this.session.updateLocalStatus({
                 location: 'dungeon',
                 floor: this.dungeonTurnStore.floorNumber(),
@@ -2120,7 +2129,9 @@ export class DungeonScene extends BaseScene {
                 existing.shadow.setVisible(!hidden);
                 // Downed teammates read as knocked out; stairs-waiters read
                 // as "parked" (both dimmed from the active 0.55)
-                existing.sprite.setAlpha(peer.hp <= 0 ? 0.25 : peer.atStairs === 1 ? 0.4 : 0.55);
+                if (!existing.blinking && !existing.fainting) {
+                    existing.sprite.setAlpha(peer.hp <= 0 ? 0.25 : peer.atStairs === 1 ? 0.4 : 0.55);
+                }
                 this.updateGhost(existing, peer.x, peer.y, peer.dir as Direction8, peer.mv);
                 continue;
             }
@@ -2987,6 +2998,7 @@ export class DungeonScene extends BaseScene {
         }
         // e2e status/state hooks reach the live engine through the test api
         this.testApi.registerTurnEngine(this.turnEngine);
+        this.lastCueLevel = this.playerAdapter?.stats.level;
         // In-battle mega evolution (2026-07-16): the "Mega Evolve" ground-menu
         // action routes here; the transform costs the turn (engine handles it)
         this.turnEngine.onMegaEvolve = () => this.megaEvolveLeader();
@@ -3547,7 +3559,10 @@ export class DungeonScene extends BaseScene {
             this.playerAdapter.setSwingGate(() => this.swingGate());
             this.floorSync.onRevived = byPeerId => this.handleCoopRevive(byPeerId);
             // Somebody is down (doc 10 §5) — tell the party, mark the body.
-            this.floorSync.onPeerFainted = peerId => this.announceTeammateDown(peerId);
+            this.floorSync.onPeerFainted = peerId => {
+                this.playGhostPose(peerId, 'Faint', true);
+                this.announceTeammateDown(peerId);
+            };
             // They are up. Close the ledger only when it was OUR seed that
             // did it: two teammates can race to the same body, and the loser
             // still has a `reviveRejected` coming that owes them a refund —
@@ -3802,6 +3817,9 @@ export class DungeonScene extends BaseScene {
                     this.turnEngine?.defeatReplicatedEscort(escortId);
                 }
             };
+            this.floorSync.onPeerHit = (peerId, hit, delayMs) =>
+                this.afterMs(delayMs, () => this.renderGhostHit(peerId, hit));
+            this.floorSync.onPeerCue = cue => this.renderPeerCue(cue);
             this.floorSync.onPeerThrew = t => this.renderPeerThrow(t);
             this.floorSync.onPeerActed = act => this.renderPeerAttack(act);
             // Round lockstep (doc 10 §3): every client runs exactly ONE
@@ -4036,16 +4054,17 @@ export class DungeonScene extends BaseScene {
         // A teammate's KO takes the body off the board before its strike
         // lands here; the number that lands with it still has somewhere to go
         const entity = this.turnEngine.getEntitiesById(entityId) ?? this.faintingEnemies.get(entityId);
-        if (!entity) return;
+        const ghost = entityId.startsWith('peer-') ? this.ghostSprites.get(entityId.slice(5)) : undefined;
+        if (!entity && !ghost) return;
         const tile = DungeonConfig.TILE.TILE_SIZE;
         // Stack concurrent numbers upward — overlapping copies at random
         // offsets read as blurry duplicates
         const stacked = this.activeDamageLabels.get(entityId) ?? 0;
         this.activeDamageLabels.set(entityId, stacked + 1);
-        const x = tileToWorld(entity.position.x);
-        const y = entity.position.y * tile - 2 - stacked * 8;
+        const x = ghost?.sprite.x ?? tileToWorld(entity!.position.x);
+        const y = (ghost ? ghost.sprite.y - tile / 2 : entity!.position.y * tile) - 2 - stacked * 8;
         // Red when our side is hurt, white for enemies taking hits
-        const friendly = entity.isPlayer || entity.isAlly;
+        const friendly = !!ghost || entity!.isPlayer || entity!.isAlly;
         const label = addCrispText(this, x, y, `-${damage}`, {
             fontSize: '7px',
             color: friendly ? '#ff6b6b' : '#ffffff',
@@ -4753,7 +4772,10 @@ export class DungeonScene extends BaseScene {
         // AI, status and weather ticks are host-side), so report it all for
         // the host to apply to the authoritative copy.
         this.onBus(AppEvents.ENTITY_DAMAGED, data => {
-            this.showDamageNumber(data.entityId, data.damage, data.visualDelayMs ?? 0);
+            // Ghosts use the ordered hit on every client, including the host.
+            if (!data.entityId.startsWith('peer-')) {
+                this.showDamageNumber(data.entityId, data.damage, data.visualDelayMs ?? 0);
+            }
             // Swinging at the shopkeeper is its own kind of robbery (EoS):
             // he stops minding the counter and the brothers come running.
             // Only for a hit WE resolved: a replicated one was reported as an
@@ -7502,6 +7524,85 @@ export class DungeonScene extends BaseScene {
         else faint();
     }
 
+    private renderGhostHit(peerId: string, hit: ReplicatedHit): void {
+        if (peerId === this.session.selfId || hit.miss) return;
+        const ghost = this.ghostSprites.get(peerId);
+        if (!ghost) return;
+        if (hit.damage > 0) {
+            this.showDamageNumber(`peer-${peerId}`, hit.damage);
+            ghost.blinking = !prefersReducedMotion();
+            if (ghost.blinking) this.tweens.add({
+                targets: ghost.sprite,
+                alpha: 0,
+                duration: BALANCE.statusBadgeFadeMs,
+                yoyo: true,
+                onComplete: () => {
+                    ghost.blinking = false;
+                    if (!ghost.fainting && this.floorSync.isDownedShared(peerId)) ghost.sprite.setAlpha(0.25);
+                },
+            });
+        }
+        const rig = this.ghostStatusRigs.get(peerId);
+        for (const status of hit.status ?? []) rig?.showStatusApplied(status);
+        if (hit.boosts) rig?.showStatStageChange(hit.boosts);
+    }
+
+    private playGhostPose(peerId: string, pose: string, faint = false): void {
+        if (peerId === this.session.selfId) return;
+        const ghost = this.ghostSprites.get(peerId);
+        if (!ghost) return;
+        ghost.swinging = true;
+        ghost.fainting = faint;
+        if (faint) {
+            // Match the local enemy's faint: hurt, collapse, then leave a
+            // dim body for the revive. No species-specific Faint sheet needed.
+            const { scaleX, scaleY } = ghost.sprite;
+            ghost.sprite.setAlpha(0.55);
+            ghost.driver.playNamed('Hurt', ghost.direction);
+            this.tweens.add({
+                targets: ghost.sprite,
+                alpha: 0,
+                scaleX: prefersReducedMotion() ? scaleX : scaleX / 2,
+                scaleY: prefersReducedMotion() ? scaleY : scaleY / 2,
+                duration: BALANCE.statStageArrowMs,
+                onComplete: () => {
+                    if (this.ghostSprites.get(peerId) !== ghost) return;
+                    ghost.swinging = false;
+                    ghost.fainting = false;
+                    ghost.sprite.setScale(scaleX, scaleY).setAlpha(0.25);
+                },
+            });
+            return;
+        }
+        ghost.driver.playNamed(pose, ghost.direction);
+        this.afterMs(ghost.driver.getAnimDurationMs(pose) || BALANCE.statStageArrowMs, () => {
+            if (this.ghostSprites.get(peerId) !== ghost) return;
+            ghost.swinging = false;
+            ghost.fainting = false;
+            ghost.driver.setIdle(ghost.direction);
+        });
+    }
+
+    private renderPeerCue(cue: Extract<FloorEventBody, { kind: 'peerCue' }>): void {
+        if (cue.peerId === this.session.selfId) return;
+        this.playGhostPose(cue.peerId, cue.cue === 'eat' ? 'Eat' : 'Special0');
+        const ghost = this.ghostSprites.get(cue.peerId);
+        if (ghost && cue.cue !== 'eat') {
+            this.tweens.add({
+                targets: ghost.sprite, alpha: 1, yoyo: true,
+                duration: BALANCE.statusBadgeFadeMs,
+            });
+        }
+        const name = this.session.peers().find(peer => peer.peerId === cue.peerId)?.name ?? A_TEAMMATE;
+        if (cue.cue === 'levelUp') {
+            this.dungeonTurnStore.addMessage('dungeon.log.party.peer-level-up', { name, level: cue.level ?? 1 });
+            EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
+        } else if (cue.cue === 'megaEvolve') {
+            this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-evolved', { name, forme: cue.forme ?? '' });
+            EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
+        }
+    }
+
     /**
      * A teammate threw an item — replay the flight from their tile with the
      * same wall/arc rules (visual only: the thrower's client owns the damage
@@ -7528,9 +7629,9 @@ export class DungeonScene extends BaseScene {
         // including occupied-tile backtracking. Never mint a second guessed drop.
         // Face the thrower's ghost the way they threw
         const ghost = this.ghostSprites.get(t.peerId);
-        if (ghost && !ghost.walking) {
+        if (ghost) {
             ghost.direction = t.direction as Direction8;
-            ghost.driver.setIdle(ghost.direction);
+            this.playGhostPose(t.peerId, 'Throw');
         }
     }
 
@@ -8521,6 +8622,9 @@ export class DungeonScene extends BaseScene {
         // the next status event happens to rebuild the rig.
         adapter.updateStatusIndicator(adapter.statuses ?? []);
 
+        if (this.session.isActive()) {
+            this.floorSync.submitIntent({ kind: 'peerCue', cue: 'megaEvolve', forme: forme.displayName });
+        }
         EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
         this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-evolved', {
             name: adapter.speciesName,

@@ -243,6 +243,8 @@ export class FloorHost {
         // somebody ELSE's intent) still goes through.
         if (isDowned(state, from) && ACTION_INTENTS.has(intent.kind)) return [];
         switch (intent.kind) {
+            case 'peerCue':
+                return [this.emit({ ...intent, peerId: from })];
             case 'move': {
                 // Moves carry ABSOLUTE positions and are (almost) always
                 // accepted: position honesty beats turn accounting. Traps,

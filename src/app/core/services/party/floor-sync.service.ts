@@ -906,6 +906,9 @@ export class FloorSyncService {
      * resolved them.
      */
     onOwnStrikeResolved?: (strike: Extract<FloorEventBody, { kind: 'strikeResolved' }>) => void;
+    /** Cosmetic outcomes only; the owner already renders its real body. */
+    onPeerHit?: (peerId: string, hit: ReplicatedHit, delayMs: number) => void;
+    onPeerCue?: (cue: Extract<FloorEventBody, { kind: 'peerCue' }>) => void;
     /** A teammate threw an item — replay the flight from their tile (visual). */
     onPeerThrew?: (t: { peerId: string; direction: string; itemKey: string }) => void;
     /** A teammate attacked — replay the swing on their ghost (visual). */
@@ -1433,6 +1436,8 @@ export class FloorSyncService {
         this.onItemRefused = undefined;
         this.onItemIntent = undefined;
         this.onItemUsed = undefined;
+        this.onPeerHit = undefined;
+        this.onPeerCue = undefined;
         this.onRoundAdvanced = undefined;
         this.onRoundRebased = undefined;
         this.onTurnTimedOut = undefined;
@@ -2950,6 +2955,31 @@ export class FloorSyncService {
                 animMs: event.body.animMs,
                 sfx: event.body.sfx,
             });
+        }
+
+        const body = event.body;
+        const ghostHit = (hit: ReplicatedHit, delayMs = 0) => {
+            if (hit.targetPeerId && hit.targetPeerId !== this.session.selfId && !hit.miss) {
+                this.onPeerHit?.(hit.targetPeerId, hit, delayMs);
+            }
+        };
+        if (body.kind === 'enemyActed') {
+            for (const hit of body.hits ?? []) ghostHit(hit);
+        }
+        if (body.kind === 'strikeResolved' || body.kind === 'itemUsed') {
+            if (body.kind === 'strikeResolved') {
+                for (const [index, swing] of body.strikes.entries()) {
+                    for (const hit of swing.hits) {
+                        ghostHit(hit, (body.hitDelayMs ?? 0) + index * (body.animMs ?? 0));
+                    }
+                }
+            } else {
+                for (const hit of body.hits ?? []) ghostHit(hit);
+            }
+            if (body.self) ghostHit({ ...body.self, damage: body.self.damage ?? 0, targetPeerId: body.peerId });
+        }
+        if (body.kind === 'peerCue' && body.peerId !== this.session.selfId) {
+            this.onPeerCue?.(body);
         }
 
         if (event.body.kind === 'roundAdvanced') {
