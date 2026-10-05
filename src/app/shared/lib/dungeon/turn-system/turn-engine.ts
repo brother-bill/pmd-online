@@ -3918,6 +3918,16 @@ export class TurnEngine implements TurnEngineContext {
         return this.enemies.filter(e => e.stats.hp > 0);
     }
 
+    /**
+     * An enemy still on the board, by id, at ANY HP. `getAllEnemies` hides
+     * a 0-HP body, and a teammate's KO reaches us as its HP first and its
+     * defeat report second (doc 55 §1.3) — so the code that faints, logs
+     * and pays for that KO has to find a body the HP filter already hides.
+     */
+    findEnemyBody(id: string): DungeonEntity | undefined {
+        return this.enemies.find(e => e.id === id);
+    }
+
     /** The team leader — see `TurnEngineContext.getTeamLeader` for why. */
     getTeamLeader(): DungeonEntity | undefined {
         return this.playerAdapter;
