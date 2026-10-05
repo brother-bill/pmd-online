@@ -219,6 +219,7 @@ describe('parse gate — floor intents', () => {
             { kind: 'dropItem', at: { x: 2, y: 8 }, itemKey: 'apple_red' },
             { kind: 'dropItem', at: { x: 2, y: 8 }, itemKey: 'apple_red', catcher: 'peer-b' },
             { kind: 'kecleonTheft', cause: 'unpaid' },
+            { kind: 'shopkeeperSwap', from: { x: 4, y: 1 }, to: { x: 3, y: 1 } },
             {
                 kind: 'kecleonCheckout',
                 action: 'returned',
@@ -366,6 +367,10 @@ describe('parse gate — floor intents', () => {
         expect(
             parseFloorIntent({ kind: 'move', to: { x: 1, y: 1 }, swap: 'yes' }),
         ).toBeNull();
+        expect(parseFloorIntent({ kind: 'shopkeeperSwap', from: { x: 1, y: 1 } })).toBeNull();
+        expect(
+            parseFloorIntent({ kind: 'shopkeeperSwap', from: { x: 1, y: 1 }, to: 'there' }),
+        ).toBeNull();
         expect(
             parseFloorIntent({ kind: 'attack', direction: 'up', moveName: 'Tackle', vfx: 'boom' }),
         ).toBeNull();
@@ -468,6 +473,15 @@ describe('parse gate — floor events', () => {
                     { targetPeerId: 'p', damage: 6, eff: 1, miss: false, heal: 0 },
                     { targetEscortId: 'escort-daily', damage: 2 },
                 ],
+            },
+            // The shopkeeper trading places with a walker — the host replays it too
+            {
+                kind: 'enemyActed',
+                enemyId: 'kecleon-shopkeeper',
+                action: 'move',
+                direction: 'up',
+                to: { x: 5, y: 5 },
+                swap: true,
             },
             { kind: 'enemyHpSet', enemyId: 'e', hp: 0 },
             // Whose strike did it: the observer's number waits for that swing

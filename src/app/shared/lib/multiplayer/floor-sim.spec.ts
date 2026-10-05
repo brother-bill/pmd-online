@@ -14,6 +14,7 @@ import {
     roundComplete,
     roundLaggards,
     seedEnemies,
+    seedEscorts,
     startSparringMatch,
     stepSpendsAction,
     stairsTransitionWatermark,
@@ -23,14 +24,15 @@ import {
     upsertPeer,
     CO_OP_TEAM,
 } from './floor-state';
-import type { FloorSimState, SeededEnemy } from './floor-state';
-import type { FloorEvent } from './protocol';
+import type { EscortLiveState, FloorSimState, SeededEnemy } from './floor-state';
+import type { FloorEvent, FloorEventBody, ReplicatedHit } from './protocol';
 import { planEnemyRosterRepair } from './enemy-roster';
 import type { LocalEnemy } from './enemy-roster';
 import { parseFloorSnapshot } from './parse';
 import { DOJO_DEFAULT_RULESET, normalizeRuleset } from './dojo-ruleset';
 import type { DojoRuleset } from './dojo-ruleset';
 import { BALANCE } from '../../config/balance.config';
+import { KECLEON_SHOPKEEPER_ID } from '../../config/kecleon-shop.config';
 
 const HOST = 'aaa-host';
 const PEER = 'bbb-peer';
@@ -978,6 +980,146 @@ describe('teammate pass-through swap (doc 10 §4, PMD swap rule)', () => {
             swap: true,
         });
         expect(events).toHaveLength(0);
+    });
+});
+
+/**
+ * Walking past the calm Kecleon shopkeeper (owner 2026-10-05). The mover's
+ * own engine traded places locally and sent `swap: true`; the host orders his
+ * half as an ordinary enemy step, ahead of the mover's, so shared state — the
+ * thing every client's drift check compares against — agrees with the swap.
+ * A hostile shopkeeper is any other enemy: the step is 'occupied'.
+ */
+describe('walking past the Kecleon shopkeeper (owner 2026-10-05)', () => {
+    /** HOST at 5,5 — PEER at 6,5 — shopkeeper at 5,6, below the host. */
+    function withKeeper(state: FloorSimState): FloorSimState {
+        return seedEnemies(state, [
+            {
+                enemyId: KECLEON_SHOPKEEPER_ID,
+                pos: { x: 5, y: 6 },
+                dir: 'down',
+                species: 'Kecleon',
+                level: 50,
+                shiny: false,
+            },
+        ]);
+    }
+    const intoKeeper = { kind: 'move', to: { x: 5, y: 6 }, roomIndex: 0, swap: true } as const;
+
+    it('a deliberate step into a calm shopkeeper orders his step, then the mover’s', () => {
+        const host = new FloorHost(2);
+        let state = withKeeper(seedState());
+        const events = host.validate(state, HOST, intoKeeper);
+
+        expect(events.map(e => e.body.kind)).not.toContain('moveRejected');
+        expect(events[0].body).toEqual({
+            kind: 'enemyActed',
+            enemyId: KECLEON_SHOPKEEPER_ID,
+            action: 'move',
+            direction: 'up',
+            to: { x: 5, y: 5 },
+            swap: true,
+        });
+        expect(events[1].body).toMatchObject({ kind: 'peerMoved', peerId: HOST, to: { x: 5, y: 6 } });
+
+        for (const event of events) state = applyEvent(state, event);
+        expect(state.peers[HOST].pos).toEqual({ x: 5, y: 6 });
+        expect(state.enemies?.[KECLEON_SHOPKEEPER_ID]?.pos).toEqual({ x: 5, y: 5 });
+    });
+
+    it('replays to identical hashes on an independent sim', () => {
+        const host = new FloorHost(2);
+        let authoritative = withKeeper(seedState());
+        const log: FloorEvent[] = [];
+        for (const event of host.validate(authoritative, HOST, intoKeeper)) {
+            log.push(event);
+            authoritative = applyEvent(authoritative, event);
+        }
+        expect(floorStateHash(replay(log, withKeeper(seedState())))).toBe(
+            floorStateHash(authoritative),
+        );
+    });
+
+    it('a hostile shopkeeper is an enemy like any other — the step is occupied', () => {
+        const host = new FloorHost(2);
+        const state = { ...withKeeper(seedState()), shopHostile: true };
+        const events = host.validate(state, HOST, intoKeeper);
+        expect(events).toHaveLength(1);
+        expect(events[0].body).toMatchObject({ kind: 'moveRejected', peerId: HOST, reason: 'occupied' });
+    });
+
+    it('no swap flag (the mover thought the tile was empty) is still a rejection', () => {
+        const host = new FloorHost(2);
+        const events = host.validate(withKeeper(seedState()), HOST, { ...intoKeeper, swap: undefined });
+        expect(events.map(e => e.body.kind)).toEqual(['moveRejected']);
+    });
+
+    it('a mover the host does not see beside him is rejected, never a teleport', () => {
+        const host = new FloorHost(2);
+        // The host's shared tile is two rows above him: a stale view of the board
+        let state = withKeeper(seedState());
+        state = upsertPeer(state, HOST, { x: 5, y: 3 }, 0);
+        const events = host.validate(state, HOST, intoKeeper);
+        expect(events.map(e => e.body.kind)).toEqual(['moveRejected']);
+        expect(state.enemies?.[KECLEON_SHOPKEEPER_ID]?.pos).toEqual({ x: 5, y: 6 });
+    });
+
+    it('an ally’s trade: the host orders his half as a swap step every client replays', () => {
+        const host = new FloorHost(2);
+        let state = withKeeper(seedState());
+        // PEER's own ally (not in shared state) walked from 6,6 into him at 5,6
+        const events = host.validate(state, PEER, {
+            kind: 'shopkeeperSwap',
+            from: { x: 5, y: 6 },
+            to: { x: 6, y: 6 },
+        });
+        expect(events.map(e => e.body)).toEqual([
+            {
+                kind: 'enemyActed',
+                enemyId: KECLEON_SHOPKEEPER_ID,
+                action: 'move',
+                direction: 'right',
+                to: { x: 6, y: 6 },
+                swap: true,
+            },
+        ]);
+        const spentBefore = state.peers[PEER].spent;
+        for (const event of events) state = applyEvent(state, event);
+        expect(state.enemies?.[KECLEON_SHOPKEEPER_ID]?.pos).toEqual({ x: 6, y: 6 });
+        // The ally's step was the round's, not the player's
+        expect(state.peers[PEER].spent).toBe(spentBefore);
+    });
+
+    it('an ally’s trade the host cannot accept re-asserts his real tile', () => {
+        const refused = (state: FloorSimState, intent: { from: { x: number; y: number }; to: { x: number; y: number } }) => {
+            const events = new FloorHost(2).validate(state, PEER, { kind: 'shopkeeperSwap', ...intent });
+            expect(events.map(e => e.body)).toEqual([
+                expect.objectContaining({
+                    kind: 'enemyActed',
+                    enemyId: KECLEON_SHOPKEEPER_ID,
+                    to: { x: 5, y: 6 },
+                    swap: true,
+                }),
+            ]);
+        };
+        const calm = withKeeper(seedState());
+        // Turned hostile while the report was in flight
+        refused({ ...calm, shopHostile: true }, { from: { x: 5, y: 6 }, to: { x: 6, y: 6 } });
+        // Not where the sender thought he was
+        refused(calm, { from: { x: 4, y: 6 }, to: { x: 4, y: 7 } });
+        // Onto a player — HOST stands on 5,5
+        refused(calm, { from: { x: 5, y: 6 }, to: { x: 5, y: 5 } });
+        // More than one step: that would be a teleport
+        refused(calm, { from: { x: 5, y: 6 }, to: { x: 5, y: 8 } });
+    });
+
+    it('only the shopkeeper trades places — any other enemy is still occupied', () => {
+        const host = new FloorHost(2);
+        const state = seedEnemies(seedState(), [
+            { enemyId: 'kecleon-thief-hunter-0', pos: { x: 5, y: 6 }, dir: 'down', species: 'Kecleon', level: 50, shiny: false },
+        ]);
+        const events = host.validate(state, HOST, intoKeeper);
+        expect(events.map(e => e.body.kind)).toEqual(['moveRejected']);
     });
 });
 
@@ -2386,5 +2528,148 @@ describe('turnClockPeers', () => {
 
         state = { ...seedCombat(seedState()), downed: [PEER] };
         expect(turnClockPeers(state, everyone)).toEqual([]);
+    });
+});
+
+/**
+ * Host-authoritative combat in the reducer (doc 55 §4.2, ticket 3). The host
+ * broadcasts ONE outcome per action, and each hit's `hpAfter` is what lands
+ * in shared state, so the 5s hash still covers enemy HP with no separate
+ * `enemyHpSet`. Nothing sends these yet; this pins what they will do.
+ */
+describe('host-resolved strikes and item uses in shared state (doc 55 §4.2)', () => {
+    const ESCORT: EscortLiveState = {
+        escortId: 'escort-daily-escort',
+        missionId: 'daily-escort',
+        species: 'Bidoof',
+        level: 8,
+        pos: { x: 3, y: 4 },
+        dir: 'down',
+        hp: 16,
+        maxHp: 20,
+    };
+
+    function floor(): FloorSimState {
+        // An escort exists only on a floor whose plan carries its mission.
+        return seedEscorts({ ...seedCombat(seedState()), missionIds: [ESCORT.missionId] }, [ESCORT]);
+    }
+
+    const at = (seq: number, body: FloorEventBody): FloorEvent => ({ seq, floor: 2, body });
+
+    function strike(hits: ReplicatedHit[][], over: Partial<FloorEventBody> = {}): FloorEventBody {
+        return {
+            kind: 'strikeResolved',
+            peerId: PEER,
+            seq: 1,
+            moveName: 'Ember',
+            direction: 'right',
+            at: { x: 6, y: 5 },
+            strikes: hits.map(swing => ({ vfx: [], hits: swing })),
+            log: [{ key: 'dungeon.log.attack.used' }],
+            ...over,
+        } as FloorEventBody;
+    }
+
+    it("writes each hit's hpAfter into the enemy, the last hit winning, and spends the attacker's action", () => {
+        const before = floor();
+        const after = applyEvent(before, at(1, strike([
+            [{ targetEnemyId: 'enemy-9', damage: 6, hpAfter: 14 }],
+            [{ targetEnemyId: 'enemy-9', damage: 5, hpAfter: 9 }],
+        ])));
+        expect(after.enemies?.['enemy-9']).toEqual({ ...before.enemies?.['enemy-9'], hp: 9 });
+        expect(after.peers[PEER].spent).toBe(before.peers[PEER].spent + 1);
+        expect(after.peers[HOST]).toEqual(before.peers[HOST]);
+        expect(floorStateHash(after)).not.toBe(floorStateHash(before));
+    });
+
+    it('lands the same HP as the enemyHpSet it replaces', () => {
+        const viaHpSet = applyEvent(floor(), at(1, { kind: 'enemyHpSet', enemyId: 'enemy-9', hp: 3 }));
+        const viaStrike = applyEvent(floor(), at(1, strike([[{ targetEnemyId: 'enemy-9', damage: 1, hpAfter: 3 }]])));
+        expect(viaStrike.enemies).toEqual(viaHpSet.enemies);
+    });
+
+    it("leaves a miss, a hit with no hpAfter and a hit on a player's body alone", () => {
+        const before = floor();
+        expect(before.escorts?.[ESCORT.escortId]).toBeDefined();
+        const after = applyEvent(before, at(1, strike([[
+            { targetEscortId: ESCORT.escortId, damage: 0, miss: true, hpAfter: 1 },
+            { targetEnemyId: 'enemy-9', damage: 0, miss: true, hpAfter: 1 },
+            { targetEnemyId: 'enemy-9', damage: 4 },
+            { targetPeerId: HOST, damage: 7, hpAfter: 2 },
+        ]])));
+        expect(after.enemies).toEqual(before.enemies);
+        expect(after.escorts).toEqual(before.escorts);
+    });
+
+    it('does not put an enemy the floor already ordered dead back into the live map', () => {
+        const dead = applyEvent(floor(), at(1, { kind: 'enemyDefeated', enemyId: 'enemy-9', byPeerId: PEER }));
+        const after = applyEvent(dead, at(2, strike([[{ targetEnemyId: 'enemy-9', damage: 3, hpAfter: 0, fainted: true }]])));
+        expect(after.enemies?.['enemy-9']).toBeUndefined();
+    });
+
+    it("writes an itemUsed hit's hpAfter into the escort, clamped to its max, and spends the user's action", () => {
+        const before = floor();
+        const after = applyEvent(before, at(1, {
+            kind: 'itemUsed',
+            peerId: PEER,
+            seq: 4,
+            itemKey: 'oran_berry',
+            hits: [{ targetEscortId: ESCORT.escortId, damage: 0, heal: 10, hpAfter: 99 }],
+            log: [],
+        }));
+        expect(after.escorts?.[ESCORT.escortId]).toEqual({ ...ESCORT, hp: ESCORT.maxHp });
+        expect(after.peers[PEER].spent).toBe(before.peers[PEER].spent + 1);
+
+        const noHits = applyEvent(before, at(1, { kind: 'itemUsed', peerId: PEER, seq: 4, itemKey: 'oran_berry', log: [] }));
+        expect(noHits.escorts).toEqual(before.escorts);
+        expect(noHits.peers[PEER].spent).toBe(before.peers[PEER].spent + 1);
+    });
+
+    it('treats strikeRefused and peerCue as no-ops beyond consuming their seq', () => {
+        const before = floor();
+        for (const body of [
+            { kind: 'strikeRefused', peerId: PEER, seq: 1, reason: 'allowance' },
+            { kind: 'peerCue', peerId: PEER, cue: 'levelUp', level: 9 },
+        ] satisfies FloorEventBody[]) {
+            const after = applyEvent(before, at(1, body));
+            expect(after).toEqual({ ...before, seq: 1 });
+            expect(floorStateHash(after)).toBe(floorStateHash(before));
+        }
+    });
+
+    it('a replay of the same log lands every reducer on the same state', () => {
+        const log = [
+            at(1, strike([[{ targetEnemyId: 'enemy-9', damage: 6, hpAfter: 14 }]])),
+            at(2, { kind: 'strikeRefused', peerId: HOST, seq: 9, reason: 'downed' }),
+            at(3, { kind: 'itemUsed', peerId: HOST, seq: 10, itemKey: 'oran_berry', log: [],
+                hits: [{ targetEscortId: ESCORT.escortId, damage: 4, hpAfter: 12 }] }),
+        ];
+        const a = replay(log, floor());
+        const b = replay(log, floor());
+        expect(a).toEqual(b);
+        expect(floorStateHash(a)).toBe(floorStateHash(b));
+    });
+});
+
+describe('FloorSimState.combat and the state hash (doc 55 §4.11)', () => {
+    it('hashes a floor without it to the exact bytes an older build computes', () => {
+        // Computed with the pre-ticket-3 floor-state.ts on this same state. A
+        // mixed-build party agrees on every legacy floor only while this holds.
+        const state = seedCombat(seedState());
+        expect('combat' in state).toBe(false);
+        expect(floorStateHash(state)).toBe(3729486277);
+    });
+
+    it("moves the hash once a floor says combat: 'host', and survives a snapshot", () => {
+        const legacy = seedCombat(seedState());
+        const host: FloorSimState = { ...legacy, combat: 'host' };
+        expect(floorStateHash(host)).not.toBe(floorStateHash(legacy));
+        const resynced = parseFloorSnapshot(JSON.parse(JSON.stringify(host)));
+        expect(resynced?.combat).toBe('host');
+        expect(floorStateHash(resynced!)).toBe(floorStateHash(host));
+    });
+
+    it('is not set by a fresh floor (ticket 6 turns it on)', () => {
+        expect('combat' in initialFloorState(2, HOST)).toBe(false);
     });
 });

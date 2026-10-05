@@ -14,7 +14,11 @@ import {
     putBackShopItems,
 } from '../kecleon-shop';
 import type { ShopCheckoutChoice, ShopCheckoutSheet } from '../kecleon-shop';
-import { dungeonBuyPrice, dungeonSellPrice } from '../../../config/kecleon-shop.config';
+import {
+    dungeonBuyPrice,
+    dungeonSellPrice,
+    KECLEON_SHOPKEEPER_ID,
+} from '../../../config/kecleon-shop.config';
 import type { EntityGrid } from './entity-grid';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import {
@@ -28,7 +32,13 @@ import {
 } from '../grid-util';
 import { clampStepDurationMs, defaultStepDurationMs } from '../grid-walk';
 import { visibleTiles, type VisibleArea } from '../visibility';
-import { isEnemy } from './entity-queries';
+import {
+    isCalmShopkeeper,
+    isEnemy,
+    isWalkingPartyAlly,
+    swapsPastShopkeeper,
+} from './entity-queries';
+import { DungeonPathfinder } from './dungeon-pathfinder';
 import type {
     ConfusionRedirect,
     DamageTrace,
@@ -354,6 +364,13 @@ export class TurnEngine implements TurnEngineContext {
      * effects) so puppets apply identical numbers instead of re-rolling.
      */
     onEnemyActed?: (enemy: DungeonEntity, action: EntityAction, hits?: ReplicatedHit[]) => void;
+    /**
+     * A party ally traded places with the calm shopkeeper (owner 2026-10-05):
+     * he stood on `from` and stands on `to` now. MP reports it so the host
+     * orders his half (`shopkeeperSwap`); the leader's own trade rides its
+     * move intent instead (`consumeLastMoveSwap`).
+     */
+    onShopkeeperSwapped?: (from: GridPosition, to: GridPosition) => void;
     /** MP host: announce shared mission-escort steps; the host already moved the ally locally. */
     onEscortMoved?: (escort: DungeonEntity, to: GridPosition, direction: Direction8) => void;
     /** Fires at the end of every full round — the MP host diffs enemy HP here. */
@@ -1315,6 +1332,15 @@ export class TurnEngine implements TurnEngineContext {
                     this.onEnemyActed?.(enemy, action);
                 }
             }
+            // The calm shopkeeper's one possible step, back toward his post
+            // (owner 2026-10-05) — decided on the board the movers just left.
+            const keeperStep = this.shopkeeperReturnStep();
+            if (keeperStep?.action.targetPosition) {
+                const { enemy, action, oldPos } = keeperStep;
+                this.entityGrid.moveEntity(enemy, oldPos, action.targetPosition!);
+                this.onEnemyActed?.(enemy, action);
+                movers.push(keeperStep);
+            }
 
             // Build parallel movement promises
             const movementPromises: Promise<void>[] = movers.map(({ enemy, action }) =>
@@ -1545,10 +1571,13 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * Commit the player's move in the grid. Stepping onto an ally trades
      * places (PMD swap): the ally walks into the tile the leader vacated.
+     * A calm Kecleon shopkeeper trades places the same way (owner
+     * 2026-10-05) — he stands wherever a ring tile was free, and that is
+     * sometimes the only way into a hallway.
      * Returns the ally's walk animation (already-resolved when no swap).
      */
     private commitPlayerMove(oldPos: GridPosition, target: GridPosition): Promise<void> {
-        this.lastMoveSwappedPeer = false;
+        this.lastMoveSwapped = false;
         // Allies deliberately don't block the leader (we swap with them), so
         // this lookup is what stands between "trade places" and "stand
         // inside your partner". Fall back to a scan of the live entity list
@@ -1566,10 +1595,14 @@ export class TurnEngine implements TurnEngineContext {
             this.entityGrid.claimStep(this.playerAdapter, oldPos, target);
             return Promise.resolve();
         }
-        if (occupant && occupant.isAlly && !occupant.isPlayer) {
+        const shopkeeper = !!occupant && isCalmShopkeeper(occupant);
+        if (occupant && ((occupant.isAlly && !occupant.isPlayer) || shopkeeper)) {
             // Deliberate walk-into-teammate: the intent carries swap:true so
-            // the host orders a PMD swap instead of a same-tile rejection
-            if (occupant.isRemotePeer) this.lastMoveSwappedPeer = true;
+            // the host orders a PMD swap instead of a same-tile rejection.
+            // The shopkeeper is a replicated enemy, so his half of the swap
+            // is host-ordered too (`FloorHost`, an `enemyActed` step).
+            if (occupant.isRemotePeer || shopkeeper) this.lastMoveSwapped = true;
+            if (shopkeeper) this.shopkeeperSwapped = true;
             this.entityGrid.swapEntities(this.playerAdapter, occupant);
             return occupant.executeAction(
                 {
@@ -1582,6 +1615,107 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.entityGrid.moveEntity(this.playerAdapter, oldPos, target);
         return Promise.resolve();
+    }
+
+    /**
+     * Commit an AI body's step. A party ally stepping onto the calm
+     * shopkeeper trades places with him (owner 2026-10-05) — `canMoveTo`
+     * let it choose that tile — and his walk into the ally's old tile is
+     * queued like a replicated one, so it never holds the round. Returns his
+     * half of the trade for `reportShopkeeperSwap`, which the caller makes
+     * after announcing its own step (an escort's, in MP, must go first).
+     */
+    private commitStep(
+        entity: DungeonEntity,
+        from: GridPosition,
+        to: GridPosition,
+    ): { from: GridPosition; to: GridPosition } | undefined {
+        const keeper = this.entityGrid.getAt(to);
+        if (!keeper || keeper === entity || !swapsPastShopkeeper(entity, keeper)) {
+            this.entityGrid.moveEntity(entity, from, to);
+            return undefined;
+        }
+        this.entityGrid.swapEntities(entity, keeper);
+        this.shopkeeperSwapped = true;
+        this.queueReplicatedMoveAnim(keeper.id, () =>
+            keeper.executeAction(
+                {
+                    type: 'move',
+                    direction: deltaToDir(from.x - to.x, from.y - to.y),
+                    targetPosition: { ...from },
+                },
+                this,
+            ),
+        );
+        return { from: { ...to }, to: { ...from } };
+    }
+
+    private reportShopkeeperSwap(swap: { from: GridPosition; to: GridPosition } | undefined): void {
+        if (swap) this.onShopkeeperSwapped?.(swap.from, swap.to);
+    }
+
+    /**
+     * Somebody traded places with the shopkeeper since his last turn, so he
+     * holds still for it (owner 2026-10-05: back to his post "when no one is
+     * swapping with him"). Consumed by `shopkeeperReturnStep`.
+     */
+    private shopkeeperSwapped = false;
+
+    /**
+     * The calm shopkeeper's turn (owner 2026-10-05). He takes none at all —
+     * unless a walk past him has left him off his post. Then, on a turn
+     * nobody traded with him, he takes one step back toward it. A taken
+     * post he waits out, except on the carpet: there he makes for the
+     * nearest free ring tile instead, so he is never left standing in his
+     * own shop's way out. He never trades with anybody himself; a step he
+     * cannot take is a turn he waits. Host/solo only — a puppet replays the
+     * host's `enemyActed`.
+     */
+    private shopkeeperReturnStep():
+        | { enemy: DungeonEntity; action: EntityAction; oldPos: GridPosition }
+        | null {
+        if (this.shopkeeperSwapped) {
+            this.shopkeeperSwapped = false;
+            return null;
+        }
+        const keeper = this.enemies.find(e => e.id === KECLEON_SHOPKEEPER_ID);
+        if (!keeper || keeper.stats.hp <= 0 || !isCalmShopkeeper(keeper)) return null;
+        const ring = this.dungeonState.getShopDoorTiles();
+        if (ring.length === 0) return null;
+        const at = { ...keeper.position };
+        const nearest = (tiles: GridPosition[]) =>
+            tiles.reduce((best, tile) => (chebyshev(tile, at) < chebyshev(best, at) ? tile : best));
+        // A copy built from the host's roster never saw his spawn: the
+        // nearest ring tile stands in, and is his from then on.
+        keeper.shopPost ??= { ...nearest(ring) };
+        const post = keeper.shopPost;
+        if (at.x === post.x && at.y === post.y) return null;
+        const free = (pos: GridPosition) => {
+            const occupant = this.entityGrid.getAt(pos);
+            return !occupant || occupant === keeper;
+        };
+        let goal = post;
+        if (!free(post)) {
+            if (!this.dungeonState.isShopTileAt(at.x, at.y)) return null;
+            const open = ring.filter(free);
+            if (open.length === 0) return null;
+            goal = nearest(open);
+        }
+        const step = DungeonPathfinder.getNextStep(
+            at,
+            goal,
+            pos => this.isWalkableFor(keeper, pos) && free(pos),
+        );
+        if (!step || !this.canMoveTo(keeper, step)) return null;
+        return {
+            enemy: keeper,
+            oldPos: at,
+            action: {
+                type: 'move',
+                direction: deltaToDir(step.x - at.x, step.y - at.y),
+                targetPosition: step,
+            },
+        };
     }
 
     /**
@@ -2161,8 +2295,9 @@ export class TurnEngine implements TurnEngineContext {
                     const claimedContext = this.withClaimedPositions(claimed);
                     const action = await ally.waitForAction(claimedContext, true);
                     if (action.type === 'move' && action.targetPosition) {
-                        this.entityGrid.moveEntity(ally, { ...ally.position }, action.targetPosition);
+                        const swap = this.commitStep(ally, { ...ally.position }, action.targetPosition);
                         this.announceEscortMove(ally, action.targetPosition, action.direction);
+                        this.reportShopkeeperSwap(swap);
                         claimed.add(`${action.targetPosition.x},${action.targetPosition.y}`);
                         this.queueTrapStep(ally, action.targetPosition);
                         movementPromises.push(ally.executeAction(action, this));
@@ -2759,16 +2894,18 @@ export class TurnEngine implements TurnEngineContext {
             // Grid commits NOW (enemy-batch pattern) — the walk tween is
             // cosmetic, so the caller may let it play out instead of
             // stalling the round on it.
-            this.entityGrid.moveEntity(entity, oldPos, action.targetPosition);
+            const swap = this.commitStep(entity, oldPos, action.targetPosition);
             this.announceEscortMove(entity, action.targetPosition, action.direction);
+            this.reportShopkeeperSwap(swap);
             this.queueTrapStep(entity, action.targetPosition);
             deferMoveAnim(entity.executeAction(action, this));
         } else {
             await entity.executeAction(action, this);
 
             if (action.type === 'move' && action.targetPosition) {
-                this.entityGrid.moveEntity(entity, oldPos, action.targetPosition);
+                const swap = this.commitStep(entity, oldPos, action.targetPosition);
                 this.announceEscortMove(entity, action.targetPosition, action.direction);
+                this.reportShopkeeperSwap(swap);
                 await this.checkEntityTrap(entity, action.targetPosition);
             }
         }
@@ -2952,9 +3089,18 @@ export class TurnEngine implements TurnEngineContext {
         // §1.3.2) — you are served across the counter, never from behind it.
         if (tile?.hasBazaarStall) return false;
 
-        // Check if another entity occupies the tile
+        // Check if another entity occupies the tile. A party ally may still
+        // step onto the calm shopkeeper: the commit trades the two
+        // (`commitStep`), exactly as the leader's own walk past him does —
+        // as long as he could stand where the ally stands (not a Water-type
+        // ally's pool).
         const occupant = this.entityGrid.getAt(pos);
-        if (occupant && occupant.id !== entity.id) return false;
+        if (occupant && occupant.id !== entity.id) {
+            return (
+                swapsPastShopkeeper(entity, occupant) &&
+                this.isWalkableFor(occupant, entity.position)
+            );
+        }
 
         return true;
     }
@@ -4238,6 +4384,45 @@ export class TurnEngine implements TurnEngineContext {
         const enemy = this.enemies.find(e => e.id === enemyId);
         if (!enemy || enemy.stats.hp <= 0) return;
         const oldPos = { ...enemy.position };
+        const isKeeper = enemyId === KECLEON_SHOPKEEPER_ID;
+        // On the host this is only ever a trade somebody made with him
+        // (`swap`), and he holds still for his next turn after one.
+        if (isKeeper) this.shopkeeperSwapped = true;
+        // Already there: our own walk past the shopkeeper traded him onto
+        // this tile, and the host's order for his half is only catching up.
+        // A second walk to where he stands would restart the tween in place.
+        if (oldPos.x === to.x && oldPos.y === to.y && this.entityGrid.isIndexed(enemy)) return;
+        // The shopkeeper's ordered step onto one of OUR OWN allies: its trade
+        // with him was refused (the host re-asserted his tile), or a step of
+        // his landed where an ally the host cannot see is standing. His tile
+        // is the host's; the ally, local to this client, takes the one he
+        // left — a trade, as the swap itself was.
+        const occupant = this.entityGrid.getAt(to);
+        if (
+            isKeeper &&
+            occupant &&
+            occupant !== enemy &&
+            isWalkingPartyAlly(occupant) &&
+            this.entityGrid.isIndexed(enemy) &&
+            chebyshev(oldPos, to) === 1
+        ) {
+            this.entityGrid.swapEntities(enemy, occupant);
+            this.store.syncEntities(this.snapshotEntities());
+            this.queueReplicatedMoveAnim(enemyId, () =>
+                enemy.executeAction({ type: 'move', direction, targetPosition: { ...to } }, this),
+            );
+            this.queueReplicatedMoveAnim(occupant.id, () =>
+                occupant.executeAction(
+                    {
+                        type: 'move',
+                        direction: deltaToDir(oldPos.x - to.x, oldPos.y - to.y),
+                        targetPosition: oldPos,
+                    },
+                    this,
+                ),
+            );
+            return;
+        }
         // `claimStep`, not `moveEntity`: a stale teammate mirror standing on
         // the destination used to silently veto the host's step, and the
         // drift back-stop refuses occupied tiles too, so the enemy stayed a
@@ -4579,13 +4764,47 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
     }
 
-    /** The last committed player move locally swapped with a peer mirror. */
-    private lastMoveSwappedPeer = false;
+    /**
+     * The last committed player move locally swapped with something the
+     * floor host keeps a position for — a peer mirror or the shopkeeper —
+     * so its move intent must carry `swap: true`.
+     */
+    private lastMoveSwapped = false;
 
-    consumeLastMoveSwappedPeer(): boolean {
-        const swapped = this.lastMoveSwappedPeer;
-        this.lastMoveSwappedPeer = false;
+    consumeLastMoveSwap(): boolean {
+        const swapped = this.lastMoveSwapped;
+        this.lastMoveSwapped = false;
         return swapped;
+    }
+
+    /**
+     * Undo our own optimistic walk past the shopkeeper: the host refused it
+     * (the shop turned hostile in between, or its view of us was stale), so
+     * we are being sent back to `at` — the tile our swap put him on. Trades
+     * the two back and walks him home; the caller warps the leader's sprite.
+     * Returns false when he is not the one standing there. Not gated on his
+     * being calm: a theft that raced the swap is exactly one way here.
+     */
+    swapBackShopkeeper(at: GridPosition): boolean {
+        const keeper = this.entityGrid.getAt(at);
+        if (!keeper || keeper.id !== KECLEON_SHOPKEEPER_ID) return false;
+        const back = { ...this.playerAdapter.position };
+        if (!this.entityGrid.isIndexed(this.playerAdapter) || chebyshev(back, at) !== 1) {
+            return false;
+        }
+        this.entityGrid.swapEntities(this.playerAdapter, keeper);
+        this.store.syncEntities(this.snapshotEntities());
+        this.queueReplicatedMoveAnim(keeper.id, () =>
+            keeper.executeAction(
+                {
+                    type: 'move',
+                    direction: deltaToDir(back.x - at.x, back.y - at.y),
+                    targetPosition: back,
+                },
+                this,
+            ),
+        );
+        return true;
     }
 
     /**

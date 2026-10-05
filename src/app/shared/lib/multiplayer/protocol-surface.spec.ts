@@ -68,6 +68,11 @@ const PROTOCOL_KINDS = [
     // its claims now carry host-visible debt so a guest's return/payment and
     // the resulting hostility cannot exist on only one client.
     'kecleonTheft', 'kecleonCheckout', 'shopTurnedHostile', 'shopDebtSettled',
+    // Walking past the calm shopkeeper (owner 2026-10-05): one intent, no new
+    // event. An ALLY's trade with him has no move intent to ride (allies are
+    // not in shared state), so his half goes up on its own and comes back as
+    // an ordinary `enemyActed` step, marked `swap`.
+    'shopkeeperSwap',
     // Floor turn limit + wind (G6, doc 30 §1.3): one event, no intent. The
     // counter is the shared floor clock and is already identical on every
     // client, so nothing about the COUNT travels — only the host's verdict
@@ -102,6 +107,17 @@ const PROTOCOL_KINDS = [
     // Doc 39: one ordered delivery watermark closes the unreliable
     // peer→host hop without adding per-action acknowledgement kinds.
     'intentsSeen',
+    // Host-authoritative combat (doc 55 §4.2, ticket 3): the floor host
+    // resolves every roll on a shared target, because each attacker rolling
+    // its own strike against its own copy of the enemy is how one fight
+    // showed 112 damage on one screen and 23 on the other (doc 55 §1). A
+    // peer sends the ACTION (`strike`, `useItem`); the host answers with ONE
+    // ordered outcome (`strikeResolved`, `itemUsed`) or a refusal that
+    // travels (`strikeRefused`, the twin of moveRejected). `peerCue` is the
+    // non-spending level-up / mega / eat animation, and is BOTH an intent
+    // and an event of the same name, so it is listed twice.
+    'strike', 'useItem', 'peerCue',
+    'strikeResolved', 'strikeRefused', 'itemUsed', 'peerCue',
 ].sort();
 
 const TABLE_INTENT_KINDS = [
