@@ -17,11 +17,11 @@ import { startPartyRun, type PartyRunStartDeps } from './party-run-start';
 
 const DEF = DUNGEON_REGISTRY[0];
 
-type Sent = {
+interface Sent {
     dungeonId: string;
     runSeed: number;
     extras: Omit<RunStartPayload, 'dungeonId' | 'runSeed'>;
-};
+}
 
 describe('startPartyRun — one first-clear cap per run', () => {
     let run: DungeonRunService;
