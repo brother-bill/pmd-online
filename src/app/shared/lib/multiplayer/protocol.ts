@@ -270,6 +270,24 @@ export interface CombatSheet {
     gender?: 'M' | 'F';
     /** PMD travel speed, 0.5 (half) to 4 (quad). */
     travelSpeed?: number;
+    /**
+     * The moveset, in slot order, and its link flags (doc 30 §1.6): what the
+     * host derives a LINKED chain from (`chainForMove`), the same way the
+     * attacker's own engine does. Added by ticket 5.
+     */
+    moves?: string[];
+    moveLinks?: boolean[];
+    /**
+     * The two-turn move this body is mid-charge on (`EntityStats.charging`):
+     * a `strike` naming it is the release, which skips the charge. Absent
+     * leaves the host's own record of the charge turn. Added by ticket 5.
+     */
+    charging?: string;
+    /**
+     * The Counter / Mirror Coat memory (`EntityStats.lastDamageTaken`): the
+     * freshest hit this body took, by category. Added by ticket 5.
+     */
+    lastDamageTaken?: { physical?: number; special?: number };
 }
 
 /** What the host's resolution did to the ACTOR's own body (recoil, drain, Rest). */

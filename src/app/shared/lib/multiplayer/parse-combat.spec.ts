@@ -41,6 +41,10 @@ const SHEET: CombatSheet = {
     combatBonuses: { atk: 3, spAtk: 2 },
     gender: 'M',
     travelSpeed: 1,
+    moves: ['Ember', 'Tackle', 'Smokescreen'],
+    moveLinks: [true, false],
+    charging: 'Solar Beam',
+    lastDamageTaken: { physical: 7 },
 };
 
 const HIT: ReplicatedHit = {
@@ -147,6 +151,7 @@ describe('the CombatSheet validator clamps numbers and refuses shapes', () => {
                 statStages: { atk: 30, def: -3, speed: 10.6 },
                 combatBonuses: { atk: 5e9 },
                 travelSpeed: 9,
+                lastDamageTaken: { special: -4, physical: 5e9 },
             }),
         ).toEqual({
             level: 200,
@@ -158,6 +163,7 @@ describe('the CombatSheet validator clamps numbers and refuses shapes', () => {
             statStages: { atk: 20, def: 0, speed: 11 },
             combatBonuses: { atk: 1_000_000 },
             travelSpeed: 4,
+            lastDamageTaken: { special: 0, physical: 1_000_000 },
         });
         expect(parseCombatSheet({ travelSpeed: 0.1 })).toEqual({ travelSpeed: 0.5 });
     });
@@ -172,6 +178,10 @@ describe('the CombatSheet validator clamps numbers and refuses shapes', () => {
         ['an IQ skill list longer than the IQ table', { iqSkills: Array.from({ length: 200 }, (_, i) => `s${i}`) }],
         ['a status list that is not a list', { statuses: 'burn' }],
         ['a gender that is neither M nor F', { gender: 'N' }],
+        ['a moveset longer than four slots', { moves: ['A', 'B', 'C', 'D', 'E'] }],
+        ['a link flag that is not a boolean', { moveLinks: [1] }],
+        ['an empty charging move', { charging: '' }],
+        ['a damage memory for a category that does not exist', { lastDamageTaken: { status: 3 } }],
     ])('refuses %s', (_why, raw) => {
         expect(parseCombatSheet(raw)).toBeNull();
     });
