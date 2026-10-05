@@ -227,7 +227,7 @@ Line budget: ~9 keys + 3 variants. Deps: P0 only, plus the bell sprite.
 
 ✅ Built as a full Testing-mood replacement (`mewtwo-cutscene.ts`) — the
 guardian comedy template is fully replaced, never spliced (a solemn hook
-followed by "PREPARE TO DIE" read as a bug, and was).
+followed by "PREPARE TO PERISH" read as a bug, and was).
 
 - **Shape**: formal challenge intro (no panic beats, no roar, no rage snap
   — the fight is an examination), the hook pair, then the one custom beat:

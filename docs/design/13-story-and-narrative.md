@@ -562,9 +562,9 @@ All humor calibrates against the shipped guardian cutscene
 (`boss-cutscene.ts`) — that scene *is* the house style. Its rules:
 
 1. **Absurd menace, played completely straight.** A Bidoof says "PREPARE TO
-   DIE" with full boss staging — stripe wipe, roar SFX, white flashes. The
+   PERISH" with full boss staging — stripe wipe, roar SFX, white flashes. The
    joke is that the *production* takes it seriously. Never wink.
-2. **Whiplash without apology.** "PREPARE TO DIE" → beaten → "Alright let's
+2. **Whiplash without apology.** "PREPARE TO PERISH" → beaten → "Alright let's
    be friends! Can I join your team?!" → "Here, have my life savings." No
    transition beats. The cut IS the joke.
 3. **The dry witness.** The hero's register is understatement: "Well
