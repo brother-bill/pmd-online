@@ -80,6 +80,7 @@ function harness() {
         ),
         ghostSprites: new Map([['peer-a', ghost]]),
         faintingEnemies: new Map(),
+        strikeFaints: new Set<string>(),
         enemies: live,
         turnEngine,
         dungeonTurnStore: { addMessage: () => undefined },

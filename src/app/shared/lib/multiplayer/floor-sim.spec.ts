@@ -1,7 +1,9 @@
 import { FloorHost } from './floor-host';
+import type { HostStrikeOutcome } from './floor-host';
 import { electHost } from './host-election';
 import {
     applyEvent,
+    defeatRoster,
     engagedPeers,
     floorStateHash,
     initialFloorState,
@@ -28,7 +30,7 @@ import type { EscortLiveState, FloorSimState, SeededEnemy } from './floor-state'
 import type { FloorEvent, FloorEventBody, ReplicatedHit } from './protocol';
 import { planEnemyRosterRepair } from './enemy-roster';
 import type { LocalEnemy } from './enemy-roster';
-import { parseFloorSnapshot } from './parse';
+import { fitStrikeOutcome, parseFloorEvent, parseFloorSnapshot } from './parse';
 import { DOJO_DEFAULT_RULESET, normalizeRuleset } from './dojo-ruleset';
 import type { DojoRuleset } from './dojo-ruleset';
 import { BALANCE } from '../../config/balance.config';
@@ -2671,5 +2673,202 @@ describe('FloorSimState.combat and the state hash (doc 55 §4.11)', () => {
 
     it('is not set by a fresh floor (ticket 6 turns it on)', () => {
         expect('combat' in initialFloorState(2, HOST)).toBe(false);
+    });
+});
+
+/**
+ * The floor host ordering a strike (doc 55 §4.3, ticket 6). `FloorHost`
+ * never resolves anything — the scene's engine does — so a stub outcome
+ * stands in for it here. What is pinned: when a strike is refused and why,
+ * the order of what a resolved one sets off, and that every event it emits
+ * survives the receivers' parse (a dropped ordered event is a seq gap).
+ */
+describe('FloorHost: host-resolved strikes (doc 55 ticket 6)', () => {
+    const at = (seq: number, body: FloorEventBody): FloorEvent => ({ seq, floor: 2, body });
+    const STRIKE = { kind: 'strike', direction: 'right', moveName: 'Ember', sheet: {} } as const;
+
+    function outcome(over: Partial<HostStrikeOutcome> = {}): HostStrikeOutcome {
+        return {
+            moveName: 'Ember',
+            direction: 'right',
+            at: { x: 6, y: 5 },
+            strikes: [{ vfx: [], hits: [{ targetEnemyId: 'enemy-9', damage: 30, hpAfter: 0, fainted: true }] }],
+            log: [{ key: 'dungeon.log.combat.fainted', params: { name: 'Rattata' } }],
+            defeats: ['enemy-9'],
+            hitDelayMs: 300,
+            animMs: 700,
+            ...over,
+        };
+    }
+
+    function roundTrips(events: FloorEvent[]): void {
+        for (const event of events) {
+            expect(parseFloorEvent(JSON.parse(JSON.stringify(event)))).toEqual(event);
+        }
+    }
+
+    it('resolves an admitted strike into strikeResolved, then enemyDefeated with the frozen roster', () => {
+        const host = new FloorHost(2);
+        const state = seedCombat(seedState());
+        const resolve = vi.fn(() => outcome());
+        const events = host.validate(state, PEER, STRIKE, { seq: 7, resolve });
+        expect(resolve).toHaveBeenCalledOnce();
+        expect(events.map(event => event.body.kind)).toEqual(['strikeResolved', 'enemyDefeated', 'roundAdvanced']);
+        expect(events.map(event => event.seq)).toEqual([1, 2, 3]);
+        expect(events[0].body).toMatchObject({
+            kind: 'strikeResolved', peerId: PEER, seq: 7, moveName: 'Ember', direction: 'right',
+            at: { x: 6, y: 5 }, hitDelayMs: 300, animMs: 700,
+        });
+        expect(events[1].body).toEqual({
+            kind: 'enemyDefeated', enemyId: 'enemy-9', byPeerId: PEER,
+            participants: defeatRoster(state, 'enemy-9', PEER),
+        });
+        roundTrips(events);
+        const after = replay(events, state);
+        expect(after.defeatedEnemies).toContain('enemy-9');
+    });
+
+    it.each([
+        ['downed', (state: FloorSimState) => applyEvent(state, at(1, { kind: 'peerFainted', peerId: PEER }))],
+        ['atStairs', (state: FloorSimState) => applyEvent(state, at(1, { kind: 'peerAtStairs', peerId: PEER, waiting: true }))],
+        ['allowance', (state: FloorSimState) => applyEvent(state, at(1, {
+            kind: 'peerActed', peerId: PEER, direction: 'right', moveName: 'Tackle',
+        }))],
+    ] as const)('refuses a strike for %s, answered and never resolved', (reason, make) => {
+        const host = new FloorHost(2, 1);
+        const state = make(seedCombat(seedState()));
+        const resolve = vi.fn(() => outcome());
+        const events = host.validate(state, PEER, STRIKE, { seq: 4, resolve });
+        expect(resolve).not.toHaveBeenCalled();
+        expect(events).toEqual([at(2, { kind: 'strikeRefused', peerId: PEER, seq: 4, reason })]);
+        roundTrips(events);
+        expect(replay(events, state)).toEqual({ ...state, seq: 2 });
+    });
+
+    it("refuses the sheet the scene could not fold, and a sender with no body on the floor", () => {
+        const host = new FloorHost(2);
+        const state = seedCombat(seedState());
+        expect(host.validate(state, PEER, STRIKE, { seq: 2, resolve: () => 'sheet' }).map(event => event.body))
+            .toEqual([{ kind: 'strikeRefused', peerId: PEER, seq: 2, reason: 'sheet' }]);
+        const resolve = vi.fn(() => outcome());
+        expect(host.validate(state, 'zzz-stranger', STRIKE, { seq: 1, resolve }).map(event => event.body))
+            .toEqual([{ kind: 'strikeRefused', peerId: 'zzz-stranger', seq: 1, reason: 'sheet' }]);
+        expect(resolve).not.toHaveBeenCalled();
+    });
+
+    it('has nothing to answer for a strike validated without its seq', () => {
+        expect(new FloorHost(2).validate(seedCombat(seedState()), PEER, STRIKE)).toEqual([]);
+    });
+
+    it("orders the host's own strike unrefused, and a follow-up swing spends nothing", () => {
+        const host = new FloorHost(2);
+        let state = seedCombat(seedState());
+        const first = host.resolvedStrike(state, HOST, 3, outcome({
+            defeats: [],
+            strikes: [{ vfx: [], hits: [{ targetEnemyId: 'enemy-9', damage: 4, hpAfter: 14 }] }],
+        }));
+        expect(first.map(event => event.body.kind)).toEqual(['strikeResolved']);
+        state = replay(first, state);
+        expect(state.peers[HOST].spent).toBe(1);
+        expect(state.enemies?.['enemy-9']?.hp).toBe(14);
+        const followUp = host.resolvedStrike(state, HOST, 4, outcome({
+            followUp: true,
+            defeats: [],
+            strikes: [{ vfx: [], hits: [{ targetEnemyId: 'enemy-9', damage: 4, hpAfter: 10 }] }],
+        }));
+        expect(followUp[0].body).toMatchObject({ kind: 'strikeResolved', followUp: true });
+        roundTrips(followUp);
+        state = replay(followUp, state);
+        expect(state.peers[HOST].spent).toBe(1);
+        expect(state.enemies?.['enemy-9']?.hp).toBe(10);
+    });
+
+    it('orders every KO once, and none the floor already ordered', () => {
+        const host = new FloorHost(2);
+        const state = applyEvent(
+            seedEnemies(seedCombat(seedState()), [
+                { enemyId: 'enemy-8', pos: { x: 8, y: 6 }, dir: 'down', species: 'Pidgey', level: 5, shiny: false },
+            ]),
+            at(1, { kind: 'enemyDefeated', enemyId: 'enemy-8', byPeerId: HOST }),
+        );
+        const events = host.resolvedStrike(state, PEER, 1, outcome({ defeats: ['enemy-9', 'enemy-8', 'enemy-9'] }));
+        expect(events.filter(event => event.body.kind === 'enemyDefeated').map(event => event.body))
+            .toEqual([expect.objectContaining({ enemyId: 'enemy-9' })]);
+    });
+
+    it('rolls the KO side effects the attacker used to report: the outlaw, the escort, the shop', () => {
+        const host = new FloorHost(2);
+        const escort: EscortLiveState = {
+            escortId: 'escort-m2', missionId: 'm2', species: 'Bidoof', level: 8,
+            pos: { x: 3, y: 4 }, dir: 'down', hp: 3, maxHp: 20,
+        };
+        let state = seedEscorts({ ...seedCombat(seedState()), missionIds: ['m1', 'm2'] }, [escort]);
+        state = seedEnemies(state, [
+            { enemyId: 'outlaw-m1', pos: { x: 7, y: 5 }, dir: 'left', species: 'Zubat', level: 6, shiny: false },
+            { enemyId: KECLEON_SHOPKEEPER_ID, pos: { x: 9, y: 9 }, dir: 'down', species: 'Kecleon', level: 30, shiny: false },
+        ]);
+        const events = host.resolvedStrike(state, PEER, 5, outcome({
+            strikes: [{
+                vfx: [],
+                hits: [
+                    { targetEnemyId: 'outlaw-m1', damage: 9, hpAfter: 0, fainted: true },
+                    { targetEscortId: escort.escortId, damage: 3, hpAfter: 0, fainted: true },
+                    { targetEnemyId: KECLEON_SHOPKEEPER_ID, damage: 2, hpAfter: 98 },
+                ],
+            }],
+            log: [],
+            defeats: ['outlaw-m1'],
+        }));
+        expect(events.map(event => event.body.kind)).toEqual([
+            'strikeResolved', 'enemyDefeated', 'escortDefeated', 'missionCompleted', 'shopTurnedHostile',
+        ]);
+        expect(events[0].body).toMatchObject({
+            log: [{ key: 'dungeon.log.mission.outlaw-defeated' }, { key: 'dungeon.log.shop.thief' }],
+        });
+        expect(events[3].body).toEqual({ kind: 'missionCompleted', missionId: 'm1', byPeerId: PEER });
+        expect(events[4].body).toEqual({ kind: 'shopTurnedHostile', byPeerId: PEER, value: 0 });
+        roundTrips(events);
+        const after = replay(events, state);
+        expect(after.completedMissions).toEqual(['m1']);
+        expect(after.shopHostile).toBe(true);
+        expect(after.escorts?.[escort.escortId]?.defeated).toBe(true);
+
+        // A miss on the shopkeeper, or a shop already hostile, turns nothing.
+        const missed = host.resolvedStrike(state, PEER, 6, outcome({
+            strikes: [{ vfx: [], hits: [{ targetEnemyId: KECLEON_SHOPKEEPER_ID, damage: 0, miss: true }] }],
+            log: [],
+            defeats: [],
+        }));
+        expect(missed.map(event => event.body.kind)).toEqual(['strikeResolved']);
+    });
+
+    it('trims an outcome to what every receiver parses, rather than lose the event', () => {
+        const host = new FloorHost(2);
+        const state = seedCombat(seedState());
+        const swing = {
+            vfx: Array.from({ length: 40 }, () => ({ particleKey: 'ember' })),
+            hits: Array.from({ length: 40 }, () => ({ targetEnemyId: 'enemy-9', damage: 1, hpAfter: 9 })),
+        };
+        const events = host.resolvedStrike(state, PEER, 1, outcome({
+            strikes: Array.from({ length: 20 }, () => swing),
+            log: [
+                { key: 'dungeon.log.combat.fainted', params: { name: 'Rattata' } },
+                { key: 'not.a.log.key' },
+                ...Array.from({ length: 70 }, () => ({ key: 'dungeon.log.attack.used' })),
+            ],
+            defeats: [],
+            hitDelayMs: 9000.4,
+            animMs: -3,
+        }));
+        roundTrips(events);
+        const body = events[0].body as Extract<FloorEventBody, { kind: 'strikeResolved' }>;
+        expect(body.strikes).toHaveLength(16);
+        expect(body.strikes[0].vfx).toHaveLength(32);
+        expect(body.strikes[0].hits).toHaveLength(32);
+        expect(body.log).toHaveLength(64);
+        expect(body.log.some(line => line.key === 'not.a.log.key')).toBe(false);
+        expect(body.hitDelayMs).toBe(5000);
+        expect(body.animMs).toBe(0);
+        expect(fitStrikeOutcome({ log: body.log, strikes: body.strikes })).toEqual({ log: body.log, strikes: body.strikes });
     });
 });

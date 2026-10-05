@@ -93,10 +93,14 @@ import type {
 } from '../../../shared/lib/dungeon/turn-system';
 import type { DungeonEntity, EnemyCarry, PlayerStrike } from '../../../shared/lib/dungeon/turn-system';
 import type {
+    CombatSheet,
+    FloorEventBody,
     PeerStrikeTiming,
     ReplicatedHit,
+    StrikeRefusal,
     TrapOutcome,
 } from '../../../shared/lib/multiplayer/protocol';
+import type { HostStrikeOutcome } from '../../../shared/lib/multiplayer/floor-host';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
 import {
@@ -116,6 +120,7 @@ import { collapseStacks } from '../../../shared/lib/items/item-stacking';
 import { carryBagIntoRun, stockDojoBag } from './carry-bag';
 import { allyRevivePrompt } from './ally-revive-prompt';
 import { mayFieldLocalAllies } from './coop-allies';
+import { resolveHostedStrike, type StrikeIntent } from './host-strike';
 import { deliverPrompt } from './deliver-prompt';
 import { leaveMissionPrompt } from './leave-mission-prompt';
 import {
@@ -169,7 +174,7 @@ import type { EscortLiveState, FloorSimState } from '../../../shared/lib/multipl
 import { participantsFor } from '../../../shared/lib/multiplayer/floor-state';
 import { isEmptyRepair, planEnemyRosterRepair } from '../../../shared/lib/multiplayer/enemy-roster';
 import type { SharedEnemyRoster } from '../../../shared/lib/multiplayer/enemy-roster';
-import { mplog } from '../../../shared/lib/multiplayer/mp-debug';
+import { mplog, sid } from '../../../shared/lib/multiplayer/mp-debug';
 import { recallParty } from '../../services/party/remembered-party';
 import {
     BOSS_BATTLE_BGM,
@@ -495,6 +500,8 @@ export class DungeonScene extends BaseScene {
     private pendingRevives = new Map<string, string>();
     /** Sprite-less teammate grid mirrors (doc 10 §2), keyed by peer id. */
     private peerMirrors = new Map<string, RemotePeerEntity>();
+    /** Enemies a `strikeResolved` already logged as fainted (`landStrikeHit`). */
+    private strikeFaints = new Set<string>();
     private sparResultDialog?: DialogRef<SparResultChoice, SparResultDialogComponent>;
     /** Seeded (pre-rank-offset) spawn tile — MP peer-roster seeding needs it. */
     private mpSeededSpawn: { x: number; y: number } | null = null;
@@ -1281,6 +1288,10 @@ export class DungeonScene extends BaseScene {
     private mirrorStrikeToParty(strike: PlayerStrike): void {
         try {
             if (!this.session.isActive() || !this.playerAdapter) return;
+            if (this.floorSync.hostResolvesCombat()) {
+                this.submitHostStrike(strike, this.playerAdapter.stats.travelSpeed ?? 1);
+                return;
+            }
             this.submitAttack(strike, this.playerAdapter.stats.travelSpeed ?? 1);
             if (!this.floorSync.isHosting()) return;
             for (const enemy of this.enemies) {
@@ -1295,8 +1306,43 @@ export class DungeonScene extends BaseScene {
         }
     }
 
+    /**
+     * FLOOR HOST, host-combat floor (doc 55 ticket 6): our strike goes out
+     * as the same ONE ordered outcome a teammate's does — `strikeResolved`,
+     * then its KOs — in place of the `peerActed` and per-enemy HP we used
+     * to send. Its hits name enemies and escorts only: a hit on a teammate
+     * still reaches them as friendly fire (`attackHitPeer`), and theirs to
+     * apply, so it is left off rather than carried twice.
+     */
+    private submitHostStrike(strike: PlayerStrike, spd: number): void {
+        const adapter = this.playerAdapter!;
+        const hits = strike.hits.filter(hit => hit.targetPeerId === undefined);
+        for (const hit of hits) {
+            const id = hit.targetEnemyId ?? hit.targetEscortId;
+            if (id !== undefined && hit.hpAfter !== undefined) this.lastEnemyHpSync.set(id, hit.hpAfter);
+        }
+        this.floorSync.submitHostStrike({
+            moveName: strike.action.moveName ?? 'Tackle',
+            direction: strike.action.direction ?? adapter.direction,
+            at: { ...adapter.position },
+            spd,
+            strikes: [{
+                vfx: strike.vfx,
+                ...(Object.keys(strike.sfx).length > 0 ? { sfx: strike.sfx } : {}),
+                hits,
+            }],
+            log: strike.log,
+            defeats: hits.flatMap(hit => (hit.fainted && hit.targetEnemyId ? [hit.targetEnemyId] : [])),
+            hitDelayMs: strike.hitDelayMs,
+            animMs: strike.animMs,
+            followUp: strike.followUp,
+        });
+    }
+
     private submitAttack(
-        strike: Omit<PlayerStrike, 'action'> & { action: { direction?: string; moveName?: string } },
+        strike: Pick<PlayerStrike, 'vfx' | 'sfx' | 'hitDelayMs' | 'animMs' | 'followUp'> & {
+            action: { direction?: string; moveName?: string };
+        },
         spd: number,
     ): void {
         const { action, vfx, followUp } = strike;
@@ -3598,6 +3644,13 @@ export class DungeonScene extends BaseScene {
                 );
             this.floorSync.onEnemyDamageIntent = (enemyId, damage, fromPeerId) =>
                 this.applyTeammateEnemyDamage(enemyId, damage, fromPeerId);
+            // Host-authoritative combat (doc 55 §4.3): a teammate's strike is
+            // resolved HERE, on our engine, and comes back to every screen —
+            // ours included — as one ordered `strikeResolved`.
+            this.floorSync.onStrikeIntent = (fromPeerId, seq, intent) =>
+                this.resolveTeammateStrike(fromPeerId, seq, intent);
+            this.floorSync.onStrikeResolved = (strike, hosting) =>
+                this.renderResolvedStrike(strike, hosting);
             this.floorSync.onEscortDamageIntent = (escortId, damage) => {
                 if (!this.floorSync.isHosting()) return;
                 const escort = this.entityGrid?.getAllAllies().find(ally => ally.id === escortId);
@@ -3674,6 +3727,7 @@ export class DungeonScene extends BaseScene {
             this.enemyBodyRetryAt.clear();
             this.creditedDefeats.clear();
             this.faintingEnemies.clear();
+            this.strikeFaints.clear();
             this.peerMirrors.clear(); // fresh grid per floor build
             // Stair vote (doc 10 §3): teammates' proposals/readiness land here
             this.session.onStairsVote = (payload, fromPeerId) =>
@@ -4572,8 +4626,13 @@ export class DungeonScene extends BaseScene {
             this.showDamageNumber(data.entityId, data.damage, data.visualDelayMs ?? 0);
             // Swinging at the shopkeeper is its own kind of robbery (EoS):
             // he stops minding the counter and the brothers come running.
+            // Only for a hit WE resolved: a replicated one was reported as an
+            // assault by whoever did resolve it (the attacker, or the floor
+            // host's `strikeResolved`), and a second report here would name
+            // the wrong thief and print the line twice.
             if (
                 BALANCE.kecleonAggro.onDamage &&
+                !data.replicated &&
                 data.damage > 0 &&
                 this.shopkeeper?.isPassive &&
                 data.entityId === this.shopkeeper.id
@@ -6876,6 +6935,196 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * FLOOR HOST, host-combat floor (doc 55 §4.3): a teammate's `strike`,
+     * resolved on our engine against our copies (`resolveHostedStrike`),
+     * then the parts of a KO the resolver leaves to the engine's own defeat
+     * pipeline, which a teammate's kill never runs here: the escort lost,
+     * and Aftermath. `FloorHost` orders the rest (the EXP roster, the shop,
+     * the outlaw) from the outcome.
+     */
+    private resolveTeammateStrike(
+        fromPeerId: string,
+        seq: number,
+        intent: StrikeIntent,
+    ): HostStrikeOutcome | StrikeRefusal {
+        const engine = this.turnEngine;
+        // A spar keeps its owner-authoritative hits (doc 25): no host combat.
+        if (!engine || !this.floorSync.hostResolvesCombat()) return 'sheet';
+        const outcome = resolveHostedStrike(
+            {
+                engine,
+                floorSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()),
+                localPeerId: this.session.selfId,
+                runCap: this.runLevelCap(),
+                sharedPos: peerId => this.floorSync.peerSharedPos(peerId),
+                mirrorAt: (peerId, at, sheet) => this.strikeMirror(peerId, at, sheet),
+                bystanders: peerId => [
+                    ...(this.playerAdapter ? [this.playerAdapter] : []),
+                    ...[...this.peerMirrors].filter(([id]) => id !== peerId).map(([, mirror]) => mirror),
+                ],
+                note: message => mplog('host', message),
+            },
+            fromPeerId,
+            seq,
+            intent,
+        );
+        if (typeof outcome === 'string') {
+            mplog('host', `strike #${seq} from ${sid(fromPeerId)} refused: ${outcome}`);
+            return outcome;
+        }
+        this.settleTeammateKos(fromPeerId, outcome);
+        return outcome;
+    }
+
+    /** The KO side effects `resolveTeammateStrike` owns (see there). */
+    private settleTeammateKos(fromPeerId: string, outcome: HostStrikeOutcome): void {
+        const engine = this.turnEngine!;
+        const mirror = this.peerMirrors.get(fromPeerId);
+        for (const hit of outcome.strikes.flatMap(strike => strike.hits)) {
+            if (!hit.fainted || !hit.targetEscortId) continue;
+            this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-fallen');
+            engine.defeatReplicatedEscort(hit.targetEscortId);
+        }
+        for (const enemyId of outcome.defeats) {
+            const enemy = engine.findEnemyBody(enemyId);
+            if (!enemy) continue;
+            let said = false;
+            const blast = engine.applyAftermath(enemy, {
+                say: (key, params) => {
+                    said ||= key === 'dungeon.log.ability.aftermath';
+                    outcome.log.push(logLine(key, params));
+                },
+                spares: body => body.isPlayer === true || body.isAlly === true,
+            });
+            // The attacker is a mirror, which the blast passes over: its
+            // share is its owner's to take, through `self`.
+            if (blast > 0 && mirror && chebyshev(mirror.position, enemy.position) === 1) {
+                outcome.self = { ...outcome.self, damage: (outcome.self?.damage ?? 0) + blast };
+                if (!said) outcome.log.push(logLine('dungeon.log.ability.aftermath', { name: enemy.speciesName }));
+            }
+        }
+    }
+
+    /**
+     * The mirror a teammate's strike resolves from, on its ordered tile. One
+     * presence has not built yet is built from the sheet, the way the
+     * presence reconcile would (it adopts it on its next tick).
+     */
+    private strikeMirror(peerId: string, at: GridPosition, sheet: CombatSheet): RemotePeerEntity | undefined {
+        const grid = this.entityGrid;
+        if (!grid) return undefined;
+        const mirror = this.peerMirrors.get(peerId);
+        if (mirror && grid.isIndexed(mirror)) {
+            this.reconcileCommittedPeerPosition(peerId, at);
+            return mirror;
+        }
+        if (mirror) {
+            grid.remove(mirror);
+            this.peerMirrors.delete(peerId);
+        }
+        if (!this.knownSpecies(sheet.species) || grid.getAt(at)) return undefined;
+        const built = new RemotePeerEntity(peerId, sheet.species!, sheet.level ?? BALANCE.starterLevel, { ...at });
+        grid.add(built);
+        this.peerMirrors.set(peerId, built);
+        return built;
+    }
+
+    /**
+     * The run's one first-clear cap (doc 55 §4.7) that a teammate's sheet is
+     * clamped to: the dungeon's, while any member of the run has not cleared
+     * it (`hostFirstClear`), and none once every member has. A member's own
+     * cap (a late joiner, §5.2) rides their sheet's `levelCap`.
+     */
+    private runLevelCap(): number | undefined {
+        return (
+            firstClearLevelCap(this.run.dungeon(), {
+                kind: this.run.capRunKind(),
+                cleared: true,
+                hostFirstClear: this.run.hostFirstClear(),
+            }) ?? undefined
+        );
+    }
+
+    /**
+     * A strike the floor host resolved (doc 55 §4.5), on every screen but
+     * the attacker's — the host's included, for a teammate's strike. Each
+     * swing runs on the attacker's timeline (`renderPeerAttack`): swing,
+     * particles and sound at its hit, and at the hit (+ flight) the number,
+     * which is the HIT's damage on every screen (§5.5), never what was left
+     * of the target. The log lands with the last swing's hit.
+     *
+     * Off the host this also applies the outcome to our copies: each hit's
+     * HP after, its statuses and stages. The host's engine already did.
+     * A hit on OUR leader is ours to take (owner authority), wherever we are.
+     */
+    private renderResolvedStrike(
+        strike: Extract<FloorEventBody, { kind: 'strikeResolved' }>,
+        hosting: boolean,
+    ): Promise<void> | void {
+        const engine = this.turnEngine;
+        if (!engine) return;
+        const timing = {
+            hitDelayMs: strike.hitDelayMs,
+            animMs: strike.animMs,
+        };
+        const onUs: Promise<void>[] = [];
+        for (const swing of strike.strikes) {
+            this.renderPeerAttack({
+                peerId: strike.peerId,
+                direction: strike.direction,
+                moveName: strike.moveName,
+                vfx: swing.vfx,
+                sfx: swing.sfx,
+                ...timing,
+            });
+            for (const hit of swing.hits) {
+                if (hit.targetEnemyId !== undefined) {
+                    this.landStrikeHit(strike.peerId, hit.targetEnemyId, hit, hosting);
+                } else if (hit.targetEscortId !== undefined && hit.hpAfter !== undefined) {
+                    this.lastEnemyHpSync.set(hit.targetEscortId, hit.hpAfter);
+                    if (!hosting) engine.setReplicatedEscortHp(hit.targetEscortId, hit.hpAfter);
+                } else if (hit.targetPeerId === this.session.selfId && !hit.miss) {
+                    onUs.push(engine.applyPeerAttackOnSelf(strike.peerId, hit, strike.moveName));
+                }
+            }
+        }
+        const print = () => {
+            for (const line of strike.log) this.dungeonTurnStore.addMessage(line);
+        };
+        const logInMs = this.attackTimeline.outcomeDelayMs(strike.peerId);
+        if (logInMs > 0) this.time.delayedCall(logInMs, print);
+        else print();
+        if (onUs.length === 0) return;
+        return Promise.all(onUs).then(() => undefined);
+    }
+
+    /** One hit of a host-resolved strike on an enemy (`renderResolvedStrike`). */
+    private landStrikeHit(peerId: string, enemyId: string, hit: ReplicatedHit, hosting: boolean): void {
+        const engine = this.turnEngine!;
+        const enemy = engine.findEnemyBody(enemyId);
+        const inMs = this.attackTimeline.outcomeDelayMs(peerId, enemy?.position);
+        // The strike's log says it fainted; the defeat that follows need not.
+        if (hit.fainted) this.strikeFaints.add(enemyId);
+        if (hit.hpAfter !== undefined) this.lastEnemyHpSync.set(enemyId, hit.hpAfter);
+        const damage = hit.miss ? 0 : hit.damage;
+        if (!hosting) {
+            if (hit.hpAfter !== undefined) engine.setReplicatedEnemyHp(enemyId, hit.hpAfter, inMs, damage);
+            if (hit.status?.length || (hit.boosts && Object.keys(hit.boosts).length > 0)) {
+                engine.applyReplicatedEnemyEffect(enemyId, hit.status ?? [], hit.boosts ?? {});
+            }
+            return;
+        }
+        if (!enemy || damage <= 0) return;
+        EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+            entityId: enemyId,
+            damage,
+            remainingHp: Math.max(0, enemy.stats.hp),
+            visualDelayMs: inMs,
+            replicated: true,
+        });
+    }
+
+    /**
      * A teammate's kill: bank our share BEFORE the body leaves the sim —
      * the award reads the species and level off our own copy of the enemy,
      * which is the one thing in this that never crossed the wire.
@@ -6935,10 +7184,14 @@ export class DungeonScene extends BaseScene {
         engine.removeEntity(enemy, { keepBody: true });
         this.enemies = engine.getAllEnemies() as EnemyEntity[];
         this.faintingEnemies.set(enemyId, enemy);
+        // A host-resolved strike's own log already said it fainted.
+        const announced = this.strikeFaints.delete(enemyId);
         const faint = () => {
-            this.dungeonTurnStore.addMessage('dungeon.log.party.peer-defeated', {
-                name: enemy.speciesName,
-            });
+            if (!announced) {
+                this.dungeonTurnStore.addMessage('dungeon.log.party.peer-defeated', {
+                    name: enemy.speciesName,
+                });
+            }
             void Promise.resolve(enemy.playFaint?.()).finally(() => {
                 this.faintingEnemies.delete(enemyId);
                 enemy.destroy();
