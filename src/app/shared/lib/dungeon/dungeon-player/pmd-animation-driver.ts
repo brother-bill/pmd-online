@@ -41,7 +41,12 @@ export interface IDungeonAnimationDriver {
         shadow: Phaser.GameObjects.Sprite;
     };
     ensureAnimations(): void;
-    playWalk(direction: Direction8, fast?: boolean): void;
+    /**
+     * `fast`: `true` is the dungeon run's legs (2.5×); a number is the legs'
+     * own time scale, for a walker whose run is some other multiple of its
+     * walk (`BALANCE.walkerRunLegsTimeScale`).
+     */
+    playWalk(direction: Direction8, fast?: boolean | number): void;
     setIdle(direction: Direction8): void;
     playAttack(direction: Direction8): void;
     updateAttackTint?(sprite: Phaser.GameObjects.Sprite, currentFrameIndex: number): void;
@@ -308,7 +313,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         }
     }
 
-    playWalk(direction: Direction8, fast = false): void {
+    playWalk(direction: Direction8, fast: boolean | number = false): void {
         if (!this.spritesAlive()) return;
         const manager = this.live();
         if (!manager) return;
@@ -317,7 +322,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         this.currentDirection = d;
         const ak = manager.getAnimationKey(animName, d);
         const sk = manager.getShadowAnimationKey(animName, d);
-        const timeScale = fast ? 2.5 : 1;
+        const timeScale = typeof fast === 'number' ? fast : fast ? 2.5 : 1;
         if (hasLiveAnimationFrames(this.scene.anims.get(ak))) {
             // Don't restart if already playing the same walk direction
             if (this.sprite.anims.currentAnim?.key !== ak || !this.sprite.anims.isPlaying) {
