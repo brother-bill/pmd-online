@@ -3,7 +3,7 @@ import { getPMDMove, calcPMDTypeEffectiveness, pmdGenerations } from '../../poke
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../config/balance.config';
 import { chance, randInt, weightedIndex } from '../rng';
 import { chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../grid-util';
-import { areHostile, isEnemy, isNeutralToAi } from './entity-queries';
+import { areHostile, isEnemy, isNeutralToAi, swapsPastShopkeeper } from './entity-queries';
 import type {
     DungeonEntity,
     EntityAction,
@@ -1270,7 +1270,8 @@ export class EnemyAI {
             const occupant = context.getEntityAt(pos);
             if (occupant && occupant.id !== entity.id) {
                 if (pos.x === target.x && pos.y === target.y) return true;
-                return false;
+                // An ally walks through the calm shopkeeper by trading places
+                return swapsPastShopkeeper(entity, occupant);
             }
             return true;
         };

@@ -99,12 +99,14 @@ export interface RunStartPayload {
      */
     raidWeekKey?: string;
     /**
-     * Expeditions only: the run's STARTER (the party's host for this run)
-     * has not cleared this dungeon, so the WHOLE party enters under the
-     * first-clear cap (doc 02 §3.1, owner 2026-10-05) — a member who has
-     * cleared it included. Absent means the host has cleared it, or the host
-     * is on a build that predates the field; either way each member's own
-     * clear record decides, as before. Never sent as `false`.
+     * Expeditions only: the run's starter OR some member it asked has not
+     * cleared this dungeon (or did not say), so the WHOLE party enters under
+     * the first-clear cap (doc 02 §3.1, doc 55 §4.7, owner 2026-10-05) — a
+     * member who has cleared it included. The name predates the any-member
+     * rule and is kept so an older follower obeys it unchanged. Absent means
+     * every member asked has cleared it, or the starter is on a build that
+     * predates the field; either way each member's own clear record decides.
+     * Never sent as `false`.
      */
     hostFirstClear?: true;
 }
@@ -268,6 +270,24 @@ export interface CombatSheet {
     gender?: 'M' | 'F';
     /** PMD travel speed, 0.5 (half) to 4 (quad). */
     travelSpeed?: number;
+    /**
+     * The moveset, in slot order, and its link flags (doc 30 §1.6): what the
+     * host derives a LINKED chain from (`chainForMove`), the same way the
+     * attacker's own engine does. Added by ticket 5.
+     */
+    moves?: string[];
+    moveLinks?: boolean[];
+    /**
+     * The two-turn move this body is mid-charge on (`EntityStats.charging`):
+     * a `strike` naming it is the release, which skips the charge. Absent
+     * leaves the host's own record of the charge turn. Added by ticket 5.
+     */
+    charging?: string;
+    /**
+     * The Counter / Mirror Coat memory (`EntityStats.lastDamageTaken`): the
+     * freshest hit this body took, by category. Added by ticket 5.
+     */
+    lastDamageTaken?: { physical?: number; special?: number };
 }
 
 /** What the host's resolution did to the ACTOR's own body (recoil, drain, Rest). */
@@ -416,6 +436,16 @@ export type FloorIntent =
      * `cause` distinguishes the one debt-free trigger, striking the keeper.
      */
     | { kind: 'kecleonTheft'; cause?: 'unpaid' | 'assault' }
+    /**
+     * One of my party's allies (a roster ally, or the escort the host
+     * simulates) walked into the calm Kecleon shopkeeper and they traded
+     * places (owner 2026-10-05): he stood on `from` and stands on `to` now.
+     * Allies are not in shared state, so this carries only his half. Costs
+     * no action — the ally's step was the round's, not the player's. The
+     * host orders it as an `enemyActed` step with `swap`; refused, it
+     * re-asserts the tile he is really on, which trades the ally back.
+     */
+    | { kind: 'shopkeeperSwap'; from: GridPos; to: GridPos }
     /**
      * The owner has resolved some or all of their host-visible Kecleon debt.
      * Payment settles every held ware. A return names the original shelf
@@ -682,6 +712,13 @@ export type FloorEventBody =
           at?: GridPos;
           /** Host-resolved outcome, one entry per target (attacks only). */
           hits?: ReplicatedHit[];
+          /**
+           * The calm shopkeeper trading places with somebody who walked into
+           * him (owner 2026-10-05) — a step the host's own sim never took,
+           * so the HOST replays this one too. Idempotent where he already
+           * stands; onto one of the replaying client's own allies, a trade.
+           */
+          swap?: boolean;
       }
     /** Authoritative enemy HP (host-applied damage from any peer). */
     /**

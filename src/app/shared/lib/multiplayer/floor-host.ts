@@ -1,6 +1,14 @@
 import { BALANCE } from '../../config/balance.config';
-import { chebyshev } from '../dungeon/grid-util';
-import type { FloorEvent, FloorEventBody, FloorIntent, PeerVfxHit, ReplicatedHit } from './protocol';
+import { KECLEON_SHOPKEEPER_ID } from '../../config/kecleon-shop.config';
+import { chebyshev, deltaToDir } from '../dungeon/grid-util';
+import type {
+    FloorEvent,
+    FloorEventBody,
+    FloorIntent,
+    GridPos,
+    PeerVfxHit,
+    ReplicatedHit,
+} from './protocol';
 import type { FloorSimState } from './floor-state';
 import {
     applyEvent,
@@ -219,6 +227,28 @@ export class FloorHost {
                 // same-tile race with a teammate already takes — and their
                 // local engine, which never walks into an enemy on purpose,
                 // learns its board was stale.
+                // …except the calm Kecleon shopkeeper (owner 2026-10-05),
+                // whom a DELIBERATE step trades places with, exactly like a
+                // teammate below. His half is an enemy step marked `swap`,
+                // which every client replays (this one included — its own sim
+                // never took it), and it is ordered FIRST: the mover's mirror
+                // yields his tile and parks on the one he left
+                // (`EntityGrid.claimStep`), while the mover's own client —
+                // which traded locally — already has him there.
+                const keeperStep =
+                    peer && intent.swap ? shopkeeperSwapStep(state, peer.pos, intent.to) : undefined;
+                if (peer && keeperStep) {
+                    return this.spendAndMaybeAdvance(state, [
+                        this.emit(keeperStep),
+                        this.emit({
+                            kind: 'peerMoved',
+                            peerId: from,
+                            to: intent.to,
+                            roomIndex: intent.roomIndex,
+                            spd: intent.spd,
+                        }),
+                    ]);
+                }
                 if (peer && (enemyAt(state, intent.to) || escortAt(state, intent.to))) {
                     return [
                         this.emit({
@@ -654,6 +684,38 @@ export class FloorHost {
                 })];
             }
 
+            case 'shopkeeperSwap': {
+                // An ally's walk past the calm shopkeeper (owner 2026-10-05).
+                // The ally is not in shared state, so the host checks the
+                // half it can see: he is calm and on `from`, and `to` is one
+                // step away and held by nobody shared. Refused, his real tile
+                // is re-asserted, so the sender — who already traded locally
+                // — gets him back, and its ally with him (`swap` steps onto
+                // the sender's own ally trade, see `applyReplicatedEnemyMove`).
+                if (!state.peers[from]) return [];
+                const keeper = state.enemies?.[KECLEON_SHOPKEEPER_ID];
+                if (!keeper || keeper.pos.x < 0 || keeper.hp === 0) return [];
+                const accepted =
+                    !state.shopHostile &&
+                    keeper.pos.x === intent.from.x &&
+                    keeper.pos.y === intent.from.y &&
+                    chebyshev(intent.from, intent.to) === 1 &&
+                    !peerAt(state, intent.to) &&
+                    !enemyAt(state, intent.to) &&
+                    !escortAt(state, intent.to);
+                const at = accepted ? intent.to : keeper.pos;
+                return [this.emit({
+                    kind: 'enemyActed',
+                    enemyId: KECLEON_SHOPKEEPER_ID,
+                    action: 'move',
+                    direction: accepted
+                        ? deltaToDir(intent.to.x - intent.from.x, intent.to.y - intent.from.y)
+                        : keeper.dir,
+                    to: { ...at },
+                    swap: true,
+                })];
+            }
+
             case 'kecleonTheft': {
                 // An unpaid exit is host-validated against the shared claim
                 // ledger. Assault is the one debt-free cause: damage to the
@@ -1081,4 +1143,29 @@ export class FloorHost {
     stateHashEvent(hash: number): FloorEvent {
         return { seq: this.nextSeq - 1, floor: this.floor, body: { kind: 'stateHash', hash } };
     }
+}
+
+/**
+ * The shopkeeper's half of a walk past him (owner 2026-10-05): he steps
+ * onto the mover's tile. Only while the shop is calm — a hostile Kecleon is
+ * an enemy like any other, and a step into him is the 'occupied' rejection —
+ * and only from an adjacent tile, since anything else is a mover whose view
+ * of the board was stale, and he would be teleported rather than stepped.
+ */
+export function shopkeeperSwapStep(
+    state: FloorSimState,
+    from: GridPos,
+    to: GridPos,
+): FloorEventBody | undefined {
+    if (state.shopHostile) return undefined;
+    if (enemyAt(state, to) !== KECLEON_SHOPKEEPER_ID) return undefined;
+    if (chebyshev(from, to) !== 1) return undefined;
+    return {
+        kind: 'enemyActed',
+        enemyId: KECLEON_SHOPKEEPER_ID,
+        action: 'move',
+        direction: deltaToDir(from.x - to.x, from.y - to.y),
+        to: { ...from },
+        swap: true,
+    };
 }

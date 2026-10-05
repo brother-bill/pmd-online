@@ -36,6 +36,7 @@ import type {
 import { PRESENCE_LOCATIONS } from '../../config/scene-registry';
 import { DEFAULT_PMD_STAT_STAGES } from '../pokemon-data/pmd-types';
 import { IQ_SKILLS } from '../pokemon-data/pmd-iq-data.generated';
+import { MAX_MOVES } from '../../types/pokemon';
 import type { LogLine, LogParams } from '../dungeon/turn-system/log-line';
 import type {
     CombatSheet,
@@ -387,8 +388,9 @@ const amount = (value: unknown): number | null => {
 
 /**
  * Where a combat log line's key may live. `dungeon.log.` is the combat log's
- * own namespace (doc 30 §1.7) and the rule. `story.dungeon.` is the turn
- * system's four stragglers that still log under the dungeon UI's namespace
+ * own namespace (doc 30 §1.7) and the rule. The story.dungeon namespace is
+ * the turn system's four stragglers that still log under the dungeon UI's
+ * namespace
  * (`story.dungeon.item.no-effect`, `.item.orb-thrown`, `.item.orb-no-effect`,
  * `.status.unaffected`): a host resolving an orb or a status move against an
  * immune foe puts exactly those in an outcome's `log`, and refusing them here
@@ -422,6 +424,7 @@ const MAX_TRAVEL_SPEED = 4;
 const MAX_SHEET_STAT = 1_000_000;
 const STAT_STAGE_KEYS = Object.keys(DEFAULT_PMD_STAT_STAGES);
 const BONUS_KEYS = ['atk', 'def', 'spAtk', 'spDef'] as const;
+const DAMAGE_MEMORY_KEYS = ['physical', 'special'] as const;
 
 /**
  * One combat log line (doc 30 §1.7): a key in the combat log's namespace and
@@ -504,10 +507,19 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
         ),
     );
     const gender = optional(raw['gender'], v => oneOf(v, ['M', 'F'] as const));
+    const moves = optional(raw['moves'], v => list(v, MAX_MOVES, entry => id(entry)));
+    const moveLinks = optional(raw['moveLinks'], v => list(v, MAX_MOVES, flag));
+    const charging = optional(raw['charging'], v => id(v));
+    const lastDamageTaken = optional(raw['lastDamageTaken'], v =>
+        map(v, DAMAGE_MEMORY_KEYS.length, (entry, key) =>
+            oneOf(key, DAMAGE_MEMORY_KEYS) ? sheetStat(entry) : null,
+        ),
+    );
     if (Object.values(labels).some(bad) || Object.values(numbers).some(bad)) return null;
     if (bad(iqSkills) || bad(sheetStatuses) || bad(statStages) || bad(combatBonuses) || bad(gender)) {
         return null;
     }
+    if (bad(moves) || bad(moveLinks) || bad(charging) || bad(lastDamageTaken)) return null;
     const sheet: CombatSheet = {};
     for (const [key, value] of Object.entries({ ...labels, ...numbers })) {
         if (value !== undefined) (sheet as Record<string, unknown>)[key] = value;
@@ -519,6 +531,10 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     if (statStages !== undefined) sheet.statStages = statStages;
     if (combatBonuses !== undefined) sheet.combatBonuses = combatBonuses;
     if (gender !== undefined) sheet.gender = gender;
+    if (moves !== undefined) sheet.moves = moves;
+    if (moveLinks !== undefined) sheet.moveLinks = moveLinks;
+    if (charging !== undefined) sheet.charging = charging;
+    if (lastDamageTaken !== undefined) sheet.lastDamageTaken = lastDamageTaken;
     return sheet;
 }
 
@@ -670,6 +686,12 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
                 floor: floor ?? undefined,
                 transitionId: transitionId ?? undefined,
             };
+        }
+        case 'shopkeeperSwap': {
+            const from = tile(raw['from']);
+            const to = tile(raw['to']);
+            if (!from || !to) return null;
+            return { kind: 'shopkeeperSwap', from, to };
         }
         case 'kecleonTheft': {
             const cause = optional(raw['cause'], v => oneOf(v, ['unpaid', 'assault'] as const));
@@ -1135,8 +1157,9 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const moveName = optional(raw['moveName'], v => id(v));
             const at = optional(raw['at'], tile);
             const hits = optional(raw['hits'], replicatedHits);
+            const swap = optional(raw['swap'], flag);
             if (!enemyId || !action || !direction) return null;
-            if (bad(to) || bad(moveName) || bad(at) || bad(hits)) return null;
+            if (bad(to) || bad(moveName) || bad(at) || bad(hits) || bad(swap)) return null;
             return {
                 kind: 'enemyActed',
                 enemyId,
@@ -1146,6 +1169,7 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
                 moveName: moveName ?? undefined,
                 at: at ?? undefined,
                 hits: hits ?? undefined,
+                swap: swap ?? undefined,
             };
         }
         case 'enemyHpSet': {

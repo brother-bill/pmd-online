@@ -5,6 +5,7 @@ import type { PMDStatStages } from '../../pokemon-data';
 import type { TerrainTraversal } from './terrain-traversal';
 import type { AllyTactic } from './ally-tactics';
 import type { LogLine, LogParams } from './log-line';
+import type { AppEvents, EventMap } from '../../../events/event-types';
 
 export interface GridPosition {
     x: number;
@@ -291,6 +292,13 @@ export interface EntityStats {
     gender?: 'M' | 'F';
     /** Resolved IQ group ('A'..'J') — gates which IQ skills are active. */
     iqGroup?: string;
+    /**
+     * The active IQ skills BY NAME, replacing the `iq` + `iqGroup` derivation.
+     * Set only on a teammate's mirror from its `CombatSheet` (doc 55 §4.2):
+     * the owner says which skills its body has, and the host resolves with
+     * exactly those. Absent everywhere else, so nothing local changes.
+     */
+    iqSkills?: string[];
     types: TypeName[];
     ability?: string;
     statStages: PMDStatStages;
@@ -422,6 +430,14 @@ export interface DungeonEntity {
      */
     isPassive?: boolean;
     /**
+     * The shopkeeper's own tile (doc 30 §1.3): the ring tile he stood on when
+     * the shop opened. A walk past him trades places (owner 2026-10-05), and
+     * on his next turn of nobody doing so he steps back toward it
+     * (`TurnEngine.shopkeeperReturnStep`). Unset on a copy built from the
+     * host's roster, where the nearest ring tile stands in.
+     */
+    shopPost?: GridPosition;
+    /**
      * Decoy (Substitute / PMD's Decoy Maker, doc 30 §1.1): a bait body on
      * the caster's side that foes aggro onto instead of the real target.
      * It stands on the grid and it can be hit, and that is ALL it is — it
@@ -456,7 +472,26 @@ export interface DungeonEntity {
     destroy(): void;
 }
 
+/** The EventBus events combat resolution raises: a hit, a faint, the blast flash. */
+type CombatEventKey =
+    | typeof AppEvents.ENTITY_DAMAGED
+    | typeof AppEvents.ENTITY_DEFEATED
+    | typeof AppEvents.SCREEN_FLASH;
+
+/** One of them, with its payload — what `captureCombatEvent` receives. */
+export type CombatEvent = {
+    [K in CombatEventKey]: { event: K; payload: EventMap[K] };
+}[CombatEventKey];
+
 export interface TurnEngineContext {
+    /**
+     * Host-resolved party strike (doc 55 §4.3): when set, `CombatResolver`
+     * hands every event it would have emitted on the EventBus to this hook
+     * INSTEAD, so a teammate's resolution draws nothing on the host's screen
+     * at resolve time — its numbers, flashes and faints travel in the outcome
+     * event and play on the timeline every screen shares. Solo never sets it.
+     */
+    captureCombatEvent?(combatEvent: CombatEvent): void;
     getEntityAt(pos: GridPosition): DungeonEntity | undefined;
     canMoveTo(entity: DungeonEntity, pos: GridPosition): boolean;
     isWalkable(pos: GridPosition): boolean;

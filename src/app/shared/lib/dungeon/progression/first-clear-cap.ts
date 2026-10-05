@@ -36,19 +36,25 @@ import { levelForXp, xpForLevel } from './xp-engine';
  * - Persistence writes the real level back (`bankedLevel`), never the
  *   cap, so the save's level, stats and XP only ever move by what was earned.
  *
- * The cap is decided ONCE, at entry, from this client's own clear record —
- * and, in a party, the host's (below). The clear is recorded while the run
- * is still closing, so a later reader of the record would see "cleared" for
- * the very run that was capped — the mark on the stats is what persistence
+ * The cap is decided ONCE, at entry. The clear is recorded while the run is
+ * still closing, so a later reader of the record would see "cleared" for the
+ * very run that was capped — the mark on the stats is what persistence
  * reads, never the record.
  *
- * In a party (owner, 2026-10-05) the HOST — the member who started the run —
- * decides for everyone when it is their first time: the run start carries
- * `hostFirstClear`, and every member enters capped, a member who has cleared
- * it included, so a veteran cannot carry a newcomer host through at full
- * level. When the host HAS cleared it nothing changes: each member's own
- * record still applies, so a newcomer following a veteran is capped and the
- * veteran is not. Both are the owner's rule; there is no third.
+ * In a party the run has ONE cap (owner, 2026-10-05; doc 55 §4.7): no member
+ * enters uncapped while any member of the run has not cleared the dungeon.
+ * The member who starts or resumes the run asks every connected member for
+ * their record over the mission-plan exchange (`MissionPlanResponse.
+ * cleared`), and the run start carries `hostFirstClear` when the starter OR
+ * any of them has not cleared it — so every member enters capped, a member
+ * who has cleared it included, and pressing Enter or Resume as a veteran
+ * lifts nothing. The unknowns count as uncleared (doc 55 §5.1): a member who
+ * does not answer in `BALANCE.partyMissionPlanWaitMs`, or answers without
+ * `cleared` (an older build), caps the party (`everyMemberCleared`). With no
+ * `hostFirstClear` every member has cleared it, and each member's own record
+ * still applies — which only matters to a late joiner: one who has not
+ * cleared it is capped by their own record and does not re-cap the members
+ * already inside (doc 55 §5.2).
  */
 
 /** Which kind of run is being entered — only an expedition is capped. */
@@ -57,13 +63,15 @@ export type CapRunKind = 'expedition' | 'pit' | 'raid' | 'dojo';
 /**
  * The first-clear cap for a run, or null for none.
  *
- * - An expedition into a dungeon this save has not cleared, or one the
- *   party's host has not (`hostFirstClear`) whatever this save says: the
- *   dungeon's `recommendedLevel` — the one source, the same number the gate states —
+ * - An expedition into a dungeon this save has not cleared, or one some
+ *   member of the party has not (`hostFirstClear`) whatever this save says:
+ *   the dungeon's `recommendedLevel` — the one source, the same number the
+ *   gate states —
  *   floored at `BALANCE.starterLevel`, so the early dungeons recommended
  *   below it (Tiny Woods, Lv 3) never pull a new save's starters down.
- * - Cleared, and the host (if any) has cleared it too: null. A solo run
- *   never comes back under the cap; a party run only under a host's first.
+ * - Cleared, and every member of the run (if any) has cleared it too: null.
+ *   A solo run never comes back under the cap; a party run only under some
+ *   member's first.
  * - The pit, a raid, a dojo bout: null. Each has its own entry rule (the
  *   pit's level-5 copies, the raid's fixed endgame curve, the dojo's
  *   ruleset sync) and that rule already decides the level; a raid also
@@ -75,13 +83,30 @@ export function firstClearLevelCap(
         kind: CapRunKind;
         /** THIS save's clear record. */
         cleared: boolean;
-        /** The run's host has not cleared it (`RunStartPayload.hostFirstClear`). */
+        /** Some member of the run has not cleared it (`RunStartPayload.hostFirstClear`). */
         hostFirstClear?: boolean;
     },
 ): number | null {
     if (!def || opts.kind !== 'expedition') return null;
     if (opts.cleared && !opts.hostFirstClear) return null;
     return Math.max(recommendedLevel(def.index), BALANCE.starterLevel);
+}
+
+/**
+ * Has every member the starter asked cleared the dungeon (doc 55 §4.7)?
+ * `expected` is who was asked; `answers` holds each answer's `cleared`, keyed
+ * by the TRANSPORT's peer id. A member missing from `answers` (no answer in
+ * time) or answering `undefined` (an older build) counts as not cleared
+ * (doc 55 §5.1). Nobody asked: true — a party of one is the starter's record.
+ */
+export function everyMemberCleared(
+    expected: Iterable<string>,
+    answers: ReadonlyMap<string, boolean | undefined>,
+): boolean {
+    for (const peerId of expected) {
+        if (answers.get(peerId) !== true) return false;
+    }
+    return true;
 }
 
 /**

@@ -50,6 +50,8 @@ export class EnemyEntity implements DungeonEntity {
     isShiny = false;
     /** Kecleon behind his counter: solid, targetable, takes no turn (doc 30 §1.3). */
     isPassive = false;
+    /** His own ring tile, to walk back to after a swap (`DungeonEntity.shopPost`). */
+    shopPost?: GridPosition;
     /** Mega forme suffix when an ally mega-evolves via a held stone. */
     megaForme?: string;
 

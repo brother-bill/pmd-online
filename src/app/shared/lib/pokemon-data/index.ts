@@ -40,6 +40,7 @@ export {
     isMegaStone,
     resolveMega,
     megaEligibility,
+    megaFormeByName,
     speciesDisplayName,
 } from './pmd-mega';
 

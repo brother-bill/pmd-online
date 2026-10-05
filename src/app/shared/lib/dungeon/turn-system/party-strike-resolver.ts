@@ -1,0 +1,378 @@
+import { hashString } from '@singularity/pmd-contracts';
+import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import { DIRECTION_OFFSETS } from '../grid-util';
+import { chance, mixSeed, withSeededRng } from '../rng';
+import { BALANCE } from '../../../config/balance.config';
+import { getPMDMove } from '../../pokemon-data';
+import type { PeerSelfEffect, ResolvedStrike } from '../../multiplayer/protocol';
+import { chainForMove, linkAccuracyScale } from '../progression/move-links';
+import { abilityDoubleStrikes } from './ability-engine';
+import { CombatResolver } from './combat-resolver';
+import { strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
+import { rollConfusedDirection } from './confusion-roll';
+import type { EntityAction, EntityStats, TurnEngineContext } from './entity-types';
+import { iqExtraStrikeChance } from './iq-skills';
+import { logLine, type LogLine } from './log-line';
+import type { RemotePeerEntity } from './remote-peer-entity';
+import { replicatedHitsFromResults } from './replicated-hits';
+import { StatusEngine } from './status-engine';
+
+/** The slice of a `strike` intent the resolver reads (doc 55 §4.2). */
+export interface PartyStrikeIntent {
+    /** Absent = the regular attack. */
+    moveName?: string;
+    direction: string;
+}
+
+/** Which action this is: the floor it happened on, and its sender's `seq`. */
+export interface PartyStrikeSeed {
+    floorSeed: number;
+    seq: number;
+}
+
+export interface PartyStrikeOptions {
+    /** The host's own peer id, so a hit on the host's leader names it. */
+    localPeerId?: string;
+}
+
+/**
+ * Everything one teammate's action did, as the floor host resolved it — what
+ * ticket 6 puts on `strikeResolved` (+ `enemyDefeated` per KO).
+ */
+export interface PartyStrikeResolution {
+    /** The direction the action actually went: a confused swing's is a roll. */
+    direction: Direction8;
+    /** Confusion redirected (or, with Nontraitor boxed in, held) the swing. */
+    confused: boolean;
+    /** One entry per swing: a multi-hit's every hit, a chain's every move. */
+    strikes: ResolvedStrike[];
+    /** What the action did to the attacker's own body; its owner applies it. */
+    self: PeerSelfEffect;
+    /** Every line the resolution logged, in order. Nothing reached the host's log. */
+    log: LogLine[];
+    /** Enemies this action knocked out, in the order they fell. */
+    defeats: string[];
+    /** PP the owner still owes past its own cast (Pressure, No-Charger). */
+    extraPp: { moveName: string; amount: number }[];
+}
+
+/**
+ * The action's private stream seed (doc 55 §4.3): the floor, the sender, and
+ * its per-floor `seq`. A re-sent intent, or a successor host re-resolving
+ * one, lands on the same numbers.
+ */
+export function partyStrikeSeed(floorSeed: number, peerId: string, seq: number): number {
+    return mixSeed(floorSeed, hashString(peerId) ^ seq);
+}
+
+/**
+ * The floor host resolves a teammate's strike (doc 55 §4.3, the owner's rule:
+ * the host resolves every roll on a shared target). Fold the strike's
+ * `CombatSheet` onto `mirror` first (`applyCombatSheet`) and stand it on its
+ * ordered tile; this then runs the action through the host's own engine.
+ *
+ * Every draw comes from a sub-stream (`partyStrikeSeed`), so the host's
+ * `gameplayRng` — enemy AI, and everything solo play draws — never moves.
+ * The confusion roll, the multi-hit count, accuracy, crits, damage variance,
+ * secondaries and Extra Striker are all on it.
+ *
+ * Nothing is drawn or printed on the host's screen while it runs: the
+ * resolver's EventBus emits go to `captureCombatEvent` and are dropped (the
+ * outcome carries what they said), and every log line — the resolver's and
+ * the host's own status/wake hooks' — lands in `log`. The engine's side
+ * effects on its copies are real: enemy HP, statuses and stages, the mirror's
+ * body. `resolve()` is synchronous, so the scoped stream cannot leak.
+ *
+ * What the owner decides before it sends is not re-decided here: PP, a seal,
+ * Taunt, Encore's rewrite and whether its body could act at all. A strike
+ * naming the move the mirror is charging is its release.
+ */
+export function resolvePartyStrike(
+    ctx: TurnEngineContext,
+    mirror: RemotePeerEntity,
+    intent: PartyStrikeIntent,
+    seed: PartyStrikeSeed,
+    options: PartyStrikeOptions = {},
+): PartyStrikeResolution {
+    return withSeededRng(partyStrikeSeed(seed.floorSeed, mirror.peerId, seed.seq), () =>
+        resolveOnStream(ctx, mirror, intent, options),
+    );
+}
+
+function resolveOnStream(
+    ctx: TurnEngineContext,
+    mirror: RemotePeerEntity,
+    intent: PartyStrikeIntent,
+    options: PartyStrikeOptions,
+): PartyStrikeResolution {
+    const log: LogLine[] = [];
+    const selfStatus: string[] = [];
+    const extraPp: PartyStrikeResolution['extraPp'] = [];
+    const stagesBefore = { ...mirror.stats.statStages };
+    const speedBefore = mirror.stats.travelSpeed ?? 1;
+    const hp = watchHp(mirror.stats);
+
+    const context = capturingContext(ctx, host => ({
+        addMessage: (key, params) => log.push(typeof key === 'string' ? logLine(key, params) : key),
+        // Dropped on purpose: the hit's number, the faint and the flash are
+        // all in the outcome, and the timeline plays them (doc 55 §4.5).
+        captureCombatEvent: () => undefined,
+        applyStatusToEntity: (target, status, source, data) => {
+            const applied = host.applyStatusToEntity?.(target, status, source, data) ?? false;
+            if (applied && target === mirror) selfStatus.push(status);
+            return applied;
+        },
+        // The owner's PP tracker, not ours: report it, spend nothing here.
+        spendExtraPp: (entity, moveName, amount) => {
+            if (entity === mirror) extraPp.push({ moveName, amount });
+            else host.spendExtraPp?.(entity, moveName, amount);
+        },
+    }));
+
+    const strikes: ResolvedStrike[] = [];
+    const lookup = {
+        entityById: (id: string) => context.getEntitiesById?.(id),
+        localPeerId: options.localPeerId,
+    };
+    const swing = (action: EntityAction): void => {
+        for (const resolve of CombatResolver.strikes(mirror, action, context)) {
+            const results = resolve();
+            const sfx = strikeSfxFromResults(results);
+            strikes.push({
+                vfx: vfxHitsFromResults(results),
+                ...(Object.keys(sfx).length > 0 ? { sfx } : {}),
+                // A result on the attacker itself (Swords Dance, Rest) is
+                // `self`'s to report, once: its owner applies `self`, and the
+                // same boost as a hit naming its own peer id would land twice.
+                hits: replicatedHitsFromResults(results, lookup, true).filter(
+                    hit => hit.targetPeerId !== mirror.peerId,
+                ),
+            });
+        }
+    };
+
+    let direction = toDirection(intent.direction, mirror.direction);
+    let confused = false;
+    // Nontraitor IQ boxed in by teammates: the turn is spent going nowhere.
+    let hold = false;
+    try {
+        const charging = mirror.stats.charging;
+        mirror.stats.charging = undefined;
+        // A release fires what was charged, where it was aimed (the turn
+        // engine's `chargedRelease`): no confusion roll, no chain.
+        const release = !!intent.moveName && charging?.moveName === intent.moveName;
+        if (release) {
+            context.addMessage('dungeon.log.combat.unleashed', {
+                name: mirror.speciesName,
+                move: intent.moveName!,
+            });
+        } else {
+            const flail = rollConfusedDirection(mirror, 'attack', {
+                confusionRoll: entity => new StatusEngine().confusionRoll(entity),
+                getEntityAt: pos => context.getEntityAt(pos),
+                addMessage: context.addMessage,
+            });
+            // The leader's rule (`playerConfusionRedirect`): a flail that
+            // lands on the intended direction is no flail at all.
+            if (flail === 'hold') {
+                confused = true;
+                hold = true;
+            } else if (flail !== null && flail !== direction) {
+                direction = flail;
+                confused = true;
+            }
+        }
+
+        if (!hold) {
+            mirror.direction = direction;
+            const action: EntityAction = {
+                type: 'attack',
+                moveName: intent.moveName,
+                direction,
+                ...(release ? { chargedRelease: true } : {}),
+                ...(confused ? { confused: true } : {}),
+            };
+            castChain(mirror, action, context, swing);
+            extraSwing(mirror, action, context, swing);
+        }
+    } finally {
+        hp.restore();
+    }
+
+    const self: PeerSelfEffect = {};
+    if (hp.damage > 0) self.damage = hp.damage;
+    if (hp.heal > 0) self.heal = hp.heal;
+    if (selfStatus.length > 0) self.status = selfStatus;
+    const boosts = stageDeltas(stagesBefore, mirror.stats, speedBefore);
+    if (Object.keys(boosts).length > 0) self.boosts = boosts;
+
+    const defeats = strikes.flatMap(strike =>
+        strike.hits.filter(hit => hit.fainted && hit.targetEnemyId).map(hit => hit.targetEnemyId!),
+    );
+    return { direction, confused, strikes, self, log, defeats, extraPp };
+}
+
+/**
+ * The cast, or the linked chain it heads (doc 30 §1.6), exactly as the
+ * leader's `executeLinkedChain` fires it: one swing per move, every move
+ * taxed, stopping only when the attacker goes down.
+ */
+function castChain(
+    mirror: RemotePeerEntity,
+    action: EntityAction,
+    context: TurnEngineContext,
+    swing: (action: EntityAction) => void,
+): void {
+    const chain =
+        action.moveName && !action.chargedRelease && BALANCE.linkedMovesEnabled
+            ? chainForMove(mirror.moves, mirror.moveLinks, action.moveName)
+            : [];
+    if (chain.length <= 1) {
+        swing(action);
+        return;
+    }
+    const scale = linkAccuracyScale(chain.length);
+    context.addMessage('dungeon.log.move.linked-chain', {
+        name: mirror.speciesName,
+        chain: chain.join(' → '),
+    });
+    for (const moveName of chain) {
+        if (mirror.stats.hp <= 0) break;
+        swing({ ...action, moveName, accuracyScale: scale });
+    }
+}
+
+/**
+ * Extra/Quick Striker IQ, else a weather double-strike ability: the leader's
+ * free repeat of a damaging action (`TurnEngine`'s attack branch), in the
+ * same order and with the same single gated draw.
+ */
+function extraSwing(
+    mirror: RemotePeerEntity,
+    action: EntityAction,
+    context: TurnEngineContext,
+    swing: (action: EntityAction) => void,
+): void {
+    if (mirror.stats.hp <= 0 || !isDamaging(action)) return;
+    const strikeChance = iqExtraStrikeChance(mirror);
+    if (strikeChance > 0 && chance(strikeChance)) {
+        context.addMessage('dungeon.log.iq.extra-strike', { name: mirror.speciesName });
+        swing(action);
+    } else if (abilityDoubleStrikes(mirror, context.getWeather?.())) {
+        context.addMessage('dungeon.log.ability.strike-again', {
+            name: mirror.speciesName,
+            ability: mirror.stats.ability ?? '',
+        });
+        swing(action);
+    }
+}
+
+/** The regular attack and every non-Status move (`TurnEngine.isDamagingAttack`). */
+function isDamaging(action: EntityAction): boolean {
+    if (!action.moveName) return true;
+    try {
+        return getPMDMove(action.moveName)?.category !== 'Status';
+    } catch {
+        return true;
+    }
+}
+
+function toDirection(value: string, fallback: Direction8): Direction8 {
+    return value in DIRECTION_OFFSETS ? (value as Direction8) : fallback;
+}
+
+/**
+ * The attacker's own stage changes (a self boost, Practice Swinger, a drop
+ * it paid for) as the deltas its owner applies, and a travel-speed change as
+ * the one-level step `applyStatStageDeltas` reads under `speed`.
+ */
+function stageDeltas(
+    before: EntityStats['statStages'],
+    stats: EntityStats,
+    speedBefore: number,
+): Record<string, number> {
+    const deltas: Record<string, number> = {};
+    const after = stats.statStages as unknown as Record<string, number>;
+    for (const [key, stage] of Object.entries(before as unknown as Record<string, number>)) {
+        if (after[key] !== stage) deltas[key] = after[key] - stage;
+    }
+    const speed = stats.travelSpeed ?? 1;
+    if (speed !== speedBefore) deltas['speed'] = speed > speedBefore ? 1 : -1;
+    return deltas;
+}
+
+/**
+ * Every change to the attacker's HP while the action resolves, split into
+ * what it lost and what it gained. Recoil, Liquid Ooze, Rough Skin, a
+ * Curse's price, an Explosion and a drain each write `stats.hp` in their own
+ * place (and only some of them emit), so the one place they all meet is the
+ * field itself. `restore` puts a plain data property back.
+ */
+function watchHp(stats: EntityStats): { damage: number; heal: number; restore(): void } {
+    let value = stats.hp;
+    const watch = {
+        damage: 0,
+        heal: 0,
+        restore(): void {
+            Object.defineProperty(stats, 'hp', {
+                value,
+                writable: true,
+                enumerable: true,
+                configurable: true,
+            });
+        },
+    };
+    Object.defineProperty(stats, 'hp', {
+        get: () => value,
+        set: (next: number) => {
+            if (next < value) watch.damage += value - next;
+            else watch.heal += next - value;
+            value = next;
+        },
+        enumerable: true,
+        configurable: true,
+    });
+    return watch;
+}
+
+/**
+ * The host's context, seen through a Proxy that swaps in `overrides` and
+ * runs every one of the host's own methods with `this` = the proxy.
+ *
+ * The second half is the point. The host's hooks log through their own
+ * `this.addMessage` (a status landing, a sleeper waking), so overriding the
+ * context's `addMessage` alone would miss every line they print and print it
+ * on the host's log instead. Bound to the proxy, those calls find the
+ * override. Writes still reach the real engine: a proxy with no `set` trap
+ * forwards them.
+ *
+ * `overrides` receives `host`, the same context without the overrides, for
+ * the hooks that wrap rather than replace (a status still lands for real).
+ */
+function capturingContext(
+    ctx: TurnEngineContext,
+    overrides: (host: TurnEngineContext) => Partial<TurnEngineContext>,
+): TurnEngineContext {
+    const table: Partial<TurnEngineContext> = {};
+    const proxy = new Proxy(ctx, {
+        get(target, prop, receiver) {
+            if (Object.prototype.hasOwnProperty.call(table, prop)) {
+                return table[prop as keyof TurnEngineContext];
+            }
+            const value: unknown = Reflect.get(target, prop, receiver);
+            return typeof value === 'function'
+                ? (value as (...args: unknown[]) => unknown).bind(receiver)
+                : value;
+        },
+    });
+    const host = new Proxy(ctx, {
+        get(target, prop) {
+            const value: unknown = Reflect.get(target, prop, proxy);
+            return typeof value === 'function'
+                ? (value as (...args: unknown[]) => unknown).bind(proxy)
+                : value;
+        },
+    });
+    Object.assign(table, overrides(host));
+    return proxy;
+}

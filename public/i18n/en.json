@@ -193,7 +193,10 @@
                 "member": "{{species}} (Lv {{level}})",
                 "affects_none": "Nobody in your party is above it.",
                 "terms": "Moves are kept, and EXP still counts toward each Pokémon's real level. Clear it once and the cap lifts.",
-                "party_host": "You lead this run and have not cleared it yet, so everyone entering with you is capped to Lv {{level}}, even teammates who have cleared it."
+                "party_self": "You have not cleared it yet, so everyone entering with you is capped to Lv {{level}}, even teammates who have cleared it.",
+                "party_any": "If anyone entering has not cleared it yet, everyone is capped to Lv {{level}}, you included.",
+                "rule_party": "First clear: party capped to Lv {{level}} if anyone entering has not cleared it",
+                "affects_party": "Would enter at Lv {{level}}: {{names}}"
             },
             "raid_rule": {
                 "claim": "Win, and one teammate who has not claimed this week takes {{boss}} home.",
@@ -6125,6 +6128,28 @@
             "candidates": "Partner candidates",
             "confirm": "Team up with {{name}}!",
             "prompt": "Pick a partner…"
+        },
+        "team_name": {
+            "menu": "Team Name",
+            "title_first": "Name your rescue team!",
+            "title_rename": "Rename your rescue team",
+            "body_first": "Every rescue team needs a name. Other teams will see it on the rescue board, at your home, in the market and when you team up. You can change it any time under Team Name in the town menu.",
+            "body_rename": "Your team's name shows on the rescue board, at your home, in the market and to everyone in your party.",
+            "label": "Team name",
+            "count": "{{n}} / {{max}}",
+            "hint": "Up to {{max}} characters.",
+            "keyboard": "On-screen keyboard",
+            "hideKeyboard": "Hide the keyboard",
+            "save": "Save name",
+            "cancel": "Cancel",
+            "keep": "Keep \"{{name}}\"",
+            "saveFailed": "The name couldn't be saved. Try again.",
+            "refusal": {
+                "empty": "Your team needs a name.",
+                "long": "Too long — {{max}} characters at most.",
+                "control": "A team name can't contain some of those characters.",
+                "filtered": "The Guild won't register that name. Try another."
+            }
         },
         "zosma": {
             "menu": "Zosma",
