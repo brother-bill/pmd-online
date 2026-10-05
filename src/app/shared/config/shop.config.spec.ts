@@ -1,8 +1,10 @@
 import {
     SHOP_PRICING,
     WORKSHOP_MATERIALS,
+    WORKSHOP_STATIONS,
     WORKSHOP_TOOLS,
     dailyShopStock,
+    isCraftGated,
     scrollWareId,
     scrollWareRecipe,
     swatchShelf,
@@ -13,8 +15,8 @@ import {
     workshopShelf,
 } from './shop.config';
 import type { ShopStockEntry } from './shop.config';
-import { CRAFT_RECIPES, starterCraftRecipeIds } from './craft-recipes.config';
-import { CRAFTING_TABLE_ID } from './furniture-registry';
+import { CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds } from './craft-recipes.config';
+import { CRAFTING_TABLE_ID, furniturePrice, getFurnitureDef } from './furniture-registry';
 import { ACCESSORIES, waresAccessories } from './accessories.config';
 import { getEmoteDef } from './emote-registry';
 import { ITEM_CONFIGS } from '../types/dungeon-item-types';
@@ -211,20 +213,25 @@ describe('wardrobeShelf — the Wardrobe shelf at Kecleon Wares (2026-10-04)', (
 describe('workshopShelf — the Workshop shelf at Kecleon Wares (doc 53 §2.3)', () => {
     const DAY = '2026-10-05';
     const fresh = (over: Partial<Parameters<typeof workshopShelf>[0]> = {}): ShopStockEntry[] =>
-        workshopShelf({ dateUtc: DAY, ownsCraftingTable: false, ownedTools: new Set(), known: new Set(), ...over });
+        workshopShelf({ dateUtc: DAY, ownedStations: new Set(), ownedTools: new Set(), known: new Set(), ...over });
     const scrolls = (rows: ShopStockEntry[]) => rows.filter(row => scrollWareRecipe(row.itemKey));
     const scrollRecipes = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll');
 
-    it('stocks the Crafting Table, the basic tools and every bulk material until owned', () => {
+    it('stocks every station, the basic tools and every bulk material until owned', () => {
         const ids = fresh().map(row => row.itemKey);
         expect(ids[0]).toBe(CRAFTING_TABLE_ID);
-        for (const id of [...WORKSHOP_TOOLS, ...WORKSHOP_MATERIALS]) expect(ids, id).toContain(id);
+        for (const id of [...WORKSHOP_STATIONS, ...WORKSHOP_TOOLS, ...WORKSHOP_MATERIALS]) expect(ids, id).toContain(id);
         for (const row of fresh()) expect(waresCategory(row.itemKey), row.itemKey).toBe('workshop');
     });
 
-    it('takes the table and each tool off once owned, and never the bulk rows', () => {
-        const ids = fresh({ ownsCraftingTable: true, ownedTools: new Set(WORKSHOP_TOOLS) }).map(row => row.itemKey);
-        expect(ids).not.toContain(CRAFTING_TABLE_ID);
+    it('takes each station and each tool off once owned, and never the bulk rows', () => {
+        const ids = fresh({ ownedStations: new Set(WORKSHOP_STATIONS), ownedTools: new Set(WORKSHOP_TOOLS) }).map(
+            row => row.itemKey,
+        );
+        for (const id of WORKSHOP_STATIONS) expect(ids, id).not.toContain(id);
+        const tableOnly = fresh({ ownedStations: new Set([CRAFTING_TABLE_ID]) }).map(row => row.itemKey);
+        expect(tableOnly).not.toContain(CRAFTING_TABLE_ID);
+        for (const id of WORKSHOP_STATIONS.slice(1)) expect(tableOnly, id).toContain(id);
         for (const id of WORKSHOP_TOOLS) expect(ids, id).not.toContain(id);
         for (const id of WORKSHOP_MATERIALS) expect(ids, id).toContain(id);
     });
@@ -291,5 +298,118 @@ describe('workshopShelf — the Workshop shelf at Kecleon Wares (doc 53 §2.3)',
             const back = ITEM_REGISTRY[recipe.output.id].sellPrice * recipe.output.qty;
             expect(cost, `${recipe.id}: costs ${cost}, sells ${back}`).toBeGreaterThanOrEqual(back);
         }
+    });
+});
+
+describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', () => {
+    const START = Date.parse('2026-10-05T00:00:00Z');
+    const dayKey = (d: number) => new Date(START + d * 86_400_000).toISOString().slice(0, 10);
+    const pieceRecipes = CRAFT_RECIPES.filter(recipe => recipe.output.kind !== 'item');
+    const gatedRecipes = pieceRecipes.filter(recipe =>
+        isCraftGated(recipe.output.kind === 'accessory' ? 'accessory' : 'furniture', recipe.output.id),
+    );
+    const gatedFurniture = gatedRecipes.filter(recipe => recipe.output.kind === 'furniture').map(recipe => recipe.output.id);
+
+    /**
+     * What this ruling took off the Wares roll: the pieces that had a recipe
+     * AND a `shopWeight`. Pinned by name so a piece can only leave (or come
+     * back to) the counter in a diff someone reads.
+     */
+    const LEFT_THE_COUNTER = [
+        'banner', 'bed', 'bookshelf', 'candle', 'chair_soft', 'clock', 'cushion', 'flowerbed', 'lamp',
+        'mailbox', 'painting_large', 'painting_small', 'plant_leafy', 'plant_tall', 'rug_round', 'vase',
+        'well', 'window',
+    ];
+
+    it('gates every furniture and wardrobe piece a recipe makes, except the stations', () => {
+        for (const recipe of pieceRecipes) {
+            const station = recipe.output.kind === 'furniture' ? getFurnitureDef(recipe.output.id)?.station : undefined;
+            expect(gatedRecipes.includes(recipe), recipe.id).toBe(!station);
+        }
+        expect(gatedFurniture.filter(id => ITEM_REGISTRY[id].shopWeight > 0).sort()).toEqual(LEFT_THE_COUNTER);
+        // Crafting stock is not a piece: the workshop decides what of it to sell.
+        for (const id of [...WORKSHOP_TOOLS, ...WORKSHOP_MATERIALS, 'plank', 'nails']) {
+            expect(isCraftGated('furniture', id), id).toBe(false);
+        }
+    });
+
+    it('never rolls a gated piece into the Wares stock, over a year of days, tiers and refreshes', () => {
+        let rolled = 0;
+        for (let d = 0; d < 366; d++) {
+            for (const tier of [0, 20]) {
+                for (const refresh of [0, 1]) {
+                    for (const entry of dailyShopStock(dayKey(d), tier, 'wares', refresh)) {
+                        rolled++;
+                        expect(isCraftGated('furniture', entry.itemKey), `${dayKey(d)}: ${entry.itemKey}`).toBe(false);
+                        expect(CRAFT_RECIPES.some(recipe => recipe.output.id === entry.itemKey), entry.itemKey).toBe(false);
+                    }
+                }
+            }
+        }
+        expect(rolled).toBeGreaterThan(0);
+    });
+
+    it('still fills BALANCE.wareStockSize from the pieces no recipe makes', () => {
+        const { min, max } = BALANCE.wareStockSize;
+        const buyable = Object.values(ITEM_REGISTRY).filter(
+            item => item.category === 'furniture' && item.shopWeight > 0 && !isCraftGated('furniture', item.id),
+        );
+        // A refresh never runs the shelf dry: several full rolls' worth remain.
+        expect(buyable.length).toBeGreaterThanOrEqual(3 * max);
+        for (let d = 0; d < 30; d++) {
+            expect(dailyShopStock(dayKey(d), 0, 'wares').length).toBeGreaterThanOrEqual(min);
+            // Rank 20 tops the roll out at `max`, which only a full catalogue can do.
+            expect(dailyShopStock(dayKey(d), 20, 'wares')).toHaveLength(max);
+        }
+    });
+
+    it('keeps every station for sale on the workshop shelf, the five the table can make included', () => {
+        expect(WORKSHOP_STATIONS.map(id => getFurnitureDef(id)!.station)).toEqual([...CRAFT_STATIONS]);
+        const shelf = workshopShelf({ dateUtc: dayKey(0), ownedStations: new Set(), ownedTools: new Set(), known: new Set() });
+        for (const id of WORKSHOP_STATIONS) {
+            expect(isCraftGated('furniture', id), id).toBe(false);
+            const row = shelf.find(entry => entry.itemKey === id);
+            expect(row, id).toBeDefined();
+            expect(row!.buyPrice, id).toBe(furniturePrice(getFurnitureDef(id)!).buy);
+        }
+    });
+
+    it('leaves no gated piece unobtainable: a starter or a scroll the shelf rotates, at a station it sells', () => {
+        const scrolls = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll').length;
+        const cycle = Math.ceil(scrolls / BALANCE.crafting.workshopScrolls);
+        const onShelf = new Set<string>();
+        for (let d = 0; d < 2 * cycle; d++) {
+            const shelf = workshopShelf({ dateUtc: dayKey(d), ownedStations: new Set(), ownedTools: new Set(), known: new Set() });
+            for (const row of shelf) onShelf.add(row.itemKey);
+        }
+        const stationFor = new Map(WORKSHOP_STATIONS.map(id => [getFurnitureDef(id)!.station!, id]));
+        for (const recipe of gatedRecipes) {
+            const learnable = recipe.learn === 'starter' || onShelf.has(scrollWareId(recipe.id));
+            expect(learnable, `${recipe.id}: no scroll source`).toBe(true);
+            expect(onShelf.has(stationFor.get(recipe.station)!), `${recipe.id}: its station is not sold`).toBe(true);
+            for (const toolId of recipe.tools ?? []) {
+                const made = CRAFT_RECIPES.some(other => other.output.kind === 'item' && other.output.id === toolId);
+                expect(onShelf.has(toolId) || made, `${recipe.id}: ${toolId} has no source`).toBe(true);
+            }
+        }
+    });
+
+    it('still buys a gated piece back at its band, unchanged', () => {
+        for (const id of gatedFurniture) {
+            const band = furniturePrice(getFurnitureDef(id)!);
+            expect(SHOP_PRICING[id].sellPrice, id).toBe(band.sell);
+            expect(SHOP_PRICING[id].sellPrice, id).toBeGreaterThan(0);
+        }
+    });
+
+    it('never puts a crafted wardrobe piece on the Wardrobe shelf', () => {
+        const crafted = gatedRecipes.filter(recipe => recipe.output.kind === 'accessory').map(recipe => recipe.output.id);
+        expect(crafted.length).toBeGreaterThan(0);
+        for (let d = 0; d < 60; d++) {
+            for (const row of wardrobeShelf(dayKey(d), new Set())) {
+                expect(crafted).not.toContain(wardrobeWareAccessory(row.itemKey)!.id);
+            }
+        }
+        for (const id of crafted) expect(wardrobeWareAccessory(wardrobeWareId(id)), id).toBeUndefined();
     });
 });

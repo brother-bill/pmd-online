@@ -4,8 +4,8 @@ import { ITEM_REGISTRY, WATERING_CAN_ID } from './item-registry';
 import { BALANCE } from './balance.config';
 import { getSwatchDef, unlockedSwatches } from './swatch-registry';
 import { emotePrice, getEmoteDef, shopEmotes } from './emote-registry';
-import { CRAFTING_TABLE_ID, getFurnitureDef } from './furniture-registry';
-import { CRAFT_RECIPES, getCraftRecipe } from './craft-recipes.config';
+import { FURNITURE_REGISTRY, getFurnitureDef } from './furniture-registry';
+import { CRAFT_RECIPES, CRAFT_STATIONS, getCraftRecipe } from './craft-recipes.config';
 import type { CraftRecipeDef } from './craft-recipes.config';
 import type { FurnitureCategory } from './furniture-registry';
 import { ACCESSORIES, WARDROBE_WARES, isEarnedAccessory, waresAccessories } from './accessories.config';
@@ -105,7 +105,7 @@ export const WARES_CATEGORIES: readonly { key: WaresCategory; label: string }[] 
     { key: 'rugs', label: 'Rugs' },
     { key: 'wallpaper', label: 'Wallpaper' },
     { key: 'floor', label: 'Floor' },
-    // Crafting (doc 53 §2.3): the Crafting Table, the basic tools, bulk
+    // Crafting (doc 53 §2.3): the stations, the basic tools, bulk
     // materials and the day's recipe scrolls. After the furnishing shelves,
     // because most of it is what you MAKE furnishings with.
     { key: 'workshop', label: 'Workshop' },
@@ -244,7 +244,8 @@ export function dailyShopStock(
         const item = ITEM_REGISTRY[key];
         if (!item || p.shopWeight <= 0 || item.megaStone) return false;
         if (item.category === 'material' || item.category === 'tool') return false;
-        if (kind === 'wares') return item.category === 'furniture';
+        // A piece a recipe makes is crafted, not bought (doc 53 §13 Q2).
+        if (kind === 'wares') return item.category === 'furniture' && !isCraftGated('furniture', key);
         if (item.category === 'furniture') return false;
         return (item.category === 'tm') === (kind === 'tms');
     });
@@ -425,7 +426,7 @@ export function wardrobePrice(def: AccessoryDefinition): number {
 export function wardrobeShelf(dateUtc: string, owned: ReadonlySet<string>, refreshCount = 0): ShopStockEntry[] {
     const day = dayNumber(dateUtc);
     const seedSuffix = refreshCount > 0 ? `-refresh${refreshCount}` : '';
-    const catalogue = waresAccessories();
+    const catalogue = waresAccessories().filter(def => !isCraftGated('accessory', def.id));
     return ACCESSORY_SLOTS.flatMap(slot => {
         const pool = catalogue.filter(def => def.slot === slot);
         const count = Math.min(BALANCE.wardrobeShelf[slot], pool.length);
@@ -461,6 +462,48 @@ export function scrollWareRecipe(itemKey: string): CraftRecipeDef | undefined {
     const recipe = getCraftRecipe(itemKey.slice(SCROLL_WARE_PREFIX.length));
     return recipe?.learn === 'scroll' ? recipe : undefined;
 }
+
+/**
+ * Whether a recipe's output is crafted rather than bought (the owner,
+ * 2026-10-05, reversing doc 53 §13 Q2): "You can sell them, but not buy
+ * them typically." THE one rule every shelf that sells a piece asks — the
+ * Wares roll and the Wardrobe shelf — so a recipe added to
+ * `CRAFT_RECIPES` takes its piece off the counter with no row edited.
+ *
+ * Furniture and wardrobe pieces only. A tool or a refined material is crafting
+ * STOCK, and the workshop's own rows decide which of those it sells.
+ *
+ * A station is the exception: a learned recipe must never be unusable for
+ * want of a station nobody sells, so every station stays on the workshop
+ * shelf (`WORKSHOP_STATIONS`) even though the table can make it. Selling is
+ * untouched: an owned piece sells back at its band's price, as it always did.
+ */
+export function isCraftGated(kind: 'furniture' | 'accessory', id: string): boolean {
+    return (kind === 'furniture' ? CRAFT_GATED_FURNITURE : CRAFT_GATED_ACCESSORIES).has(id);
+}
+
+const CRAFT_GATED_FURNITURE: ReadonlySet<string> = new Set(
+    CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'furniture' && !getFurnitureDef(recipe.output.id)?.station).map(
+        recipe => recipe.output.id,
+    ),
+);
+
+const CRAFT_GATED_ACCESSORIES: ReadonlySet<string> = new Set(
+    CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'accessory').map(recipe => recipe.output.id),
+);
+
+/**
+ * Every crafting station, in tab order (the Crafting Table first): the
+ * furniture rows that declare a `station`. All of them are sold on the
+ * workshop shelf, the five the table can make included, because a recipe
+ * learned for the Loom is no use to a player who cannot get a Loom
+ * (doc 53 §13 Q2, 2026-10-05). The Tool Rack crafts nothing, so it is not one.
+ */
+export const WORKSHOP_STATIONS: readonly string[] = CRAFT_STATIONS.flatMap(station =>
+    Object.values(FURNITURE_REGISTRY)
+        .filter(def => def.station === station)
+        .map(def => def.id),
+);
 
 /**
  * The basic tools the workshop sells (doc 53 §2.3): what the starter recipes
@@ -507,9 +550,10 @@ function dayNumber(dateUtc: string): number {
  * The workshop shelf at the Wares counter (doc 53 §2.3), on the
  * `gardenShelf` pattern: fixed rows, never part of the furniture roll.
  *
- * - The Crafting Table until you own one (bag, storage or placed), and each
- *   basic tool until you own it (bag or storage) — the Watering Can's
- *   one-time rule: a row you own leaves the shelf.
+ * - Each station until you own one (bag, storage or placed) — the Crafting
+ *   Table first, then the five it can also make — and each basic tool until
+ *   you own it (bag or storage). The Watering Can's one-time rule: a row you
+ *   own leaves the shelf.
  * - The bulk materials, always, `BALANCE.crafting.workshopBundle` at a time.
  * - The day's recipe scrolls: a rotation over every scroll recipe,
  *   `BALANCE.crafting.workshopScrolls` a day, the same for every player.
@@ -523,8 +567,8 @@ function dayNumber(dateUtc: string): number {
 export function workshopShelf(options: {
     /** A game day key, e.g. '2026-10-05': which scrolls are on the shelf. */
     dateUtc: string;
-    /** A Crafting Table is in the bag, in storage, or placed on the plot. */
-    ownsCraftingTable: boolean;
+    /** The `WORKSHOP_STATIONS` ids in the bag, in storage, or placed on the plot. */
+    ownedStations: ReadonlySet<string>;
     /** Tool ids held in the bag or storage. */
     ownedTools: ReadonlySet<string>;
     /** Recipe ids this player knows (`CraftingService.known`). */
@@ -544,9 +588,10 @@ export function workshopShelf(options: {
             unique: true,
         };
     };
-    if (!options.ownsCraftingTable) {
-        const table = itemRow(CRAFTING_TABLE_ID);
-        if (table) entries.push(table);
+    for (const stationId of WORKSHOP_STATIONS) {
+        if (options.ownedStations.has(stationId)) continue;
+        const station = itemRow(stationId);
+        if (station) entries.push(station);
     }
     for (const toolId of WORKSHOP_TOOLS) {
         if (options.ownedTools.has(toolId)) continue;
