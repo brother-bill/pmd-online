@@ -64,7 +64,7 @@ export interface DojoWinCredit extends DojoTicketCredit {
  * The day keys differ by purpose, and the difference is load-bearing (the
  * rule is stated in `day-key.ts`): the dojo's and the pond's caps stamp the
  * DEVICE's calendar day, because a cap paces one player. The daily record is
- * the exception — it is stamped with the UTC day the rest of the game's
+ * the exception — it is stamped with the game day the rest of the game's
  * daily content rolls on, so that key arrives as an argument and is never
  * derived here.
  *
@@ -218,7 +218,7 @@ export class TownRecordsService {
      *
      * Deliberately NOT rolled over by day here, unlike `dojo()`: the dojo's
      * record is a per-player pacing cap and rolls on the LOCAL day, while
-     * this one is stamped with the UTC day every other daily surface uses,
+     * this one is stamped with the game day every other daily surface uses,
      * and that key arrives as an argument rather than being derived from a
      * clock this side controls (`daily-records.ts` states the rule).
      */

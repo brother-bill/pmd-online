@@ -959,7 +959,7 @@ export class HomeEditorStore {
 
     private candidate(def: FurnitureDef): PlacedItem {
         const cursor = this._cursor();
-        // Bought flowers arrive watered on the same UTC day as the garden.
+        // Bought flowers arrive watered on the same game day as the garden.
         const state = initialFlowerState(def.id, this.daily.current()?.dayKey ?? this.daily.localDay().dayKey);
         return {
             instanceId: `${def.id}-${this.instanceCounter}`,

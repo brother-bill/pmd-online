@@ -1,4 +1,4 @@
-import { hashString, mulberry32, parseDayKey, utcDayKey } from '@singularity/pmd-contracts';
+import { hashString, mulberry32, parseDayKey } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import {
     FLOWER_COLOUR_TINT,
@@ -22,6 +22,7 @@ import { getFurnitureDef } from '../../config/furniture-registry';
 import { chance, pick } from '../dungeon/rng';
 import { chebyshev } from '../dungeon/grid-util';
 import { EXTERIOR_ID, cellKey, footprintCells, isWallCell, roomBlocked, slotCap } from './placement';
+import { formatDayKey } from '../time/day-key';
 import type { Cell, PlacedItem, RoomLayout } from './placement';
 
 /**
@@ -45,9 +46,12 @@ import type { Cell, PlacedItem, RoomLayout } from './placement';
  * on the same plot always produces the same seedlings — and the stream is
  * private, so nothing about a garden can shift a dungeon's sequence.
  *
- * **2. DailyCycleService owns the UTC day.** A saved pointer may be ahead
- * after an old-version nap or a clock correction; it is never rolled back.
- * Watering first resolves missed days so it cannot overwrite yesterday.
+ * **2. The game day owns the day.** Which day it is comes from
+ * `ServerClock.gameDay()` (02:00 America/New_York), through
+ * DailyCycleService; this file only does calendar arithmetic on the key it
+ * is handed. A saved pointer may be ahead after an old-version nap or a
+ * clock correction; it is never rolled back. Watering first resolves missed
+ * days so it cannot overwrite yesterday.
  *
  * **3. A wilt is recoverable; only the day after it is not.** Doc 31 §2.1:
  * three dry days wilts, "one more day dies to a `Weeds` prop". So watering a
@@ -293,10 +297,11 @@ export function flowerLook(item: PlacedItem, gardenDay?: string): FlowerLook | n
 // ─── day-key arithmetic ───
 
 /**
- * Calendar-day arithmetic on a `YYYY-MM-DD` key.
+ * Calendar-day arithmetic on a `YYYY-MM-DD` key — a date label, not an
+ * instant.
  *
- * Parse at UTC midnight, matching DailyCycleService and avoiding daylight
- * saving offsets when replaying the history of a closed client. `parseDayKey`
+ * Parse at UTC midnight, a zone-free origin that avoids daylight saving
+ * offsets when replaying the history of a closed client. `parseDayKey`
  * round-trips, so an impossible date (`2026-02-31`) is null, not a roll-over.
  */
 function dayKeyToUtc(key: string): number | null {
@@ -308,7 +313,7 @@ const DAY_MS = 86_400_000;
 /** `key` plus `days` calendar days. Invalid in, same key out. */
 export function dayKeyAdd(key: string, days: number): string {
     const time = dayKeyToUtc(key);
-    return time === null ? key : utcDayKey(new Date(time + days * DAY_MS));
+    return time === null ? key : formatDayKey(new Date(time + days * DAY_MS));
 }
 
 /**

@@ -40,7 +40,6 @@ import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { FeatureGateService } from '../../services/town/feature-gate.service';
 import { getTownFeature } from '../../../shared/config/town-features';
-import { utcDayKey } from '@singularity/pmd-contracts';
 import { dailySpecial } from '../restaurant/daily-special';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { HUB_STATION_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
@@ -72,6 +71,7 @@ import {
     playYardOpening,
     yardOpeningAnimations,
 } from '../hub-world/yard-opening-cutscene';
+import { ServerClock } from '../../services/clock/server-clock.service';
 
 /**
  * The Guild Grounds — the town's north district (doc 32 §2–§4, H2).
@@ -103,6 +103,7 @@ export class GuildGroundsScene extends DistrictScene {
     private readonly sheetLoader = inject(SheetLoaderService);
     private readonly featureGates = inject(FeatureGateService);
     private readonly cafeRecords = inject(RestaurantRecordsService);
+    private readonly serverClock = inject(ServerClock);
     private readonly cafeRendererPreference = inject(CafeRendererPreferenceService);
     private readonly cafe3d = inject(Cafe3dOverlayService);
 
@@ -299,7 +300,7 @@ export class GuildGroundsScene extends DistrictScene {
     private createCafeFacade(): void {
         const anchor = this.stationAt('restaurant');
         if (!anchor) return;
-        const special = dailySpecial(utcDayKey(new Date()));
+        const special = dailySpecial(this.serverClock.gameDay());
         this.cafe = new RestaurantFacade(this, anchor, {
             open: this.cafeOpen,
             isOpen: () => this.featureGates.remembered().restaurant,

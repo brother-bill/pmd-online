@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import { generateDailyBoard } from '@singularity/pmd-contracts';
+import { onTestFinished, vi } from 'vitest';
+import { gameDayKey, generateDailyBoard } from '@singularity/pmd-contracts';
 import { BulletinBoardDialogComponent } from './bulletin-board-dialog.component';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
@@ -190,7 +191,15 @@ describe('BulletinBoardDialogComponent', () => {
      * not on the Accepted tab). The daily label comes from the doc's status.
      */
     it('labels a claimed posting "Claimed", never "Accepted", and keeps it off the Accepted tab', async () => {
-        const board = generateDailyBoard(new Date().toISOString().slice(0, 10));
+        // Pinned inside the evening window where the UTC date (10-05) is
+        // already a day ahead of the game day (10-04, rolls at 02:00
+        // America/New_York): the board is the GAME day's, as the dialog's.
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-10-05T01:30:00Z'));
+        onTestFinished(() => {
+            vi.useRealTimers();
+        });
+        const board = generateDailyBoard(gameDayKey(new Date()));
         const doc = (id: string, status: string) => ({
             id,
             boardDate: id.slice(6, 16),

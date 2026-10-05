@@ -20,11 +20,10 @@ import { chance, mixSeed, pick, withSeededRng } from '../dungeon/rng';
  * ── Two different kinds of randomness, and why they are not the same one ──
  *
  * **The tell is public and day-seeded.** `dailyTell(dayKey)` is the throw the
- * opponent leans on today, drawn from the UTC day key — so every player on
+ * opponent leans on today, drawn from the game day key — so every player on
  * Earth gets the same tell on the same day, and an NPC who cannot lie
- * (doc 20 §4) can honestly announce it. Shared content takes the UTC
- * boundary, per `day-key.ts`'s one rule; a pacing cap would take the local
- * one, and this is not a cap.
+ * (doc 20 §4) can honestly announce it. Shared content takes the game-day
+ * boundary, per `game-day.ts`'s one rule (02:00 America/New_York).
  *
  * **The hand is private and match-seeded.** Doc 21 §4: "the *outcome* is
  * never seeded — it is a game of choice". A throw derived from public
@@ -106,7 +105,7 @@ export function freshMatchSeed(): number {
 }
 
 /**
- * Today's tell: the throw the opponent is leaning on, from the UTC day key.
+ * Today's tell: the throw the opponent is leaning on, from the game day key.
  *
  * Deterministic and total — a malformed key still yields a throw rather
  * than throwing, because there is no sensible "no tell today" state for a

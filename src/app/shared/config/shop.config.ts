@@ -167,11 +167,16 @@ const TM_MAX_STOCK = 6;
 export type ShopKind = 'items' | 'tms' | 'megas' | 'wares';
 
 /**
- * The day's shop stock, seeded by hash(dateUTC + 'shop') so every player
+ * The day's shop stock, seeded by hash(dateUtc + 'shop') so every player
  * sees the same rotation (doc 08 §3). `rankTier` grows stock size later
  * (doc 04); tier 0 = 6–10 entries.
  *
- * @param dateUtc - e.g. '2026-07-04' (`utcDayKey(new Date())`, pmd-contracts)
+ * Seeds from whatever key it is handed and reads no clock. Which day that is
+ * belongs to the caller: the Kecleon shop passes `DailyCycleService`'s day,
+ * the game day on `ServerClock` (02:00 America/New_York).
+ *
+ * @param dateUtc - a game day key, e.g. '2026-07-04'. The name predates the
+ *   game day; the value is only a `YYYY-MM-DD` label.
  * @param rankTier - Player rank tier (0–5); higher tiers get bigger stock
  * @param kind - Which shop counter (items/tms/megas/wares)
  * @param refreshCount - How many times the shop was refreshed today (default 0)

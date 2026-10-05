@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { HubChatterService } from './hub-chatter.service';
 import { StoryStateService } from './story-state.service';
 import { SaveService } from '../save/save.service';
+import { ServerClock } from '../clock/server-clock.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { HUB_CAST } from '../../../shared/config/hub-chatter';
 import type { HubCastId } from '../../../shared/config/hub-chatter';
@@ -110,8 +111,8 @@ function configure(fake: FakeSave = {}) {
 }
 
 const EVERYONE: HubCastId[] = HUB_CAST.map(member => member.id);
-const DAY = new Date('2026-09-11T09:00:00.000Z'); // a Friday
-const NOW = DAY.getTime();
+const DAY = '2026-09-11'; // a Friday
+const NOW = Date.parse('2026-09-11T09:00:00.000Z');
 
 describe('HubChatterService', () => {
     afterEach(() => TestBed.resetTestingModule());
@@ -174,9 +175,28 @@ describe('HubChatterService', () => {
 
         TestBed.resetTestingModule();
         const tomorrow = configure();
-        await tomorrow.refresh(new Date('2026-09-12T09:00:00.000Z'));
+        await tomorrow.refresh('2026-09-12');
         // Not a hard guarantee of difference, but the seed must change.
         expect(tomorrow.pick(EVERYONE, NOW)).not.toBeNull();
+    });
+
+    it('a weekday line follows the game day, which refresh() reads off the server clock', async () => {
+        const wednesday = configure();
+        await wednesday.refresh('2026-10-07');
+        expect(drain(wednesday)).toContain('kecleon-market-day');
+
+        TestBed.resetTestingModule();
+        const friday = configure();
+        await friday.refresh(DAY);
+        expect(drain(friday)).not.toContain('kecleon-market-day');
+
+        // No key: the clock's game day. 03:00 UTC Thursday is still
+        // Wednesday's game day (23:00 the evening before in New York).
+        TestBed.resetTestingModule();
+        const clocked = configure();
+        TestBed.inject(ServerClock).pin({ offsetMs: Date.parse('2026-10-08T03:00:00.000Z') - Date.now() });
+        await clocked.refresh();
+        expect(drain(clocked)).toContain('kecleon-market-day');
     });
 
     it('rank, choices and beats change what the town is allowed to say', async () => {
