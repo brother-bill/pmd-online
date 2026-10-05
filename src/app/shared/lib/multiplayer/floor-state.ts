@@ -1,4 +1,4 @@
-import type { FloorEvent, GridPos } from './protocol';
+import type { FloorEvent, GridPos, ReplicatedHit } from './protocol';
 import { chebyshev } from '../dungeon/grid-util';
 import type { DojoMatchState } from './dojo-match';
 import { initialMatchState } from './dojo-match';
@@ -322,6 +322,14 @@ export interface FloorSimState {
     teams?: Record<string, string>;
     /** The live sparring match. Only ever set alongside `teams`. */
     match?: DojoMatchState;
+    /**
+     * Who resolves a peer's strike on this floor (doc 55 §4.11). `'host'`:
+     * the floor host does, from the `strike` intent, and a new peer sends
+     * that instead of its own outcome reports. ABSENT is the legacy floor
+     * (each attacker resolves its own strikes), which is every floor an
+     * older host runs, so no party has to be all one build.
+     */
+    combat?: 'host';
 }
 
 export function initialFloorState(
@@ -963,6 +971,48 @@ export function isEnemyDefeated(state: FloorSimState, enemyId: string): boolean 
     return state.defeatedEnemies.includes(enemyId);
 }
 
+/**
+ * Write each host-resolved hit's `hpAfter` into shared state (doc 55 §4.2):
+ * the write `enemyHpSet` / `escortHpSet` make, once per hit and in order, so
+ * the last hit on a target wins. A miss applies nothing, and a hit on a
+ * PLAYER is its owner's to apply (owner authority, doc 10 bucket 2). A hit
+ * naming an enemy the floor already ordered dead does not put it back into
+ * the live map.
+ */
+function applyHitsHp(state: FloorSimState, hits: readonly ReplicatedHit[]): FloorSimState {
+    let enemies = state.enemies;
+    let escorts = state.escorts;
+    for (const hit of hits) {
+        if (hit.miss || hit.hpAfter === undefined) continue;
+        const enemyId = hit.targetEnemyId;
+        const escortId = hit.targetEscortId;
+        if (enemyId !== undefined) {
+            if (state.defeatedEnemies.includes(enemyId)) continue;
+            const prev = enemies?.[enemyId];
+            enemies = {
+                ...(enemies ?? {}),
+                [enemyId]: {
+                    pos: prev?.pos ?? { x: -1, y: -1 },
+                    dir: prev?.dir ?? 'down',
+                    hp: hit.hpAfter,
+                    ...enemyIdentity(prev),
+                },
+            };
+        } else if (escortId !== undefined) {
+            const escort = escorts?.[escortId];
+            if (!escort || escort.defeated) continue;
+            escorts = {
+                ...escorts,
+                [escortId]: { ...escort, hp: Math.max(0, Math.min(escort.maxHp, hit.hpAfter)) },
+            };
+        }
+    }
+    const next = { ...state };
+    if (enemies !== state.enemies) next.enemies = enemies;
+    if (escorts !== state.escorts) next.escorts = escorts;
+    return next;
+}
+
 function withoutEscort(
     escorts: Record<string, EscortLiveState> | undefined,
     escortId: string,
@@ -1046,6 +1096,28 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
 
         case 'peerWaited':
             return spendAction(next, body.peerId, body.spd);
+
+        // Host-resolved combat (doc 55 §4.2): the outcome's HP lands in shared
+        // state, and the action is spent the way the `peerActed` /
+        // `peerWaited` it replaces would have spent it.
+        case 'strikeResolved':
+            return spendAction(
+                applyHitsHp(next, body.strikes.flatMap(strike => strike.hits)),
+                body.peerId,
+                body.spd,
+            );
+
+        case 'itemUsed':
+            return spendAction(applyHitsHp(next, body.hits ?? []), body.peerId, body.spd);
+
+        case 'strikeRefused':
+            // Nothing was resolved, so nothing changed. The event consumes its
+            // seq so the ATTACKER's gate opens on an ordered answer.
+            return next;
+
+        case 'peerCue':
+            // An animation, not a fact about the floor.
+            return next;
 
         case 'roundAdvanced': {
             const peers: Record<string, FloorPeerState> = {};
@@ -1710,6 +1782,11 @@ export function floorStateHash(state: FloorSimState): number {
         for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
         mix(state.stairsTransitions![id]);
     }
+    // Who resolves strikes has to agree: two screens that disagree on it run
+    // two combat models. Mixed only when SET, the conditional trick the trap
+    // and downed blocks use, so a legacy floor (and every floor a mixed-build
+    // party runs under an older host) hashes the bytes it always did.
+    if (state.combat !== undefined) mixText(state.combat);
     for (const r of [...state.reinforcements].sort((a, b) =>
         a.enemyId < b.enemyId ? -1 : a.enemyId > b.enemyId ? 1 : 0,
     )) {

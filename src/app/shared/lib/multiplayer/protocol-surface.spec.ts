@@ -102,6 +102,17 @@ const PROTOCOL_KINDS = [
     // Doc 39: one ordered delivery watermark closes the unreliable
     // peer→host hop without adding per-action acknowledgement kinds.
     'intentsSeen',
+    // Host-authoritative combat (doc 55 §4.2, ticket 3): the floor host
+    // resolves every roll on a shared target, because each attacker rolling
+    // its own strike against its own copy of the enemy is how one fight
+    // showed 112 damage on one screen and 23 on the other (doc 55 §1). A
+    // peer sends the ACTION (`strike`, `useItem`); the host answers with ONE
+    // ordered outcome (`strikeResolved`, `itemUsed`) or a refusal that
+    // travels (`strikeRefused`, the twin of moveRejected). `peerCue` is the
+    // non-spending level-up / mega / eat animation, and is BOTH an intent
+    // and an event of the same name, so it is listed twice.
+    'strike', 'useItem', 'peerCue',
+    'strikeResolved', 'strikeRefused', 'itemUsed', 'peerCue',
 ].sort();
 
 const TABLE_INTENT_KINDS = [
