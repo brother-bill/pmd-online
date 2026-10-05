@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -10,6 +10,8 @@ import { RegisteredSealComponent } from '../../registered-seal/registered-seal.c
 import { rankBadgeView } from '../../../config/rank.config';
 import { locationKeyFor } from '../../../config/scene-registry';
 import { STATUS_META } from '../../../lib/dungeon/turn-system/status-engine';
+import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/species-portrait';
 import {
     buildPartyStatusRows,
     type PartyStatusRow,
@@ -44,9 +46,15 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
     disconnected: 'story.party.status.chip.disconnected',
 };
 
+/** Keeps each open screen's heading ids unique. */
+let nextDialogId = 0;
+
 /**
- * The co-op party status screen: every member's identity, HP and status
- * conditions, and the MEASURED round trip to each of them.
+ * The co-op party status screen: every member's portrait, identity, level,
+ * HP and status conditions, and the MEASURED round trip to each of them —
+ * read-only, from what presence already carries. A held item is not on the
+ * wire (presence has no field for it), so the screen does not pretend to
+ * know one; adding it is a protocol change.
  *
  * Reachable from the town Tab menu, the dungeon ground menu, the dungeon
  * party rail and the Play Together dialog — one opener (`openPartyStatus`)
@@ -95,47 +103,60 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
                 </p>
                 <ul class="members" [attr.aria-label]="t('story.party.status.list')">
                     @for (row of rows(); track row.peerId) {
+                    <!-- Each row is named by its heading, so a screen reader
+                         moving item to item hears who it is first -->
                     <li
                         class="member"
+                        [attr.aria-labelledby]="idBase + '-' + $index"
                         [class.self]="row.isSelf"
                         [class.gone]="row.connection?.state === 'disconnected'">
-                        <h3 class="name-line">
-                            <app-rank-badge [rank]="rankBadge(row)" />
-                            <span class="name">{{ row.name }}</span>
-                            @if (row.isSelf) {
-                            <span class="you">{{ t('story.party.status.you') }}</span>
+                        <!-- The species is in the words below; this is its picture -->
+                        <span class="portrait" aria-hidden="true">
+                            @if (portraitUrls().get(row.species); as url) {
+                            <img class="art" [src]="url" alt="" />
+                            } @else {
+                            <span class="placeholder">?</span>
                             }
-                            @if (row.isHost) {
-                            <!-- The word is the label; the crown is its picture -->
-                            <span class="host"
-                                ><span class="crown" aria-hidden="true">👑</span>
-                                {{ t('story.party.status.host') }}</span
-                            >
-                            }
-                        </h3>
-                        <p class="detail">
-                            <span class="where">{{ identityLine(row) }}</span>
-                            <app-registered-seal class="seal" [registered]="row.registered" />
-                        </p>
-                        <div class="hp-row">
-                            <span class="hp-text">{{ hpText(row) }}</span>
-                            @if (row.maxHp > 0) {
-                            <!-- The words beside it carry the numbers; the
-                                 bar is a picture of them -->
-                            <span class="hp-bar" aria-hidden="true">
-                                <span
-                                    class="hp-fill"
-                                    [class.low]="row.hp / row.maxHp <= 0.25"
-                                    [class.stale]="row.hpFreshness === 'stale'"
-                                    [style.width.%]="(row.hp / row.maxHp) * 100"></span>
-                            </span>
-                            }
+                        </span>
+                        <div class="body">
+                            <h3 class="name-line" [id]="idBase + '-' + $index">
+                                <app-rank-badge [rank]="rankBadge(row)" />
+                                <span class="name">{{ row.name }}</span>
+                                @if (row.isSelf) {
+                                <span class="you">{{ t('story.party.status.you') }}</span>
+                                }
+                                @if (row.isHost) {
+                                <!-- The word is the label; the crown is its picture -->
+                                <span class="host"
+                                    ><span class="crown" aria-hidden="true">👑</span>
+                                    {{ t('story.party.status.host') }}</span
+                                >
+                                }
+                            </h3>
+                            <p class="detail">
+                                <span class="where">{{ identityLine(row) }}</span>
+                                <app-registered-seal class="seal" [registered]="row.registered" />
+                            </p>
+                            <div class="hp-row">
+                                <span class="hp-text">{{ hpText(row) }}</span>
+                                @if (row.maxHp > 0) {
+                                <!-- The words beside it carry the numbers; the
+                                     bar is a picture of them -->
+                                <span class="hp-bar" aria-hidden="true">
+                                    <span
+                                        class="hp-fill"
+                                        [class.low]="row.hp / row.maxHp <= 0.25"
+                                        [class.stale]="row.hpFreshness === 'stale'"
+                                        [style.width.%]="(row.hp / row.maxHp) * 100"></span>
+                                </span>
+                                }
+                            </div>
+                            <p class="conditions">{{ conditionsText(row) }}</p>
+                            <p class="link" [attr.data-state]="row.connection?.state ?? 'self'">
+                                <span class="glyph" aria-hidden="true">{{ connectionGlyph(row) }}</span>
+                                {{ connectionText(row) }}
+                            </p>
                         </div>
-                        <p class="conditions">{{ conditionsText(row) }}</p>
-                        <p class="link" [attr.data-state]="row.connection?.state ?? 'self'">
-                            <span class="glyph" aria-hidden="true">{{ connectionGlyph(row) }}</span>
-                            {{ connectionText(row) }}
-                        </p>
                     </li>
                     }
                 </ul>
@@ -271,6 +292,46 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
                 border-radius: 4px;
                 padding: 6px 8px;
                 display: flex;
+                align-items: flex-start;
+                gap: 8px;
+            }
+
+            .portrait {
+                flex: none;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                box-sizing: border-box;
+                width: 40px;
+                height: 40px;
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                border-radius: 4px;
+                background: rgba(0, 0, 0, 0.25);
+                overflow: hidden;
+            }
+
+            .portrait .art {
+                width: 100%;
+                height: 100%;
+                image-rendering: pixelated;
+            }
+
+            .portrait .placeholder {
+                font-size: 16px;
+                line-height: 1;
+                opacity: 0.6;
+            }
+
+            /* A departed member's picture fades with the rest of the card's
+               cues; the word "Disconnected" is still what says so */
+            .member.gone .portrait {
+                opacity: 0.5;
+            }
+
+            .body {
+                flex: 1;
+                min-width: 0;
+                display: flex;
                 flex-direction: column;
                 gap: 3px;
             }
@@ -374,6 +435,13 @@ export class PartyStatusDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly dialogs = inject(DialogService);
     private readonly data = inject<PartyStatusData | null>(DIALOG_DATA, { optional: true });
+    private readonly portraits = inject(PortraitLoaderService);
+    /** Prefix for the row heading ids each `<li>` is labelled by. */
+    protected readonly idBase = `party-status-${nextDialogId++}`;
+    /** species → portrait URL; a missing one keeps the "?" placeholder. */
+    protected readonly portraitUrls = signal(new Map<string, string>());
+    /** Species already asked for, so the ping tick does not re-ask. */
+    private readonly portraitsRequested = new Set<string>();
     /** The members list, or the connection diagnostics behind it. */
     protected readonly view = signal<PartyStatusView>(this.data?.view ?? 'members');
     protected readonly reportText = signal('');
@@ -417,6 +485,20 @@ export class PartyStatusDialogComponent {
         const code = this.session.shareCode();
         return code ? this.t('story.party.status.code', { code }) : '';
     });
+
+    constructor() {
+        // One portrait per species as members appear — a teammate who
+        // joins while the screen is open gets theirs too.
+        effect(() => {
+            for (const { species } of this.rows()) {
+                if (this.portraitsRequested.has(species)) continue;
+                this.portraitsRequested.add(species);
+                void loadSpeciesPortraitUrl(this.portraits, species).then(url => {
+                    if (url) this.portraitUrls.update(m => new Map(m).set(species, url));
+                });
+            }
+        });
+    }
 
     protected t(key: string, params?: object): string {
         return String(this.trans.instant(key, params));
