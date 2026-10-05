@@ -435,6 +435,28 @@ extrapolation: grid steps are discrete and already sequenced, so there is
 nothing to guess. Puppet enemies already replay per-step tweens from
 `enemyActed` and are out of scope.
 
+As built (`shared/lib/dungeon/ghost-step-queue.ts`, drawn per frame by
+`DungeonScene.driveGhosts`):
+
+- The base pace is the WALK pace. Nothing on the wire says a teammate is
+  holding Sprint, so the catch-up cap is `BALANCE.dungeonRunSpeedMultiplier`
+  (4x): the speed doubles per step over `ghostStepCatchUp`, and a sprinting
+  teammate is followed at their own pace instead of being snapped every few
+  tiles.
+- "Behind" counts the step in flight plus the ones waiting. A burst re-paces
+  the step in flight and keeps its progress, so the catch-up never jumps.
+- `ghostStepDriftMs` is 1000ms. Every step that arrives restarts the window,
+  because presence (one hop) always runs a little ahead of the host-relayed
+  stream while a teammate walks.
+- Until the stream has said anything to a queue, presence is followed at
+  once. Ghosts are rebuilt from presence on every floor, and the steps sent
+  while the sprite loaded never reached them; without this a ghost spawned
+  off a stale sample waited the whole drift window.
+- `mp-two-clients.mjs --watch` diffs each ghost's drawn tile against the
+  walker's own sprite (`dungeonGhosts().tileX/tileY` against `playerPos()`).
+  Two 60s `--dungeon --walk` runs that crossed a floor change came out
+  worst 0.93 and 1.00 tiles, none past the 4-tile bound.
+
 ### §4.10 Dead player and the stairs (ticket 1)
 
 - **The downed receiver marks itself ready.** In the `onStairsVote` downed
