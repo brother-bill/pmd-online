@@ -1,3 +1,4 @@
+import { gameCivilMinutes } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import type { LightingFrame, LightingProfile } from './lighting.types';
 
@@ -19,7 +20,7 @@ export function mixTint(a: number, b: number, mix: number): number {
 export function emissionForDusk(mix: number): number {
     return lightingEase((mix - tuning.emissionThreshold) / (1 - tuning.emissionThreshold));
 }
-/** Pure: fractional local civil minutes, cyclic even for negative/overflow input. */
+/** Pure: fractional civil minutes (New York, via `lightingAtTime`), cyclic even for negative/overflow input. */
 export function lightingAtMinute(minute: number, profile: LightingProfile = {}, timeMs = 0): LightingFrame {
     if (profile.alwaysDaytime || !Number.isFinite(minute)) {
         return { tint: 0xffffff, duskMix: 0, nightStrength: 0, emissiveStrength: 0,
@@ -48,8 +49,11 @@ export function lightingAtMinute(minute: number, profile: LightingProfile = {}, 
         lightModulation: modulation,
     };
 }
-/** Read the injected instant anew on every call (sleep, focus, zone and clock jumps included). */
+/**
+ * The frame for an instant, read at its New York civil time (owner decision,
+ * #1453): every player sees the same sky whatever this device's zone. Read
+ * the injected instant anew on every call (sleep, focus and clock jumps).
+ */
 export function lightingAtTime(time: Date, profile: LightingProfile = {}): LightingFrame {
-    return lightingAtMinute(time.getHours() * 60 + time.getMinutes()
-        + time.getSeconds() / 60 + time.getMilliseconds() / 60_000, profile, time.getTime());
+    return lightingAtMinute(gameCivilMinutes(time), profile, time.getTime());
 }

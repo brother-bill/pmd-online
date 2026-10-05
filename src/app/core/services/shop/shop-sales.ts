@@ -6,7 +6,7 @@ import type { ShopKind, ShopStockEntry } from '../../../shared/config/shop.confi
  * The daily stock is a pure seeded roll (`dailyShopStock`), so without a
  * record of what left the shelf every reopen of the dialog rolled the full
  * quantities again, and closing and reopening restocked the counter for
- * free. This is that record: one UTC day, per counter, per refresh index,
+ * free. This is that record: one game day, per counter, per refresh index,
  * item → copies sold.
  *
  * Stored in `pmdTownRecords.shopSales`, beside `shopRefreshes`, as an opaque
@@ -18,7 +18,7 @@ import type { ShopKind, ShopStockEntry } from '../../../shared/config/shop.confi
  * open across midnight) is dropped rather than allowed to wipe today's.
  */
 export interface ShopSalesRecord {
-    /** UTC day key, e.g. `2026-09-27`. Any other day reads as nothing sold. */
+    /** Game day key, e.g. `2026-09-27`. Any other day reads as nothing sold. */
     dateUtc: string;
     /**
      * counter → refresh index (`'0'` is the morning roll) → item id → copies

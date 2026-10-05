@@ -11,6 +11,7 @@ import { flowerLook, plantedFlower } from '../../../shared/lib/home/garden';
 import { LightingSpriteFixture, sceneFixture, textureFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
 import type { TownLightingService } from '../../services/town-lighting/town-lighting.service';
 import { DistrictLighting } from '../district/district-lighting';
+import { newYorkTime } from '../../../../testing/civil-time';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
@@ -279,7 +280,7 @@ function lightingYard() {
     });
     scene.textures.exists = () => true;
     const clock = {
-        now: () => new Date(2026, 9, 3, 21),
+        now: () => newYorkTime(2026, 9, 3, 21),
         profile: (profile: object) => profile,
         subscribe: () => () => {},
     } as unknown as TownLightingService;

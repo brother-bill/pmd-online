@@ -2327,6 +2327,33 @@ export const BALANCE = {
         large: { buy: 2400, sell: 600 },
     },
 
+    // ─── Crafting (doc 53) ───
+    /**
+     * Crafting stock and the tools a recipe names (doc 53 §7). One nested
+     * section, in the shape of `casino` and `restaurant`, and no key ends in
+     * `ByTier` — the spec reads every such key as a home-tier table.
+     */
+    crafting: {
+        /**
+         * What a material costs, by band. Sell is a quarter of buy, the
+         * `furniturePriceBand` ratio. Common is what a clear brings home by
+         * the handful, uncommon a first-step intermediate (a plank, nails,
+         * string) or a less common find, rare a second-step one or a find a
+         * cave pays once. The bands keep a crafted output worth more than
+         * the materials spent on it (doc 53 §7's first invariant).
+         */
+        materialPrice: {
+            common: { buy: 12, sell: 3 },
+            uncommon: { buy: 40, sell: 10 },
+            rare: { buy: 160, sell: 40 },
+        },
+        /**
+         * Every crafting tool. Never consumed, so it is bought once; the
+         * Watering Can keeps its own garden price (400 to buy, nothing back).
+         */
+        toolPrice: { buy: 300, sell: 75 },
+    },
+
     // ─── The garden (doc 31 §2.1, D4) ───
     /**
      * Chance that a watered, paired bloom drops a seed at the day roll.
@@ -2344,7 +2371,7 @@ export const BALANCE = {
     flowerCloneChance: 0.25,
     /** Maximum new seedlings per room per day, also bounded by home slots. */
     flowerSpreadLimit: 2,
-    /** Refresh an open plot across the daily service's UTC boundary. */
+    /** Refresh an open plot across the daily service's game-day boundary. */
     gardenDayCheckMs: 60_000,
     /**
      * How big the "it drank today" mark is on a flower that is NOT a bloom,
@@ -2421,7 +2448,7 @@ export const BALANCE = {
      * Doc 31 §2.1: "a bloom that goes 3 days unwatered *wilts* … and one more
      * day dies to a `Weeds` prop", so these are 3 and 4 and the gap between
      * them is exactly the one day of grace that makes a wilt recoverable.
-     * Measured against the daily cycle's UTC day. Offline catch-up replays
+     * Measured against the daily cycle's game day. Offline catch-up replays
      * the same rain, growth and thirst as visiting on each intervening day.
      */
     flowerWiltDays: 3,
@@ -2769,7 +2796,7 @@ export const BALANCE = {
     /**
      * Hub shop (green/purple/wares) refresh cost progression. Each refresh
      * on the same day costs more than the last; a cap prevents a player from
-     * grinding through Poké. Refreshes reset every UTC day.
+     * grinding through Poké. Refreshes reset every game day.
      */
     shopRefresh: {
         /** Poké cost of the first refresh (items, tms, or wares). */

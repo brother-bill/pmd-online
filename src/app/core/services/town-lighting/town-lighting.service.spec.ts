@@ -1,12 +1,16 @@
 import { TestBed } from '@angular/core/testing';
+import { gameCivilMinutes } from '@singularity/pmd-contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { LightingSpriteFixture, sceneFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
 import { DistrictLighting } from '../../scenes/district/district-lighting';
+import { ServerClock } from '../clock/server-clock.service';
 import { UiSettingsService } from '../ui-settings/ui-settings.service';
-import { installLightingDebug, TownLightingService, type TownLightingDebug } from './town-lighting.service';
+import { atGameCivilHour, installLightingDebug, TownLightingService, type TownLightingDebug } from './town-lighting.service';
 
 const host = window as Window & { __pmdLighting?: TownLightingDebug };
+/** New York civil hours of an instant: what the lighting reads. */
+const civilHour = (date: Date) => gameCivilMinutes(date) / 60;
 afterEach(() => { TestBed.resetTestingModule(); vi.useRealTimers(); delete host.__pmdLighting; });
 
 describe('town lighting client clock', () => {
@@ -26,23 +30,52 @@ describe('town lighting client clock', () => {
         expect(local.__pmdLighting).toBe(previous);
     });
 
-    it('uses local civil time across midnight, keeps overrides in memory and clears to the current clock', () => {
+    it('is the server clock across New York midnight; the debug hook pins a New York hour in memory and clears to it', () => {
         vi.useFakeTimers();
-        vi.setSystemTime(new Date(2026, 9, 3, 23, 59));
+        // 03:59Z on 4 October is 23:59 EDT on the 3rd.
+        vi.setSystemTime(new Date('2026-10-04T03:59:00Z'));
         const service = TestBed.inject(TownLightingService);
         const saved = localStorage.getItem('pmd:ui-settings');
-        expect(service.now().getHours()).toBe(23);
-        vi.setSystemTime(new Date(2026, 9, 4, 0, 1));
-        expect(service.now().getDate()).toBe(4);
-        expect(service.now().getHours()).toBe(0);
+        expect(Math.floor(civilHour(service.now()))).toBe(23);
+        vi.setSystemTime(new Date('2026-10-04T04:01:00Z'));
+        expect(Math.floor(civilHour(service.now()))).toBe(0);
         host.__pmdLighting!.setHour(19.5);
-        expect([service.now().getHours(), service.now().getMinutes()]).toEqual([19, 30]);
+        // 19:30 EDT on the same New York day as 00:01 EDT on the 4th.
+        expect(service.now()).toEqual(new Date('2026-10-04T23:30:00Z'));
         host.__pmdLighting!.setHour(NaN);
         host.__pmdLighting!.setHour(24);
-        expect(service.now().getHours()).toBe(19);
+        expect(civilHour(service.now())).toBe(19.5);
         expect(localStorage.getItem('pmd:ui-settings')).toBe(saved);
         host.__pmdLighting!.clear();
-        expect(service.now().getHours()).toBe(0);
+        expect(service.now()).toEqual(new Date('2026-10-04T04:01:00Z'));
+    });
+
+    it('pins a New York hour exactly on the day the clocks change', () => {
+        // 15:00Z on 1 November 2026 is 10:00 EST; 00:30 that morning was
+        // still EDT, so the hook's first shift lands an hour off and the
+        // second corrects it.
+        const instant = new Date('2026-11-01T15:00:00Z');
+        expect(atGameCivilHour(instant, 0.5)).toEqual(new Date('2026-11-01T04:30:00Z'));
+        expect(atGameCivilHour(instant, 21)).toEqual(new Date('2026-11-02T02:00:00Z'));
+        expect(civilHour(atGameCivilHour(new Date('2026-03-08T20:00:00Z'), 1.25))).toBe(1.25);
+    });
+
+    it('follows ServerClock rather than this device, and repaints when a re-sync moves it', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-10-04T16:00:00Z'));
+        const service = TestBed.inject(TownLightingService);
+        const clock = TestBed.inject(ServerClock);
+        const update = vi.fn();
+        service.subscribe(update);
+        TestBed.tick();
+        update.mockClear();
+        // The server is five hours ahead of this device: 21:00Z, 17:00 EDT.
+        clock.pin({ offsetMs: 5 * 3_600_000, trusted: true });
+        expect(update).toHaveBeenCalledOnce();
+        expect(civilHour(service.now())).toBeCloseTo(17, 6);
+        host.__pmdLighting!.setHour(6);
+        expect(service.now()).toEqual(new Date('2026-10-04T10:00:00Z'));
+        clock.unpin();
     });
 
     it('notifies reduced-motion changes and releases subscriptions and the hook on disposal', () => {
@@ -67,7 +100,8 @@ describe('town lighting client clock', () => {
         const oldHook = host.__pmdLighting!;
         TestBed.resetTestingModule();
         expect(host.__pmdLighting).toBe(previous);
-        expect(service.now().getHours()).toBe(new Date().getHours());
+        // The pinned hour went with the service: back to the (device) clock.
+        expect(Math.abs(service.now().getTime() - Date.now())).toBeLessThan(1_000);
         oldHook.clear();
         expect(update).not.toHaveBeenCalled();
     });
@@ -76,7 +110,7 @@ describe('town lighting client clock', () => {
 describe('Always daytime lighting preference', () => {
     it('repaints active outdoor controllers without a scene frame or reload', () => {
         vi.useFakeTimers();
-        vi.setSystemTime(new Date(2026, 9, 3, 21));
+        vi.setSystemTime(new Date('2026-10-04T01:00:00Z')); // 21:00 EDT
         const service = TestBed.inject(TownLightingService);
         const settings = TestBed.inject(UiSettingsService);
         const visits = [sceneFixture(), sceneFixture()].map(({ scene }) => {
@@ -102,7 +136,7 @@ describe('Always daytime lighting preference', () => {
 
     it('refreshes all live subscribers with neutral daylight, then the current clock frame', () => {
         vi.useFakeTimers();
-        vi.setSystemTime(new Date(2026, 9, 3, 21));
+        vi.setSystemTime(new Date('2026-10-04T01:00:00Z')); // 21:00 EDT
         const service = TestBed.inject(TownLightingService);
         const settings = TestBed.inject(UiSettingsService);
         const profile = service.profile({});
@@ -120,7 +154,7 @@ describe('Always daytime lighting preference', () => {
         expect(second).toHaveReturnedWith(neutral);
         expect(first).toHaveBeenCalledOnce();
         // Time passes while daylight is held; disabling must not restore a stale frame.
-        vi.setSystemTime(new Date(2026, 9, 4, 6, 30));
+        vi.setSystemTime(new Date('2026-10-04T10:30:00Z'));
         settings.setAlwaysDaytime(false);
         TestBed.tick();
         expect(first.mock.results.at(-1)?.value).toEqual(lightingAtTime(new Date(), {}));
@@ -129,7 +163,7 @@ describe('Always daytime lighting preference', () => {
 
     it('takes precedence over the debug clock without clearing it and keeps motion independent', () => {
         vi.useFakeTimers();
-        vi.setSystemTime(new Date(2026, 9, 3, 21));
+        vi.setSystemTime(new Date('2026-10-04T01:00:00Z')); // 21:00 EDT
         const service = TestBed.inject(TownLightingService);
         const settings = TestBed.inject(UiSettingsService);
         const profile = service.profile({});
@@ -142,7 +176,7 @@ describe('Always daytime lighting preference', () => {
         expect(profile.reducedMotion).toBe(false);
         expect(lightingAtTime(service.now(), profile).lightModulation).toBe(1);
         settings.setAlwaysDaytime(false);
-        expect(service.now().getHours()).toBe(22);
+        expect(civilHour(service.now())).toBe(22);
         expect(lightingAtTime(service.now(), profile).duskMix).toBe(1);
         settings.setReduceMotion(true);
         expect(lightingAtTime(service.now(), profile).lightModulation).toBe(1);

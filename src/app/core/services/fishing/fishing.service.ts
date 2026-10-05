@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { localDayKey, utcDayKey } from '@singularity/pmd-contracts';
+import { localDayKey } from '@singularity/pmd-contracts';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
@@ -48,6 +48,7 @@ import { SaveService } from '../save/save.service';
 import { ItemGrantService, type GrantResult } from '../grant/item-grant.service';
 import { StoryStateService } from '../story/story-state.service';
 import { TownRecordsService } from '../town-records/town-records.service';
+import { ServerClock } from '../clock/server-clock.service';
 
 /**
  * Session phase: the lake machine's phases plus idle and cancellable
@@ -149,6 +150,7 @@ export class FishingService {
     private readonly session = inject(PartySessionService);
     private readonly trans = inject(TranslationService);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly serverClock = inject(ServerClock);
 
     private castId = 0;
     private machine3d: FishingMachine3d | null = null;
@@ -421,8 +423,7 @@ export class FishingService {
     private async rollAtBite(): Promise<void> {
         const rod = this._rod();
         if (!rod) return;
-        const dayKey = utcDayKey(new Date());
-        const contest = contestSpeciesForDayKey(dayKey, {
+        const contest = contestSpeciesForDayKey(this.serverClock.gameDay(), {
             common: FISHING_POOLS.common,
             uncommon: FISHING_POOLS.uncommon,
         });
@@ -447,7 +448,7 @@ export class FishingService {
     /** Today's contest species (Log tab shows it; identical offline). */
     contestSpeciesToday(): string | null {
         return (
-            contestSpeciesForDayKey(utcDayKey(new Date()), {
+            contestSpeciesForDayKey(this.serverClock.gameDay(), {
                 common: FISHING_POOLS.common,
                 uncommon: FISHING_POOLS.uncommon,
             })?.species ?? null
@@ -568,7 +569,7 @@ export class FishingService {
             let rec = applyCatch(before, entry.species, sizeCm, shiny);
 
             // The earn cap paces one player, so it counts the player's LOCAL
-            // day; the contest bonus below is stamped on the shared UTC day,
+            // day; the contest bonus below is stamped on the shared game day,
             // because the species it pays for is generated from that day.
             const ticketResult = awardTickets(
                 rec,
@@ -580,7 +581,7 @@ export class FishingService {
 
             let contestClaimed = false;
             if (isContest) {
-                const contest = claimContest(rec, utcDayKey(now));
+                const contest = claimContest(rec, this.serverClock.gameDay());
                 rec = contest.rec;
                 contestClaimed = contest.claimed;
                 // The once-a-day bonus deliberately ignores the daily cap.

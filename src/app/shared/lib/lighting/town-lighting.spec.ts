@@ -4,6 +4,7 @@ import { lightingAtMinute } from './lighting-clock';
 import { composeLightingTint, lightingCrossfadeMode, registerOutdoorPokemon, TownLighting } from './town-lighting';
 import { lightingCache } from './lighting-textures';
 import { BALANCE } from '../../config/balance.config';
+import { newYorkTime } from '../../../../testing/civil-time';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock({
     Scenes: { Events: { POST_UPDATE: 'postupdate', SLEEP: 'sleep', PAUSE: 'pause', WAKE: 'wake', RESUME: 'resume', SHUTDOWN: 'shutdown', DESTROY: 'destroy' } },
@@ -87,14 +88,14 @@ describe('scene-owned outdoor lighting', () => {
     });
     it('resamples injected time after sleep/focus and handles clock jumps, with daytime override', () => {
         const { scene, events, gameEvents } = sceneFixture(), sprite = new LightingSpriteFixture();
-        let date = new Date(2026, 1, 1, 21);
+        let date = newYorkTime(2026, 1, 1, 21);
         const controller = new TownLighting(scene, {}, () => date);
         controller.register({ kind: 'actor', sprite: sprite.asSprite() });
         expect(sprite.tintTopLeft).not.toBe(0xffffff);
         events.emit('sleep'); expect(sprite.tintTopLeft).toBe(0xffffff);
-        date = new Date(2026, 1, 2, 10); events.emit('wake'); expect(sprite.tintTopLeft).toBe(0xffffff);
-        date = new Date(2026, 1, 2, 21); gameEvents.emit('focus'); expect(sprite.tintTopLeft).not.toBe(0xffffff);
-        date = new Date(2026, 1, 2, 10); events.emit('postupdate'); expect(sprite.tintTopLeft).toBe(0xffffff);
+        date = newYorkTime(2026, 1, 2, 10); events.emit('wake'); expect(sprite.tintTopLeft).toBe(0xffffff);
+        date = newYorkTime(2026, 1, 2, 21); gameEvents.emit('focus'); expect(sprite.tintTopLeft).not.toBe(0xffffff);
+        date = newYorkTime(2026, 1, 2, 10); events.emit('postupdate'); expect(sprite.tintTopLeft).toBe(0xffffff);
         events.emit('shutdown'); gameEvents.emit('focus'); expect(sprite.tintTopLeft).toBe(0xffffff);
         expect(events.eventNames()).toEqual([]); expect(gameEvents.listenerCount('focus')).toBe(0);
         const day = new TownLighting(scene, { alwaysDaytime: true });
@@ -120,7 +121,7 @@ describe('scene-owned outdoor lighting', () => {
     it('projects only authored building footprints and actor shadows, leaving existing shadows alone', () => {
         const { scene, polygons } = sceneFixture(), sprite = new LightingSpriteFixture();
         const controller = new TownLighting(scene, { buildingShadows: [{ depth: 3, height: 1,
-            points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }] }] }, () => new Date(2026, 1, 1, 10));
+            points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }] }] }, () => newYorkTime(2026, 1, 1, 10));
         controller.register({ kind: 'actor', sprite: sprite.asSprite(), projectedShadow: true });
         expect(polygons).not.toHaveBeenCalled();
         controller.update(lightingAtMinute(960));
@@ -204,7 +205,7 @@ describe('scene-owned outdoor lighting', () => {
         fakeCanvas();
         const { scene, events, draws } = sceneFixture(), sprite = new LightingSpriteFixture();
         const profile = { alwaysDaytime: true };
-        const controller = new TownLighting(scene, profile, () => new Date(2026, 9, 3, 21));
+        const controller = new TownLighting(scene, profile, () => newYorkTime(2026, 9, 3, 21));
         const target = { kind: 'surface' as const, sprite: sprite.asSprite(), emissionDepth: 6,
             windows: [{ x: 2, y: 2, opening: { x: 1, y: 1, width: 3, height: 3 } }] };
         controller.register(target);
@@ -213,7 +214,7 @@ describe('scene-owned outdoor lighting', () => {
         events.emit(event);
         if (event === 'shutdown') {
             // Reuse the same scene and texture manager before the old promises settle.
-            const next = new TownLighting(scene, profile, () => new Date(2026, 9, 3, 21));
+            const next = new TownLighting(scene, profile, () => newYorkTime(2026, 9, 3, 21));
             next.register(target);
             await settled();
             expect(draws).toHaveLength(2);

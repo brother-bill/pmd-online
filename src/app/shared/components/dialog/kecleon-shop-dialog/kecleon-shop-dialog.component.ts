@@ -872,7 +872,7 @@ export class KecleonShopDialogComponent {
     protected readonly refreshCount = signal(0);
     protected readonly nextRefreshCost = signal(0);
     /**
-     * The UTC day the shelf on screen was rolled for — `DailyCycleService`'s
+     * The game day the shelf on screen was rolled for — `DailyCycleService`'s
      * key, so api-time's clock whenever it answers. A sale is booked against
      * THIS day and the refresh index below, not whatever the clock says by
      * the time the purchase lands.
@@ -1647,7 +1647,15 @@ export class KecleonShopDialogComponent {
         if (this.kind === 'wares') return item?.category === 'furniture';
         // The green counter never buys back furniture — that is the cousin's
         // trade, and the split is what keeps each counter's list readable.
-        return item?.category !== 'tm' && item?.category !== 'furniture' && !item?.megaStone;
+        // Crafting stock and tools sell here (doc 53 §1.3), except a row
+        // worth nothing: the Watering Can is a one-time buy with
+        // `sellPrice: 0`, and listing it only offered to take it for free.
+        return (
+            item?.category !== 'tm' &&
+            item?.category !== 'furniture' &&
+            !item?.megaStone &&
+            item?.sellPrice !== 0
+        );
     }
 
     /** One word for the sticky state, beside the 🔒 marker. */

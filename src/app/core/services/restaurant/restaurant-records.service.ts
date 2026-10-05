@@ -1,8 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { localDayKey, utcDayKey } from '@singularity/pmd-contracts';
+import { localDayKey } from '@singularity/pmd-contracts';
 import { SaveService } from '../save/save.service';
 import { ItemGrantService } from '../grant/item-grant.service';
 import { StoryStateService } from '../story/story-state.service';
+import { ServerClock } from '../clock/server-clock.service';
 import { getTownFeature } from '../../../shared/config/town-features';
 import type { KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
 import type { RestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-run';
@@ -91,6 +92,7 @@ export class RestaurantRecordsService {
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
     private readonly story = inject(StoryStateService);
+    private readonly serverClock = inject(ServerClock);
 
     private readonly _record = signal<PmdRestaurantRecord>(restaurantRecordOf(undefined));
     /** The last record read or written — for dialogs that want it synchronously. */
@@ -202,7 +204,7 @@ export class RestaurantRecordsService {
             let questsDone: string[] = [];
             let earned: MilestoneDef[] = [];
             if (day.fresh) {
-                const quests = recordQuestDay(record, questDayFacts(state), utcDayKey(now));
+                const quests = recordQuestDay(record, questDayFacts(state), this.serverClock.gameDay());
                 record = quests.record;
                 questsDone = quests.completed;
                 const milestones = awardMilestones(record, milestoneFactsOf(state));
@@ -314,13 +316,14 @@ export class RestaurantRecordsService {
     // ─── Spinda's board (§16.4) ───
 
     /**
-     * Claim one of today's quests (UTC day key). The claim and a record or
-     * the budget's share are written first; then the Poké is credited and an
-     * item granted under `restaurant:quest:<dayKey>:<questId>` — its own
-     * pay-once key, so a claim is one delivery however often it is pressed.
+     * Claim one of today's quests (the game day, `ServerClock.gameDay()`).
+     * The claim and a record or the budget's share are written first; then
+     * the Poké is credited and an item granted under
+     * `restaurant:quest:<dayKey>:<questId>` — its own pay-once key, so a
+     * claim is one delivery however often it is pressed.
      */
     async claimQuest(questId: string, now = new Date()): Promise<QuestClaimResult> {
-        const dayKey = utcDayKey(now);
+        const dayKey = this.serverClock.gameDay();
         let outcome: QuestClaimResult;
         try {
             outcome = await this.save.mutateTownRecords(current => {

@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
-import { generateDailyBoard, utcDayKey } from '@singularity/pmd-contracts';
+import { generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { getDungeonById } from '../../../config/dungeon-registry';
 import { getItemDef } from '../../../config/item-registry';
@@ -21,6 +21,7 @@ import { StoryTextDialogComponent } from '../story-text-dialog/story-text-dialog
 import type { StoryTextData } from '../story-text-dialog/story-text-dialog.component';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
+import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import {
     availableStoryQuests,
     getStoryQuest,
@@ -459,6 +460,7 @@ export class BulletinBoardDialogComponent {
     private readonly dialogService = inject(DialogService);
     private readonly sync = inject(SyncService);
     private readonly grants = inject(ItemGrantService);
+    private readonly serverClock = inject(ServerClock);
     /** Mission ids being turned in right now — the double-press guard. */
     private readonly claiming = new Set<string>();
     protected readonly tabs = [
@@ -477,10 +479,11 @@ export class BulletinBoardDialogComponent {
 
     /** Parked/frozen runs (doc 05 §4) — visible again after hub entry. */
     protected readonly runStates = signal<PmdRunState[]>([]);
-    /** Same seeded board the server generates (doc 05 §2 offline fallback). */
-    protected readonly missions = signal<Mission[]>(
-        generateDailyBoard(utcDayKey(new Date())),
-    );
+    /**
+     * Same seeded board the server generates (doc 05 §2 offline fallback),
+     * on the game day the server's clock says it is.
+     */
+    protected readonly missions = signal<Mission[]>(generateDailyBoard(this.serverClock.gameDay()));
 
     protected readonly accepted = signal<PmdMissionDoc[]>([]);
     /** Daily postings with a live (accepted/completed) doc — see `missionBoardView`. */
