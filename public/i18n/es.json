@@ -6859,6 +6859,7 @@
                 "woke-on-new-floor": "Recobraste el sentido en el nuevo piso: 1 PS, ¡ten cuidado!",
                 "caught-up": "¡Alcanzaste a tu equipo!",
                 "peer-defeated": "¡Un compañero derrotó a {{name}}!",
+                "strike-lost": "¡El movimiento de {{name}} no llegó a realizarse!",
                 "onward": "¡Adelante! El grupo pasa al siguiente piso.",
                 "peer-down": "¡{{name}} ha caído en el piso B{{floor}}! Una Semilla Revivir lo reanimará.",
                 "revive-refunded": "No hacía falta la {{item}}: {{name}} ya no la espera. Vuelve a tu mochila.",

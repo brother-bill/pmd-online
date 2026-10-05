@@ -2204,6 +2204,116 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             expect(session.sent.map(event => event.body.kind)).toContain('peerActed');
         });
     });
+
+    /**
+     * Host-authoritative combat, the attacker's half (doc 55 ticket 7): a
+     * non-host sends its strike at decision time, its spend holds the turn
+     * gate until the host answers, and the answer — outcome, refusal, or
+     * nothing — is routed to the attacker's own screen.
+     */
+    describe("host-resolved strikes, the attacker's half (doc 55 ticket 7)", () => {
+        const strike = {
+            kind: 'strike' as const,
+            moveName: 'Tackle',
+            direction: 'right',
+            spd: 1,
+            sheet: { species: 'Groudon', level: 5 },
+            hitDelayMs: 300,
+            animMs: 700,
+        };
+        const resolved = (seq: number) => ({
+            kind: 'strikeResolved' as const, peerId: SELF, seq, moveName: 'Tackle', direction: 'right',
+            at: { x: 5, y: 5 }, strikes: [{ vfx: [], hits: [{ targetEnemyId: 'enemy-1', damage: 7, hpAfter: 0, fainted: true }] }],
+            log: [], spd: 1,
+        });
+        /** An older host's floor: its snapshot carries no `combat`. */
+        const legacyFloor = () => {
+            followFloor('aaa-host');
+            session.onSnapshot!({ ...initialFloorState(1, 'aaa-host'), seq: 0 }, 'aaa-host');
+            expect(sync.floorCombat()).toBeUndefined();
+        };
+
+        it('strikes through the host only as a non-host, on a co-op host-combat floor', () => {
+            followFloor('aaa-host');
+            expect(sync.strikesViaHost()).toBe(true);
+            sync.stopFloor();
+            hostFloor();
+            expect(sync.strikesViaHost()).toBe(false);
+            sync.stopFloor();
+            legacyFloor();
+            expect(sync.strikesViaHost()).toBe(false);
+        });
+
+        it('sends the strike numbered, holds the gate on it, and opens it on a refusal', () => {
+            followFloor('aaa-host');
+            const refused = vi.fn();
+            sync.onStrikeRefused = refused;
+            expect(sync.myTurn()).toBe(true);
+            const seq = sync.submitStrike(strike);
+            expect(seq).toBe(1);
+            expect(session.intentsSent.at(-1)).toMatchObject({ from: SELF, seq: 1, intent: strike });
+            expect(sync.myTurn()).toBe(false);
+            session.onFloorEvent!({ seq: 1, floor: 1,
+                body: { kind: 'strikeRefused', peerId: SELF, seq: 1, reason: 'allowance' } }, 'aaa-host');
+            expect(refused).toHaveBeenCalledWith(1, 'allowance');
+            // The gate opens on the refusal itself, not the receipt behind it.
+            expect(sync.myTurn()).toBe(true);
+        });
+
+        it('opens the gate when the attacker stops waiting, and keeps the strike on the outbox', () => {
+            followFloor('aaa-host');
+            const seq = sync.submitStrike(strike)!;
+            expect(sync.myTurn()).toBe(false);
+            sync.abandonStrike(seq);
+            expect(sync.myTurn()).toBe(true);
+            // Still retried: a late answer is still the floor's outcome.
+            const sends = session.intentsSent.length;
+            vi.advanceTimersByTime((INTENT_RESEND_INTERVAL_MS + FLOOR_SWEEP_INTERVAL_MS) * 2);
+            expect(session.intentsSent.slice(sends).map(envelope => envelope.seq)).toContain(seq);
+        });
+
+        it("routes our own outcome to us, not to the observers' renderer, and our KO with it", () => {
+            followFloor('aaa-host');
+            const own = vi.fn();
+            sync.onOwnStrikeResolved = own;
+            const observed = vi.fn();
+            sync.onStrikeResolved = observed;
+            const killed = vi.fn();
+            sync.onEnemyDefeated = killed;
+            const seq = sync.submitStrike(strike)!;
+            session.onFloorEvent!({ seq: 1, floor: 1, body: resolved(seq) }, 'aaa-host');
+            session.onFloorEvent!({ seq: 2, floor: 1,
+                body: { kind: 'enemyDefeated', enemyId: 'enemy-1', byPeerId: SELF, participants: [SELF] } }, 'aaa-host');
+            expect(own).toHaveBeenCalledWith(expect.objectContaining({ kind: 'strikeResolved', seq }));
+            expect(observed).not.toHaveBeenCalled();
+            // Nothing killed it on our board: the ordered KO is ours to take.
+            expect(killed).toHaveBeenCalledWith('enemy-1', SELF, expect.arrayContaining([SELF]));
+            // The outcome spent the turn the strike held: it is the round's
+            // to give back now, not a strike still in flight.
+            expect(sync.roundPeers().find(peer => peer.peerId === SELF)?.spent).toBe(1);
+        });
+
+        it('under an older host: nothing goes as a strike, and our own kill stays ours', () => {
+            legacyFloor();
+            const killed = vi.fn();
+            sync.onEnemyDefeated = killed;
+            expect(sync.submitStrike(strike)).toBeNull();
+            expect(session.intentsSent.map(envelope => envelope.intent.kind)).not.toContain('strike');
+            session.onFloorEvent!({ seq: 1, floor: 1,
+                body: { kind: 'enemyDefeated', enemyId: 'enemy-1', byPeerId: SELF, participants: [SELF] } }, 'aaa-host');
+            expect(killed).not.toHaveBeenCalled();
+        });
+
+        it('knows a defeat report of ours is pending until the host acknowledges it', () => {
+            followFloor('aaa-host');
+            sync.reportEnemyDefeated('enemy-1');
+            expect(sync.defeatReportPending('enemy-1')).toBe(true);
+            expect(sync.defeatReportPending('enemy-2')).toBe(false);
+            session.onFloorEvent!({ seq: 1, floor: 1,
+                body: { kind: 'intentsSeen', through: { [SELF]: 1 } } }, 'aaa-host');
+            expect(sync.defeatReportPending('enemy-1')).toBe(false);
+        });
+    });
 });
 
 /**

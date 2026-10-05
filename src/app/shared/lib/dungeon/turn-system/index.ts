@@ -12,6 +12,7 @@ export type {
     StatusType,
     EntityStatus,
     DamageTrace,
+    SwingGate,
 } from './entity-types';
 export { REPLICATED_ENEMY_ID_PREFIXES, isReplicatedEnemyId } from './entity-types';
 export type { LogLine, LogParams, AddMessage } from './log-line';
@@ -69,7 +70,7 @@ export type {
     DownedTeammate,
 } from './dungeon-turn.store';
 export { TurnEngine } from './turn-engine';
-export type { PlayerStrike } from './turn-engine';
+export type { HostStrikeRequest, HostStrikeTicket, PlayerStrike } from './turn-engine';
 export { CombatResolver } from './combat-resolver';
 export type { CombatResult } from './combat-resolver';
 export { DungeonPathfinder } from './dungeon-pathfinder';

@@ -8,6 +8,7 @@ import type {
     EntityStats,
     EntityStatus,
     GridPosition,
+    SwingGate,
     TurnEngineContext,
 } from './entity-types';
 import type { EntityGrid } from './entity-grid';
@@ -50,6 +51,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
     private promptActive = false;
     /** Engine-owned confusion roll, asked at commit time (doc 07 §1). */
     private confusionRedirect?: ConfusionRedirect;
+    /** Scene-owned: may the leader swing now (doc 55 §4.4)? Unset = always. */
+    private swingGate?: () => SwingGate;
 
     constructor(
         private readonly player: DungeonPlayer,
@@ -113,6 +116,26 @@ export class PlayerEntityAdapter implements DungeonEntity {
     setConfusionRedirect(redirect: ConfusionRedirect): void {
         this.confusionRedirect = redirect;
         this.player.confusionRedirect = redirect;
+    }
+
+    /**
+     * Ask, at every attack's commit, whether the leader may swing (doc 55
+     * §4.4): the spacebar's in `DungeonPlayer`, a menu move's here. The scene
+     * wires it on a host-combat floor, where a swing the floor host will not
+     * hear of is refused and a confused one waits for the host's roll.
+     */
+    setSwingGate(gate: () => SwingGate): void {
+        this.swingGate = gate;
+        this.player.swingGate = gate;
+    }
+
+    /**
+     * A menu-picked attack the gate holds back (`SwingGate` 'defer'): the
+     * attack still commits, marked, with nothing armed to animate.
+     */
+    private deferredSwing(action: EntityAction): EntityAction | null {
+        if (action.type !== 'attack') return null;
+        return this.swingGate?.() === 'defer' ? { ...action, deferredSwing: true } : null;
     }
 
     /**
@@ -220,8 +243,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
         const queued = this.takeQueuedMenuAction(movementOnly);
         if (queued) {
             this.player.turnLocked = true;
-            const action = this.applyConfusion(queued);
-            if (action.type === 'attack' && action.moveName) {
+            const action = this.deferredSwing(queued) ?? this.applyConfusion(queued);
+            if (action.type === 'attack' && action.moveName && !action.deferredSwing) {
                 this.player.useMove(action.moveName);
                 this.animationCompletePromise = new Promise<void>(animResolve => {
                     this.animationCompleteResolve = animResolve;
@@ -273,6 +296,9 @@ export class PlayerEntityAdapter implements DungeonEntity {
 
             // Called for menu actions
             const onMenuAction = (picked: EntityAction) => {
+                // Nothing would answer this swing (doc 55 §4.4): the pick is
+                // dropped and the prompt stays open for the next one.
+                if (picked.type === 'attack' && this.swingGate?.() === 'refuse') return;
                 this.actionSub?.unsubscribe();
                 this.actionSub = undefined;
                 this.player.onTurnActionDecided = undefined;
@@ -280,9 +306,9 @@ export class PlayerEntityAdapter implements DungeonEntity {
                 this.promptActive = false;
                 this.player.turnLocked = true;
 
-                const action = this.applyConfusion(picked);
+                const action = this.deferredSwing(picked) ?? this.applyConfusion(picked);
 
-                if (action.type === 'attack' && action.moveName) {
+                if (action.type === 'attack' && action.moveName && !action.deferredSwing) {
                     // Play the attack animation for menu-selected moves
                     this.player.useMove(action.moveName);
 
@@ -363,6 +389,17 @@ export class PlayerEntityAdapter implements DungeonEntity {
             this.animationCompleteResolve?.();
             this.animationCompleteResolve = undefined;
         };
+    }
+
+    /**
+     * Play one swing the floor host resolved for us (doc 55 §4.4): a later
+     * swing of a multi-hit or a chain, or a confused leader's only one, in
+     * the direction the host rolled. Nothing is armed — the turn already
+     * waits on the outcome, not on this animation.
+     */
+    playResolvedSwing(direction: Direction8, moveName: string): void {
+        this.player.face(direction);
+        this.player.useMove(moveName);
     }
 
     getAttackHitDelayMs(): number {
