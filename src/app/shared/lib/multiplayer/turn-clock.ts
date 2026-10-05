@@ -13,7 +13,8 @@ import { BALANCE } from '../../config/balance.config';
  * so the clock is never colour-only (WCAG 1.4.1), and the bubble is the crisp
  * world-text one, so it stays sharp at every dungeon zoom. The sidebar's
  * `waiting-on` / `your-clock` lines are the text equivalent for screen
- * readers.
+ * readers, spoken at the start and at the final warning
+ * (`TurnClockAnnouncer`), never once a second.
  *
  * No Phaser here: the layer takes a bubble factory, so a spec can stub it.
  */
@@ -42,6 +43,42 @@ export function visibleTurnClocks(
 /** What the bubble says. A glyph and digits: nothing here to translate. */
 export function turnClockLabel(seconds: number): string {
     return `⏳ ${seconds}`;
+}
+
+/** What the screen reader is told about a countdown right now. */
+export interface TurnClockCue {
+    /** The seconds left when this cue was struck — not the live count. */
+    seconds: number;
+    /** The closing warning, rather than the clock's first appearance. */
+    final: boolean;
+}
+
+/**
+ * The spoken half of a countdown (owner report 2026-10-05). The sidebar's
+ * visible line changes every second; a live region bound to it read every
+ * one of those seconds aloud. This latches the line instead: a cue is
+ * struck when a clock appears, struck again once it is down to
+ * `BALANCE.coopTurnClockWarnMs`, and otherwise held word for word, so the
+ * region's text changes twice per clock and is announced twice.
+ *
+ * `id` names the clock being shown (whose turn, and which deadline): a new
+ * id is a new clock and starts over, null is no clock.
+ */
+export class TurnClockAnnouncer {
+    private cue: (TurnClockCue & { id: string }) | null = null;
+
+    constructor(
+        private readonly warnSeconds: number = Math.ceil(BALANCE.coopTurnClockWarnMs / 1000),
+    ) {}
+
+    update(id: string | null, seconds: number): TurnClockCue | null {
+        if (id === null) return (this.cue = null);
+        const final = seconds <= this.warnSeconds;
+        if (this.cue?.id !== id || (final && !this.cue.final)) {
+            this.cue = { id, seconds, final };
+        }
+        return { seconds: this.cue.seconds, final: this.cue.final };
+    }
 }
 
 /** The slice of a speech bubble the layer drives. */

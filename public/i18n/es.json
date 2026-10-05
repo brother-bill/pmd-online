@@ -2945,6 +2945,11 @@
             "waiting": "esperando a {{names}}…",
             "waiting-on": "⏳ Esperando a {{names}} · {{seconds}} s",
             "your-clock": "⏳ Te toca · quedan {{seconds}} s",
+            "clock": {
+                "waiting": "⏳ Esperando a {{names}}",
+                "yours": "⏳ Te toca",
+                "seconds": "{{seconds}} s"
+            },
             "enemy-near": "⚔ enemigo cerca",
             "enemy-near-label": "Enemigo al alcance de combate",
             "floor-host-label": "Anfitrión del piso",

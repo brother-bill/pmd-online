@@ -2945,6 +2945,11 @@
             "waiting": "{{names}}を まっています…",
             "waiting-on": "⏳ {{names}}を まっています · のこり{{seconds}}びょう",
             "your-clock": "⏳ きみの ばん · のこり{{seconds}}びょう",
+            "clock": {
+                "waiting": "⏳ {{names}}を まっています",
+                "yours": "⏳ きみの ばん",
+                "seconds": "{{seconds}}びょう"
+            },
             "enemy-near": "⚔ てきが ちかい",
             "enemy-near-label": "てきが せんとうはんいに います",
             "floor-host-label": "この かいの ホスト",

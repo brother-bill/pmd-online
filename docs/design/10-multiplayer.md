@@ -287,8 +287,9 @@ This ticket provisions neither.
 >
 > 1. **No lock is announced.** Every client derives combat mode from shared
 >    state each frame, which is what makes it end everywhere at once.
-> 2. **The turn timer is per player, and it is 15s** (since 2026-09-30,
->    owner report; it was a 60s round timer, `ROUND_TIMER_MS`, until then):
+> 2. **The turn timer is per player, and it is 25s** (since 2026-10-05,
+>    owner: "like 25 seconds for a move"; 15s from 2026-09-30, and a 60s
+>    round timer, `ROUND_TIMER_MS`, before that):
 >    `BALANCE.coopTurnTimeoutMs`. Each player the round waits on has their
 >    own clock (`FloorSyncService.turnClocks`), started when the round
 >    started waiting on THEM (a new round, their previous action of a
@@ -305,6 +306,11 @@ This ticket provisions neither.
 >    `BALANCE.coopTurnClockGraceMs`; `turn-clock.ts`) and the sidebar's
 >    "Waiting for <name> · Ns" agree on every screen; only the host's clock
 >    orders the skip, and the log says so (`dungeon.log.party.turn-timed-out`).
+>    The sidebar's clock line waits out the same grace, sits in a box the
+>    rail always reserves (one line, fixed height, hidden rather than
+>    removed), and is aria-hidden: a separate live region speaks it twice,
+>    when it appears and at `BALANCE.coopTurnClockWarnMs`
+>    (`TurnClockAnnouncer`), never once a second.
 > 3. Combat "ends" by derivation the instant the last in-range enemy dies.
 > 4. **Stairs vote is real and is 10s** (`BALANCE.stairsVoteMs`; 30s until
 >    2026-09-30), all-ready
@@ -323,7 +329,7 @@ This ticket provisions neither.
 1. Host detects lock condition (player+enemy adjacency/aggro in room R) →
    broadcasts `combatStart(R, order)` — order: players by join time, then
    enemies (matches single-player phase order).
-2. On your turn: 15s soft timer (auto-basic-wait on expiry so one player
+2. On your turn: 25s soft timer (auto-basic-wait on expiry so one player
    can't freeze the room), intent → host → event broadcast → all sims apply,
    next actor. A lost action intent is **resent until acknowledged** (doc
    39 §2.5), so the round moves on a ~2s retry rather than waiting out the
