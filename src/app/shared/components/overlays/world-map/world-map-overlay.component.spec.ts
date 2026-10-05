@@ -381,8 +381,9 @@ describe('WorldMapOverlayComponent', () => {
         await settle(fixture);
         const buttons = nodeButtons(fixture.nativeElement);
         expect(document.activeElement).toBe(buttons[0]);
-        expect(key(fixture, 'ArrowDown').defaultPrevented).toBe(true);
+        // Nothing lies left of the Wilds on a fresh save (no Pit yet).
         expect(key(fixture, 'ArrowLeft').defaultPrevented).toBe(true);
+        expect(key(fixture, 'a').defaultPrevented).toBe(true);
         await settle(fixture);
         expect(document.activeElement).toBe(buttons[0]);
     });
@@ -438,17 +439,18 @@ describe('WorldMapOverlayComponent', () => {
         const answer = map.open();
         await settle(fixture);
         const buttons = nodeButtons(fixture.nativeElement);
-        // Nothing below the Wilds: Down stays put, Right moves on.
-        pad.next({ type: 'down', action: 'worldMapDown' });
+        // Nothing left of the Wilds: Left stays put, Right moves on.
+        pad.next({ type: 'down', action: 'worldMapLeft' });
         await settle(fixture);
         expect(document.activeElement).toBe(buttons[0]);
         pad.next({ type: 'down', action: 'worldMapRight' });
         await settle(fixture);
         expect(document.activeElement).toBe(buttons[1]);
-        pad.next({ type: 'down', action: 'worldMapUp' });
+        // Nothing below the Coast; up and to the left is the Wilds.
+        pad.next({ type: 'down', action: 'worldMapDown' });
         await settle(fixture);
-        expect(document.activeElement).toBe(buttons[0]);
-        pad.next({ type: 'down', action: 'worldMapLeft' });
+        expect(document.activeElement).toBe(buttons[1]);
+        pad.next({ type: 'down', action: 'worldMapUp' });
         await settle(fixture);
         expect(document.activeElement).toBe(buttons[0]);
         pad.next({ type: 'down', action: 'worldMapFirst' });

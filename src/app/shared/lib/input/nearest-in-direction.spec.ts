@@ -11,7 +11,11 @@ import { nearestInDirection } from './nearest-in-direction';
 /** The map as a fresh save sees it: the ten regions, no Pit or Raid yet. */
 const REGIONS_ONLY = WORLD_MAP_NODES.filter(n => n.kind === 'region');
 
-function go(nodes: readonly { id: string; x: number; y: number }[], from: string, dir: NavDirection): string | null {
+function go(
+    nodes: readonly { id: string; x: number; y: number }[],
+    from: string,
+    dir: NavDirection,
+): string | null {
     const index = nodes.findIndex(n => n.id === from);
     expect(index).toBeGreaterThanOrEqual(0);
     const next = nearestInDirection(nodes, index, dir);
@@ -47,6 +51,13 @@ describe('nearestInDirection', () => {
         }
     });
 
+    it('lets a diagonal neighbour on the zig-zag answer the arrow it leans toward', () => {
+        // The Coast is 59.5° off Down from the Wilds — inside the ±60° cone,
+        // and the only thing below them — so Down reaches it as Right does.
+        expect(go(REGIONS_ONLY, 'the-hometown-wilds', 'down')).toBe('the-sealed-coast');
+        expect(go(REGIONS_ONLY, 'the-sealed-coast', 'up')).toBe('the-hometown-wilds');
+    });
+
     it('Up and Down cross between the rows', () => {
         expect(go(REGIONS_ONLY, 'the-spine-of-the-sky', 'up')).toBe('the-sunless-span');
         expect(go(REGIONS_ONLY, 'the-sunless-span', 'down')).toBe('the-riven-hours');
@@ -57,7 +68,8 @@ describe('nearestInDirection', () => {
 
     it('stays put when nothing lies that way — no wrap', () => {
         expect(go(REGIONS_ONLY, 'the-hometown-wilds', 'left')).toBeNull();
-        expect(go(REGIONS_ONLY, 'the-hometown-wilds', 'down')).toBeNull();
+        expect(go(REGIONS_ONLY, 'the-sealed-coast', 'down')).toBeNull();
+        expect(go(REGIONS_ONLY, 'the-riven-hours', 'down')).toBeNull();
         expect(go(REGIONS_ONLY, 'the-lantern-marches', 'right')).toBeNull();
         expect(go(REGIONS_ONLY, 'the-worlds-edge', 'up')).toBeNull();
         expect(go(REGIONS_ONLY, 'the-worlds-edge', 'left')).toBeNull();

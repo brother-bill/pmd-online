@@ -26,8 +26,9 @@ const NAV_VECTORS: Readonly<Record<NavDirection, readonly [number, number]>> = {
 
 /**
  * Half-angle of the cone, in degrees. 60 lets a diagonal step (the map's
- * roads climb at 30–45°) answer the arrow it leans toward, and keeps a node
- * that is mostly sideways out of Up/Down.
+ * roads climb at 30–45°) answer the arrow it leans toward. A node near the
+ * edge answers both arrows it sits between — from the Hometown Wilds the
+ * Sealed Coast is Right AND (59.5° off) Down, the only thing below them.
  */
 export const NAV_CONE_HALF_ANGLE_DEG = 60;
 
