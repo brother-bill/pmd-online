@@ -411,6 +411,14 @@ export const BALANCE = {
      */
     peerStrikeMaxLagMs: 2_000,
     /**
+     * How long a non-host attacker waits for the floor host's answer to its
+     * `strike` (doc 55 §4.4) before the swing ends with no number, the log
+     * says the move did not go through, and its turn gate opens. Past one
+     * outbox resend (`INTENT_RESEND_INTERVAL_MS`, 2s) and the answer to it:
+     * a strike the first resend recovered still lands.
+     */
+    strikeOutcomeTimeoutMs: 5_000,
+    /**
      * A teammate's ghost walks their ordered steps one tile at a time at the
      * walk pace (doc 55 §4.9, `GhostStepQueue`). More than this many steps
      * unfinished and the step in flight speeds up — doubling per extra

@@ -6861,6 +6861,7 @@
                 "woke-on-new-floor": "You came to on the new floor — 1 HP, tread carefully!",
                 "caught-up": "You caught up with your team!",
                 "peer-defeated": "A teammate defeated {{name}}!",
+                "strike-lost": "{{name}}'s move didn't go through!",
                 "onward": "Onward! The party moves to the next floor.",
                 "peer-down": "{{name}} went down on B{{floor}}F! A Reviver Seed will bring them back.",
                 "revive-refunded": "The {{item}} wasn't needed — {{name}} isn't waiting on one. It's back in your bag.",

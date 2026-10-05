@@ -99,11 +99,30 @@ Decision rules (apply in order):
    deterministic phases like floor build) or ONE client rolls it and
    broadcasts the outcome (bucket 3). Client RNG streams diverge the
    moment any client rolls something the others don't.
-3. **All damage/effect numbers must cross the wire as outcomes, not be
-   re-derived.** Enemy attacks: host resolves, `hits[]` carries damage/
-   crit/status/stages. Player attacks: attacker resolves, reports absolute
-   `damageEnemy` / `enemyEffect`. Nobody ever re-rolls someone else's
-   combat.
+3. **The floor host resolves every roll on a shared target, and the
+   numbers cross the wire as ONE outcome, never re-derived** (doc 55 §4.1,
+   the owner's rule, 2026-10-05). Enemy attacks: host resolves, `hits[]`
+   carries damage/crit/status/stages. Player attacks: the attacker sends an
+   ACTION at decision time — a `strike` with what, which way, and the body
+   it strikes with (`CombatSheet`) — and the floor host resolves damage,
+   crit, effectiveness, accuracy, status, stages and KO on its own seeded
+   sub-stream, against its own copies. It broadcasts one ordered
+   `strikeResolved` (+ an `enemyDefeated` per KO) — for its own strikes
+   too — that every screen renders identically, the host and the attacker
+   included: the number is the hit's damage, never an HP delta. The attacker predicts only its swing and the particles along the
+   tiles the move reaches; the number, sound, blink, log, faint and its
+   own self effects wait for the event (`strikeRefused`, or no answer in
+   `BALANCE.strikeOutcomeTimeoutMs`, ends the swing with
+   `dungeon.log.party.strike-lost`). What the action does to the
+   attacker's own body is still the owner's to APPLY (bucket 2), from the
+   event; PP, belly and bag are spent at decision time. Nobody else rolls,
+   and a non-host takes the host's enemy HP and alive state over its own
+   copies on the reconcile tick. Two exceptions, both temporary or
+   deliberate: a floor whose state has no `combat: 'host'` (an older host)
+   keeps the old rule — attacker resolves, reports absolute `damageEnemy` /
+   `enemyEffect` / `defeatEnemy` — and a spar (doc 25) is
+   owner-authoritative by design. Thrown items still report the old way
+   until doc 55 ticket 8 routes them through the host.
 4. **Anything that spends a turn must spend it on the wire.** Every
    action intent (move/attack/wait/throwItem; item use mirrors as wait)
    spends round allowance in the shared reducer — a mechanic that costs a

@@ -71,6 +71,7 @@ import {
     traversalOf,
     resolveFloorWeatherSetter,
     isDamagingWeather,
+    hasStatus,
 } from '../../../shared/lib/dungeon/turn-system';
 import type {
     EntityStats,
@@ -91,7 +92,14 @@ import type {
     LeaderSwitchHost,
     SwitchCandidate,
 } from '../../../shared/lib/dungeon/turn-system';
-import type { DungeonEntity, EnemyCarry, PlayerStrike } from '../../../shared/lib/dungeon/turn-system';
+import type {
+    DungeonEntity,
+    EnemyCarry,
+    HostStrikeRequest,
+    HostStrikeTicket,
+    PlayerStrike,
+    SwingGate,
+} from '../../../shared/lib/dungeon/turn-system';
 import type {
     CombatSheet,
     FloorEventBody,
@@ -156,7 +164,7 @@ import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { emitMoveVfx, emitStrikeSfx } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
-import { AttackTimeline } from '../../../shared/lib/dungeon/turn-system/attack-timeline';
+import { AttackTimeline, type ScheduledStrike } from '../../../shared/lib/dungeon/turn-system/attack-timeline';
 import { MAX_MOVES } from '../../../shared/types/pokemon';
 import type { MoveVfxHit } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
 import {
@@ -388,6 +396,18 @@ const SEALED_STAIRS_TINT = 0x8899aa;
  */
 const A_TEAMMATE = logLine('dungeon.log.party.a-teammate');
 
+/** One of our strikes waiting on the floor host (`DungeonScene.ownStrikes`). */
+interface OwnStrike {
+    request: HostStrikeRequest;
+    /** Our predicted swing on the attack timeline; absent when deferred. */
+    swing?: ScheduledStrike;
+    /** Ends the attack turn: true once the outcome is drawn, false if lost. */
+    settle(landed: boolean): void;
+}
+
+/** A host-resolved strike, as it arrives (`FloorSyncService.onStrikeResolved`). */
+type ResolvedStrikeEvent = Extract<FloorEventBody, { kind: 'strikeResolved' }>;
+
 /**
  * The floor's weather, in the log. Keyed off the weather id so a pool entry
  * added without its line fails `validate:story-keys` rather than shipping
@@ -503,6 +523,11 @@ export class DungeonScene extends BaseScene {
     private peerMirrors = new Map<string, RemotePeerEntity>();
     /** Enemies a `strikeResolved` already logged as fainted (`landStrikeHit`). */
     private strikeFaints = new Set<string>();
+    /**
+     * Our strikes the floor host has not answered yet (doc 55 §4.4), by seq:
+     * the swing we predicted for each, and how to finish its turn.
+     */
+    private readonly ownStrikes = new Map<number, OwnStrike>();
     private sparResultDialog?: DialogRef<SparResultChoice, SparResultDialogComponent>;
     /** Seeded (pre-rank-offset) spawn tile — MP peer-roster seeding needs it. */
     private mpSeededSpawn: { x: number; y: number } | null = null;
@@ -1595,6 +1620,9 @@ export class DungeonScene extends BaseScene {
         // that exist, so a missing, extra or wrong-species enemy is the
         // repair's to settle.
         const roster = this.floorSync.sharedEnemyRoster();
+        // Life before bodies: a copy the host's HP stands back up is not
+        // one for the repair to build a second time.
+        if (roster && this.floorSync.strikesViaHost()) this.takeHostEnemyVitals(roster);
         if (roster) void this.repairEnemyRoster(roster);
         const states = this.floorSync.enemyStates();
         for (const [id, live] of Object.entries(states)) {
@@ -1634,6 +1662,38 @@ export class DungeonScene extends BaseScene {
             }
             if (live.hp >= 0) enemy.stats.hp = Math.min(enemy.stats.maxHp, live.hp);
         }
+    }
+
+    /**
+     * Host-combat floor, non-host (doc 55 §4.6): the floor host's word on
+     * every enemy's HP and life is final, so each local copy that disagrees
+     * takes it on the reconcile tick — a living one its HP, and one that
+     * died here while the host still has it standing gets back up. Nothing
+     * else can heal that split: `setReplicatedEnemyHp` ignores a dead copy,
+     * and the drift loop below only touches living ones.
+     *
+     * A body the host has at 0 HP but not yet defeated is left alone: its
+     * defeat is ordered right behind that HP, and that path faints it. A body
+     * missing altogether is the roster repair's to build.
+     */
+    private takeHostEnemyVitals(roster: SharedEnemyRoster): void {
+        const engine = this.turnEngine;
+        if (!engine) return;
+        const defeated = new Set(roster.defeated);
+        let revived = false;
+        for (const [id, live] of Object.entries(roster.enemies)) {
+            if (live.hp <= 0 || defeated.has(id) || this.faintingEnemies.has(id)) continue;
+            const enemy = engine.findEnemyBody(id);
+            if (!enemy) continue;
+            const hp = Math.min(enemy.stats.maxHp, live.hp);
+            if (enemy.stats.hp === hp) continue;
+            if (enemy.stats.hp <= 0) {
+                mplog('resync', `${id} is down here but standing on the host at ${hp} HP — taking the host's`);
+                revived = true;
+            }
+            enemy.stats.hp = hp;
+        }
+        if (revived) this.enemies = engine.getAllEnemies() as EnemyEntity[];
     }
 
     /** Keep shared mission escorts on the host's live position and HP. */
@@ -3417,6 +3477,15 @@ export class DungeonScene extends BaseScene {
                 this.mirrorActionToParty(action);
             this.turnEngine.onPlayerStrikeResolving = () => this.floorSync.holdStrikeReports();
             this.turnEngine.onPlayerStrikeHit = strike => this.mirrorStrikeToParty(strike);
+            // Host-authoritative combat, as a non-host (doc 55 §4.4): our
+            // strikes go to the floor host at decision time, and their
+            // outcome comes back as its `strikeResolved` (or a refusal).
+            this.turnEngine.strikesViaHost = () =>
+                this.session.isActive() && this.floorSync.strikesViaHost();
+            this.turnEngine.onHostStrike = strike => this.sendOwnStrike(strike);
+            this.floorSync.onOwnStrikeResolved = strike => this.landOwnStrike(strike);
+            this.floorSync.onStrikeRefused = (seq, reason) => this.loseOwnStrike(seq, reason);
+            this.playerAdapter.setSwingGate(() => this.swingGate());
             this.floorSync.onRevived = byPeerId => this.handleCoopRevive(byPeerId);
             // Somebody is down (doc 10 §5) — tell the party, mark the body.
             this.floorSync.onPeerFainted = peerId => this.announceTeammateDown(peerId);
@@ -3729,6 +3798,7 @@ export class DungeonScene extends BaseScene {
             this.creditedDefeats.clear();
             this.faintingEnemies.clear();
             this.strikeFaints.clear();
+            this.dropOwnStrikes();
             this.peerMirrors.clear(); // fresh grid per floor build
             // Stair vote (doc 10 §3): teammates' proposals/readiness land here
             this.session.onStairsVote = (payload, fromPeerId) =>
@@ -7047,20 +7117,31 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * A strike the floor host resolved (doc 55 §4.5), on every screen but
-     * the attacker's — the host's included, for a teammate's strike. Each
-     * swing runs on the attacker's timeline (`renderPeerAttack`): swing,
-     * particles and sound at its hit, and at the hit (+ flight) the number,
-     * which is the HIT's damage on every screen (§5.5), never what was left
-     * of the target. The log lands with the last swing's hit.
+     * A strike the floor host resolved (doc 55 §4.5), on every screen — the
+     * host's included, for a teammate's strike, and the attacker's own
+     * (`own`, §4.4). Each swing runs on the attacker's timeline
+     * (`renderPeerAttack`): swing, particles and sound at its hit, and at the
+     * hit (+ flight) the number, which is the HIT's damage on every screen
+     * (§5.5), never what was left of the target, and the target's blink. The
+     * log lands with the last swing's hit.
      *
      * Off the host this also applies the outcome to our copies: each hit's
-     * HP after, its statuses and stages. The host's engine already did.
+     * HP after, its statuses and stages, quietly — the lines are the event's
+     * own log, printed once. The host's engine already did all of that.
      * A hit on OUR leader is ours to take (owner authority), wherever we are.
+     *
+     * On the attacker's own screen the first swing is the one it predicted:
+     * already playing, particles drawn at its hit frame, so only its sound
+     * and outcome are left to land — at `max(hit frame, arrival)`. Swings
+     * 2…n (a multi-hit's, a chain's, Extra Striker's) and a confused
+     * leader's every swing play on the leader from the event. The self
+     * effects land with the log. Returns, for the attacker, when the last
+     * of it is drawn; for anybody else, the hits on us still to apply.
      */
     private renderResolvedStrike(
-        strike: Extract<FloorEventBody, { kind: 'strikeResolved' }>,
+        strike: ResolvedStrikeEvent,
         hosting: boolean,
+        own?: OwnStrike,
     ): Promise<void> | void {
         const engine = this.turnEngine;
         if (!engine) return;
@@ -7069,15 +7150,25 @@ export class DungeonScene extends BaseScene {
             animMs: strike.animMs,
         };
         const onUs: Promise<void>[] = [];
-        for (const swing of strike.strikes) {
-            this.renderPeerAttack({
-                peerId: strike.peerId,
-                direction: strike.direction,
-                moveName: strike.moveName,
-                vfx: swing.vfx,
-                sfx: swing.sfx,
-                ...timing,
-            });
+        let lastSwing = own?.swing;
+        for (const [index, swing] of strike.strikes.entries()) {
+            if (!own) {
+                this.renderPeerAttack({
+                    peerId: strike.peerId,
+                    direction: strike.direction,
+                    moveName: strike.moveName,
+                    vfx: swing.vfx,
+                    sfx: swing.sfx,
+                    ...timing,
+                });
+            } else if (index === 0 && own.swing) {
+                const sfx = swing.sfx ?? {};
+                this.afterMs(this.attackTimeline.outcomeDelayMs(strike.peerId), () =>
+                    emitStrikeSfx(sfx, strike.moveName),
+                );
+            } else {
+                lastSwing = this.swingLeader(strike, swing);
+            }
             for (const hit of swing.hits) {
                 if (hit.targetEnemyId !== undefined) {
                     this.landStrikeHit(strike.peerId, hit.targetEnemyId, hit, hosting);
@@ -7089,17 +7180,72 @@ export class DungeonScene extends BaseScene {
                 }
             }
         }
-        const print = () => {
-            for (const line of strike.log) this.dungeonTurnStore.addMessage(line);
-        };
         const logInMs = this.attackTimeline.outcomeDelayMs(strike.peerId);
-        if (logInMs > 0) this.time.delayedCall(logInMs, print);
-        else print();
+        this.afterMs(logInMs, () => {
+            for (const line of strike.log) this.dungeonTurnStore.addMessage(line);
+            if (own) this.takeOwnStrikeSelf(strike);
+        });
+        if (own) {
+            const doneInMs = Math.max(logInMs, (lastSwing?.endAt ?? 0) - this.time.now);
+            return new Promise<void>(resolve => this.afterMs(doneInMs, resolve));
+        }
         if (onUs.length === 0) return;
         return Promise.all(onUs).then(() => undefined);
     }
 
-    /** One hit of a host-resolved strike on an enemy (`renderResolvedStrike`). */
+    /** Run `fn` in `ms` on the scene clock, or now. */
+    private afterMs(ms: number, fn: () => void): void {
+        if (ms > 0) this.time.delayedCall(ms, fn);
+        else fn();
+    }
+
+    /**
+     * One swing of our own host-resolved strike that we did not predict
+     * (`renderResolvedStrike`), on the leader, on our timeline: it follows
+     * the swing before it the way a teammate's ghost would.
+     */
+    private swingLeader(
+        strike: ResolvedStrikeEvent,
+        swing: ResolvedStrikeEvent['strikes'][number],
+    ): ScheduledStrike {
+        const dir = (strike.direction || this.playerAdapter?.direction || 'down') as Direction8;
+        return this.attackTimeline.strike(
+            strike.peerId,
+            { hitDelayMs: strike.hitDelayMs ?? 0, animMs: strike.animMs ?? 0 },
+            {
+                swing: () => this.playerAdapter?.playResolvedSwing(dir, strike.moveName),
+                hit: () => {
+                    emitStrikeSfx(swing.sfx ?? {}, strike.moveName);
+                    emitMoveVfx(swing.vfx, dir);
+                },
+                idle: () => undefined,
+            },
+            { vfx: swing.vfx },
+        );
+    }
+
+    /**
+     * Our own body's part of our host-resolved strike (doc 55 §4.1): what it
+     * did to us, which is ours to apply, and the charge a two-turn move left
+     * us holding — the host's resolver keeps that on its mirror, and our own
+     * engine is what fires the release next turn.
+     */
+    private takeOwnStrikeSelf(strike: ResolvedStrikeEvent): void {
+        const adapter = this.playerAdapter;
+        if (!adapter || !this.turnEngine) return;
+        if (strike.self) this.turnEngine.applyOwnStrikeSelf(strike.self);
+        if (strike.log.some(line => line.key === 'dungeon.log.combat.charging')) {
+            adapter.stats.charging = {
+                moveName: strike.moveName,
+                direction: (strike.direction || adapter.direction) as Direction8,
+            };
+        }
+    }
+
+    /**
+     * One hit of a host-resolved strike on an enemy (`renderResolvedStrike`):
+     * the number and the blink at the hit (+ flight) on this screen.
+     */
     private landStrikeHit(peerId: string, enemyId: string, hit: ReplicatedHit, hosting: boolean): void {
         const engine = this.turnEngine!;
         const enemy = engine.findEnemyBody(enemyId);
@@ -7108,10 +7254,11 @@ export class DungeonScene extends BaseScene {
         if (hit.fainted) this.strikeFaints.add(enemyId);
         if (hit.hpAfter !== undefined) this.lastEnemyHpSync.set(enemyId, hit.hpAfter);
         const damage = hit.miss ? 0 : hit.damage;
+        if (enemy && damage > 0) this.afterMs(inMs, () => void enemy.playDamageFlash?.());
         if (!hosting) {
             if (hit.hpAfter !== undefined) engine.setReplicatedEnemyHp(enemyId, hit.hpAfter, inMs, damage);
             if (hit.status?.length || (hit.boosts && Object.keys(hit.boosts).length > 0)) {
-                engine.applyReplicatedEnemyEffect(enemyId, hit.status ?? [], hit.boosts ?? {});
+                engine.applyReplicatedEnemyEffect(enemyId, hit.status ?? [], hit.boosts ?? {}, { quiet: true });
             }
             return;
         }
@@ -7123,6 +7270,100 @@ export class DungeonScene extends BaseScene {
             visualDelayMs: inMs,
             replicated: true,
         });
+    }
+
+    /**
+     * May the leader swing now (`SwingGate`, doc 55 §4.4)? Only a non-host on
+     * a host-combat floor is ever asked anything but yes: a strike sent while
+     * the floor recovers or replays would be dropped or wait behind it, so
+     * the swing is refused; and a confused swing's direction is the host's
+     * roll, so it waits for the outcome.
+     */
+    private swingGate(): SwingGate {
+        if (!this.session.isActive() || !this.floorSync.strikesViaHost()) return 'swing';
+        if (this.floorSync.isCatchingUp()) return 'refuse';
+        return this.playerAdapter && hasStatus(this.playerAdapter, 'confusion') ? 'defer' : 'swing';
+    }
+
+    /**
+     * Send one of our strikes to the floor host (doc 55 §4.4,
+     * `TurnEngine.onHostStrike`). Its swing goes on our attack timeline from
+     * now, so the outcome lands at `max(hit frame, arrival)` (+ flight) the
+     * way a teammate's does on our screen. Null when it could not be sent.
+     */
+    private sendOwnStrike(request: HostStrikeRequest): HostStrikeTicket | null {
+        const adapter = this.playerAdapter;
+        if (!adapter) return null;
+        const { action } = request;
+        const seq = this.floorSync.submitStrike({
+            kind: 'strike',
+            ...(action.moveName ? { moveName: action.moveName } : {}),
+            direction: action.direction ?? adapter.direction,
+            spd: adapter.stats.travelSpeed ?? 1,
+            sheet: request.sheet,
+            hitDelayMs: request.hitDelayMs,
+            animMs: request.animMs,
+        });
+        if (seq === null) return null;
+        mplog('turn', `strike #${seq} sent${request.deferred ? ' (confused: the host rolls the swing)' : ''}`);
+        const swing = request.deferred
+            ? undefined
+            : this.attackTimeline.strike(
+                  this.session.selfId,
+                  { hitDelayMs: request.hitDelayMs, animMs: request.animMs },
+                  // The engine plays this one: the swing is already on the
+                  // leader and its particles are the engine's to draw.
+                  { swing: () => undefined, hit: () => undefined, idle: () => undefined },
+                  { vfx: request.vfx },
+              );
+        const settled = new Promise<boolean>(settle => {
+            this.ownStrikes.set(seq, { request, swing, settle });
+        });
+        this.time.delayedCall(BALANCE.strikeOutcomeTimeoutMs, () => this.loseOwnStrike(seq, 'timeout'));
+        return { settled };
+    }
+
+    /**
+     * The floor host's answer to one of our strikes (doc 55 §4.4): draw it
+     * onto the swing we predicted, and end the turn once it is drawn. One we
+     * stopped waiting for is still the floor's outcome — every copy takes it
+     * — so it is drawn the way any other screen draws it.
+     */
+    private landOwnStrike(strike: ResolvedStrikeEvent): void {
+        const pending = this.ownStrikes.get(strike.seq);
+        this.ownStrikes.delete(strike.seq);
+        if (!pending) {
+            mplog('turn', `strike #${strike.seq} answered after we stopped waiting`);
+            void this.renderResolvedStrike(strike, false);
+            return;
+        }
+        const drawn = this.renderResolvedStrike(strike, false, pending);
+        void Promise.resolve(drawn).then(() => pending.settle(true));
+    }
+
+    /**
+     * One of our strikes will not be answered: refused, or the host never
+     * said (`BALANCE.strikeOutcomeTimeoutMs`). The swing ends with no
+     * number, the log says the move did not go through, and the turn gate
+     * opens (doc 55 §4.4).
+     */
+    private loseOwnStrike(seq: number, reason: StrikeRefusal | 'timeout'): void {
+        const pending = this.ownStrikes.get(seq);
+        if (!pending) return;
+        this.ownStrikes.delete(seq);
+        if (reason === 'timeout') this.floorSync.abandonStrike(seq);
+        mplog('turn', `strike #${seq} lost: ${reason}`);
+        this.dungeonTurnStore.addMessage('dungeon.log.party.strike-lost', {
+            name: this.playerAdapter?.speciesName ?? '',
+        });
+        pending.settle(false);
+    }
+
+    /** A floor ends under our unanswered strikes: their turns end, unlanded. */
+    private dropOwnStrikes(): void {
+        const pending = [...this.ownStrikes.values()];
+        this.ownStrikes.clear();
+        for (const strike of pending) strike.settle(false);
     }
 
     /**
@@ -7653,8 +7894,12 @@ export class DungeonScene extends BaseScene {
                 Object.entries(roster.enemies).filter(([id]) => isReplicatedEnemyId(id)),
             ),
             // Our own kills leave our board before the host orders them.
-            // Until it does they are pending, not missing.
-            defeated: [...roster.defeated, ...this.creditedDefeats],
+            // Until it does they are pending, not missing. On a host-combat
+            // floor nothing of ours kills on our board (doc 55 §4.6): a body
+            // gone here that the host still has standing is wrongly dead.
+            defeated: this.floorSync.strikesViaHost()
+                ? roster.defeated
+                : [...roster.defeated, ...this.creditedDefeats],
         });
         if (isEmptyRepair(plan)) return;
         mplog(
@@ -7744,8 +7989,15 @@ export class DungeonScene extends BaseScene {
             // The floor can move on under the load: a rebuild, a kill that
             // landed meanwhile, or the other caller placing it first.
             if (this.turnEngine !== engine || matches()) return null;
+            // A kill of ours the host has not answered yet is pending, not
+            // missing. On a host-combat floor only the report still in our
+            // outbox says so (a thrown item, until doc 55 ticket 8): once the
+            // host has it, its roster is the answer.
+            const ownKillPending = this.floorSync.strikesViaHost()
+                ? this.floorSync.defeatReportPending(spawn.enemyId)
+                : this.creditedDefeats.has(spawn.enemyId);
             if (
-                this.creditedDefeats.has(spawn.enemyId) ||
+                ownKillPending ||
                 this.floorSync.sharedEnemyRoster()?.defeated.includes(spawn.enemyId)
             ) {
                 return null;
