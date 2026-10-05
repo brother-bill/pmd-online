@@ -5156,6 +5156,7 @@
                 "done": "すべてのそうさを初期設定に戻しました。"
             },
             "group": {
+                "walking": "移動",
                 "homeEditor": "ハウスエディター",
                 "plot": "ハウスの敷地",
                 "dialogs": "メニューとダイアログ",
@@ -5184,7 +5185,8 @@
                 "dialogDetailActions": "アイテム：プレビューのアクションへ",
                 "fishingStrike": "あわせる",
                 "fishingLeave": "湖から出る",
-                "issueReport": "報告を送る"
+                "issueReport": "報告を送る",
+                "sprint": "ダッシュ（長押し）"
             },
             "key": {
                 "arrowUp": "上矢印",

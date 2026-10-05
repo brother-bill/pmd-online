@@ -9,9 +9,11 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import {
     DEFAULT_INPUT_BINDINGS,
+    HELD_ACTIONS,
     INPUT_ACTION_GROUPS,
     eventToken,
     findBindingConflict,
+    heldKeyToken,
 } from '../../../config/input-bindings.config';
 import type {
     InputAction,
@@ -32,6 +34,14 @@ const CAPTURE_ACTION = 'controlsCapture';
 
 /** Keys that are only ever half of a press — wait for the key they modify. */
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock']);
+
+/**
+ * The one modifier a HELD action may be bound to on its own. Ctrl, Alt and
+ * Meta are not: held under a walk they turn WASD and the arrows into the
+ * browser's own shortcuts (Ctrl+W closes the tab, Alt+Left goes back), and
+ * neither those nor the OS's can be cancelled from a page.
+ */
+const HOLDABLE_MODIFIER = 'Shift';
 
 /** Keys that are not a key at all yet (a dead key, an IME mid-composition). */
 const NOT_A_KEY = new Set(['Dead', 'Unidentified', 'Process']);
@@ -511,6 +521,17 @@ export class ControlsDialogComponent {
         event.preventDefault();
         event.stopPropagation();
         if (event.repeat || event.isComposing) return;
+        const held = HELD_ACTIONS.includes(action);
+        if (held && event.key === HOLDABLE_MODIFIER) {
+            // A held action is one key held, so Shift alone IS the press.
+            this.swallowKeyup = event.key.toLowerCase();
+            this.commit(action, { key: heldKeyToken(event) });
+            return;
+        }
+        if (held && MODIFIER_KEYS.has(event.key) && event.key !== 'CapsLock') {
+            this.notice.set(this.t('story.controls.unbindable', { route: event.key }));
+            return;
+        }
         if (MODIFIER_KEYS.has(event.key) || NOT_A_KEY.has(event.key)) return;
         this.swallowKeyup = event.key.toLowerCase();
         if (event.key === 'Escape') {
@@ -523,7 +544,8 @@ export class ControlsDialogComponent {
             this.notice.set(this.t('story.controls.unbindable', { route: '+' }));
             return;
         }
-        this.commit(action, { key: eventToken(event) });
+        // A held action takes the bare key: Shift+B held is B held.
+        this.commit(action, { key: held ? heldKeyToken(event) : eventToken(event) });
     };
 
     /**

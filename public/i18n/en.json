@@ -6041,6 +6041,7 @@
                 "done": "All controls are back to their defaults."
             },
             "group": {
+                "walking": "Walking",
                 "homeEditor": "Home editor",
                 "plot": "Home plot",
                 "dialogs": "Menus and dialogs",
@@ -6069,7 +6070,8 @@
                 "dialogDetailActions": "Item: go to the preview's actions",
                 "fishingStrike": "Strike",
                 "fishingLeave": "Leave the lake",
-                "issueReport": "Send a report"
+                "issueReport": "Send a report",
+                "sprint": "Sprint (hold)"
             },
             "key": {
                 "arrowUp": "Up Arrow",

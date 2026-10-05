@@ -5156,6 +5156,7 @@
                 "done": "Todos los controles han vuelto a sus valores predeterminados."
             },
             "group": {
+                "walking": "Caminar",
                 "homeEditor": "Editor de casa",
                 "plot": "Parcela de casa",
                 "dialogs": "Menús y diálogos",
@@ -5184,7 +5185,8 @@
                 "dialogDetailActions": "Objeto: ir a las acciones de la vista previa",
                 "fishingStrike": "Tirar",
                 "fishingLeave": "Salir del lago",
-                "issueReport": "Enviar un informe"
+                "issueReport": "Enviar un informe",
+                "sprint": "Correr (mantener)"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
