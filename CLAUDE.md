@@ -213,7 +213,19 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   The helper started here and was moved there on 2026-09-27 so every vitest
   config in the workspace uses it (see the superproject's
   `guidelines/workflow/self-hosted-runner.md`). Every run prints one line:
-  `[vitest.config] 3 worker(s): 24 cores visible, cgroup CPU quota 4`
+  `[vitest.config] 3 worker(s): 24 cores visible, cgroup CPU quota 4, 7.2 GiB memory (4.8 GiB free + 2.4 GiB this run's) (cgroup limit 8 GiB) → limited by cpu`
+  - **…and to the memory left on the box** (2026-10-05). Fleet jobs #2098
+    and #2102 died with exit 134 (V8 out of memory) in this suite, on a box
+    with no CPU quota: 23 workers. `vitest.config.ts` passes the suite's
+    measured cost (`SUITE_MEMORY`: 4 GiB for `ng test` + esbuild, 512 MiB a
+    worker, how it was measured beside it), and the helper caps the workers
+    to what fits in the tighter of the host's free memory and the cgroup's
+    (`memory.max` / `memory.limit_in_bytes`) plus what `ng test` already
+    holds when it reads the config, keeping 1 GiB spare. An 8 GiB container
+    gets 4–5; an idle 32 GB box still gets its 23. **Exit 134 or a "Fatal process out of
+    memory" → read the line's memory figure first**, and re-measure
+    `SUITE_MEMORY` if the suite has grown. `VITEST_MAX_WORKERS=N` overrides
+    the lot (vitest 4 honours it itself; the line says so).
   - **Specs "fast alone, slow in the full run" → read that line first.**
     Workers above the quota is the regression (look for test durations in
     whole multiples of the 100ms CFS period); NO line at all means the config
