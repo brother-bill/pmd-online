@@ -1141,7 +1141,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Every badge is drawn from one place in the game data, and every screen that shows one — the hub menu, the guild register, your party, the visit directory, the chat log, the rank-up ceremony — reads it from there and announces the tier by name. The art is the missing piece: the asset CDN carries no rank badge sprites, so each tier still draws as an emoji until a set is made.',
             ], table: RANK_TABLE },
             { title: 'The bulletin board', bullets: [
-                'A new board is generated every day at midnight UTC, from the date alone, which means every player in the world sees the same jobs. You can play the board offline; the same list is produced on your own device from the same rule.',
+                'A new board is generated every day at 2 AM US Eastern (ET), when the game day starts, from that date alone, which means every player in the world sees the same jobs. You can play the board offline; the same list is produced on your own device from the same rule.',
                 'Five kinds of job: rescue a Pokémon, defeat an outlaw, find an item, deliver an item, and escort somebody fragile to a destination.',
                 `You may hold ${BOARD.maxAcceptedMissions} accepted jobs at once, and several can resolve in the same run — that is encouraged, not an exploit.`,
                 'A job pays money and rank points by difficulty, and some pay an item. Deeper target floors pay more than shallow ones in the same dungeon.',
