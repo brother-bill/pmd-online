@@ -25,7 +25,7 @@ describe('co-op mission completion on the physical floor', () => {
         const warpAway = vi.fn();
         const completeMission = vi.fn().mockResolvedValue(undefined);
         const tiles = new Map([[mission.id, { x: 4, y: 7 }]]);
-        const sprites = new Map([[mission.id, { warpAway }]]);
+        const sprites = new Map([[mission.id, { warpAway, destroy: vi.fn() }]]);
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
             activeMissions: [{ mission, doc: owned ? { id: mission.id, status: 'accepted' } : null }],
             sharedMissionsDone: new Set<string>(),
