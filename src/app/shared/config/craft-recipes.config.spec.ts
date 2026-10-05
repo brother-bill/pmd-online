@@ -62,8 +62,7 @@ describe('craft-recipes.config', () => {
         expect(getCraftRecipe(CRAFTING_TABLE_ID)).toBeUndefined();
         const accessories = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'accessory');
         expect(CRAFT_RECIPES).toHaveLength(refining.length + made.length + furniture.length + accessories.length);
-        // One recipe per piece: a second route is a second WAY to a piece,
-        // never two recipes for it.
+        // One recipe per piece: never two recipes for it.
         expect(outputs.size).toBe(furniture.length);
     });
 
@@ -85,15 +84,17 @@ describe('craft-recipes.config', () => {
         }
     });
 
-    it('gives a Wares piece a second route without taking the first, and never a prize (doc 53 §13 Q2)', () => {
+    it('takes over eighteen Wares pieces, and never a prize (doc 53 §13 Q2)', () => {
         const second = CRAFT_RECIPES.filter(
             recipe => recipe.output.kind === 'furniture' && getFurnitureDef(recipe.output.id)?.source !== 'craft',
         );
         expect(second.length).toBe(18);
         for (const recipe of second) {
             const def = getFurnitureDef(recipe.output.id)!;
-            // Still sold: crafting does not gate. A prize wall's or the
-            // pond's piece is earned, so a recipe would be a way around it.
+            // Once sold, now made: the row keeps its weight, and the Wares
+            // roll skips it for its recipe (`shop.config.spec.ts` holds that
+            // side). A prize wall's or the pond's piece is earned, so a
+            // recipe would be a way around it.
             expect(['wares', 'loot'], def.id).toContain(def.source);
             expect(def.shopWeight, def.id).toBeGreaterThan(0);
             expect(def.station, def.id).toBeUndefined();

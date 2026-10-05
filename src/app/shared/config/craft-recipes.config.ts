@@ -9,13 +9,17 @@
  *
  * The rows are the refining steps, the sixteen tools, the five crafted
  * stations plus the Tool Rack (doc 53 §4.2), the craft-only furniture and
- * wardrobe pieces (doc 53 §10), and a second route to Wares pieces.
+ * wardrobe pieces (doc 53 §10), and the Wares pieces crafting took over.
  *
- * A second route never takes the first one away. The owner ruled that
- * crafting does not gate (doc 53 §13 Q2), so a Wares piece with a recipe
- * keeps its `shopWeight` and stays on the counter's roll. Prize and pond
- * pieces get no recipe: a prize wall's piece is earned, the way the café's
- * wardrobe pieces are, and a recipe would be a way around it.
+ * A recipe GATES its piece (the owner, 2026-10-05, reversing doc 53 §13 Q2):
+ * a furniture or wardrobe piece any row here makes is crafted, not bought,
+ * so the Wares roll skips it (`isCraftGated` in `shop.config.ts`, the one
+ * rule) while the counter still buys an owned one back. The stations are
+ * the exception and stay on the workshop shelf. A Wares piece given a recipe
+ * keeps its `shopWeight` row untouched — the gate is this table, not the
+ * weight. Prize and pond pieces get no recipe: a prize wall's piece is
+ * earned, the way the café's wardrobe pieces are, and a recipe would be a
+ * way around it.
  *
  * Quantities keep doc 53 §7's first invariant: what a recipe spends sells
  * for less than what it makes, so crafting a find always beats selling it
@@ -154,7 +158,9 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     // ─── stations (doc 53 §4.2) ───
     // Wheel → loom → machine is the textile chain: each needs what the one
     // before it makes. The Crafting Table itself is not here — it is bought
-    // (doc 53 §2.3), because nothing can be crafted before there is one.
+    // (doc 53 §2.3), because nothing can be crafted before there is one. The
+    // five below are sold beside it too, so a recipe learned for one is never
+    // stuck waiting on this chain (doc 53 §13 Q2, 2026-10-05).
     station('anvil', [{ itemId: 'iron_ore', qty: 4 }, { itemId: 'wood', qty: 4 }], ['hammer']),
     station('spinning_wheel', [{ itemId: 'plank', qty: 3 }, { itemId: 'twigs', qty: 4 }], ['saw', 'hammer']),
     station('loom', [{ itemId: 'plank', qty: 4 }, { itemId: 'string', qty: 4 }], ['saw', 'hammer']),
@@ -194,10 +200,11 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     ),
     piece('cloth_banner', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'twigs', qty: 2 }], ['needle']),
 
-    // ─── a second route to Wares pieces ───
+    // ─── Wares pieces now made, not bought ───
     // The thirty pieces that got art in #609, less the eleven a prize wall or
-    // the pond hands out and the weeds a thirsty flower turns into. Each one
-    // stays on the Wares roll at its old weight (doc 53 §13 Q2).
+    // the pond hands out and the weeds a thirsty flower turns into. Once a
+    // second route to the counter, now the only one: a recipe takes its piece
+    // off the Wares roll (the owner, 2026-10-05; doc 53 §13 Q2).
     piece('banner', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'string', qty: 1 }, { itemId: 'twigs', qty: 1 }], ['needle']),
     piece(
         'bed',
@@ -272,8 +279,9 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
 ];
 
 /**
- * A piece of furniture a station makes (doc 53 §10), or a second route to a
- * Wares piece. Scroll-learned unless it is one of the four starters.
+ * A piece of furniture a station makes (doc 53 §10), the craft-only ones and
+ * the Wares pieces crafting took over. Scroll-learned unless it is one of the
+ * four starters.
  */
 function piece(
     id: string,
