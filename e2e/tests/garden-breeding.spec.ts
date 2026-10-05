@@ -126,6 +126,12 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         // the DAY ROLL — plant, water, sleep, re-read — which no amount of
         // faster booting shortens.
         test.slow();
+        // A server-trusted clock, as a signed-in player's would be (#1453).
+        // The suite runs without api-time, and an untrusted clock rolls the
+        // garden nowhere past its pointer — which would make the sleep
+        // refusal below pass for the wrong reason. Pinned at the device's
+        // own instant, so it is the same day; `resetGame` unpins it.
+        await page.evaluate(() => (window as any).__pmdTestApi.serverClock({ trusted: true }));
         await standOnThePlot(page);
         test.skip(!(await assetsReachable(page, ['objects/Flowers_Town_3.Flip.png'])), 'game asset CDN unreachable here');
 
