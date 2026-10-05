@@ -508,6 +508,12 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
                 transitionId: transitionId ?? undefined,
             };
         }
+        case 'shopkeeperSwap': {
+            const from = tile(raw['from']);
+            const to = tile(raw['to']);
+            if (!from || !to) return null;
+            return { kind: 'shopkeeperSwap', from, to };
+        }
         case 'kecleonTheft': {
             const cause = optional(raw['cause'], v => oneOf(v, ['unpaid', 'assault'] as const));
             if (bad(cause)) return null;
@@ -910,8 +916,9 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const moveName = optional(raw['moveName'], v => id(v));
             const at = optional(raw['at'], tile);
             const hits = optional(raw['hits'], replicatedHits);
+            const swap = optional(raw['swap'], flag);
             if (!enemyId || !action || !direction) return null;
-            if (bad(to) || bad(moveName) || bad(at) || bad(hits)) return null;
+            if (bad(to) || bad(moveName) || bad(at) || bad(hits) || bad(swap)) return null;
             return {
                 kind: 'enemyActed',
                 enemyId,
@@ -921,6 +928,7 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
                 moveName: moveName ?? undefined,
                 at: at ?? undefined,
                 hits: hits ?? undefined,
+                swap: swap ?? undefined,
             };
         }
         case 'enemyHpSet': {

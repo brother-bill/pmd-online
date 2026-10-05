@@ -68,6 +68,11 @@ const PROTOCOL_KINDS = [
     // its claims now carry host-visible debt so a guest's return/payment and
     // the resulting hostility cannot exist on only one client.
     'kecleonTheft', 'kecleonCheckout', 'shopTurnedHostile', 'shopDebtSettled',
+    // Walking past the calm shopkeeper (owner 2026-10-05): one intent, no new
+    // event. An ALLY's trade with him has no move intent to ride (allies are
+    // not in shared state), so his half goes up on its own and comes back as
+    // an ordinary `enemyActed` step, marked `swap`.
+    'shopkeeperSwap',
     // Floor turn limit + wind (G6, doc 30 §1.3): one event, no intent. The
     // counter is the shared floor clock and is already identical on every
     // client, so nothing about the COUNT travels — only the host's verdict

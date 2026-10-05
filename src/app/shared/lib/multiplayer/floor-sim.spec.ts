@@ -1017,6 +1017,7 @@ describe('walking past the Kecleon shopkeeper (owner 2026-10-05)', () => {
             action: 'move',
             direction: 'up',
             to: { x: 5, y: 5 },
+            swap: true,
         });
         expect(events[1].body).toMatchObject({ kind: 'peerMoved', peerId: HOST, to: { x: 5, y: 6 } });
 
@@ -1060,6 +1061,55 @@ describe('walking past the Kecleon shopkeeper (owner 2026-10-05)', () => {
         const events = host.validate(state, HOST, intoKeeper);
         expect(events.map(e => e.body.kind)).toEqual(['moveRejected']);
         expect(state.enemies?.[KECLEON_SHOPKEEPER_ID]?.pos).toEqual({ x: 5, y: 6 });
+    });
+
+    it('an ally’s trade: the host orders his half as a swap step every client replays', () => {
+        const host = new FloorHost(2);
+        let state = withKeeper(seedState());
+        // PEER's own ally (not in shared state) walked from 6,6 into him at 5,6
+        const events = host.validate(state, PEER, {
+            kind: 'shopkeeperSwap',
+            from: { x: 5, y: 6 },
+            to: { x: 6, y: 6 },
+        });
+        expect(events.map(e => e.body)).toEqual([
+            {
+                kind: 'enemyActed',
+                enemyId: KECLEON_SHOPKEEPER_ID,
+                action: 'move',
+                direction: 'right',
+                to: { x: 6, y: 6 },
+                swap: true,
+            },
+        ]);
+        const spentBefore = state.peers[PEER].spent;
+        for (const event of events) state = applyEvent(state, event);
+        expect(state.enemies?.[KECLEON_SHOPKEEPER_ID]?.pos).toEqual({ x: 6, y: 6 });
+        // The ally's step was the round's, not the player's
+        expect(state.peers[PEER].spent).toBe(spentBefore);
+    });
+
+    it('an ally’s trade the host cannot accept re-asserts his real tile', () => {
+        const refused = (state: FloorSimState, intent: { from: { x: number; y: number }; to: { x: number; y: number } }) => {
+            const events = new FloorHost(2).validate(state, PEER, { kind: 'shopkeeperSwap', ...intent });
+            expect(events.map(e => e.body)).toEqual([
+                expect.objectContaining({
+                    kind: 'enemyActed',
+                    enemyId: KECLEON_SHOPKEEPER_ID,
+                    to: { x: 5, y: 6 },
+                    swap: true,
+                }),
+            ]);
+        };
+        const calm = withKeeper(seedState());
+        // Turned hostile while the report was in flight
+        refused({ ...calm, shopHostile: true }, { from: { x: 5, y: 6 }, to: { x: 6, y: 6 } });
+        // Not where the sender thought he was
+        refused(calm, { from: { x: 4, y: 6 }, to: { x: 4, y: 7 } });
+        // Onto a player — HOST stands on 5,5
+        refused(calm, { from: { x: 5, y: 6 }, to: { x: 5, y: 5 } });
+        // More than one step: that would be a teleport
+        refused(calm, { from: { x: 5, y: 6 }, to: { x: 5, y: 8 } });
     });
 
     it('only the shopkeeper trades places — any other enemy is still occupied', () => {

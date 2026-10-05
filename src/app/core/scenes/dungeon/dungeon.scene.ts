@@ -2098,18 +2098,10 @@ export class DungeonScene extends BaseScene {
     }
 
     /** Move a collision mirror from the ordered floor position stream. */
-    private reconcileCommittedPeerPosition(
-        peerId: string,
-        to: GridPosition,
-        opts: { ordered?: boolean } = {},
-    ): void {
+    private reconcileCommittedPeerPosition(peerId: string, to: GridPosition): void {
         const mirror = this.peerMirrors.get(peerId);
         if (!mirror || !this.entityGrid?.isIndexed(mirror)) return;
         if (mirror.position.x === to.x && mirror.position.y === to.y) return;
-        // A teammate walked past the calm shopkeeper (owner 2026-10-05). Only
-        // on the ORDERED step, never a presence sample: the host has accepted
-        // the swap by then, and a sample can run ahead of a step it refuses.
-        if (opts.ordered && this.turnEngine?.swapPeerPastShopkeeper(mirror, to)) return;
         // Another stale peer mirror yields; a player/enemy body keeps the
         // tile and the next ordered/presence reconciliation retries.
         this.entityGrid.claimStep(mirror, { ...mirror.position }, { ...to });
@@ -3430,7 +3422,7 @@ export class DungeonScene extends BaseScene {
                 // Move the collision marker from the ordered event immediately.
                 // Waiting for presence here leaves the host's next enemy phase
                 // pathing against a stale peer tile.
-                this.reconcileCommittedPeerPosition(peerId, to, { ordered: true });
+                this.reconcileCommittedPeerPosition(peerId, to);
                 this.checkPeerMonsterHouse(to.x, to.y);
             };
             // A teammate's item hit the floor — materialize it here too.
@@ -3562,6 +3554,9 @@ export class DungeonScene extends BaseScene {
                 }
             };
             this.turnEngine.onRoundCompleted = () => this.broadcastEnemyHpDiffs();
+            // An ally walked past the calm shopkeeper: the host orders his half
+            this.turnEngine.onShopkeeperSwapped = (from, to) =>
+                this.floorSync.reportShopkeeperSwap(from, to);
             this.floorSync.onEnemyActed = act => this.applyReplicatedEnemyAction(act);
             this.floorSync.onEnemyHpSet = (enemyId, hp, byPeerId) => {
                 this.lastEnemyHpSync.set(enemyId, hp);
@@ -5934,6 +5929,8 @@ export class DungeonScene extends BaseScene {
             );
             // A same-floor rebuild must not calm an already provoked shop.
             shopkeeper.isPassive = !this.dungeonTurnStore.shopHostile();
+            // Where he goes back to after a walk past him (owner 2026-10-05)
+            shopkeeper.shopPost = { ...door };
             if (!this.turnEngine.addEnemy(shopkeeper)) return;
             this.shopkeeper = shopkeeper;
             this.enemies = this.turnEngine.getAllEnemies() as EnemyEntity[];
@@ -6923,9 +6920,12 @@ export class DungeonScene extends BaseScene {
         moveName?: string;
         at?: { x: number; y: number };
         hits?: ReplicatedHit[];
+        swap?: boolean;
     }): Promise<void> | void {
         const engine = this.turnEngine;
-        if (!engine || this.floorSync.isHosting()) return;
+        // The host replays only the shopkeeper's trades (`swap`): its own sim
+        // ordered them without taking them (owner 2026-10-05).
+        if (!engine || (this.floorSync.isHosting() && !act.swap)) return;
         const dir = (act.direction || 'down') as Direction8;
         if (act.action === 'move' && act.to) {
             this.yieldOptimisticPlayerTile(act.to);
