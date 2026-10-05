@@ -10,6 +10,8 @@ import {
     renderScaleOf,
     subPixelOffset,
 } from './device-pixel-canvas';
+import { setCanvasTextScale } from './screen-text-size';
+import { BALANCE } from '../../config/balance.config';
 
 /**
  * The bubble's geometry and raster, against a scene double (W7a).
@@ -32,10 +34,16 @@ interface DrawCall {
 function stubScene(
     options: {
         textures?: string[];
-        camera?: { zoom: number; roundPixels: boolean };
+        camera?: {
+            zoom: number;
+            roundPixels: boolean;
+            worldView?: { x: number; width: number };
+        };
         game?: unknown;
         /** Unscaled Text height for a given string — how a wrap to N lines looks. */
         textHeight?: (value: string) => number;
+        /** Unscaled Text width for a given string. */
+        textWidth?: (value: string) => number;
     } = {},
 ) {
     const draws: DrawCall[] = [];
@@ -145,6 +153,7 @@ function stubScene(
             text: (_x: number, _y: number, value: string, style: Record<string, unknown>) => {
                 const text = makeText();
                 if (options.textHeight) text.height = options.textHeight(value);
+                if (options.textWidth) text.width = options.textWidth(value);
                 text.style.resolution = style['resolution'] as number;
                 created.push({ style, text });
                 return text;
@@ -868,5 +877,158 @@ describe('R22 — one texel per DEVICE pixel, on a device pixel, at every DPR', 
         installDevicePixelCanvas(rig.game as unknown as Phaser.Game);
         expect(rig.canvas.width).toBe(1920);
         expect(renderScaleOf(rig.game)).toEqual({ x: 1, y: 1 });
+    });
+});
+
+describe('createSpeechBubble — readable on a small phone (owner 2026-10-05)', () => {
+    /**
+     * A game double the bubble can measure: Phaser's `displayScale` is game px
+     * per canvas CSS px. 1280×720 shows the 1920 game at 1.5; a 390×844
+     * portrait phone shows a 2338 game in 390 CSS px.
+     */
+    const DESKTOP_DISPLAY_SCALE = 1920 / 1280;
+    const PHONE_DISPLAY_SCALE = 2338 / 390;
+    const ZOOM = 4;
+
+    function onScreen(
+        displayScale: number,
+        worldView?: { x: number; width: number },
+        textWidth?: number,
+    ) {
+        const game = { scale: { displayScale: { x: displayScale, y: displayScale } } };
+        const stub = stubScene({
+            game,
+            camera: { zoom: ZOOM, roundPixels: true, worldView },
+            ...(textWidth ? { textWidth: () => textWidth } : {}),
+        });
+        return { ...stub, game };
+    }
+
+    const bubbleIn = (scene: Phaser.Scene, maxWidthPx?: number) =>
+        createSpeechBubble(scene, 'hello there', {
+            zoom: ZOOM,
+            textSizeWorldPx: 8,
+            reducedMotion: true,
+            ...(maxWidthPx ? { maxWidthPx } : {}),
+        });
+
+    it('keeps a 1280×720 desktop bubble exactly as an unmeasured one', () => {
+        const desktop = onScreen(DESKTOP_DISPLAY_SCALE);
+        const plain = stubScene({ camera: { zoom: ZOOM, roundPixels: true } });
+        const measured = bubbleIn(desktop.scene);
+        const unmeasured = bubbleIn(plain.scene);
+        measured.setPosition(100, 100);
+        unmeasured.setPosition(100, 100);
+        const { cssGlyphPx, ...rest } = measured.metrics();
+        const { cssGlyphPx: none, ...same } = unmeasured.metrics();
+        expect(rest).toEqual(same);
+        expect(none).toBeNull();
+        expect(rest.textWorldPx).toBe(8);
+        expect(rest.unit).toBe(1);
+        // 8 world px × zoom 4 × 1280/1920 — above the floor already.
+        expect(cssGlyphPx).toBeCloseTo((8 * ZOOM) / DESKTOP_DISPLAY_SCALE, 9);
+        expect(desktop.draws).toEqual(plain.draws);
+    });
+
+    it('raises a 390×844 portrait bubble to the minimum, still one texel per pixel', () => {
+        const phone = onScreen(PHONE_DISPLAY_SCALE);
+        const bubble = bubbleIn(phone.scene);
+        bubble.setPosition(100, 100);
+        const metrics = bubble.metrics();
+
+        expect(metrics.cssGlyphPx!).toBeGreaterThanOrEqual(BALANCE.chatBubbleMinTextCssPx);
+        // A bigger RASTER, not a stretched one.
+        expect(metrics.screenScale).toBeCloseTo(1, 9);
+        expect(metrics.rasterGlyphPx).toBeCloseTo(metrics.canvasGlyphPx, 9);
+        expect(phone.created[0].style['fontSize']).toBe('16px');
+        // The frame grows on its own whole-number grid…
+        expect(metrics.unit).toBeGreaterThanOrEqual(2);
+        expect(metrics.boxW % (2 * metrics.unit)).toBe(0);
+        expect(metrics.boxH % metrics.unit).toBe(0);
+        const rectangles = phone.draws.filter(d => d.op === 'fillRect');
+        expect(rectangles.flatMap(d => d.args).every(Number.isInteger)).toBe(true);
+        // …the tail grows with it, so extent() still covers everything…
+        expect(bubble.extent().height).toBe(metrics.boxH + 4 * metrics.unit);
+        // …and the wrap width grew with the text, so a line holds as many characters.
+        expect(metrics.wrapWidthPx).toBeCloseTo(110 * (metrics.textWorldPx / 8), 6);
+    });
+
+    it('follows the text-size preference live', () => {
+        const phone = onScreen(PHONE_DISPLAY_SCALE);
+        const bubble = bubbleIn(phone.scene);
+        bubble.setPosition(100, 100);
+        const before = bubble.metrics();
+        expect(before.textScale).toBe(1);
+
+        setCanvasTextScale(phone.game, 2);
+        bubble.setPosition(100, 100);
+        const after = bubble.metrics();
+        expect(after.textScale).toBe(2);
+        expect(after.cssGlyphPx!).toBeGreaterThanOrEqual(2 * BALANCE.chatBubbleMinTextCssPx);
+        expect(after.screenScale).toBeCloseTo(1, 9);
+        expect(phone.created[0].text.setResolution).toHaveBeenLastCalledWith(after.resolution);
+        expect(after.boxW).toBeGreaterThan(before.boxW);
+    });
+
+    it('re-sizes on a rotation: phone portrait to landscape and back', () => {
+        const phone = onScreen(PHONE_DISPLAY_SCALE);
+        const bubble = bubbleIn(phone.scene);
+        bubble.setPosition(100, 100);
+        const portrait = bubble.metrics();
+        // Landscape 844×390: the same 2338-wide game in 844 CSS px.
+        phone.game.scale.displayScale.x = 2338 / 844;
+        bubble.setPosition(100, 100);
+        const landscape = bubble.metrics();
+        expect(landscape.textWorldPx).toBeLessThan(portrait.textWorldPx);
+        expect(landscape.cssGlyphPx!).toBeGreaterThanOrEqual(BALANCE.chatBubbleMinTextCssPx);
+        phone.game.scale.displayScale.x = PHONE_DISPLAY_SCALE;
+        bubble.setPosition(100, 100);
+        expect(bubble.metrics()).toEqual(portrait);
+    });
+
+    it('wraps inside a narrow view instead of running off it', () => {
+        // 2338 game px at zoom 4: 584.5 world px across.
+        const view = { x: 0, width: 2338 / ZOOM };
+        const phone = onScreen(PHONE_DISPLAY_SCALE, view);
+        const bubble = bubbleIn(phone.scene, 400);
+        bubble.setPosition(292, 100);
+        const metrics = bubble.metrics();
+        expect(metrics.wrapWidthPx).toBeLessThan(400 * (metrics.textWorldPx / 8));
+        expect(metrics.wrapWidthPx + 2 * 4 * metrics.unit).toBeLessThanOrEqual(
+            view.width * BALANCE.chatBubbleMaxViewFraction + 1e-9,
+        );
+        // The Text was born with that wrap, in 16px-grid px.
+        const wordWrap = phone.created[0].style['wordWrap'] as { width: number };
+        expect(wordWrap.width * (metrics.textWorldPx / 16)).toBeCloseTo(metrics.wrapWidthPx, 6);
+    });
+
+    it('slides its box inside the camera while the tail stays on the speaker', () => {
+        const view = { x: 1000, width: 2338 / ZOOM };
+        // A long line's box, so there is room to slide before the tail leaves it.
+        const phone = onScreen(PHONE_DISPLAY_SCALE, view, 300);
+        const bubble = bubbleIn(phone.scene);
+        bubble.setPosition(view.x + 300, 100);
+        expect(bubble.metrics().shiftX).toBe(0);
+
+        bubble.setPosition(view.x + 40, 100);
+        const metrics = bubble.metrics();
+        // The container (tail tip) is still exactly on the speaker…
+        expect([phone.container.x, phone.container.y]).toEqual([view.x + 40, 100]);
+        // …and the box has moved right, onto the frame grid, inside the view.
+        expect(metrics.shiftX).toBeGreaterThan(0);
+        expect(metrics.shiftX % metrics.unit).toBe(0);
+        expect(view.x + 40 + metrics.shiftX - metrics.boxW / 2).toBeGreaterThanOrEqual(view.x);
+        expect(phone.created[0].text.x).toBe(metrics.shiftX);
+        // The tail's tip row is still drawn centred on the anchor.
+        const unit = metrics.unit;
+        const tipRow = phone.draws.filter(
+            d => d.op === 'fillRect' && d.args[1] === -unit && d.args[3] === unit,
+        );
+        expect(tipRow.length).toBeGreaterThan(0);
+        expect(tipRow[0].args[0] + tipRow[0].args[2] / 2).toBe(0);
+
+        // Walking back into the middle undoes it.
+        bubble.setPosition(view.x + 300, 100);
+        expect(bubble.metrics().shiftX).toBe(0);
     });
 });
