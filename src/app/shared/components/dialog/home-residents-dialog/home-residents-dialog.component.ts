@@ -29,7 +29,8 @@ import type {
 } from '../../hover-detail/pmd-hover-detail.directive';
 import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.service';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
-import { getPMDSpecies, getPMDSpriteInfo } from '../../../lib/pokemon-data';
+import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/species-portrait';
+import { getPMDSpecies } from '../../../lib/pokemon-data';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 
 /** Which list a cell came from — the action it offers is the difference. */
@@ -890,19 +891,8 @@ export class HomeResidentsDialogComponent {
         );
         await Promise.all(
             species.map(async name => {
-                try {
-                    const id = getPMDSpriteInfo(name).spriteId;
-                    const { variant } = await this.portraits.getTraitsForVariant(id);
-                    if (!variant || variant.traits.length === 0) return;
-                    const trait =
-                        variant.traits.find(t => t.toLowerCase() === 'normal') ?? variant.traits[0];
-                    await this.portraits.preloadTraits(id, variant, [trait]);
-                    this.portraitUrls.update(m =>
-                        new Map(m).set(name, this.portraits.buildImageUrl(id, variant, trait)),
-                    );
-                } catch {
-                    /* placeholder stays */
-                }
+                const url = await loadSpeciesPortraitUrl(this.portraits, name);
+                if (url) this.portraitUrls.update(m => new Map(m).set(name, url));
             }),
         );
     }
