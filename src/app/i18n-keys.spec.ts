@@ -16,6 +16,7 @@ import {
 import type { SparBlockReason } from './core/services/party/dojo-session.service';
 import type { HudStage } from './shared/components/overlays/restaurant/hud/restaurant-hud.model';
 import { BOARD_NOTICES } from './shared/config/board-notices';
+import { CRAFT_STATIONS } from './shared/config/craft-recipes.config';
 import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from './shared/config/daily-visitor';
 import { DOJO_BELTS, DOJO_BOUTS, DOJO_RULESETS } from './shared/config/dojo.config';
 import { EMOTE_REGISTRY, type EmoteKind } from './shared/config/emote-registry';
@@ -316,6 +317,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.party.status.report.relay-protocol.*': one(['udp', 'tcp', 'tls']),
     'story.party.status.report.relay-state.*': one(['connecting', 'open', 'closing', 'closed']),
     'story.party.status.report.route.*': one(['direct-lan', 'direct-nat', 'relayed']),
+
+    // ── crafting ──
+    'story.crafting.station.*': one(CRAFT_STATIONS),
 
     // ── home ──
     'story.home.furniture.*': one(Object.keys(FURNITURE_REGISTRY)),

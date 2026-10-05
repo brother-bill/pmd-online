@@ -1,0 +1,701 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
+import type { ElementRef } from '@angular/core';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
+import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
+import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
+import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
+import { ItemIconComponent } from '../../item-icon/item-icon.component';
+import { hasItemIcon } from '../../../lib/items/item-icon';
+import { getItemDef } from '../../../config/item-registry';
+import { wardrobeKey } from '../../../config/accessories.config';
+import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../../config/craft-recipes.config';
+import type { CraftOutput, CraftRecipeDef, CraftStationId } from '../../../config/craft-recipes.config';
+import { craftability, craftCounts, recipeNeeds } from '../../../lib/crafting/craft-resolver';
+import type { Craftability } from '../../../lib/crafting/craft-resolver';
+import { CraftingService } from '../../../../core/services/crafting/crafting.service';
+import type { CraftDelivery, CraftResult } from '../../../../core/services/crafting/crafting.service';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+
+export interface CraftingDialogData {
+    /** The station the player walked up to: its tab is the one selected. */
+    station: CraftStationId;
+    /**
+     * The tabs, when the caller knows which stations stand on this plot
+     * (doc 53 §4.3). Every station when absent. `station` is always one of
+     * them, and the order is always `CRAFT_STATIONS`'.
+     */
+    stations?: readonly CraftStationId[];
+}
+
+/** One recipe row: a recipe this station makes, and whether it is learned. */
+interface RecipeRow {
+    recipe: CraftRecipeDef;
+    known: boolean;
+}
+
+/** One have/need line of the detail pane. */
+interface NeedLine {
+    itemId: string;
+    name: string;
+    have: number;
+    need: number;
+    short: boolean;
+}
+
+/** One tool line of the detail pane. */
+interface ToolLine {
+    itemId: string;
+    name: string;
+    owned: boolean;
+}
+
+/** The live-region sentence for each place an output can land. */
+const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
+    bag: 'story.crafting.announce.bag',
+    delivered: 'story.crafting.announce.bag',
+    storage: 'story.crafting.announce.storage',
+    owed: 'story.crafting.announce.owed',
+    declined: 'story.crafting.announce.declined',
+    wardrobe: 'story.crafting.announce.wardrobe',
+};
+
+/**
+ * The crafting dialog (doc 53 §8): one tab per station, the recipes that
+ * station makes, and what the selected one needs.
+ *
+ * Closing returns nothing; every craft has already been written by
+ * `CraftingService` by then.
+ *
+ * ## One control per row (doc 29 §7a, row 1)
+ *
+ * A recipe row is ONE button that selects the recipe, so the list is an
+ * `appPmdCursorList` and the directive owns the arrows. The have/need lines
+ * are not controls, and Craft is one control outside the list, so there is
+ * no third roving model. Moving the cursor updates the detail pane; pressing
+ * a row (Enter, pad A, tap) moves focus to Craft; pressing Craft crafts.
+ * Two deliberate presses, so a mis-tap never spends materials. Left/Right
+ * leave the list through the directive's hand-off to the dialog walk.
+ *
+ * A recipe nobody has learned yet is still a row: focusable, selectable,
+ * and saying in words that a recipe scroll teaches it. A row that cannot
+ * take focus would break "cursor index n is row n" (doc 29 §3.2).
+ *
+ * ## WCAG 2.2 AA
+ *
+ * - Ready, Not ready and Locked are words on the row, never colour alone (1.4.1).
+ * - Craft is `aria-disabled` with a visible reason it points at, never a
+ *   bare `disabled`, so it stays reachable and says why (4.1.2, 3.3.1).
+ * - Focus stays on Craft after a craft, so three planks is three presses (2.4.3).
+ * - The live region is always rendered, outside every `@if`: a region that
+ *   appears with its text is often not announced.
+ *
+ * Screen space (a CDK pane): real px, and every text states its line box.
+ */
+@Component({
+    selector: 'app-crafting-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
+        PmdDialogFrameComponent,
+        PmdTabStripComponent,
+        PmdCursorListDirective,
+        PmdCursorRowDirective,
+        PmdCursorRailComponent,
+        ItemIconComponent,
+    ],
+    template: `
+        <app-pmd-dialog-frame [label]="t('story.crafting.title')" scroll="none">
+            <h2 class="title" pmdDialogHeader>{{ t('story.crafting.title') }}</h2>
+            <app-pmd-tab-strip
+                #strip="pmdTabStrip"
+                class="tabs"
+                pmdDialogHeader
+                [tabs]="tabs"
+                [selected]="station()"
+                (selectedChange)="selectStation($event)"
+                [ariaLabel]="t('story.crafting.stations')" />
+
+            <div
+                class="tab-panel"
+                role="tabpanel"
+                [id]="strip.panelId(station())"
+                [attr.aria-labelledby]="strip.tabId(station())">
+                <div class="layout">
+                    <div class="pane">
+                        @if (rows().length === 0) {
+                        <p class="empty">{{ t('story.crafting.empty') }}</p>
+                        }
+                        <ul
+                            class="recipes"
+                            [appPmdCursorList]="rows()"
+                            pageSize="auto"
+                            #list="appPmdCursorList"
+                            [ariaLabel]="t('story.crafting.recipes')">
+                            @for (slot of list.window(); track slot.item.recipe.id) { @let row = slot.item;
+                            <li class="row" [appPmdCursorRow]="slot">
+                                <button
+                                    type="button"
+                                    class="pmd-button recipe"
+                                    [class.locked]="!row.known"
+                                    [attr.aria-current]="slot.active ? 'true' : null"
+                                    [attr.tabindex]="slot.active ? 0 : -1"
+                                    (pointerenter)="hoverRow($event, list, slot.index)"
+                                    (focus)="list.pointTo(slot.index)"
+                                    (click)="pick(list, slot.index)">
+                                    <span class="recipe-name">{{ outputLabel(row.recipe.output) }}</span>
+                                    <span class="recipe-state">{{ rowState(row) }}</span>
+                                </button>
+                            </li>
+                            }
+                        </ul>
+                        <app-pmd-cursor-rail [list]="list" />
+                    </div>
+
+                    <section class="detail" [attr.aria-labelledby]="selected() ? detailId : null">
+                        @if (selected(); as row) {
+                        <div class="output">
+                            <span class="thumb" aria-hidden="true">
+                                @if (hasIcon(row.recipe.output.id)) {
+                                <app-item-icon
+                                    class="art"
+                                    [itemId]="row.recipe.output.id"
+                                    (failed)="iconFailed(row.recipe.output.id)" />
+                                } @else { ? }
+                            </span>
+                            <span class="output-lines">
+                                <h3 class="output-name" [id]="detailId">{{ outputName(row.recipe.output) }}</h3>
+                                <span class="output-qty">
+                                    {{ t('story.crafting.makes', { qty: row.recipe.output.qty }) }}
+                                </span>
+                            </span>
+                        </div>
+                        @if (!row.known) {
+                        <p class="source">{{ t('story.crafting.source.scroll') }}</p>
+                        }
+                        <h4 class="heading">{{ t('story.crafting.materials') }}</h4>
+                        <ul class="needs">
+                            @for (line of needLines(); track line.itemId) {
+                            <li class="need" [class.short]="line.short">
+                                <span class="need-name">{{ line.name }}</span>
+                                <span class="need-count">
+                                    {{ t('story.crafting.have-need', { have: line.have, need: line.need }) }}
+                                </span>
+                                @if (line.short) {
+                                <span class="need-flag">{{ t('story.crafting.short') }}</span>
+                                }
+                            </li>
+                            }
+                        </ul>
+                        <h4 class="heading">{{ t('story.crafting.tools') }}</h4>
+                        <ul class="needs">
+                            @for (line of toolLines(); track line.itemId) {
+                            <li class="need" [class.short]="!line.owned">
+                                <span class="need-name">{{ line.name }}</span>
+                                <span class="need-flag">
+                                    {{ line.owned ? t('story.crafting.tool.owned') : t('story.crafting.tool.missing') }}
+                                </span>
+                            </li>
+                            } @empty {
+                            <li class="need none">{{ t('story.crafting.tool.none') }}</li>
+                            }
+                        </ul>
+                        }
+                        <!-- aria-disabled, never [disabled]: a refused Craft
+                             stays focusable, so a keyboard or screen-reader
+                             user reaches it and hears why (4.1.2). -->
+                        <button
+                            #craftButton
+                            type="button"
+                            class="pmd-button craft"
+                            [attr.aria-disabled]="canCraft() ? null : 'true'"
+                            [attr.aria-describedby]="whyId"
+                            (click)="craft()">
+                            {{ t('story.crafting.craft') }}
+                        </button>
+                        <p class="why" [id]="whyId">{{ refusalReason() }}</p>
+                    </section>
+                </div>
+            </div>
+
+            <div class="footer" pmdDialogFooter>
+                <p class="announce" role="status" aria-live="polite" aria-atomic="true">{{ announcement() }}</p>
+                <button type="button" class="pmd-button" (click)="dialogRef.close()">
+                    {{ t('story.crafting.close') }}
+                </button>
+            </div>
+        </app-pmd-dialog-frame>
+    `,
+    styles: [
+        `
+            app-pmd-dialog-frame {
+                width: 540px;
+            }
+
+            .title {
+                margin: 0 0 6px;
+                font-size: calc(16px * var(--ui-font-scale, 1));
+            }
+
+            .tabs {
+                display: block;
+                margin-bottom: 8px;
+            }
+
+            /* The size container the narrow layout below asks, so the
+               question is about the pane and not the window. */
+            .tab-panel {
+                container-type: inline-size;
+            }
+
+            /* A definite box: the windowed list measures what is left of it
+               (doc 29 §3.6), and a list sized by its own rows measures
+               nothing. */
+            .layout {
+                display: flex;
+                gap: 12px;
+                height: calc(300px * var(--ui-font-scale, 1));
+                max-height: calc(52dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
+            .pane {
+                display: flex;
+                flex-direction: column;
+                flex: 1 1 55%;
+                min-width: 0;
+                min-height: 0;
+            }
+
+            .detail {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                flex: 1 1 45%;
+                min-width: 0;
+                overflow: hidden;
+            }
+
+            /* A phone: the list above, the detail under it. */
+            @container (max-width: 400px) {
+                .layout {
+                    flex-direction: column;
+                    height: calc(420px * var(--ui-font-scale, 1));
+                    max-height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                }
+
+                .pane,
+                .detail {
+                    flex: 1 1 0;
+                }
+            }
+
+            .recipes {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            /* Uniform rows (doc 29 §6.1): one line of name, one of state. */
+            .row {
+                margin-bottom: 4px;
+            }
+
+            .recipe {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                box-sizing: border-box;
+                width: 100%;
+                min-height: 32px;
+                padding: 6px 8px;
+                text-align: left;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            .row.pmd-cursor-active .recipe {
+                border-color: var(--pmd-gold);
+            }
+
+            .recipe-name {
+                flex: 1;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .recipe-state {
+                flex: none;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                color: var(--pmd-ok);
+            }
+
+            /* Said in words by rowState(); the colour is the second signal. */
+            .recipe.locked .recipe-state {
+                color: var(--pmd-info);
+            }
+
+            .recipe.locked .recipe-name {
+                opacity: 0.75;
+            }
+
+            .output {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+            .thumb {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                flex: none;
+                width: 40px;
+                height: 40px;
+                font-size: 20px;
+                line-height: 1;
+            }
+
+            .thumb .art {
+                width: 40px;
+                height: 40px;
+            }
+
+            .output-lines {
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+            }
+
+            .output-name {
+                margin: 0;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            .output-qty,
+            .source,
+            .why,
+            .empty {
+                margin: 0;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            .source {
+                color: var(--pmd-info);
+            }
+
+            .why {
+                color: var(--pmd-warn);
+                min-height: 1.2em;
+            }
+
+            .heading {
+                margin: 4px 0 0;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                opacity: 0.85;
+            }
+
+            .needs {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            .need {
+                display: flex;
+                gap: 6px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+            }
+
+            .need-name {
+                flex: 1;
+                min-width: 0;
+            }
+
+            .need.short .need-flag {
+                color: var(--pmd-warn);
+            }
+
+            .need.none {
+                opacity: 0.75;
+            }
+
+            .craft {
+                align-self: flex-start;
+                margin-top: auto;
+                min-height: 32px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            .craft[aria-disabled='true'] {
+                opacity: 0.55;
+                cursor: not-allowed;
+            }
+
+            .footer {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+            .announce {
+                flex: 1;
+                margin: 0;
+                min-height: 1.2em;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                color: var(--pmd-ok);
+            }
+        `,
+    ],
+})
+export class CraftingDialogComponent {
+    protected readonly data = inject<CraftingDialogData>(DIALOG_DATA);
+    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    private readonly trans = inject(TranslationService);
+    private readonly crafting = inject(CraftingService);
+    private readonly save = inject(SaveService);
+    private readonly crashReports = inject(CrashReportService);
+
+    private readonly list = viewChild<PmdCursorListDirective<RecipeRow>>(PmdCursorListDirective);
+    private readonly craftButton = viewChild<ElementRef<HTMLButtonElement>>('craftButton');
+
+    private static seq = 0;
+    private readonly uid = ++CraftingDialogComponent.seq;
+    protected readonly detailId = `crafting-${this.uid}-output`;
+    protected readonly whyId = `crafting-${this.uid}-why`;
+
+    /** The stations this dialog tabs, in `CRAFT_STATIONS` order. */
+    private readonly stations: readonly CraftStationId[] = CRAFT_STATIONS.filter(
+        id => id === this.data.station || (this.data.stations ?? CRAFT_STATIONS).includes(id),
+    );
+    /** Labels resolved once: the strip prints strings, not keys. */
+    protected readonly tabs: readonly PmdTab<CraftStationId>[] = this.stations.map(key => ({
+        key,
+        label: this.t(`story.crafting.station.${key}`),
+    }));
+    protected readonly station = signal<CraftStationId>(this.data.station);
+
+    /** Usable copies across bag and storage; null until first read. */
+    private readonly counts = signal<ReadonlyMap<string, number> | null>(null);
+    private readonly busy = signal(false);
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+    protected readonly announcement = signal('');
+
+    /** Known recipes first, then the ones a scroll still has to teach, each in table order. */
+    protected readonly rows = computed<readonly RecipeRow[]>(() => {
+        const known = this.crafting.known();
+        const here = CRAFT_RECIPES.filter(recipe => recipe.station === this.station());
+        return [
+            ...here.filter(recipe => known.has(recipe.id)).map(recipe => ({ recipe, known: true })),
+            ...here.filter(recipe => !known.has(recipe.id)).map(recipe => ({ recipe, known: false })),
+        ];
+    });
+
+    /** The recipe under the cursor — what the detail pane shows. */
+    protected readonly selected = computed<RecipeRow | undefined>(() => {
+        const rows = this.rows();
+        return rows[Math.min(this.list()?.cursor() ?? 0, rows.length - 1)];
+    });
+
+    private readonly check = computed<Craftability | null>(() => {
+        const row = this.selected();
+        const counts = this.counts();
+        if (!row || !counts) return null;
+        return craftability(row.recipe, counts, this.crafting.known());
+    });
+
+    protected readonly canCraft = computed(() => !this.busy() && this.check()?.ok === true);
+
+    protected readonly needLines = computed<readonly NeedLine[]>(() => {
+        const row = this.selected();
+        if (!row) return [];
+        const counts = this.counts();
+        return [...recipeNeeds(row.recipe)].map(([itemId, need]) => {
+            const have = counts?.get(itemId) ?? 0;
+            return { itemId, name: this.itemName(itemId), have, need, short: have < need };
+        });
+    });
+
+    protected readonly toolLines = computed<readonly ToolLine[]>(() => {
+        const row = this.selected();
+        if (!row) return [];
+        const counts = this.counts();
+        return (row.recipe.tools ?? []).map(itemId => ({
+            itemId,
+            name: this.itemName(itemId),
+            owned: (counts?.get(itemId) ?? 0) > 0,
+        }));
+    });
+
+    /** Why Craft is refused, in words; empty when it is not. */
+    protected readonly refusalReason = computed(() => {
+        if (this.busy()) return '';
+        const row = this.selected();
+        if (!row) return this.t('story.crafting.why.none');
+        if (!row.known) return this.t('story.crafting.why.locked');
+        const check = this.check();
+        if (!check) return this.t('story.crafting.why.loading');
+        return this.shortfall(check);
+    });
+
+    constructor() {
+        void this.load();
+    }
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+
+    private async load(): Promise<void> {
+        try {
+            await this.crafting.load();
+            await this.refreshCounts();
+        } catch (error) {
+            this.crashReports.reportRejection('crafting-dialog')(error);
+            this.announcement.set(this.t('story.crafting.error'));
+        }
+    }
+
+    private async refreshCounts(): Promise<void> {
+        const [bag, storage] = await Promise.all([this.save.getBag(), this.save.getStorage()]);
+        this.counts.set(craftCounts(bag, storage));
+    }
+
+    protected selectStation(station: CraftStationId): void {
+        this.station.set(station);
+        this.list()?.moveTo(0);
+    }
+
+    /**
+     * Mouse hover moves the cursor; a TAP does not (doc 29 §3.4): a phantom
+     * cursor move before the tap's own activation is the double-fire that
+     * gate exists to stop.
+     */
+    protected hoverRow(event: PointerEvent, list: { pointTo(i: number): void }, index: number): void {
+        if (event.pointerType !== 'mouse') return;
+        list.pointTo(index);
+    }
+
+    /** A row pressed: select it and put the player on Craft. */
+    protected pick(list: { pointTo(i: number): void }, index: number): void {
+        list.pointTo(index);
+        this.craftButton()?.nativeElement.focus();
+    }
+
+    protected rowState(row: RecipeRow): string {
+        if (!row.known) return this.t('story.crafting.row.locked');
+        const counts = this.counts();
+        if (!counts) return '';
+        return craftability(row.recipe, counts, this.crafting.known()).ok
+            ? this.t('story.crafting.row.ready')
+            : this.t('story.crafting.row.not-ready');
+    }
+
+    /** The row's label: the output's name, with its count when a craft makes more than one. */
+    protected outputLabel(output: CraftOutput): string {
+        const name = this.outputName(output);
+        return output.qty > 1 ? this.t('story.crafting.row.many', { item: name, qty: output.qty }) : name;
+    }
+
+    protected outputName(output: CraftOutput): string {
+        return output.kind === 'accessory' ? this.t(wardrobeKey(output.id)) : this.itemName(output.id);
+    }
+
+    private itemName(itemId: string): string {
+        return getItemDef(itemId)?.name ?? itemId;
+    }
+
+    protected hasIcon(itemId: string): boolean {
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(set => new Set([...set, itemId]));
+    }
+
+    /** Every missing tool and every short input, in one or two sentences. */
+    private shortfall(check: Craftability): string {
+        const parts: string[] = [];
+        if (check.missingTools.length > 0) {
+            parts.push(
+                this.t('story.crafting.why.tools', {
+                    tools: check.missingTools.map(id => this.itemName(id)).join(', '),
+                }),
+            );
+        }
+        if (check.missingInputs.length > 0) {
+            const items = check.missingInputs
+                .map(input =>
+                    this.t('story.crafting.why.short-item', {
+                        item: this.itemName(input.itemId),
+                        have: input.have,
+                        need: input.need,
+                    }),
+                )
+                .join(', ');
+            parts.push(this.t('story.crafting.why.short', { items }));
+        }
+        return parts.join(' ');
+    }
+
+    /**
+     * Craft the selected recipe. A refused press says why in the live region
+     * as well as under the button, because a screen reader is not on the
+     * reason line when it presses.
+     */
+    protected async craft(): Promise<void> {
+        if (this.busy()) return;
+        const row = this.selected();
+        if (!row || !this.canCraft()) {
+            this.announcement.set(this.refusalReason());
+            return;
+        }
+        this.busy.set(true);
+        // Cleared first, so the same sentence twice in a row is two
+        // announcements: the craft's own awaits render the empty state.
+        this.announcement.set('');
+        try {
+            const result = await this.crafting.craftRecipe(row.recipe, { interactive: true });
+            await this.refreshCounts();
+            this.announcement.set(this.resultSentence(result));
+        } catch (error) {
+            this.crashReports.reportRejection('crafting-dialog')(error);
+            this.announcement.set(this.t('story.crafting.error'));
+        } finally {
+            this.busy.set(false);
+        }
+    }
+
+    private resultSentence(result: CraftResult): string {
+        if (result.ok) {
+            const output = result.recipe.output;
+            return this.t(DELIVERED[result.delivery], { item: this.outputName(output), qty: output.qty });
+        }
+        switch (result.reason) {
+            case 'not-known':
+                return this.t('story.crafting.why.locked');
+            case 'short':
+                return result.craftability ? this.shortfall(result.craftability) : this.t('story.crafting.error');
+            case 'owned':
+                return this.t('story.crafting.refused.owned', {
+                    item: result.recipe ? this.outputName(result.recipe.output) : '',
+                });
+            case 'unknown':
+                return this.t('story.crafting.refused.unknown');
+        }
+    }
+}
