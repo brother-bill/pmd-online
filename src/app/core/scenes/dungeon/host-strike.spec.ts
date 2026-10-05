@@ -55,7 +55,9 @@ function leaderAt(position: GridPosition): DungeonEntity {
         pokemonId: '0155',
         position,
         direction: 'left',
-        stats: createEntityStats('Cyndaquil', 8),
+        // A roster body always carries its gender (an unset one is rolled on
+        // first read, which would be a write of its own).
+        stats: { ...createEntityStats('Cyndaquil', 8), gender: 'M' },
         moves: ['Tackle'],
         isPlayer: true,
         isAlly: false,

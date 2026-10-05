@@ -152,3 +152,102 @@ describe("a teammate's strike on the observer's screen (doc 51 §2)", () => {
         expect(enemy.destroy).toHaveBeenCalledOnce();
     });
 });
+
+/**
+ * Doc 55 §4.5 (ticket 6): a strike the floor host resolved arrives as ONE
+ * `strikeResolved`, and every screen but the attacker's plays it on the same
+ * timeline. The number is the HIT's damage (§5.5), never an HP delta; off the
+ * host the outcome lands on our copies, on the host it already has.
+ */
+describe('a host-resolved strike on every other screen (doc 55 ticket 6)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    function resolvedHarness() {
+        const base = harness();
+        const lines: string[] = [];
+        const labels: { damage: number; at: number }[] = [];
+        const turnEngine = Object.assign(base.turnEngine, {
+            setReplicatedEnemyHp: vi.fn((id: string, hp: number, delay: number, label?: number) => {
+                base.enemy.stats.hp = hp;
+                if (label) labels.push({ damage: label, at: base.clock.now + delay });
+            }),
+            applyReplicatedEnemyEffect: vi.fn(),
+            applyPeerAttackOnSelf: vi.fn(() => Promise.resolve()),
+            setReplicatedEscortHp: vi.fn(),
+        });
+        Object.assign(base.scene, {
+            session: { selfId: 'me' },
+            lastEnemyHpSync: new Map<string, number>(),
+            dungeonTurnStore: {
+                addMessage: (line: string | { key: string }) => void lines.push(
+                    `${base.clock.now} ${typeof line === 'string' ? line : line.key}`,
+                ),
+            },
+        });
+        const event = (hits: object[]) => ({
+            kind: 'strikeResolved',
+            peerId: 'peer-a',
+            seq: 4,
+            moveName: 'Tackle',
+            direction: 'right',
+            at: { x: 1, y: 1 },
+            strikes: [{ vfx: base.strike.vfx, sfx: { outcome: 'hit' }, hits }],
+            log: [{ key: 'dungeon.log.combat.attacked' }, { key: 'dungeon.log.combat.fainted' }],
+            hitDelayMs: 300,
+            animMs: 700,
+        });
+        return { ...base, turnEngine, lines, labels, event };
+    }
+
+    it("off the host: the hit's own damage at the hit, its HP and effects on our copy, the log with it", () => {
+        const { clock, beats, scene, turnEngine, lines, labels, event } = resolvedHarness();
+        call(scene, 'renderResolvedStrike', event([
+            { targetEnemyId: 'enemy-1', damage: 112, hpAfter: 0, fainted: true, status: ['burn'] },
+        ]), false);
+        // Applied on arrival — the HP is shared state — but drawn at the hit.
+        expect(turnEngine.setReplicatedEnemyHp).toHaveBeenCalledWith('enemy-1', 0, 300, 112);
+        expect(labels).toEqual([{ damage: 112, at: 300 }]);
+        expect(turnEngine.applyReplicatedEnemyEffect).toHaveBeenCalledWith('enemy-1', ['burn'], {});
+        expect(lines).toEqual([]);
+        clock.advanceTo(2000);
+        expect(beats).toEqual(['0 swing', '300 sfx:use', '300 sfx:hit', '300 particle', '700 idle']);
+        expect(lines).toEqual(['300 dungeon.log.combat.attacked', '300 dungeon.log.combat.fainted']);
+    });
+
+    it('on the host: the number only — its engine already applied the outcome', () => {
+        const { clock, scene, turnEngine, event } = resolvedHarness();
+        const damaged: { damage: number; visualDelayMs?: number }[] = [];
+        vi.mocked(EventBus.emit).mockImplementation(((name: string, data: { damage: number; visualDelayMs?: number }) => {
+            if (name === AppEvents.ENTITY_DAMAGED) damaged.push(data);
+            return true;
+        }) as never);
+        call(scene, 'renderResolvedStrike', event([
+            { targetEnemyId: 'enemy-1', damage: 7, hpAfter: 0, fainted: true },
+            { targetEnemyId: 'enemy-1', damage: 0, miss: true },
+        ]), true);
+        expect(turnEngine.setReplicatedEnemyHp).not.toHaveBeenCalled();
+        expect(turnEngine.applyReplicatedEnemyEffect).not.toHaveBeenCalled();
+        expect(damaged).toEqual([expect.objectContaining({ damage: 7, visualDelayMs: 300, replicated: true })]);
+        clock.advanceTo(2000);
+    });
+
+    it('a KO the strike logged faints without a second line', async () => {
+        const { clock, scene, enemy, lines, event } = resolvedHarness();
+        call(scene, 'renderResolvedStrike', event([
+            { targetEnemyId: 'enemy-1', damage: 9, hpAfter: 0, fainted: true },
+        ]), false);
+        call(scene, 'removeReplicatedEnemy', 'enemy-1', 'peer-a');
+        clock.advanceTo(2000);
+        await Promise.resolve();
+        expect(enemy.playFaint).toHaveBeenCalledOnce();
+        expect(lines.filter(line => line.endsWith('peer-defeated'))).toEqual([]);
+    });
+
+    it('a hit on our own leader is ours to take', () => {
+        const { scene, turnEngine, event } = resolvedHarness();
+        const hit = { targetPeerId: 'me', damage: 4, hpAfter: 11 };
+        const done = call(scene, 'renderResolvedStrike', event([hit]), false);
+        expect(turnEngine.applyPeerAttackOnSelf).toHaveBeenCalledWith('peer-a', hit, 'Tackle');
+        expect(done).toBeInstanceOf(Promise);
+    });
+});
