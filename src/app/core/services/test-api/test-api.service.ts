@@ -9,7 +9,7 @@ import type { Mission } from '@singularity/pmd-contracts';
 // which breaks jsdom unit suites that (transitively) import AppComponent.
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 import type { WeatherType } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
-import type { StatusType } from '../../../shared/lib/dungeon/turn-system/entity-types';
+import type { StatusType, TurnMessage } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import { translateLine } from '../../../shared/lib/dungeon/turn-system/log-line';
 import type { EventBus as EventBusType } from '../../../shared/events/event-bus';
 import type { AppEvents as AppEventsType } from '../../../shared/events/event-types';
@@ -104,6 +104,24 @@ import {
     projectToScreenPx,
     signFlips,
 } from '../../../shared/lib/rendering/camera-jitter-model';
+
+/** One damage number a screen drew (`CombatTrace.labels`). */
+export interface CombatTraceLabel {
+    entityId: string;
+    damage: number;
+    /** When the number appeared on screen, epoch ms. */
+    at: number;
+}
+
+/** What `__pmdTestApi.combatTrace()` answers (doc 55 §6.1). */
+export interface CombatTrace {
+    labels: CombatTraceLabel[];
+    log: string[];
+    enemies: { id: string; hp: number; alive: boolean }[];
+}
+
+/** A floor's labels kept for `combatTrace` — far more than one fight draws. */
+const COMBAT_TRACE_MAX_LABELS = 500;
 
 /** One actor in a `cameraSample` — world position AND where it renders. */
 interface CameraSampleActor {
@@ -313,11 +331,69 @@ export class TestApiService {
     /** Rolling VFX/damage event logs (probe instrumentation; capped). */
     private readonly particleEvents: object[] = [];
     private readonly damageEvents: object[] = [];
+    /**
+     * The damage numbers this screen drew on the current floor, for
+     * `combatTrace` (doc 55 §6.1). Emptied when a floor's engine registers.
+     */
+    private readonly combatLabels: CombatTraceLabel[] = [];
+    /**
+     * The store's last log line when the current floor began (null: the log
+     * was empty). The log is per RUN, so the floor's lines are the ones after
+     * it, and a log that no longer holds it was reset by a new run.
+     */
+    private combatLogAfter: TurnMessage | null = null;
     /** Whether `install()` ran — the gate for push-based log entries. */
     private logsInstalled = false;
 
     registerTurnEngine(engine: TurnEngine | undefined): void {
         this.turnEngine = engine;
+        // `initTurnSystem` registers once per floor, so this is where "the
+        // current floor" begins for `combatTrace`.
+        if (engine) {
+            this.combatLabels.length = 0;
+            const messages = this.store.messages();
+            this.combatLogAfter = messages[messages.length - 1] ?? null;
+        }
+    }
+
+    /**
+     * What one client drew, logged and believes about this floor's fight
+     * (`__pmdTestApi.combatTrace`, doc 55 §6.1). A two-client probe reads it
+     * on both screens and compares, which is the only way to see that two
+     * screens disagree about one hit.
+     */
+    combatTrace(): CombatTrace {
+        const messages = this.store.messages();
+        const start = this.combatLogAfter ? messages.indexOf(this.combatLogAfter) + 1 : 0;
+        return {
+            labels: this.combatLabels.map(label => ({ ...label })),
+            log: messages
+                .slice(start)
+                .map(m => translateLine(m, (k, p) => String(this.trans.instant(k, p)))),
+            // The engine's own list, NOT `getAllEnemies()`: that filters
+            // `hp > 0`, and a body left standing at 0 HP (doc 55 §1.3) is
+            // exactly what a probe has to be able to see.
+            enemies: (this.turnEngine?.debugEnemyStates() ?? []).map(e => ({
+                id: e.id,
+                hp: e.hp,
+                alive: e.hp > 0,
+            })),
+        };
+    }
+
+    /**
+     * Record a damage number as the dungeon scene draws it: `data.damage`
+     * exactly, nothing for a hit of 0 (`showDamageNumber` draws none), and
+     * stamped with when it appears, which is `visualDelayMs` after the event.
+     */
+    private noteCombatLabel(data: { entityId: string; damage: number; visualDelayMs?: number }): void {
+        if (data.damage <= 0) return;
+        this.combatLabels.push({
+            entityId: data.entityId,
+            damage: data.damage,
+            at: Date.now() + (data.visualDelayMs ?? 0),
+        });
+        if (this.combatLabels.length > COMBAT_TRACE_MAX_LABELS) this.combatLabels.shift();
     }
 
     /**
@@ -617,6 +693,7 @@ export class TestApiService {
         EventBus.on(AppEvents.ENTITY_DAMAGED, data => {
             this.damageEvents.push({ at: Date.now(), ...data });
             if (this.damageEvents.length > 100) this.damageEvents.shift();
+            this.noteCombatLabel(data);
         });
     }
 
@@ -2131,7 +2208,16 @@ export class TestApiService {
              * wildlife is not a variable it measures — see
              * `TurnEngine.debugClearEnemies`. Zero outside a run.
              */
-            clearEnemies: () => this.turnEngine?.debugClearEnemies() ?? 0,
+            clearEnemies: (keep: readonly string[] = []) =>
+                this.turnEngine?.debugClearEnemies(keep) ?? 0,
+            /**
+             * Stand enemy `enemyId` on tile (x, y). Floor host or solo only,
+             * and announced as an ordinary move, so a teammate's copy lands
+             * there too; false on a puppet, a wall or an occupied tile. See
+             * `TurnEngine.debugStageEnemy`.
+             */
+            stageEnemy: (enemyId: string, x: number, y: number) =>
+                this.turnEngine?.debugStageEnemy(enemyId, { x, y }) ?? false,
 
             /**
              * Force a Kecleon shop around the leader (doc 30 §1.3) instead
@@ -2989,6 +3075,19 @@ export class TestApiService {
 
             /** Rolling log of ENTITY_DAMAGED events — damage-number probes. */
             damageLog: () => [...this.damageEvents],
+            /**
+             * This floor's fight as THIS screen has it (doc 55 §6.1):
+             *
+             *  - `labels`: every damage number drawn, `{ entityId, damage,
+             *    at }`, `at` being when it appeared (epoch ms);
+             *  - `log`: the combat log's lines, translated;
+             *  - `enemies`: `{ id, hp, alive }` from the turn engine,
+             *    including a body still standing at 0 HP (`alive: false`).
+             *
+             * Read on both clients of `mp-two-clients.mjs --combat`; two
+             * screens that disagree about one hit is what it is for.
+             */
+            combatTrace: (): CombatTrace => this.combatTrace(),
             clearDamageLog: () => void (this.damageEvents.length = 0),
 
             /**
