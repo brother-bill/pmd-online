@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ACCESSORIES } from './accessories.config';
+import { ACCESSORIES, isEarnedAccessory } from './accessories.config';
 import {
     CRAFT_RECIPES,
     CRAFT_STATIONS,
+    craftRecipeForEarnedBy,
+    craftedAccessoryEarnedBy,
     getCraftRecipe,
     starterCraftRecipeIds,
     type CraftRecipeDef,
@@ -10,6 +12,8 @@ import {
 } from './craft-recipes.config';
 import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY, getFurnitureDef } from './furniture-registry';
 import { ITEM_REGISTRY, WATERING_CAN_ID, getItemDef } from './item-registry';
+import { WORKSHOP_MATERIALS } from './shop.config';
+import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.json';
 
 /**
  * The crafting recipe table (doc 53 §3.1): every id it names is real, and
@@ -52,10 +56,77 @@ describe('craft-recipes.config', () => {
             .map(def => def.id)
             .sort();
         const furniture = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'furniture');
-        expect(furniture.map(recipe => recipe.output.id).sort()).toEqual(crafted);
+        const outputs = new Set(furniture.map(recipe => recipe.output.id));
+        expect(crafted.filter(id => !outputs.has(id))).toEqual([]);
         expect(crafted).toContain('anvil');
         expect(getCraftRecipe(CRAFTING_TABLE_ID)).toBeUndefined();
-        expect(CRAFT_RECIPES).toHaveLength(refining.length + made.length + furniture.length);
+        const accessories = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'accessory');
+        expect(CRAFT_RECIPES).toHaveLength(refining.length + made.length + furniture.length + accessories.length);
+        // One recipe per piece: a second route is a second WAY to a piece,
+        // never two recipes for it.
+        expect(outputs.size).toBe(furniture.length);
+    });
+
+    it('makes the thirteen craft-only pieces of doc 53 §10 on their crafted art', () => {
+        // docs/art/new-furniture-2026-10-04-b.json's `craftedForDoc53` sheets,
+        // drawn at exactly 2/3 of their 24px-grid source like every other row.
+        const sheets = Object.entries(NEW_FURNITURE_B.craftedForDoc53);
+        expect(sheets).toHaveLength(13);
+        for (const [asset, { sourcePx }] of sheets) {
+            const def = Object.values(FURNITURE_REGISTRY).find(row => row.baseTexture === asset);
+            expect(def, asset).toBeDefined();
+            const [w, h] = sourcePx.split('x').map(Number);
+            expect(def!.art, def!.id).toEqual({ w: (w * 2) / 3, h: (h * 2) / 3 });
+            expect(def!.footprint.w * 24, def!.id).toBe(w);
+            expect(def!.source, def!.id).toBe('craft');
+            expect(def!.shopWeight, def!.id).toBe(0);
+            expect(def!.floorLoot, def!.id).toBeUndefined();
+            expect(getCraftRecipe(def!.id)?.output, def!.id).toEqual({ kind: 'furniture', id: def!.id, qty: 1 });
+        }
+    });
+
+    it('gives a Wares piece a second route without taking the first, and never a prize (doc 53 §13 Q2)', () => {
+        const second = CRAFT_RECIPES.filter(
+            recipe => recipe.output.kind === 'furniture' && getFurnitureDef(recipe.output.id)?.source !== 'craft',
+        );
+        expect(second.length).toBe(18);
+        for (const recipe of second) {
+            const def = getFurnitureDef(recipe.output.id)!;
+            // Still sold: crafting does not gate. A prize wall's or the
+            // pond's piece is earned, so a recipe would be a way around it.
+            expect(['wares', 'loot'], def.id).toContain(def.source);
+            expect(def.shopWeight, def.id).toBeGreaterThan(0);
+            expect(def.station, def.id).toBeUndefined();
+        }
+        for (const id of ['chess_table', 'card_table', 'gummi_table', 'aquarium', 'fish_mount', 'bidoof_plaque']) {
+            expect(getCraftRecipe(id), id).toBeUndefined();
+        }
+    });
+
+    it('sews or weaves its wardrobe pieces, and leaves the café\'s earned pieces to the café', () => {
+        const wearables = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'accessory');
+        expect(wearables.map(recipe => recipe.output.id).sort())
+            .toEqual(['cloth-scarf', 'feather-headband', 'knit-beanie', 'shell-necklace']);
+        for (const recipe of wearables) {
+            expect(['sewing', 'loom'], recipe.id).toContain(recipe.station);
+            expect(recipe.learn, recipe.id).toBe('scroll');
+            expect(recipe.output.qty, recipe.id).toBe(1);
+            const def = ACCESSORIES.find(row => row.id === recipe.output.id)!;
+            expect(isEarnedAccessory(def), def.id).toBe(true);
+            expect(def.earnedBy, def.id).toBe(craftedAccessoryEarnedBy(recipe.id));
+            expect(def.waresTier, def.id).toBeUndefined();
+            expect(craftRecipeForEarnedBy(def.earnedBy), def.id).toBe(recipe);
+        }
+        // …and every piece that names a recipe is made by that recipe.
+        for (const def of ACCESSORIES.filter(row => row.earnedBy?.startsWith('craft:'))) {
+            expect(craftRecipeForEarnedBy(def.earnedBy)?.output.id, def.id).toBe(def.id);
+        }
+        for (const def of ACCESSORIES.filter(row => row.earnedBy?.startsWith('cafe-'))) {
+            expect(CRAFT_RECIPES.some(recipe => recipe.output.id === def.id), def.id).toBe(false);
+        }
+        expect(craftRecipeForEarnedBy('wares')).toBeUndefined();
+        expect(craftRecipeForEarnedBy('craft:plank')).toBeUndefined();
+        expect(craftRecipeForEarnedBy(undefined)).toBeUndefined();
     });
 
     it('makes every station from what stations made before it can make (doc 53 §3.1)', () => {
@@ -75,7 +146,7 @@ describe('craft-recipes.config', () => {
             }
             return out;
         };
-        for (const recipe of CRAFT_RECIPES.filter(r => r.output.kind === 'furniture')) {
+        for (const recipe of CRAFT_RECIPES.filter(r => getFurnitureDef(r.output.id)?.category === 'workshop')) {
             const station = getFurnitureDef(recipe.output.id)?.station;
             expect(recipe.station, recipe.id).toBe('table');
             expect(recipe.learn, recipe.id).toBe('scroll');
@@ -145,7 +216,16 @@ describe('craft-recipes.config', () => {
 
     it('lets the first table make the whole starter set from raw materials (doc 53 §3.2)', () => {
         const starters = starterCraftRecipeIds();
-        expect(starters.sort()).toEqual(['hammer', 'nails', 'plank', 'saw']);
+        expect(starters.sort()).toEqual([
+            'fiber_mat',
+            'hammer',
+            'nails',
+            'plank',
+            'rustic_stool',
+            'saw',
+            'twig_wreath',
+            'woven_basket',
+        ]);
         for (const id of starters) expect(getCraftRecipe(id)?.station, id).toBe('table');
         // Tools are the bootstrap: each starter's tools are made by a starter
         // made earlier, beginning from the one tool made bare-handed.
@@ -162,7 +242,12 @@ describe('craft-recipes.config', () => {
                 }
             }
         }
-        expect([...owned].sort()).toEqual(['hammer', 'nails', 'plank', 'saw']);
+        expect([...owned].sort()).toEqual([...starters].sort());
+        // A first piece of furniture needs no Anvil: no starter piece spends
+        // nails, which are made from the Anvil's ingots.
+        for (const id of starters.filter(id => getCraftRecipe(id)?.output.kind === 'furniture')) {
+            expect(getCraftRecipe(id)!.inputs.map(input => input.itemId), id).not.toContain('nails');
+        }
     });
 
     it('makes a found material worth more crafted than sold raw (doc 53 §7, first invariant)', () => {
@@ -172,5 +257,38 @@ describe('craft-recipes.config', () => {
             const made = getItemDef(recipe.output.id)!.sellPrice * recipe.output.qty;
             expect(spent, `${recipe.id}: spends ${spent}, makes ${made}`).toBeLessThan(made);
         }
+    });
+
+    it('turns no workshop-bought materials into a profit (doc 53 §7, second invariant)', () => {
+        // What the cheapest workshop route to one unit costs: the shelf's
+        // own price for a bulk material, the recipe's inputs for an
+        // intermediate, and Infinity for anything only a find can supply.
+        const cost = new Map<string, number>();
+        const unitCost = (itemId: string): number => {
+            const known = cost.get(itemId);
+            if (known !== undefined) return known;
+            cost.set(itemId, Infinity);
+            let best = WORKSHOP_MATERIALS.includes(itemId) ? getItemDef(itemId)!.buyPrice : Infinity;
+            for (const recipe of MADE_BY.get(itemId) ?? []) {
+                const spent = recipe.inputs.reduce((sum, input) => sum + unitCost(input.itemId) * input.qty, 0);
+                best = Math.min(best, spent / recipe.output.qty);
+            }
+            cost.set(itemId, best);
+            return best;
+        };
+        let buyable = 0;
+        const pumps: string[] = [];
+        for (const recipe of CRAFT_RECIPES) {
+            if (recipe.output.kind === 'accessory') continue;
+            const spent = recipe.inputs.reduce((sum, input) => sum + unitCost(input.itemId) * input.qty, 0);
+            if (!Number.isFinite(spent)) continue;
+            buyable++;
+            const sold = getItemDef(recipe.output.id)!.sellPrice * recipe.output.qty;
+            if (spent < sold) pumps.push(`${recipe.id}: costs ${spent} at the workshop, sells for ${sold}`);
+        }
+        expect(pumps).toEqual([]);
+        // The plank, the cloth, the stool, the mat and the basket are all
+        // made from bought wood and fiber, so the check is not vacuous.
+        expect(buyable).toBeGreaterThanOrEqual(5);
     });
 });

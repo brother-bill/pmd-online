@@ -392,8 +392,13 @@
                 "cafe-three-stars": "Consigue 3★ en tres días de una temporada en el Café de Spinda",
                 "cafe-day-10": "Completa el día 10 en el Café de Spinda",
                 "cafe-remix": "Completa una temporada Remix en el Café de Spinda",
-                "wares": "Se vende en el estante de Vestuario de Kecleon Mercancías"
-            }
+                "wares": "Se vende en el estante de Vestuario de Kecleon Mercancías",
+                "craft": "Se fabrica en: {{station}}. Lo enseña un pergamino de receta"
+            },
+            "knit-beanie": "Gorro de punto con pompón",
+            "feather-headband": "Diadema de pluma",
+            "shell-necklace": "Collar de conchas",
+            "cloth-scarf": "Bufanda tejida"
         },
         "bazaar": {
             "purse": "Tienes {{money}} Poké.",
@@ -2234,7 +2239,20 @@
                 "loom": "Telar",
                 "sewing_machine": "Máquina de coser",
                 "potters_wheel": "Torno de alfarero",
-                "tool_rack": "Estante de herramientas"
+                "tool_rack": "Estante de herramientas",
+                "rustic_stool": "Taburete rústico",
+                "plank_shelf": "Estante de tablones",
+                "plank_table": "Mesa de tablones",
+                "woven_basket": "Cesta tejida",
+                "twig_wreath": "Corona de ramitas",
+                "fiber_mat": "Estera de fibra",
+                "iron_lantern": "Farol de hierro",
+                "glass_lamp": "Lámpara de cristal",
+                "clay_vase": "Jarrón de barro",
+                "clay_planter": "Maceta de barro",
+                "yarn_cushion": "Cojín de lana",
+                "patchwork_quilt_bed": "Cama de retales",
+                "cloth_banner": "Banderín de tela"
             },
             "editor": {
                 "title": "Editor de la casa",

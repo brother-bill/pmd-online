@@ -12,6 +12,7 @@ import {
     canWearAccessory,
     selectAccessories,
 } from '../../../config/accessories.config';
+import { craftRecipeForEarnedBy } from '../../../config/craft-recipes.config';
 import { accessoryPreview } from '../../../lib/wardrobe/accessory-preview';
 import type { AccessoryPreview } from '../../../lib/wardrobe/accessory-preview';
 import { ACCESSORY_SLOTS } from '../../../lib/dungeon/dungeon-player/accessory-pose';
@@ -145,7 +146,14 @@ export class WardrobeDialogComponent {
     }
 
     protected lockedHint(choice: WardrobeChoice): string {
-        const how = this.t(`earn.${choice.def?.earnedBy ?? ''}`);
+        // A crafted piece (doc 53 §10) names the station that makes it; every
+        // other earned piece has a line of its own under `earn`.
+        const recipe = craftRecipeForEarnedBy(choice.def?.earnedBy);
+        const how = recipe
+            ? this.trans.instant('story.wardrobe.earn.craft', {
+                station: this.trans.instant(`story.crafting.station.${recipe.station}`) as string,
+            }) as string
+            : this.t(`earn.${choice.def?.earnedBy ?? ''}`);
         return this.trans.instant('story.wardrobe.locked', { how }) as string;
     }
 

@@ -73,9 +73,10 @@ describe('accessory poses from PMD offset data', () => {
         expect(selectAccessories([])).toEqual([]);
     });
 
-    it('ships sixty nonempty rectangular pixel assets using the declared palette', () => {
-        // 3 originals + doc 45 §16.7's nine café pieces + the 48 Wares pieces.
-        expect(ACCESSORIES).toHaveLength(60);
+    it('ships sixty-four nonempty rectangular pixel assets using the declared palette', () => {
+        // 3 originals + doc 45 §16.7's nine café pieces + the 48 Wares pieces
+        // + doc 53 §10's four crafted pieces.
+        expect(ACCESSORIES).toHaveLength(64);
         expect(new Set(ACCESSORIES.map(def => def.id)).size).toBe(ACCESSORIES.length);
         for (const def of ACCESSORIES) {
             expect(def.pixels.every(row => row.length === def.pixels[0].length)).toBe(true);
@@ -117,8 +118,10 @@ describe('accessory poses from PMD offset data', () => {
             expect(canWearAccessory(ACCESSORIES.find(def => def.id === id)!, none)).toBe(true);
         }
         const earned = ACCESSORIES.filter(def => def.unlock === 'earned' && def.earnedBy !== WARDROBE_WARES);
-        expect(earned.map(def => def.id).sort())
-            .toEqual(['bow-tie', 'critic-beret', 'golden-toque', 'party-hat', 'top-hat']);
+        expect(earned.map(def => def.id).sort()).toEqual([
+            'bow-tie', 'cloth-scarf', 'critic-beret', 'feather-headband', 'golden-toque', 'knit-beanie',
+            'party-hat', 'shell-necklace', 'top-hat',
+        ]);
         for (const def of earned) {
             expect(def.earnedBy).toBeTruthy();
             expect(canWearAccessory(def, none)).toBe(false);
@@ -214,6 +217,39 @@ describe('the Wares pieces (2026-10-04)', () => {
                         expect(corner.y - dot.y, where).toBeLessThanOrEqual(region.y[1]);
                     }
                 });
+            }
+        }
+    });
+});
+
+describe('the crafted pieces (doc 53 §10)', () => {
+    const crafted = ACCESSORIES.filter(def => def.earnedBy?.startsWith('craft:'));
+    const facing = (def: AccessoryDefinition, direction: number) =>
+        resolveAccessoryPose(def, accessoryFrame(`Walk-Anim_00${direction}_000.png`)!, walkOffsets);
+
+    it('are four owned-only pieces, trimmed to their slot\'s art box, never sold', () => {
+        expect(crafted.map(def => def.id).sort()).toEqual(['cloth-scarf', 'feather-headband', 'knit-beanie', 'shell-necklace']);
+        for (const def of crafted) {
+            expect(canWearAccessory(def, new Set()), def.id).toBe(false);
+            expect(def.waresTier, def.id).toBeUndefined();
+            const box = ACCESSORY_ART_BOX[def.slot];
+            expect(def.pixels[0].length, def.id).toBeLessThanOrEqual(box.width);
+            expect(def.pixels.length, def.id).toBeLessThanOrEqual(box.height);
+            expect(def.pixels[0], def.id).toMatch(/[^.]/);
+            expect(def.pixels.at(-1), def.id).toMatch(/[^.]/);
+            expect(def.pixels.some(row => row[0] !== '.'), def.id).toBe(true);
+            expect(def.pixels.some(row => row.at(-1) !== '.'), def.id).toBe(true);
+        }
+        expect(waresAccessories().filter(def => crafted.includes(def))).toEqual([]);
+    });
+
+    it('show and hide by facing like their café siblings', () => {
+        for (const def of crafted) {
+            const model = ACCESSORIES.find(row => row.id === { hat: 'top-hat', face: 'sunglasses', neck: 'bow-tie' }[def.slot])!;
+            for (let direction = 0; direction < 8; direction++) {
+                const pose = facing(def, direction);
+                expect(pose === null, `${def.id} facing ${direction}`).toBe(facing(model, direction) === null);
+                if (pose) expect(pose.layer, `${def.id} facing ${direction}`).toBe(facing(model, direction)!.layer);
             }
         }
     });

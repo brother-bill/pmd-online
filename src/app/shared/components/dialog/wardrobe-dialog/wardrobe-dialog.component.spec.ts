@@ -54,7 +54,9 @@ describe('wardrobe input and saving', () => {
             { provide: AppearanceService, useValue: { get: async () => ['straw-hat'], set } },
             { provide: WardrobeOwnershipService, useValue: { load: async () => owned } },
             { provide: SyncService, useValue: { markDirty } },
-            { provide: TranslationService, useValue: { instant: (value: string) => value } },
+            // The key, then its params, so a nested line shows what it was given.
+            { provide: TranslationService, useValue: { instant: (value: string, params?: Record<string, unknown>) =>
+                params ? `${value} ${Object.values(params).join(' ')}` : value } },
             { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad } },
         ] });
         TestBed.inject(DialogService).open(WardrobeDialogComponent, { data: { rosterId: 'member-a', species: 'Pikachu' } });
@@ -141,6 +143,17 @@ describe('wardrobe input and saving', () => {
         document.querySelector<HTMLButtonElement>('.actions button')!.click();
         await settle();
         expect(set).toHaveBeenCalledExactlyOnceWith('member-a', ['straw-hat']);
+    });
+
+    it('names the station that makes a crafted piece in its locked hint (doc 53 §10)', async () => {
+        choices()[0].focus();
+        const scarf = await reveal('cloth-scarf');
+        expect(scarf.getAttribute('aria-disabled')).toBe('true');
+        expect(scarf.textContent).toContain('story.wardrobe.locked story.wardrobe.earn.craft story.crafting.station.loom');
+        scarf.click();
+        await settle();
+        expect(document.querySelector('.actions [role="status"]')?.textContent)
+            .toContain('story.wardrobe.earn.craft story.crafting.station.loom');
     });
 
     it('offers the face slot between hat and neck', async () => {

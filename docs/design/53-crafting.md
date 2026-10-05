@@ -477,7 +477,11 @@ Ownership is read from the bag **and** storage, as the can's is
 - **Scrolls:** a daily ROTATION, `BALANCE.crafting.workshopScrolls` (3) a day,
   walked like the Wardrobe shelf's (the two share `rotation()`), with known
   recipes dropped after the roll. One `scrollPrice` (250): recipe rows carry no
-  band. A scroll row's id is `scroll:<recipeId>`.
+  band. A scroll row's id is `scroll:<recipeId>`. The rotation covers EVERY
+  scroll recipe, so it is the scroll source each one has
+  (`shop.config.spec.ts` walks one cycle and sees them all). The content
+  ticket raised it to 5 a day when §10's pieces took the pool from 24 scroll
+  recipes to 55, which keeps a cycle near eleven days rather than nineteen.
 - **Ownership** of the table reads bag, storage and every placed room
   (`isFurniturePlaced`); a tool reads bag and storage.
 
@@ -567,6 +571,12 @@ The v1 starter set has eight `table` recipes: `plank`, `nails`, `hammer`,
 `saw`, `rustic_stool`, `fiber_mat`, `twig_wreath` and `woven_basket`. That is
 enough to make a first piece of furniture from one Tiny Woods clear plus the
 shelf's bulk fiber.
+
+**As built (2026-10-05, the content ticket):** exactly those eight. The four
+pieces landed with §10's rows; none of them spends nails, so a first piece
+needs no Anvil. `CraftingService.known` is the starter set unioned with the
+save, so a save from before the content ticket knows the four new starters
+with no write.
 
 ### 3.3 Recipe scrolls go straight into the known set
 
@@ -1046,6 +1056,32 @@ Ids are snake_case for furniture and items, and kebab-case for accessories
 | `patchwork_quilt_bed` | Patchwork Bed | sewing-machine | seating (beds ride with seating, `furniture-registry.ts:49-53`) | large |
 | `cloth_banner` | Cloth Banner | sewing-machine | wall-art | small |
 
+**As built (2026-10-05, the content ticket).** All thirteen are rows, on
+the `craftedForDoc53` art of `docs/art/new-furniture-2026-10-04-b.json`
+(`source: 'craft'`, `shopWeight: 0`, never floor loot). The intermediates the
+table above assumed (`metal_fittings`, `yarn`) do not exist in CR-1's material
+list, so the lamp takes an ingot and glass, and the cushion and the bed take
+wool. Stations: the potter's wheel makes the vase and the planter, the sewing
+machine the cushion, the bed and the banner, the table the rest.
+
+**Second routes (the content ticket).** Eighteen Wares pieces from #609's
+thirty also have a recipe: `banner`, `bed`, `bookshelf`, `candle` (the
+Anvil's), `chair_soft`, `clock`, `cushion`, `flowerbed`, `lamp`, `mailbox`,
+`painting_large`, `painting_small`, `plant_leafy`, `plant_tall`, `rug_round`
+(the Loom's), `vase`, `well` and `window`. Each keeps its `shopWeight`: the
+owner ruled that crafting does not gate (§13 Q2), and a recipe is a second
+way to the piece, never the only one. The other twelve get none. Eleven are a
+prize wall's or the pond's (`aquarium`, `bidoof_plaque`, `card_table`,
+`chess_table`, `driftwood_table`, `fish_mount`, `gummi_table`,
+`lantern_paper`, `lantern_stone`, `punching_bag`, `trophy_shelf`), and a
+recipe would route around an earned prize the way a café piece's would. The
+twelfth is `weeds`, which is what a thirsty flower becomes.
+
+§7's second invariant (no money pump) is now a spec over every item recipe,
+with workshop cost taken recursively through the intermediates. It caught
+one pump already in the table: the Ruler, one plank (24 Poké of workshop
+wood) for a tool that sells at 75. It is now two planks and a copper ore.
+
 **Tools** (bag icons): `saw` (Saw), `hammer` (Hammer), and `watering_can`
 (Watering Can). The can's icon is optional, since it already has a stand-in.
 
@@ -1062,6 +1098,15 @@ which is why the ore is `iron_ore`. `driftwood_table` is a different id.
 
 **Wardrobe** (on the 15×23 accessory rig, `unlock: 'earned'`): `knit-beanie`
 (hat, from yarn) and `cloth-scarf` (neck, from cloth).
+
+**As built (2026-10-05):** four code-drawn pieces, each inside its slot's
+`ACCESSORY_ART_BOX` and posed like the Wares pieces of the same slot:
+`knit-beanie` and `feather-headband` (hats), `shell-necklace` (neck), all
+sewn, and `cloth-scarf` (neck), woven at the Loom. Each one's `earnedBy` is
+`craft:<recipeId>` (`craftedAccessoryEarnedBy`), no milestone fires it, and it
+has no `waresTier` because nobody sells it. The wardrobe's locked row names
+the station (`story.wardrobe.earn.craft`). The café's earned pieces have no
+recipe, and a spec holds that.
 
 **UI:** one recipe-scroll glyph for the shelf cell, the "Learned" line and the
 prize-wall cell. It is not an item.
