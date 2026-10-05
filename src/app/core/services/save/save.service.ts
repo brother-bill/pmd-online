@@ -110,6 +110,17 @@ export interface BagRowInput {
     stickyQty?: number;
 }
 
+/**
+ * One removal in a multi-item spend (`SaveService.spendItems`): `qty` copies
+ * of `itemId` from the bag's loose copies, storage's free copies, or its
+ * locked ones. The craft resolver's `SpendStep` is this shape.
+ */
+export interface ItemSpendStep {
+    itemId: string;
+    from: 'bag' | 'storage' | 'storageLocked';
+    qty: number;
+}
+
 /** Why a Set-free was refused — the UI turns this into the keyed line. */
 export type ReleaseRefusal = 'hero' | 'partner' | 'missing';
 
@@ -1781,6 +1792,100 @@ export class SaveService {
             await existing.remove();
         } else {
             await existing.incrementalPatch({ qty: existing.qty - qty });
+        }
+        return true;
+    }
+
+    /**
+     * Spend several items at once, across the bag and storage — a craft's
+     * inputs (doc 53 §3.4). ONE write on its own queue, so two spends can
+     * never both pass their checks against the same copies.
+     *
+     * All-or-nothing. Every step is checked against a fresh read before
+     * anything moves, and the whole spend is refused (false, no write, no
+     * `record`) when any of them no longer fits: an input traded or sold
+     * since the caller planned. Steps are counted the way the craft resolver
+     * counts "have": a bag step takes loose copies only (stuck ones "can't be
+     * used", doc 30 §1.4), a `storage` step free copies, a `storageLocked`
+     * step the withdraw-only ones.
+     *
+     * `record` is the durable note of what the spend buys, and it is written
+     * AFTER the check and BEFORE the first removal: the owed-grant row for a
+     * crafted item, the wardrobe piece for a crafted accessory. RxDB has no
+     * transaction across the bag, storage and that note, so the order picks
+     * which way a tab dying mid-spend errs, and this order means it can never
+     * have taken the inputs without the output being owed. A `record` that
+     * answers false (the output is not owed after all — say a racing craft
+     * already owned the accessory) refuses the spend with nothing removed; one
+     * that throws spends nothing either, and the rejection reaches the caller.
+     *
+     * Single-item writers (`removeFromBag`, `consumeFromStorage`, a deposit)
+     * do not share this queue, as before; the check inside it is what keeps
+     * one of those landing first from turning into a partial spend.
+     */
+    spendItems(steps: readonly ItemSpendStep[], opts: { record?: () => Promise<boolean> } = {}): Promise<boolean> {
+        const run = (): Promise<boolean> => this.writeItemSpend(steps, opts.record);
+        // The town-records queue's `then(run, run)` and healed tail, for the
+        // same reason: one failed spend must not wedge every later one.
+        const queued = this.itemSpends.then(run, run);
+        this.itemSpends = queued.then(
+            () => undefined,
+            () => undefined,
+        );
+        return queued;
+    }
+
+    /** Pending multi-item spends, tail-to-head. */
+    private itemSpends: Promise<unknown> = Promise.resolve();
+
+    private async writeItemSpend(
+        steps: readonly ItemSpendStep[],
+        record: (() => Promise<boolean>) | undefined,
+    ): Promise<boolean> {
+        // One entry per row and side, so each document takes one write.
+        const totals = new Map<string, { bag: number; storage: number; storageLocked: number }>();
+        for (const step of steps) {
+            if (!Number.isInteger(step.qty) || step.qty <= 0) return false;
+            const total = totals.get(step.itemId) ?? { bag: 0, storage: 0, storageLocked: 0 };
+            total[step.from] += step.qty;
+            totals.set(step.itemId, total);
+        }
+
+        const collections = await this.db.collections();
+        const rows = await Promise.all(
+            [...totals].map(async ([itemId, take]) => ({
+                take,
+                bag: take.bag > 0 ? await collections.pmdBag.findOne(itemId).exec() : null,
+                storage:
+                    take.storage + take.storageLocked > 0
+                        ? await collections.pmdStorage.findOne(itemId).exec()
+                        : null,
+            })),
+        );
+        const fits = rows.every(({ take, bag, storage }) => {
+            const loose = bag ? bag.qty - (bag.stickyQty ?? 0) : 0;
+            return (
+                loose >= take.bag &&
+                (storage?.qty ?? 0) >= take.storage &&
+                (storage?.lockedQty ?? 0) >= take.storageLocked
+            );
+        });
+        if (!fits) return false;
+
+        if (record && !(await record())) return false;
+
+        for (const { take, bag, storage } of rows) {
+            if (bag) {
+                const remaining = bag.qty - take.bag;
+                if (remaining === 0) await bag.remove();
+                else await bag.incrementalPatch({ qty: remaining, stickyQty: Math.min(bag.stickyQty ?? 0, remaining) });
+            }
+            if (storage) {
+                const qty = storage.qty - take.storage;
+                const lockedQty = (storage.lockedQty ?? 0) - take.storageLocked;
+                if (qty === 0 && lockedQty === 0) await storage.remove();
+                else await storage.incrementalPatch({ qty, lockedQty });
+            }
         }
         return true;
     }
