@@ -49,7 +49,11 @@ import type {
     SeededEnemy,
 } from '../../../shared/lib/multiplayer/floor-state';
 import type { SharedEnemyRoster } from '../../../shared/lib/multiplayer/enemy-roster';
-import type { PeerVitals } from '../../../shared/lib/multiplayer/floor-host';
+import type {
+    HostStrikeOutcome,
+    PeerVitals,
+    StrikeResolver,
+} from '../../../shared/lib/multiplayer/floor-host';
 import type { DojoMatchResult, DojoMatchState } from '../../../shared/lib/multiplayer/dojo-match';
 import { seriesComplete, seriesWinner } from '../../../shared/lib/multiplayer/dojo-match';
 import type { DojoRuleset } from '../../../shared/lib/multiplayer/dojo-ruleset';
@@ -57,11 +61,13 @@ import type {
     FloorEvent,
     FloorHistoryPage,
     IntentEnvelope,
+    FloorEventBody,
     FloorIntent,
     GridPos,
     ReplicatedHit,
     PeerStrikeTiming,
     PeerVfxHit,
+    StrikeRefusal,
     TrapOutcome,
 } from '../../../shared/lib/multiplayer/protocol';
 import {
@@ -676,6 +682,13 @@ export class FloorSyncService {
      * strike is on the wire (doc 51 §1; `holdStrikeReports`). Null = none.
      */
     private strikeReports: (() => void)[] | null = null;
+    /**
+     * FLOOR HOST: our own strikes, resolved by our engine and waiting for
+     * their `attack` intent to come round our own queue (doc 55 ticket 6),
+     * by that intent's seq. The intent is what the outbox numbers, dedupes
+     * and retries; this is what turns it into a `strikeResolved`.
+     */
+    private ownStrikes = new Map<number, HostStrikeOutcome>();
     /** Per-peer spent/allowance/last-action — the round HUD reads this. */
     readonly roundPeers = this._roundPeers.asReadonly();
     /** A floor is being synced. A real signal — `this.state` is a plain
@@ -852,6 +865,29 @@ export class FloorSyncService {
     }) => void;
     /** Host only: a peer's hit landed — apply to the authoritative enemy copy. */
     onEnemyDamageIntent?: (enemyId: string, damage: number, fromPeerId: string) => void;
+    /**
+     * FLOOR HOST (doc 55 §4.3): resolve a teammate's `strike` on our engine
+     * — fold its sheet onto their mirror, stand it on its ordered tile, run
+     * `resolvePartyStrike` — and return the outcome, or why the sheet was
+     * refused. Called only once `FloorHost` admitted the strike (allowance,
+     * not downed, not on the stairs), exactly once per seq.
+     */
+    onStrikeIntent?: (
+        fromPeerId: string,
+        seq: number,
+        intent: Extract<FloorIntent, { kind: 'strike' }>,
+    ) => HostStrikeOutcome | StrikeRefusal;
+    /**
+     * A strike the floor host resolved, on every client except the
+     * attacker's own: swing, particles, numbers, log. Off the host it also
+     * applies the outcome to our copies (the host's engine already did).
+     */
+    onStrikeResolved?: (
+        strike: Extract<FloorEventBody, { kind: 'strikeResolved' }>,
+        hosting: boolean,
+    ) => void | Promise<void>;
+    /** The floor host would not resolve one of OUR strikes (ticket 7 reads it). */
+    onStrikeRefused?: (seq: number, reason: StrikeRefusal) => void;
     /** A teammate threw an item — replay the flight from their tile (visual). */
     onPeerThrew?: (t: { peerId: string; direction: string; itemKey: string }) => void;
     /** A teammate attacked — replay the swing on their ghost (visual). */
@@ -904,6 +940,23 @@ export class FloorSyncService {
 
     isHosting(): boolean {
         return this.host !== null;
+    }
+
+    /**
+     * Who resolves strikes on this floor (doc 55 §4.11): `'host'` when the
+     * floor host does, absent on a legacy floor (and every spar).
+     */
+    floorCombat(): 'host' | undefined {
+        return this.state?.combat;
+    }
+
+    /**
+     * We hold the floor AND it is a host-combat floor: our own strikes go
+     * out as `strikeResolved` (`submitHostStrike`) instead of `peerActed`
+     * plus their HP.
+     */
+    hostResolvesCombat(): boolean {
+        return this.host !== null && this.state?.combat === 'host';
     }
 
     /** Authority named by the applied floor state (shared-cutscene barriers reuse it). */
@@ -1112,6 +1165,13 @@ export class FloorSyncService {
         if (sparring) {
             this.state = startSparringMatch(this.state, sparring.ruleset, sparring.seats);
         }
+        // Every client of this build stamps it, the host and the rest alike:
+        // the state hash covers `combat`, so a peer that waited to hear it
+        // would pull a snapshot on every floor. The elected host is this
+        // build unless a deploy landed mid-session; under an older host the
+        // first `stateHash` disagrees and the snapshot it pulls (no
+        // `combat`) puts the peer back on the legacy reports.
+        this.stampHostCombat();
         if (hostId === this.session.selfId) {
             this.host = new FloorHost(floor);
         }
@@ -1387,6 +1447,7 @@ export class FloorSyncService {
         this.turnTimerDue = 0;
         this.turnTimerNotBefore = 0;
         this.strikeReports = null;
+        this.ownStrikes.clear();
         this.setMyTurn(true);
         this._roundPeers.set([]);
         this._syncing.set(false);
@@ -1409,10 +1470,47 @@ export class FloorSyncService {
 
     /** Route an intent through the floor's single sequenced delivery path. */
     submitIntent(intent: FloorIntent): void {
+        this.submitNumbered(intent);
+    }
+
+    /**
+     * FLOOR HOST: one of our own strikes, already resolved by our engine at
+     * its hit frame (doc 55 ticket 6). It goes round our own queue as the
+     * `attack` intent it always was — numbered, deduped and acknowledged
+     * like a peer's — and comes out as ONE `strikeResolved` (+ its KOs),
+     * which replaces the `peerActed` and the per-enemy `enemyHpSet` our
+     * strikes used to send. A follow-up swing is its own event that spends
+     * nothing, like a follow-up `peerActed`.
+     */
+    submitHostStrike(strike: HostStrikeOutcome): void {
+        if (!this.hostResolvesCombat()) return;
+        this.submitNumbered(
+            {
+                kind: 'attack',
+                direction: strike.direction,
+                moveName: strike.moveName,
+                spd: strike.spd,
+                // Only ever read if a successor host gets the retry: it
+                // orders the legacy `peerActed`, particles and all.
+                vfx: strike.strikes[0]?.vfx,
+                sfx: strike.strikes[0]?.sfx,
+                hitDelayMs: strike.hitDelayMs,
+                animMs: strike.animMs,
+                ...(strike.followUp ? { followUp: true } : {}),
+            },
+            seq => this.ownStrikes.set(seq, strike),
+        );
+    }
+
+    /**
+     * `submitIntent`, telling `numbered` the seq the intent was given before
+     * anything can handle it (the host handles its own intents inline).
+     */
+    private submitNumbered(intent: FloorIntent, numbered?: (seq: number) => void): void {
         if (!this.state || this._desync()) return;
         // A strike's own reports wait for the strike (`holdStrikeReports`).
         if (this.strikeReports && intent.kind !== 'attack') {
-            this.strikeReports.push(() => this.submitIntent(intent));
+            this.strikeReports.push(() => this.submitNumbered(intent, numbered));
             return;
         }
         if ((this.recovery || this.handover || this.coldJoinPending()) && this.isSpendingIntent(intent)) return;
@@ -1420,6 +1518,7 @@ export class FloorSyncService {
         const allocated = allocate(this.intentOutbox, intent, now);
         this.intentOutbox = allocated.box;
         const seq = allocated.entry.seq;
+        numbered?.(seq);
         mplog('intent-out', `#${seq}`, intent.kind, intent, this.host ? '(self-host)' : '→host');
         if (this.host) {
             this.runAsHost(() => this.handleIntentEnvelope(this.session.selfId, {
@@ -1501,6 +1600,7 @@ export class FloorSyncService {
         switch (intent.kind) {
             case 'attack':
                 return !intent.followUp;
+            case 'strike':
             case 'wait':
             case 'throwItem':
                 return true;
@@ -1866,6 +1966,9 @@ export class FloorSyncService {
     /** Our move inflicted status/stage effects on an enemy — order it for all. */
     reportEnemyEffect(enemyId: string, status: string[], boosts: Record<string, number>): void {
         if (status.length === 0 && Object.keys(boosts).length === 0) return;
+        // Raised inside one of our strikes on a host-combat floor: that
+        // strike's `strikeResolved` hits carry it to every copy (doc 55 §4.2).
+        if (this.strikeReports && this.hostResolvesCombat()) return;
         this.submitIntent({
             kind: 'enemyEffect',
             enemyId,
@@ -2075,7 +2178,7 @@ export class FloorSyncService {
         if (!this.host || !this.state) return;
         if (envelope.floor !== undefined && envelope.floor !== this.state.floor) return;
         if (envelope.seq === undefined) {
-            this.handleIntent(from, envelope.intent);
+            this.handleIntent(from, envelope.intent, undefined);
             return;
         }
         // A faint can legitimately beat the presence sample that proves it.
@@ -2107,7 +2210,7 @@ export class FloorSyncService {
             // presentation) produced by #N are unshifted ahead of #N+1.
             // Processing the whole released run inline made damage #N+1
             // land before attack/VFX #N had even reached its callback.
-            released.push(() => this.handleIntent(from, ready.intent));
+            released.push(() => this.handleIntent(from, ready.intent, seq));
         }
         // Receipt — including a gameplay refusal — is ordered after every
         // effect produced above. Retries therefore cannot replay a swing,
@@ -2223,11 +2326,22 @@ export class FloorSyncService {
         };
     }
 
-    private handleIntent(from: string, intent: FloorIntent): void {
+    private handleIntent(from: string, intent: FloorIntent, seq: number | undefined): void {
         // A betting spectator must not influence the fight via attacks, items,
         // revives, swaps, or other gameplay intents (even with a modified client).
         if (this.bettingPoolId && !this.state?.match?.seats.includes(from)) return;
         if (!this.host || !this.state) return;
+        // Our own strike, resolved at its hit frame: order its outcome.
+        const own = from === this.session.selfId && intent.kind === 'attack' && seq !== undefined
+            ? this.ownStrikes.get(seq)
+            : undefined;
+        if (own && seq !== undefined) {
+            this.ownStrikes.delete(seq);
+            const events = this.host.resolvedStrike(this.state, from, seq, own);
+            mplog('host-validate', `own strike #${seq} →`, events.map(e => e.body.kind).join(','));
+            this.broadcastAndApply(events);
+            return;
+        }
         // Peer damage needs the host's live engine copy (HP isn't in the
         // pure shared state) — the scene applies it, then broadcasts the
         // authoritative HP via hostSetEnemyHp
@@ -2253,7 +2367,10 @@ export class FloorSyncService {
         if (intent.kind === 'move' && !this.state.peers[from]) {
             this.state = upsertPeer(this.state, from, intent.to, intent.roomIndex);
         }
-        const events = this.host.validate(this.state, from, intent);
+        const strike = intent.kind === 'strike' && seq !== undefined
+            ? { seq, resolve: this.strikeResolver(from, seq, intent) }
+            : undefined;
+        const events = this.host.validate(this.state, from, intent, strike);
         mplog(
             'host-validate',
             `${intent.kind} from ${sid(from)} →`,
@@ -2274,6 +2391,19 @@ export class FloorSyncService {
         // and `broadcastAndApply` applies both locally too, so the host
         // hears its own verdict through `applyIncoming` like everybody else
         // and there is nothing left to special-case.
+    }
+
+    /**
+     * A peer's admitted strike, resolved by the scene's engine
+     * (`onStrikeIntent`). No hook — a host with no dungeon scene under it —
+     * has no body to resolve with, which is the sheet refusal.
+     */
+    private strikeResolver(
+        from: string,
+        seq: number,
+        intent: Extract<FloorIntent, { kind: 'strike' }>,
+    ): StrikeResolver {
+        return () => this.onStrikeIntent?.(from, seq, intent) ?? 'sheet';
     }
 
     private broadcastAndApply(events: FloorEvent[]): void {
@@ -2400,6 +2530,9 @@ export class FloorSyncService {
             this.onSwapped?.({ ...event.body.to });
         }
         if (event.body.kind === 'peerActed') {
+            this.lastActions.set(event.body.peerId, event.body.moveName || 'attacked');
+        }
+        if (event.body.kind === 'strikeResolved') {
             this.lastActions.set(event.body.peerId, event.body.moveName || 'attacked');
         }
         if (event.body.kind === 'peerWaited') this.lastActions.set(event.body.peerId, 'waited');
@@ -2687,6 +2820,17 @@ export class FloorSyncService {
                 itemKey: event.body.itemKey,
             });
         }
+        // A host-resolved strike (doc 55 §4.5): the attacker's own client is
+        // the one screen that does not replay it — it swung already.
+        if (event.body.kind === 'strikeResolved' && event.body.peerId !== this.session.selfId) {
+            this.waitForEffect(this.onStrikeResolved?.(event.body, this.host !== null));
+        }
+        if (event.body.kind === 'strikeRefused') {
+            mplog('host', `strike #${event.body.seq} from ${sid(event.body.peerId)} refused: ${event.body.reason}`);
+            if (event.body.peerId === this.session.selfId) {
+                this.onStrikeRefused?.(event.body.seq, event.body.reason);
+            }
+        }
         if (event.body.kind === 'peerActed' && event.body.peerId !== this.session.selfId) {
             this.onPeerActed?.({
                 peerId: event.body.peerId,
@@ -2767,6 +2911,7 @@ export class FloorSyncService {
         if (this.host && rightful !== this.session.selfId) {
             mplog('host', `demoting self — rightful host is ${sid(rightful)}`);
             this.host = null;
+            this.ownStrikes.clear();
             this.intentSeen = {};
             this.intentAhead = {};
             this.bufferedIntents.clear();
@@ -2883,6 +3028,15 @@ export class FloorSyncService {
         this.handover = null;
     }
 
+    /**
+     * This build's floor host resolves every strike (doc 55 §4.11). Never on
+     * a spar: its owner-authoritative hit model is out of scope (doc 25).
+     */
+    private stampHostCombat(): void {
+        if (!this.state || this.state.combat === 'host' || this.state.teams !== undefined) return;
+        this.state = { ...this.state, combat: 'host' };
+    }
+
     /** The one writer of `hostId`: whoever holds a FloorHost, else the state's host. */
     private publishHost(): void {
         this._hostId.set(this.host ? this.session.selfId : (this.state?.hostId ?? null));
@@ -2893,6 +3047,9 @@ export class FloorSyncService {
         if (!this.state) return;
         const newHostId = this.electFloorHost(this.state.floor);
         if (newHostId === this.session.selfId && !this.host) {
+            // We resolve strikes from here on, whoever held the floor before:
+            // a floor adopted from an older host had no `combat`.
+            this.stampHostCombat();
             this.host = new FloorHost(this.state.floor, this.state.seq);
             this.intentSeen = { ...(this.state.intentSeen ?? {}) };
             this.intentAhead = {};

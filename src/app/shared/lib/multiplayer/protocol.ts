@@ -873,6 +873,13 @@ export type FloorEventBody =
      * which the reducer writes into shared state. Spends the attacker's
      * action like `peerActed`, which it replaces for a host-resolved strike.
      * A KO still follows as its own `enemyDefeated`.
+     *
+     * `hitDelayMs` / `animMs` are the attacker's swing shape (doc 51 §2),
+     * the same pair `peerActed` carries, so an observer plays every swing of
+     * the event on the attacker's timeline. `followUp` marks a later swing
+     * of a turn already spent: the floor host's OWN strikes resolve one
+     * swing at a time in its engine, each at its own hit frame, so each is
+     * its own event, and only the first spends (ticket 6).
      */
     | {
           kind: 'strikeResolved';
@@ -885,6 +892,9 @@ export type FloorEventBody =
           strikes: ResolvedStrike[];
           self?: PeerSelfEffect;
           log: LogLine[];
+          hitDelayMs?: number;
+          animMs?: number;
+          followUp?: true;
       }
     /** The host would not resolve that strike; the attacker's gate opens now. */
     | { kind: 'strikeRefused'; peerId: string; seq: number; reason: StrikeRefusal }

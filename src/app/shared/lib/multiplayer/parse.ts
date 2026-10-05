@@ -449,6 +449,35 @@ const logLines = (value: unknown): LogLine[] | null =>
     list(value, MAX_LOG_LINES, entry => parseLogLine(entry));
 
 /**
+ * A host-built outcome cut to what every receiver's parse accepts (doc 55
+ * §4.2). The receivers refuse an over-long list or a line outside the log's
+ * namespace by dropping the WHOLE event, and a dropped ordered event is a
+ * seq gap on every screen — so the host trims its own outcome instead: a
+ * line no receiver could print goes, a list keeps its first entries, a swing
+ * timing is clamped. Run on what the host is about to broadcast, never on a
+ * peer's payload (that is what the parse is for).
+ */
+export function fitStrikeOutcome<T extends { log: readonly LogLine[]; strikes: readonly ResolvedStrike[] }>(
+    outcome: T,
+): T {
+    return {
+        ...outcome,
+        log: outcome.log.filter(line => parseLogLine(line) !== null).slice(0, MAX_LOG_LINES),
+        strikes: outcome.strikes.slice(0, MAX_STRIKES).map(strike => ({
+            ...strike,
+            vfx: strike.vfx.slice(0, MAX_VFX),
+            hits: strike.hits.slice(0, MAX_HITS),
+        })),
+    };
+}
+
+/** A swing timing the wire accepts (`strikeMs`): a whole number in its bound. */
+export function fitStrikeMs(ms: number | undefined): number | undefined {
+    if (ms === undefined || !Number.isFinite(ms)) return undefined;
+    return Math.max(0, Math.min(MAX_STRIKE_MS, Math.round(ms)));
+}
+
+/**
  * A number clamped into [min, max] — the sheet's rule (doc 55 §4.2). Not a
  * number at all, or not a finite one, is still a refusal: that is a forged
  * body, where an out-of-range one is only a body this build would cap.
@@ -1307,8 +1336,11 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const strikes = list(raw['strikes'], MAX_STRIKES, resolvedStrike);
             const self = optional(raw['self'], selfEffect);
             const log = logLines(raw['log']);
+            const hitDelayMs = optional(raw['hitDelayMs'], strikeMs);
+            const animMs = optional(raw['animMs'], strikeMs);
+            const followUp = optional(raw['followUp'], v => (v === true ? true : null));
             if (!peerId || seq === null || !moveName || !direction || !at || !strikes || !log) return null;
-            if (bad(spd) || bad(self)) return null;
+            if (bad(spd) || bad(self) || bad(hitDelayMs) || bad(animMs) || bad(followUp)) return null;
             return {
                 kind: 'strikeResolved',
                 peerId,
@@ -1320,6 +1352,9 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
                 strikes,
                 self: self ?? undefined,
                 log,
+                ...(hitDelayMs !== undefined ? { hitDelayMs } : {}),
+                ...(animMs !== undefined ? { animMs } : {}),
+                ...(followUp ? { followUp } : {}),
             };
         }
         case 'strikeRefused': {

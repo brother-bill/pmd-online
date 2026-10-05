@@ -1099,13 +1099,12 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
 
         // Host-resolved combat (doc 55 §4.2): the outcome's HP lands in shared
         // state, and the action is spent the way the `peerActed` /
-        // `peerWaited` it replaces would have spent it.
-        case 'strikeResolved':
-            return spendAction(
-                applyHitsHp(next, body.strikes.flatMap(strike => strike.hits)),
-                body.peerId,
-                body.spd,
-            );
+        // `peerWaited` it replaces would have spent it — a follow-up swing
+        // of a turn already spent, like `peerActed`'s, spends nothing.
+        case 'strikeResolved': {
+            const hit = applyHitsHp(next, body.strikes.flatMap(strike => strike.hits));
+            return body.followUp ? hit : spendAction(hit, body.peerId, body.spd);
+        }
 
         case 'itemUsed':
             return spendAction(applyHitsHp(next, body.hits ?? []), body.peerId, body.spd);

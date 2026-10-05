@@ -18,6 +18,7 @@ import {
 } from '../../../shared/lib/multiplayer/protocol';
 import type { FloorEvent, FloorHistoryRequest, FloorHistoryPage, GridPos, IntentEnvelope } from '../../../shared/lib/multiplayer/protocol';
 import { FloorSyncService } from './floor-sync.service';
+import type { HostStrikeOutcome } from '../../../shared/lib/multiplayer/floor-host';
 import { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
 import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
 import { createEntityStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
@@ -1970,6 +1971,238 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         ]);
         expect(sync.round()).toBe(1);
         expect(sync.roundPeers().map(peer => peer.peerId)).not.toContain(VICTIM);
+    });
+
+    /**
+     * Host-authoritative combat, the host's half (doc 55 ticket 6). The scene's
+     * engine is stubbed (`onStrikeIntent`): what is pinned is the routing — a
+     * peer's `strike` through the same seq/dedupe a `damageEnemy` takes, one
+     * ordered outcome and its KOs after it, the refusals, the host's own
+     * strike as the same event, and `combat` on the floor.
+     */
+    describe('host-resolved strikes (doc 55 ticket 6)', () => {
+        const SHEET = { species: 'Groudon', level: 30, levelCap: 5 };
+        const strikeFrom = (seq: number, over: Record<string, unknown> = {}) => ({
+            from: PEER,
+            seq,
+            floor: 1,
+            sentAt: 0,
+            intent: { kind: 'strike', direction: 'right', moveName: 'Tackle', sheet: SHEET, hitDelayMs: 300, animMs: 700, ...over },
+        });
+        const outcome = (over: Partial<HostStrikeOutcome> = {}): HostStrikeOutcome => ({
+            moveName: 'Tackle',
+            direction: 'right',
+            at: { x: 6, y: 5 },
+            strikes: [{ vfx: [], hits: [{ targetEnemyId: 'enemy-1', damage: 7, hpAfter: 0, fainted: true }] }],
+            log: [{ key: 'dungeon.log.combat.fainted', params: { name: 'Wingull' } }],
+            defeats: ['enemy-1'],
+            hitDelayMs: 300,
+            animMs: 700,
+            ...over,
+        });
+        const engaged = () =>
+            sync.seedFloorEnemies([
+                { enemyId: 'enemy-1', pos: { x: 6, y: 6 }, dir: 'up', species: 'Wingull', level: 7, shiny: false },
+            ]);
+
+        it("stamps combat: 'host' on a co-op floor and hands it over in snapshots — never on a spar", () => {
+            hostFloor();
+            expect(sync.floorCombat()).toBe('host');
+            expect(sync.hostResolvesCombat()).toBe(true);
+            session.onSnapshotRequest!(PEER);
+            expect(session.snapshotsSent.at(-1)?.state.combat).toBe('host');
+            sync.stopFloor();
+
+            followFloor('aaa-host');
+            expect(sync.floorCombat()).toBe('host');
+            expect(sync.hostResolvesCombat()).toBe(false);
+            sync.stopFloor();
+
+            hostFloor({ seats: [SELF, PEER] });
+            expect(sync.floorCombat()).toBeUndefined();
+            expect(sync.hostResolvesCombat()).toBe(false);
+        });
+
+        it("takes an older host's floor as it is, and stamps it on migrating to us", () => {
+            followFloor('aaa-host');
+            // An older host's snapshot carries no `combat`: its floor is legacy.
+            session.onSnapshot!({ ...initialFloorState(1, 'aaa-host'), seq: 0 }, 'aaa-host');
+            expect(sync.floorCombat()).toBeUndefined();
+            session.presence = [dungeonPresence(PEER, 1)];
+            vi.advanceTimersByTime(BALANCE.floorSnapshotRequestHoldMs);
+            sync.reevaluateHost();
+            expect(sync.isHosting()).toBe(true);
+            expect(sync.floorCombat()).toBe('host');
+            expect(session.sent.map(event => event.body.kind)).toContain('hostChanged');
+        });
+
+        it("resolves a peer's strike once: strikeResolved, then enemyDefeated, then the ack, in seq order", () => {
+            hostFloor();
+            engaged();
+            const resolve = vi.fn(() => outcome());
+            sync.onStrikeIntent = resolve;
+            const rendered = vi.fn();
+            sync.onStrikeResolved = rendered;
+            const killed = vi.fn();
+            sync.onEnemyDefeated = killed;
+
+            session.onFloorIntent!(strikeFrom(1), PEER);
+            expect(resolve).toHaveBeenCalledOnce();
+            expect(resolve.mock.calls[0]).toEqual([PEER, 1, expect.objectContaining({ kind: 'strike', sheet: SHEET })]);
+            const kinds = session.sent.map(event => event.body.kind);
+            expect(kinds.slice(0, 2)).toEqual(['strikeResolved', 'enemyDefeated']);
+            expect(kinds.at(-1)).toBe('intentsSeen');
+            const seqs = session.sent.map(event => event.seq);
+            expect(seqs).toEqual([...seqs].sort((a, b) => a - b));
+            expect(session.sent[0].body).toMatchObject({ kind: 'strikeResolved', peerId: PEER, seq: 1, hitDelayMs: 300 });
+            expect(session.sent[1].body).toMatchObject({ kind: 'enemyDefeated', enemyId: 'enemy-1', byPeerId: PEER });
+            // The host renders a teammate's strike like any observer; its
+            // engine already applied the outcome, so it applies nothing.
+            expect(rendered).toHaveBeenCalledWith(expect.objectContaining({ kind: 'strikeResolved', seq: 1 }), true);
+            expect(killed).toHaveBeenCalledWith('enemy-1', PEER, expect.arrayContaining([PEER]));
+
+            // A retry after the ack is a duplicate, not a second resolution.
+            const count = session.sent.length;
+            session.onFloorIntent!(strikeFrom(1), PEER);
+            expect(resolve).toHaveBeenCalledOnce();
+            expect(session.sent).toHaveLength(count);
+            expect(session.snapshotsSent.at(-1)).toMatchObject({ to: PEER, state: { intentSeen: { [PEER]: 1 } } });
+        });
+
+        it('holds a strike that overtook the one before it, and resolves them in seq order', () => {
+            hostFloor();
+            engaged();
+            const resolve = vi.fn((_from: string, _seq: number) =>
+                outcome({ defeats: [], strikes: [{ vfx: [], hits: [] }], log: [] }));
+            sync.onStrikeIntent = resolve;
+            session.onFloorIntent!(strikeFrom(2), PEER);
+            expect(resolve).not.toHaveBeenCalled();
+            expect(session.sent).toEqual([]);
+            session.onFloorIntent!(strikeFrom(1), PEER);
+            // #1 is the turn; #2, in order behind it, finds the turn spent.
+            expect(resolve.mock.calls.map(call => call[1])).toEqual([1]);
+            expect(session.sent.map(event => event.body).filter(body => body.kind !== 'intentsSeen')).toEqual([
+                expect.objectContaining({ kind: 'strikeResolved', peerId: PEER, seq: 1 }),
+                { kind: 'strikeRefused', peerId: PEER, seq: 2, reason: 'allowance' },
+            ]);
+        });
+
+        it('answers every refusal with its reason, ordered, and never resolves it', () => {
+            hostFloor();
+            engaged();
+            const resolve = vi.fn(() => outcome({ defeats: [], strikes: [{ vfx: [], hits: [] }] }));
+            sync.onStrikeIntent = resolve;
+
+            // Spent: a wait already took PEER's one action this round.
+            session.onFloorIntent!({ from: PEER, seq: 1, floor: 1, sentAt: 0, intent: { kind: 'wait' } }, PEER);
+            session.onFloorIntent!(strikeFrom(2), PEER);
+            // The sheet the engine would not fold.
+            sync.onStrikeIntent = () => 'sheet';
+            session.onFloorIntent!({ ...strikeFrom(1), from: VICTIM }, VICTIM);
+            // Parked on the stairs.
+            session.onFloorIntent!({ from: VICTIM, seq: 2, floor: 1, sentAt: 0,
+                intent: { kind: 'stairsWait', waiting: true, transitionId: 1 } }, VICTIM);
+            session.onFloorIntent!({ ...strikeFrom(3), from: VICTIM }, VICTIM);
+
+            expect(resolve).not.toHaveBeenCalled();
+            const refusals = session.sent
+                .map(event => event.body)
+                .filter(body => body.kind === 'strikeRefused');
+            expect(refusals).toEqual([
+                { kind: 'strikeRefused', peerId: PEER, seq: 2, reason: 'allowance' },
+                { kind: 'strikeRefused', peerId: VICTIM, seq: 1, reason: 'sheet' },
+                { kind: 'strikeRefused', peerId: VICTIM, seq: 3, reason: 'atStairs' },
+            ]);
+        });
+
+        it('refuses a downed attacker', () => {
+            hostFloor();
+            engaged();
+            const resolve = vi.fn(() => outcome());
+            sync.onStrikeIntent = resolve;
+            session.presence = session.presence.map(peer => (peer.peerId === PEER ? { ...peer, hp: 0 } : peer));
+            session.onFloorIntent!({ from: PEER, seq: 1, floor: 1, sentAt: 0, intent: { kind: 'faint' } }, PEER);
+            expect(session.sent.map(event => event.body.kind)).toContain('peerFainted');
+            session.onFloorIntent!(strikeFrom(2), PEER);
+            expect(resolve).not.toHaveBeenCalled();
+            expect(session.sent.map(event => event.body)).toContainEqual(
+                { kind: 'strikeRefused', peerId: PEER, seq: 2, reason: 'downed' },
+            );
+        });
+
+        it("orders the host's own strike as the same event, numbered on its own outbox", () => {
+            hostFloor();
+            engaged();
+            const rendered = vi.fn();
+            sync.onStrikeResolved = rendered;
+            sync.holdStrikeReports();
+            sync.submitHostStrike(outcome({ at: { x: 5, y: 5 } }));
+            // A report raised inside the strike follows it out.
+            sync.reportEnemyDefeated('enemy-1');
+            sync.releaseStrikeReports();
+            const bodies = session.sent.map(event => event.body);
+            expect(bodies.map(body => body.kind)).not.toContain('peerActed');
+            expect(bodies.map(body => body.kind)).not.toContain('enemyHpSet');
+            expect(bodies[0]).toEqual({
+                kind: 'strikeResolved',
+                peerId: SELF,
+                seq: 1,
+                moveName: 'Tackle',
+                direction: 'right',
+                at: { x: 5, y: 5 },
+                strikes: [{ vfx: [], hits: [{ targetEnemyId: 'enemy-1', damage: 7, hpAfter: 0, fainted: true }] }],
+                log: [{ key: 'dungeon.log.combat.fainted', params: { name: 'Wingull' } }],
+                hitDelayMs: 300,
+                animMs: 700,
+            });
+            expect(bodies[1]).toMatchObject({ kind: 'enemyDefeated', enemyId: 'enemy-1', byPeerId: SELF });
+            // The engine's own KO report after it is a no-op, not a second kill.
+            expect(bodies.filter(body => body.kind === 'enemyDefeated')).toHaveLength(1);
+            // The host does not replay its own strike.
+            expect(rendered).not.toHaveBeenCalled();
+        });
+
+        it('takes an effect raised inside our strike off the wire: the strike carries it', () => {
+            hostFloor();
+            engaged();
+            sync.holdStrikeReports();
+            sync.submitHostStrike(outcome({ defeats: [] }));
+            sync.reportEnemyEffect('enemy-1', ['burn'], {});
+            sync.releaseStrikeReports();
+            expect(session.sent.map(event => event.body.kind)).not.toContain('enemyEffectSet');
+        });
+
+        it("renders a strike on a follower, but not the follower's own", () => {
+            followFloor('aaa-host');
+            const rendered = vi.fn();
+            sync.onStrikeResolved = rendered;
+            const refused = vi.fn();
+            sync.onStrikeRefused = refused;
+            const body = (peerId: string, seq: number) => ({
+                kind: 'strikeResolved' as const, peerId, seq, moveName: 'Tackle', direction: 'right',
+                at: { x: 6, y: 5 }, strikes: [], log: [],
+            });
+            session.onFloorEvent!({ seq: 1, floor: 1, body: body('aaa-host', 1) }, 'aaa-host');
+            session.onFloorEvent!({ seq: 2, floor: 1, body: body(SELF, 1) }, 'aaa-host');
+            session.onFloorEvent!({ seq: 3, floor: 1,
+                body: { kind: 'strikeRefused', peerId: SELF, seq: 2, reason: 'allowance' } }, 'aaa-host');
+            expect(rendered).toHaveBeenCalledOnce();
+            expect(rendered).toHaveBeenCalledWith(expect.objectContaining({ peerId: 'aaa-host' }), false);
+            expect(refused).toHaveBeenCalledWith(2, 'allowance');
+        });
+
+        it("still applies an older peer's damageEnemy on a host-combat floor", () => {
+            hostFloor();
+            expect(sync.floorCombat()).toBe('host');
+            const damage = vi.fn();
+            sync.onEnemyDamageIntent = damage;
+            session.onFloorIntent!({ from: PEER, seq: 1, floor: 1, sentAt: 0,
+                intent: { kind: 'damageEnemy', enemyId: 'enemy-1', damage: 7 } }, PEER);
+            expect(damage).toHaveBeenCalledWith('enemy-1', 7, PEER);
+            session.onFloorIntent!({ from: PEER, seq: 2, floor: 1, sentAt: 0,
+                intent: { kind: 'attack', direction: 'right', moveName: 'Tackle' } }, PEER);
+            expect(session.sent.map(event => event.body.kind)).toContain('peerActed');
+        });
     });
 });
 
