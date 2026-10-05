@@ -1,3 +1,6 @@
+import { partyStrikeSeed } from '../../../shared/lib/dungeon/turn-system/party-strike-resolver';
+import { combatSheetOf } from '../../../shared/lib/dungeon/turn-system/combat-sheet';
+import { applyCombatSheet } from '../../../shared/lib/dungeon/turn-system/remote-peer-entity';
 import { overheadStackFor } from '../../../shared/lib/chat/overhead-stack';
 import { AppearanceService } from '../../services/appearance/appearance.service';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
@@ -138,7 +141,7 @@ import {
     missionCredits,
     shopTheftRpPenalty,
 } from './expedition-settlement';
-import { floorSeedFrom, gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
+import { floorSeedFrom, gameplayRng, randInt, resetGameplayRng, seedGameplayRng, withSeededRng } from '../../../shared/lib/dungeon/rng';
 import type { Mission } from '@singularity/pmd-contracts';
 import {
     deliveryItemsLeftHome,
@@ -1332,6 +1335,36 @@ export class DungeonScene extends BaseScene {
         } finally {
             this.floorSync.releaseStrikeReports();
         }
+    }
+
+    /** One ordered item outcome, including the owner's self effect. */
+    private renderUsedItem(item: Extract<FloorEventBody, { kind: 'itemUsed' }>, hosting: boolean): Promise<void> | void {
+        const own = item.peerId === this.session.selfId;
+        for (const hit of item.hits ?? []) {
+            if (hit.targetEnemyId) this.landStrikeHit(item.peerId, hit.targetEnemyId, hit, hosting);
+        }
+        if (own && item.self) {
+            const self = item.self;
+            // Status duration belongs to the item's stream too; replaying a
+            // self-status must not draw from the host's enemy-AI stream.
+            withSeededRng(partyStrikeSeed(this.run.floorSeed(this.dungeonTurnStore.floorNumber()), item.peerId, item.seq),
+                () => this.turnEngine?.applyOwnStrikeSelf(self));
+        }
+        // A cue-only use already printed its detailed owner-local log.
+        if (!own || item.self !== undefined) {
+            for (const line of item.log) this.dungeonTurnStore.addMessage(line);
+        }
+        const def = getItemDef(item.itemKey);
+        const ghost = this.ghostSprites.get(item.peerId);
+        if (!own && ghost && def) {
+            ghost.driver.playNamed(['food', 'berry', 'seed', 'drink'].includes(def.category) ? 'Eat' : 'Special0', ghost.direction);
+        }
+        const sprite = own ? this.player?.sprite : ghost?.sprite;
+        if (def?.particle && sprite && (!own || item.self !== undefined)) {
+            const center = sprite.getCenter();
+            return playParticleEvent(this, this.particleLoader, { key: def.particle, mode: 'once' }, { x: center.x, y: center.y });
+        }
+        return undefined;
     }
 
     /**
@@ -3483,6 +3516,32 @@ export class DungeonScene extends BaseScene {
             this.turnEngine.strikesViaHost = () =>
                 this.session.isActive() && this.floorSync.strikesViaHost();
             this.turnEngine.onHostStrike = strike => this.sendOwnStrike(strike);
+            this.turnEngine.configurePartyItems((itemKey, user, resolve) => {
+                const sent = this.floorSync.submitItem({
+                    kind: 'useItem', itemKey, spd: user.stats.travelSpeed ?? 1,
+                    ...(resolve ? { sheet: combatSheetOf(user) } : {}),
+                });
+                if (!sent) this.floorSync.onItemRefused?.(itemKey);
+            }, () => this.session.isActive() && (this.floorSync.hostResolvesCombat() || this.floorSync.strikesViaHost()));
+            this.floorSync.onItemRefused = itemKey => this.dungeonTurnStore.addMessage('dungeon.log.item.used-nothing', {
+                name: this.playerAdapter?.speciesName ?? '', item: getItemDef(itemKey)?.name ?? itemKey,
+            });
+            this.floorSync.onItemIntent = (from, seq, intent) => {
+                const at = this.floorSync.peerSharedPos(from);
+                const source = from === this.session.selfId ? this.playerAdapter : this.peerMirrors.get(from);
+                if (!at || !this.turnEngine || !this.floorSync.hostResolvesCombat()) return 'sheet';
+                const sheet = intent.sheet ?? (source ? combatSheetOf(source) : undefined);
+                const species = sheet?.species ?? source?.speciesName;
+                if (!sheet || !this.knownSpecies(species)) return 'sheet';
+                // A detached body prevents a host's self effect being applied
+                // once by resolution and again when its itemUsed comes back.
+                const mirror = new RemotePeerEntity(from, species!, sheet.level ?? BALANCE.starterLevel, { ...at });
+                applyCombatSheet(mirror, sheet, this.runLevelCap());
+                mirror.direction = source?.direction ?? 'down';
+                return this.turnEngine.resolvePartyItemUse(mirror, intent.itemKey,
+                    this.run.floorSeed(this.dungeonTurnStore.floorNumber()), seq, !!intent.sheet);
+            };
+            this.floorSync.onItemUsed = (item, hosting) => this.renderUsedItem(item, hosting);
             this.floorSync.onOwnStrikeResolved = strike => this.landOwnStrike(strike);
             this.floorSync.onStrikeRefused = (seq, reason) => this.loseOwnStrike(seq, reason);
             this.playerAdapter.setSwingGate(() => this.swingGate());

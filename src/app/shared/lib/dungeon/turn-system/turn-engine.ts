@@ -1,3 +1,5 @@
+import type { RemotePeerEntity } from './remote-peer-entity';
+import { resolvePartyItem } from './party-strike-resolver';
 import type { DamageSource, FatalDamage } from './defeat-report';
 import { trapDef, trapDisplayName } from '../../../config/trap-table';
 import type { Scene } from 'phaser';
@@ -278,6 +280,20 @@ export class TurnEngine implements TurnEngineContext {
     private readonly tileHandler: TileInteractionHandler;
     private readonly trapHandler: TrapEffectHandler;
     private readonly itemHandler: ItemUseHandler;
+
+    private itemOnWire = false;
+
+    configurePartyItems(send: ItemUseHandler['sendUse'], enabled: () => boolean): void {
+        this.itemHandler.partyItemsEnabled = enabled;
+        this.itemHandler.sendUse = send ? (key, user, resolve) => {
+            this.itemOnWire = true;
+            send(key, user, resolve);
+        } : undefined;
+    }
+
+    resolvePartyItemUse(mirror: RemotePeerEntity, itemKey: string, floorSeed: number, seq: number, resolve: boolean) {
+        return resolvePartyItem(this.itemHandler, this, mirror, itemKey, { floorSeed, seq }, resolve);
+    }
     readonly statusEngine = new StatusEngine();
 
     private lastBellyWarning: number | null = null;
@@ -1097,6 +1113,7 @@ export class TurnEngine implements TurnEngineContext {
 
             /** A host-combat strike went out at decision time (`executeHostStrike`). */
             let strikeOnWire = false;
+            this.itemOnWire = false;
 
             // Handle useItem action
             if (playerAction.type === 'useItem' && playerAction.itemKey) {
@@ -1295,7 +1312,7 @@ export class TurnEngine implements TurnEngineContext {
             // An attack whose strike resolved is already on the wire (sent at
             // its hit frame); one refused before it could (a seal, no PP)
             // still spends the turn, so it mirrors here like any action.
-            const mirroredAtHit = strikeOnWire || this.attackMirror?.sent === true;
+            const mirroredAtHit = this.itemOnWire || strikeOnWire || this.attackMirror?.sent === true;
             this.attackMirror = null;
             if (!playerAction.synthetic && !mirroredAtHit) this.onPlayerActionCommitted?.(playerAction);
 

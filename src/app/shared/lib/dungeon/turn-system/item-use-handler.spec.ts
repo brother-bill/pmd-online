@@ -17,6 +17,15 @@ import type { DungeonTurnStore } from './dungeon-turn.store';
 import { logText } from '../../../../../testing/log-text';
 import { toLogLine, type LogLine, type LogParams } from './log-line';
 
+import { resolvePartyItem } from './party-strike-resolver';
+import { RemotePeerEntity } from './remote-peer-entity';
+import { gameplayRng, seedGameplayRng } from '../rng';
+import { mulberry32 } from '@singularity/pmd-contracts';
+import { FloorHost } from '../../multiplayer/floor-host';
+import { initialFloorState, upsertPeer } from '../../multiplayer/floor-state';
+import { parseFloorEvent } from '../../multiplayer/parse';
+import { DungeonScene } from '../../../../core/scenes/dungeon/dungeon.scene';
+
 /**
  * Item-effect verification (doc 06 §4): every registry item is exercised
  * through the real ItemUseHandler + StatusEngine and asserted against its
@@ -798,5 +807,91 @@ describe('ItemUseHandler — co-op revive (doc 10 §5)', () => {
         } finally {
             requests.stop();
         }
+    });
+});
+
+
+describe('host item outcomes', () => {
+    function world(key: string) {
+        const user = new RemotePeerEntity('user', 'Pikachu', 5, { x: 5, y: 5 });
+        const enemy = { ...makeEntity(), id: 'enemy-1' };
+        enemy.isPlayer = false;
+        enemy.position = { x: 6, y: 5 };
+        const store = makeStore([key]);
+        const handler = new ItemUseHandler(store, undefined, new StatusEngine());
+        const ctx = makeContext([]);
+        ctx.getAllEnemies = () => [enemy];
+        return { user, enemy, store, handler, ctx };
+    }
+
+    it('spends the orb at decision without applying its status on the sender', async () => {
+        const { user, enemy, store, handler, ctx } = world('slumber_orb');
+        const send = vi.fn(() => expect(store.inventory()[0].count).toBe(0));
+        handler.partyItemsEnabled = () => true;
+        handler.sendUse = send;
+        expect(await handler.useItem('slumber_orb', user, ctx)).toBe(true);
+        expect(send).toHaveBeenCalledWith('slumber_orb', user, true);
+        expect(enemy.statuses ?? []).toEqual([]);
+    });
+
+    it('resolves a room status once on the action stream, without local reports', () => {
+        const run = () => {
+            const { user, enemy, handler, ctx } = world('slumber_orb');
+            const report = vi.fn();
+            ctx.reportEnemyItemEffect = report;
+            const outcome = resolvePartyItem(handler, ctx, user, 'slumber_orb', { floorSeed: 37, seq: 9 });
+            expect(enemy.statuses?.filter(status => status.type === 'sleep')).toHaveLength(1);
+            expect(outcome.hits).toEqual([{ targetEnemyId: enemy.id, damage: 0, status: ['sleep'], hpAfter: enemy.stats.hp }]);
+            expect(report).not.toHaveBeenCalled();
+            return { outcome, statuses: enemy.statuses };
+        };
+        seedGameplayRng(777);
+        expect(run()).toEqual(run());
+        expect(gameplayRng()).toBe(mulberry32(777)());
+    });
+
+    it('broadcasts a parseable item outcome and refuses an absent actor before resolving', () => {
+        const { user, handler, ctx } = world('oran_berry');
+        user.stats.hp = 1;
+        const outcome = resolvePartyItem(handler, ctx, user, 'oran_berry', { floorSeed: 37, seq: 2 });
+        expect(user.stats.hp).toBe(1);
+        expect(outcome.self.heal).toBe(user.stats.maxHp - 1);
+        const host = new FloorHost(1);
+        const state = upsertPeer(initialFloorState(1, 'host'), 'user', user.position, 0);
+        const intent = { kind: 'useItem' as const, itemKey: 'oran_berry', sheet: {} };
+        const resolve = vi.fn(() => outcome);
+        const events = host.useItem(state, 'user', 2, intent, resolve);
+        expect(events[0].body).toMatchObject({ kind: 'itemUsed', self: outcome.self, log: outcome.log });
+        expect(parseFloorEvent(events[0])).not.toBeNull();
+        const refused = host.useItem(state, 'missing', 3, intent, resolve);
+        expect(refused[0].body).toMatchObject({ kind: 'strikeRefused', reason: 'sheet' });
+        expect(resolve).toHaveBeenCalledTimes(1);
+    });
+
+    it('plays an eating cue and its log on an observer', () => {
+        const { user, handler, ctx } = world('apple_red');
+        const outcome = resolvePartyItem(handler, ctx, user, 'apple_red', { floorSeed: 37, seq: 2 }, false);
+        const playNamed = vi.fn();
+        const addMessage = vi.fn();
+        const scene = {
+            session: { selfId: 'observer' },
+            ghostSprites: new Map([['user', { driver: { playNamed }, direction: 'down' }]]),
+            dungeonTurnStore: { addMessage },
+        } as unknown as DungeonScene;
+        DungeonScene.prototype['renderUsedItem'].call(scene, {
+            kind: 'itemUsed', peerId: 'user', seq: 2, itemKey: 'apple_red', log: outcome.log,
+        }, false);
+        expect(playNamed).toHaveBeenCalledWith('Eat', 'down');
+        expect(addMessage).toHaveBeenCalledWith(toLogLine('dungeon.log.item.ate', { name: 'Pikachu', item: 'Apple' }));
+    });
+
+    it('keeps local resolution under an older host, even with the hook installed', async () => {
+        const { user, enemy, handler, ctx, store } = world('slumber_orb');
+        handler.partyItemsEnabled = () => false;
+        handler.sendUse = vi.fn();
+        await handler.useItem('slumber_orb', user, ctx);
+        expect(hasStatus(enemy, 'sleep')).toBe(true);
+        expect(store.inventory()[0].count).toBe(0);
+        expect(handler.sendUse).not.toHaveBeenCalled();
     });
 });
