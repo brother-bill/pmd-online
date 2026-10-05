@@ -2392,7 +2392,7 @@
                 "nothing-to-water": "Aquí nada tiene sed. Todavía no hay nada plantado: las flores, y una regadera para regarlas, están por llegar.",
                 "sleep": {
                     "title": "¿Acostarse por esta noche?",
-                    "confirm": "La cama está preparada y la lámpara está baja. Descansa un rato. Las flores esperan al reinicio diario a medianoche UTC.",
+                    "confirm": "La cama está preparada y la lámpara está baja. Descansa un rato. Las flores esperan al reinicio diario a las 2:00 a. m., hora del este de EE. UU. (ET).",
                     "yes": "Dormir",
                     "no": "Todavía no"
                 },
