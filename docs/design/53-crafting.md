@@ -1105,7 +1105,9 @@ players can trade between each other in a session. crafting should not gate."
   materials are untradeable. **That plan is [doc 54](54-player-trade.md)**
   (#1467). Its `TRADE_CATEGORY_RULES` is a `Record<ItemCategoryId, …>`, so
   whichever of CR-1 and TR-1 lands second adds the rows `material: 'yes'`
-  and `tool: 'owner'` (doc 54 §11.1).
+  and `tool: 'owner'` (doc 54 §11.1). TR-1 landed second (2026-10-05) and
+  added `material: 'yes'`, `tool: 'never'` — the owner had by then ruled
+  tools untradeable (doc 54 §10 Q1).
 - **Q2: no gating.** Everything buyable stays buyable; recipes make only the
   crafted-only pieces (§10).
 

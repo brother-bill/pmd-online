@@ -1,5 +1,9 @@
 import { RHYTHM_LIMITS, RHYTHM_VERSION } from './rhythm-protocol';
 import type { RhythmAuthority, RhythmMessage, RhythmRunIdentity } from './rhythm-protocol';
+import { isBase64Url, TRADE_ANSWERS, TRADE_LIMITS, TRADE_VERSION } from './trade-protocol';
+import type { TradeMessage, TradeRow } from './trade-protocol';
+import { isTradeable } from '../items/item-trade';
+import { stackCapFor } from '../items/item-stacking';
 import { MissionSchema, WORLD_PARTY_TAG_RE, WorldPeerIdSchema } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import type {
@@ -2035,5 +2039,78 @@ export function parseRhythmMessage(raw: unknown): RhythmMessage | null {
             return authority && reason ? { version, kind, runId, authority, reason } : null;
         }
         default: return null;
+    }
+}
+
+// ─── Player trade (client-only party channel, doc 54 §3.2) ───
+
+const tradeId = (value: unknown): string | null =>
+    isBase64Url(value, TRADE_LIMITS.idChars) ? value : null;
+
+const tradeKey = (value: unknown): string | null =>
+    isBase64Url(value, TRADE_LIMITS.keyChars) ? value : null;
+
+/**
+ * One `[itemId, qty]` row. The id must be an item THIS build knows and calls
+ * tradeable (doc 54 §2: a newer peer's category we call `never` is refused
+ * here, not credited). The qty bound is a whole table of full stacks.
+ */
+function tradeRow(value: unknown): TradeRow | null {
+    if (!Array.isArray(value) || value.length !== 2) return null;
+    const itemId = itemKey(value[0]);
+    if (itemId === null || !isTradeable(itemId)) return null;
+    const qty = int(value[1], 1, stackCapFor(itemId) * BALANCE.trade.maxRows);
+    return qty === null ? null : [itemId, qty];
+}
+
+/** A side's rows: at most `maxRows`, each id once. One bad row refuses the lot. */
+function tradeRows(value: unknown): TradeRow[] | null {
+    const rows = list(value, BALANCE.trade.maxRows, tradeRow);
+    if (rows === null) return null;
+    return new Set(rows.map(([itemId]) => itemId)).size === rows.length ? rows : null;
+}
+
+/**
+ * Total wire gate for the `trade` action. Rebuilds the message from known
+ * fields only. Who sent it, and whether a `take`/`void` key matches, are the
+ * trade machine's to judge.
+ */
+export function parseTradeMessage(raw: unknown): TradeMessage | null {
+    if (!isRecord(raw)) return null;
+    const id = tradeId(raw['id']);
+    if (id === null) return null;
+    const k = raw['k'];
+    switch (k) {
+        case 'ask':
+            return raw['v'] === TRADE_VERSION ? { k, id, v: TRADE_VERSION } : null;
+        case 'ans': {
+            const r = oneOf(raw['r'], TRADE_ANSWERS);
+            return r === null ? null : { k, id, r };
+        }
+        case 'offer': {
+            const rev = int(raw['rev'], 0, TRADE_LIMITS.rev);
+            const rows = tradeRows(raw['rows']);
+            return rev === null || rows === null ? null : { k, id, rev, rows };
+        }
+        case 'ready':
+        case 'take': {
+            const h = int(raw['h'], 0, TRADE_LIMITS.hash);
+            const rk = tradeKey(raw['rk']);
+            return h === null || rk === null ? null : { k, id, h, rk };
+        }
+        case 'give': {
+            const h = int(raw['h'], 0, TRADE_LIMITS.hash);
+            return h === null ? null : { k, id, h };
+        }
+        case 'void': {
+            const rk = tradeKey(raw['rk']);
+            return rk === null ? null : { k, id, rk };
+        }
+        case 'unready':
+        case 'cancel':
+        case 'fin':
+            return { k, id };
+        default:
+            return null;
     }
 }

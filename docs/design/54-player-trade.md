@@ -530,6 +530,33 @@ All of these go in `balance.config.ts` (CLAUDE.md "Tuning numbers"):
 
 ## §9 Tickets
 
+**TR-1 landed 2026-10-05.** What it decided that this plan left open, for
+the tickets after it:
+
+- **Digest (§3.1):** `deriveReplyKey` is the first 64 bits of SHA-256
+  (Web Crypto) of `secret + ':' + tradeId`, base64url, 11 characters.
+  Trade ids are 22 characters. `termsHash` hashes
+  `{ id, requester, partner }` with rows sorted.
+- **Table (§2):** built to the owner's §10 answers, not the conservative
+  defaults: `held` and `furniture` are `yes`, `tool` is `never`. `owner`
+  stays in the type with no row using it.
+- **The `give` is the requester's Ready.** The partner commits on a `give`
+  whose `h` equals its own Ready and its current terms, even if the
+  requester's `ready` itself was lost. Any other `give` gets `void`, and
+  the partner's machine goes terminal (`void`) so that id can never commit
+  there afterwards — the conservation property test fails without that.
+- **`readyTimeoutMs` runs from MY Ready.** If no hand-over has started
+  60 s after I pressed Ready, my side cancels (`TradeView.readyDeadline`
+  lets the dialog show it). A changed offer clears the clock with the Ready.
+- **A Ready on nothing at all is refused** (both sides empty).
+- **The ledger owns the write order inside a command.** `escrow` and
+  `commit` are each one command (insert, remove, [grant,] patch) whose result
+  comes back as an event; `grant` then `mark` is the order for settle,
+  refund and reclaim.
+- **Session duties left for TR-4:** the seen-id set, busy/mute/rate limit,
+  `maxPending` (`mayOpenTrade`), routing `peer`/`sender`/`party`, and
+  `orphanGiveReply` for an id with no machine and no row.
+
 The fleet runner gives a ticket ONE predecessor, so the pure machine rides
 with the protocol (TR-1) rather than being its own ticket. The dialog is
 presentational, so it needs only TR-1 and runs beside the ledger and the

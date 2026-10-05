@@ -26,6 +26,12 @@ import { join } from 'node:path';
  *    heartbeat. It is party-only: `world-contract.spec.ts` pins it out of
  *    `WORLD_PRESENCE_KEYS`.
  *
+ * 5. trade-protocol.ts (player trade, doc 54 §3.2) declares exactly its ten
+ *    message kinds, on the one `trade` action. It is the app's THIRD wire
+ *    protocol, and the one that moves items between two saves: every kind
+ *    is part of the exactly-once argument in doc 54 §3.3–§4.3, so a new one
+ *    has to be added here on purpose, with that argument re-read.
+ *
  * Source-scan, same technique as dialog-scroll-ownership.spec.ts: the
  * kinds are type-level unions with no runtime value to import.
  */
@@ -115,6 +121,17 @@ const TABLE_EVENT_KINDS = [
 ].sort();
 
 /**
+ * Player trade (doc 54 §3.2). Pre-escrow: ask/ans, offer, ready/unready,
+ * cancel — none resent, all superseded or timed out. Commit: give (the only
+ * kind ever broadcast), take/void (answered with the reply key), fin. A kind
+ * that moves items without a key, or a second broadcast kind, breaks §3.1.
+ */
+const TRADE_KINDS = [
+    'ask', 'ans', 'offer', 'ready', 'unready', 'cancel',
+    'give', 'take', 'void', 'fin',
+].sort();
+
+/**
  * Flat numeric presence fields pinned on the wire. `fs` is 0/1/2, the other
  * two 0/1 (see `PeerPresence`). Add a new flag HERE when it is added there.
  */
@@ -147,6 +164,17 @@ describe('multiplayer surface (pinned protocol growth)', () => {
         expect(
             kindsBetween(source, 'export type TableEventBody<', 'export interface TableEvent<'),
         ).toEqual(TABLE_EVENT_KINDS);
+    });
+
+    it('trade-protocol.ts still declares exactly the pinned trade kinds, on one action', () => {
+        const source = readFileSync(join(SRC, 'shared/lib/multiplayer/trade-protocol.ts'), 'utf8');
+        const start = source.indexOf('export type TradeMessage =');
+        const end = source.indexOf('export type TradeMessageKind');
+        expect(start).toBeGreaterThanOrEqual(0);
+        expect(end).toBeGreaterThan(start);
+        const kinds = [...source.slice(start, end).matchAll(/k: '([a-z]+)'/g)].map(m => m[1]).sort();
+        expect(kinds).toEqual(TRADE_KINDS);
+        expect(source).toMatch(/TRADE_ACTIONS = \{ message: 'trade' \} as const/);
     });
 
     it.each(PRESENCE_FLAGS)('the presence payload carries %s with a 0 default', flag => {
