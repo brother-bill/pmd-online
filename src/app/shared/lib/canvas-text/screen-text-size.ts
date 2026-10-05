@@ -17,8 +17,12 @@ import { RASTER_GRID_PX } from './canvas-text';
  * and none of those three is `--ui-magnification`. On a desktop the last term
  * is generous (1280 / 1920 = 0.67), but a portrait phone shows a 2338-wide
  * game (`deviceGameWidth`) in a 390 CSS px canvas: 0.17. The square's 8 world
- * px bubble text at zoom 4 was 21 CSS px on a 1280×720 window and 5 CSS px on
- * an iPhone 13 Pro held upright.
+ * px bubble text at zoom 4 drew 16 CSS px on a 1280×720 window and 5.3 CSS px
+ * on an iPhone 13 Pro held upright.
+ *
+ * (A glyph box is a whole multiple of 16 DEVICE px — `worldTextRaster` —
+ * so a DPR 1 screen can never draw one under 16 CSS px and is never raised;
+ * the floor only bites where one CSS px is several device px.)
  *
  * **The rule.** The text is measured where it lands, and
  *
@@ -102,7 +106,10 @@ export interface ScreenTextSize {
     unit: number;
     /** Whether the on-screen floor, not the scene's size, decided it. */
     floored: boolean;
-    /** The glyph box's on-screen height in CSS px; null when unmeasurable. */
+    /**
+     * The glyph box's on-screen height in CSS px, as the raster will draw it
+     * (snapped, when `devicePxPerWorldPx` was given); null when unmeasurable.
+     */
     cssPx: number | null;
 }
 
@@ -117,27 +124,33 @@ export function screenTextSize(input: ScreenTextSizeInput): ScreenTextSize {
     const minCssPx = input.minCssPx ?? BALANCE.chatBubbleMinTextCssPx;
     const css = positive(input.cssPxPerWorldPx) ? input.cssPxPerWorldPx : null;
 
+    const device = positive(input.devicePxPerWorldPx) ? input.devicePxPerWorldPx : null;
+    // One raster resolution step, in world px: the sizes the text can really
+    // be drawn at are whole multiples of it (`worldTextRaster`).
+    const step = device === null ? null : RASTER_GRID_PX / device;
+
     let size = requested * textScale;
     let floored = false;
     if (css !== null) {
         const floorWorldPx = (minCssPx * textScale) / css;
-        if (floorWorldPx > size) {
+        // Compared with what the raster will actually DRAW — it rounds to the
+        // nearest step, so a size asked for just above the floor can land
+        // under it.
+        const drawn = step === null ? size : Math.max(1, Math.round(size / step)) * step;
+        if (floorWorldPx > drawn + 1e-9) {
             size = floorWorldPx;
             floored = true;
         }
     }
-    if (floored && positive(input.devicePxPerWorldPx)) {
-        // One raster resolution step, in world px.
-        const step = RASTER_GRID_PX / input.devicePxPerWorldPx;
-        size = Math.ceil(size / step - 1e-9) * step;
-    }
+    if (floored && step !== null) size = Math.ceil(size / step - 1e-9) * step;
     const scale = size / requested;
+    const drawn = step === null ? size : Math.max(1, Math.round(size / step - 1e-9)) * step;
     return {
         sizeWorldPx: size,
         scale,
         unit: Math.max(1, Math.floor(scale + 1e-9)),
         floored,
-        cssPx: css === null ? null : size * css,
+        cssPx: css === null ? null : drawn * css,
     };
 }
 

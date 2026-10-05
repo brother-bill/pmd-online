@@ -75,9 +75,25 @@ describe('screenTextSize — a minimum on-screen size for bubble text', () => {
             expect(size.sizeWorldPx).toBe(BUBBLE_TEXT_WORLD_PX);
             expect(size.scale).toBe(1);
             expect(size.unit).toBe(1);
-            // 16 and 21.3 CSS px — already above the floor.
+            // 16 CSS px at both zooms once the raster has snapped it (a DPR 1
+            // glyph box is a whole multiple of 16 px) — above the floor.
+            expect(size.cssPx!).toBeCloseTo(16, 9);
             expect(size.cssPx!).toBeGreaterThan(BALANCE.chatBubbleMinTextCssPx);
         }
+    });
+
+    it('floors what the raster DRAWS, not what was asked for', () => {
+        // A 150% Windows laptop: 8 world px asks for 14.4 CSS px, but the
+        // raster rounds 1.35 texels-per-grid-px down to 1 — 10.7 CSS px.
+        const cssPxPerWorldPx = 1.8;
+        const devicePxPerWorldPx = 2.7;
+        const asked = screenTextSize({ requestedWorldPx: 8, cssPxPerWorldPx });
+        expect(asked.floored).toBe(false);
+        const size = screenTextSize({ requestedWorldPx: 8, cssPxPerWorldPx, devicePxPerWorldPx });
+        expect(size.floored).toBe(true);
+        expect(size.cssPx!).toBeGreaterThanOrEqual(BALANCE.chatBubbleMinTextCssPx);
+        const raster = worldTextRaster(1, size.sizeWorldPx, { x: devicePxPerWorldPx, y: devicePxPerWorldPx });
+        expect(raster.sizeWorldPx * cssPxPerWorldPx).toBeCloseTo(size.cssPx!, 9);
     });
 
     it('scales with the player text-size preference, floor included', () => {

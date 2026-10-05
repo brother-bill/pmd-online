@@ -2583,8 +2583,8 @@ export const BALANCE = {
      * The smallest on-screen glyph box a speech bubble's text may have, in CSS
      * px, at text-size preference 1 (`screen-text-size.ts`). A bubble is
      * sized in world px, so its screen size is world px × camera zoom ×
-     * canvas CSS px per game px — 21 CSS px in the square on a 1280×720
-     * window, but 5 on an iPhone 13 Pro in portrait, where a 2338-wide game
+     * canvas CSS px per game px — 16 CSS px in the square on a 1280×720
+     * window, but 5.3 on an iPhone 13 Pro in portrait, where a 2338-wide game
      * is shown 390 CSS px wide (owner 2026-10-05: "I can't read what people
      * are saying"). 14 sits above the chat widget's own 12 CSS px floor
      * (`max(12px, …)`), so a bubble never reads smaller than the log that
