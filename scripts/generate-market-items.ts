@@ -35,6 +35,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../src/app/shared/config/item-registry.ts';
 import type { ItemDef } from '../src/app/shared/config/item-registry.ts';
+import { getFurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const TARGET = join(
@@ -83,8 +84,16 @@ const bandFor = (refBuy: number): string =>
  */
 const OFF_MARKET_CATEGORIES: ReadonlySet<ItemDef['category']> = new Set(['material', 'tool']);
 
+/**
+ * …and neither does a crafted-only piece (`source: 'craft'`, the stations a
+ * recipe makes): the same ruling names "crafted-only pieces" beside the
+ * materials. Omitted for the same byte-identical reason. The Crafting Table
+ * is Kecleon's (`source: 'wares'`), so it is an ordinary furniture row.
+ */
+const isCraftedOnly = (item: ItemDef): boolean => getFurnitureDef(item.id)?.source === 'craft';
+
 const rows = Object.values(ITEM_REGISTRY)
-    .filter(item => !OFF_MARKET_CATEGORIES.has(item.category))
+    .filter(item => !OFF_MARKET_CATEGORIES.has(item.category) && !isCraftedOnly(item))
     .sort((a, b) => a.id.localeCompare(b.id));
 
 if (rows.length < MIN_ROWS) {
@@ -137,9 +146,10 @@ const content = `// GENERATED FILE — DO NOT EDIT BY HAND.
 //   vaultEligible = !megaStone && !evolutionItem && id !== 'poke_money'
 //   band          = refBuy < 100 ? common : < 500 ? uncommon : < 2000 ? rare : unique
 //
-// Crafting materials and tools have no row at all (pmd-online doc 53 §1.4):
-// the owner ruled them off the market for good, and an absent row keeps the
-// Import stall and the board's reward pools exactly as they were.
+// Crafting materials, tools and crafted-only furniture have no row at all
+// (pmd-online doc 53 §1.4): the owner ruled them off the market for good, and
+// an absent row keeps the Import stall and the board's reward pools exactly
+// as they were.
 //
 // "Vault-eligible" is a WHITELIST OF WHAT THE SERVER ITSELF CREATES, not a
 // filter on anything a client sends — nothing enters the vault from a client

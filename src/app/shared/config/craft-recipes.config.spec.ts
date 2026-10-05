@@ -6,7 +6,9 @@ import {
     getCraftRecipe,
     starterCraftRecipeIds,
     type CraftRecipeDef,
+    type CraftStationId,
 } from './craft-recipes.config';
+import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY, getFurnitureDef } from './furniture-registry';
 import { ITEM_REGISTRY, WATERING_CAN_ID, getItemDef } from './item-registry';
 
 /**
@@ -33,7 +35,7 @@ describe('craft-recipes.config', () => {
         expect(getCraftRecipe('no_such_recipe')).toBeUndefined();
     });
 
-    it('ships the launch rows: the six refining steps and every crafting tool', () => {
+    it('ships the launch rows: the six refining steps, every crafting tool and the crafted stations', () => {
         const refining = CRAFT_RECIPES.filter(recipe => getItemDef(recipe.output.id)?.category === 'material');
         expect(refining.map(recipe => recipe.id).sort()).toEqual(['cloth', 'glass', 'iron_ingot', 'nails', 'plank', 'string']);
         const tools = Object.values(ITEM_REGISTRY)
@@ -43,7 +45,45 @@ describe('craft-recipes.config', () => {
         expect(tools).toHaveLength(16);
         const made = CRAFT_RECIPES.filter(recipe => getItemDef(recipe.output.id)?.category === 'tool');
         expect(made.map(recipe => recipe.output.id).sort()).toEqual(tools);
-        expect(CRAFT_RECIPES).toHaveLength(refining.length + made.length);
+        // Every crafted furniture row has its recipe, and the Crafting Table
+        // has none: it is bought (doc 53 §2.3), since nothing is made before one.
+        const crafted = Object.values(FURNITURE_REGISTRY)
+            .filter(def => def.source === 'craft')
+            .map(def => def.id)
+            .sort();
+        const furniture = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'furniture');
+        expect(furniture.map(recipe => recipe.output.id).sort()).toEqual(crafted);
+        expect(crafted).toContain('anvil');
+        expect(getCraftRecipe(CRAFTING_TABLE_ID)).toBeUndefined();
+        expect(CRAFT_RECIPES).toHaveLength(refining.length + made.length + furniture.length);
+    });
+
+    it('makes every station from what stations made before it can make (doc 53 §3.1)', () => {
+        // Which stations an item needs, all the way down: its recipe's own
+        // station, plus whatever its inputs and tools need. A raw find needs
+        // none. A station whose own recipe needs that station is one only
+        // crafting could ever enter: the Anvil from ingots, say.
+        const needs = new Map<string, Set<CraftStationId>>();
+        const stationsFor = (itemId: string): Set<CraftStationId> => {
+            const known = needs.get(itemId);
+            if (known) return known;
+            const recipe = MADE_BY.get(itemId)?.[0];
+            const out = new Set<CraftStationId>(recipe ? [recipe.station] : []);
+            needs.set(itemId, out);
+            for (const from of recipe ? prerequisites(recipe) : []) {
+                for (const station of stationsFor(from)) out.add(station);
+            }
+            return out;
+        };
+        for (const recipe of CRAFT_RECIPES.filter(r => r.output.kind === 'furniture')) {
+            const station = getFurnitureDef(recipe.output.id)?.station;
+            expect(recipe.station, recipe.id).toBe('table');
+            expect(recipe.learn, recipe.id).toBe('scroll');
+            if (station) expect([...stationsFor(recipe.output.id)], recipe.id).not.toContain(station);
+        }
+        // …and every station kind has a row to make (or buy) it.
+        const placeable = new Set(Object.values(FURNITURE_REGISTRY).map(def => def.station).filter(Boolean));
+        expect([...placeable].sort()).toEqual([...CRAFT_STATIONS].sort());
     });
 
     it('names only real rows: inputs and tools in ITEM_REGISTRY, an output where its kind says', () => {

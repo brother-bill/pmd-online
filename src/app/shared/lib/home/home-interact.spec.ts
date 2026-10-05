@@ -4,12 +4,15 @@ import type { InteractVerb } from '../../config/furniture-registry';
 import {
     HOME_INTERACT,
     VISITOR_REFUSAL_KEY,
+    homeCraftingOpening,
     homeTableOpening,
     interactCells,
     interactVerbOf,
     resolveHomeInteract,
     seatCell,
+    stationsOnPlot,
 } from './home-interact';
+import { CRAFT_STATIONS } from '../../config/craft-recipes.config';
 import { EXTERIOR_ID } from './placement';
 import { YARD_GAME_IDS } from '../minigames/yard-games';
 import { MAX_ID_CHARS, parseTableHello } from '../multiplayer/parse';
@@ -87,6 +90,8 @@ describe('HOME_INTERACT — the verb table', () => {
         expect(HOME_INTERACT.water.visitor).toBe(false);
         // The table pays whoever sat down, out of their own save.
         expect(HOME_INTERACT.play.visitor).toBe(true);
+        // A station spends and delivers into the crafter's own save (doc 53 §6).
+        expect(HOME_INTERACT.craft.visitor).toBe(true);
     });
 });
 
@@ -314,7 +319,64 @@ describe('home game tables — the `table:` hook', () => {
         ).toBe('sit');
         expect(resolveHomeInteract(room([at('bed', 2, 1)]), { x: 2, y: 1 }, OWNER)?.target.verb.verb).toBe('sleep');
         for (const def of Object.values(FURNITURE_REGISTRY)) {
-            if (!def.table) expect(interactVerbOf(def), def.id).toBe(def.interact);
+            if (!def.table && !def.station) expect(interactVerbOf(def), def.id).toBe(def.interact);
         }
+    });
+});
+
+/**
+ * Crafting stations (doc 53 §4): a `station` row is a `craft` verb the way a
+ * `table` row is a `play` one, and the dialog it opens tabs every station on
+ * the whole plot — house and yard — with the pressed one selected.
+ */
+describe('crafting stations — the `station:` hook', () => {
+    it('derives `craft` from every station row, and from nothing else', () => {
+        for (const def of Object.values(FURNITURE_REGISTRY)) {
+            if (def.station) {
+                expect(def.interact, def.id).toBeUndefined();
+                expect(interactVerbOf(def), def.id).toBe('craft');
+            } else {
+                expect(interactVerbOf(def), def.id).not.toBe('craft');
+            }
+        }
+        // The Tool Rack is decor (doc 53 §4.2): no station, so no verb.
+        expect(interactVerbOf(getFurnitureDef('tool_rack')!)).toBeUndefined();
+    });
+
+    it('reaches a 2×1 Crafting Table from in front of either cell', () => {
+        const bench = at('crafting_table', 3, 2); // 2×1 from (3,2)
+        for (const cell of [{ x: 3, y: 3 }, { x: 4, y: 3 }, { x: 4, y: 2 }]) {
+            const found = resolveHomeInteract(room([bench]), cell, OWNER);
+            expect(found?.kind, `${cell.x},${cell.y}`).toBe('verb');
+            expect(found!.target.verb.verb).toBe('craft');
+            expect(found!.target.def.station).toBe('table');
+        }
+    });
+
+    it('lets a visitor craft at the host\'s station rather than refusing', () => {
+        const anvil = at('anvil', 2, 2);
+        const found = resolveHomeInteract(room([anvil]), { x: 2, y: 3 }, VISITOR);
+        expect(found?.kind).toBe('verb');
+        expect(found!.target.verb.verb).toBe('craft');
+    });
+
+    it('tabs every station kind on the plot, house and yard, in table order', () => {
+        const house = room([at('loom', 0, 0), at('crafting_table', 3, 2), at('tool_rack', 6, 0)]);
+        const yard = room([at('anvil', 1, 1), at('crafting_table', 5, 1)], EXTERIOR_ID);
+        expect(stationsOnPlot([house, yard])).toEqual(['table', 'anvil', 'loom']);
+        expect(homeCraftingOpening(getFurnitureDef('anvil')!, [house, yard])).toEqual({
+            station: 'anvil',
+            stations: ['table', 'anvil', 'loom'],
+        });
+        expect(CRAFT_STATIONS.indexOf('anvil')).toBeLessThan(CRAFT_STATIONS.indexOf('loom'));
+    });
+
+    it('always tabs the pressed station, and opens nothing for a non-station', () => {
+        expect(homeCraftingOpening(getFurnitureDef('potters_wheel')!, [room([])])).toEqual({
+            station: 'potter',
+            stations: ['potter'],
+        });
+        expect(homeCraftingOpening(getFurnitureDef('tool_rack')!, [room([])])).toBeUndefined();
+        expect(homeCraftingOpening(getFurnitureDef('chess_table')!, [room([])])).toBeUndefined();
     });
 });

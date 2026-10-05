@@ -4,7 +4,9 @@ import { ITEM_REGISTRY, WATERING_CAN_ID } from './item-registry';
 import { BALANCE } from './balance.config';
 import { getSwatchDef, unlockedSwatches } from './swatch-registry';
 import { emotePrice, getEmoteDef, shopEmotes } from './emote-registry';
-import { getFurnitureDef } from './furniture-registry';
+import { CRAFTING_TABLE_ID, getFurnitureDef } from './furniture-registry';
+import { CRAFT_RECIPES, getCraftRecipe } from './craft-recipes.config';
+import type { CraftRecipeDef } from './craft-recipes.config';
 import type { FurnitureCategory } from './furniture-registry';
 import { ACCESSORIES, WARDROBE_WARES, isEarnedAccessory, waresAccessories } from './accessories.config';
 import type { AccessoryDefinition } from '../lib/dungeon/dungeon-player/accessory-pose';
@@ -43,6 +45,11 @@ export interface ShopStockEntry {
      * furniture row with the swatch shelf (doc 31 §4 D1, the Floor tab).
      */
     unique?: boolean;
+    /**
+     * Sold by the bundle (the workshop's bulk materials, doc 53 §2.3): one
+     * buy adds this many to the bag, and `buyPrice` is the whole bundle's.
+     */
+    bundle?: number;
 }
 
 /**
@@ -98,6 +105,10 @@ export const WARES_CATEGORIES: readonly { key: WaresCategory; label: string }[] 
     { key: 'rugs', label: 'Rugs' },
     { key: 'wallpaper', label: 'Wallpaper' },
     { key: 'floor', label: 'Floor' },
+    // Crafting (doc 53 §2.3): the Crafting Table, the basic tools, bulk
+    // materials and the day's recipe scrolls. After the furnishing shelves,
+    // because most of it is what you MAKE furnishings with.
+    { key: 'workshop', label: 'Workshop' },
     // The ground itself (doc 33 §3, W5a) — after the surfaces you cover,
     // because it is the surface under all of them.
     { key: 'ground', label: 'Ground' },
@@ -146,6 +157,10 @@ export function waresCategory(itemKey: string): WaresCategory | undefined {
     // than by giving the item a furniture category, which would also have put
     // it in the editor's palette and the daily roll.
     if (itemKey === WATERING_CAN_ID) return 'plants';
+    // The workshop's rows that are not furniture (doc 53 §2.3): a scroll is
+    // a recipe, not an item, and its tools and bulk materials are the
+    // shelf's whole point. The Crafting Table answers from its own row.
+    if (scrollWareRecipe(itemKey) || WORKSHOP_STOCK.has(itemKey)) return 'workshop';
     return getFurnitureDef(itemKey)?.category;
 }
 
@@ -408,25 +423,14 @@ export function wardrobePrice(def: AccessoryDefinition): number {
  * with an emote.
  */
 export function wardrobeShelf(dateUtc: string, owned: ReadonlySet<string>, refreshCount = 0): ShopStockEntry[] {
-    const parsed = Math.floor(Date.parse(`${dateUtc}T00:00:00Z`) / 86_400_000);
-    const day = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+    const day = dayNumber(dateUtc);
     const seedSuffix = refreshCount > 0 ? `-refresh${refreshCount}` : '';
     const catalogue = waresAccessories();
     return ACCESSORY_SLOTS.flatMap(slot => {
         const pool = catalogue.filter(def => def.slot === slot);
         const count = Math.min(BALANCE.wardrobeShelf[slot], pool.length);
         if (!count) return [];
-        const cycleDays = Math.ceil(pool.length / count);
-        const cycle = Math.floor(day / cycleDays);
-        const rng = mulberry32(hashString(`shop-wardrobe-${slot}-${cycle}${seedSuffix}`));
-        for (let i = pool.length - 1; i > 0; i--) {
-            const j = Math.floor(rng() * (i + 1));
-            [pool[i], pool[j]] = [pool[j], pool[i]];
-        }
-        // The cycle's last day wraps onto its first pieces rather than
-        // showing fewer.
-        const start = (day % cycleDays) * count;
-        return Array.from({ length: count }, (_, i) => pool[(start + i) % pool.length]);
+        return rotation(pool, count, day, cycle => `shop-wardrobe-${slot}-${cycle}${seedSuffix}`);
     })
         .filter(def => !owned.has(def.id))
         .map(def => ({
@@ -437,4 +441,141 @@ export function wardrobeShelf(dateUtc: string, owned: ReadonlySet<string>, refre
             sellPrice: 0,
             unique: true,
         }));
+}
+
+/**
+ * A recipe scroll's shelf id: the recipe id behind a prefix, because a
+ * scroll is not an item (doc 53 §3.3) and a recipe id is usually its
+ * output's item id — `plank` the scroll and `plank` the board must never be
+ * the same cell.
+ */
+const SCROLL_WARE_PREFIX = 'scroll:';
+
+export function scrollWareId(recipeId: string): string {
+    return `${SCROLL_WARE_PREFIX}${recipeId}`;
+}
+
+/** The recipe a scroll row teaches, or undefined for any other row. */
+export function scrollWareRecipe(itemKey: string): CraftRecipeDef | undefined {
+    if (!itemKey.startsWith(SCROLL_WARE_PREFIX)) return undefined;
+    const recipe = getCraftRecipe(itemKey.slice(SCROLL_WARE_PREFIX.length));
+    return recipe?.learn === 'scroll' ? recipe : undefined;
+}
+
+/**
+ * The basic tools the workshop sells (doc 53 §2.3): what the starter recipes
+ * and the first ingot need. The Hammer is made bare-handed and the Saw with
+ * it, but a first craft should not wait on a first craft; the Tongs are the
+ * one tool between a new table and its first nails (plank → ingot → nails).
+ * Every other tool is a recipe.
+ */
+export const WORKSHOP_TOOLS: readonly string[] = ['hammer', 'saw', 'tongs'];
+
+/**
+ * The bulk materials (doc 53 §2.3): what the starter recipes are made of,
+ * plus Leather, which no dungeon hauls.
+ */
+export const WORKSHOP_MATERIALS: readonly string[] = ['wood', 'plant_fiber', 'leather'];
+
+const WORKSHOP_STOCK: ReadonlySet<string> = new Set([...WORKSHOP_TOOLS, ...WORKSHOP_MATERIALS]);
+
+/**
+ * Walk a catalogue a day's worth at a time: shuffled once per CYCLE, seeded
+ * by the cycle so everyone shares it, so every entry is shown at least once
+ * a cycle. The cycle's last day wraps onto its first entries rather than
+ * showing fewer. `pool` is shuffled in place.
+ */
+function rotation<T>(pool: T[], count: number, day: number, seedFor: (cycle: number) => string): T[] {
+    const cycleDays = Math.ceil(pool.length / count);
+    const cycle = Math.floor(day / cycleDays);
+    const rng = mulberry32(hashString(seedFor(cycle)));
+    for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const start = (day % cycleDays) * count;
+    return Array.from({ length: count }, (_, i) => pool[(start + i) % pool.length]);
+}
+
+/** A `YYYY-MM-DD` day key as a whole day number (0 for a malformed key). */
+function dayNumber(dateUtc: string): number {
+    const parsed = Math.floor(Date.parse(`${dateUtc}T00:00:00Z`) / 86_400_000);
+    return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+}
+
+/**
+ * The workshop shelf at the Wares counter (doc 53 §2.3), on the
+ * `gardenShelf` pattern: fixed rows, never part of the furniture roll.
+ *
+ * - The Crafting Table until you own one (bag, storage or placed), and each
+ *   basic tool until you own it (bag or storage) — the Watering Can's
+ *   one-time rule: a row you own leaves the shelf.
+ * - The bulk materials, always, `BALANCE.crafting.workshopBundle` at a time.
+ * - The day's recipe scrolls: a rotation over every scroll recipe,
+ *   `BALANCE.crafting.workshopScrolls` a day, the same for every player.
+ *   Known recipes are dropped AFTER the roll, as owned Wardrobe pieces are,
+ *   so what you know never changes what anyone else is offered. A paid
+ *   refresh reshuffles the cycle under its own seed.
+ *
+ * Nothing here is ledgered as a sale: owning (or knowing) is what takes a
+ * row off, and the bulk rows never run out.
+ */
+export function workshopShelf(options: {
+    /** A game day key, e.g. '2026-10-05': which scrolls are on the shelf. */
+    dateUtc: string;
+    /** A Crafting Table is in the bag, in storage, or placed on the plot. */
+    ownsCraftingTable: boolean;
+    /** Tool ids held in the bag or storage. */
+    ownedTools: ReadonlySet<string>;
+    /** Recipe ids this player knows (`CraftingService.known`). */
+    known: ReadonlySet<string>;
+    refreshCount?: number;
+}): ShopStockEntry[] {
+    const entries: ShopStockEntry[] = [];
+    const itemRow = (itemKey: string): ShopStockEntry | undefined => {
+        const item = ITEM_REGISTRY[itemKey];
+        if (!item) return undefined;
+        return {
+            itemKey,
+            name: ITEM_CONFIGS[itemKey]?.name ?? item.name,
+            qty: 1,
+            buyPrice: item.buyPrice,
+            sellPrice: item.sellPrice,
+            unique: true,
+        };
+    };
+    if (!options.ownsCraftingTable) {
+        const table = itemRow(CRAFTING_TABLE_ID);
+        if (table) entries.push(table);
+    }
+    for (const toolId of WORKSHOP_TOOLS) {
+        if (options.ownedTools.has(toolId)) continue;
+        const tool = itemRow(toolId);
+        if (tool) entries.push(tool);
+    }
+    const bundle = BALANCE.crafting.workshopBundle;
+    for (const materialId of WORKSHOP_MATERIALS) {
+        const material = itemRow(materialId);
+        if (!material) continue;
+        entries.push({ ...material, buyPrice: material.buyPrice * bundle, bundle });
+    }
+    const pool = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll').sort((a, b) => a.id.localeCompare(b.id));
+    const count = Math.min(BALANCE.crafting.workshopScrolls, pool.length);
+    if (count > 0) {
+        const seedSuffix = options.refreshCount ? `-refresh${options.refreshCount}` : '';
+        const scrolls = rotation(pool, count, dayNumber(options.dateUtc), cycle => `shop-workshop-scrolls-${cycle}${seedSuffix}`);
+        for (const recipe of scrolls) {
+            if (options.known.has(recipe.id)) continue;
+            entries.push({
+                itemKey: scrollWareId(recipe.id),
+                name: recipe.id,
+                qty: 1,
+                buyPrice: BALANCE.crafting.scrollPrice,
+                // Never a bag item, so nothing to sell back (doc 53 §3.3).
+                sellPrice: 0,
+                unique: true,
+            });
+        }
+    }
+    return entries;
 }

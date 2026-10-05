@@ -2354,6 +2354,24 @@ export const BALANCE = {
          */
         toolPrice: { buy: 300, sell: 75 },
         /**
+         * The workshop shelf at the Wares counter (doc 53 §2.3,
+         * `workshopShelf`). A bulk material row sells this many at once, at
+         * the material's own buy price each — a fixed bundle, unlike the
+         * throwables' handful, so the price on the cell is the price paid.
+         */
+        workshopBundle: 10,
+        /**
+         * Recipe scrolls on the shelf a day. A ROTATION over every scroll
+         * recipe, like the Wardrobe shelf's, so each one is on the shelf at
+         * least once a cycle and none can be starved by an unlucky seed.
+         */
+        workshopScrolls: 3,
+        /**
+         * What a recipe scroll costs. A scroll is not an item: buying one
+         * teaches the recipe and nothing enters the bag (doc 53 §3.3).
+         */
+        scrollPrice: 250,
+        /**
          * The biome haul a clear brings home (doc 53 §2.1, `material-haul.ts`).
          *
          * `weight` is a row's chance within its dungeon's pool, by how common
