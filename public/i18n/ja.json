@@ -6861,6 +6861,7 @@
                 "peer-defeated": "なかまが {{name}}を たおした！",
                 "strike-lost": "{{name}}の わざは とどかなかった！",
                 "onward": "すすめ！ パーティは つぎの フロアへ。",
+                "peer-level-up": "{{name}}は レベル{{level}}に 上がった！",
                 "peer-down": "{{name}}が ちか{{floor}}かいで たおれた！ げんきのタネで ふっかつできます。",
                 "revive-refunded": "{{item}}は ひつようなかった — {{name}}は もう まっていない。バッグに もどした。",
                 "revive-refund-full": "{{item}}は ひつようなかったが バッグが いっぱいで もどせない！"
