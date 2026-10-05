@@ -1102,7 +1102,10 @@ players can trade between each other in a session. crafting should not gate."
   a separate feature with its own plan: a P2P offer/accept exchange with
   validated payloads (`parse*`), exactly-once delivery and no duplication on
   disconnect. Crafting v1 ships without it; the bag rows must not assume
-  materials are untradeable.
+  materials are untradeable. **That plan is [doc 54](54-player-trade.md)**
+  (#1467). Its `TRADE_CATEGORY_RULES` is a `Record<ItemCategoryId, …>`, so
+  whichever of CR-1 and TR-1 lands second adds the rows `material: 'yes'`
+  and `tool: 'owner'` (doc 54 §11.1).
 - **Q2: no gating.** Everything buyable stays buyable; recipes make only the
   crafted-only pieces (§10).
 
