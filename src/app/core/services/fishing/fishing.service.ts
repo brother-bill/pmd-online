@@ -102,7 +102,7 @@ export interface FishingCatchView {
     shiny?: boolean;
     sizeCm?: number;
     tier?: FishTier;
-    /** Junk berry only: CDN `item/<texture>.png`. */
+    /** Junk berry or material only: CDN `item/<texture>.png`. */
     itemTexture?: string;
     /** Junk shape for the drawn fallback icon (pearl, crate, line). */
     junkKind?: FishingJunkKind;
@@ -516,6 +516,19 @@ export class FishingService {
                 itemTexture: def?.texture,
             };
         }
+        if (junk.kind === 'material') {
+            const itemId = berryItemId ?? junk.itemIds?.[0] ?? 'wood';
+            const def = getItemDef(itemId);
+            return {
+                kind: 'junk',
+                junkKind: 'material',
+                label: this.t('story.fishing.ui.catch.material', {
+                    item: def?.name ?? itemId,
+                    n: String(junk.qty ?? 1),
+                }),
+                itemTexture: def?.texture,
+            };
+        }
         // Furniture names itself: the card says "Driftwood Table", not
         // "Flotsam", because the piece is now a thing you own and will go
         // looking for in the editor's palette under exactly that name.
@@ -656,6 +669,24 @@ export class FishingService {
                               : 'story.fishing.junk.held',
                         { item },
                     ),
+                );
+                return landedIn;
+            }
+            case 'material': {
+                // A crafting material (doc 53 §2.2): the berry's ledger path,
+                // with the row's fixed quantity.
+                const itemId = berryItemId ?? junk.itemIds?.[0] ?? 'wood';
+                const qty = junk.qty ?? 1;
+                const grantId = fishingCatchGrantId(newLandingToken());
+                const placed = await this.grants.grant({ id: grantId, itemId, qty, source: 'fishing' });
+                const landedIn = await this.destinationOf(placed, grantId);
+                const item = getItemDef(itemId)?.name ?? itemId;
+                this.pushMessage(
+                    landedIn === 'bag'
+                        ? this.t(junk.nameKey, { item, n: String(qty) })
+                        : landedIn === 'storage'
+                          ? this.t('story.fishing.junk.materialStored', { item, n: String(qty) })
+                          : this.t('story.fishing.junk.held', { item }),
                 );
                 return landedIn;
             }

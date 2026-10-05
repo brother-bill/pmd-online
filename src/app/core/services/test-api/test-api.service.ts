@@ -1243,7 +1243,7 @@ export class TestApiService {
             /**
              * Script the next bite from the junk table: `junkId` is a
              * FISHING_JUNK id ('berry', 'furniture-driftwood-shelf', ...),
-             * `berryItemId` picks the berry. Replaces one roll outright, so a
+             * `berryItemId` picks the berry (or the material). Replaces one roll outright, so a
              * probe can land each item kind on demand.
              */
             pinFishingCatch: (junkId: string, berryItemId: string | null = null) => {
@@ -1252,7 +1252,12 @@ export class TestApiService {
                 this.fishing.pinNextCatch({
                     kind: 'junk',
                     junk,
-                    berryItemId: junk.kind === 'berry' ? (berryItemId ?? 'oran_berry') : null,
+                    berryItemId:
+                        junk.kind === 'berry'
+                            ? (berryItemId ?? 'oran_berry')
+                            : junk.kind === 'material'
+                              ? (berryItemId ?? junk.itemIds?.[0] ?? null)
+                              : null,
                 });
             },
             /** The catch card as drawn, including where the item went. */
