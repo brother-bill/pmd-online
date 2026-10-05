@@ -5241,6 +5241,28 @@
             "confirm": "¡Formar equipo con {{name}}!",
             "prompt": "Elige a un compañero…"
         },
+        "team_name": {
+            "menu": "Nombre del equipo",
+            "title_first": "¡Ponle nombre a tu equipo de rescate!",
+            "title_rename": "Cambiar el nombre del equipo",
+            "body_first": "Todo equipo de rescate necesita un nombre. Los demás equipos lo verán en el tablón de rescates, en tu casa, en el mercado y cuando forméis equipo. Puedes cambiarlo cuando quieras en «Nombre del equipo», en el menú de la ciudad.",
+            "body_rename": "El nombre de tu equipo aparece en el tablón de rescates, en tu casa, en el mercado y ante todo tu grupo.",
+            "label": "Nombre del equipo",
+            "count": "{{n}} / {{max}}",
+            "hint": "Hasta {{max}} caracteres.",
+            "keyboard": "Teclado en pantalla",
+            "hideKeyboard": "Ocultar el teclado",
+            "save": "Guardar nombre",
+            "cancel": "Cancelar",
+            "keep": "Quedarse con «{{name}}»",
+            "saveFailed": "No se pudo guardar el nombre. Inténtalo otra vez.",
+            "refusal": {
+                "empty": "Tu equipo necesita un nombre.",
+                "long": "Demasiado largo: {{max}} caracteres como máximo.",
+                "control": "Un nombre de equipo no puede llevar algunos de esos caracteres.",
+                "filtered": "El Gremio no va a registrar ese nombre. Prueba otro."
+            }
+        },
         "zosma": {
             "menu": "Zosma",
             "row": {
