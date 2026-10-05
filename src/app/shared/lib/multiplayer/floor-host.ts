@@ -1,3 +1,4 @@
+import type { ItemResolution } from '../dungeon/turn-system/item-use-handler';
 import { BALANCE } from '../../config/balance.config';
 import { KECLEON_SHOPKEEPER_ID } from '../../config/kecleon-shop.config';
 import { chebyshev, deltaToDir } from '../dungeon/grid-util';
@@ -94,6 +95,7 @@ const ACTION_INTENTS: ReadonlySet<FloorIntent['kind']> = new Set<FloorIntent['ki
     'move',
     'attack',
     'strike',
+    'useItem',
     'wait',
     'throwItem',
 ]);
@@ -935,6 +937,25 @@ export class FloorHost {
         const outcome = resolve();
         if (typeof outcome === 'string') return [this.refuseStrike(from, seq, outcome)];
         return this.resolvedStrike(state, from, seq, outcome);
+    }
+
+    /** An item is admitted and charged by the same rules as a strike. */
+    useItem(
+        state: FloorSimState,
+        from: string,
+        seq: number,
+        intent: Extract<FloorIntent, { kind: 'useItem' }>,
+        resolve: () => ItemResolution | StrikeRefusal,
+    ): FloorEvent[] {
+        const refusal = this.strikeRefusal(state, from, intent.spd) ?? (state.peers[from] ? null : 'sheet');
+        if (refusal) return [this.refuseStrike(from, seq, refusal)];
+        const outcome = resolve();
+        if (typeof outcome === 'string') return [this.refuseStrike(from, seq, outcome)];
+        const fit = fitStrikeOutcome({ log: outcome.log, strikes: [{ vfx: [], hits: outcome.hits }] });
+        return this.spendAndMaybeAdvance(state, [this.emit({
+            kind: 'itemUsed', peerId: from, seq, itemKey: intent.itemKey, spd: intent.spd,
+            hits: fit.strikes[0]?.hits ?? [], ...(intent.sheet ? { self: outcome.self } : {}), log: fit.log,
+        })]);
     }
 
     refuseStrike(peerId: string, seq: number, reason: StrikeRefusal): FloorEvent {

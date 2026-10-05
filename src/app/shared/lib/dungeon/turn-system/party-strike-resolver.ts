@@ -16,6 +16,7 @@ import { logLine, type LogLine } from './log-line';
 import type { RemotePeerEntity } from './remote-peer-entity';
 import { replicatedHitsFromResults } from './replicated-hits';
 import { StatusEngine } from './status-engine';
+import type { ItemUseHandler, ItemResolution } from './item-use-handler';
 
 /** The slice of a `strike` intent the resolver reads (doc 55 §4.2). */
 export interface PartyStrikeIntent {
@@ -375,4 +376,18 @@ function capturingContext(
     });
     Object.assign(table, overrides(host));
     return proxy;
+}
+
+/** Item rolls use the same isolated per-action stream as a strike. */
+export function resolvePartyItem(
+    handler: ItemUseHandler,
+    ctx: TurnEngineContext,
+    mirror: RemotePeerEntity,
+    itemKey: string,
+    seed: PartyStrikeSeed,
+    resolve = true,
+): ItemResolution {
+    return withSeededRng(partyStrikeSeed(seed.floorSeed, mirror.peerId, seed.seq), () =>
+        handler.resolveHostUse(itemKey, mirror, ctx, resolve),
+    );
 }

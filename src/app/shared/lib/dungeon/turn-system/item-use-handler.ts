@@ -38,6 +38,7 @@ import { BALANCE } from '../../../config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { CombatResolver } from './combat-resolver';
 import { logLine, type LogLine } from './log-line';
+import type { PeerSelfEffect, ReplicatedHit } from '../../multiplayer/protocol';
 
 
 /**
@@ -116,7 +117,56 @@ export function isCatchableThrow(def: ItemDef): boolean {
 const usedItem = (user: DungeonEntity, item: string): LogLine =>
     logLine('dungeon.log.item.used', { name: user.speciesName, item });
 
+/** Effects representable by itemUsed without owner-only bag/PP/save state. */
+export function hostResolvesItem(def: ItemDef): boolean {
+    return def.effect.kind === 'heal-hp' || def.effect.kind === 'apply-status' ||
+        (def.effect.kind === 'room-effect' && def.effect.effect in ROOM_STATUS);
+}
+
+export interface ItemResolution {
+    hits: ReplicatedHit[];
+    self: PeerSelfEffect;
+    log: LogLine[];
+}
+
 export class ItemUseHandler {
+    /** Installed only on host-combat floors. Bag validation/spending stays here. */
+    partyItemsEnabled?: () => boolean;
+    sendUse?: (itemKey: string, user: DungeonEntity, resolve: boolean) => void;
+
+    /** Synchronous: the caller holds this action's private RNG stream. */
+    resolveHostUse(itemKey: string, user: DungeonEntity, context: TurnEngineContext, resolve = true): ItemResolution {
+        const def = getItemDef(itemKey);
+        const result: ItemResolution = { hits: [], self: {}, log: [] };
+        if (!def) return result;
+        const say = (key: string | LogLine, params?: Parameters<TurnEngineContext['addMessage']>[1]) =>
+            result.log.push(typeof key === 'string' ? logLine(key, params) : key);
+        const effect = def.effect;
+        if (resolve && effect.kind === 'heal-hp') {
+            const amount = Math.min(Math.round(effect.amount * iqHealMultiplier(user)), user.stats.maxHp - user.stats.hp);
+            result.self.heal = Math.max(0, amount);
+            say('dungeon.log.item.heal-hp', { name: user.speciesName, item: def.name, amount });
+        } else if (resolve && effect.kind === 'apply-status') {
+            // The actor is a detached mirror, including for the host's own use.
+            if (this.statusEngine?.apply(user, effect.status, say)) result.self.status = [effect.status];
+        } else if (resolve && effect.kind === 'room-effect' && effect.effect in ROOM_STATUS) {
+            say(usedItem(user, def.name));
+            const status = ROOM_STATUS[effect.effect as keyof typeof ROOM_STATUS];
+            for (const enemy of this.getRoomEnemies(user, context)) {
+                if (!this.statusEngine?.apply(enemy, status, say)) continue;
+                result.hits.push({ targetEnemyId: enemy.id, damage: 0, status: [status], hpAfter: enemy.stats.hp });
+            }
+            if (result.hits.length === 0) say('story.dungeon.item.orb-no-effect');
+        } else {
+            // Owner-only effects (belly, PP, teaching, permanent stats) have
+            // already happened locally. Only their use/eat cue is shared.
+            say(EATEN_CATEGORIES.includes(def.category) ? 'dungeon.log.item.ate' : 'dungeon.log.item.used', {
+                name: user.speciesName, item: def.name,
+            });
+        }
+        return result;
+    }
+
     constructor(
         private readonly store: DungeonTurnStore,
         private ppTracker?: PPTracker,
@@ -204,6 +254,13 @@ export class ItemUseHandler {
             return false;
         }
 
+        const sendUse = this.partyItemsEnabled?.() ? this.sendUse : undefined;
+        if (sendUse && target === entity && hostResolvesItem(def)) {
+            this.store.removeFromInventory(itemKey);
+            sendUse(itemKey, entity, true);
+            return true;
+        }
+
         // The EATER is both user and target: `restore-pp`, `teach-move`,
         // `iq-gain` and the rest read only `target`, and the two kinds that
         // read `user` (`damage`'s facing tile, `escape`'s exit column) never
@@ -211,6 +268,7 @@ export class ItemUseHandler {
         const used = await this.execute(def.effect, def, target, target, context, chosenMove);
         if (used) {
             this.store.removeFromInventory(itemKey);
+            sendUse?.(itemKey, entity, false);
             // Orb flash etc. — the scene resolves and plays the particle
             if (def.particle) {
                 EventBus.emit(AppEvents.PLAY_PARTICLE, { key: def.particle, mode: 'once' });
