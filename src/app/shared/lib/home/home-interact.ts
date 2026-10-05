@@ -1,6 +1,8 @@
 import { hashString } from '@singularity/pmd-contracts';
 import { getFurnitureDef, rotatedFootprint } from '../../config/furniture-registry';
 import type { FurnitureDef, InteractVerb } from '../../config/furniture-registry';
+import { CRAFT_STATIONS } from '../../config/craft-recipes.config';
+import type { CraftStationId } from '../../config/craft-recipes.config';
 import { MAX_ID_CHARS } from '../multiplayer/parse';
 import { cellKey, footprintCells } from './placement';
 import type { Cell, PlacedItem, RoomLayout } from './placement';
@@ -16,9 +18,11 @@ import type { Cell, PlacedItem, RoomLayout } from './placement';
  * dialog — and `plot.scene.ts` has exactly one dispatcher, keyed on this.
  *
  * MP-1 (doc 22 §6): a visitor renders somebody else's house and never writes
- * to it. Three of the six verbs write nothing of the owner's (`sit`, `read`,
- * and `play`, whose table pays whoever sat at it out of their OWN save) and
- * are offered to a visitor; the three that touch the owner's save (`sleep`
+ * to it. Four of the seven verbs write nothing of the owner's (`sit`, `read`,
+ * `play`, whose table pays whoever sat at it out of their OWN save, and
+ * `craft`, which spends and delivers into the crafter's own save the same
+ * way, doc 53 §6) and are offered to a visitor; the three that touch the
+ * owner's save (`sleep`
  * advances their day, `chest` is their storage, `water` is their garden) are
  * REFUSED OUT LOUD rather than hidden, because a chair you cannot sit in
  * with no explanation reads as a broken chair (doc 22 §10 / doc 19 §7).
@@ -59,18 +63,71 @@ export const HOME_INTERACT: Record<InteractVerb, HomeInteractVerb> = {
     chest: { verb: 'chest', nameKey: 'story.home.interact.verb.chest', visitor: false },
     water: { verb: 'water', nameKey: 'story.home.interact.verb.water', visitor: false },
     play: { verb: 'play', nameKey: null, visitor: true },
+    // A visitor at the host's station crafts from their OWN bag into their
+    // OWN save (doc 53 §6), so the host's is never touched: `play`'s shape.
+    craft: { verb: 'craft', nameKey: 'story.home.interact.verb.craft', visitor: true },
 };
 
 /**
- * The verb a row offers: its declared `interact`, or `play` for a game table.
+ * The verb a row offers: its declared `interact`, `play` for a game table, or
+ * `craft` for a crafting station.
  *
  * A `table` row declares no `interact` of its own — the game id IS the
  * declaration (doc 26 §5's prize tables). Deriving it here rather than asking
  * each row to spell both means a table can never again be sold as decor that
- * does nothing, which is exactly what shipped with #474.
+ * does nothing, which is exactly what shipped with #474. A `station` is the
+ * same arrangement (doc 53 §4.1).
  */
 export function interactVerbOf(def: FurnitureDef): InteractVerb | undefined {
-    return def.interact ?? (def.table ? 'play' : undefined);
+    return def.interact ?? (def.table ? 'play' : def.station ? 'craft' : undefined);
+}
+
+/** What a station hands the crafting dialog (`CraftingDialogData`). */
+export interface HomeCraftingOpening {
+    /** The station pressed: its tab is the one selected. */
+    station: CraftStationId;
+    /** Every station kind standing on this plot, in `CRAFT_STATIONS` order. */
+    stations: CraftStationId[];
+}
+
+/**
+ * Every station kind placed in these rooms, in `CRAFT_STATIONS` order.
+ *
+ * The rooms are the WHOLE plot, house rooms and yard alike (doc 53 §4.3): an
+ * anvil in the yard beside a table in the cabin is one workshop, so the dialog
+ * opened at either can do the ingot → fittings chain in one trip. On a visit
+ * these are the host's rooms, which is the social reason to visit: a friend
+ * with a loom.
+ */
+export function stationsOnPlot(rooms: readonly RoomLayout[]): CraftStationId[] {
+    const placed = new Set<CraftStationId>();
+    for (const room of rooms) {
+        for (const item of room.placed) {
+            const station = getFurnitureDef(item.furnitureId)?.station;
+            if (station) placed.add(station);
+        }
+    }
+    return CRAFT_STATIONS.filter(station => placed.has(station));
+}
+
+/**
+ * The crafting dialog a placed station opens: its own tab, among one tab per
+ * station kind on the plot. Undefined for a row that is not a station.
+ */
+export function homeCraftingOpening(
+    def: FurnitureDef,
+    rooms: readonly RoomLayout[],
+): HomeCraftingOpening | undefined {
+    if (!def.station) return undefined;
+    const onPlot = stationsOnPlot(rooms);
+    return {
+        station: def.station,
+        // The pressed station is always a tab, even when the rooms handed in
+        // do not hold it (a layout read mid-edit): the dialog opens on it.
+        stations: onPlot.includes(def.station)
+            ? onPlot
+            : CRAFT_STATIONS.filter(station => station === def.station || onPlot.includes(station)),
+    };
 }
 
 /** What a home game table hands the Play Yard's `TableDialogComponent`. */

@@ -3,6 +3,7 @@ import type { ObjectConfig } from '../types/dungeon-object-types';
 import { animatedObject, type AnimatedObject } from './animated-objects.config';
 import { BALANCE } from './balance.config';
 import type { RoomEffects } from './room-effects.config';
+import type { CraftStationId } from './craft-recipes.config';
 
 /**
  * Placeable furniture (design doc 22 §5.1, T2b).
@@ -58,6 +59,10 @@ export const FURNITURE_LAYERS: readonly FurnitureLayer[] = [
  *
  * `wallpaper` is deliberately absent: it is the SWATCH registry's shelf and
  * no furniture row may claim it. `shop.config.ts` adds it to the tab strip.
+ *
+ * `workshop` is the crafting stations and the Tool Rack (doc 53 §2.3, §4).
+ * The Crafting Table is the one piece of it Kecleon sells; the rest are
+ * crafted, and the shelf's other rows are tools, materials and scrolls.
  */
 export type FurnitureCategory =
     | 'seating'
@@ -68,7 +73,8 @@ export type FurnitureCategory =
     | 'plants'
     | 'outdoor'
     | 'rugs'
-    | 'floor';
+    | 'floor'
+    | 'workshop';
 
 /**
  * What walking up to this piece and pressing the interact key DOES (doc 31
@@ -76,7 +82,7 @@ export type FurnitureCategory =
  * `shared/lib/home/home-interact.ts`; the union is here because the row is
  * where a verb is declared.
  */
-export type InteractVerb = 'sit' | 'sleep' | 'read' | 'chest' | 'water' | 'play';
+export type InteractVerb = 'sit' | 'sleep' | 'read' | 'chest' | 'water' | 'play' | 'craft';
 
 /**
  * Price band (doc 22 §9) — the numbers themselves live in BALANCE.
@@ -87,8 +93,12 @@ export type InteractVerb = 'sit' | 'sleep' | 'read' | 'chest' | 'water' | 'play'
  */
 export type FurnitureSize = 'decor' | 'small' | 'medium' | 'large';
 
-/** Where a piece can be obtained. Prize/fishing sources are later tickets. */
-export type FurnitureSource = 'wares' | 'loot' | 'prize' | 'fishing';
+/**
+ * Where a piece can be obtained. `craft` is a piece only a recipe makes
+ * (doc 53 §4.1): never a Wares roll, and never on the market (the owner's
+ * ruling on crafted-only pieces, doc 53 §13 Q1).
+ */
+export type FurnitureSource = 'wares' | 'loot' | 'prize' | 'fishing' | 'craft';
 
 export interface FurnitureDef extends ObjectConfig {
     /** Registry key; also the ItemDef id (one item, one piece). */
@@ -131,6 +141,12 @@ export interface FurnitureDef extends ObjectConfig {
      * Yard's own lobby for this game, so the row declares no `interact`.
      */
     table?: string;
+    /**
+     * This piece is a crafting station (doc 53 §4.1). Like `table`, it IS
+     * the row's verb: a `station` implies `craft` (`interactVerbOf`), which
+     * opens the crafting dialog on this station's tab.
+     */
+    station?: CraftStationId;
     /** Walk-up verb (doc 31 §2.3, D2 — `home-interact.ts` dispatches it). */
     interact?: InteractVerb;
     /** May be placed in the exterior yard slots. */
@@ -318,7 +334,15 @@ const LABELS: Record<string, string> = {
     bath_toilet: 'Toilet', kitchen_stove_small: 'Small Stove', kitchen_microwave: 'Microwave',
     kitchen_fridge: 'Fridge', snorlax_beanbag: 'Snorlax Beanbag', pool_table: 'Pool Table',
     bed_canopy: 'Canopy Bed',
+    // The crafting stations and the Tool Rack (doc 53 §4.2, §10), on the
+    // `ownedBy` art in docs/art/new-furniture-2026-10-04.json.
+    crafting_table: 'Crafting Table', anvil: 'Anvil', spinning_wheel: 'Spinning Wheel',
+    loom: 'Loom', sewing_machine: 'Sewing Machine', potters_wheel: "Potter's Wheel",
+    tool_rack: 'Tool Rack',
 };
+
+/** The Crafting Table (doc 53 §3.2): the one station Kecleon sells. */
+export const CRAFTING_TABLE_ID = 'crafting_table';
 
 type FurnitureRow = Omit<
     FurnitureDef,
@@ -3542,6 +3566,109 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         shopWeight: 2,
         tint: 0xf0a8c0,
         itemTexture: 'Scarf_Pink.None',
+    }),
+
+    // ─── crafting stations (doc 53 §4) ───
+    // Real art from the start: the sheets went live on the CDN on 2026-10-04
+    // (the `ownedBy` rows of new-furniture-2026-10-04.json), so none of them
+    // passes through `placeholder()`. A `station` row declares no `interact`;
+    // the station IS the verb. `shopWeight: 0` on every row keeps them out of
+    // the Wares daily roll: the table is the workshop shelf's (doc 53 §2.3),
+    // and the rest are made by a recipe.
+    prop(CRAFTING_TABLE_ID, 'Crafting_Table.None', {
+        art: { w: 32, h: 28 },
+        footprint: { w: 2, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        outdoors: true,
+        station: 'table',
+        category: 'workshop',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 0,
+        tint: 0x9a6a3a,
+        itemTexture: 'Tool_Hammer.None',
+    }),
+    prop('anvil', 'Craft_Anvil.None', {
+        art: { w: 16, h: 18 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        outdoors: true,
+        station: 'anvil',
+        category: 'workshop',
+        size: 'medium',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x5a5a62,
+        itemTexture: 'Tool_Tongs.None',
+    }),
+    prop('spinning_wheel', 'Craft_Spinning_Wheel.None', {
+        art: { w: 16, h: 18 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        station: 'spinning',
+        category: 'workshop',
+        size: 'medium',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0xb08a5a,
+        itemTexture: 'Mat_Wool.None',
+    }),
+    prop('loom', 'Loom.None', {
+        art: { w: 32, h: 30 },
+        footprint: { w: 2, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        station: 'loom',
+        category: 'workshop',
+        size: 'medium',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0xa07848,
+        itemTexture: 'Mat_Cloth.None',
+    }),
+    prop('sewing_machine', 'Craft_Sewing_Machine.None', {
+        art: { w: 16, h: 14 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        station: 'sewing',
+        category: 'workshop',
+        size: 'medium',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x3a3a42,
+        itemTexture: 'Tool_Needle.None',
+    }),
+    prop('potters_wheel', 'Craft_Potters_Wheel.None', {
+        art: { w: 16, h: 18 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        outdoors: true,
+        station: 'potter',
+        category: 'workshop',
+        size: 'medium',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0xb86a4a,
+        itemTexture: 'Mat_Clay.None',
+    }),
+    // Decor, and only decor (doc 53 §4.2): it crafts nothing, so no
+    // `station` and no verb.
+    prop('tool_rack', 'Craft_Tool_Rack.None', {
+        art: { w: 16, h: 16 },
+        footprint: { w: 1, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        category: 'workshop',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x8c6236,
+        itemTexture: 'Tool_Toolbox.None',
     }),
 ];
 

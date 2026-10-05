@@ -19,6 +19,7 @@ import {
 import type { SwatchDef } from './swatch-registry';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
 import { WARES_ART_CATEGORIES, waresCategory } from './shop.config';
+import { CRAFT_STATIONS } from './craft-recipes.config';
 import NEW_FURNITURE from '../../../../docs/art/new-furniture-2026-10-04.json';
 import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.json';
 
@@ -113,9 +114,10 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         // (weeds among them) got PixelLab art, and later that day rug_long
         // did too, with the 122-piece collection beside it — leaving
         // floor_tiles as the only labelled primitive. The second batch's
-        // eighteen (dolls, bathroom, kitchen and three large pieces) followed.
+        // eighteen (dolls, bathroom, kitchen and three large pieces) followed,
+        // and the seven crafting stations of doc 53 §4 (2026-10-05).
         const real = all.filter(def => !def.placeholder);
-        expect(real.length).toBe(237);
+        expect(real.length).toBe(244);
         expect(all.filter(def => def.placeholder).map(def => def.id)).toEqual(['floor_tiles']);
         for (const id of [
             'flowerpot_pink', 'flowerpot_white', 'hedge',
@@ -228,9 +230,43 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
             // The sheet's width IS the footprint's: 24px a cell, drawn at 16.
             expect(def!.footprint.w * 24, def!.id).toBe(piece.sourcePx.w);
         }
-        for (const piece of NEW_FURNITURE.pieces.filter(piece => 'ownedBy' in piece)) {
-            expect(getFurnitureDef(piece.proposedId), piece.proposedId).toBeUndefined();
+    });
+
+    it('lands the crafting stations on their `ownedBy` art, as workshop pieces (doc 53 §4)', () => {
+        // The JSON's `ownedBy` rows were left for the crafting ticket: the
+        // six stations and the Tool Rack, live on the CDN since 2026-10-04,
+        // so real art and never `placeholder`.
+        const stations = NEW_FURNITURE.pieces.filter(piece => 'ownedBy' in piece);
+        expect(stations.map(piece => piece.proposedId).sort()).toEqual([
+            'anvil',
+            'crafting_table',
+            'loom',
+            'potters_wheel',
+            'sewing_machine',
+            'spinning_wheel',
+            'tool_rack',
+        ]);
+        for (const piece of stations) {
+            const def = getFurnitureDef(piece.proposedId);
+            expect(def, piece.proposedId).toBeDefined();
+            expect(def!.baseTexture, def!.id).toBe(piece.asset);
+            expect(def!.art, def!.id).toEqual(piece.art);
+            expect(def!.placeholder, def!.id).toBeUndefined();
+            expect(def!.footprint.w * 24, def!.id).toBe(piece.sourcePx.w);
+            expect(def!.category, def!.id).toBe('workshop');
+            // Never a daily roll: the table is the workshop shelf's, and the
+            // rest are a recipe's.
+            expect(def!.shopWeight, def!.id).toBe(0);
+            expect(def!.floorLoot, def!.id).toBeUndefined();
+            expect(def!.source, def!.id).toBe(def!.id === 'crafting_table' ? 'wares' : 'craft');
         }
+        // One row per station kind, and the rack is decor.
+        const kinds = stations.map(piece => getFurnitureDef(piece.proposedId)!.station).filter(Boolean);
+        expect(new Set(kinds).size).toBe(kinds.length);
+        expect([...kinds].sort()).toEqual([...CRAFT_STATIONS].sort());
+        expect(getFurnitureDef('tool_rack')!.station).toBeUndefined();
+        expect(getFurnitureDef('tool_rack')!.layer).toBe('wall');
+        expect(getFurnitureDef('crafting_table')!.footprint).toEqual({ w: 2, h: 1 });
     });
 
     it('lands every piece of the second batch on its art, and none of the crafted ones', () => {

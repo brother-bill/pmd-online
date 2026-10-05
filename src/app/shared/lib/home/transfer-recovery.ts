@@ -114,17 +114,22 @@ export function ownedCopies(
  */
 type LooseRooms = readonly unknown[] | undefined;
 
-function placedInstanceIds(rooms: LooseRooms): Set<string> {
+/** One string field of every placement in these rooms. */
+function placedField(rooms: LooseRooms, field: 'instanceId' | 'furnitureId'): Set<string> {
     const ids = new Set<string>();
     for (const room of rooms ?? []) {
         const placed = (room as Record<string, unknown> | null)?.['placed'];
         if (!Array.isArray(placed)) continue;
         for (const item of placed) {
-            const id = (item as Record<string, unknown> | null)?.['instanceId'];
+            const id = (item as Record<string, unknown> | null)?.[field];
             if (typeof id === 'string') ids.add(id);
         }
     }
     return ids;
+}
+
+function placedInstanceIds(rooms: LooseRooms): Set<string> {
+    return placedField(rooms, 'instanceId');
 }
 
 /**
@@ -157,4 +162,13 @@ export function movedInstance(before: LooseRooms, after: LooseRooms): {
 /** Is `instanceId` placed anywhere in these rooms? */
 export function isPlaced(rooms: LooseRooms, instanceId: string): boolean {
     return placedInstanceIds(rooms).has(instanceId);
+}
+
+/**
+ * Is a piece of this FURNITURE id placed anywhere in these rooms? A placed
+ * piece is still owned — it left the bag for the room — which is what the
+ * workshop shelf asks of the Crafting Table (doc 53 §2.3).
+ */
+export function isFurniturePlaced(rooms: LooseRooms, furnitureId: string): boolean {
+    return placedField(rooms, 'furnitureId').has(furnitureId);
 }

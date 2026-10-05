@@ -3112,7 +3112,14 @@
                 "snorlax_beanbag": "Snorlax Beanbag",
                 "pool_table": "Pool Table",
                 "bed_canopy": "Canopy Bed",
-                "gummi_table": "Gummi Drop Table"
+                "gummi_table": "Gummi Drop Table",
+                "crafting_table": "Crafting Table",
+                "anvil": "Anvil",
+                "spinning_wheel": "Spinning Wheel",
+                "loom": "Loom",
+                "sewing_machine": "Sewing Machine",
+                "potters_wheel": "Potter's Wheel",
+                "tool_rack": "Tool Rack"
             },
             "editor": {
                 "title": "Home Editor",
@@ -3326,7 +3333,8 @@
                     "chest": "Storage",
                     "water": "Water",
                     "water-done": "Watered",
-                    "water-wilted": "Water (wilting)"
+                    "water-wilted": "Water (wilting)",
+                    "craft": "Craft"
                 },
                 "stand": "Stand up",
                 "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet — flowers, and a can to water them with, are still to come.",
@@ -4527,6 +4535,13 @@
                 "empty": "Kecleon: “You already own everything on today’s Wardrobe shelf! New pieces tomorrow.”",
                 "info": "Wardrobe piece ({{slot}}). Yours for good once bought: any team member can wear it (Team → Wardrobe).",
                 "bought": "Bought {{name}}! Put it on from Team → Wardrobe."
+            },
+            "workshop": {
+                "scroll": {
+                    "name": "{{item}} recipe",
+                    "info": "A recipe scroll. Buying it teaches you the recipe for good, and it never takes a bag slot. Make it at the station the recipe names.",
+                    "bought": "Learned the {{name}}! It is in the crafting list at its station."
+                }
             }
         },
         "dungeon": {

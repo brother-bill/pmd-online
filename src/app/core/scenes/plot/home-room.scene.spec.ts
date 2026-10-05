@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { resolveHomeInteract } from '../../../shared/lib/home/home-interact';
+import { homeCraftingOpening, resolveHomeInteract } from '../../../shared/lib/home/home-interact';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
 import { atRoomDoor } from './room-map';
 import { handoffRoom, interactInRoom, roomInteractionCell } from './room-input';
@@ -61,5 +61,24 @@ describe('dedicated base room input', () => {
         const useFurniture = vi.fn();
         interactInRoom({ atDoor: false, leave: vi.fn(), talk: () => true, useFurniture });
         expect(useFurniture).not.toHaveBeenCalled();
+    });
+
+    it('dispatches a walk-up to the Crafting Table as the craft verb, opening on its tab', () => {
+        // What `PlotScene.dispatch`'s `craft` case hands `CraftingDialogComponent`:
+        // the pressed station selected among every station on the plot.
+        const workshop: RoomLayout = { id: 'main', w: 8, h: 6, placed: [
+            { instanceId: 'bench-1', furnitureId: 'crafting_table', x: 3, y: 2, rot: 0, layer: 'object' },
+            { instanceId: 'loom-1', furnitureId: 'loom', x: 0, y: 0, rot: 0, layer: 'object' },
+        ] };
+        const use = vi.fn();
+        interactInRoom({ atDoor: atRoomDoor(workshop, { x: 4, y: 3 }), leave: vi.fn(), talk: () => false,
+            useFurniture: () => {
+                const interaction = resolveHomeInteract(workshop, { x: 4, y: 3 }, { readOnly: false });
+                if (interaction?.kind === 'verb' && interaction.target.verb.verb === 'craft') {
+                    use(homeCraftingOpening(interaction.target.def, [workshop]));
+                }
+            },
+        });
+        expect(use).toHaveBeenCalledExactlyOnceWith({ station: 'table', stations: ['table', 'loom'] });
     });
 });
