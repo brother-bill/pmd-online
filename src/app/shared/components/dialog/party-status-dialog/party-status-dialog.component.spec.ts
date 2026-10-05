@@ -11,6 +11,7 @@ import {
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
 import { IssueReportDialogComponent } from '../issue-report-dialog/issue-report-dialog.component';
+import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import {
     UNKNOWN_LINK,
     type JoinAttemptDiagnostics,
@@ -117,7 +118,27 @@ async function flushCopyTasks(): Promise<void> {
     await Promise.resolve();
 }
 
-function render(session: FakeSession, floorSync = new FakeFloorSync(), data?: PartyStatusData) {
+/**
+ * No CDN in a unit spec: every species resolves to one Normal face whose URL
+ * names it, except those listed as missing, which have no manifest.
+ */
+function fakePortraits(missing: readonly string[] = []) {
+    return {
+        getTraitsForVariant: vi.fn(async (id: string) => ({
+            variantId: '0000',
+            variant: missing.includes(id) ? null : { path: '', traits: ['Normal'] },
+        })),
+        preloadTraits: vi.fn(async () => undefined),
+        buildImageUrl: vi.fn((id: string) => `blob:portrait-${id}`),
+    };
+}
+
+function render(
+    session: FakeSession,
+    floorSync = new FakeFloorSync(),
+    data?: PartyStatusData,
+    portraits = fakePortraits(),
+) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
@@ -126,6 +147,7 @@ function render(session: FakeSession, floorSync = new FakeFloorSync(), data?: Pa
             { provide: FloorSyncService, useValue: floorSync },
             { provide: DialogRef, useValue: { close: vi.fn() } },
             { provide: TranslationService, useValue: transStub },
+            { provide: PortraitLoaderService, useValue: portraits },
         ],
     });
     const fixture = TestBed.createComponent(PartyStatusDialogComponent);
@@ -192,6 +214,48 @@ describe('party status dialog', () => {
         expect(card('Cy')!.textContent).not.toMatch(/\d+ ms/);
         expect(card('Dot')!.textContent).toContain('No recent reply · last ping 120 ms');
         expect(card('Cy')!.textContent).toContain('No status conditions');
+    });
+
+    it("names each member's row by its heading, so a screen reader hears who it is", () => {
+        const session = new FakeSession();
+        session.peers.set([peer('Ash'), peer('Bea')]);
+        const { root } = render(session);
+        const rows = [...root.querySelectorAll<HTMLElement>('.members > li')];
+        expect(rows).toHaveLength(3);
+        const ids = rows.map(row => row.getAttribute('aria-labelledby'));
+        expect(new Set(ids).size).toBe(3);
+        rows.forEach((row, i) => {
+            const heading = row.querySelector('h3')!;
+            expect(heading.id).toBe(ids[i]);
+            expect(root.querySelectorAll(`[id="${heading.id}"]`)).toHaveLength(1);
+        });
+        expect(rows[1].querySelector('h3')!.textContent).toContain('Ash');
+    });
+
+    it("shows each species' portrait as decoration, once per species, with a placeholder when it has none", async () => {
+        const session = new FakeSession();
+        // Pikachu (us) has art; Eevee's manifest is missing.
+        session.peers.set([peer('Ash'), peer('Bea')]);
+        const portraits = fakePortraits(['0133']);
+        const { fixture, card } = render(session, new FakeFloorSync(), undefined, portraits);
+        await flushCopyTasks();
+        fixture.detectChanges();
+
+        const mine = card('Team Me')!.querySelector('.portrait')!;
+        expect(mine.getAttribute('aria-hidden')).toBe('true');
+        const img = mine.querySelector('img')!;
+        expect(img.getAttribute('src')).toBe('blob:portrait-0025');
+        expect(img.getAttribute('alt')).toBe('');
+
+        const ash = card('Ash')!.querySelector('.portrait')!;
+        expect(ash.querySelector('img')).toBeNull();
+        expect(ash.textContent).toContain('?');
+
+        // Two Eevees and a Pikachu are two lookups, and the ping tick asks again for neither
+        session.statusClock.set(1);
+        fixture.detectChanges();
+        await flushCopyTasks();
+        expect(portraits.getTraitsForVariant).toHaveBeenCalledTimes(2);
     });
 
     it('says "poor" in words, not just colour, from the warn-state link line', () => {
