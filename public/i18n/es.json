@@ -191,7 +191,10 @@
                 "member": "{{species}} (Nv {{level}})",
                 "affects_none": "Nadie de tu equipo lo supera.",
                 "terms": "Se conservan los movimientos y la EXP sigue contando para el nivel real de cada Pokémon. Supérala una vez y el límite desaparece.",
-                "party_host": "Diriges esta expedición y aún no has superado esta mazmorra, así que todo el equipo entra limitado a Nv {{level}}, incluso quien ya la haya superado."
+                "party_self": "Aún no has superado esta mazmorra, así que todo el equipo que entre contigo queda limitado a Nv {{level}}, incluso quien ya la haya superado.",
+                "party_any": "Si alguien que entra aún no la ha superado, todo el equipo queda limitado a Nv {{level}}, también tú.",
+                "rule_party": "Primera superación: equipo limitado a Nv {{level}} si alguien que entra no la ha superado",
+                "affects_party": "Entrarían con Nv {{level}}: {{names}}"
             },
             "raid_rule": {
                 "claim": "Si ganáis, un compañero que no lo haya reclamado esta semana se lleva a {{boss}}.",
@@ -5240,6 +5243,28 @@
             "candidates": "Posibles compañeros",
             "confirm": "¡Formar equipo con {{name}}!",
             "prompt": "Elige a un compañero…"
+        },
+        "team_name": {
+            "menu": "Nombre del equipo",
+            "title_first": "¡Ponle nombre a tu equipo de rescate!",
+            "title_rename": "Cambiar el nombre del equipo",
+            "body_first": "Todo equipo de rescate necesita un nombre. Los demás equipos lo verán en el tablón de rescates, en tu casa, en el mercado y cuando forméis equipo. Puedes cambiarlo cuando quieras en «Nombre del equipo», en el menú de la ciudad.",
+            "body_rename": "El nombre de tu equipo aparece en el tablón de rescates, en tu casa, en el mercado y ante todo tu grupo.",
+            "label": "Nombre del equipo",
+            "count": "{{n}} / {{max}}",
+            "hint": "Hasta {{max}} caracteres.",
+            "keyboard": "Teclado en pantalla",
+            "hideKeyboard": "Ocultar el teclado",
+            "save": "Guardar nombre",
+            "cancel": "Cancelar",
+            "keep": "Quedarse con «{{name}}»",
+            "saveFailed": "No se pudo guardar el nombre. Inténtalo otra vez.",
+            "refusal": {
+                "empty": "Tu equipo necesita un nombre.",
+                "long": "Demasiado largo: {{max}} caracteres como máximo.",
+                "control": "Un nombre de equipo no puede llevar algunos de esos caracteres.",
+                "filtered": "El Gremio no va a registrar ese nombre. Prueba otro."
+            }
         },
         "zosma": {
             "menu": "Zosma",

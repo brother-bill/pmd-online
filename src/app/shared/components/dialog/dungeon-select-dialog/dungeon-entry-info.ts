@@ -65,26 +65,42 @@ export function firstClearCapPreview(
     return { level, affected };
 }
 
+/** The first-clear cap as an online party's gate states it (doc 55 §4.7). */
+export interface PartyFirstClearCapPreview extends FirstClearCapPreview {
+    /**
+     * True when the viewer has not cleared the dungeon, so the party IS
+     * capped. False when the viewer has: the party is capped only if some
+     * teammate has not cleared it, and this client cannot read their records
+     * until the run starts.
+     */
+    readonly certain: boolean;
+}
+
 /**
  * The same preview for an ONLINE party, from the gate of the member who
- * would start the run (owner, 2026-10-05). The starter is the host, and a
- * host who has not cleared the dungeon caps everyone who enters with them —
- * a teammate who HAS cleared it included — so `cleared` is the viewer's own
- * record and every entrant is measured against the one cap. A host who has
- * cleared it leaves each teammate to their own record, which this client
- * cannot read: null, and the pane states plain levels as it always did.
+ * would start the run. The run has ONE cap (owner, 2026-10-05; doc 55
+ * §4.7): no member enters uncapped while any member has not cleared the
+ * dungeon, a member who HAS cleared it included. So every entrant is
+ * measured against the one cap, and there is always something to say:
+ *
+ * - The viewer has not cleared it (`certain`): the party is capped, whoever
+ *   else comes.
+ * - The viewer has: the party MAY be capped. Teammates' records cross the
+ *   wire only when the run starts (`MissionPlanResponse.cleared`), so the
+ *   gate states the rule and who it would touch, never a verdict.
  */
 export function partyFirstClearCapPreview(
     def: DungeonDef,
     cleared: boolean,
     entrants: readonly { readonly species: string; readonly level: number }[],
-): FirstClearCapPreview | null {
-    const level = firstClearLevelCap(def, { kind: 'expedition', cleared });
+): PartyFirstClearCapPreview | null {
+    // The cap any member's first clear brings — the viewer's own included.
+    const level = firstClearLevelCap(def, { kind: 'expedition', cleared: false });
     if (level === null) return null;
     const affected = entrants
         .filter(entrant => entrant.level > level)
         .map(entrant => ({ species: entrant.species, ownLevel: entrant.level }));
-    return { level, affected };
+    return { level, affected, certain: !cleared };
 }
 
 /**

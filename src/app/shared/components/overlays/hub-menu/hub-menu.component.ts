@@ -27,6 +27,7 @@ import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-d
 import { openPartyStatus } from '../../dialog/party-status-dialog/party-status-dialog.component';
 import { openLastRunLog } from '../../dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
 import { openWorldRoster } from '../../dialog/world-roster/world-roster-dialog.component';
+import { openTeamNameDialog } from '../../dialog/team-name-dialog/team-name-dialog.component';
 import { zosmaShown } from '../../dialog/zosma-row/zosma-row-view';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { WorldConfigService } from '../../../../core/services/world/world-config.service';
@@ -44,6 +45,7 @@ import { rankBadgeView } from '../../../config/rank.config';
 import type { RankBadgeView } from '../../../config/rank.config';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import { sceneHasHubMenu } from '../../../config/scene-registry';
+import { DEFAULT_TEAM_NAME } from '../../../lib/team/team-name';
 
 /** One browsable entry — a bag item or a leader move (doc 29 §7b). */
 interface MenuEntry {
@@ -70,7 +72,8 @@ const PAD_ACTIONS = {
  * are indexed by key, never by a number that would shift under it.
  */
 const MAIN_ROWS = [
-    'bag', 'moves', 'status', 'coop', 'zosma', 'team', 'teamLog', 'lastLog', 'options', 'controls',
+    'bag', 'moves', 'status', 'coop', 'zosma', 'team', 'teamName', 'teamLog', 'lastLog', 'options',
+    'controls',
 ] as const;
 type MainRow = (typeof MAIN_ROWS)[number];
 
@@ -106,7 +109,7 @@ type MainRow = (typeof MAIN_ROWS)[number];
  *
  * Bag and Moves are one `appPmdCursorList` — one entry, one row, nothing
  * else on it — rendering the bag slice that fits (`pageSize="auto"`) under an
- * `app-pmd-cursor-rail`. The main page is nine fixed entries (ten with
+ * `app-pmd-cursor-rail`. The main page is ten fixed entries (eleven with
  * Zosma) and is left alone: there is nothing to window. Moves use the same cursor but show the
  * whole moveset in a content-sized panel, just like the dungeon menu.
  *
@@ -123,7 +126,7 @@ type MainRow = (typeof MAIN_ROWS)[number];
  * - **The browse pages CLAMP where the main page wraps.** Wrapping would
  *   teleport the window with no visual continuity and make "▲ is hidden" and
  *   "Up goes to the bottom" true at once (doc 29 §3.2). The main page has
- *   nine or ten rows, no window, and no chevrons to contradict, so it still
+ *   ten or eleven rows, no window, and no chevrons to contradict, so it still
  *   wraps.
  * - **The nav blip comes from the directive**, so `navigate()` must not play
  *   one too — two sounds for one press is how a fix for silence overshoots.
@@ -212,6 +215,15 @@ type MainRow = (typeof MAIN_ROWS)[number];
                 (mouseenter)="selectIndex(row('team'))"
                 (click)="openTeam()">
                 Team
+            </button>
+            <!-- Under the panel's own title, which IS the team name: the
+                 one place a player sees it is the place to change it. -->
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === row('teamName')"
+                (mouseenter)="selectIndex(row('teamName'))"
+                (click)="openTeamName()">
+                {{ t('story.team_name.menu') }}
             </button>
             <button
                 class="menu-item"
@@ -411,7 +423,7 @@ export class HubMenuComponent {
 
     protected readonly menuState = signal<MenuState>('closed');
     protected readonly selectedIndex = signal(0);
-    protected readonly teamName = signal('Rescue Team');
+    protected readonly teamName = signal(DEFAULT_TEAM_NAME);
     /** The badge the rank line draws, from the one ladder (doc 04 §Badges). */
     protected readonly rank = signal<RankBadgeView | null>(null);
     protected readonly rankName = signal('');
@@ -698,6 +710,17 @@ export class HubMenuComponent {
         this.dialogService.open(TeamManagementDialogComponent);
     }
 
+    /**
+     * Rename the team (`TeamNameDialogComponent`). The title above the rows
+     * is a snapshot like the rest of this panel, so it is the name read on
+     * open — and the panel is closed by the time the dialog saves.
+     */
+    protected openTeamName(): void {
+        const current = this.teamName();
+        this.closeMenu();
+        openTeamNameDialog(this.dialogService, { mode: 'rename', current });
+    }
+
     /** The Team Log (doc 19): the Charter page of town features. */
     protected openTeamLog(): void {
         this.closeMenu();
@@ -743,7 +766,7 @@ export class HubMenuComponent {
      * The browse pages hand the move to the cursor list, which CLAMPS where
      * the main page wraps — a wrap would teleport the window with no visual
      * continuity and make "▲ is hidden" and "Up goes to the bottom" true at
-     * the same time (doc 29 §3.2). The main page is nine or ten rows with no
+     * the same time (doc 29 §3.2). The main page is ten or eleven rows with no
      * window and no chevrons to contradict, so it keeps the wrap it always had.
      *
      * No `playSound` on the list path: the directive plays the same nav blip
@@ -788,6 +811,7 @@ export class HubMenuComponent {
                 case 'coop': return this.openPartyStatus();
                 case 'zosma': return this.openWorldRoster();
                 case 'team': return this.openTeam();
+                case 'teamName': return this.openTeamName();
                 case 'teamLog': return this.openTeamLog();
                 case 'lastLog': return this.openLastRunLog();
                 case 'options': return this.openAudioSettings();

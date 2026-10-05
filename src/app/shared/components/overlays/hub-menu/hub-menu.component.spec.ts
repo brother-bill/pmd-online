@@ -13,6 +13,7 @@ import { Scenes } from '../../../enums/scenes';
 import { LastRunLogDialogComponent } from '../../dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
 import { ControlsDialogComponent } from '../../dialog/controls-dialog/controls-dialog.component';
 import { WorldRosterDialogComponent } from '../../dialog/world-roster/world-roster-dialog.component';
+import { TeamNameDialogComponent } from '../../dialog/team-name-dialog/team-name-dialog.component';
 import { PartySessionService, type WorldSessionState } from '../../../../core/services/party/party-session.service';
 import { environment } from '../../../../../environments/environment';
 
@@ -318,10 +319,10 @@ describe('hub menu — Last Expedition', () => {
                 .find(b => b.textContent?.trim() === 'story.dungeon.lastLog.open');
         try {
             fixture.detectChanges();
-            // Keyboard: six rows down from Bag, then Enter.
+            // Keyboard: seven rows down from Bag, then Enter.
             key('Tab');
             expect(row()?.disabled).toBe(false);
-            for (let i = 0; i < 6; i++) key('ArrowDown');
+            for (let i = 0; i < 7; i++) key('ArrowDown');
             expect(row()?.classList).toContain('selected');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(LastRunLogDialogComponent);
@@ -338,6 +339,59 @@ describe('hub menu — Last Expedition', () => {
             fixture.detectChanges();
             expect(openDialog).toHaveBeenCalledTimes(2);
             // Pointer / touch: the row is a button.
+            key('Tab');
+            row()!.click();
+            expect(openDialog).toHaveBeenCalledTimes(3);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * Renaming the team (`TeamNameDialogComponent`): the row sits right under
+ * Team, below the panel title that shows the name, and opens the dialog in
+ * rename mode over the name the panel read on open.
+ */
+describe('hub menu — Team name', () => {
+    it('opens the rename dialog by keyboard, by pad and by pointer', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const openDialog = vi.fn();
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        const row = () =>
+            [...root.querySelectorAll<HTMLButtonElement>('button')]
+                .find(b => b.textContent?.trim() === 'story.team_name.menu');
+        const opened = { data: { mode: 'rename', current: 'Team' } };
+        try {
+            fixture.detectChanges();
+            key('Tab');
+            // The title is the saved name ('Team'), read on open — not the
+            // default the signal starts on.
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                const title = root.querySelector('.menu-title')?.textContent ?? '';
+                expect(title).toContain('Team');
+                expect(title).not.toContain('Rescue Team');
+            });
+            for (let i = 0; i < 5; i++) key('ArrowDown');
+            expect(row()?.classList).toContain('selected');
+            key('Enter');
+            expect(openDialog).toHaveBeenLastCalledWith(TeamNameDialogComponent, opened, { prompt: false });
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            for (let i = 0; i < 5; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            fixture.detectChanges();
+            expect(row()?.classList).toContain('selected');
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            fixture.detectChanges();
+            expect(openDialog).toHaveBeenCalledTimes(2);
             key('Tab');
             row()!.click();
             expect(openDialog).toHaveBeenCalledTimes(3);
@@ -370,7 +424,7 @@ describe('hub menu — Controls', () => {
         try {
             fixture.detectChanges();
             key('Tab');
-            for (let i = 0; i < 8; i++) key('ArrowDown');
+            for (let i = 0; i < 9; i++) key('ArrowDown');
             expect(row()?.classList).toContain('selected');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(ControlsDialogComponent);
@@ -451,9 +505,9 @@ describe('hub menu — Zosma', () => {
             key('Tab');
             zosmaRow(root)!.click();
             expect(openDialog).toHaveBeenCalledTimes(3);
-            // Controls is nine down now, and still one up from Bag.
+            // Controls is ten down now, and still one up from Bag.
             key('Tab');
-            for (let i = 0; i < 9; i++) key('ArrowDown');
+            for (let i = 0; i < 10; i++) key('ArrowDown');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(ControlsDialogComponent);
             await fixture.whenStable();

@@ -10,6 +10,7 @@ import type { SwatchRef } from '../../config/swatch-registry';
 import { RANK_TIERS } from '../../config/rank.config';
 import { sanitizeFlowerState } from './garden';
 import { EXTERIOR_ID } from './placement';
+import { DEFAULT_TEAM_NAME, TEAM_NAME_MAX_LENGTH } from '../team/team-name';
 import type { PlacedItem, RoomLayout } from './placement';
 
 /**
@@ -94,7 +95,7 @@ export const MAX_PLACED_PER_ROOM = Math.max(
 export const MAX_SNAPSHOT_RESIDENTS = Math.max(...BALANCE.homeResidentsByTier);
 
 /** Free-text bounds: a team name is a label, not a payload (doc 22 §4). */
-export const MAX_NAME_LENGTH = 32;
+export const MAX_NAME_LENGTH = TEAM_NAME_MAX_LENGTH;
 export const MAX_TILESET_LENGTH = 32;
 /** A room is at most 12×8 (doc 22 §1.1); anything larger is a bad payload. */
 const MAX_ROOM_SIDE = 16;
@@ -252,7 +253,7 @@ export function sanitizeHomeSnapshot(input: unknown): HomeSnapshot | null {
         house: sanitizeHouseId(raw['house']),
         rooms,
         residents,
-        teamName: str(raw['teamName'], MAX_NAME_LENGTH, 'Rescue Team'),
+        teamName: str(raw['teamName'], MAX_NAME_LENGTH, DEFAULT_TEAM_NAME),
         leaderSpecies: str(raw['leaderSpecies'], MAX_NAME_LENGTH, 'Unknown'),
         badge: str(raw['badge'], 4, RANK_TIERS[0].badge.glyph),
         // Not clamped to a default tier: 0 means "this card never said", and
