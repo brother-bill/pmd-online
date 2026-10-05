@@ -125,9 +125,10 @@ export const HUB_PLAYER_ANIMATIONS: readonly string[] = [
 /**
  * Dungeon combatants: everything the turn system plays by NAME regardless
  * of moveset — traversal (Walk/Idle), the attack flourishes every
- * resolveAttackAnim path can fall back to (Attack/Shoot/Charge), and the
- * two reactions any entity can be made to play by someone else's turn
- * (Hurt on damage, Double on a stat drop).
+ * resolveAttackAnim path can fall back to (Attack/Shoot/Charge), the
+ * teammate one-shot cues (Throw/Special0), and the two reactions any entity
+ * can be made to play by someone else's turn (Hurt on damage, Double on a
+ * stat drop).
  *
  * This is the floor, not the whole set: a combatant also loads whatever
  * its own move pool can name — `animationsForMoves`.
@@ -138,6 +139,8 @@ export const DUNGEON_ACTOR_ANIMATIONS: readonly string[] = [
     'Attack',
     'Shoot',
     'Charge',
+    'Throw',
+    'Special0',
     'Hurt',
     'Double',
 ];
