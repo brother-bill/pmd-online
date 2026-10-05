@@ -609,7 +609,15 @@ Four visual states, and **none of them is carried by colour alone** (SC 1.4.1)
 
 ## §6 Navigation
 
-### 6.1 The road is one-dimensional, so the cursor is too
+### 6.1 The list is the road; the arrows point at the screen
+
+> **Amended 2026-10-05 (owner).** The arrows used to step along the road,
+> which this section argued for below. On the top row the road runs
+> right-to-left, so Right moved the cursor LEFT: "it should respect more of a
+> grid like navigation where i can move up down left right instead of just
+> next/previous." The arrows, WASD and the d-pad now move to the nearest node
+> in that direction on screen; the LIST order, Tab/Shift+Tab, Home/End and
+> L1/R1 still follow the road. The struck reasoning is kept for the record.
 
 The map is **not** a third roving model (doc 29 §7a's fence). It is an
 `appPmdCursorList` — same directive, same `PmdCursorSlot`, same
@@ -618,7 +626,7 @@ instead of stacked:
 
 ```html
 <ul class="nodes" [appPmdCursorList]="nodes()" [pageSize]="nodes().length"
-    arrowsOut="pass" [ariaLabel]="mapLabel()">
+    arrowsOut="pass-all" [ariaLabel]="mapLabel()">
 ```
 
 - `pageSize` is the node count, which is the documented opt-out
@@ -626,11 +634,21 @@ instead of stacked:
   independently bounded surface"). Twelve nodes on a 1920×1080 stage is
   exactly that: the surface is bounded by the stage, not by the rows.
   There is no rail, because there is never a second page.
-- `arrowsOut="pass"` because the map is not in a dialog (`:201`) — Left and
-  Right reach the overlay's own `document:keydown`, which maps them onto
-  `moveCursor(±1)`, the same walk Up and Down already do.
+- `arrowsOut="pass-all"` because the map is not in a dialog (`:201`) and
+  aims every arrow itself: all four reach the overlay's own
+  `document:keydown`, which asks `nearestInDirection`
+  (`shared/lib/input/nearest-in-direction.ts`) for the node that way — a
+  candidate within ±60° of the arrow, scored by distance plus its offset off
+  the axis, the earlier node winning a tie — and moves the list's cursor
+  there with `stepTo`. Nothing that way: the cursor stays, never wraps.
+  Every node of the real layout is reachable by some arrow, with and
+  without the Pit and Raid; `nearest-in-direction.spec.ts` holds that.
+- The list itself is unchanged, so the DOM order, `aria-posinset` and the
+  accessible names are still the road's — and Tab/Shift+Tab step one node
+  along it, leaving the road at either end the browser's way.
 
-**Why all four arrows do the same thing.** The graph is a chain (§2.2): every
+**~~Why all four arrows do the same thing.~~** *(Superseded 2026-10-05 — see
+the note above.)* The graph is a chain (§2.2): every
 node has one predecessor and one successor, so "the next node" is never
 ambiguous and "up and to the right" never has to be resolved. A 2D nav model
 over a 1D graph would invent choices the data does not contain — and it is
@@ -642,7 +660,8 @@ bespoke nearest-neighbour walk.
 
 | | Keyboard | Gamepad | Touch |
 |---|---|---|---|
-| move along the road | ←/→/↑/↓ | D-pad (any direction) | — |
+| move to the nearest node that way | ←/→/↑/↓, WASD | D-pad | — |
+| one node along the road | Tab / Shift+Tab | — | — |
 | jump to the ends | Home / End | L1 / R1 | — |
 | open the region | Enter / Space | **A** | tap the node |
 | back to the square | Escape | **B** | the ✕ in the corner, or tap the scrim |
@@ -844,8 +863,9 @@ not as a dimmed colour"* — made specific.
 - **Reflow (1.4.10).** The stage fits rather than crops, so there is no
   horizontal scroll at any size; below `--map-fit` 0.75 the labels reduce to
   the focused node and the card carries the words (§3.2).
-- **2.1.1, no trap.** `arrowsOut="pass"` means the map never eats a direction
-  it does not use, and Escape/B always leaves.
+- **2.1.1, no trap.** `arrowsOut="pass-all"` hands every arrow to the
+  overlay, Tab at either end of the road leaves it the browser's way, and
+  Escape/B always leaves.
 
 ---
 

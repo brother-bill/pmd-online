@@ -218,7 +218,8 @@
         "hint": {
             "open": "Enter/A：開く",
             "back": "Esc/B：戻る",
-            "move": "矢印/十字キー：移動"
+            "move": "矢印/十字キー：移動",
+            "road": "Tab：道なりに移動"
         }
     },
     "story": {
