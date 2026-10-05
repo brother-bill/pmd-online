@@ -140,7 +140,18 @@ export type ItemCategoryId =
      * system needs a special case; the *placement* data lives beside them in
      * `furniture-registry.ts` / `swatch-registry.ts`.
      */
-    | 'furniture';
+    | 'furniture'
+    /**
+     * Crafting stock (doc 53 §1): gathered, bought or crafted, and SPENT at
+     * a station. Never used from the bag, never thrown, never held.
+     */
+    | 'material'
+    /**
+     * A thing you own that lets you DO something (doc 53 §1). It gates a
+     * verb and is never consumed: the Watering Can at a flower, the Saw and
+     * Hammer a recipe names.
+     */
+    | 'tool';
 
 /**
  * A family of minimap markers a held item can show on UNEXPLORED ground
@@ -492,6 +503,88 @@ function withVaultEligibility(item: ItemDef): ItemDef {
         VAULT_KEY_ITEM_IDS.includes(item.id);
     return eligible ? { ...item, vaultEligible: true } : item;
 }
+// ─── crafting materials and tools (doc 53 §1) ───
+// Bag icons are the PixelLab set on the CDN (`item/Mat_*`, `item/Tool_*`,
+// 2026-10-04). An id is doc 53's where the doc names the same material — the
+// `Mat_Log` icon is `wood`, `Mat_Fiber` is `plant_fiber` — and the icon's own
+// name otherwise.
+//
+// Both kinds have `shopWeight: 0` and never `floorLoot`: a weighted row would
+// join the green counter's daily roll and the in-dungeon stall, and a loot row
+// would move `FLOOR_LOOT_POOL` under every existing floor seed (doc 53 §2.1).
+// Materials come from the haul, the pond and the workshop shelf instead.
+type MaterialBand = keyof typeof BALANCE.crafting.materialPrice;
+const MATERIAL: Record<string, { name: string; texture: string; band: MaterialBand }> = {
+    wood: { name: 'Wood', texture: 'Mat_Log.None', band: 'common' },
+    twigs: { name: 'Twigs', texture: 'Mat_Twigs.None', band: 'common' },
+    plant_fiber: { name: 'Plant Fiber', texture: 'Mat_Fiber.None', band: 'common' },
+    clay: { name: 'Clay', texture: 'Mat_Clay.None', band: 'common' },
+    sand: { name: 'Sand', texture: 'Mat_Sand.None', band: 'common' },
+    shell: { name: 'Shell', texture: 'Mat_Shell.None', band: 'common' },
+    feather: { name: 'Feather', texture: 'Mat_Feather.None', band: 'common' },
+    wool_tuft: { name: 'Wool Tuft', texture: 'Mat_Wool.None', band: 'uncommon' },
+    leather: { name: 'Leather', texture: 'Mat_Leather.None', band: 'uncommon' },
+    iron_ore: { name: 'Iron Ore', texture: 'Mat_Iron_Ore.None', band: 'uncommon' },
+    copper_ore: { name: 'Copper Ore', texture: 'Mat_Copper_Ore.None', band: 'uncommon' },
+    plank: { name: 'Plank', texture: 'Mat_Plank.None', band: 'uncommon' },
+    nails: { name: 'Nails', texture: 'Mat_Nails.None', band: 'uncommon' },
+    string: { name: 'String', texture: 'Mat_String.None', band: 'uncommon' },
+    glass: { name: 'Glass', texture: 'Mat_Glass.None', band: 'uncommon' },
+    cloth: { name: 'Cloth', texture: 'Mat_Cloth.None', band: 'rare' },
+    iron_ingot: { name: 'Iron Ingot', texture: 'Mat_Iron_Ingot.None', band: 'rare' },
+    gold_nugget: { name: 'Gold Nugget', texture: 'Mat_Gold_Nugget.None', band: 'rare' },
+    crystal_shard: { name: 'Crystal Shard', texture: 'Mat_Crystal.None', band: 'rare' },
+};
+const MATERIAL_DEFS: ItemDef[] = Object.entries(MATERIAL).map(([id, { name, texture, band }]) =>
+    def({
+        id,
+        name,
+        category: 'material',
+        texture,
+        buyPrice: BALANCE.crafting.materialPrice[band].buy,
+        sellPrice: BALANCE.crafting.materialPrice[band].sell,
+        effect: { kind: 'none' },
+        shopWeight: 0,
+        // 99 to a slot, the ordinary `itemStackCap` — a recipe spends them
+        // by the handful.
+        stackable: true,
+    }),
+);
+
+const TOOL: Record<string, { name: string; texture: string }> = {
+    hammer: { name: 'Hammer', texture: 'Tool_Hammer.None' },
+    saw: { name: 'Saw', texture: 'Tool_Saw.None' },
+    axe: { name: 'Axe', texture: 'Tool_Axe.None' },
+    pickaxe: { name: 'Pickaxe', texture: 'Tool_Pickaxe.None' },
+    shovel: { name: 'Shovel', texture: 'Tool_Shovel.None' },
+    needle: { name: 'Needle', texture: 'Tool_Needle.None' },
+    paintbrush: { name: 'Paintbrush', texture: 'Tool_Paintbrush.None' },
+    recipe_scroll: { name: 'Recipe Scroll', texture: 'Tool_Recipe_Scroll.None' },
+    blueprint: { name: 'Blueprint', texture: 'Tool_Blueprint.None' },
+    net: { name: 'Net', texture: 'Tool_Net.None' },
+    chisel: { name: 'Chisel', texture: 'Tool_Chisel.None' },
+    tongs: { name: 'Tongs', texture: 'Tool_Tongs.None' },
+    glue: { name: 'Glue', texture: 'Tool_Glue.None' },
+    ruler: { name: 'Ruler', texture: 'Tool_Ruler.None' },
+    scissors: { name: 'Scissors', texture: 'Tool_Scissors.None' },
+    toolbox: { name: 'Toolbox', texture: 'Tool_Toolbox.None' },
+};
+const TOOL_DEFS: ItemDef[] = Object.entries(TOOL).map(([id, { name, texture }]) =>
+    def({
+        id,
+        name,
+        category: 'tool',
+        texture,
+        buyPrice: BALANCE.crafting.toolPrice.buy,
+        sellPrice: BALANCE.crafting.toolPrice.sell,
+        effect: { kind: 'none' },
+        shopWeight: 0,
+        // One per slot: a tool is owned, not spent, so a second copy is
+        // only ever something to sell.
+        stackable: false,
+    }),
+);
+
 // ─── home furniture + swatches (doc 22 §5, T2b) ───
 // Generated, not hand-listed: the placement registries are the source of
 // truth for what a piece IS, and an ItemDef is only its shape in the bag.
@@ -537,20 +630,22 @@ const SWATCH_DEFS: ItemDef[] = SWATCH_LIST.map(s => {
  * The Watering Can (doc 31 §2.1, D4) — "a *Watering Can* item (Kecleon Wares,
  * one-time buy, in the bag)".
  *
- * A TOOL, and the only one in the game: it is never consumed, never thrown,
- * never held for a stat, and has no `effect` at all. What it does is gate a
- * verb — `plot.scene.ts` refuses the `water` interaction without it — which
- * is behaviour that lives at the verb, not on the item, because "the thing in
- * your bag that lets you do a thing in the world" has no existing shape here
- * to reuse and inventing one for a single row would be worse.
+ * A `tool` (doc 53 §1.2): never consumed, never thrown, never held for a
+ * stat, and no `effect` at all. What it does is gate a verb — `plot.scene.ts`
+ * refuses the `water` interaction without it — which is behaviour that lives
+ * at the verb, not on the item.
  *
- * `category: 'held'` rather than `'furniture'` is load-bearing in two places:
- * it keeps the can out of the editor's palette (you cannot place a can) and
- * out of the `'wares'` DAILY roll, which filters on the furniture category.
- * It reaches the counter through `gardenShelf()` instead — always in stock
- * until you own one, then gone, which is what "one-time buy" means and is the
- * same not-a-dice-roll treatment the swatch shelf gets (doc 22 §5.3). A tool
- * the whole feature needs must never be something you wait out a rotation for.
+ * It was `held` until crafting gave the game more tools than this one, and
+ * `held` cost it: a teammate could be handed it to hold, and storage filed it
+ * under held items. `tool` keeps what `held` was there for. It is not
+ * `furniture`, so it stays out of the editor's palette (you cannot place a
+ * can) and out of the `'wares'` DAILY roll, which filters on the furniture
+ * category. It reaches the counter through `gardenShelf()` instead — always
+ * in stock until you own one, then gone, which is what "one-time buy" means
+ * and is the same not-a-dice-roll treatment the swatch shelf gets (doc 22
+ * §5.3). A tool the whole feature needs must never be something you wait out
+ * a rotation for. Both that shelf and `GardenService.hasWateringCan()` match
+ * the can by id, not by category.
  *
  * `stackable: false` says the second one is not a thing; `shopWeight: 0`
  * keeps it out of every other counter's roll.
@@ -578,7 +673,7 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({
             id: WATERING_CAN_ID,
             name: 'Watering Can',
-            category: 'held',
+            category: 'tool',
             // A CDN-verified sprite another row already uses — the asset audit
             // HEAD-checks every texture, so a guessed `Watering_Can.None`
             // would be a red CI run for art nobody has drawn.
@@ -590,6 +685,8 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
             stackable: false,
         }),
         ...EVO_DEFS,
+        ...MATERIAL_DEFS,
+        ...TOOL_DEFS,
         ...FURNITURE_DEFS,
         ...SWATCH_DEFS,
         // ─── food ───
@@ -1142,6 +1239,14 @@ export function describeItem(itemId: string): string {
     // unhelpful, and the info pane is the only place a player learns that a
     // bookshelf goes on the floor and a painting goes on the wall.
     if (def.category === 'furniture') return describeFurnitureItem(itemId);
+    // The same holds for crafting stock and tools (doc 53 §1): they are spent
+    // or used at a station or a plot, never from the bag.
+    if (def.category === 'material') return 'A crafting material. It is spent at a crafting station, not used from the bag.';
+    if (def.category === 'tool') {
+        return def.id === WATERING_CAN_ID
+            ? 'A garden tool. It lets you water the flowers on your plot, and it is never used up.'
+            : 'A crafting tool. It is kept, never used up.';
+    }
     const parts: string[] = [describeItemEffect(def.effect)];
 
     const t = def.throwable;

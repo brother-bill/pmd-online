@@ -1,12 +1,33 @@
 import { describe, expect, it } from 'vitest';
+import { inProcessTimezone } from '../../../../testing/civil-time';
 import { BALANCE } from '../../config/balance.config';
 import { emissionForDusk, lightingAtMinute, lightingAtTime } from './lighting-clock';
 
 describe('outdoor civil clock', () => {
-    it('uses the injected local date, including seconds, rather than a gameplay counter', () => {
-        const date = new Date(2026, 4, 1, 16, 0, 30);
+    it('reads the injected instant in New York time, including seconds, rather than a gameplay counter', () => {
+        // 20:00:30Z on 1 May is 16:00:30 EDT.
+        const date = new Date('2026-05-01T20:00:30Z');
         expect(lightingAtTime(date)).toEqual(lightingAtMinute(960.5, {}, date.getTime()));
-        expect(lightingAtTime(new Date(2026, 4, 1, 10))).toMatchObject({ tint: 0xffffff, duskMix: 0 });
+        expect(lightingAtTime(new Date('2026-05-01T14:00:00Z'))).toMatchObject({ tint: 0xffffff, duskMix: 0 });
+    });
+    it('follows New York daylight saving: 23:00Z is 19:00 under EDT and 18:00 under EST', () => {
+        const summer = new Date('2026-07-15T23:00:00Z');
+        const winter = new Date('2026-01-15T23:00:00Z');
+        expect(lightingAtTime(summer)).toEqual(lightingAtMinute(19 * 60, {}, summer.getTime()));
+        expect(lightingAtTime(winter)).toEqual(lightingAtMinute(18 * 60, {}, winter.getTime()));
+        // Full dusk in July at that instant; in January, an hour short of it.
+        expect(lightingAtTime(summer).duskMix).toBe(1);
+        expect(lightingAtTime(winter).duskMix).toBeLessThan(1);
+    });
+    it("gives one instant the same frame whatever this device's zone", () => {
+        const instant = new Date('2026-07-15T23:00:00Z');
+        const expected = lightingAtTime(instant);
+        for (const [zone, offset] of [['Asia/Tokyo', -540], ['America/Los_Angeles', 420], ['Europe/London', -60], ['UTC', 0]] as const) {
+            inProcessTimezone(zone, instant, actual => {
+                expect(actual, zone).toBe(offset);
+                expect(lightingAtTime(instant), zone).toEqual(expected);
+            });
+        }
     });
     it('is cyclic and continuous at midnight and every keyframe', () => {
         expect(lightingAtMinute(-1)).toEqual(lightingAtMinute(1439));

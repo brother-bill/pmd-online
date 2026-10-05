@@ -1,4 +1,4 @@
-import { healDayKey, localDayKey } from '@singularity/pmd-contracts';
+import { gameDayKey, healGameDayStamp } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 
 /**
@@ -6,7 +6,7 @@ import { BALANCE } from '../../config/balance.config';
  * meaning, and the only place the arithmetic is written.
  *
  * `BALANCE.dojoTicketCapPerDay` is an **earn** ceiling and nothing else: at
- * most that many tickets can be earned in a local day, which is six bouts at
+ * most that many tickets can be earned in a game day, which is six bouts at
  * `dojoTicketsPerWin` (a lost or drawn bout pays `dojoTicketsPerLoss` into
  * the same cap — `dojoTicketsFor`). Everything that costs a ticket —
  * sparring today, prizes when the wall lands — spends the balance those
@@ -19,12 +19,15 @@ import { BALANCE } from '../../config/balance.config';
  * separate profile ledger whose `'maze'` arm nothing ever called), so two
  * screens both said "12" while reading unrelated numbers.
  *
- * Pure and local. Nothing here reads the network — the cap has to hold with
- * the server down (doc 21 §6 OFF-1), and the day key is the player's own
- * local calendar day, never a server date. That is deliberately forgeable by
- * anyone willing to change their clock and it does not matter: tickets bound
- * churn, and sparring results are cosmetic records either way (doc 19 §5.1).
- * This is a pacing knob, not an anti-cheat boundary.
+ * Pure and offline. Nothing here reads the network — the cap has to hold
+ * with the server down (doc 21 §6 OFF-1) — so the instant arrives as an
+ * argument: `ServerClock.now()`, which is the device's own clock until the
+ * first sync. The day key is the GAME day of that instant (`gameDayKey`,
+ * 02:00 America/New_York, owner decision #1453), the same boundary the daily
+ * content rolls on. An offline clock is still forgeable by anyone willing to
+ * change it, and that does not matter: tickets bound churn, and sparring
+ * results are cosmetic records either way (doc 19 §5.1). This is a pacing
+ * knob, not an anti-cheat boundary.
  *
  * This file lives under `lib/economy/` rather than `lib/multiplayer/`: the
  * SOLO dojo is what mints these, and sparring is one of the things they buy.
@@ -64,9 +67,9 @@ export interface PmdDojoRecord {
     /** Unspent tickets — the balance every ticket cost is paid from. */
     tickets: number;
     /**
-     * LOCAL calendar day key (YYYY-MM-DD) the earn counter belongs to. Local,
-     * never UTC: this is a pacing cap, and `day-key.ts` in pmd-contracts
-     * states why those are the player's own calendar day.
+     * Game day key (YYYY-MM-DD, `gameDayKey`) the earn counter belongs to.
+     * Saves written before #1453 hold a device-local key here; reading
+     * through `dojoRecordForDay` heals one of those.
      */
     ticketDay: string;
     /** Tickets EARNED on `ticketDay` — capped by BALANCE.dojoTicketCapPerDay. */
@@ -89,22 +92,23 @@ export function emptyDojoRecord(): PmdDojoRecord {
 }
 
 /**
- * The record as of `now`, with a stored stamp healed onto the local-day
- * boundary (see `healDayKey`). Callers read through this so a save written
- * by an older build is never read as a day it does not belong to.
+ * The record as of `now`, with a stored stamp healed onto the game day
+ * (`healGameDayStamp`): a stamp ahead of today's game day — a device-local
+ * key written east of New York, or a clock since wound back — is clamped to
+ * today, so the tickets it counts stay counted and no second allowance opens.
+ * Hands back the SAME object when nothing moved; a different object is a
+ * heal the caller persists, or the clamped stamp reads as "today" again on
+ * the next game day and counts those tickets twice.
  */
-export function dojoRecordForDay(
-    record: PmdDojoRecord,
-    now: Date = new Date(),
-): PmdDojoRecord {
-    const healed = healDayKey(record.ticketDay, now) ?? '';
+export function dojoRecordForDay(record: PmdDojoRecord, now: Date): PmdDojoRecord {
+    const healed = healGameDayStamp(record.ticketDay, gameDayKey(now)) ?? '';
     return healed === record.ticketDay ? record : { ...record, ticketDay: healed };
 }
 
 /** Tickets still EARNABLE today. A different stamp means a fresh allowance. */
-export function ticketsEarnableToday(record: PmdDojoRecord, now: Date = new Date()): number {
+export function ticketsEarnableToday(record: PmdDojoRecord, now: Date): number {
     const healed = dojoRecordForDay(record, now);
-    const earned = healed.ticketDay === localDayKey(now) ? healed.ticketsToday : 0;
+    const earned = healed.ticketDay === gameDayKey(now) ? healed.ticketsToday : 0;
     return Math.max(0, BALANCE.dojoTicketCapPerDay - earned);
 }
 
@@ -126,9 +130,9 @@ export interface DojoTicketAward {
 export function earnDojoTickets(
     record: PmdDojoRecord,
     amount: number,
-    now: Date = new Date(),
+    now: Date,
 ): DojoTicketAward {
-    const today = localDayKey(now);
+    const today = gameDayKey(now);
     const healed = dojoRecordForDay(record, now);
     const earnedToday = healed.ticketDay === today ? healed.ticketsToday : 0;
     const room = Math.max(0, BALANCE.dojoTicketCapPerDay - earnedToday);

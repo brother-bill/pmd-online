@@ -189,7 +189,7 @@ describe('pmdTownRecords — two writers, one document (audit F1)', () => {
         const bout = getDojoBout('marowak-first')!;
 
         const [award] = await Promise.all([
-            save.recordYardTable('gummi-drop', 'win'),
+            save.recordYardTable('gummi-drop', 'win', new Date()),
             records.recordDojoWin(bout),
         ]);
 

@@ -1,8 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { localDayKey, utcDayKey } from '@singularity/pmd-contracts';
+import { gameDayKey } from '@singularity/pmd-contracts';
 import { SaveService } from '../save/save.service';
 import { ItemGrantService } from '../grant/item-grant.service';
 import { StoryStateService } from '../story/story-state.service';
+import { ServerClock } from '../clock/server-clock.service';
 import { getTownFeature } from '../../../shared/config/town-features';
 import type { KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
 import type { RestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-run';
@@ -12,6 +13,7 @@ import {
     keepRunCheckpoint,
     payRun,
     payStaleBanks,
+    healRestaurantRecord,
     renameCafe,
     restaurantRecordForDay,
     restaurantRecordOf,
@@ -91,6 +93,7 @@ export class RestaurantRecordsService {
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
     private readonly story = inject(StoryStateService);
+    private readonly serverClock = inject(ServerClock);
 
     private readonly _record = signal<PmdRestaurantRecord>(restaurantRecordOf(undefined));
     /** The last record read or written — for dialogs that want it synchronously. */
@@ -133,9 +136,25 @@ export class RestaurantRecordsService {
         return this.runNotes.get(runId) ?? { bestCombo: 0, milestones: [], questsDone: [] };
     }
 
-    async load(now = new Date()): Promise<PmdRestaurantRecord> {
-        const records = await this.save.getTownRecords();
-        const record = restaurantRecordForDay(restaurantRecordOf(records.restaurant), localDayKey(now));
+    /**
+     * The record as of the game day, its budget rolled over. Read-only unless
+     * the game-day heal moved the budget's stamp (a device-local key from
+     * before #1453, ahead of New York), which is persisted on this read:
+     * unpersisted, it reads as "today" again after the next rollover and
+     * that day's Poké counts against two budgets.
+     */
+    async load(): Promise<PmdRestaurantRecord> {
+        const now = this.serverClock.now();
+        const stored = restaurantRecordOf((await this.save.getTownRecords()).restaurant);
+        let healed = healRestaurantRecord(stored, now);
+        if (healed !== stored) {
+            healed = await this.save.mutateTownRecords(current => {
+                const raw = restaurantRecordOf(current.restaurant);
+                const restaurant = healRestaurantRecord(raw, now);
+                return { patch: restaurant === raw ? {} : { restaurant }, result: restaurant };
+            });
+        }
+        const record = restaurantRecordForDay(healed, gameDayKey(now));
         this._record.set(record);
         return record;
     }
@@ -147,9 +166,11 @@ export class RestaurantRecordsService {
      * survived). `serviceKey` is the one-day service's id — a run keys
      * itself (`runId:day`). Returns exactly what happened, for the results.
      */
-    async settle(state: KitchenState, serviceKey: string, now = new Date()): Promise<RestaurantPayout> {
+    async settle(state: KitchenState, serviceKey: string): Promise<RestaurantPayout> {
         const run = state.run;
-        const dayKey = localDayKey(now);
+        // One game day for the budget, the banks and the quest board (#1453).
+        const now = this.serverClock.now();
+        const dayKey = gameDayKey(now);
         const key = run ? `${run.id}:${run.day}` : serviceKey;
         const outcome = {
             key,
@@ -202,7 +223,7 @@ export class RestaurantRecordsService {
             let questsDone: string[] = [];
             let earned: MilestoneDef[] = [];
             if (day.fresh) {
-                const quests = recordQuestDay(record, questDayFacts(state), utcDayKey(now));
+                const quests = recordQuestDay(record, questDayFacts(state), dayKey);
                 record = quests.record;
                 questsDone = quests.completed;
                 const milestones = awardMilestones(record, milestoneFactsOf(state));
@@ -314,17 +335,18 @@ export class RestaurantRecordsService {
     // ─── Spinda's board (§16.4) ───
 
     /**
-     * Claim one of today's quests (UTC day key). The claim and a record or
-     * the budget's share are written first; then the Poké is credited and an
-     * item granted under `restaurant:quest:<dayKey>:<questId>` — its own
-     * pay-once key, so a claim is one delivery however often it is pressed.
+     * Claim one of today's quests (the game day of `ServerClock.now()`).
+     * The claim and a record or the budget's share are written first; then
+     * the Poké is credited and an item granted under
+     * `restaurant:quest:<dayKey>:<questId>` — its own pay-once key, so a
+     * claim is one delivery however often it is pressed.
      */
-    async claimQuest(questId: string, now = new Date()): Promise<QuestClaimResult> {
-        const dayKey = utcDayKey(now);
+    async claimQuest(questId: string): Promise<QuestClaimResult> {
+        const dayKey = gameDayKey(this.serverClock.now());
         let outcome: QuestClaimResult;
         try {
             outcome = await this.save.mutateTownRecords(current => {
-                const claim = claimQuest(restaurantRecordOf(current.restaurant), questId, dayKey, localDayKey(now));
+                const claim = claimQuest(restaurantRecordOf(current.restaurant), questId, dayKey);
                 if (typeof claim === 'string') {
                     return { patch: {}, result: { ok: false, reason: claim } as QuestClaimResult };
                 }

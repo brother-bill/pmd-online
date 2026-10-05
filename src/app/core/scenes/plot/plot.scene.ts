@@ -2,7 +2,6 @@ import { HomeRoomsDialogComponent, type HomeRoomsData } from '../../../shared/co
 import { Injector, effect, inject, signal, untracked } from '@angular/core';
 import type { EffectRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { utcDayKey } from '@singularity/pmd-contracts';
 import { interactInRoom, roomInteractionCell, handoffRoom } from './room-input';
 import { Scenes } from '../../../shared/enums/scenes';
 import { roomDescriptor, roomMap, roomColliders, safeRoomCell, tentRoom, atRoomDoor } from './room-map';
@@ -120,6 +119,7 @@ import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion'
 import { districtArtVisit } from '../district/district-lighting';
 import { litPlotDescriptor, plotStructureTarget } from './plot-lighting';
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
+import { ServerClock } from '../../services/clock/server-clock.service';
 
 /**
  * Where the west road goes before anybody has said (doc 33 §3, W5a).
@@ -247,6 +247,7 @@ export class PlotScene extends DistrictScene {
     private readonly dungeonLoader = inject(DungeonLoaderService);
     private readonly particles = inject(ParticleLoaderService);
     private readonly records = inject(TownRecordsService);
+    private readonly serverClock = inject(ServerClock);
     private readonly garden = inject(GardenService);
     private readonly terrains = inject(HomeTerrainService);
     private readonly plotCrashReports = inject(CrashReportService);
@@ -2027,9 +2028,9 @@ export class PlotScene extends DistrictScene {
      *
      * This is the ONLY in-home day advance. `homeSleptDay` is what D4's
      * growth tick reads to decide that a night has passed for this player —
-     * the day key is the DEVICE's (doc 24's per-player pacing rule), and the
-     * stamp is idempotent within a day, so a player who naps twice does not
-     * age their garden twice and is told so.
+     * the day key is the game day (#1453), and the stamp is idempotent
+     * within a day, so a player who naps twice does not age their garden
+     * twice and is told so.
      */
     private async sleepHere(): Promise<void> {
         if (this.refuseWhileVisiting()) return;
@@ -2047,7 +2048,7 @@ export class PlotScene extends DistrictScene {
             const { advanced } = await this.records.recordHomeSleep();
             // A night in a bed IS a day for the garden (doc 31 §2.3: "passes
             // the day → the flower timer ticks"), and only on a real advance:
-            // `recordHomeSleep` is idempotent within a local day, so a second
+            // `recordHomeSleep` is idempotent within a game day, so a second
             // nap reports `advanced: false` and the garden does not age twice.
             let report: GardenRollReport | undefined;
             if (advanced) {
@@ -3205,7 +3206,7 @@ export class PlotScene extends DistrictScene {
         this.residentTalkBusy = true;
         void (async () => {
             try {
-                const dayKey = utcDayKey(new Date());
+                const dayKey = this.serverClock.gameDay();
                 const base = this.residentsService.lineKey(
                     { id: resident.id, species: resident.name } as never,
                     dayKey,

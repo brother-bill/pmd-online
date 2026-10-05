@@ -8,13 +8,14 @@
  * record. `TownRecordsService` is the only thing that reads or writes the
  * document, and it does so inside `SaveService.mutateTownRecords`.
  *
- * **The day key here is the UTC one** (`utcDayKey`), not `localDayKey`. Read
- * the rule in `@singularity/pmd-contracts`'s `day-key.ts` before changing
- * that: a pacing cap belongs to the player's own calendar day, but every
- * other daily surface in the game (the mission board, the hub visitor, the
- * day's advertised pot) rolls at 00:00 UTC, and a record stamped on a
- * different boundary would report "played" and "available" on different days
- * than the thing it is pacing.
+ * **The day key here is the game day** (`ServerClock.gameDay()`, through
+ * `DailyCycleService`). Read the rule in `@singularity/pmd-contracts`'s
+ * `game-day.ts` before changing that: every other daily surface in the game
+ * (the mission board, the hub visitor, the day's advertised pot) and every
+ * pacing cap (the dojo's, the yard's, the pond's, the café's budget) rolls at
+ * 02:00 America/New_York, one boundary for all of them (#1453), and a record
+ * stamped on a different boundary would report "played" and "available" on
+ * different days than the thing it is pacing.
  *
  * ## What changed when the coin flip became the Dig, 2026-09-20
  *
@@ -42,7 +43,7 @@ export type DailyDigTierId = 'gold' | 'silver' | 'bronze' | 'none';
 
 /** What a recorded Daily Dig round scored and paid. */
 export interface PmdDailyRecord {
-    /** UTC day of the last recorded round; absent = never played. */
+    /** Game day of the last recorded round; absent = never played. */
     digDay?: string;
     /** Points scored that round. */
     digScore?: number;
@@ -83,7 +84,7 @@ export interface DailyDigOutcome {
  * Deliberately an exact day-key match rather than `>=`: a record stamped
  * with a day the world has since moved past is yesterday's round, and a
  * record stamped AHEAD of the day being asked about (only reachable by
- * restoring a save made in a later UTC day) still names a different day than
+ * restoring a save made on a later game day) still names a different day than
  * today's, so it neither blocks nor permits by accident.
  */
 export function digPlayed(record: PmdDailyRecord, dayKey: string): boolean {

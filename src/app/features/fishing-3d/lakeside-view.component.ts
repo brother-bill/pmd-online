@@ -19,7 +19,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../core/services/dialog/dialog.service';
 import { type InputDevice, InputDeviceService } from '../../core/services/input/input-device.service';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
-import { DailyCycleService } from '../../core/services/daily/daily-cycle.service';
+import { ServerClock } from '../../core/services/clock/server-clock.service';
 import { AssetService } from '../../core/services/asset.service';
 import {
     type CatchDestination,
@@ -544,7 +544,7 @@ export class LakesideViewComponent {
     readonly leave = output<void>();
 
     protected readonly lakeQuality = inject(LakeQualitySettingService);
-    private readonly daily = inject(DailyCycleService);
+    private readonly clock = inject(ServerClock);
     private readonly bindings = inject(InputBindingsService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly scenes = inject(SceneService);
@@ -630,8 +630,8 @@ export class LakesideViewComponent {
         }),
     );
 
-    /** One server-time resolution, advanced with a monotonic clock while open. */
-    private readonly now = signal(new Date());
+    /** `ServerClock.now()`, re-read every `clockCheckMs` and on each re-sync. */
+    private readonly now = signal(this.clock.now());
     private readonly nightTarget = computed(() => lakeNightTarget(this.now()));
     /** Which twilight the blend passes through: dawn before noon, dusk after. */
     private readonly twilight = computed(() => lakeTwilightAt(this.now()));
@@ -652,20 +652,18 @@ export class LakesideViewComponent {
 
     private scene: LakesideScene | null = null;
     private parkedLoop: ParkableLoop | null = null;
-    private timeAnchorMs = Date.now();
-    private monotonicAnchorMs = performance.now();
     private readonly previousStrikeButtons = new Set<number>();
     /**
      * False until the pad has been read once: an A still down from the walk
      * up to the pier is a button that was ALREADY held, not a press.
      */
     private strikePrimed = false;
-    private destroyed = false;
 
     constructor() {
         const destroyRef = inject(DestroyRef);
-        const clock = setInterval(() => this.advanceServerClock(), FISHING_3D.clockCheckMs);
-        void this.resolveServerClock();
+        const clock = setInterval(() => this.readClock(), FISHING_3D.clockCheckMs);
+        const unsync = this.clock.onSync(() => this.readClock());
+        void this.clock.ensureSynced();
         void this.fishing.loadSettings().catch(error => console.error('[Lakeside] settings could not be read', error));
         // At rest the lake is "ready to cast" — said from the first frame, not
         // only once a line has gone out and come back.
@@ -746,10 +744,10 @@ export class LakesideViewComponent {
         this.bindReel();
 
         destroyRef.onDestroy(() => {
-            this.destroyed = true;
             // A cast never outlives the view drawing it.
             if (this.fishing.active()) void this.fishing.leave();
             clearInterval(clock);
+            unsync();
             unbindInput();
             uninstallProbe();
             this.releaseControlsClaim?.();
@@ -883,18 +881,8 @@ export class LakesideViewComponent {
         return pose;
     }
 
-    /** Use the day endpoint once, then advance that timestamp locally without polling. */
-    private async resolveServerClock(): Promise<void> {
-        const resolved = await this.daily.resolve();
-        const timestamp = Date.parse(resolved.serverTime);
-        if (!Number.isFinite(timestamp) || this.destroyed) return;
-        this.timeAnchorMs = timestamp;
-        this.monotonicAnchorMs = performance.now();
-        this.now.set(new Date(timestamp));
-    }
-
-    private advanceServerClock(): void {
-        this.now.set(new Date(this.timeAnchorMs + (performance.now() - this.monotonicAnchorMs)));
+    private readClock(): void {
+        this.now.set(this.clock.now());
     }
 
     /**

@@ -447,7 +447,10 @@ function itemLine(item: ItemDef): string {
         parts.push('Mega stone: the matching species holds it and enters dungeons already Mega Evolved.');
     }
     if (item.evolutionItem) parts.push('Used up at the Luminous Spring, not carried into battle.');
-    if (item.shopWeight === 0 && item.category !== 'furniture') parts.push('Kecleon never stocks it.');
+    // Crafting stock and tools are sold from fixed shelves, never a daily
+    // roll (doc 53 §2.3), so a zero weight says nothing about where to buy.
+    const shelved = item.category === 'furniture' || item.category === 'material' || item.category === 'tool';
+    if (item.shopWeight === 0 && !shelved) parts.push('Kecleon never stocks it.');
     if (item.stackable === false) parts.push('Does not stack — every copy takes its own bag slot.');
     if (item.vaultEligible) parts.push('May be listed at Pelipper’s Trade Post.');
     return parts.join(' ');
@@ -471,7 +474,7 @@ export const FOOD_TABLE = itemTable('Food, berries and drinks',
     i => i.category === 'food' || i.category === 'berry' || i.category === 'drink');
 export const SEED_ORB_TABLE = itemTable('Seeds and orbs',
     i => i.category === 'seed' || i.category === 'orb');
-export const HELD_TABLE = itemTable('Held items and tools', isPlainHeld);
+export const HELD_TABLE = itemTable('Held items', isPlainHeld);
 export const STONE_TABLE = itemTable('Mega stones and evolution items',
     i => !!i.megaStone || !!i.evolutionItem);
 export const THROWABLE_TM_TABLE = itemTable('Ammunition and TMs',
@@ -485,6 +488,13 @@ export const THROWABLE_TM_TABLE = itemTable('Ammunition and TMs',
  */
 export const KEY_BOX_TABLE = itemTable('Keys, deposit boxes and the Link Box',
     i => i.category === 'key' || i.category === 'box');
+/**
+ * Crafting stock and tools (doc 53 §1), one table each: a material is spent
+ * at a station, a tool is kept. Neither is used from the bag, so neither
+ * belongs beside the consumables.
+ */
+export const MATERIAL_TABLE = itemTable('Crafting materials', i => i.category === 'material');
+export const TOOL_TABLE = itemTable('Tools', i => i.category === 'tool');
 
 /** The Specs, found by the flags the engine gates on — never by id. */
 export const XRAY_ITEMS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
@@ -981,7 +991,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'The bag', bullets: [
                 `Your bag holds a number of slots set by team rank, from ${RANK_TIERS[0].bagSlots} to ${RANK_TIERS[RANK_TIERS.length - 1].bagSlots}. Rank-ups are worked out in town, never mid-run, so the bag never changes size while you are underground.`,
-                `A stackable item fills a slot to ${BALANCE.itemStackCap} and then opens another. Held items, TMs and furniture never stack, so each copy costs a slot of its own.`,
+                `A stackable item fills a slot to ${BALANCE.itemStackCap} and then opens another. Held items, TMs, tools and furniture never stack, so each copy costs a slot of its own.`,
                 'An item you cannot fit is not lost. It is owed to you, and offered back at a make-room panel in town, exactly once.',
                 'A Sticky Trap glues one pile shut: it cannot be used, thrown, given, dropped, sold or deposited, and it survives saving and even a collapse. The Cleanse Orb is the only cure.',
                 'The same trap can glue on what a Pokémon is HOLDING instead. Only the leader carries the bag, so a partner who steps on one risks its held item and nothing else; a stuck held item cannot be taken back, swapped, given away or even shaken loose by a Trip Trap, and it rides home with its holder. Again the Cleanse Orb is the only cure — and it frees the team as well as the bag.',
@@ -1027,7 +1037,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `There are ${ITEM_COUNTS.total} item rows in the game, of which ${ITEM_COUNTS.furniture} are furniture, wallpapers and floors for your home; those are browsed at Wares rather than listed here. The rest are below, generated from the registry.`,
                 'Every description is the one the game’s own information panel shows you, so nothing here can quietly disagree with what you read in the bag.',
             ], table: FOOD_TABLE, extraTable: SEED_ORB_TABLE },
-            { title: 'Held items, tools and ammunition', table: HELD_TABLE, extraTable: THROWABLE_TM_TABLE },
+            { title: 'Held items and ammunition', table: HELD_TABLE, extraTable: THROWABLE_TM_TABLE },
             { title: 'The Specs, and what you are allowed to see', paragraphs: [
                 `Two held items change what you can see rather than what you can do, and the leader is the one who has to be wearing them — an ally holding a pair does nothing for the team.`,
                 `${XRAY_ITEMS.map(i => i.name).join(' and ')} put items and other Pokémon on the minimap through ground you have never walked on. ${ZOOM_ITEMS.map(i => i.name).join(' and ')} unlock the dungeon camera: with them the mouse wheel and a two-finger pinch move the view between ×${BALANCE.dungeonZoom.min} and ×${BALANCE.dungeonZoom.max}, a wheel notch at a time or smoothly under a pinch.`,
@@ -1050,6 +1060,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: KEY_BOX_TABLE,
             difference: 'The original games’ boxes hold *exclusive items* — held items locked to one species, a category this game does not have. Rather than invent one, a box here holds one of the things you otherwise cannot find lying on a floor at all. Xatu also charges nothing: his counter in the original games is an appraisal, and so is this one.',
             note: 'A box is one appraisal, so boxes never stack. Xatu refuses to open one when your bag has no room for what is inside, rather than opening it and dropping the prize.' },
+            { title: 'Crafting materials and tools', paragraphs: [
+                `A material is crafting stock: wood, string, ore and the like, made to be spent on something else. It stacks to ${BALANCE.itemStackCap} in a slot like any other pile.`,
+                'A tool is kept, never used up. The Watering Can is one: it is what lets you water a flower, and owning it is the whole of what it does. A tool never stacks, because a second copy does nothing the first does not.',
+                'Neither is ever found on a dungeon floor or rolled into a Kecleon counter’s daily stock, and neither can be listed at Pelipper’s Trade Post. Kangaskhan files both under Base & garden, and the green Kecleon buys them back — except the Watering Can, which is worth nothing to anyone but you.',
+            ], table: MATERIAL_TABLE, extraTable: TOOL_TABLE },
         ],
     },
     {
@@ -1141,7 +1156,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Every badge is drawn from one place in the game data, and every screen that shows one — the hub menu, the guild register, your party, the visit directory, the chat log, the rank-up ceremony — reads it from there and announces the tier by name. The art is the missing piece: the asset CDN carries no rank badge sprites, so each tier still draws as an emoji until a set is made.',
             ], table: RANK_TABLE },
             { title: 'The bulletin board', bullets: [
-                'A new board is generated every day at midnight UTC, from the date alone, which means every player in the world sees the same jobs. You can play the board offline; the same list is produced on your own device from the same rule.',
+                'A new board is generated every day at 2 AM US Eastern (ET), when the game day starts, from that date alone, which means every player in the world sees the same jobs. You can play the board offline; the same list is produced on your own device from the same rule.',
                 'Five kinds of job: rescue a Pokémon, defeat an outlaw, find an item, deliver an item, and escort somebody fragile to a destination.',
                 `You may hold ${BOARD.maxAcceptedMissions} accepted jobs at once, and several can resolve in the same run — that is encouraged, not an exploit.`,
                 'A job pays money and rank points by difficulty, and some pay an item. Deeper target floors pay more than shallow ones in the same dungeon.',

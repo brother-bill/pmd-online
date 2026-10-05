@@ -30,6 +30,7 @@ import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
 import type { PmdRestaurantRecord } from '../../../shared/lib/economy/restaurant-records';
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
+import type { PmdCraftingRecord } from '../../../shared/lib/crafting/crafting-records';
 import type { ShopSalesRecord } from '../shop/shop-sales';
 
 interface QuizAnswer {
@@ -434,6 +435,11 @@ export interface PmdTownRecords {
      * `WardrobeOwnershipService`; read with `wardrobeRecordOf`.
      */
     wardrobe?: PmdWardrobeRecord;
+    /**
+     * The recipes this player knows (doc 53 §5). Read with `craftingRecordOf`,
+     * grown with `learnRecipes`; unknown ids are kept and filtered at display.
+     */
+    crafting?: PmdCraftingRecord;
     /** Shop refreshes per day (doc 08 §3.1): tracks cost escalation. */
     shopRefreshes?: { dateUtc: string; counts: Partial<Record<'items' | 'tms' | 'megas' | 'wares', number>> };
     /**
@@ -457,8 +463,9 @@ export interface PmdTownRecords {
 /**
  * What the home records that is NOT its layout (doc 31 §2.3, D2 / §2.1, D4).
  *
- * `sleptDay` is the LOCAL day key (doc 24's per-player pacing rule,
- * `localDayKey`) the player last slept through in their own bed — the only
+ * `sleptDay` is the game day key (`gameDayKey`, #1453; a save from before
+ * that may hold a device-local key, healed on read by `TownRecordsService`)
+ * the player last slept through in their own bed — the only
  * in-home day advance there is, and what the garden tick reads to decide a
  * night has passed for this player.
  *
@@ -617,6 +624,8 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // no earned accessory owned — identity.
             // v6 added optional `shopSales` (the Kecleon sold ledger,
             // 2026-09-27). Absent = nothing sold today — identity.
+            // v7 added optional `crafting` (doc 53 §5, the known
+            // recipes). Absent = no recipe known — identity.
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -624,6 +633,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 4: (d: unknown) => d,
                 5: (d: unknown) => d,
                 6: (d: unknown) => d,
+                7: (d: unknown) => d,
             },
         },
         pmdBag: {

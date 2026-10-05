@@ -23,6 +23,10 @@ export enum ItemCategory {
     Throwable = 'throwable',
     /** Home furniture, wallpapers and floors (doc 22 §5.1). */
     Furniture = 'furniture',
+    /** Crafting stock, spent at a station (doc 53 §1). */
+    Material = 'material',
+    /** Owned, never consumed: the Watering Can, the Saw and Hammer (doc 53 §1). */
+    Tool = 'tool',
 }
 
 export interface ItemConfig {
@@ -46,6 +50,8 @@ const CATEGORY_MAP: Record<ItemCategoryId, ItemCategory> = {
     key: ItemCategory.Key,
     box: ItemCategory.Box,
     furniture: ItemCategory.Furniture,
+    material: ItemCategory.Material,
+    tool: ItemCategory.Tool,
 };
 
 export const ITEM_CONFIGS: Record<string, ItemConfig> = Object.fromEntries(

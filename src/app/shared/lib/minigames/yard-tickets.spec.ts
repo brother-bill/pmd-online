@@ -1,6 +1,6 @@
 import { BALANCE } from '../../config/balance.config';
 import { YARD_PRIZES, getYardPrize } from '../../config/yard-prizes';
-import { localDayKey } from '@singularity/pmd-contracts';
+import { gameDayKey } from '@singularity/pmd-contracts';
 import {
     claimYardPrize,
     emptyYardRecords,
@@ -105,38 +105,47 @@ describe('Play Yard tickets (doc 19 §5.1)', () => {
         expect(JSON.stringify(records)).toBe(snapshot);
     });
 
-    it('stamps the LOCAL calendar day, not the UTC one', () => {
-        // The yard used to stamp `toISOString()`, which is UTC: at UTC-7 an
-        // 18:00-Monday table was recorded as Tuesday and bought a second
-        // full allowance seven hours early, every day. `localDayKey` reads
-        // the device's own calendar, so the stamp is whatever the player's
-        // wall clock says the date is.
-        const evening = new Date(2026, 8, 9, 23, 30);
-        expect(localDayKey(evening)).toBe('2026-09-09');
-        expect(localDayKey(new Date(2026, 0, 5))).toBe('2026-01-05');
-        expect(localDayKey()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    it('stamps the game day: 05:59Z and 06:00Z (EDT) are different days', () => {
+        // One boundary for every player (#1453): 02:00 New York, whatever
+        // the device's zone or wall clock says.
+        const lateKey = gameDayKey(new Date('2026-09-10T05:59:00Z'));
+        const late = recordYardResult(emptyYardRecords(), 'chess', 'win', lateKey);
+        expect(late.records.day).toBe('2026-09-09');
+        const earlyKey = gameDayKey(new Date('2026-09-10T06:00:00Z'));
+        const early = recordYardResult(late.records, 'chess', 'win', earlyKey);
+        expect(early.records.day).toBe('2026-09-10');
+        expect(early.records.earnedToday).toBe(BALANCE.yardTicketsPerWin);
     });
 
-    it('heals a UTC stamp from the future rather than paying a second allowance', () => {
-        // What a save written by the old build looks like west of UTC: the
-        // counter is full and stamped with TOMORROW's date. Reading that as
-        // "not today" is exactly the free reset this must not hand out.
-        const now = new Date(2026, 8, 9, 18, 0);
-        const stale: YardRecords = {
+    it('heals a future JST stamp: no second allowance, none lost', () => {
+        // A save from the device-local build in Tokyo: the 10th there is
+        // still the 9th's game day in New York (18:00 EDT here).
+        const now = new Date('2026-09-09T22:00:00Z');
+        const today = gameDayKey(now);
+        const full: YardRecords = {
             ...emptyYardRecords(),
             day: '2026-09-10',
             earnedToday: BALANCE.yardTicketCapPerDay,
             tickets: BALANCE.yardTicketCapPerDay,
         };
-        const healed = yardRecordsForDay(stale, now);
+        const healed = yardRecordsForDay(full, now);
         expect(healed.day).toBe('2026-09-09');
-        expect(ticketsRemainingToday(healed, localDayKey(now))).toBe(0);
+        expect(ticketsRemainingToday(healed, today)).toBe(0);
 
-        // …and the genuinely old stamp still rolls over.
-        const yesterday = yardRecordsForDay({ ...stale, day: '2026-09-08' }, now);
-        expect(ticketsRemainingToday(yesterday, localDayKey(now))).toBe(
-            BALANCE.yardTicketCapPerDay,
-        );
+        const partial = yardRecordsForDay({ ...full, earnedToday: 5, tickets: 5 }, now);
+        expect(partial).toMatchObject({ day: '2026-09-09', earnedToday: 5, tickets: 5 });
+        expect(ticketsRemainingToday(partial, today)).toBe(BALANCE.yardTicketCapPerDay - 5);
+    });
+
+    it('a past stamp resets, and is handed back untouched', () => {
+        const now = new Date('2026-09-09T22:00:00Z');
+        const yesterday: YardRecords = {
+            ...emptyYardRecords(),
+            day: '2026-09-08',
+            earnedToday: BALANCE.yardTicketCapPerDay,
+        };
+        expect(yardRecordsForDay(yesterday, now)).toBe(yesterday);
+        expect(ticketsRemainingToday(yesterday, gameDayKey(now))).toBe(BALANCE.yardTicketCapPerDay);
     });
 });
 

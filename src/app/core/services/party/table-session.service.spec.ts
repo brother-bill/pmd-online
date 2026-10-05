@@ -1,7 +1,7 @@
 import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { CONCENTRATION } from '../../../shared/lib/minigames/concentration';
-import { localDayKey } from '@singularity/pmd-contracts';
+import { gameDayKey } from '@singularity/pmd-contracts';
 import { emptyYardRecords, recordYardResult } from '../../../shared/lib/minigames/yard-tickets';
 import type { YardRecords, YardResult } from '../../../shared/lib/minigames/yard-tickets';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -9,6 +9,7 @@ import type { TableSnapshot } from '../../../shared/lib/multiplayer/seq-table';
 import { PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
 import { TableSessionService } from './table-session.service';
+import { FakeServerClock } from '../../../../testing/fake-server-clock';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { homeTableOpening } from '../../../shared/lib/home/home-interact';
 import type { PlacedItem } from '../../../shared/lib/home/placement';
@@ -59,8 +60,8 @@ class SoloPartySession {
 class FakeSave {
     records: YardRecords = emptyYardRecords();
     getYardRecords = () => Promise.resolve(this.records);
-    recordYardTable = (gameId: string, result: YardResult, now = new Date()) => {
-        const award = recordYardResult(this.records, gameId, result, localDayKey(now));
+    recordYardTable = (gameId: string, result: YardResult, now: Date) => {
+        const award = recordYardResult(this.records, gameId, result, gameDayKey(now));
         this.records = award.records;
         return Promise.resolve(award);
     };
@@ -86,6 +87,7 @@ describe('TableSessionService — offline tables (doc 26 §2)', () => {
             providers: [
                 { provide: PartySessionService, useClass: SoloPartySession },
                 { provide: SaveService, useValue: save },
+                new FakeServerClock('2026-09-09T16:00:00Z').provider(),
             ],
         });
         table = TestBed.inject(TableSessionService);
@@ -367,6 +369,7 @@ describe('TableSessionService — two clients merge into one table', () => {
             providers: [
                 { provide: PartySessionService, useValue: new BusSession(id, bus) },
                 { provide: SaveService, useValue: new FakeSave() },
+                new FakeServerClock('2026-09-09T16:00:00Z').provider(),
                 { provide: TableSessionService },
             ],
         });

@@ -92,6 +92,10 @@ function shopCandidates(): { key: string; weight: number }[] {
             const item = ITEM_REGISTRY[key];
             if (!item || pricing.shopWeight <= 0) return false;
             if (item.megaStone || item.evolutionItem) return false;
+            // Crafting stock and tools are for a station at home, never for
+            // a dungeon floor (doc 53 §1.3). Their `shopWeight: 0` already
+            // keeps them out; this keeps them out after a weight changes.
+            if (item.category === 'material' || item.category === 'tool') return false;
             return item.category !== 'tm' && item.category !== 'furniture';
         })
         .map(([key, pricing]) => ({ key, weight: pricing.shopWeight }));

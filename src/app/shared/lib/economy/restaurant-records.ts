@@ -1,4 +1,4 @@
-import { hashString } from '@singularity/pmd-contracts';
+import { gameDayKey, hashString, healGameDayStamp } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { BLUEPRINTS } from '../../config/restaurant/blueprints';
 import { RECIPES } from '../../config/recipes.config';
@@ -25,8 +25,10 @@ import { cafeNameOf, checkCafeName } from '../kitchen/cafe-sign';
  * SANITISER — a save written by a newer or a broken client is read field by
  * field, and a field that is not what it claims to be reads as empty.
  *
- * Day keys are the player's LOCAL calendar day (`localDayKey`): the budget is
- * a pacing cap on one player, the dojo's rule (`day-key.ts`).
+ * Day keys are the GAME day (`gameDayKey`, 02:00 America/New_York — owner
+ * decision #1453), the boundary every other cap and the daily content roll
+ * on. A save written before that holds device-local keys; the budget's
+ * stamp is healed on read (`restaurantRecordForDay`).
  */
 
 const R = BALANCE.restaurant;
@@ -42,7 +44,7 @@ export interface RestaurantBankDay {
 export interface RestaurantBank {
     runId: string;
     days: RestaurantBankDay[];
-    /** LOCAL day key the bank was opened on — the 7-day stale rule reads it. */
+    /** Game day key the bank was opened on — the 7-day stale rule reads it. */
     since: string;
 }
 
@@ -60,7 +62,7 @@ export interface PmdRestaurantRecord {
     bestRun?: { days: number; takings: number; at: string };
     /** Pay-once keys — a one-day service's id, or `runId:day` — newest last, bounded. */
     paidServices: string[];
-    /** LOCAL day key `pokeToday` counts for. */
+    /** Game day key `pokeToday` counts for. */
     dayKey?: string;
     /** Café Poké minted today — D5's budget (replaces D2's service count). */
     pokeToday?: number;
@@ -167,9 +169,28 @@ export function renameCafe(record: PmdRestaurantRecord, raw: string): PmdRestaur
     return next;
 }
 
-/** The record with its budget rolled over to `dayKey` (a new local day starts at 0). */
+/**
+ * The record with its budget's stamp healed onto the game day of `now`
+ * (`healGameDayStamp`) and nothing else moved: a stamp ahead of today — a
+ * device-local key written east of New York — is clamped to today, so the
+ * Poké it counted stays counted. The SAME object when nothing moved; a new
+ * one is a heal for the caller to persist, or the clamped stamp reads as
+ * "today" again on the next game day and that Poké counts twice.
+ */
+export function healRestaurantRecord(record: PmdRestaurantRecord, now: Date): PmdRestaurantRecord {
+    const dayKey = healGameDayStamp(record.dayKey, gameDayKey(now));
+    return dayKey === record.dayKey || !dayKey ? record : { ...record, dayKey };
+}
+
+/**
+ * The record with its budget rolled over to `dayKey`, a game day key: a new
+ * day starts at 0, and a stamp AHEAD of `dayKey` is healed to it with its
+ * count kept (see `healRestaurantRecord`), never read as a new day.
+ */
 export function restaurantRecordForDay(record: PmdRestaurantRecord, dayKey: string): PmdRestaurantRecord {
-    return record.dayKey === dayKey ? record : { ...record, dayKey, pokeToday: 0 };
+    const healed = healGameDayStamp(record.dayKey, dayKey);
+    if (healed !== dayKey) return { ...record, dayKey, pokeToday: 0 };
+    return record.dayKey === dayKey ? record : { ...record, dayKey };
 }
 
 // ─── level and unlocks (§1.5) ───
@@ -368,7 +389,7 @@ export function payRun(current: PmdRestaurantRecord, end: RestaurantRunEnd, at: 
     };
 }
 
-/** Whole local days from one `YYYY-MM-DD` key to another. */
+/** Whole calendar days from one `YYYY-MM-DD` key to another. */
 function daysBetween(from: string, to: string): number {
     const parse = (key: string) => Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10));
     const a = parse(from);

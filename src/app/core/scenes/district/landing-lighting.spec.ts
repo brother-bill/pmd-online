@@ -14,6 +14,7 @@ import { animLayerTextureKey } from './district-anim-layer';
 import { belowTextureKey } from './district-descriptor';
 import { readDistrictMap, type TiledMapJson } from './district-map';
 import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from './district-plumbing';
+import { newYorkTime } from '../../../../testing/civil-time';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
@@ -57,7 +58,7 @@ function setup(reducedMotion = false, warmSea = true) {
     const load = Object.assign(new TestEventEmitter(), { spritesheet: vi.fn(), start: vi.fn() });
     const anims = { exists: vi.fn(() => false), create: vi.fn(), generateFrameNumbers: vi.fn(() => []) };
     Object.assign(scene, { scene: { isActive: () => true }, anims, load });
-    let date = new Date(2026, 9, 3, 12);
+    let date = newYorkTime(2026, 9, 3, 12);
     const clock = {
         now: () => date,
         profile: () => ({ ...LANDING_LIGHTING, reducedMotion }),
@@ -72,7 +73,7 @@ function setup(reducedMotion = false, warmSea = true) {
         return { lighting, base };
     };
     const tick = (hour: number, minute = 0, second = 0) => {
-        date = new Date(2026, 9, 3, hour, minute, second);
+        date = newYorkTime(2026, 9, 3, hour, minute, second);
         events.emit('postupdate');
         return lightingAtTime(date, { ...LANDING_LIGHTING, reducedMotion });
     };

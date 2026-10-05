@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
-import { utcDayKey } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent, type PmdTab } from '../../../dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { RestaurantRecordsService } from '../../../../../core/services/restaurant/restaurant-records.service';
+import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { getFurnitureDef } from '../../../../config/furniture-registry';
 import { getItemDef } from '../../../../config/item-registry';
@@ -246,6 +246,7 @@ export class SpindaShopComponent {
     private readonly records = inject(RestaurantRecordsService);
     private readonly save = inject(SaveService);
     private readonly trans = inject(TranslationService);
+    private readonly serverClock = inject(ServerClock);
 
     protected readonly tabKeys: readonly SpindaTab[] = ['quests', 'milestones', 'cosmetics'];
     protected readonly slots = CAFE_COSMETIC_SLOTS;
@@ -258,8 +259,8 @@ export class SpindaShopComponent {
     protected readonly money = signal(0);
     protected readonly busy = signal(false);
     protected readonly status = signal('');
-    /** The UTC day the board was opened on — a board left open past midnight keeps its day. */
-    private readonly dayKey = utcDayKey(new Date());
+    /** The game day the board was opened on — a board left open past the rollover keeps its day. */
+    private readonly dayKey = this.serverClock.gameDay();
 
     protected readonly record = this.records.record;
     protected readonly level = computed(() => cafeLevel(this.record().xp));

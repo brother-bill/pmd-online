@@ -3,6 +3,7 @@ import { SaveService } from '../save/save.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 import { ItemGrantService } from '../grant/item-grant.service';
 import { ChatService } from '../chat/chat.service';
+import { ServerClock } from '../clock/server-clock.service';
 import {
     getYardPrize,
     yardPrizeGrantId,
@@ -52,7 +53,7 @@ type Claim =
  * 1. **Pay**, in ONE `mutateTownRecords` — the balance the price is checked
  *    against and the write that spends it cannot be split by a yard win (or
  *    a dojo win) landing in between. `claimYardPrize` is the rule; a refusal
- *    writes nothing.
+ *    writes nothing but a healed day stamp.
  * 2. **Deliver** through the prize kind's existing owner: a table goes
  *    through `ItemGrantService` (the bag, else the storeroom — the path the
  *    pond's furniture prizes take) under a deterministic grant id, and a
@@ -72,33 +73,42 @@ export class YardPrizeService {
     private readonly records = inject(TownRecordsService);
     private readonly grants = inject(ItemGrantService);
     private readonly chat = inject(ChatService);
+    private readonly clock = inject(ServerClock);
 
-    /** The yard records as of `now`, for the balance and the owned marks. */
-    ledger(now = new Date()): Promise<YardRecords> {
-        return this.save.getYardRecords(now);
+    /** The yard records as of now, for the balance and the owned marks. */
+    ledger(): Promise<YardRecords> {
+        return this.save.getYardRecords(this.clock.now());
     }
 
-    async buy(prizeId: string, now = new Date()): Promise<YardPurchase> {
+    async buy(prizeId: string): Promise<YardPurchase> {
         const prize = getYardPrize(prizeId);
         if (!prize || !yardPrizeOnSale(prize)) {
             return {
                 ok: false,
                 reason: prize ? 'not-on-sale' : 'unknown',
                 ...(prize ? { prize } : {}),
-                records: await this.ledger(now),
+                records: await this.ledger(),
                 short: 0,
             };
         }
 
+        const now = this.clock.now();
         const claim = await this.save.mutateTownRecords<Claim>(current => {
-            const records = yardRecordsForDay(current.yard ?? emptyYardRecords(), now);
+            const stored = current.yard ?? emptyYardRecords();
+            const records = yardRecordsForDay(stored, now);
+            // A refusal writes nothing — bar a heal of the stamp it read
+            // (`SaveService.getYardRecords` says why that one is written).
+            const healOnly = records === stored ? {} : { yard: records };
             if (records.prizes.includes(prize.id)) {
-                return { patch: {}, result: { ok: false, reason: 'owned', records, short: 0 } };
+                return {
+                    patch: healOnly,
+                    result: { ok: false, reason: 'owned', records, short: 0 },
+                };
             }
             const next = claimYardPrize(records, prize.id, prize.cost);
             if (!next) {
                 return {
-                    patch: {},
+                    patch: healOnly,
                     result: {
                         ok: false,
                         reason: 'short',
@@ -120,8 +130,8 @@ export class YardPrizeService {
      * table and the unlock list refuses a second phrase, so running this on
      * every visit hands over nothing twice. Returns the ledger it read.
      */
-    async reconcile(now = new Date()): Promise<YardRecords> {
-        const ledger = await this.ledger(now);
+    async reconcile(): Promise<YardRecords> {
+        const ledger = await this.ledger();
         for (const id of ledger.prizes) {
             const prize = getYardPrize(id);
             if (prize && yardPrizeOnSale(prize)) await this.deliver(prize);

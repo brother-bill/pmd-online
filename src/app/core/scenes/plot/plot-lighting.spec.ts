@@ -20,6 +20,7 @@ import { districtCacheKey } from '../district/district-descriptor';
 import type { DistrictDescriptor } from '../district/district-descriptor';
 import { PlotScene } from './plot.scene';
 import { HOUSE_LIGHTING, PLOT_LIGHTING, litPlotDescriptor, plotStructureTarget } from './plot-lighting';
+import { newYorkTime } from '../../../../testing/civil-time';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
@@ -42,7 +43,7 @@ function setup() {
     const fixture = sceneFixture();
     let hour = 21;
     const clock = {
-        now: () => new Date(2026, 9, 3, hour), profile: (p: object) => p,
+        now: () => newYorkTime(2026, 9, 3, hour), profile: (p: object) => p,
         subscribe: () => () => {},
     } as unknown as TownLightingService;
     const canvas = canvasFixture();
@@ -227,7 +228,7 @@ describe('plot lighting lifecycle', () => {
         expect(subject.player.inputLocked).toBe(false);
         expect(subject.departing).toBe(false); expect(subject.restaging).toBe(false);
         // Noon is sampled on recovery, rather than restoring the stale night frame.
-        expect(sprite.tintTopLeft).toBe(lightingAtTime(new Date(2026, 9, 3, 12), PLOT_LIGHTING.forest).tint);
+        expect(sprite.tintTopLeft).toBe(lightingAtTime(newYorkTime(2026, 9, 3, 12), PLOT_LIGHTING.forest).tint);
         lighting.destroy(); lightingCache(scene.textures).destroy();
     });
 
