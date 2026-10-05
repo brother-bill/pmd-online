@@ -36,6 +36,26 @@ const RTT_SAMPLES_KEPT = 12;
 /** What a relay round trip is logged against: the world has one link, not one per peer. */
 export const MP_LOG_RELAY = 'relay';
 
+/**
+ * A player-trade step the log records (doc 54 TR-4), beside the `trade`
+ * action's own send/recv entries: what the messages DID. The two
+ * `take-after-*` are the outcomes the protocol detects but cannot prevent
+ * (doc 54 §4.4): a `take` for an escrow already taken back, and one for an
+ * escrow already refunded (only a modified client sends that).
+ */
+export type MpTradeLogEvent =
+    | 'ask'
+    | 'escrow'
+    | 'commit'
+    | 'settle'
+    | 'refund'
+    | 'reclaim'
+    | 'take-after-reclaim'
+    | 'take-after-refund';
+
+/** How many characters of a trade id the log keeps: enough to follow one trade, too few to answer for it. */
+const TRADE_TAG_CHARS = 4;
+
 /** One link, as `summary()` reports it. */
 export interface MpLogRttSummary extends MpRttStats {
     room: MpLogRoom;
@@ -382,6 +402,17 @@ export class MpEventLogService {
             ...(extra.peer ? { peer: this.aliases.alias(extra.peer) } : {}),
             ...(extra.detail ? { detail: scrubMpDetail(extra.detail, this.aliases) } : {}),
         });
+    }
+
+    /**
+     * One step of a player trade. `outcome` is a word (`out`, `prompt`,
+     * `busy`, `ok`, `refused`, …), and the trade id is kept as its first
+     * four characters only: the log follows a trade, it never holds the id
+     * a reply would have to quote. Items and counts are payload, so never.
+     */
+    trade(event: MpTradeLogEvent, tradeId: string, extra: { peer?: string | null; outcome?: string } = {}): void {
+        const detail = [event, extra.outcome, `#${tradeId.slice(0, TRADE_TAG_CHARS)}`].filter(Boolean).join(' ');
+        this.system('party', 'trade', { ...(extra.peer ? { peer: extra.peer } : {}), detail });
     }
 
     /** One measured round trip to `peerId`, or to the Zosma relay (`null`: the world's one link). */
