@@ -63,7 +63,7 @@ import {
     teamTopLevel,
     firstClearCapPreview,
     partyFirstClearCapPreview,
-    type FirstClearCapPreview,
+    type PartyFirstClearCapPreview,
 } from './dungeon-entry-info';
 import { availableStoryQuests } from '../../../config/story-quests';
 import type { StoryQuestDef } from '../../../config/story-quests';
@@ -191,8 +191,14 @@ interface EntryInfo {
     band: string;
     /** Null for the Pit — everyone enters at the same level, so none is recommended. */
     recommended: number | null;
-    /** The first-clear cap (doc 02 §3.1): null once cleared, and for the Pit/Raid. */
+    /**
+     * The first-clear cap (doc 02 §3.1) the party WILL enter under: null once
+     * cleared, for the Pit/Raid, and online when only a teammate's record
+     * could bring it (the note says so instead — no member reads "capped").
+     */
     levelCap: number | null;
+    /** Online only: why the party is, or may be, capped (doc 55 §4.7). */
+    partyCapNote: string | null;
     facts: EntryFact[];
     rules: string[];
     storyQuests: StoryQuestDef[];
@@ -477,22 +483,21 @@ interface EntryInfo {
                     <li class="row">
                         <span>
                             {{ entrant.species }}
-                            <!-- Entering from here makes you the host. Your
-                                 first clear caps EVERY entrant (owner,
-                                 2026-10-05); once you have cleared it the
-                                 cap is null here and each teammate's own
-                                 record, which this client cannot read,
-                                 decides theirs. -->
+                            <!-- The run has one cap: anyone's first clear
+                                 caps EVERY entrant (owner, 2026-10-05). Your
+                                 own first clear makes it certain and marks
+                                 each row; once you have cleared it only a
+                                 teammate's record, which this client cannot
+                                 read before the run starts, could bring it,
+                                 so the rows stay plain and the note says so. -->
                             <small>{{ memberLevelLabel(entrant.level) }}</small>
                             @if (entrant.name) { <small>· {{ entrant.name }}</small> }
                         </span>
                         <span class="slot">{{ entrant.slot }}</span>
                     </li>
                     }
-                    @if (entry.levelCap !== null) {
-                    <li class="row note">
-                        {{ t('dungeon_select.info.first_clear.party_host', { level: entry.levelCap }) }}
-                    </li>
+                    @if (entry.partyCapNote) {
+                    <li class="row note">{{ entry.partyCapNote }}</li>
                     }
                     <li class="row note">{{ t('dungeon_select.info.party_online_note') }}</li>
                     } @else { @for (member of party(); track member.id) {
@@ -1728,36 +1733,52 @@ export class DungeonSelectDialogComponent {
 
     /**
      * What the first-clear cap does here: to your party, or online to every
-     * entrant — partners stay home, and your first clear as the run's host
-     * caps everyone who follows you in (`partyFirstClearCapPreview`).
+     * entrant — partners stay home, and any entrant's first clear caps
+     * everyone, you included (`partyFirstClearCapPreview`).
      */
-    private firstClearPreview(row: DungeonRow): FirstClearCapPreview | null {
-        return this.onlineParty()
-            ? partyFirstClearCapPreview(row.def, row.cleared, this.onlineEntrants())
-            : firstClearCapPreview(row.def, row.cleared, this.party());
+    private firstClearPreview(row: DungeonRow): PartyFirstClearCapPreview | null {
+        if (this.onlineParty()) {
+            return partyFirstClearCapPreview(row.def, row.cleared, this.onlineEntrants());
+        }
+        const solo = firstClearCapPreview(row.def, row.cleared, this.party());
+        return solo && { ...solo, certain: true };
     }
 
-    /** The pane's first-clear lines (doc 02 §3.1): the cap, who it touches, the terms. */
-    private firstClearRules(cap: FirstClearCapPreview): string[] {
+    /**
+     * The pane's first-clear lines (doc 02 §3.1): the cap, who it touches, the
+     * terms — in the conditional when only a teammate's first clear could
+     * bring it.
+     */
+    private firstClearRules(cap: PartyFirstClearCapPreview): string[] {
+        const names = cap.affected
+            .map(member =>
+                this.t('dungeon_select.info.first_clear.member', {
+                    species: member.species,
+                    level: member.ownLevel,
+                }),
+            )
+            .join(', ');
         const affects =
             cap.affected.length === 0
                 ? this.t('dungeon_select.info.first_clear.affects_none')
-                : this.t('dungeon_select.info.first_clear.affects', {
-                      level: cap.level,
-                      names: cap.affected
-                          .map(member =>
-                              this.t('dungeon_select.info.first_clear.member', {
-                                  species: member.species,
-                                  level: member.ownLevel,
-                              }),
-                          )
-                          .join(', '),
-                  });
+                : cap.certain
+                  ? this.t('dungeon_select.info.first_clear.affects', { level: cap.level, names })
+                  : this.t('dungeon_select.info.first_clear.affects_party', { level: cap.level, names });
         return [
-            this.t('dungeon_select.info.first_clear.rule', { level: cap.level }),
+            cap.certain
+                ? this.t('dungeon_select.info.first_clear.rule', { level: cap.level })
+                : this.t('dungeon_select.info.first_clear.rule_party', { level: cap.level }),
             affects,
             this.t('dungeon_select.info.first_clear.terms'),
         ];
+    }
+
+    /** Online: why the party is, or may be, capped. Solo has nothing to add. */
+    private partyCapNote(cap: PartyFirstClearCapPreview | null): string | null {
+        if (!cap || !this.onlineParty()) return null;
+        return cap.certain
+            ? this.t('dungeon_select.info.first_clear.party_self', { level: cap.level })
+            : this.t('dungeon_select.info.first_clear.party_any', { level: cap.level });
     }
 
     protected readonly info = computed<EntryInfo | null>(() => {
@@ -1799,7 +1820,8 @@ export class DungeonSelectDialogComponent {
             title: row.def.displayName,
             band: this.t('dungeon_select.info.band', { band: row.band }),
             recommended,
-            levelCap: cap?.level ?? null,
+            levelCap: cap?.certain ? cap.level : null,
+            partyCapNote: this.partyCapNote(cap),
             facts: [
                 this.fact('recommended', this.t('dungeon_select.info.value.recommended', { level: recommended })),
                 this.fact(
@@ -1825,6 +1847,7 @@ export class DungeonSelectDialogComponent {
             band: this.t('dungeon_select.pit_band'),
             recommended: null,
             levelCap: null,
+            partyCapNote: null,
             facts: [
                 this.fact('floors', this.t('dungeon_select.info.value.floors_endless')),
                 this.fact(
@@ -1857,6 +1880,7 @@ export class DungeonSelectDialogComponent {
             band: this.t(claimed ? 'dungeon_select.raid_band_claimed' : 'dungeon_select.raid_band'),
             recommended,
             levelCap: null,
+            partyCapNote: null,
             facts: [
                 this.fact('recommended', this.t('dungeon_select.info.value.recommended', { level: recommended })),
                 this.fact(

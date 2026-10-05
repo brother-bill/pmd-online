@@ -123,12 +123,24 @@ its own levels) rather than on every row of a 104-entry list.
   - A Joy/Golden Seed raises the REAL level; a Doom Seed lowers it, and one
     that brings it down to the cap ends the cap.
   - `persistLeader` writes `bankedLevel(stats)`, never `stats.level`.
-- **Decided once, at entry, per client.** `DungeonScene` latches it from
-  THIS client's clear record. In a party each client caps its own team: a
-  veteran helping a newcomer plays uncapped, the newcomer is capped. The
-  host's mirror of a teammate is rebuilt from the owner's presence beat
-  (level, HP, attack/defence), so host-authoritative combat sees the
-  capped body. Rescue runs are expeditions and follow the same rule.
+- **Decided once, at entry — and once for the whole party (owner,
+  2026-10-05; doc 55 §4.7).** Solo, `DungeonScene` latches it from this
+  save's clear record. In a party the run has ONE cap: no member enters
+  uncapped while any member of the run has not cleared the dungeon. The
+  member who presses Enter or Resume asks every connected member over the
+  mission-plan exchange (`MissionPlanResponse.cleared`, answered by
+  `MissionPlanAnswerService` from whichever town scene the member stands
+  in), and the run start carries `hostFirstClear` when the starter or any
+  member has not cleared it (`hub-world/party-run-start.ts`). Every member
+  then enters capped, veterans included, so a veteran starting or resuming
+  lifts nothing. Decided defaults (doc 55 §5): a member who does not answer
+  within `partyMissionPlanWaitMs`, or answers without `cleared` (an older
+  build), counts as not cleared; a late joiner is capped by their own record
+  and does not re-cap the members already inside. A resume asks again —
+  `PmdRunState` keeps no cap. The host's mirror of a teammate is rebuilt
+  from the owner's presence beat (level, HP, attack/defence), so
+  host-authoritative combat sees the capped body. Rescue runs are
+  expeditions and follow the same rule.
 - **Other rules still govern.** The Pit (Lv 5 copies), raids and dojo bouts
   are exempt (`capRunKind()`); their own entry rule decides, and a pit
   segment never brings its dungeon's cap in (Tiny Woods' Lv 3 would
@@ -136,8 +148,11 @@ its own levels) rather than on every row of a 104-entry list.
   if a map ever carries a cap of its own; none does today.
 - **Seen before and during.** The gate's info pane lists
   "First clear: party capped to Lv N", who it touches, and each capped
-  member as "Lv 30 → Lv 20 (capped)". In the run the HUD shows the capped
-  level with a "Capped" tag, in words.
+  member as "Lv 30 → Lv 20 (capped)". Online, a viewer who has cleared it
+  cannot see teammates' records before the run starts, so the pane says the
+  party is capped "if anyone entering has not cleared it" and who that would
+  touch, without marking any row. In the run the HUD shows the capped level
+  with a "Capped" tag, in words.
 - **Never below the starting level (owner, 2026-09-28).** Tiny Woods is
   recommended for Lv 3 and dungeon 2 for Lv 4, under the starters' Lv 5.
   Capped literally, a new save's first dungeon would be played at Lv 3

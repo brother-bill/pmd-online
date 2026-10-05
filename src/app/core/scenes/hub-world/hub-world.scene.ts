@@ -52,11 +52,7 @@ import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
 import { getStoryQuest } from '../../../shared/config/story-quests';
-import {
-    buildDungeonMissionPlan,
-    conflictingStoryMissions,
-    type DungeonMissionPlan,
-} from '../../../shared/lib/missions/run-missions';
+import type { DungeonMissionPlan } from '../../../shared/lib/missions/run-missions';
 import {
     REGISTERED_LABEL_KEY,
     REGISTERED_SEAL_EMOJI,
@@ -64,6 +60,8 @@ import {
 import { RegistryService } from '../../services/registry/registry.service';
 import { resumeFrozenRaid } from './frozen-raid';
 import { classifyRejoinFollow } from './rejoin-follow';
+import { startPartyRun } from './party-run-start';
+import { MissionPlanAnswerService } from '../../services/party/mission-plan-answer';
 import { HUB_BGM, STORY_BGM } from '../../../shared/config/music-registry';
 import {
     HUB_PLAYER_ANIMATIONS,
@@ -199,6 +197,7 @@ export class HubWorldScene extends DistrictScene {
     private readonly grants = inject(ItemGrantService);
     private readonly rejoin = inject(PartyRejoinService);
     private readonly progress = inject(ProgressService);
+    private readonly missionPlanAnswer = inject(MissionPlanAnswerService);
     private readonly dailyCycle = inject(DailyCycleService);
     private readonly db = inject(DatabaseService);
     private readonly rescue = inject(RescueService);
@@ -474,7 +473,6 @@ export class HubWorldScene extends DistrictScene {
         this.installAudioSettingsKey();
         if (isDevMode()) this.setupDevZoomKeys();
 
-        this.session.onMissionPlanRequest = dungeonId => this.acceptedMissionsFor(dungeonId);
         // Reload → rejoin (doc 10 §2). The hub is where this runs, not boot:
         // presence would otherwise claim we are standing in the square while
         // the title card is still up. One attempt per session — the service
@@ -2344,15 +2342,9 @@ export class HubWorldScene extends DistrictScene {
             shopTheftValue: state.shopTheftValue,
             lootedTiles: state.lootedTiles,
         });
-        if (this.session.isActive()) {
-            const missionPlan = await this.missionPlanForParty(def.id);
-            this.run.setMissionPlan(missionPlan);
-            this.session.broadcastRunStart(def.id, this.run.runSeed(), {
-                floor: resumeFloor,
-                missionPlan,
-                ...(await this.hostFirstClearFor(def)),
-            });
-        }
+        // The same negotiation as a fresh start: the cap is asked again of
+        // whoever is here now, never read back from the parked run.
+        if (this.session.isActive()) await this.startPartyRun(def.id, { floor: resumeFloor });
         void this.changeScene();
     }
 
@@ -2518,9 +2510,9 @@ export class HubWorldScene extends DistrictScene {
         // field remains a mixed-build bridge for a starter predating plans.
         this.run.setMissionPlan(payload.missionPlan ?? null);
         this.run.setSharedMissions(payload.missionPlan ? null : (payload.missions ?? null));
-        // The host's first clear caps us too, whatever our own record says.
-        // No field (the host has cleared it, or predates the field) leaves
-        // our own record in charge, exactly as before.
+        // Anyone's first clear caps us too, whatever our own record says.
+        // No field (every member has cleared it, or the starter predates the
+        // field) leaves our own record in charge, exactly as before.
         this.run.setHostFirstClear(payload.hostFirstClear === true);
         if (inProgress) this.run.setJoiningInProgress();
         void this.changeScene();
@@ -2618,79 +2610,48 @@ export class HubWorldScene extends DistrictScene {
         // Party sessions share the seed so everyone generates the
         // exact same floors (doc 10 §2) — and the starter's missions, so
         // every client stages identical objectives in identical order
-        if (this.session.isActive()) {
-            const missionPlan = await this.missionPlanForParty(def.id);
-            this.run.setMissionPlan(missionPlan);
-            this.session.broadcastRunStart(def.id, this.run.runSeed(), {
-                missionPlan,
-                ...(await this.hostFirstClearFor(def)),
-            });
-        }
+        if (this.session.isActive()) await this.startPartyRun(def.id);
         void this.changeScene();
     }
 
     /**
-     * The starter is the party's host for this run, and its clear record
-     * decides the first-clear cap for everyone (owner, 2026-10-05): latched
-     * on our own run for a rejoiner's answer, and spread into the broadcast
-     * only when it is a first clear — "cleared" is the field's absence,
-     * which is also what an older host sends.
+     * Ask every connected member for their accepted jobs and clear record,
+     * then broadcast the one owner-aware plan and the run's one first-clear
+     * cap (`party-run-start.ts`). Distinct story quests cannot both advance:
+     * the starter gets an inline, keyboard/gamepad/screen-reader operable
+     * choice and only that story enters the plan.
      */
-    private async hostFirstClearFor(def: DungeonDef): Promise<{ hostFirstClear?: true }> {
-        try {
-            await this.progress.whenLoaded();
-        } catch {
-            // No record to read: the dungeon scene enters us uncapped over
-            // it, so the party is not capped over it either.
-            this.run.setHostFirstClear(false);
-            return {};
-        }
-        const firstClear = !this.progress.isCleared(def.id);
-        this.run.setHostFirstClear(firstClear);
-        return firstClear ? { hostFirstClear: true } : {};
-    }
-
-    /** My accepted missions targeting this dungeon (the shared run list). */
-    private async acceptedMissionsFor(dungeonId: string): Promise<Mission[]> {
-        const docs = await this.save.getMissions();
-        return docs
-            .filter(d => d.status === 'accepted')
-            .map(d => d.missionJson as unknown as Mission)
-            .filter(m => m.dungeonId === dungeonId);
-    }
-
-    /**
-     * Ask every connected member for their accepted jobs, then make the one
-     * owner-aware plan every floor will stage. Distinct story quests cannot
-     * both advance: the starter gets an inline, keyboard/gamepad/screen-reader
-     * operable choice and only that story enters the plan.
-     */
-    private async missionPlanForParty(dungeonId: string): Promise<DungeonMissionPlan> {
-        const mine = await this.acceptedMissionsFor(dungeonId);
-        const offers = await this.session.collectMissionOffers(dungeonId, mine);
-        const stories = conflictingStoryMissions(offers);
-        let selectedStoryMissionId: string | undefined;
-        if (stories.length > 1) {
-            const result = await this.sayStory([
-                {
-                    text: this.storyText('story.hub.party_missions.story_choice'),
-                    choice: {
-                        id: 'party-story-mission',
-                        options: stories.map(mission => ({
-                            key: mission.id,
-                            label:
-                                getStoryQuest(mission.id.replace(/^story-/, ''))?.title ??
-                                mission.client,
-                        })),
-                    },
+    private startPartyRun(dungeonId: string, resume?: { floor: number }): Promise<void> {
+        return startPartyRun(
+            {
+                session: this.session,
+                answer: this.missionPlanAnswer,
+                run: this.run,
+                chooseStory: async stories => {
+                    const result = await this.sayStory([
+                        {
+                            text: this.storyText('story.hub.party_missions.story_choice'),
+                            choice: {
+                                id: 'party-story-mission',
+                                options: stories.map(mission => ({
+                                    key: mission.id,
+                                    label:
+                                        getStoryQuest(mission.id.replace(/^story-/, ''))?.title ??
+                                        mission.client,
+                                })),
+                            },
+                        },
+                    ]);
+                    // A scene teardown can close the box without a result.
+                    // Advancing NO story is the safe answer; choosing the
+                    // first would silently write somebody's unrelated save
+                    // after the player chose nothing.
+                    return result['party-story-mission'] ?? '';
                 },
-            ]);
-            // A scene teardown can close the box without a result. Advancing
-            // NO story is the safe answer; choosing the first would silently
-            // write somebody's unrelated save after the player chose nothing.
-            selectedStoryMissionId = result['party-story-mission'] ?? '';
-        }
-        return buildDungeonMissionPlan(dungeonId, offers, selectedStoryMissionId);
+            },
+            dungeonId,
+            resume,
+        );
     }
 
     /** Seed of my claimed rescue job in this dungeon, if I carry its mission. */
@@ -2735,7 +2696,6 @@ export class HubWorldScene extends DistrictScene {
         this.emoteStage = undefined;
         this.river?.destroy();
         this.river = undefined;
-        this.session.onMissionPlanRequest = undefined;
         this.session.onEmote = undefined;
         this.hubMenu.onUseMove = undefined;
         if (this.galleryStage) {
