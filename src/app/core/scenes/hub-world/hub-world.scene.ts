@@ -804,7 +804,7 @@ export class HubWorldScene extends DistrictScene {
      *
      * Who it is comes from `DailyCycleService`: api-time's answer when it can
      * be had, the identical pure function on the device clock when it cannot
-     * (doc 21 §6 fallback 1). Either way every player on a given UTC day gets
+     * (doc 21 §6 fallback 1). Either way every player on a given game day gets
      * the same visitor, which is the whole promise of the feature — and an
      * offline player is never told anything is wrong, because from where they
      * stand nothing is.

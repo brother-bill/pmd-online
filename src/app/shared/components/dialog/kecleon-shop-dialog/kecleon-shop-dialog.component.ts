@@ -872,7 +872,7 @@ export class KecleonShopDialogComponent {
     protected readonly refreshCount = signal(0);
     protected readonly nextRefreshCost = signal(0);
     /**
-     * The UTC day the shelf on screen was rolled for — `DailyCycleService`'s
+     * The game day the shelf on screen was rolled for — `DailyCycleService`'s
      * key, so api-time's clock whenever it answers. A sale is booked against
      * THIS day and the refresh index below, not whatever the clock says by
      * the time the purchase lands.

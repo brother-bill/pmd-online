@@ -2,7 +2,6 @@ import { HomeRoomsDialogComponent, type HomeRoomsData } from '../../../shared/co
 import { Injector, effect, inject, signal, untracked } from '@angular/core';
 import type { EffectRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { utcDayKey } from '@singularity/pmd-contracts';
 import { interactInRoom, roomInteractionCell, handoffRoom } from './room-input';
 import { Scenes } from '../../../shared/enums/scenes';
 import { roomDescriptor, roomMap, roomColliders, safeRoomCell, tentRoom, atRoomDoor } from './room-map';
@@ -120,6 +119,7 @@ import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion'
 import { districtArtVisit } from '../district/district-lighting';
 import { litPlotDescriptor, plotStructureTarget } from './plot-lighting';
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
+import { ServerClock } from '../../services/clock/server-clock.service';
 
 /**
  * Where the west road goes before anybody has said (doc 33 §3, W5a).
@@ -247,6 +247,7 @@ export class PlotScene extends DistrictScene {
     private readonly dungeonLoader = inject(DungeonLoaderService);
     private readonly particles = inject(ParticleLoaderService);
     private readonly records = inject(TownRecordsService);
+    private readonly serverClock = inject(ServerClock);
     private readonly garden = inject(GardenService);
     private readonly terrains = inject(HomeTerrainService);
     private readonly plotCrashReports = inject(CrashReportService);
@@ -3205,7 +3206,7 @@ export class PlotScene extends DistrictScene {
         this.residentTalkBusy = true;
         void (async () => {
             try {
-                const dayKey = utcDayKey(new Date());
+                const dayKey = this.serverClock.gameDay();
                 const base = this.residentsService.lineKey(
                     { id: resident.id, species: resident.name } as never,
                     dayKey,

@@ -1,5 +1,4 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { utcDayKey } from '@singularity/pmd-contracts';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import type { KitchenChefSeat, KitchenRunSetup } from '../../../shared/lib/kitchen/kitchen-machine';
 import { vetoThreshold } from '../../../shared/lib/multiplayer/seq-table';
@@ -8,6 +7,7 @@ import { DEFAULT_BLUEPRINT_ID } from '../../../shared/config/restaurant/blueprin
 import { PartySessionService } from '../party/party-session.service';
 import { TableSessionService } from '../party/table-session.service';
 import { ProgressService } from '../progress/progress.service';
+import { ServerClock } from '../clock/server-clock.service';
 import type {
     RestaurantCheckpointEntry,
     RestaurantConfig,
@@ -63,6 +63,7 @@ export class RestaurantLobbyService {
     private readonly table = inject(TableSessionService);
     private readonly session = inject(PartySessionService);
     private readonly progress = inject(ProgressService);
+    private readonly serverClock = inject(ServerClock);
 
     private readonly _unlocks = signal<RestaurantUnlocks>(NEW_PLAYER_UNLOCKS);
     private readonly _checkpoints = signal<readonly RestaurantCheckpointEntry[]>([]);
@@ -204,7 +205,9 @@ export class RestaurantLobbyService {
             .filter(seat => seat.kind === 'peer')
             .map(seat => this.seatFor(seat.id, selfSpecies));
         const seed = TableSessionService.drawSeed();
-        const start = buildRestaurantStart(card, seed, chefs, utcDayKey(new Date()), run);
+        // The host's game day picks the special and rides the start payload,
+        // so every peer cooks the same one whatever its own clock says.
+        const start = buildRestaurantStart(card, seed, chefs, this.serverClock.gameDay(), run);
         this.table.start(seed, start);
     }
 
@@ -221,7 +224,7 @@ export class RestaurantLobbyService {
             structuredClone(draft),
             TableSessionService.drawSeed(),
             [{ peer: this.session.selfId, species: selfSpecies }],
-            utcDayKey(new Date()),
+            this.serverClock.gameDay(),
             run,
         );
     }

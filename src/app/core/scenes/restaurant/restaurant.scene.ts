@@ -3,7 +3,6 @@ import { inject } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { firstValueFrom } from 'rxjs';
-import { utcDayKey } from '@singularity/pmd-contracts';
 import { DistrictScene } from '../district/district.scene';
 import type { DistrictStationDef } from '../district/district-stations';
 import type { DistrictDescriptor } from '../district/district-descriptor';
@@ -138,6 +137,7 @@ import {
     standOnCell,
 } from './restaurant-map';
 import type { RestaurantLayout, RestaurantPalette, RestaurantStationKey } from './restaurant-map';
+import { ServerClock } from '../../services/clock/server-clock.service';
 
 /** An i18n line's params, as the strings `storyText` takes. */
 function stringParams(params: Record<string, string | number>): Record<string, string> {
@@ -335,6 +335,7 @@ export class RestaurantScene extends DistrictScene {
     private readonly sheetLoader = inject(SheetLoaderService);
     private readonly hud = inject(RestaurantHudStore);
     private readonly records = inject(RestaurantRecordsService);
+    private readonly serverClock = inject(ServerClock);
     private readonly wardrobeOwnership = inject(WardrobeOwnershipService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly planning = inject(RestaurantPlanningService);
@@ -1116,7 +1117,7 @@ export class RestaurantScene extends DistrictScene {
     /** The setup a solo quick-start sends (§3.8's `start`, with one chef). */
     private quickStartSetup(): KitchenSetup {
         const blueprint = this.layout.blueprint;
-        const special = dailySpecial(utcDayKey(new Date())).id;
+        const special = dailySpecial(this.serverClock.gameDay()).id;
         const species = (DUNGEON_SPAWN_TABLES[this.palette.dungeonId] ?? []).map(entry => entry.species);
         return {
             // Outside the machine, so a wall-clock seed is fine: it is sent
@@ -1548,7 +1549,7 @@ export class RestaurantScene extends DistrictScene {
             pay,
             this.records.runNotesFor(run.id),
             this.records.record(),
-            utcDayKey(new Date()),
+            this.serverClock.gameDay(),
         );
         if (!data) return;
         this.dialogBusy = true;

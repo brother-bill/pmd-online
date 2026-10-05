@@ -102,7 +102,7 @@ export class GardenService {
         return this.records.garden();
     }
 
-    /** The daily service owns the UTC boundary, including its offline fallback. */
+    /** The daily service owns the game-day boundary, including its offline fallback. */
     async today(): Promise<string> {
         return gardenDayKey(await this.records.garden(), (await this.daily.resolve()).dayKey);
     }

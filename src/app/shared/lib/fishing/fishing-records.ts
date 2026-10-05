@@ -40,7 +40,7 @@ export interface PmdFishingRecord {
     ticketDayKey?: string;
     /** Tickets earned under ticketDayKey (daily cap). */
     ticketsToday?: number;
-    /** UTC day key on which the daily contest bonus was last claimed. */
+    /** Game day key on which the daily contest bonus was last claimed. */
     contestDayKey?: string;
     /**
      * Prize ids the pond has handed over: the wall's rows (rod skins, the
@@ -94,7 +94,7 @@ export function fishingRecordForDay(
 /**
  * Ticket earnings under the daily cap. A new day key resets the counter. The
  * key is the player's LOCAL day (a pacing cap paces one player) — unlike
- * `claimContest` below, which is stamped on the shared UTC day because the
+ * `claimContest` below, which is stamped on the shared game day because the
  * contest species it pays for is generated from that day.
  */
 export function awardTickets(
@@ -116,7 +116,7 @@ export function awardTickets(
     };
 }
 
-/** The daily contest bonus — claimable once per UTC day key. */
+/** The daily contest bonus — claimable once per game day key. */
 export function claimContest(
     rec: PmdFishingRecord,
     dayKey: string,

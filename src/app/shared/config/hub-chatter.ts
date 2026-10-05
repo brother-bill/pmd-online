@@ -123,7 +123,7 @@ export interface ChatterRequires {
      * purpose — the standing ticket adds entries, not plumbing.
      */
     standing?: { npc: HubCastId; atLeast?: number; atMost?: number };
-    /** UTC weekday, 0 = Sunday — the same day boundary as the daily board. */
+    /** The game day's weekday, 0 = Sunday — the same day boundary as the daily board. */
     weekday?: number;
     /**
      * Today's hub visitor: a species name, or `true` for "any visitor".
@@ -170,7 +170,7 @@ export interface ChatterState {
     choices: Readonly<Record<string, string>>;
     /** NPC standing, -2..2; absent = 0 (doc 20 §7 class 2). */
     standing: Readonly<Record<string, number>>;
-    /** UTC weekday, 0 = Sunday. */
+    /** The game day's weekday, 0 = Sunday (-1 when the day key is unreadable). */
     weekday: number;
     /** Today's visitor species, or null when there is none / it is unknown. */
     visitor: string | null;

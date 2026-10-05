@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import { utcDayKey } from '@singularity/pmd-contracts';
 
 import { BALANCE } from '../../../config/balance.config';
+import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import {
     DEFAULT_RPS_OPPONENT,
     getRpsOpponent,
@@ -29,7 +29,7 @@ export interface RpsDialogData {
     opponentId?: string;
     /** Fixed set seed (replay, specs). Minted fresh per set otherwise. */
     seed?: number;
-    /** UTC day key the tell is drawn from. Defaults to today's. */
+    /** Game day key the tell is drawn from. Defaults to `ServerClock.gameDay()`. */
     dayKey?: string;
     /**
      * Called the instant a set settles — the delivery that cannot be missed.
@@ -74,7 +74,7 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
  * guess into the minigame.
  *
  * **Offline by construction.** Nothing in this dialog or anything under it
- * reads the network: the tell is computed locally from the UTC day key
+ * reads the network: the tell is computed locally from the game day key
  * (doc 21 §6 fallback 1 — the same pure function api-time would run), the
  * hands come from a locally minted seed, and no result is written anywhere
  * until a caller decides to. With the server down the set plays, scores and
@@ -305,6 +305,7 @@ export class RpsDialogComponent {
     protected readonly dialogRef = inject<DialogRef<RpsMatchResult | undefined>>(DialogRef);
     private readonly data = inject<RpsDialogData | undefined>(DIALOG_DATA, { optional: true });
     private readonly trans = inject(TranslationService);
+    private readonly serverClock = inject(ServerClock);
 
     protected readonly throws = RPS_THROWS;
     protected readonly revealMs = BALANCE.rpsRevealMs;
@@ -312,13 +313,13 @@ export class RpsDialogComponent {
     private readonly opponent: RpsOpponentDef =
         getRpsOpponent(this.data?.opponentId ?? '') ?? DEFAULT_RPS_OPPONENT;
     /**
-     * The day the tell belongs to, resolved ONCE at open. UTC, because the
-     * tell is shared content — everyone playing today hears the same one
-     * (day-key.ts's rule), and it is computed here rather than fetched, so
-     * a player with no connection gets today's real tell rather than an
-     * error or a stall.
+     * The day the tell belongs to, resolved ONCE at open. The game day,
+     * because the tell is shared content — everyone playing today hears the
+     * same one (game-day.ts's rule), and it is computed here rather than
+     * fetched, so a player with no connection gets today's real tell rather
+     * than an error or a stall.
      */
-    private readonly dayKey = this.data?.dayKey ?? utcDayKey(new Date());
+    private readonly dayKey = this.data?.dayKey ?? this.serverClock.gameDay();
 
     protected readonly match = signal<RpsMatch>(this.freshMatch());
     protected readonly announcement = signal('');
