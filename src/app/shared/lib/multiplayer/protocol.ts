@@ -69,6 +69,7 @@ import type { PMDBeamShape } from '../pokemon-data';
 import type { PresenceLocation } from '../../config/scene-registry';
 import type { DojoRuleset } from './dojo-ruleset';
 import type { DungeonMissionPlan } from '../missions/run-missions';
+import type { LogLine } from '../dungeon/turn-system/log-line';
 
 export interface GridPos {
     x: number;
@@ -117,6 +118,12 @@ export interface MissionPlanRequest {
 /** A member's owner-authored contribution to the plan. */
 export interface MissionPlanResponse extends MissionPlanRequest {
     missions: Mission[];
+    /**
+     * Has this member cleared the dungeon (doc 55 §4.7)? The starter caps the
+     * whole party when ANY member has not. A new build always sends it;
+     * absent (an older build) counts as not cleared (doc 55 §5.1).
+     */
+    cleared?: boolean;
 }
 
 /**
@@ -221,6 +228,77 @@ export interface PeerStrikeTiming {
     animMs?: number;
     sfx?: PeerStrikeSfx;
 }
+
+/**
+ * The attacker's body as the host's resolver reads it (doc 55 §4.2), riding
+ * a `strike` (and optionally a `useItem`). The host folds it onto its mirror
+ * of that peer before it resolves, so the numbers come from the attacker's
+ * real body and not from presence's partial copy.
+ *
+ * Every field is optional: the host keeps whatever its mirror already holds
+ * for a field the sheet leaves out, and ticket 5 (the resolver) may add the
+ * fields `combat-resolver.ts` / `pmd-damage.ts` turn out to read. Numbers
+ * are CLAMPED by `parseCombatSheet` rather than refused, so an honest body
+ * always arrives; the host still clamps `level` to the run's cap itself.
+ */
+export interface CombatSheet {
+    species?: string;
+    /** 'Mega' | 'Mega-X' | 'Mega-Y' while mega-evolved (`DungeonEntity.megaForme`). */
+    megaForme?: string;
+    level?: number;
+    /** First-clear cap the body entered under (`EntityStats.levelCap`). */
+    levelCap?: number;
+    hp?: number;
+    maxHp?: number;
+    atk?: number;
+    def?: number;
+    spAtk?: number;
+    spDef?: number;
+    speed?: number;
+    ability?: string;
+    heldItem?: string;
+    /** The IQ skills the resolver consults, by name (`IQ_SKILLS`). */
+    iqSkills?: string[];
+    /** Active status conditions (StatusType names). */
+    statuses?: string[];
+    /** Absolute PMD stat stages, 0–20 with 10 neutral (`PMDStatStages`). */
+    statStages?: Record<string, number>;
+    /** Flat vitamin / band bonuses (`EntityStats.combatBonuses`). */
+    combatBonuses?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef', number>>;
+    gender?: 'M' | 'F';
+    /** PMD travel speed, 0.5 (half) to 4 (quad). */
+    travelSpeed?: number;
+}
+
+/** What the host's resolution did to the ACTOR's own body (recoil, drain, Rest). */
+export interface PeerSelfEffect {
+    damage?: number;
+    heal?: number;
+    status?: string[];
+    boosts?: Record<string, number>;
+}
+
+/** One swing of a resolved action: its particles, its sound, what it hit. */
+export interface ResolvedStrike {
+    vfx: PeerVfxHit[];
+    sfx?: PeerStrikeSfx;
+    hits: ReplicatedHit[];
+}
+
+/**
+ * Non-spending animation cues a peer raises for its own body (doc 55 §4.8):
+ * a level-up, a mega evolution, eating.
+ */
+export const PEER_CUES = ['levelUp', 'megaEvolve', 'eat'] as const;
+export type PeerCue = (typeof PEER_CUES)[number];
+
+/**
+ * Why the host would not resolve a `strike` (doc 55 §4.3): the attacker had
+ * no action left this round, was down, was parked on the stairs, or sent a
+ * body the host would not accept.
+ */
+export const STRIKE_REFUSALS = ['allowance', 'downed', 'atStairs', 'sheet'] as const;
+export type StrikeRefusal = (typeof STRIKE_REFUSALS)[number];
 
 export type FloorIntent =
     /** roomIndex: sender-computed room at `to` (0xFF corridor). spd: the
@@ -415,6 +493,31 @@ export type FloorIntent =
           boosts?: Record<string, number>;
       }
     | { kind: 'wait'; spd?: number }
+    /**
+     * Host-authoritative combat (doc 55 §4.2): one of my actions, sent at
+     * DECISION (swing start), for the floor host to resolve. The envelope's
+     * `seq` is the action id that `strikeResolved` / `strikeRefused` answer.
+     * `moveName` absent is the regular attack. Sent only on a floor whose
+     * state says `combat: 'host'`; under an older host a peer keeps sending
+     * `attack` and its outcome reports.
+     */
+    | {
+          kind: 'strike';
+          moveName?: string;
+          direction: string;
+          spd?: number;
+          sheet: CombatSheet;
+          hitDelayMs?: number;
+          animMs?: number;
+      }
+    /**
+     * I used a bag item, for the host to resolve what it does to shared
+     * targets (doc 55 §4.2). `target` is the peer the item is used on, for
+     * the items that take a per-Pokémon target; absent means myself.
+     */
+    | { kind: 'useItem'; itemKey: string; target?: string; spd?: number; sheet?: CombatSheet }
+    /** A non-spending animation cue for my own body (see `PEER_CUES`). */
+    | { kind: 'peerCue'; cue: PeerCue; level?: number; forme?: string }
     /** A locally satisfied mission objective, ordered once by the host. */
     | { kind: 'completeMission'; missionId: string };
 
@@ -722,6 +825,49 @@ export type FloorEventBody =
     | { kind: 'hostChanged'; hostId: string }
     /** Objective completion is floor state, so snapshots/replay retain it. */
     | { kind: 'missionCompleted'; missionId: string; byPeerId: string }
+    /**
+     * The host resolved a peer's `strike` (or its own), doc 55 §4.2. ONE
+     * ordered outcome every screen renders identically, the host included:
+     * `seq` is the strike intent's envelope seq, `at` the attacker's tile
+     * when it resolved, `strikes` every swing of the action in order (a
+     * multi-hit's count is a roll, so the host sends them all), `self` what
+     * it did to the attacker's own body (applied by its owner), `log` the
+     * resolver's lines. Each hit's `hpAfter` is the target's HP after it,
+     * which the reducer writes into shared state. Spends the attacker's
+     * action like `peerActed`, which it replaces for a host-resolved strike.
+     * A KO still follows as its own `enemyDefeated`.
+     */
+    | {
+          kind: 'strikeResolved';
+          peerId: string;
+          seq: number;
+          moveName: string;
+          direction: string;
+          at: GridPos;
+          spd?: number;
+          strikes: ResolvedStrike[];
+          self?: PeerSelfEffect;
+          log: LogLine[];
+      }
+    /** The host would not resolve that strike; the attacker's gate opens now. */
+    | { kind: 'strikeRefused'; peerId: string; seq: number; reason: StrikeRefusal }
+    /**
+     * The host resolved a peer's `useItem`: what it hit, what it did to the
+     * user, and the log. Spends the user's action like `peerWaited`, which it
+     * replaces for an item use.
+     */
+    | {
+          kind: 'itemUsed';
+          peerId: string;
+          seq: number;
+          itemKey: string;
+          spd?: number;
+          hits?: ReplicatedHit[];
+          self?: PeerSelfEffect;
+          log: LogLine[];
+      }
+    /** A peer's level-up / mega / eating cue, fanned out. No state changes. */
+    | { kind: 'peerCue'; peerId: string; cue: PeerCue; level?: number; forme?: string }
     | { kind: 'stateHash'; hash: number };
 
 export interface FloorEvent {
@@ -768,6 +914,14 @@ export interface ReplicatedHit {
     boosts?: Record<string, number>;
     /** HP restored on the target (Absorb-style or self-heal moves). */
     heal?: number;
+    /**
+     * The target's HP once this hit landed (doc 55 §4.2), for a host-resolved
+     * strike or item. The reducer writes it into `enemies` / `escorts`, so the
+     * state hash keeps covering enemy HP without a separate `enemyHpSet`.
+     */
+    hpAfter?: number;
+    /** This hit knocked the target out. The ordered `enemyDefeated` still follows. */
+    fainted?: boolean;
 }
 
 /** Presence-sweep cadence: host checks for departed/hub peers this often. */

@@ -14,6 +14,7 @@ import {
     roundComplete,
     roundLaggards,
     seedEnemies,
+    seedEscorts,
     startSparringMatch,
     stepSpendsAction,
     stairsTransitionWatermark,
@@ -23,8 +24,8 @@ import {
     upsertPeer,
     CO_OP_TEAM,
 } from './floor-state';
-import type { FloorSimState, SeededEnemy } from './floor-state';
-import type { FloorEvent } from './protocol';
+import type { EscortLiveState, FloorSimState, SeededEnemy } from './floor-state';
+import type { FloorEvent, FloorEventBody, ReplicatedHit } from './protocol';
 import { planEnemyRosterRepair } from './enemy-roster';
 import type { LocalEnemy } from './enemy-roster';
 import { parseFloorSnapshot } from './parse';
@@ -2386,5 +2387,148 @@ describe('turnClockPeers', () => {
 
         state = { ...seedCombat(seedState()), downed: [PEER] };
         expect(turnClockPeers(state, everyone)).toEqual([]);
+    });
+});
+
+/**
+ * Host-authoritative combat in the reducer (doc 55 §4.2, ticket 3). The host
+ * broadcasts ONE outcome per action, and each hit's `hpAfter` is what lands
+ * in shared state, so the 5s hash still covers enemy HP with no separate
+ * `enemyHpSet`. Nothing sends these yet; this pins what they will do.
+ */
+describe('host-resolved strikes and item uses in shared state (doc 55 §4.2)', () => {
+    const ESCORT: EscortLiveState = {
+        escortId: 'escort-daily-escort',
+        missionId: 'daily-escort',
+        species: 'Bidoof',
+        level: 8,
+        pos: { x: 3, y: 4 },
+        dir: 'down',
+        hp: 16,
+        maxHp: 20,
+    };
+
+    function floor(): FloorSimState {
+        // An escort exists only on a floor whose plan carries its mission.
+        return seedEscorts({ ...seedCombat(seedState()), missionIds: [ESCORT.missionId] }, [ESCORT]);
+    }
+
+    const at = (seq: number, body: FloorEventBody): FloorEvent => ({ seq, floor: 2, body });
+
+    function strike(hits: ReplicatedHit[][], over: Partial<FloorEventBody> = {}): FloorEventBody {
+        return {
+            kind: 'strikeResolved',
+            peerId: PEER,
+            seq: 1,
+            moveName: 'Ember',
+            direction: 'right',
+            at: { x: 6, y: 5 },
+            strikes: hits.map(swing => ({ vfx: [], hits: swing })),
+            log: [{ key: 'dungeon.log.attack.used' }],
+            ...over,
+        } as FloorEventBody;
+    }
+
+    it("writes each hit's hpAfter into the enemy, the last hit winning, and spends the attacker's action", () => {
+        const before = floor();
+        const after = applyEvent(before, at(1, strike([
+            [{ targetEnemyId: 'enemy-9', damage: 6, hpAfter: 14 }],
+            [{ targetEnemyId: 'enemy-9', damage: 5, hpAfter: 9 }],
+        ])));
+        expect(after.enemies?.['enemy-9']).toEqual({ ...before.enemies?.['enemy-9'], hp: 9 });
+        expect(after.peers[PEER].spent).toBe(before.peers[PEER].spent + 1);
+        expect(after.peers[HOST]).toEqual(before.peers[HOST]);
+        expect(floorStateHash(after)).not.toBe(floorStateHash(before));
+    });
+
+    it('lands the same HP as the enemyHpSet it replaces', () => {
+        const viaHpSet = applyEvent(floor(), at(1, { kind: 'enemyHpSet', enemyId: 'enemy-9', hp: 3 }));
+        const viaStrike = applyEvent(floor(), at(1, strike([[{ targetEnemyId: 'enemy-9', damage: 1, hpAfter: 3 }]])));
+        expect(viaStrike.enemies).toEqual(viaHpSet.enemies);
+    });
+
+    it("leaves a miss, a hit with no hpAfter and a hit on a player's body alone", () => {
+        const before = floor();
+        expect(before.escorts?.[ESCORT.escortId]).toBeDefined();
+        const after = applyEvent(before, at(1, strike([[
+            { targetEscortId: ESCORT.escortId, damage: 0, miss: true, hpAfter: 1 },
+            { targetEnemyId: 'enemy-9', damage: 0, miss: true, hpAfter: 1 },
+            { targetEnemyId: 'enemy-9', damage: 4 },
+            { targetPeerId: HOST, damage: 7, hpAfter: 2 },
+        ]])));
+        expect(after.enemies).toEqual(before.enemies);
+        expect(after.escorts).toEqual(before.escorts);
+    });
+
+    it('does not put an enemy the floor already ordered dead back into the live map', () => {
+        const dead = applyEvent(floor(), at(1, { kind: 'enemyDefeated', enemyId: 'enemy-9', byPeerId: PEER }));
+        const after = applyEvent(dead, at(2, strike([[{ targetEnemyId: 'enemy-9', damage: 3, hpAfter: 0, fainted: true }]])));
+        expect(after.enemies?.['enemy-9']).toBeUndefined();
+    });
+
+    it("writes an itemUsed hit's hpAfter into the escort, clamped to its max, and spends the user's action", () => {
+        const before = floor();
+        const after = applyEvent(before, at(1, {
+            kind: 'itemUsed',
+            peerId: PEER,
+            seq: 4,
+            itemKey: 'oran_berry',
+            hits: [{ targetEscortId: ESCORT.escortId, damage: 0, heal: 10, hpAfter: 99 }],
+            log: [],
+        }));
+        expect(after.escorts?.[ESCORT.escortId]).toEqual({ ...ESCORT, hp: ESCORT.maxHp });
+        expect(after.peers[PEER].spent).toBe(before.peers[PEER].spent + 1);
+
+        const noHits = applyEvent(before, at(1, { kind: 'itemUsed', peerId: PEER, seq: 4, itemKey: 'oran_berry', log: [] }));
+        expect(noHits.escorts).toEqual(before.escorts);
+        expect(noHits.peers[PEER].spent).toBe(before.peers[PEER].spent + 1);
+    });
+
+    it('treats strikeRefused and peerCue as no-ops beyond consuming their seq', () => {
+        const before = floor();
+        for (const body of [
+            { kind: 'strikeRefused', peerId: PEER, seq: 1, reason: 'allowance' },
+            { kind: 'peerCue', peerId: PEER, cue: 'levelUp', level: 9 },
+        ] satisfies FloorEventBody[]) {
+            const after = applyEvent(before, at(1, body));
+            expect(after).toEqual({ ...before, seq: 1 });
+            expect(floorStateHash(after)).toBe(floorStateHash(before));
+        }
+    });
+
+    it('a replay of the same log lands every reducer on the same state', () => {
+        const log = [
+            at(1, strike([[{ targetEnemyId: 'enemy-9', damage: 6, hpAfter: 14 }]])),
+            at(2, { kind: 'strikeRefused', peerId: HOST, seq: 9, reason: 'downed' }),
+            at(3, { kind: 'itemUsed', peerId: HOST, seq: 10, itemKey: 'oran_berry', log: [],
+                hits: [{ targetEscortId: ESCORT.escortId, damage: 4, hpAfter: 12 }] }),
+        ];
+        const a = replay(log, floor());
+        const b = replay(log, floor());
+        expect(a).toEqual(b);
+        expect(floorStateHash(a)).toBe(floorStateHash(b));
+    });
+});
+
+describe('FloorSimState.combat and the state hash (doc 55 §4.11)', () => {
+    it('hashes a floor without it to the exact bytes an older build computes', () => {
+        // Computed with the pre-ticket-3 floor-state.ts on this same state. A
+        // mixed-build party agrees on every legacy floor only while this holds.
+        const state = seedCombat(seedState());
+        expect('combat' in state).toBe(false);
+        expect(floorStateHash(state)).toBe(3729486277);
+    });
+
+    it("moves the hash once a floor says combat: 'host', and survives a snapshot", () => {
+        const legacy = seedCombat(seedState());
+        const host: FloorSimState = { ...legacy, combat: 'host' };
+        expect(floorStateHash(host)).not.toBe(floorStateHash(legacy));
+        const resynced = parseFloorSnapshot(JSON.parse(JSON.stringify(host)));
+        expect(resynced?.combat).toBe('host');
+        expect(floorStateHash(resynced!)).toBe(floorStateHash(host));
+    });
+
+    it('is not set by a fresh floor (ticket 6 turns it on)', () => {
+        expect('combat' in initialFloorState(2, HOST)).toBe(false);
     });
 });
