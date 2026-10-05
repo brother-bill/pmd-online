@@ -57,6 +57,7 @@ import {
 } from '../../../shared/lib/missions/mission-status';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { RosterIdentityService } from './roster-identity.service';
+import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 
 const PROFILE_ID = 'main';
 const TOWN_RECORDS_ID = 'main';
@@ -238,7 +239,7 @@ export class SaveService {
         if (existing) return existing.toJSON() as PmdProfile;
         const fresh: PmdProfile = {
             id: PROFILE_ID,
-            teamName: 'Rescue Team',
+            teamName: DEFAULT_TEAM_NAME,
             quizCompletedAt: null,
             quizNature: null,
             money: 0,
