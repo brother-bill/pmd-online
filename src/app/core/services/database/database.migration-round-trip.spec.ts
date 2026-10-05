@@ -117,6 +117,7 @@ const SAMPLES: Record<string, Doc> = {
         shopSales: { dateUtc: '2026-01-05', sold: { items: { '0': { 'oran-berry': 1 } } } },
         restaurant: { xp: 10 },
         wardrobe: { owned: ['toque'] },
+        crafting: { v: 1, known: ['plank-shelf'] },
         pendingRegistrations: [],
         pendingReleases: [],
         pendingRunReports: [],
