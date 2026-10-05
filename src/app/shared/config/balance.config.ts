@@ -3244,6 +3244,12 @@ export const BALANCE = {
         askMinGapMs: 5_000,
         /** A `give` whose partner's peer id has gone is broadcast this often. */
         orphanResendMs: 30_000,
+        /**
+         * How often the session ticks its live trades: the timeouts above and
+         * the `give` resend. Half the resend interval, so a resend is never
+         * a whole tick late.
+         */
+        tickMs: 1_000,
         /** An escrow older than this may be taken back (doc 54 §4.4, owner Q5). */
         reclaimAfterDays: 7,
         /** How long a settled partner row is kept to answer a late `give`. */
