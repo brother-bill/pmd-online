@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { inProcessTimezone } from '../../../testing/civil-time';
 import {
     clockNightWeight,
     lakeLightingPhase,
@@ -10,11 +11,11 @@ import {
     stepNightBlend,
 } from './lake-time';
 
-/** UTC time at `h:m`, matching the clock returned by `/pmd/daily`. */
-const at = (h: number, m = 0) => new Date(Date.UTC(2026, 8, 24, h, m));
+/** The instant at `h:m` New York civil time on 2026-09-24, under EDT (UTC-4). */
+const at = (h: number, m = 0) => new Date(Date.UTC(2026, 8, 24, h + 4, m));
 
 describe('lake time of day (doc 44 §1.3, D3)', () => {
-    it('follows the resolved UTC clock: dawn 06-08, day 08-18, dusk 18-20, night 20-06', () => {
+    it('follows New York civil time: dawn 06-08, day 08-18, dusk 18-20, night 20-06', () => {
         expect(lakePhaseAt(at(5, 59))).toBe('night');
         expect(lakePhaseAt(at(6))).toBe('dawn');
         expect(lakePhaseAt(at(8))).toBe('day');
@@ -34,10 +35,46 @@ describe('lake time of day (doc 44 §1.3, D3)', () => {
         expect(clockNightWeight(at(8))).toBe(0);
     });
 
-    it('uses the same resolved clock for the day/night blend', () => {
+    it('uses the same clock for the day/night blend', () => {
         expect(lakeNightTarget(at(23))).toBe(1);
         expect(lakeNightTarget(at(12))).toBe(0);
         expect(lakeNightTarget(at(19))).toBeCloseTo(0.5);
+    });
+
+    it('reads one UTC instant differently either side of a DST change', () => {
+        // Spring forward, Sunday 2026-03-08: 12:30Z is 07:30 EST the day
+        // before (dawn, a quarter of the way to day) and 08:30 EDT the day
+        // after (day).
+        const beforeSpring = new Date('2026-03-07T12:30:00Z');
+        const afterSpring = new Date('2026-03-09T12:30:00Z');
+        expect(lakePhaseAt(beforeSpring)).toBe('dawn');
+        expect(clockNightWeight(beforeSpring)).toBeCloseTo(0.25);
+        expect(lakePhaseAt(afterSpring)).toBe('day');
+        expect(clockNightWeight(afterSpring)).toBe(0);
+        // Fall back, Sunday 2026-11-01: 22:30Z is 18:30 EDT the day before
+        // (dusk) and 17:30 EST the day after (still day).
+        const beforeFall = new Date('2026-10-31T22:30:00Z');
+        const afterFall = new Date('2026-11-01T22:30:00Z');
+        expect(lakePhaseAt(beforeFall)).toBe('dusk');
+        expect(clockNightWeight(beforeFall)).toBeCloseTo(0.25);
+        expect(lakePhaseAt(afterFall)).toBe('day');
+        // On the change itself: 05:30Z is 01:30 EDT, and 06:30Z is 01:30
+        // EST — the repeated hour, night both times.
+        expect(lakePhaseAt(new Date('2026-11-01T05:30:00Z'))).toBe('night');
+        expect(lakePhaseAt(new Date('2026-11-01T06:30:00Z'))).toBe('night');
+    });
+
+    it("gives one instant the same lake whatever this device's zone", () => {
+        const instant = at(19, 15);
+        const read = () => [lakePhaseAt(instant), clockNightWeight(instant), lakeTwilightAt(instant)];
+        const expected = read();
+        expect(expected).toEqual(['dusk', 0.625, 'dusk']);
+        for (const [zone, offset] of [['Asia/Tokyo', -540], ['America/Los_Angeles', 420], ['UTC', 0]] as const) {
+            inProcessTimezone(zone, instant, actual => {
+                expect(actual, zone).toBe(offset);
+                expect(read(), zone).toEqual(expected);
+            });
+        }
     });
 
     it('cross-fades over the blend time, and cuts under reduced motion (§3.1)', () => {

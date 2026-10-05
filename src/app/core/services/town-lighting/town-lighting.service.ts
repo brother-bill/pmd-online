@@ -1,6 +1,8 @@
 import { DestroyRef, Injectable, effect, inject, isDevMode } from '@angular/core';
+import { gameCivilMinutes } from '@singularity/pmd-contracts';
 import { environment } from '../../../../environments/environment';
 import type { LightingProfile } from '../../../shared/lib/lighting/lighting.types';
+import { ServerClock } from '../clock/server-clock.service';
 import { UiSettingsService } from '../ui-settings/ui-settings.service';
 
 export interface TownLightingDebug {
@@ -23,21 +25,37 @@ export function installLightingDebug(
 }
 
 /**
+ * The instant on `instant`'s New York civil day whose civil time is `hour`
+ * (fractional). Two passes: a shift across a clock change lands an hour off,
+ * and the second puts it right.
+ */
+export function atGameCivilHour(instant: Date, hour: number): Date {
+    let at = instant.getTime();
+    for (let pass = 0; pass < 2; pass++) {
+        at -= Math.round((gameCivilMinutes(new Date(at)) - hour * 60) * 60_000);
+    }
+    return new Date(at);
+}
+
+/**
  * Civil clock bridge, sampled anew by the renderer on frame/focus/visibility.
- * Development console: window.__pmdLighting.setHour(19.5); clear() restores
- * the real local clock. Memory only; a production URL parameter cannot enable it.
+ * The instant is `ServerClock.now()`, and lighting reads it in New York civil
+ * time (#1453), so every player sees the same sky; a re-sync that moves the
+ * clock repaints. Development console: window.__pmdLighting.setHour(19.5)
+ * pins a New York civil hour; clear() restores the server clock. Memory only;
+ * a production URL parameter cannot enable it.
  */
 @Injectable({ providedIn: 'root' })
 export class TownLightingService {
     private readonly settings = inject(UiSettingsService);
+    private readonly clock = inject(ServerClock);
     private readonly debugAllowed = isDevMode() || environment.debugHooks === true;
     private hour: number | undefined;
     private disposed = false;
     private readonly listeners = new Set<() => void>();
     readonly now = (): Date => {
-        const date = new Date();
-        if (this.hour !== undefined) date.setHours(0, 0, 0, this.hour * 3_600_000);
-        return date;
+        const instant = this.clock.now();
+        return this.hour === undefined ? instant : atGameCivilHour(instant, this.hour);
     };
 
     constructor() {
@@ -55,7 +73,10 @@ export class TownLightingService {
             this.settings.alwaysDaytime();
             this.refresh();
         });
-        inject(DestroyRef).onDestroy(() => { this.disposed = true; restore(); this.hour = undefined; this.listeners.clear(); });
+        const unsync = this.clock.onSync(() => this.refresh());
+        inject(DestroyRef).onDestroy(() => {
+            this.disposed = true; restore(); unsync(); this.hour = undefined; this.listeners.clear();
+        });
     }
 
     profile(authored: LightingProfile): LightingProfile {

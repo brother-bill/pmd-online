@@ -42,8 +42,8 @@ export interface ServerClockState {
  *   through it.
  * - **Advance.** From then on `now()` is the server instant plus
  *   `performance.now()` elapsed since the sync — the monotonic clock, so a
- *   device clock wound mid-session moves nothing here. (The same anchor
- *   `lakeside-view.component.ts` keeps privately.)
+ *   device clock wound mid-session moves nothing here. The town lighting
+ *   and the lake read this instant in New York civil time.
  * - **Re-sync** when the tab comes back (`visibilitychange` to visible, or
  *   window focus) and periodically while visible, never more often than
  *   `DAILY.clockResyncMinIntervalMs`. `performance.now()` may not count a

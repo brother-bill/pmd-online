@@ -2,6 +2,7 @@ import {
     FLOOR_LOOT_POOL,
     ITEM_REGISTRY,
     LINK_BOX_ITEM_ID,
+    WATERING_CAN_ID,
     canZoomDungeon,
     describeItem,
     getItemDef,
@@ -10,13 +11,14 @@ import {
 import { BALANCE } from './balance.config';
 import { ITEM_CONFIGS } from '../types/dungeon-item-types';
 import { SHOP_PRICING, dailyShopStock } from './shop.config';
+import { dungeonShopStock } from './kecleon-shop.config';
 
 describe('item registry (doc 06)', () => {
     it('covers the launch families with ~50 items', () => {
         const items = Object.values(ITEM_REGISTRY);
         expect(items.length).toBeGreaterThanOrEqual(45);
         const categories = new Set(items.map(i => i.category));
-        for (const cat of ['food', 'berry', 'seed', 'orb', 'drink', 'held', 'tm', 'throwable']) {
+        for (const cat of ['food', 'berry', 'seed', 'orb', 'drink', 'held', 'tm', 'throwable', 'material', 'tool']) {
             expect(categories.has(cat as never), `missing category ${cat}`).toBe(true);
         }
     });
@@ -149,6 +151,65 @@ describe('item registry (doc 06)', () => {
         for (const entry of stock) {
             expect(ITEM_REGISTRY[entry.itemKey].shopWeight).toBeGreaterThan(0);
         }
+    });
+});
+
+/**
+ * Crafting stock and tools (doc 53 §1). Ordinary rows in every respect but
+ * where they come from: no counter rolls them, no floor drops them, and a
+ * station — never the bag — is where they are used.
+ */
+describe('crafting materials and tools (doc 53 §1)', () => {
+    const materials = Object.values(ITEM_REGISTRY).filter(item => item.category === 'material');
+    const tools = Object.values(ITEM_REGISTRY).filter(item => item.category === 'tool');
+    const crafting = new Set([...materials, ...tools].map(item => item.id));
+
+    it('carries the 19 materials and 16 crafting tools, plus the Watering Can', () => {
+        expect(materials).toHaveLength(19);
+        expect(tools).toHaveLength(17);
+        expect(ITEM_REGISTRY[WATERING_CAN_ID].category).toBe('tool');
+    });
+
+    it('stacks materials and never tools', () => {
+        for (const item of materials) expect(item.stackable, item.id).toBe(true);
+        for (const item of tools) expect(item.stackable, item.id).toBe(false);
+    });
+
+    it('prices every row from BALANCE.crafting, the Watering Can excepted', () => {
+        const bands = Object.values(BALANCE.crafting.materialPrice);
+        for (const item of materials) {
+            expect(bands, item.id).toContainEqual({ buy: item.buyPrice, sell: item.sellPrice });
+        }
+        for (const item of tools) {
+            if (item.id === WATERING_CAN_ID) continue;
+            expect({ buy: item.buyPrice, sell: item.sellPrice }, item.id).toEqual(BALANCE.crafting.toolPrice);
+        }
+        // The can is a one-time garden buy, and nothing buys it back.
+        expect(ITEM_REGISTRY[WATERING_CAN_ID].sellPrice).toBe(0);
+    });
+
+    it('is never in a daily roll, a dungeon stall or the floor loot pool', () => {
+        for (const item of [...materials, ...tools]) {
+            expect(item.shopWeight, item.id).toBe(0);
+            expect(item.floorLoot, item.id).toBeFalsy();
+        }
+        expect(FLOOR_LOOT_POOL.filter(id => crafting.has(id))).toEqual([]);
+        for (let day = 1; day <= 28; day++) {
+            const date = `2026-10-${String(day).padStart(2, '0')}`;
+            for (const kind of ['items', 'tms', 'wares'] as const) {
+                const stock = dailyShopStock(date, 9, kind);
+                expect(stock.filter(entry => crafting.has(entry.itemKey)), `${date} ${kind}`).toEqual([]);
+            }
+        }
+        for (let seed = 1; seed <= 200; seed++) {
+            const stall = dungeonShopStock(seed * 7919, 30);
+            expect(stall.filter(entry => crafting.has(entry.itemKey)), `seed ${seed}`).toEqual([]);
+        }
+    });
+
+    it('says in the Info pane that a station or a plot is where they are used', () => {
+        for (const item of materials) expect(describeItem(item.id), item.id).toContain('crafting station');
+        for (const item of tools) expect(describeItem(item.id), item.id).toContain('never used up');
     });
 });
 
