@@ -5246,6 +5246,76 @@
                     "no-answer": "{{name}}から へんじが ありません"
                 }
             }
+        },
+        "trade": {
+            "title": "{{name}}とこうかん",
+            "ready": "OK",
+            "cancel": "やめる",
+            "done": "おわる",
+            "badge": {
+                "ready": "OK",
+                "notReady": "まだ"
+            },
+            "mine": {
+                "heading": "じぶんのがわ",
+                "bag": "どうぐばこ",
+                "bagEmpty": "どうぐばこは からっぽです。",
+                "hint": "どうぐばこから どうぐをえらんで テーブルにだしてね。",
+                "offer": "じぶんのだすもの {{count}}/{{max}}",
+                "offerEmpty": "まだ なにも だしていません。",
+                "remove": "もどす",
+                "removeAria": "{{item}} {{count}}こを もどす",
+                "onTable": "テーブルに {{count}}こ",
+                "looseOnly": "だせるのは {{count}}こ"
+            },
+            "theirs": {
+                "heading": "{{name}}のがわ",
+                "offer": "{{name}}が だすもの",
+                "empty": "{{name}}は まだ なにも だしていません。"
+            },
+            "reason": {
+                "untradeable": "これは こうかんできません。",
+                "sticky": "ぜんぶ ベトベトで くっついていて わたせません。"
+            },
+            "pick": {
+                "label": "{{item}}を いくつ だす？",
+                "back": "どうぐばこに もどる",
+                "put": "テーブルにだす",
+                "update": "かずをかえる",
+                "putAria": "{{item}}を {{count}}こ だす"
+            },
+            "qty": {
+                "label": "かず",
+                "less": "ひとつへらす",
+                "more": "ひとつふやす",
+                "valuetext": "{{max}}こ中 {{count}}こ"
+            },
+            "notice": {
+                "full": "テーブルには {{max}}しゅるいまでです。さきに ひとつ もどしてね。"
+            },
+            "state": {
+                "handingOver": "わたしています…",
+                "asking": "{{name}}の へんじを まっています…"
+            },
+            "live": {
+                "joined": "{{name}}が こうかんに きました。",
+                "added": "{{name}}が {{item}}を {{count}}こ だしました。",
+                "removed": "{{name}}が {{item}}を ひっこめました。",
+                "changed": "{{name}}の {{item}}が {{count}}こに なりました。",
+                "theirChangeClearedReady": "だすものが かわったので もういちど OKを おしてね。",
+                "readyCleared": "だすものが かわりました。ふたりとも もういちど OKを おしてね。",
+                "theirReady": "{{name}}は OKです。",
+                "theirUnready": "{{name}}の OKが とりけされました。"
+            },
+            "result": {
+                "done": "こうかん かんりょう！",
+                "refunded": "わたせませんでした。どうぐは どうぐばこに もどりました。",
+                "reclaimed": "どうぐを とりもどしました。",
+                "void": "こうかんは せいりつしませんでした。なにも うごいていません。",
+                "cancelled": "こうかんを やめました。",
+                "declined": "{{name}}に ことわられました。",
+                "busy": "{{name}}は いま いそがしいようです。"
+            }
         }
     },
     "species": {

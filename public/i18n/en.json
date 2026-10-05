@@ -6131,6 +6131,76 @@
                     "no-answer": "No answer from {{name}}"
                 }
             }
+        },
+        "trade": {
+            "title": "Trade with {{name}}",
+            "ready": "Ready",
+            "cancel": "Cancel",
+            "done": "Done",
+            "badge": {
+                "ready": "Ready",
+                "notReady": "Not ready"
+            },
+            "mine": {
+                "heading": "Your side",
+                "bag": "Your bag",
+                "bagEmpty": "Your bag is empty.",
+                "hint": "Pick an item from your bag to put it on the table.",
+                "offer": "Your offer, {{count}} of {{max}} rows",
+                "offerEmpty": "Nothing on your side yet.",
+                "remove": "Remove",
+                "removeAria": "Remove {{count}} {{item}} from your offer",
+                "onTable": "{{count}} on the table",
+                "looseOnly": "{{count}} can be offered"
+            },
+            "theirs": {
+                "heading": "{{name}}'s side",
+                "offer": "What {{name}} offers",
+                "empty": "{{name}} hasn't offered anything yet."
+            },
+            "reason": {
+                "untradeable": "This can't be traded.",
+                "sticky": "Every copy is stuck to you, so none can be given away."
+            },
+            "pick": {
+                "label": "How many {{item}} to offer",
+                "back": "Back to your bag",
+                "put": "Put on the table",
+                "update": "Change the amount",
+                "putAria": "Offer {{count}} {{item}}"
+            },
+            "qty": {
+                "label": "How many",
+                "less": "One fewer",
+                "more": "One more",
+                "valuetext": "{{count}} of {{max}}"
+            },
+            "notice": {
+                "full": "The table holds {{max}} kinds of item. Remove one first."
+            },
+            "state": {
+                "handingOver": "Handing over…",
+                "asking": "Waiting for {{name}} to answer…"
+            },
+            "live": {
+                "joined": "{{name}} joined the trade.",
+                "added": "{{name}} added {{count}} {{item}}.",
+                "removed": "{{name}} took {{item}} off the table.",
+                "changed": "{{name}} now offers {{count}} {{item}}.",
+                "theirChangeClearedReady": "The offer changed, so press Ready again.",
+                "readyCleared": "Your offer changed — both of you need to press Ready again.",
+                "theirReady": "{{name}} is ready.",
+                "theirUnready": "{{name}} is no longer ready."
+            },
+            "result": {
+                "done": "Trade complete.",
+                "refunded": "The hand-over didn't go through. Your items are back in your bag.",
+                "reclaimed": "You took your items back.",
+                "void": "The trade didn't go through. Nothing changed hands.",
+                "cancelled": "The trade was called off.",
+                "declined": "{{name}} said no thanks.",
+                "busy": "{{name}} is busy right now."
+            }
         }
     },
     "species": {
