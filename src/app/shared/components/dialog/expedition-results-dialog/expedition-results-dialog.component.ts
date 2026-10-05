@@ -31,6 +31,11 @@ export interface ExpeditionResultsData {
     clearItem?: { itemId: string; qty: number };
     /** Repeatable boss-defeat drop (doc 03 §1) — paid on every clear. */
     bossDrop?: { itemId: string; qty: number };
+    /**
+     * The biome haul (doc 53 §2.1): crafting materials themed on the
+     * dungeon, paid on every clear except the Pit's.
+     */
+    haul?: { itemId: string; qty: number }[];
     moneyLost: number;
     /** Carried loot merged into the home bag on this exit. */
     lootBanked: { itemId: string; qty: number }[];
@@ -94,6 +99,14 @@ export interface ExpeditionResultsData {
                 }
                 @if (data.bossDrop; as drop) {
                 <li>👑 Boss drop: {{ itemName(drop.itemId) }} ×{{ drop.qty }}</li>
+                }
+                @if ((data.haul ?? []).length > 0) {
+                <li>
+                    🪵 Materials:
+                    @for (entry of data.haul ?? []; track entry.itemId; let last = $last) {
+                    {{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {, }
+                    }
+                </li>
                 }
                 @if (data.moneyLost > 0) {
                 <li class="loss">💸 Lost {{ data.moneyLost }} carried Poké</li>

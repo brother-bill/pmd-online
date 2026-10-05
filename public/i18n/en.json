@@ -3433,6 +3433,8 @@
                     "stored": "You haul up a {{item}} — waterlogged but sound. Your bag is full, so Whiscash dries it off and sends it to Kangaskhan Storage."
                 },
                 "furnitureDup": "More flotsam you already own — Whiscash trades it for {{n}} Poké.",
+                "material": "Flotsam for the workbench! You fish up {{item}} ×{{n}}. It goes in the bag.",
+                "materialStored": "Flotsam for the workbench! You fish up {{item}} ×{{n}}. The bag is full, so it goes to Kangaskhan Storage.",
                 "lines": "A tangle of old line — one of Whiscash's! ({{n}}/{{total}} found)",
                 "held": "You fished up a {{item}}, but your bag and storage are both full — Whiscash is holding it for you. Make room and it's yours."
             },
@@ -3514,7 +3516,8 @@
                     "pearl": "Pearl",
                     "bigPearl": "Big pearl",
                     "furniture": "Sunken flotsam",
-                    "lines": "A lost line"
+                    "lines": "A lost line",
+                    "material": "{{item}} ×{{n}}"
                 },
                 "tier": {
                     "common": "Common",
@@ -4311,6 +4314,7 @@
                 "bonus": "The rescued team left you a",
                 "dig": "Today’s dig turned up a",
                 "boss": "The boss dropped a",
+                "haul": "Your haul from the dungeon includes a",
                 "clear": "Your first clear earned a",
                 "dojo": "The dojo prize is a",
                 "loot": "You carried home a",

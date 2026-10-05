@@ -135,7 +135,7 @@ export function tierWeightFor(rod: FishingRodId, tier: FishTier): number {
 
 // ─── Junk table ───
 
-export type FishingJunkKind = 'money' | 'berry' | 'furniture' | 'lines';
+export type FishingJunkKind = 'money' | 'berry' | 'furniture' | 'lines' | 'material';
 
 export interface FishingJunkEntry {
     id: string;
@@ -144,8 +144,17 @@ export interface FishingJunkEntry {
     weight: number;
     /** kind 'money': Poké granted on the spot. */
     money?: number;
-    /** kind 'berry': bag item ids to pick from (existing registry entries). */
+    /**
+     * kind 'berry' / 'material': bag item ids to pick from (existing registry
+     * entries). The pick is the roll's third draw, which every other kind
+     * burns, so a material costs `rollBite` no extra draw.
+     */
     itemIds?: readonly string[];
+    /**
+     * kind 'material': how many of the picked item land. Fixed rather than
+     * rolled, so the roll keeps `DRAWS_PER_ROLL`.
+     */
+    qty?: number;
     /**
      * kind 'furniture': the `FURNITURE_REGISTRY` row the pond hands over —
      * a real, placeable piece, not a line in a record (doc 31).
@@ -220,6 +229,16 @@ export const FISHING_JUNK: readonly FishingJunkEntry[] = [
         kind: 'lines',
         nameKey: 'story.fishing.junk.lines',
         weight: BALANCE.fishJunkWeights.lines,
+    },
+    {
+        // Crafting flotsam (doc 53 §2.2): shells, a driftwood log, a tangle
+        // of string. `wood` is the log — the `Mat_Log` icon.
+        id: 'material',
+        kind: 'material',
+        nameKey: 'story.fishing.junk.material',
+        weight: BALANCE.fishJunkWeights.material,
+        itemIds: ['shell', 'wood', 'string'],
+        qty: 2,
     },
 ];
 

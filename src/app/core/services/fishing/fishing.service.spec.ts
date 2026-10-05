@@ -206,6 +206,31 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         expect(card.itemTexture).toBe(getItemDef('pecha_berry')!.texture);
     });
 
+    // ─── Crafting materials (doc 53 §2.2) ───
+
+    it('a material pull is granted through the ledger with the row quantity', async () => {
+        const material = FISHING_JUNK.find(j => j.kind === 'material')!;
+        await seams.resolveJunk({ kind: 'junk', junk: material, berryItemId: 'shell' });
+        expect(grant).toHaveBeenCalledTimes(1);
+        const [request] = grant.mock.calls[0] as unknown as [
+            { id: string; itemId: string; qty?: number; source?: string },
+        ];
+        expect(request.itemId).toBe('shell');
+        expect(request.qty).toBe(material.qty);
+        expect(request.source).toBe('fishing');
+        expect(service.messages()).toEqual([material.nameKey]);
+    });
+
+    it('a material card names the item and the quantity, with its bag icon', async () => {
+        const material = FISHING_JUNK.find(j => j.kind === 'material')!;
+        seams.pendingCatch = { kind: 'junk', junk: material, berryItemId: 'wood' };
+        await seams.resolveLanding();
+        const card = service.lastCatch()!;
+        expect(card.junkKind).toBe('material');
+        expect(card.label).toBe('story.fishing.ui.catch.material');
+        expect(card.itemTexture).toBe(getItemDef('wood')!.texture);
+    });
+
     it('junk with no art still gets a SHORT label, not the log sentence', async () => {
         const bigPearl = FISHING_JUNK.find(j => j.id === 'big-pearl')!;
         seams.pendingCatch = { kind: 'junk', junk: bigPearl, berryItemId: null };

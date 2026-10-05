@@ -2548,6 +2548,8 @@
                     "stored": "Sacas del agua: {{item}}. Empapado, pero entero. Tu bolsa está llena, así que Whiscash lo seca y lo envía al Almacén de Kangaskhan."
                 },
                 "furnitureDup": "Más restos que ya tienes: Whiscash te los cambia por {{n}} Poké.",
+                "material": "¡Restos para el taller! Has pescado: {{item}} ×{{n}}. Va a la bolsa.",
+                "materialStored": "¡Restos para el taller! Has pescado: {{item}} ×{{n}}. La bolsa está llena, así que va al Almacén de Kangaskhan.",
                 "lines": "Un enredo de sedal viejo: ¡uno de los de Whiscash! ({{n}}/{{total}} encontrados)",
                 "held": "Has pescado: {{item}}, pero tu bolsa y el almacén están llenos. Whiscash te lo guarda. Haz sitio y será tuyo."
             },
@@ -2617,7 +2619,8 @@
                     "pearl": "Perla",
                     "bigPearl": "Perla grande",
                     "furniture": "Restos hundidos",
-                    "lines": "Un sedal perdido"
+                    "lines": "Un sedal perdido",
+                    "material": "{{item}} ×{{n}}"
                 },
                 "tier": {
                     "common": "Común",
@@ -3426,6 +3429,7 @@
                 "bonus": "El equipo rescatado te ha dejado un",
                 "dig": "La excavación de hoy ha sacado un",
                 "boss": "El jefe ha soltado un",
+                "haul": "Entre los materiales de la mazmorra hay un",
                 "clear": "Tu primera superación te ha valido un",
                 "dojo": "El premio del dojo es un",
                 "loot": "Has traído a casa un",

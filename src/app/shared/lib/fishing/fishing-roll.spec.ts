@@ -138,21 +138,40 @@ describe('fishing bite roll (doc 27 §4–§6)', () => {
         expect(sawContest).toBe(true);
     });
 
-    it('junk pulls resolve from the junk table with a berry pick when due', () => {
+    it('junk pulls resolve from the junk table with a berry or material pick when due', () => {
         seedGameplayRng(0x1a);
-        let sawJunk = false;
-        for (let i = 0; i < 2_000; i++) {
+        const kinds = new Set<string>();
+        for (let i = 0; i < 4_000; i++) {
             const result = rollBite(ctx());
             if (result.kind === 'junk') {
-                sawJunk = true;
-                if (result.junk.kind === 'berry') {
+                kinds.add(result.junk.kind);
+                if (result.junk.kind === 'berry' || result.junk.kind === 'material') {
                     expect(result.junk.itemIds).toContain(result.berryItemId);
                 } else {
                     expect(result.berryItemId).toBeNull();
                 }
             }
         }
-        expect(sawJunk).toBe(true);
+        expect(kinds).toContain('berry');
+        expect(kinds).toContain('material');
+    });
+
+    it('a material pull spends DRAWS_PER_ROLL draws too (doc 53 §2.2)', () => {
+        // Force the junk gate open and land the material row: draw 1 under
+        // the junk chance, draw 2 at the very top of the table (material is
+        // its last row), draw 3 the pick.
+        const weights = BALANCE.fishJunkWeights;
+        expect(weights.material).toBeGreaterThan(0);
+        const draws = [0, 0.999_999, 0.5, 0.5, 0.5];
+        let used = 0;
+        setGameplayRng(() => draws[used++] ?? 0.5);
+        const result = rollBite(ctx());
+        expect(result.kind).toBe('junk');
+        if (result.kind !== 'junk') return;
+        expect(result.junk.kind).toBe('material');
+        expect(result.junk.itemIds).toContain(result.berryItemId);
+        expect(used).toBe(DRAWS_PER_ROLL);
+        expect(DRAWS_PER_ROLL).toBe(5);
     });
 
     it('size comes from the species base scaled by the seeded variance band', () => {

@@ -88,6 +88,18 @@ describe('fishing config (rods, junk, contest)', () => {
         }
     });
 
+    it('the material row pays crafting materials, a fixed handful at a time (doc 53 §2.2)', () => {
+        const rows = FISHING_JUNK.filter(junk => junk.kind === 'material');
+        expect(rows).toHaveLength(1);
+        const [row] = rows;
+        expect(row.weight).toBe(BALANCE.fishJunkWeights.material);
+        expect(row.itemIds).toEqual(['shell', 'wood', 'string']);
+        for (const itemId of row.itemIds ?? []) {
+            expect(getItemDef(itemId)?.category, itemId).toBe('material');
+        }
+        expect(row.qty).toBeGreaterThan(0);
+    });
+
     it('the daily contest pick is deterministic per day key and mortal-tier only', () => {
         const pools = { common: FISHING_POOLS.common, uncommon: FISHING_POOLS.uncommon };
         const a = contestSpeciesForDayKey('2026-09-09', pools);
