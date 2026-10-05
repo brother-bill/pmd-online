@@ -58,7 +58,7 @@ export function reconcilePeerStatusRigs(
     rigs: Map<string, StatusBadgeRig>,
     /** Seam for specs; production always builds the real rig. */
     makeRig: (scene: Phaser.Scene, anchor: BadgeAnchor) => StatusBadgeRig = (s, anchor) =>
-        new StatusBadgeRig(s, anchor),
+        new StatusBadgeRig(s, anchor, { arrivalFlash: false }),
 ): void {
     for (const [peerId, ghost] of ghosts) {
         const peer = peers.find(p => p.peerId === peerId);

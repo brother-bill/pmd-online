@@ -88,6 +88,8 @@ export type BadgeAnchor = Pick<
 >;
 
 export interface StatusBadgeRigOptions {
+    /** Presence-fed ghosts announce applications from ordered events. */
+    arrivalFlash?: boolean;
     /** Defaults to the scene's published loader (`provideBadgeSheets`). */
     sheets?: SheetLoaderService | null;
     /** Defaults to the app's reduced-motion opt-out. */
@@ -145,6 +147,7 @@ function isStatusId(id: BadgeId): id is StatusType {
 }
 
 export class StatusBadgeRig {
+    private readonly arrivalFlash: boolean;
     private readonly sheets: SheetLoaderService | null;
     private readonly reducedMotion: boolean;
     private readonly offsetY: number;
@@ -180,6 +183,7 @@ export class StatusBadgeRig {
         readonly anchor: BadgeAnchor,
         options: StatusBadgeRigOptions = {},
     ) {
+        this.arrivalFlash = options.arrivalFlash ?? true;
         this.sheets = options.sheets ?? badgeSheets(scene);
         this.reducedMotion = options.reducedMotion ?? prefersReducedMotion();
         this.offsetY = options.offsetY ?? BALANCE.statusBadgeOffsetY;
@@ -273,6 +277,12 @@ export class StatusBadgeRig {
         arrows.forEach((key, index) => void this.popArrow(key, index, arrows.length));
     }
 
+    /** Event-driven application puff, independent of the presence-fed row. */
+    showStatusApplied(type: string): void {
+        if (!ROW_ORDER.includes(type as StatusType)) return;
+        void this.popArrow(STATUS_META[type as StatusType].icon, 0, 1);
+    }
+
     /**
      * Show an aggro marker. Repeating the marker it is already showing is
      * ignored — an enemy that keeps seeing you must not re-pop "!" every turn.
@@ -309,7 +319,7 @@ export class StatusBadgeRig {
         const next: Slot[] = [
             ...this.statuses
                 .slice(0, room)
-                .map(type => ({ id: type, key: STATUS_META[type].icon, flash: true })),
+                .map(type => ({ id: type, key: STATUS_META[type].icon, flash: this.arrivalFlash })),
             // No arrival beat: `showStatStageChange` already popped the rising
             // arrow that says "this just changed", and playing a second
             // announcement over it would only say it twice.
