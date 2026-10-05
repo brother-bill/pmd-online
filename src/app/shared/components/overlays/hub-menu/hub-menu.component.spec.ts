@@ -372,10 +372,13 @@ describe('hub menu — Team name', () => {
         try {
             fixture.detectChanges();
             key('Tab');
-            // The title is the saved name, read on open.
+            // The title is the saved name ('Team'), read on open — not the
+            // default the signal starts on.
             await vi.waitFor(() => {
                 fixture.detectChanges();
-                expect(root.querySelector('.menu-title')?.textContent).toContain('Team');
+                const title = root.querySelector('.menu-title')?.textContent ?? '';
+                expect(title).toContain('Team');
+                expect(title).not.toContain('Rescue Team');
             });
             for (let i = 0; i < 5; i++) key('ArrowDown');
             expect(row()?.classList).toContain('selected');
