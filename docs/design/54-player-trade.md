@@ -678,6 +678,32 @@ TR-6:
   `escrowed` row past `reclaimAfterDays` (`mayReclaim`). The confirm opens
   with focus on Keep waiting (`defaultTo: 'cancel'`).
 
+**TR-6 landed 2026-10-05** (`__pmdTestApi` trade hooks,
+`scripts/mp-two-clients.mjs --trade` / `--trade-reload` / `--trade-void`).
+What it decided:
+
+- **The hooks** are `tradeState()` (the live `TradeView`, every ledger row,
+  the party members by name), `tradeAsk(name)` (the Trade button, through
+  `TradePromptService.request`), `tradeOffer(rows)`, `tradeReady()` and
+  `seedBag(rows)`, which SETS counts (`addToBag` only adds, and the probe
+  needs known totals). Each one resolves after `TradeSessionService.idle()`.
+  The trade services are resolved at the first call, never at install, so
+  a debug build makes the boot call `start()` no earlier than prod does.
+  The incoming prompt is answered by clicking its Look button.
+- **One more hook, `tradeDropIncoming(kinds)`**, loses incoming trade
+  messages of those kinds on that page until it is cleared or the page is
+  reloaded. Without it, "reload B between `give` and `take`" is a
+  millisecond window that a probe almost never hits. `--trade-reload`
+  drops `take` on A: B commits, A stays escrowed, B reloads, and A's resent
+  `give` is answered from B's row. `--trade-void` drops `give` on B: A
+  escrows, B reloads holding nothing, answers `void`, and A refunds.
+- **"Reload B before Ready" (`--trade-void`) means before B's half of the
+  hand-over**, after both Readys. A reload before B's own Ready only
+  cancels a trade in which nothing has moved, so A would have no escrow to
+  refund.
+- **Settled for B in `--trade-reload` is `committed` or `done`.** The
+  reloaded B's `fin` may be lost (§3.4).
+
 The fleet runner gives a ticket ONE predecessor, so the pure machine rides
 with the protocol (TR-1) rather than being its own ticket. The dialog is
 presentational, so it needs only TR-1 and runs beside the ledger and the
