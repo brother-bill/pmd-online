@@ -47,6 +47,30 @@
     margin-bottom: 4px;
 }
 
+/* A title with a right-aligned counter (the bag's used/max, doc 57 §3) */
+.menu-title.counted {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+}
+
+.capacity {
+    font-size: calc(11px * var(--ui-font-scale, 1));
+    color: var(--pmd-gold-bright);
+    white-space: nowrap;
+}
+
+/* The counter's spoken form; the "3/16" glyphs are aria-hidden */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
 .menu-item {
     display: flex;
     justify-content: space-between;

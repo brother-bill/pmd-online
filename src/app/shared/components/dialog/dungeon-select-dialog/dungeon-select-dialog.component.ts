@@ -68,6 +68,7 @@ import {
 import { availableStoryQuests } from '../../../config/story-quests';
 import type { StoryQuestDef } from '../../../config/story-quests';
 import { rankForRp } from '../../../lib/dungeon/progression';
+import { rowSlotsUsed } from '../../../lib/items/item-stacking';
 
 interface DungeonRow {
     kind: 'dungeon';
@@ -1645,8 +1646,9 @@ export class DungeonSelectDialogComponent {
     private async loadBagSummary(): Promise<void> {
         const [bag, cap] = await Promise.all([this.save.getBag(), this.save.getBagCap()]);
         const items = bag.reduce((sum, e) => sum + e.qty, 0);
+        // Slots, not rows: 120 Oran Berries are two (doc 57 §3)
         this.bagSummary.set(
-            this.t('dungeon_select.info.bag_summary', { used: bag.length, cap, items }),
+            this.t('dungeon_select.info.bag_summary', { used: rowSlotsUsed(bag), cap, items }),
         );
     }
 

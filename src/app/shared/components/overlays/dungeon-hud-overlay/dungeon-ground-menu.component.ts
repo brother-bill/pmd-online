@@ -359,9 +359,22 @@ const PAD_ACTIONS = {
                 <span class="item-count">{{ gap.state }}</span>
             </button>
             } } @case ('items') {
-            <div class="menu-title">{{ t('dungeon.hud.menu.items') }}</div>
+            <div class="menu-title counted">
+                {{ t('dungeon.hud.menu.items') }}
+                <!-- Slots, not rows: one per stack, which is what bagCap limits -->
+                <span class="capacity">
+                    <span aria-hidden="true">{{ t('capacity.bag', bagCapacity()) }}</span>
+                    <span class="sr-only">{{ t('capacity.aria.bag', bagCapacity()) }}</span>
+                </span>
+            </div>
             } @case ('throw') {
-            <div class="menu-title">{{ t('dungeon.hud.menu.throw') }}</div>
+            <div class="menu-title counted">
+                {{ t('dungeon.hud.menu.throw') }}
+                <span class="capacity">
+                    <span aria-hidden="true">{{ t('capacity.bag', bagCapacity()) }}</span>
+                    <span class="sr-only">{{ t('capacity.aria.bag', bagCapacity()) }}</span>
+                </span>
+            </div>
             } @case ('item-action') {
             <div class="menu-title">{{ getItemName(pendingItemKey()) }}</div>
             @for (action of itemActions(); track action; let i = $index) {
@@ -643,6 +656,12 @@ export class DungeonGroundMenuComponent {
      * (resetting to 0 made every B press lose your place).
      */
     private readonly returnStack: { state: MenuState; index: number }[] = [];
+
+    /** The Items/Throw titles' counter params — live, so a pickup moves it. */
+    protected readonly bagCapacity = computed(() => ({
+        used: this.store.inventorySlots(),
+        max: this.store.bagCap(),
+    }));
 
     protected readonly moveSlots = computed(() => {
         return this.store.playerEntity()?.moveSlots ?? [];
