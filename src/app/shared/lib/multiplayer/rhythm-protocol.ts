@@ -89,8 +89,10 @@ export type RhythmTimeBase = 'server' | 'local';
  * stay authoritative for the scoreboard.
  *
  * End is terminal for a runId across ALL generations: delayed proposals, states,
- * or scores cannot revive it. Leave is terminal for that participant in that run;
- * rejoining requires a new runId. Finished/failed updates are final score states.
+ * or scores cannot revive it. Leave closes that participant's row in that run;
+ * a sender that comes back to the same run (a lobby re-opened, a waiting member
+ * joining the started song late) CONTINUES its seq, so nothing from before the
+ * leave can revive it. Finished/failed updates are final score states.
  * Disconnect/session teardown closes local participation; no payout is on wire.
  */
 export type RhythmMessage =

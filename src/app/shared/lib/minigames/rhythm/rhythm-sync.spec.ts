@@ -1,22 +1,32 @@
 import { BALANCE } from '../../../config/balance.config';
 import { RHYTHM } from '../../../config/rhythm.config';
+import { parseRhythmMessage } from '../../multiplayer/parse';
+import { RHYTHM_LIMITS, RHYTHM_VERSION } from '../../multiplayer/rhythm-protocol';
 import { parseBeatmap } from './beatmap';
 import {
     anchorAt,
+    appendHits,
     authorityVerdict,
     clockSample,
     countInTimeline,
+    decodeHits,
     driftCorrection,
+    encodeHits,
     endIsBinding,
     estimateClock,
     gameplayFingerprintInput,
     hasPlayableNotes,
+    hasSeat,
     isNextSequence,
+    lobbyAllReady,
+    mayStartLobby,
+    mustAskForSeat,
     resolveProposals,
     runIncompatibility,
     songPositionAt,
     timelineFromAnchor,
     type ClockSample,
+    type RhythmHit,
 } from './rhythm-sync';
 
 /**
@@ -228,5 +238,81 @@ describe('rhythm-sync: drift correction', () => {
     it('re-seeks rather than nudging past the threshold', () => {
         expect(driftCorrection(751, cfg)).toEqual({ kind: 'seek' });
         expect(driftCorrection(-2_000, cfg)).toEqual({ kind: 'seek' });
+    });
+});
+
+describe('rhythm-sync: the lobby', () => {
+    it('only the coordinator may start it', () => {
+        const authority = { coordinatorId: 'peer-b', generation: 2, stateSeq: 9 };
+        expect(mayStartLobby('peer-b', authority)).toBe(true);
+        expect(mayStartLobby('peer-a', authority)).toBe(false);
+    });
+
+    it('starts on its own only with company, and only with nobody waiting', () => {
+        expect(lobbyAllReady([])).toBe(false);
+        expect(lobbyAllReady([{ ready: true }])).toBe(false);
+        expect(lobbyAllReady([{ ready: true }, { ready: true }])).toBe(true);
+        expect(lobbyAllReady([{ ready: true }, { ready: false }, { ready: true }])).toBe(false);
+    });
+
+    it('seats up to capacity, the coordinator counted', () => {
+        const cap = BALANCE.stadiumSync.maxDancers;
+        expect(hasSeat(cap - 1, cap)).toBe(true);
+        expect(hasSeat(cap, cap)).toBe(false);
+    });
+
+    it('asks for a seat only when the room could already fill the run', () => {
+        const cap = BALANCE.stadiumSync.maxDancers;
+        expect(mustAskForSeat(cap - 1, cap)).toBe(false);
+        expect(mustAskForSeat(cap, cap)).toBe(true);
+        expect(mustAskForSeat(49, cap)).toBe(true);
+    });
+
+    it('caps a run within what the wire can carry', () => {
+        expect(BALANCE.stadiumSync.maxDancers).toBeLessThanOrEqual(RHYTHM_LIMITS.capacity);
+        // The coordinator re-advertises a lobby well before anybody forgets it.
+        expect(BALANCE.stadiumSync.lobbyHeartbeatMs * 2).toBeLessThan(BALANCE.stadiumSync.runStaleMs);
+    });
+});
+
+describe('rhythm-sync: per-note hits', () => {
+    const hits: RhythmHit[] = [
+        { note: 0, judgement: 'perfect' },
+        { note: 1, judgement: 'great' },
+        { note: 35, judgement: 'miss' },
+        { note: 2_000, judgement: 'good' },
+    ];
+
+    it('round-trips through the wire format, and the parser accepts it', () => {
+        const encoded = encodeHits(hits, RHYTHM_LIMITS.hitsChars)!;
+        expect(encoded).toBe('0p 1g zm 1jko');
+        expect(decodeHits(encoded)).toEqual(hits);
+        const parsed = parseRhythmMessage({
+            version: RHYTHM_VERSION, kind: 'participant', runId: 'r', seq: 1, joinPositionMs: 0, status: 'playing',
+            score: 0, combo: 0, maxCombo: 0, judged: 0, accountable: 0, hits: encoded,
+        });
+        expect(parsed?.kind === 'participant' && parsed.hits).toBe(encoded);
+    });
+
+    it('nothing to send is undefined, and nothing received is empty', () => {
+        expect(encodeHits([], RHYTHM_LIMITS.hitsChars)).toBeUndefined();
+        expect(decodeHits(undefined)).toEqual([]);
+    });
+
+    it('keeps the newest hits when a batch would not fit, and drops notes off the wire’s range', () => {
+        expect(encodeHits(hits, 6)).toBe('1jko');
+        expect(encodeHits(hits, 7)).toBe('zm 1jko');
+        expect(encodeHits([{ note: -1, judgement: 'perfect' }, { note: 1.5, judgement: 'good' }, { note: 3, judgement: 'great' }], 100)).toBe(
+            '3g',
+        );
+        const many = Array.from({ length: 400 }, (_, note): RhythmHit => ({ note: 100_000 + note, judgement: 'perfect' }));
+        const encoded = encodeHits(many, RHYTHM_LIMITS.hitsChars)!;
+        expect(encoded.length).toBeLessThanOrEqual(RHYTHM_LIMITS.hitsChars);
+        expect(decodeHits(encoded).at(-1)?.note).toBe(100_399);
+    });
+
+    it('a ring keeps the last N', () => {
+        const ring = appendHits(hits.slice(0, 3), hits.slice(3), 2);
+        expect(ring).toEqual([hits[2], hits[3]]);
     });
 });

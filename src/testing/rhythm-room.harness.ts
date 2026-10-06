@@ -142,8 +142,8 @@ export interface RoomClient {
     readonly transport: RhythmTransport;
     readonly clock: RhythmClock;
     readonly server: FakeRhythmServerTime;
-    /** Every message this client put on the wire, in order. */
-    readonly sent: { message: RhythmMessage; target?: string }[];
+    /** Every message this client put on the wire, in order, stamped with the true time it went. */
+    readonly sent: { message: RhythmMessage; target?: string; atMs: number }[];
     connected: boolean;
     handlers: RhythmTransportHandlers | null;
     offsetMs: number;
@@ -220,7 +220,7 @@ export class FakeRhythmRoom {
 
     private send(from: RoomClient, message: RhythmMessage, target?: string): void {
         if (!from.connected) return;
-        from.sent.push({ message, target });
+        from.sent.push({ message, target, atMs: this.time.now });
         const wire = JSON.stringify(message);
         for (const to of this.clients.values()) {
             if (to === from || !to.connected) continue;
