@@ -184,7 +184,7 @@ describe('square local-day integration', () => {
         h.at(1050);
         expect(lightingAtMinute(1050).duskMix).toBe(0.5);
         expect(pools.every(pool => pool.alpha > 0 && pool.alpha < 1)).toBe(true);
-        expect(shadows.every(shadow => shadow.visible && shadow.alpha === 0.5)).toBe(true);
+        expect(shadows.every(shadow => shadow.visible && Math.abs(shadow.alpha - Math.SQRT1_2) < 1e-9)).toBe(true);
         h.at(1260);
         expect(pools.every(pool => pool.alpha === 1)).toBe(true);
         expect(shadows.every(shadow => !shadow.visible)).toBe(true);

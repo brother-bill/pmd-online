@@ -168,12 +168,13 @@ export const BALANCE = {
          * `penumbraPx`. The clock's vector is capped at `maxLength` world px
          * (times the footprint's `height`), so a low sun cannot lay a block
          * across the ground; the bake is redone only when the capped vector
-         * moves a whole pixel. The whole layer fades with the dusk grade and
-         * is gone by night: a scene lit by windows has no sun shadow.
+         * moves a whole pixel. The whole layer fades with the dusk grade (as
+         * its square root, so early evening keeps a readable shadow) and is
+         * gone by night: a scene lit by windows has no sun shadow.
          */
         shadows: {
-            colour: 0x343044, opacity: 0.28, actorWidth: 12, actorHeight: 5,
-            maxLength: 12, penumbraPx: 3, falloffPower: 1.5,
+            colour: 0x343044, opacity: 0.38, actorWidth: 12, actorHeight: 5,
+            maxLength: 12, penumbraPx: 3, falloffPower: 1.2,
         },
         /**
          * The Stadium's rig (doc 32 §7) follows its own, earlier curve: a club

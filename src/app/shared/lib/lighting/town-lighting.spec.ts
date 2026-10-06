@@ -137,8 +137,8 @@ describe('scene-owned outdoor lighting', () => {
         expect(actor.visible).toBe(true);
         expect(scene.children.moveBelow).toHaveBeenCalledWith(actor, sprite);
         controller.update(lightingAtMinute(1050)); // half way into the dusk grade
-        expect(building.alpha).toBeCloseTo(1 - lightingAtMinute(1050).duskMix);
-        expect(actor.alpha).toBeCloseTo(1 - lightingAtMinute(1050).duskMix);
+        expect(building.alpha).toBeCloseTo(Math.SQRT1_2);
+        expect(actor.alpha).toBeCloseTo(Math.SQRT1_2);
         for (const minute of [1140, 1170, 1260, 1380]) {
             controller.update(lightingAtMinute(minute));
             expect(building.visible, `minute ${minute}`).toBe(false);
@@ -189,10 +189,10 @@ describe('scene-owned outdoor lighting', () => {
         // Nothing on the building itself.
         for (let y = 5; y < 15; y++) for (let x = 5; x < 15; x++) expect(alpha(x, y)).toBe(0);
         // Falls away from the wall along the middle row…
-        const row = Array.from({ length: 14 }, (_, i) => alpha(15 + i, 10));
+        const row = Array.from({ length: 16 }, (_, i) => alpha(15 + i, 10));
         expect(row[0]).toBeGreaterThan(max * 0.6);
         for (let i = 1; i < row.length; i++) expect(row[i]).toBeLessThanOrEqual(row[i - 1]);
-        expect(row[13]).toBeLessThan(max * 0.1);
+        expect(row[15]).toBeLessThan(max * 0.05);
         // …and across it, a penumbra rather than a cut edge.
         const column = Array.from({ length: 10 }, (_, i) => alpha(18, 10 + i));
         const steps = column.slice(1).map((value, i) => Math.abs(value - column[i]));

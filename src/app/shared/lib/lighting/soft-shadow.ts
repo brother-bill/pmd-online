@@ -21,11 +21,13 @@ export function castShadowVector(shadow: Point, height: number, maxLength: numbe
 /**
  * How much of the sun is left to cast with: full in daylight, fading with the
  * dusk grade and gone by night. A scene lit by its windows has no sun shadow.
+ * The square root keeps the shadow readable through the first half of dusk,
+ * when the grade has already darkened the ground under it.
  */
 export function sunShadowStrength(frame: Pick<LightingFrame, 'duskMix' | 'nightStrength' | 'shadow'>): number {
     if (!frame.shadow.x && !frame.shadow.y) return 0;
     const clamp = (value: number): number => Math.max(0, Math.min(1, value));
-    return clamp(1 - frame.duskMix) * clamp(1 - frame.nightStrength);
+    return Math.sqrt(clamp(1 - frame.duskMix)) * clamp(1 - frame.nightStrength);
 }
 
 /** How far any bake for this footprint can reach: the canvas is sized for it once. */
@@ -42,7 +44,7 @@ function inside(points: readonly Point[], x: number, y: number): boolean {
     return hit;
 }
 
-function boxBlur(field: Float32Array, width: number, height: number, radius: number): Float32Array<ArrayBufferLike> {
+function boxBlur(field: Float32Array<ArrayBufferLike>, width: number, height: number, radius: number): Float32Array<ArrayBufferLike> {
     if (radius <= 0) return field;
     const pass = (source: Float32Array<ArrayBufferLike>, horizontal: boolean): Float32Array<ArrayBufferLike> => {
         const out = new Float32Array(source.length);
@@ -101,17 +103,17 @@ export function softShadowPixels(
         if (inside(footprint, x + 0.5, y + 0.5)) mask[y * width + x] = 1;
     }
     const steps = Math.max(Math.abs(vector.x), Math.abs(vector.y));
-    let field: Float32Array<ArrayBufferLike> = new Float32Array(width * height);
+    const raw = new Float32Array(width * height);
     for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
         for (let k = 0; k <= steps; k++) {
             const t = steps ? k / steps : 0;
             const sx = Math.round(x - vector.x * t), sy = Math.round(y - vector.y * t);
             if (sx < 0 || sy < 0 || sx >= width || sy >= height || !mask[sy * width + sx]) continue;
-            field[y * width + x] = steps ? (1 - t) ** power : 1;
+            raw[y * width + x] = steps ? (1 - t) ** power : 1;
             break;
         }
     }
-    field = boxBlur(field, width, height, Math.max(0, Math.round(options.penumbra ?? tuning.penumbraPx)));
+    const field = boxBlur(raw, width, height, Math.max(0, Math.round(options.penumbra ?? tuning.penumbraPx)));
     const [r, g, b] = [(colour >> 16) & 255, (colour >> 8) & 255, colour & 255];
     for (let i = 0; i < field.length; i++) {
         if (options.cutFootprint && mask[i]) continue;

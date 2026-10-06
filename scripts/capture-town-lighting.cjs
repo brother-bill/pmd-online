@@ -25,8 +25,8 @@ const { bootToHub, enterNorth } = require(path.resolve(__dirname, '../../../libs
 
 const BASE = process.argv[2] || 'http://localhost:4374';
 const PREFIX = process.argv[3] || 'town-lighting';
-const SQUARE_HOURS = [17.5, 19, 19.5, 21, 23];
-const NORTH_HOURS = [17.5, 19.5, 23];
+const SQUARE_HOURS = [16, 17.5, 19, 19.5, 21, 23];
+const NORTH_HOURS = [16, 17.5, 19.5, 23];
 
 /** Two rendered frames: the lighting tick runs in postupdate. */
 async function settle(page) {
