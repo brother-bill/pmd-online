@@ -65,6 +65,7 @@ import type { InputAction } from '../../../shared/config/input-bindings.config';
 import { FishingService } from '../fishing/fishing.service';
 import { PondOverlayService } from '../fishing/pond-overlay.service';
 import { Cafe3dOverlayService } from '../restaurant/cafe-3d-overlay.service';
+import { Home3dOverlayService } from '../home/home-3d-overlay.service';
 import { FISHING_JUNK } from '../../../shared/config/fishing.config';
 import { RhythmService } from '../rhythm/rhythm.service';
 import type { RhythmLane } from '../../../shared/config/rhythm.config';
@@ -303,6 +304,7 @@ export class TestApiService {
     private readonly fishing = inject(FishingService);
     private readonly pond = inject(PondOverlayService);
     private readonly cafe3dOverlay = inject(Cafe3dOverlayService);
+    private readonly home3dOverlay = inject(Home3dOverlayService);
     private readonly rhythm = inject(RhythmService);
     private readonly chat = inject(ChatService);
     private readonly emotes = inject(EmoteService);
@@ -1362,6 +1364,34 @@ export class TestApiService {
                 close: () => this.cafe3dOverlay.close(),
                 isOpen: () => this.cafe3dOverlay.isOpen(),
             },
+            /**
+             * The home editor's 3D view (ticket #1583). `enable()` turns the
+             * feature on for THIS page — `BALANCE.home3dEnabled` ships off,
+             * and the suite has to see the toggle without a build of its
+             * own; `resetGame` turns it off again. The toggle itself is
+             * driven through the editor's real button. `close()` resolves
+             * once the view has gone and Phaser is awake. The live
+             * renderer's probe is `home3d` (state, bench), installed by the
+             * view once the room is drawn.
+             */
+            home3dOverlay: {
+                enable: (on = true) => this.home3dOverlay.setForced(on),
+                close: () => this.home3dOverlay.close(),
+                isOpen: () => this.home3dOverlay.isOpen(),
+            },
+            /**
+             * Phaser's loop, as a 3D view parks it: `running` is false while
+             * it sleeps, and `frame` only counts while it runs — so "awake"
+             * is a frame number that moves, not a flag that says so.
+             */
+            phaserLoop: () => {
+                const loop = (
+                    this.scenes.getCurrentScene() as unknown as {
+                        game?: { loop?: { running: boolean; frame: number } };
+                    } | undefined
+                )?.game?.loop;
+                return loop ? { running: loop.running, frame: loop.frame } : null;
+            },
             /** The player's Cast — from rest, or after a result card. */
             castFishing: () => this.fishing.cast(),
             setPatientFishing: (on: boolean) => this.fishing.setPatientFishing(on),
@@ -1576,6 +1606,8 @@ export class TestApiService {
                 // rather than after it.
                 await this.pond.close();
                 await this.cafe3dOverlay.close();
+                await this.home3dOverlay.close();
+                this.home3dOverlay.setForced(false);
                 const scene = this.scenes.getCurrentScene() as unknown as {
                     leaveDebugRun?: () => void;
                     returnToDebugHub?: () => boolean;
