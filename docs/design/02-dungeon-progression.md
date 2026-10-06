@@ -100,12 +100,23 @@ its own levels) rather than on every row of a 104-entry list.
 > capped to the recommended dungeon level on first clear … on subsequent
 > runs, the level cap is lifted."
 
-- **Rule.** An expedition into a dungeon this save has NOT cleared: the cap
-  is `max(recommendedLevel, BALANCE.starterLevel)`, and every party Pokémon
-  above it enters AT it. At or under it, untouched. Once cleared, never
-  again. Code: `shared/lib/dungeon/progression/first-clear-cap.ts`; the
-  level comes from `recommendedLevel()` above and nowhere else, floored at
-  the level the quiz starter and partner join at (`BALANCE.starterLevel`,
+- **Only dungeons recommended for Lv 70 or higher cap (owner, 2026-10-06,
+  from player feedback: "the first-clear level cap on every dungeon is too
+  restrictive and hurts play").** `BALANCE.firstClearCapMinRecommendedLevel`
+  (70) is the threshold, compared with `recommendedLevel()` and applied in
+  `firstClearLevelCap` alone. A dungeon recommended below it never caps:
+  not solo, not in a party with an uncleared member, not for a late joiner,
+  and its gate shows no cap line at all. The party exchange
+  (`hostFirstClear`) may still run for it and caps nobody. Today that leaves
+  dungeons 71–104 capping — Dark Hill (Necrozma, exactly Lv 70) through
+  Silent Chasm (Pecharunt); dungeon 70, Murky Cave (Guzzlord), is Lv 69
+  and does not. Everything below applies to those dungeons only.
+- **Rule.** An expedition into a capping dungeon this save has NOT cleared:
+  the cap is `max(recommendedLevel, BALANCE.starterLevel)`, and every party
+  Pokémon above it enters AT it. At or under it, untouched. Once cleared,
+  never again. Code: `shared/lib/dungeon/progression/first-clear-cap.ts`;
+  the level comes from `recommendedLevel()` above and nowhere else, floored
+  at the level the quiz starter and partner join at (`BALANCE.starterLevel`,
   Lv 5 — the same key `SaveService` stamps them with).
 - **It is the dojo's level sync on a real run.** `firstClearEntrant` is built
   on `dojo/level-sync.ts`'s `levelSyncRow`: the copy drops to the cap, keeps
@@ -147,8 +158,9 @@ its own levels) rather than on every row of a 104-entry list.
   otherwise undercut the pit's Lv 5). `strictestLevelCap` is the combinator
   if a map ever carries a cap of its own; none does today.
 - **Seen before and during.** The gate's info pane lists
-  "First clear: party capped to Lv N", who it touches, and each capped
-  member as "Lv 30 → Lv 20 (capped)". Online, a viewer who has cleared it
+  "First clear: party capped to Lv N", who it touches, the threshold
+  ("Only dungeons recommended for Lv 70+ cap a first clear"), and each capped
+  member as "Lv 80 → Lv 72 (capped)". Online, a viewer who has cleared it
   cannot see teammates' records before the run starts, so the pane says the
   party is capped "if anyone entering has not cleared it" and who that would
   touch, without marking any row. In the run the HUD shows the capped level
@@ -158,7 +170,9 @@ its own levels) rather than on every row of a 104-entry list.
   Capped literally, a new save's first dungeon would be played at Lv 3
   against a Lv 8 boss. "Fair but challenging": both cap at Lv 5 instead, so
   a new save's starters walk in at their own level. Every dungeon
-  recommended at or above Lv 5 is unaffected.
+  recommended at or above Lv 5 is unaffected. Since 2026-10-06 neither caps
+  at all (both are far below the Lv 70 threshold); the floor stays in the
+  code so a lowered threshold cannot bring the Lv 3 cap back.
 
 Display grouping: dungeons are badged by team-rank bands (doc 04) —
 1–10 Normal, 11–25 Bronze, 26–40 Silver, 41–55 Gold, 56–70 Diamond,
