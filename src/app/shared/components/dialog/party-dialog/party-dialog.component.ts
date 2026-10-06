@@ -7,6 +7,7 @@ import {
     type PeerPresence,
 } from '../../../../core/services/party/party-session.service';
 import { DojoSessionService } from '../../../../core/services/party/dojo-session.service';
+import { TurnCredentialsService } from '../../../../core/services/party/turn-credentials.service';
 import { normalizeShareCode } from '../../../../core/services/party/share-code';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
@@ -409,6 +410,7 @@ export class PartyDialogComponent {
     private readonly dojo = inject(DojoSessionService);
     protected readonly trades = inject(TradePromptService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly turnCredentials = inject(TurnCredentialsService);
 
     private readonly uid = nextPartyDialogId++;
     /** The one reason line every disabled Trade button is described by. */
@@ -448,6 +450,10 @@ export class PartyDialogComponent {
         // the Party tab, and that must not be missed
         this.dojo.listen();
         void this.dojo.refreshTickets();
+        // Create and Join are both a join: fetch the TURN set while the
+        // player reads the dialog, so the room opens with a relay (#1406
+        // audit §3.4). Signed out, this asks for nothing.
+        this.turnCredentials.prefetch();
     }
 
     protected asInput(event: Event): HTMLInputElement {
