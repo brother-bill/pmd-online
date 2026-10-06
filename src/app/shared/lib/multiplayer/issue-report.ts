@@ -19,9 +19,9 @@ import {
     type CandidateType,
     type IceRoute,
     type JoinAttemptDiagnostics,
-    type JoinFailureCategory,
     type ObservedConnectionDiagnostics,
     type PartyConnectionDiagnostics,
+    type RecordedJoinFailure,
     type RelaySocketState,
 } from './connection-diagnostics';
 import type { MpLogEntry, MpLogRoom } from './mp-event-log';
@@ -180,7 +180,7 @@ export interface IssueReportAttempt {
     /** How the TURN credential request ended; null when none had. */
     turn: JoinAttemptDiagnostics['turn'];
     connectedPeers: number;
-    failure: JoinFailureCategory | null;
+    failure: RecordedJoinFailure | null;
     /** False when this browser could not be watched at all — then no connection list means nothing. */
     observerAvailable: boolean;
     connections: IssueReportAttemptConnection[];
@@ -241,7 +241,7 @@ const TURN_OUTCOMES: readonly NonNullable<JoinAttemptDiagnostics['turn']>[] = [
     'timeout',
     'error',
 ];
-const FAILURES: readonly JoinFailureCategory[] = ['password', 'pairing', 'join-error', 'unavailable'];
+const FAILURES: readonly RecordedJoinFailure[] = ['password', 'pairing', 'join-error', 'unavailable'];
 const PC_LABEL = /^pc\d{1,5}$/;
 const PEER_ALIAS = /^P\d{1,4}$/;
 
