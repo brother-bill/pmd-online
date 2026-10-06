@@ -23,7 +23,9 @@ const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 /**
  * The PNG subset the source art uses, plus the other 8-bit colour types a
  * re-export might produce: greyscale, RGB, indexed (with `tRNS`), grey+alpha
- * and RGBA, non-interlaced. Anything else throws rather than guessing.
+ * and RGBA, non-interlaced — and the packed 1/2/4-bit depths of indexed and
+ * greyscale, which the CDN's optimised `objects/` sheets use (the furniture
+ * projection audit reads those). Anything else throws rather than guessing.
  */
 export function decodePng(bytes: Uint8Array, inflate: (data: Uint8Array) => Uint8Array): RgbaImage {
     if (PNG_SIGNATURE.some((value, i) => bytes[i] !== value)) throw new Error('not a PNG');
@@ -52,30 +54,38 @@ export function decodePng(bytes: Uint8Array, inflate: (data: Uint8Array) => Uint
         offset += 12 + length;
     }
     const channels = ({ 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 } as Record<number, number>)[colourType];
-    if (!channels || bitDepth !== 8) throw new Error(`unsupported PNG: colour type ${colourType}, depth ${bitDepth}`);
+    const packed = channels === 1 && (bitDepth === 1 || bitDepth === 2 || bitDepth === 4);
+    if (!channels || (bitDepth !== 8 && !packed)) {
+        throw new Error(`unsupported PNG: colour type ${colourType}, depth ${bitDepth}`);
+    }
     const joined = new Uint8Array(idat.reduce((sum, part) => sum + part.length, 0));
     idat.reduce((at, part) => { joined.set(part, at); return at + part.length; }, 0);
     const raw = inflate(joined);
-    const stride = width * channels;
-    const pixels = new Uint8Array(height * stride);
+    // Filters work on BYTES, a packed row's "left" being the byte before.
+    const stride = Math.ceil((width * channels * bitDepth) / 8);
+    const step = packed ? 1 : channels;
+    const bytesOut = new Uint8Array(height * stride);
     for (let y = 0; y < height; y++) {
         const filter = raw[y * (stride + 1)];
         const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
         for (let x = 0; x < stride; x++) {
-            const left = x >= channels ? pixels[y * stride + x - channels] : 0;
-            const up = y > 0 ? pixels[(y - 1) * stride + x] : 0;
-            const corner = x >= channels && y > 0 ? pixels[(y - 1) * stride + x - channels] : 0;
-            pixels[y * stride + x] = (line[x] + unfilter(filter, left, up, corner)) & 0xff;
+            const left = x >= step ? bytesOut[y * stride + x - step] : 0;
+            const up = y > 0 ? bytesOut[(y - 1) * stride + x] : 0;
+            const corner = x >= step && y > 0 ? bytesOut[(y - 1) * stride + x - step] : 0;
+            bytesOut[y * stride + x] = (line[x] + unfilter(filter, left, up, corner)) & 0xff;
         }
     }
+    const pixels = packed ? unpackSamples(bytesOut, width, height, stride, bitDepth) : bytesOut;
     const data = new Uint8Array(width * height * 4);
+    // A packed grey sample is scaled to 0-255; a packed index is used as is.
+    const grey = (value: number) => (packed ? (value * 255) / ((1 << bitDepth) - 1) : value);
     for (let i = 0; i < width * height; i++) {
         const at = i * channels;
         let rgba: [number, number, number, number];
         if (colourType === 6) rgba = [pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]];
         else if (colourType === 2) rgba = [pixels[at], pixels[at + 1], pixels[at + 2], 255];
         else if (colourType === 4) rgba = [pixels[at], pixels[at], pixels[at], pixels[at + 1]];
-        else if (colourType === 0) rgba = [pixels[at], pixels[at], pixels[at], 255];
+        else if (colourType === 0) rgba = [grey(pixels[at]), grey(pixels[at]), grey(pixels[at]), 255];
         else {
             const index = pixels[at];
             if (!palette) throw new Error('indexed PNG without PLTE');
@@ -84,6 +94,20 @@ export function decodePng(bytes: Uint8Array, inflate: (data: Uint8Array) => Uint
         data.set(rgba, i * 4);
     }
     return { width, height, data };
+}
+
+/** One byte a sample from rows of 1-, 2- or 4-bit samples, most significant bits first. */
+function unpackSamples(bytes: Uint8Array, width: number, height: number, stride: number, bitDepth: number): Uint8Array {
+    const samples = new Uint8Array(width * height);
+    const perByte = 8 / bitDepth;
+    const mask = (1 << bitDepth) - 1;
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const byte = bytes[y * stride + Math.floor(x / perByte)];
+            samples[y * width + x] = (byte >> (8 - bitDepth * ((x % perByte) + 1))) & mask;
+        }
+    }
+    return samples;
 }
 
 function unfilter(filter: number, left: number, up: number, corner: number): number {
