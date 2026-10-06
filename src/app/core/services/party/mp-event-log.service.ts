@@ -2,10 +2,13 @@ import { DestroyRef, Injectable, Injector, computed, effect, inject, signal, unt
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
     CANDIDATE_TYPES,
+    durationBucket,
+    linkDropCause,
     relaySocketCounts,
     relaySocketState,
     type JoinAttemptDiagnostics,
     type JoinFailureCategory,
+    type LinkDropCause,
     type ObservedConnectionDiagnostics,
     type CandidateType,
     type IceRoute,
@@ -55,6 +58,31 @@ export type MpTradeLogEvent =
 
 /** How many characters of a trade id the log keeps: enough to follow one trade, too few to answer for it. */
 const TRADE_TAG_CHARS = 4;
+
+/** Every failure `pairingFailure` reports; anything else is dropped. */
+const FAILURE_CATEGORIES: readonly JoinFailureCategory[] = ['password', 'pairing', 'join-error', 'unavailable', 'no-peer'];
+
+/** Where every connectivity report is filed in Sentry. */
+const CONNECTIVITY_WHERE = 'party/connectivity';
+
+/**
+ * A connected peer whose link went away, held for
+ * `BALANCE.partyLinkRecoverWindowMs` before it is reported. Keyed by the raw
+ * peer id in memory only; nothing here is ever sent but enums and buckets.
+ */
+interface PendingLinkDrop {
+    cause: LinkDropCause;
+    route: IceRoute;
+    turn: string;
+    leftAt: number;
+    /** The departed peer was the floor host when it left. */
+    wasHost: boolean;
+    /** Leave to rejoin, once the same id came back. */
+    recoveredMs: number | null;
+    /** Leave to the next floor `host` entry naming somebody else (`wasHost` only). */
+    migrationMs: number | null;
+    timer: ReturnType<typeof setTimeout>;
+}
 
 /** One link, as `summary()` reports it. */
 export interface MpLogRttSummary extends MpRttStats {
@@ -143,6 +171,22 @@ export class MpEventLogService {
     private lastTurn: JoinAttemptDiagnostics['turn'] = null;
     /** Local candidate types gathered since the current attempt began, pooled offers included. */
     private readonly attemptLocalTypes = new Set<CandidateType>();
+    /**
+     * Outcome telemetry. `attemptFirstPeerMs` is the current attempt's first
+     * `onPeerJoin`, measured from `beginAttempt` — not the party service's
+     * `firstPeerAfterJoinMs`, which is a minimum over the peers connected NOW.
+     */
+    private attemptFirstPeerMs: number | null = null;
+    private noPeerTimer?: ReturnType<typeof setTimeout>;
+    /** The paired event's sampling ran (it runs once per session, sampled in or not). */
+    private pairedDecided = false;
+    /** A sampled paired event waiting for its link's route (`flushPaired`). */
+    private pendingPaired: { peer: string; tags: Record<string, string>; timer: ReturnType<typeof setTimeout> } | null = null;
+    /** Party peers admitted and not yet gone, by id: a leave of one of these is a link drop. */
+    private readonly linkedPeers = new Set<string>();
+    /** Each named peer's observed connection, by id: what a drop is classified from. */
+    private readonly linkSnapshots = new Map<string, ObservedConnectionDiagnostics>();
+    private readonly linkDrops = new Map<string, PendingLinkDrop>();
 
     beginAttempt(intent: 'create' | 'join'): void {
         this.endAttempt();
@@ -151,12 +195,27 @@ export class MpEventLogService {
         this.currentAttempt = { ordinal: ++this.attemptOrdinal, intent, startedAt: Date.now(), endedAt: null,
             measuredAt: Date.now(), sockets: null, turn: this.lastTurn, connectedPeers: 0,
             failure: null, observerAvailable: typeof globalThis.RTCPeerConnection === 'function', connections: [] };
+        this.attemptFirstPeerMs = null;
+        const attempt = this.currentAttempt;
+        if (intent === 'join') this.noPeerTimer = setTimeout(() => this.checkNoPeer(attempt), BALANCE.partyJoinNoPeerMs);
         this.crashReports.connectivityBreadcrumb({ event: 'attempt-start', attempt: this.attemptOrdinal });
+    }
+
+    /**
+     * `BALANCE.partyJoinNoPeerMs` into a join: a relay answered and nobody
+     * was there. Reported, never shown — the join dialog's own copy stands.
+     */
+    private checkNoPeer(attempt: JoinAttemptDiagnostics): void {
+        if (this.currentAttempt !== attempt || this.attemptFirstPeerMs !== null) return;
+        if (!attempt.sockets?.some(state => state === 'open')) return;
+        this.pairingFailure('no-peer');
     }
 
     endAttempt(): void {
         clearInterval(this.socketTimer);
         this.socketTimer = undefined;
+        clearTimeout(this.noPeerTimer);
+        this.noPeerTimer = undefined;
         for (const remove of this.socketListeners.values()) remove();
         this.socketListeners.clear();
         if (this.currentAttempt) {
@@ -185,12 +244,16 @@ export class MpEventLogService {
         return structuredClone([this.endedAttempt, this.currentAttempt].filter((a): a is JoinAttemptDiagnostics => a !== null));
     }
 
+    /**
+     * `no-peer` is reported but not recorded on the attempt
+     * (`RecordedJoinFailure`): the diagnostics a player sees stay as they were.
+     */
     pairingFailure(category: JoinFailureCategory): void {
         const attempt = this.currentAttempt;
-        if (!attempt || attempt.failure === category || !['password', 'pairing', 'join-error', 'unavailable'].includes(category)) return;
-        attempt.failure = category;
+        if (!attempt || attempt.failure === category || !FAILURE_CATEGORIES.includes(category)) return;
+        if (category !== 'no-peer') attempt.failure = category;
         this.crashReports.connectivityBreadcrumb({ event: 'pairing-failed', attempt: attempt.ordinal });
-        this.crashReports.captureDegradation('party/connectivity', `Party connection failed: ${category}`,
+        this.crashReports.captureDegradation(CONNECTIVITY_WHERE, `Party connection failed: ${category}`,
             this.failureTags(attempt));
     }
 
@@ -200,6 +263,14 @@ export class MpEventLogService {
      * URL, an address, a peer id or a share code.
      */
     private failureTags(attempt: JoinAttemptDiagnostics): Record<string, string> {
+        return {
+            ...this.attemptTags(attempt),
+            sockets_open: attempt.sockets?.some(state => state === 'open') ? '1+' : '0',
+        };
+    }
+
+    /** The tags a failure and a pairing share: how this device set out to reach its party. */
+    private attemptTags(attempt: JoinAttemptDiagnostics): Record<string, string> {
         const gathered = new Set(this.attemptLocalTypes);
         for (const { snapshot } of this.watched.values()) {
             for (const type of CANDIDATE_TYPES) if (snapshot.local[type] > 0) gathered.add(type);
@@ -210,8 +281,100 @@ export class MpEventLogService {
             intent: attempt.intent,
             relay_gathered: gathered.has('relay') ? 'yes' : 'no',
             local_types: localTypes.length > 0 ? localTypes.join(',') : 'none',
-            sockets_open: attempt.sockets?.some(state => state === 'open') ? '1+' : '0',
         };
+    }
+
+    /**
+     * The current attempt's first peer arrived: its time is logged, the
+     * no-peer check stands down, and the session's one paired event is
+     * sampled (`BALANCE.connectivityOutcomeSampleRate`, decided once).
+     */
+    private noteFirstPeer(peerId: string): void {
+        const attempt = this.currentAttempt;
+        if (!attempt || this.attemptFirstPeerMs !== null) return;
+        const ms = Math.max(0, Date.now() - attempt.startedAt);
+        this.attemptFirstPeerMs = ms;
+        clearTimeout(this.noPeerTimer);
+        this.noPeerTimer = undefined;
+        const peer = this.aliases.alias(peerId);
+        this.push({ room: 'party', dir: 'sys', kind: 'first-peer', peer, detail: `${Math.round(ms)}ms` });
+        if (this.pairedDecided) return;
+        this.pairedDecided = true;
+        if (!(Math.random() < BALANCE.connectivityOutcomeSampleRate)) return;
+        const tags = { ttfp: durationBucket(ms), ...this.attemptTags(attempt) };
+        // The route is read once ICE connects, which is nearly always before
+        // the data channel opens; when it is not, wait one stats read for it.
+        if (this.routes.has(peer)) {
+            this.sendPaired(peer, tags);
+            return;
+        }
+        this.pendingPaired = { peer, tags, timer: setTimeout(() => this.flushPaired(), BALANCE.mpDiagnosticStatsTimeoutMs) };
+    }
+
+    private flushPaired(peer?: string): void {
+        const pending = this.pendingPaired;
+        if (!pending || (peer !== undefined && peer !== pending.peer)) return;
+        clearTimeout(pending.timer);
+        this.pendingPaired = null;
+        this.sendPaired(pending.peer, pending.tags);
+    }
+
+    private sendPaired(peer: string, tags: Record<string, string>): void {
+        this.crashReports.captureDegradation(CONNECTIVITY_WHERE, 'Party connection paired',
+            { ...tags, route: this.routes.get(peer) ?? 'unknown' }, 'info');
+    }
+
+    /** An admitted party peer arrived: a peer that dropped within the window has recovered. */
+    private notePeerAdmitted(peerId: string): void {
+        this.noteFirstPeer(peerId);
+        this.linkedPeers.add(peerId);
+        const drop = this.linkDrops.get(peerId);
+        if (!drop || drop.recoveredMs !== null) return;
+        drop.recoveredMs = Math.max(0, Date.now() - drop.leftAt);
+        this.push({ room: 'party', dir: 'sys', kind: 'link-recovered', peer: this.aliases.alias(peerId),
+            detail: `after=${durationBucket(drop.recoveredMs)}` });
+    }
+
+    /**
+     * An admitted party peer left. Classified by its observed connection's
+     * last transitions and logged now; reported when the recovery window
+     * closes, so the report can say whether it came back.
+     */
+    private noteLinkDrop(peerId: string): void {
+        if (!this.linkedPeers.delete(peerId)) return;
+        this.reportLinkDrop(peerId);
+        const alias = this.aliases.alias(peerId);
+        const snapshot = this.linkSnapshots.get(peerId);
+        // A rejoin is a new connection, bound afresh; this one is spent.
+        this.linkSnapshots.delete(peerId);
+        const cause = linkDropCause(snapshot);
+        this.linkDrops.set(peerId, {
+            cause,
+            route: this.routes.get(alias) ?? snapshot?.link.route ?? 'unknown',
+            turn: this.lastTurn ?? 'none',
+            leftAt: Date.now(),
+            wasHost: this.floorHost === peerId,
+            recoveredMs: null,
+            migrationMs: null,
+            timer: setTimeout(() => this.reportLinkDrop(peerId), BALANCE.partyLinkRecoverWindowMs),
+        });
+        this.push({ room: 'party', dir: 'sys', kind: 'link-drop', peer: alias, detail: cause });
+    }
+
+    /** One drop's report, deduplicated by cause (the message) for the session. */
+    private reportLinkDrop(peerId: string): void {
+        const drop = this.linkDrops.get(peerId);
+        if (!drop) return;
+        clearTimeout(drop.timer);
+        this.linkDrops.delete(peerId);
+        this.crashReports.captureDegradation(CONNECTIVITY_WHERE, `Party link dropped: ${drop.cause}`, {
+            route: drop.route,
+            turn: drop.turn,
+            recovered: drop.recoveredMs === null ? 'no' : 'yes',
+            recover_ms: drop.recoveredMs === null ? 'none' : durationBucket(drop.recoveredMs),
+            was_host: drop.wasHost ? 'yes' : 'no',
+            ...(drop.wasHost ? { migration_ms: drop.migrationMs === null ? 'none' : durationBucket(drop.migrationMs) } : {}),
+        });
     }
 
     watchRelaySockets(read: () => Record<string, { readyState: number }> | null): void {
@@ -312,7 +475,12 @@ export class MpEventLogService {
             line: (tag, args) => this.system('party', tag, { detail: mplogDetail(args, this.aliases) }),
             peer: id => void this.aliases.alias(id),
         });
-        inject(DestroyRef).onDestroy(() => { detach(); this.endAttempt(); });
+        inject(DestroyRef).onDestroy(() => {
+            detach();
+            this.endAttempt();
+            clearTimeout(this.pendingPaired?.timer);
+            for (const drop of this.linkDrops.values()) clearTimeout(drop.timer);
+        });
         // Resolved lazily: floor sync injects the party session, which
         // injects this log — the same cycle PartySessionService breaks for
         // DungeonRunService.
@@ -402,6 +570,16 @@ export class MpEventLogService {
             ...(extra.peer ? { peer: this.aliases.alias(extra.peer) } : {}),
             ...(extra.detail ? { detail: scrubMpDetail(extra.detail, this.aliases) } : {}),
         });
+        // The party service logs an admitted peer's arrival and departure,
+        // and our own leave, here; the outcome telemetry reads them off
+        // these entries. Our own leave is not a drop of anybody's link.
+        if (room !== 'party') return;
+        if (kind === 'leave') {
+            this.linkedPeers.clear();
+            this.linkSnapshots.clear();
+        }
+        else if (kind === 'peerJoin' && extra.peer) this.notePeerAdmitted(extra.peer);
+        else if (kind === 'peerLeave' && extra.peer) this.noteLinkDrop(extra.peer);
     }
 
     /**
@@ -458,10 +636,20 @@ export class MpEventLogService {
      */
     bindPeerConnection(peerId: string, connection: object): void {
         const observed = this.watched.get(connection);
-        if (observed) observed.snapshot.peer = this.aliases.alias(peerId);
+        if (observed) {
+            observed.snapshot.peer = this.aliases.alias(peerId);
+            this.linkSnapshots.set(peerId, observed.snapshot);
+        }
         if (this.currentAttempt) {
             this.crashReports.connectivityBreadcrumb({ event: 'peer-connected', attempt: this.currentAttempt.ordinal });
         }
+        this.adoptConnectionLabel(peerId, connection);
+        // Called on every `onPeerJoin`, a refused peer's too: it paired.
+        // After the adoption, so a route read under `pc3` is the peer's now.
+        this.noteFirstPeer(peerId);
+    }
+
+    private adoptConnectionLabel(peerId: string, connection: object): void {
         if (this.pcPeers.has(connection)) return;
         this.pcPeers.set(connection, peerId);
         const label = this.pcLabels.get(connection);
@@ -530,11 +718,19 @@ export class MpEventLogService {
         }
         if (report.route) this.routes.set(peer, report.route);
         this.push({ room: 'party', dir: 'sys', kind: report.kind, peer, detail: report.detail });
+        if (report.route) this.flushPaired(peer);
     }
 
     private noteFloor(host: string | null, desync: string | null, recovering: boolean): void {
         if (host !== this.floorHost) {
             if (host !== null && this.floorHost !== null) this.hostChanges += 1;
+            if (host !== null) {
+                for (const [departed, drop] of this.linkDrops) {
+                    if (drop.wasHost && drop.migrationMs === null && host !== departed) {
+                        drop.migrationMs = Math.max(0, Date.now() - drop.leftAt);
+                    }
+                }
+            }
             this.floorHost = host;
             this.system('party', 'host', host === null ? { detail: 'none' } : { peer: host });
         }

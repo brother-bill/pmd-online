@@ -322,9 +322,62 @@ export function connectTimeMs(connectedAt: number, joinedAt: number, pairingStar
     return Math.max(0, connectedAt - Math.max(joinedAt, pairingStartedAt ?? joinedAt));
 }
 
-export type JoinFailureCategory = 'password' | 'pairing' | 'join-error' | 'unavailable';
+/**
+ * `no-peer` is the event log's own (`BALANCE.partyJoinNoPeerMs`): a join that
+ * reached a relay and found nobody, which Trystero reports as nothing at all.
+ */
+export type JoinFailureCategory = 'password' | 'pairing' | 'join-error' | 'unavailable' | 'no-peer';
 
-export function joinFailureCategory(error: unknown): JoinFailureCategory {
+/**
+ * The failures an attempt's diagnostics RECORD, which the Party Status
+ * dialog and the issue report show. `no-peer` is telemetry only and is not
+ * among them, so the join screens read exactly as before it existed.
+ */
+export type RecordedJoinFailure = Exclude<JoinFailureCategory, 'no-peer'>;
+
+/** A duration as a telemetry tag: coarse enough to search on, too coarse to fingerprint anybody. */
+export type DurationBucket = '<1s' | '1-3s' | '3-10s' | '10-30s' | '>30s';
+
+/** Each bucket holds its lower edge: 1000 ms is `1-3s`, 30 000 ms is `>30s`. */
+export function durationBucket(ms: number): DurationBucket {
+    if (ms < 1_000) return '<1s';
+    if (ms < 3_000) return '1-3s';
+    if (ms < 10_000) return '3-10s';
+    if (ms < 30_000) return '10-30s';
+    return '>30s';
+}
+
+/**
+ * Why a connected link went away, read off its observed connection:
+ *  - `graceful`: it was still connected (or went connected→closed) when the
+ *    peer left — a `leave` message, a closed tab;
+ *  - `ice-disconnected`: ICE lost the far side and never got it back
+ *    (Trystero closes a link 5 s into `disconnected`);
+ *  - `ice-failed`: ICE or the connection reached `failed`;
+ *  - `unknown`: there is no observed connection for the peer (no WebRTC
+ *    observer, or the link was evicted from the log's retention).
+ */
+export type LinkDropCause = 'graceful' | 'ice-disconnected' | 'ice-failed' | 'unknown';
+
+/**
+ * Classify a drop by the connection's transitions since it last connected:
+ * a `failed` among them wins over a `disconnected`. Signalling and gathering
+ * transitions are not about the link and are skipped.
+ */
+export function linkDropCause(connection: Pick<ObservedConnectionDiagnostics, 'transitions'> | undefined): LinkDropCause {
+    if (!connection) return 'unknown';
+    const since: string[] = [];
+    for (const { kind, state } of connection.transitions) {
+        if (kind !== 'ice' && kind !== 'connection') continue;
+        if (state === 'connected' || state === 'completed') since.length = 0;
+        else since.push(state);
+    }
+    if (since.includes('failed')) return 'ice-failed';
+    if (since.includes('disconnected')) return 'ice-disconnected';
+    return 'graceful';
+}
+
+export function joinFailureCategory(error: unknown): RecordedJoinFailure {
     if (typeof error !== 'string') return 'join-error';
     if (error.startsWith('incorrect room password')) return 'password';
     if (error.startsWith('could not connect to peer ')) return 'pairing';
@@ -340,7 +393,7 @@ export interface JoinAttemptDiagnostics {
     sockets: RelaySocketState[] | null;
     turn: 'ok' | 'unconfigured' | 'signed-out' | 'timeout' | 'error' | null;
     connectedPeers: number;
-    failure: JoinFailureCategory | null;
+    failure: RecordedJoinFailure | null;
     observerAvailable: boolean;
     connections: ObservedConnectionDiagnostics[];
 }

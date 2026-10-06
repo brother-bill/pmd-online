@@ -58,6 +58,7 @@ import {
     type RhythmLobbyView,
 } from './rhythm-lobby-panel.component';
 import { RhythmPartyPanelComponent, type PartyRowView } from './rhythm-party-panel.component';
+import { RhythmPeerLanesComponent } from './rhythm-peer-lanes.component';
 import { RhythmResultTallyComponent } from './rhythm-result-tally.component';
 
 /** One judgement, frozen for the pop animation. A new `id` restarts it. */
@@ -376,6 +377,7 @@ function rowGone(status: RhythmRowStatus): boolean {
         AutoScrollOverflowDirective,
         RhythmLobbyPanelComponent,
         RhythmPartyPanelComponent,
+        RhythmPeerLanesComponent,
         RhythmResultTallyComponent,
     ],
     template: `
@@ -499,11 +501,24 @@ function rowGone(status: RhythmRowStatus): boolean {
 
                     <div class="stage">
                         @if (showPartyInRun()) {
-                            <app-rhythm-party-panel
-                                placement="stage"
-                                [rows]="partyRows()"
-                                [note]="partyNote()"
-                            />
+                            <!-- The board and the others' preview lanes:
+                                 side by side in one strip on a narrow box,
+                                 one gutter each on a wide one. -->
+                            <div class="stage-top">
+                                <app-rhythm-party-panel
+                                    placement="stage"
+                                    [rows]="partyRows()"
+                                    [note]="partyNote()"
+                                />
+                                <app-rhythm-peer-lanes
+                                    [rows]="boardRows()"
+                                    [hits]="rhythm.peerHits()"
+                                    [notes]="rhythm.chart()?.notes ?? []"
+                                    [songMs]="rhythm.songMs()"
+                                    [reduced]="reducedMotion"
+                                    [partyMate]="rhythm.isPartyMate"
+                                />
+                            </div>
                         }
                         <div class="stage-row">
                             <aside
@@ -911,6 +926,27 @@ function rowGone(status: RhythmRowStatus): boolean {
                 height: var(--rh-highway-h);
                 max-width: 100%;
             }
+            /* The party's strip on a narrow box: the board and the
+               others' preview lanes side by side, so a party costs the
+               highway ONE strip's height, capped here (the highway keeps
+               the larger share; past this the board scrolls). Width 0 +
+               min-width 100% keeps a long row of names from widening the
+               stage. On a wide box each child is a gutter column of its
+               own, so the row is no box at all and costs nothing. */
+            .stage-top {
+                flex: 0 1 auto;
+                display: flex;
+                gap: 6px;
+                width: 0;
+                min-width: 100%;
+                min-height: 0;
+                max-height: 42%;
+            }
+            @container rh-box (min-width: 1560px) {
+                .stage-top {
+                    display: contents;
+                }
+            }
             .stage-row {
                 flex: 1 1 auto;
                 min-height: 0;
@@ -1305,7 +1341,8 @@ function rowGone(status: RhythmRowStatus): boolean {
                 touch-action: manipulation;
             }
 
-            /* The dance party's styles are RhythmPartyPanelComponent's. */
+            /* The dance party's styles are RhythmPartyPanelComponent's, and
+               the preview lanes' are RhythmPeerLanesComponent's. */
 
             /* ------------------------------------------------ the panels */
             /* PmdDialogFrame's chrome, value for value — see the class doc
@@ -1704,7 +1741,7 @@ export class RhythmOverlayComponent {
      * leave one, the session keeps its rows (for the results guard), and the
      * next start's joining panel must not show the last run's dancers.
      */
-    private readonly boardRows = computed(() => {
+    protected readonly boardRows = computed(() => {
         const run = this.rhythm.activeRun();
         if (!run || run.role === 'left') return [];
         return orderPartyRows(this.rhythm.participants());

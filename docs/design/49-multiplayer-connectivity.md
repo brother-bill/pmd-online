@@ -181,7 +181,20 @@ ticket 1):
   (`mp-event-log.service.ts:188-195`, `pairingFailure`). It is tagged by
   `failureTags` (`:202-215`) with enums only: `turn`, `intent`,
   `relay_gathered`, `local_types` and `sockets_open`. §7.3 says how to read
-  them.
+  them. A `join` that reaches a relay and finds nobody within
+  `BALANCE.partyJoinNoPeerMs` (30 s) is the `no-peer` category (#1627).
+- **Sentry outcomes (#1627).** One session in five
+  (`BALANCE.connectivityOutcomeSampleRate`) sends an info-level
+  `Party connection paired`, tagged `ttfp` (the attempt's first
+  `onPeerJoin` since `beginAttempt`, bucketed), `route` and the failure tags
+  minus `sockets_open`. A connected peer that leaves is logged as
+  `link-drop` (`graceful`, `ice-disconnected`, `ice-failed`, or `unknown`
+  with no observed connection), and `link-recovered` if the same id is back
+  within `BALANCE.partyLinkRecoverWindowMs` (60 s). When that window closes
+  the drop is sent as a `Party link dropped: <cause>` warning tagged
+  `route`, `turn`, `recovered`, `recover_ms`, `was_host` and, for the floor
+  host, `migration_ms`. Every tag is an enum or a bucket
+  (`durationBucket`: `<1s`, `1-3s`, `3-10s`, `10-30s`, `>30s`).
 
 ## §4 Time-to-connect, measured end to end
 
@@ -398,8 +411,11 @@ The only production signal sent without asking is the `party/connectivity`
 warning (§3). It comes from `captureDegradation`
 (`crash-report.service.ts:327-339`), with fingerprint `[where, message]`, so
 each failure category is one issue: `Party connection failed: pairing`,
-`password`, `join-error` or `unavailable`. One device sends each category at
+`password`, `join-error`, `unavailable` or `no-peer`. One device sends each category at
 most once per session, within the cap of 20 distinct reports a session.
+Since #1627 the same path carries the sampled info-level
+`Party connection paired` and the `Party link dropped: <cause>` warnings
+(§3), each once per session per message.
 
 **How.** In the `pmd-online` project, search `where:party/connectivity`. In
 Discover, put `count()` against `message`, `turn`, `relay_gathered`,
@@ -421,10 +437,14 @@ the outcome of the fetch that filled it.
 | `turn: none` (no fetch had ended when the join failed) or `timeout` (no answer within 8 s) | Late or missing credentials | Item 4; run audit E3 |
 | `turn: unconfigured` or `error` | api-time | The api-time env |
 
-**What Sentry cannot answer.** It has no success event. It cannot give a
-failure rate, the join time (item 1) or the share of relayed pairs. Its
-breadcrumbs carry only `{event, attempt}`. #1627 adds sampled success, no-peer,
-time-to-first-peer, link-drop and host-migration events. #1628 makes the
+**What Sentry can answer since #1627.** A failure rate is
+`count(Party connection failed: *)` against `count(Party connection paired) / 0.2`
+(the paired event is sampled, the failures are not). `ttfp` gives the
+production join time (item 1) and `route` the share of relayed pairs. A wrong
+code or dead hosts read as `no-peer`. Link drops read by cause, with
+`recovered` and, for a host, `migration_ms`. A drop and a paired event are
+each sent once per session, so they count sessions that saw one, not drops.
+Breadcrumbs still carry only `{event, attempt}`. #1628 makes the
 issue report's connectivity facts searchable tags, and adds intent-delivery
 counts. #1632 reads two weeks of both into this section. Until then, the
 two-phone matrix (audit §8, E2) is the only way to see a relayed pair work.
