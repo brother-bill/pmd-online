@@ -30,16 +30,19 @@ export class PmdAssetTextures {
             const [atlas, image] = await Promise.all([this.loadAtlas(base), this.loadImage(`${base}.png`)]);
             const entry = atlas.frames[frameName];
             if (!entry) throw new Error(`atlas ${base} has no frame ${frameName}`);
-            const { x, y, w, h } = entry.frame;
-            const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            const context = canvas.getContext('2d');
-            if (!context) throw new Error('2D canvas is unavailable');
-            context.imageSmoothingEnabled = false;
-            context.drawImage(image, x, y, w, h, 0, 0, w, h);
-            return this.textureFromImage(canvas);
+            return this.textureFromImage(cropImage(image, entry.frame));
         });
+    }
+
+    /**
+     * One rectangle of a plain image — the first frame of an `objects/`
+     * strip, say, whose PNG is every frame side by side.
+     */
+    imageRegion(relative: string, region: { x: number; y: number; w: number; h: number }): Promise<THREE.Texture> {
+        const { x, y, w, h } = region;
+        return this.texture(`region:${relative}:${x},${y},${w},${h}`, async () =>
+            this.textureFromImage(cropImage(await this.loadImage(relative), region)),
+        );
     }
 
     dispose(): void {
@@ -106,4 +109,16 @@ export class PmdAssetTextures {
         texture.needsUpdate = true;
         return texture;
     }
+}
+
+function cropImage(image: HTMLImageElement, region: { x: number; y: number; w: number; h: number }): HTMLCanvasElement {
+    const { x, y, w, h } = region;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('2D canvas is unavailable');
+    context.imageSmoothingEnabled = false;
+    context.drawImage(image, x, y, w, h, 0, 0, w, h);
+    return canvas;
 }

@@ -1,3 +1,4 @@
+import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
@@ -7,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { Home3dOverlayService } from '../../../../core/services/home/home-3d-overlay.service';
 import {
     ALL_INPUT_ACTIONS,
     DEFAULT_INPUT_BINDINGS,
@@ -70,13 +72,14 @@ interface Harness {
     pad(button: number): void;
 }
 
-function render(): Harness {
+function render(providers: Provider[] = []): Harness {
     const close = vi.fn();
     TestBed.configureTestingModule({
         imports: [ControlsDialogComponent],
         providers: [
             { provide: DialogRef, useValue: { close } },
             { provide: TranslationService, useValue: transStub },
+            ...providers,
         ],
     });
     const fixture = TestBed.createComponent(ControlsDialogComponent);
@@ -152,8 +155,10 @@ describe('ControlsDialogComponent', () => {
     it('lists every action once, under its surface, with its routes in words', () => {
         h = render();
         const names = [...h.el.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
-        expect(names).toHaveLength(ALL_INPUT_ACTIONS.length);
-        expect(new Set(names).size).toBe(ALL_INPUT_ACTIONS.length);
+        // Every action but the home's 2D/3D toggle, whose feature ships off.
+        const offered = ALL_INPUT_ACTIONS.length - 1;
+        expect(names).toHaveLength(offered);
+        expect(new Set(names).size).toBe(offered);
         const headings = [...h.el.querySelectorAll('.group-title')].map(n => n.textContent?.trim());
         expect(headings).toEqual([
             'Walking',
@@ -402,7 +407,31 @@ describe('ControlsDialogComponent', () => {
         const select = { button: LibGamepadButton.SELECT };
         expect(findBindingConflict(map, INPUT_ACTIONS.ISSUE_REPORT, select)).toBeNull();
         expect(findBindingConflict(map, INPUT_ACTIONS.HOME_UNDO, select)).toBeNull();
-        expect(findBindingConflict(map, INPUT_ACTIONS.ISSUE_REPORT, { button: LibGamepadButton.L3 })).toBeNull();
+        // R3 is free in every group (L3 is the home editor's 2D/3D toggle).
+        expect(findBindingConflict(map, INPUT_ACTIONS.ISSUE_REPORT, { button: LibGamepadButton.R3 })).toBeNull();
+    });
+
+    it("lists the home's 2D/3D toggle only while its feature is on (ticket #1583)", () => {
+        h = render();
+        expect(h.el.textContent).not.toContain('Switch between the 2D and 3D view');
+        h.fixture.destroy();
+        (h.fixture.nativeElement as HTMLElement).remove();
+        TestBed.resetTestingModule();
+        h = render([
+            {
+                provide: Home3dOverlayService,
+                useFactory: () => {
+                    const service = new Home3dOverlayService();
+                    service.setForced(true);
+                    return service;
+                },
+            },
+        ]);
+        const row = h.row('Switch between the 2D and 3D view').textContent ?? '';
+        expect(row).toContain('Keyboard: V');
+        expect(row).toContain('(L3)');
+        const names = [...h.el.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
+        expect(names).toHaveLength(ALL_INPUT_ACTIONS.length);
     });
 
     it('"Reset" restores one action and hands focus back to its row', () => {

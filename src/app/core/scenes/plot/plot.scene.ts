@@ -51,6 +51,7 @@ import type { DialogService } from '../../services/dialog/dialog.service';
 import { HomeEditorStore } from '../../services/home/home-editor.store';
 import { HomeResidentsDialogComponent } from '../../../shared/components/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../../services/home/home-residents.service';
+import { Home3dOverlayService } from '../../services/home/home-3d-overlay.service';
 import { HomeVisitStore } from '../../services/home/home-visit.store';
 import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
 import type { HomeVisitResult } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
@@ -194,6 +195,8 @@ interface ResidentSprite {
     id: string;
     /** Species name — also the label and the `.species_<slug>` variant key. */
     name: string;
+    /** The coat it was loaded in — the 3D view draws the same one. */
+    shiny: boolean;
     cell: { x: number; y: number };
     sprite: Phaser.GameObjects.Sprite;
     /** The driver's own shadow sprite — re-sorted with the resident (D2). */
@@ -248,6 +251,7 @@ type PlotAnchorKey = 'door' | 'sign' | 'pond' | 'wares';
  */
 export class PlotScene extends DistrictScene {
     private readonly editor = inject(HomeEditorStore);
+    private readonly home3d = inject(Home3dOverlayService);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly visits = inject(HomeVisitStore);
     private readonly bindings = inject(InputBindingsService);
@@ -394,6 +398,8 @@ export class PlotScene extends DistrictScene {
     private residentSprites = new Map<string, ResidentSprite>();
     private residentTimer?: Phaser.Time.TimerEvent;
     private residentTalkBusy = false;
+    /** Withdraws this room from the home's 3D view (`Home3dOverlayService.attachScene`). */
+    private detachHome3d?: () => void;
 
     // ─── visiting (T2c) ───
     /** True while the visit dialog / a visit transition owns the scene. */
@@ -2403,6 +2409,17 @@ export class PlotScene extends DistrictScene {
             this.interiorOpen = true;
             this.interiorEnteredAt = Date.now();
             this.buildHouse(room);
+            // What the 3D view needs that only this scene knows: the
+            // structure's skin and where everybody is standing right now.
+            this.detachHome3d = this.home3d.attachScene(() => ({
+                style: this.homeStyle().id,
+                residents: [...this.residentSprites.values()].map(resident => ({
+                    species: resident.name,
+                    shiny: resident.shiny,
+                    x: resident.cell.x,
+                    y: resident.cell.y,
+                })),
+            }));
             this.applyRoomEffects();
             this.editor.setInsideHouse(!!saved && !this.visits.readOnly());
             await this.spawnResidents(room);
@@ -2540,6 +2557,8 @@ export class PlotScene extends DistrictScene {
         // resurrect work; the watcher can.
         this.roomWatcher?.destroy();
         this.roomWatcher = undefined;
+        this.detachHome3d?.();
+        this.detachHome3d = undefined;
         // Then effects: the ambience and the tint are drawn INTO the room,
         // and the bgm has to hand the plot's own theme back before the fade.
         this.clearRoomEffects();
@@ -3188,6 +3207,7 @@ export class PlotScene extends DistrictScene {
                 this.residentSprites.set(entry.id, {
                     id: entry.id,
                     name: entry.species,
+                    shiny: entry.shiny,
                     cell,
                     sprite: sprites.sprite,
                     shadow: sprites.shadow,

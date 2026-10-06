@@ -32,6 +32,13 @@ export interface OrbitConfig {
     readonly maxDistance: number;
     readonly minPolar: number;
     readonly maxPolar: number;
+    /**
+     * Radians. A view whose scenery has no back (the home's card art, ticket
+     * #1583) keeps the camera in a front arc; absent, it orbits all the way
+     * round, as the lake and the café do.
+     */
+    readonly minAzimuth?: number;
+    readonly maxAzimuth?: number;
     /** Mouse or one-finger drag, radians per CSS pixel. */
     readonly dragRadPerPx: number;
     /** Either stick at full deflection. */
@@ -260,11 +267,11 @@ export class PmdOrbitCamera {
 
     /** Back to the start pose, the short way round. */
     recentre(): void {
-        // The azimuth is unbounded (a player may orbit five times), so the
-        // start angle is taken in whichever turn is nearest: recentring never
-        // spins the camera the long way.
+        // An unbounded azimuth (a player may orbit five times) takes the
+        // start angle in whichever turn is nearest: recentring never spins
+        // the camera the long way. A bounded one never left its turn.
         const O = this.orbit;
-        const turns = Math.round((this.pose.az - O.startAzimuth) / TAU);
+        const turns = this.azimuthBounded() ? 0 : Math.round((this.pose.az - O.startAzimuth) / TAU);
         this.goal.az = O.startAzimuth + turns * TAU;
         this.goal.polar = O.startPolar;
         this.goal.dist = O.startDistance;
@@ -320,8 +327,16 @@ export class PmdOrbitCamera {
 
     private orbitBy(x: number, y: number): void {
         if (x === 0 && y === 0) return;
-        this.goal.az -= x;
+        this.goal.az = clamp(
+            this.goal.az - x,
+            this.orbit.minAzimuth ?? Number.NEGATIVE_INFINITY,
+            this.orbit.maxAzimuth ?? Number.POSITIVE_INFINITY,
+        );
         this.goal.polar = clamp(this.goal.polar - y, this.orbit.minPolar, this.orbit.maxPolar);
+    }
+
+    private azimuthBounded(): boolean {
+        return this.orbit.minAzimuth !== undefined || this.orbit.maxAzimuth !== undefined;
     }
 
     private zoomBy(delta: number): void {
