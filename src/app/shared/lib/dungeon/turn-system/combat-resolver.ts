@@ -295,10 +295,8 @@ function placeholderDamage(attacker: DungeonEntity, moveName: string): PMDDamage
     };
 }
 
-const warnedUnresolved = new Set<string>();
+/** Per use, not once per process: a module-level "warned" set is worker state. */
 function warnUnresolvedEffect(moveName: string): void {
-    if (warnedUnresolved.has(moveName)) return;
-    warnedUnresolved.add(moveName);
     console.warn(`[Combat] ${moveName}: EoS effect not implemented yet; interim placeholder damage`);
 }
 

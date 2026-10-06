@@ -234,6 +234,7 @@ describe('the other rules read the real body', () => {
         const ctxFor = (travelSpeed: number) => {
             const user: DungeonEntity = makeEnemy('user', 'Geodude', { x: 2, y: 2 }, 20);
             user.isAlly = true;
+            user.direction = 'right';
             user.stats.travelSpeed = travelSpeed;
             const target = makeEnemy('t', 'Rattata', { x: 3, y: 2 }, 50);
             const world = partyStrikeWorld();
@@ -251,7 +252,8 @@ describe('the other rules read the real body', () => {
         };
         const normal = ctxFor(1);
         const slow = ctxFor(0.5);
-        if (normal.hit && slow.hit) expect(slow.damage).toBeGreaterThanOrEqual(normal.damage * 2 - 1);
+        expect(normal.hit && slow.hit).toBe(true);
+        expect(slow.damage).toBeGreaterThanOrEqual(normal.damage * 2 - 1);
     });
 
     it("a move whose EoS effect is the turn system's to write does the interim placeholder", () => {
@@ -259,6 +261,7 @@ describe('the other rules read the real body', () => {
         try {
             const user = makeEnemy('user', 'Delibird', { x: 2, y: 2 }, 20);
             user.isAlly = true;
+            user.direction = 'right';
             const target = makeEnemy('t', 'Rattata', { x: 3, y: 2 }, 50);
             target.stats.ability = undefined;
             seedGameplayRng(1);
@@ -273,10 +276,10 @@ describe('the other rules read the real body', () => {
                 },
             );
             const hit = results.find(r => r.targetId === 't')!;
-            if (hit.hit) {
-                expect(hit.damage).toBeGreaterThanOrEqual(1);
-                expect(hit.damage).toBeLessThanOrEqual(5);
-            }
+            expect(hit.hit).toBe(true);
+            expect(hit.damage).toBeGreaterThanOrEqual(1);
+            expect(hit.damage).toBeLessThanOrEqual(5);
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('Present'));
         } finally {
             warn.mockRestore();
         }
