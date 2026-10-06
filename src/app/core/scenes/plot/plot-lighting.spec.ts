@@ -101,6 +101,7 @@ describe('plot lighting profiles', () => {
             const subject = {
                 visits: { snapshot: () => ({ house: house.id, tier }) },
                 terrains: { structureFor: () => houseForTier('house', 1) }, editor: { tier: () => 1 },
+                sheetLoader: { exists: () => true },
             };
             expect(methods.viewStructure.call(subject)).toBe(selected);
             const profile = HOUSE_LIGHTING[selected.id];
@@ -171,7 +172,7 @@ describe('plot lighting lifecycle', () => {
         const destroy = vi.fn(), redraw = vi.fn().mockResolvedValue(undefined);
         const subject = {
             visits: { snapshot: vi.fn() }, editor: { rooms: vi.fn(), tier: vi.fn() },
-            terrains: { house: vi.fn(), def: vi.fn() },
+            terrains: { house: vi.fn(), heroTent: vi.fn(), def: vi.fn() },
             sceneEffect: (callback: () => void) => { refresh = callback; return { destroy: vi.fn() }; },
             restageForTerrain: () => false,
             structure: houseForTier('house', 0), viewStructure: () => houseForTier('house', 1),

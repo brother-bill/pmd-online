@@ -14,7 +14,8 @@
  *   2. every sheet key the app NAMES that `objects/manifest.json` does not
  *      list — checked against the doc 31 §2.2 batch-2 swatch strips waiting
  *      on the D5 exporter, the structures' default interior sheets
- *      (`home-style.config.ts`) and `SHADOW_SHEET`, the drop shadow every
+ *      (`home-style.config.ts`), the starter tents (`starter-home.config.ts`)
+ *      and `SHADOW_SHEET`, the drop shadow every
  *      standing prop sits on. These never 404: `SheetLoaderService` only requests keys
  *      its manifest carries, so they fall back in silence;
  *   3. every furniture row whose `itemTexture` (its BAG icon) HEADs 404.
@@ -58,6 +59,7 @@ import {
     missingSheetRows,
     renderArtLedger,
     sortLedger,
+    starterTentSheetRows,
 } from '../src/app/shared/lib/gallery/placeholder-art.ts';
 import type {
     FurnitureLedgerInput,
@@ -80,6 +82,7 @@ const FURNITURE_SRC = 'src/app/shared/config/furniture-registry.ts';
 const SWATCH_SRC = 'src/app/shared/config/swatch-registry.ts';
 const DRAW_SRC = 'src/app/shared/lib/home/furniture-draw.ts';
 const HOME_STYLE_SRC = 'src/app/shared/config/home-style.config.ts';
+const STARTER_HOME_SRC = 'src/app/shared/config/starter-home.config.ts';
 const MANIFEST_FIXTURE = 'src/testing/fixtures/objects-manifest.json';
 const DOC = 'docs/design/31-decoration-objects.md';
 
@@ -216,6 +219,22 @@ function scanHomeStyleSheets(source: string): SheetLedgerInput[] {
     return homeStyleSheetRows(sheets);
 }
 
+/**
+ * The starter tents (ticket #1583, part 4). `house-registry.ts` builds their
+ * keys from the themes rather than writing sixteen literals, so the scan
+ * reads the themes out of `STARTER_HOME_FAMILIES` and spells the key the
+ * registry's way — `placeholder-art.spec.ts` holds the two spellings equal.
+ */
+function scanStarterTentSheets(source: string): SheetLedgerInput[] {
+    const block = source.match(/STARTER_HOME_FAMILIES = \{([\s\S]*?)\n\}/)?.[1];
+    if (!block) stale(`STARTER_HOME_FAMILIES not found in ${STARTER_HOME_SRC}`);
+    const themes = [...block.matchAll(/^\s+([a-z]+):\s*\[/gm)].map(m => m[1]);
+    if (themes.length < 16) stale(`only ${themes.length} starter themes in ${STARTER_HOME_SRC}`);
+    return starterTentSheetRows(
+        themes.map(theme => `Tent_${theme[0].toUpperCase()}${theme.slice(1)}.None`),
+    );
+}
+
 /** Keys the frozen `objects/` manifest lists. */
 function liveSheetKeys(): Set<string> {
     const manifest = JSON.parse(read(MANIFEST_FIXTURE)) as { sheets?: { key: string }[] };
@@ -281,6 +300,7 @@ const furniture = scanFurniture(furnitureSource);
 const sheets = [
     ...scanSwatchSheets(read(SWATCH_SRC)),
     ...scanHomeStyleSheets(read(HOME_STYLE_SRC)),
+    ...scanStarterTentSheets(read(STARTER_HOME_SRC)),
     scanShadowSheet(read(DRAW_SRC)),
 ];
 

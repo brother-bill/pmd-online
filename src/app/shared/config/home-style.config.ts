@@ -31,7 +31,7 @@ import type { SheetSwatchRef, SwatchRef } from './swatch-registry';
  * picker, the save and the contracts never see it.
  */
 
-/** Which interior skin a structure has. One per `HouseId`. */
+/** Which interior skin a structure has: one per building, and the starter tents share the tent's. */
 export type HomeStyleId = 'tent' | 'house' | 'dome' | 'hut';
 
 export interface HomeStyleDef {
