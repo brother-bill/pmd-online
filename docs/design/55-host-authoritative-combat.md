@@ -386,8 +386,8 @@ As built (ticket 7):
   the outbox. An answer after it is drawn as any screen draws it, and lands
   on every copy.
 - Under an older host nothing changes: the floor has no `combat`, and the
-  peer resolves and reports as before. Thrown items still report
-  `damageEnemy`/`defeatEnemy` on a host-combat floor until ticket 8.
+  peer resolves and reports as before. Thrown items go through the host
+  too since ticket 8 (§4.8, as built).
 
 ### §4.5 Every other screen, the host included (tickets 6 and 7)
 
@@ -420,8 +420,8 @@ retry mechanism.** The gaps that matter once outcomes are host-only:
   has standing gets back up; one the host has at 0 but not yet defeated is
   left to its defeat. A body gone altogether is the repair's to rebuild,
   now without the exclusion; `placeSharedEnemy` still holds off while our
-  own `defeatEnemy` for it sits unacknowledged in the outbox (a thrown item,
-  until ticket 8).
+  own `defeatEnemy` for it sits unacknowledged in the outbox (a legacy
+  floor's thrown item).
 
 ### §4.7 Level and stat parity (tickets 4–6)
 
@@ -450,6 +450,58 @@ retry mechanism.** The gaps that matter once outcomes are host-only:
 | item use, eating | `itemUsed` (+ `peerCue {eat}`) |
 | level-up, mega | `peerCue` |
 | emote | unchanged (party chat) |
+
+As built (ticket 8, throws and hand-offs):
+
+- **Who goes to the host.** On a host-combat floor (`hostResolvesCombat()`
+  or `strikesViaHost()`, the floor host's own throws included) a throw whose
+  flight reaches anything the host owns — an enemy, an escort — is sent as
+  `throwItem` with `sheet: combatSheetOf(leader)`, the facing, and
+  `hitDelayMs`/`animMs` = the whirl (`ITEM_THROW_LAUNCH_MS`). The item leaves
+  the bag at decision time. A revive seed on a body, a catch and a miss on
+  the thrower's own board stay local: they are about bags and teammates.
+  A teammate on a piercing line is still reached from the thrower
+  (`itemHitPeer`), as before.
+- **The host.** `FloorHost.throwItem` admits it like a strike (refusals
+  answer `strikeRefused`) and calls the scene's `resolveThrow`: the sheet on a
+  DETACHED mirror at the thrower's ordered tile, `resolvePartyThrow` on the
+  action's sub-stream, through `ItemUseHandler.resolveHostThrow` — the same
+  `itemThrowPath`, `thrownItemDamage` (Power Pitcher off the sheet) and
+  effect executors (`executeSync`) a local throw uses. It orders ONE
+  `itemUsed` (`action: 'throw'`, `direction`, `at`, `flight` with the
+  flight's own `impactMs`, `hits` with `hpAfter`/`fainted`/`status`/`boosts`/
+  `heal`/`displacement`, `log`, `hitDelayMs`, and `impactMs` = whirl +
+  flight), then the KOs and their aftermath (`strikeAftermath`, shared with
+  `resolvedStrike`). A warp's move is not announced as an `enemyActed` ahead
+  of it: it rides the hit's `displacement`, and the reducer moves the
+  shared copy with it.
+- **Every screen** (`renderThrownItem`): on the thrower's attack timeline,
+  a teammate's ghost turns and plays `Throw`; the flight starts when the
+  throw lets go and follows the outcome's geometry; at the landing the hit's
+  number, blink, statuses and the log land, and a displaced enemy is drawn
+  on its new tile (the grid took it on arrival). The thrower predicts only
+  the whirl, waits for the outcome, and its turn ends at the landing.
+  `BALANCE.strikeOutcomeTimeoutMs` or a refusal print
+  `dungeon.log.party.throw-lost`; a refusal gives the item back.
+- **Kills.** The non-host thrower's kill is ordered like its strike kills.
+  The floor host's OWN throw kills are settled from the ordered
+  `enemyDefeated` too (`FloorSyncService.ownThrowKills`), since its engine
+  only wrote their HP.
+- **A throw the host saw land on nothing** comes back with no hits and the
+  `throw-landed` line; its thrower puts the item down on the flight's end
+  (`thrownItemRestingAt`), so the drop is ordered once.
+- **`give`.** An equip (`ITEM_GIVEN` on the leader) and a throw a teammate
+  catches send a non-spending `peerCue {cue: 'give', itemKey,
+  targetPeerId?}`; every other screen logs `dungeon.log.party.peer-gave` /
+  `peer-holds`.
+- **Thrown damage is item damage.** It is `throwable.damage` × Power
+  Pitcher, not a level formula, so the sheet moves it through its IQ skills
+  (and its held item and Pierce Hurler through the flight), not its level.
+- **Still the thrower's:** an older peer's sheet-less throw keeps
+  `peerThrew` + `damageEnemy`/`defeatEnemy`. Not carried to observers: a
+  thrown cure (Lum at an enemy) and a Doom Seed's level change on an enemy
+  (no `ReplicatedHit` field says so). An older observer on a new host draws
+  a throw's `itemUsed` without its flight.
 
 ### §4.9 Remote movement smoothing (ticket 10)
 
@@ -574,6 +626,7 @@ beside it is the pure work (2, 3, 4, 5) and anything off those two files.
 | `resolvePartyStrike(ctx, mirror, intent, { floorSeed, seq }, { localPeerId? })` → `{ direction, confused, strikes, self, log, defeats, extraPp }` (`turn-system/party-strike-resolver.ts`) and `applyCombatSheet(mirror, sheet, runCap?)` → `{ level, sentLevel, cap?, clamped }` (built: ticket 5) | 5 | 6, 8 |
 | `HostStrikeOutcome`, `FloorHost.strike` / `resolvedStrike` / `strikeRefusal` (`floor-host.ts`); `FloorSyncService.onStrikeIntent` / `onStrikeResolved` / `onStrikeRefused`, `submitHostStrike`, `floorCombat()` / `hostResolvesCombat()`; `resolveHostedStrike` (`core/scenes/dungeon/host-strike.ts`); `strikeResolved.followUp` / `hitDelayMs` / `animMs` (built: ticket 6) | 6 | 7, 8 |
 | `BALANCE.strikeOutcomeTimeoutMs` (5 s); `FloorSyncService.strikesViaHost()` / `submitStrike` / `abandonStrike` / `onOwnStrikeResolved` / `defeatReportPending`; `TurnEngine.strikesViaHost` / `onHostStrike` (`HostStrikeRequest` → `HostStrikeTicket`) / `applyOwnStrikeSelf`; `combatSheetOf` (`turn-system/combat-sheet.ts`); `predictStrikeVfx` (`turn-system/predicted-strike.ts`); `SwingGate` (`PlayerEntityAdapter.setSwingGate`); `applyReplicatedEnemyEffect(…, { quiet })` (built: ticket 7) | 7 | 8, 9 |
+| `ItemUseHandler.sendThrow` (`HostThrowRequest` → `HostThrowTicket`), `resolveHostThrow`, `thrownItemDamage`, `thrownItemRestingAt`; `resolvePartyThrow` / `TurnEngine.resolvePartyThrow`; `FloorHost.throwItem` (`HostThrowOutcome`); `FloorSyncService.submitThrow` / `onThrowIntent` / `onThrowRefused`; `TurnEngine.displaceReplicatedEnemy`; `ITEM_THROW_LAUNCH_MS` / `itemThrowFlightMs` / `whirlThrower` (built: ticket 8) | 8 | 9 |
 | `BALANCE.ghostStepCatchUp`, `ghostStepSnapTiles`, `ghostStepDriftMs` | 10 | 10 |
 | `__pmdTestApi.combatTrace()` → per-client `{ labels: {entityId, damage}[], log: string[], enemies: {id, hp, alive}[] }` | 2 | 1, 4, 6–10 (probe) |
 
