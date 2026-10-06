@@ -66,6 +66,7 @@ import type {
     FloorEventBody,
     FloorIntent,
     GridPos,
+    PeerItemFlight,
     ReplicatedHit,
     PeerStrikeTiming,
     PeerVfxHit,
@@ -945,9 +946,10 @@ export class FloorSyncService {
     /**
      * A teammate's item hit the floor — put it on our tile state too.
      * `catchIt` is set when the item was thrown to US (doc 06 §3.6): once it
-     * is on our floor, we pick it up.
+     * is on our floor, we pick it up. `byPeerId` dropped it: a thrown item
+     * is reported at the thrower's landing, which may be before ours.
      */
-    onPeerItemDropped?: (at: GridPos, itemKey: string, count: number, catchIt: boolean) => void;
+    onPeerItemDropped?: (at: GridPos, itemKey: string, count: number, catchIt: boolean, byPeerId: string) => void;
     /**
      * Somebody ELSE snatched the item on this tile — take it off our floor.
      *
@@ -1089,8 +1091,8 @@ export class FloorSyncService {
     /** Cosmetic outcomes only; the owner already renders its real body. */
     onPeerHit?: (peerId: string, hit: ReplicatedHit, delayMs: number) => void;
     onPeerCue?: (cue: Extract<FloorEventBody, { kind: 'peerCue' }>) => void;
-    /** A teammate threw an item — replay the flight from their tile (visual). */
-    onPeerThrew?: (t: { peerId: string; direction: string; itemKey: string }) => void;
+    /** A teammate threw an item that met nothing the host owns — replay it (visual). */
+    onPeerThrew?: (t: Extract<FloorEventBody, { kind: 'peerThrew' }>) => void;
     /** A teammate attacked — replay the swing on their ghost (visual). */
     onPeerActed?: (act: {
         peerId: string;
@@ -2284,9 +2286,22 @@ export class FloorSyncService {
         });
     }
 
-    /** We threw an item — peers replay the flight from our tile. */
-    reportThrow(direction: string, itemKey: string, spd?: number): void {
-        this.submitIntent({ kind: 'throwItem', direction, itemKey, spd });
+    /**
+     * We threw an item that met nothing the host owns — sent as our whirl
+     * starts, with where it really flies (`flight`) and how long the whirl
+     * holds it (`hitDelayMs`), so peers replay it in our order.
+     */
+    reportThrow(
+        direction: string,
+        itemKey: string,
+        spd?: number,
+        cue: { flight?: PeerItemFlight; hitDelayMs?: number } = {},
+    ): void {
+        this.submitIntent({
+            kind: 'throwItem', direction, itemKey, spd,
+            ...(cue.flight ? { flight: cue.flight } : {}),
+            ...(cue.hitDelayMs !== undefined ? { hitDelayMs: cue.hitDelayMs, animMs: cue.hitDelayMs } : {}),
+        });
     }
 
     /**
@@ -3144,6 +3159,7 @@ export class FloorSyncService {
                 event.body.itemKey,
                 event.body.count ?? 1,
                 event.body.catcherPeerId === this.session.selfId,
+                event.body.byPeerId,
             );
         }
         if (event.body.kind === 'itemUsed') {
@@ -3159,11 +3175,7 @@ export class FloorSyncService {
             this.waitForEffect(this.onItemUsed?.(event.body, this.host !== null));
         }
         if (event.body.kind === 'peerThrew' && event.body.peerId !== this.session.selfId) {
-            this.onPeerThrew?.({
-                peerId: event.body.peerId,
-                direction: event.body.direction,
-                itemKey: event.body.itemKey,
-            });
+            this.onPeerThrew?.(event.body);
         }
         // A host-resolved strike (doc 55 §4.5): the attacker's own client is
         // the one screen that does not replay it — it swung already, and
