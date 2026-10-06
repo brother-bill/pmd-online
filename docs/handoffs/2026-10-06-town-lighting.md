@@ -174,10 +174,9 @@ Guild Grounds:
 
 - `pnpm run lint`, plus `eslint . --no-cache` (exported types in
   `shared/lib/lighting` changed): clean. `pnpm run typecheck`: clean.
-- `pnpm run test`: 10928 passed, 1 failed. The failure is
-  `mp-event-log-connectivity.spec.ts` › "carries no URL, address, peer id or
-  share code" (`captureDegradation` called twice). It passes on its own, both
-  with and without this branch's changes, in a directory-scoped run of
-  `src/app/core/services/party` (551/551). It is a full-run interaction in the
-  party telemetry (#710), unrelated to lighting.
+- `pnpm run test`: 10929/10929 on the second full run. The first full run
+  had one failure, `mp-event-log-connectivity.spec.ts` › "carries no URL,
+  address, peer id or share code" (`captureDegradation` called twice). That
+  spec passes alone with and without this branch, and passed on the re-run. It
+  is a flaky full-run interaction in the party telemetry (#710), not lighting.
 - Playwright was not run, per the brief.
