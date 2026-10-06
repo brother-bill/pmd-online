@@ -268,7 +268,8 @@ Each item is marked with what became of it by 2026-10-06.
    pay-per-GB, needs no public ports and no region choice, and costs cents
    at this traffic. Pass it through `turnConfig`, which keeps Trystero's
    STUN, and never force relay-only.
-4. _**Not needed so far.** The 2026-09-30 re-probe pruned nothing (§2)._
+4. _**Not needed so far.** The 2026-09-30 re-probe pruned nothing (§2).
+   #1630 runs that probe weekly in CI, so the next rot shows up there._
    **If public relays keep rotting:** option **B**, one strfry with an
    ephemeral-only write policy, placed behind the tunnel on the k3s cluster
    rather than on the prod cpx11. Add it to `PARTY_SIGNALING_RELAYS`
@@ -309,7 +310,7 @@ pmd-online at `fa44aa44`, and Trystero's are `@trystero-p2p/core` 0.25.2's
 | Quotas | `user-quota` 120, `total-quota` 9000. `max-bps` is 262,144 B/s per allocation and `bps-capacity` is 6,250,000 B/s for the server. Both are provisional, because relayed traffic has never been measured | audit §5–§6 |
 | Credentials | `GET /api/pmd/turn-credentials` on api-time, bearer only. HMAC-SHA1 TURN REST credentials with a 3600 s TTL. The expiry is bucketed to TTL/4, so a re-fetch inside a bucket reuses the username, and the route allows 10 a minute per user. The client answers within 1.5 s and lets the fetch run on to 8 s. It refreshes at 75% of the TTL and retries every 60 s (`balance.config.ts:360-363`) | doc 52 §2.4; `turn-credentials.service.ts` |
 | Client | `turnConfig: [turnServerOf(turn)]` beside the pinned `relayConfig`, under the default ICE policy (`party-session.service.ts:1027-1037`). A late or refreshed set goes in through `applyTurnCredentials` (`:490-492`) | doc 52 §2.4 |
-| Runbook | Checks A–D have empty result rows: A is the `turnutils_uclient` smoke, then the denied-private-peer and expiry checks, and D is TLS | audit §5–§6; doc 52 header |
+| Runbook | Checks A–D have empty result rows: A is the `turnutils_uclient` smoke, then the denied-private-peer and expiry checks, and D is TLS. Recording them is #1626 | audit §5–§6; doc 52 header |
 | Production | **The owner's connection report on 2026-10-06 read `turn: ok` on a direct route.** api-time production therefore mints credentials, which answers the audit's open "200 or `503 turn_unconfigured`" question (§5). ICE chose a direct pair because one existed, as designed. No relayed pair has been seen in production yet | the owner's report, in #1579 |
 
 ### §7.2 The weak points
@@ -321,7 +322,7 @@ pmd-online at `fa44aa44`, and Trystero's are `@trystero-p2p/core` 0.25.2's
    (§3), but it leaves a device only when a player copies or sends a report.
    Sentry hears only about failures (§7.3). So the join time and the share
    of relayed pairs have no production sample at all, and a failure count
-   has no denominator.
+   has no denominator. #1627 adds the telemetry, and #1632 reads it.
 2. **Guests have no relay.** `TurnCredentialsService` returns `signed-out`
    before it fetches (`turn-credentials.service.ts:111-112`), and the
    endpoint is bearer-only by design (doc 52 §2.4). Party play needs no
@@ -329,12 +330,12 @@ pmd-online at `fa44aa44`, and Trystero's are `@trystero-p2p/core` 0.25.2's
    and fails exactly as it did before TURN. Every player in the #1406 e2e
    runs read `turn: signed-out` (audit §4). Opening TURN to guests means a
    `@Public()` route with a per-IP throttle. That is a product and cost call
-   (doc 52 §6; audit §8).
+   (doc 52 §6; audit §8), and it is #1633, which waits for #1632's numbers.
 3. **TLS is off.** There are 0 TURNS listeners. A network that blocks UDP
    and TCP 3478 but allows 443 gets no relay, even for a signed-in player.
    The chart, the Secret name and the 443 aux listener are all merged. What
    is missing is the certificate (its Cloudflare DNS-01 token) and the
-   switch (item 8).
+   switch. That is #1631, the owner's infra step after #1626.
 4. **Late credentials miss the 20-offer pool.** Trystero builds 20 pooled
    offers at warmup, using the config of that moment (`offer-pool.mjs:5`,
    `poolSize = 20`). A set that lands after the 1.5 s answer bound reaches
@@ -343,7 +344,8 @@ pmd-online at `fa44aa44`, and Trystero's are `@trystero-p2p/core` 0.25.2's
    4/4 joins failed whenever the late side's pooled offer was the one used
    (audit §3.4). Under the default policy this needs the far side to have no
    relay either (a guest, item 2), and that case is unmeasured (audit §8,
-   E3).
+   E3). #1625 prefetches the credentials before the join, so the pool is
+   built with a relay.
 5. **No ICE restart.** Trystero closes a connection 5 s after it reads
    `disconnected` (`peer.mjs:4`, `disconnectedCloseDelayMs = 5e3`;
    `:185-189`), and nothing in the app calls `restartIce()`. A Wi-Fi to
@@ -368,21 +370,27 @@ pmd-online at `fa44aa44`, and Trystero's are `@trystero-p2p/core` 0.25.2's
    exposes no option for it. The live 1,000 ports therefore hold about 25
    signed-in clients in party rooms at once, whatever `total-quota: 9000`
    says. A third URL (`turns:`, once TLS is on) makes it 60 per client,
-   which is about 16 clients on the live range. The pending 10,000-port
-   range holds about 166 (the chart assumes 150).
-8. **One-shot upstream actions are still open.** Each is owner-only
-   (firewall, credentials or a live apply), and each is done once:
-   - apply the 49152–59151 relay-range Terraform, then lift `relayPorts.max`
-     to 59151;
-   - run runbook checks A–D and record the results. The expiry check also
-     settles doc 52 §2.4's open question, whether a held allocation outlives
-     its username. If it does not, raise `PMD_TURN_TTL_SECONDS`;
-   - create the Cloudflare DNS-01 token, wait for the certificate to be
-     Ready, set `tls.enabled: true`, and add the `turns:` URLs to
-     `PMD_TURN_URLS`. That is an env change, not a deploy.
+   which is about 16 clients on the live range. The 10,000-port range
+   #1626 opens holds about 166 (the chart assumes 150).
+8. **One-shot upstream actions.** These are peer-to-host game messages,
+   each sent once, with no sequence number, no ack and no resend. Doc 39
+   covers this class. Each one is a bare `void x.send(...)` in
+   `party-session.service.ts`:
+   - `runStart` (`:1075`, `:1081`) and `missionReq` (`:1160`, `:1162`);
+   - `stairsVote` and `stairsRdy` (`:1246-1249`);
+   - `sparBets` (`:1271-1272`) and `homeSnap` (`:1401-1403`);
+   - `emote` (`:1262-1263`) and `chat` (`:1410-1411`).
 
-   api-time's `PMD_TURN_SECRET` and `PMD_TURN_URLS`, the audit's other
-   owner item, are done: the owner's report read `turn: ok` (§7.1).
+   A frame lost on a link that drops (item 5), or sent to a host that has
+   already gone (item 6), is simply gone, and neither side notices. TURN
+   does not change this. A data channel retransmits while its link lives,
+   relayed or not, and loses what it held when the link closes.
+
+The owner's infra steps are tickets, not weak points: #1626 (the full relay
+range, and runbook checks A–D, including credential expiry) and #1631 (TURN
+over TLS). api-time's
+`PMD_TURN_SECRET` and `PMD_TURN_URLS` are done: the owner's report read
+`turn: ok` (§7.1).
 
 ### §7.3 What to measure from Sentry, and how
 
@@ -408,16 +416,17 @@ the outcome of the fetch that filled it.
 |---|---|---|
 | `sockets_open: 0` | Signaling never opened | §2, not TURN |
 | `turn: signed-out` | A guest | None as deployed (item 2). This count is the size of the guest question |
-| `turn: ok`, `relay_gathered: no` | Credentials present, but no relay candidate: 3478 blocked, or an allocation refused because the ports or quota ran out | TLS (item 3), or the relay range (items 7–8) |
+| `turn: ok`, `relay_gathered: no` | Credentials present, but no relay candidate: 3478 blocked, or an allocation refused because the ports or quota ran out | TLS (item 3, #1631), or the relay range (item 7, #1626) |
 | `turn: ok`, `relay_gathered: yes`, `pairing` | A relay was gathered and the pair still failed | Look at the far side, then the pool (item 4) |
 | `turn: none` (no fetch had ended when the join failed) or `timeout` (no answer within 8 s) | Late or missing credentials | Item 4; run audit E3 |
 | `turn: unconfigured` or `error` | api-time | The api-time env |
 
 **What Sentry cannot answer.** It has no success event. It cannot give a
 failure rate, the join time (item 1) or the share of relayed pairs. Its
-breadcrumbs carry only `{event, attempt}`. Those numbers need either a
-sampled success-side event, which is a new Sentry quota line on the free
-tier, or the copied and sent reports, counted by hand. Until one exists, the
+breadcrumbs carry only `{event, attempt}`. #1627 adds sampled success, no-peer,
+time-to-first-peer, link-drop and host-migration events. #1628 makes the
+issue report's connectivity facts searchable tags, and adds intent-delivery
+counts. #1632 reads two weeks of both into this section. Until then, the
 two-phone matrix (audit §8, E2) is the only way to see a relayed pair work.
 
 ### §7.4 Why pmd-world does not carry dungeon parties
@@ -445,18 +454,27 @@ like a fallback for a pair ICE cannot connect. It is the wrong one:
   itself on a relay" (§15, `:941`).
 - **TURN over TLS on 443 is the cheaper cure** for the case the world relay
   would fix: a network that allows only 443. It is merged and staged off
-  (item 3). It needs a certificate and a values change, not a new transport.
+  (item 3), and turning it on is #1631. It needs a certificate and a values change, not a new transport.
 
 ### §7.5 Children of #1579
 
-One per weak point that has a fix in this repo's lanes. The owner-only
-actions (item 8) and the guest decision (item 2) are not tickets.
+| Ticket | What | Weak point | After |
+|---|---|---|---|
+| #1624 | Bring doc 49 up to date: this section | — | — |
+| #1625 | Prefetch TURN credentials before a party join, so the offer pool is built with a relay | 4 | — |
+| #1626 | TURN relay: open the full 49152–59151 port range, and record runbook checks A–D, including credential expiry. The owner's infra step | 7 | — |
+| #1627 | Connectivity outcome telemetry: sampled success, no-peer, time to first peer, link drops and host migration | 1 | — |
+| #1628 | Issue report: intent-delivery counts and searchable connectivity tags | 1, 8 | — |
+| #1629 | Co-op: a quiet sync chip while intents are unacknowledged, and a notice when delivery gives up (doc 39 §2.12) | 8 | — |
+| #1630 | Run the signaling-relay probe weekly in CI, and fail when the pinned list rots (§2) | — | — |
+| #1631 | TURN over TLS (phase B): TURNS on 5349 and 443. The owner's infra step | 3 | #1626 |
+| #1632 | Read two weeks of connectivity telemetry from Sentry into this section, and decide the next relay steps | 1 | #1627 |
+| #1633 | Guest TURN: relay credentials for signed-out players | 2 | #1632 |
 
-| Weak point | Child |
-|---|---|
-| 1 | A sampled, tag-only success event: time to first peer, route, relay protocol |
-| 3, 8 | TURN over TLS: the certificate, `tls.enabled`, and the `turns:` URLs (singularity-infra; the apply is the owner's) |
-| 4 | Late credentials: re-warm Trystero's pool when a set lands after the join, or wait for credentials before the first warmup. Measure first (audit E3) |
-| 5 | ICE restart on `disconnected`, before Trystero's 5 s close (Trystero upstream, or a bump that exposes it) |
-| 6 | Floor election: drop a peer from the candidate set when its presence goes stale, rather than waiting for `onPeerLeave` |
-| 7 | Pool size: an upstream Trystero option for `poolSize`, or a smaller pool while TURN is configured |
+**Known weak points with no ticket, waiting for #1632's data:**
+
+- an ICE restart before Trystero's 5 s close (item 5);
+- the floor election dropping a host whose presence is stale, rather than
+  waiting for `onPeerLeave` (item 6);
+- the 20-offer pool (item 7). It is hard-coded in Trystero 0.25.2, so
+  changing it needs an upstream change.
