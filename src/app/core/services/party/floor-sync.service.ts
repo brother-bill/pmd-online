@@ -1045,12 +1045,16 @@ export class FloorSyncService {
      * waits for that strike's hit, doc 51 §2).
      */
     onEnemyHpSet?: (enemyId: string, hp: number, byPeerId?: string) => void;
-    /** A peer's move put status/stage effects on an enemy — apply to our copy. */
+    /**
+     * A peer's move put status/stage effects on an enemy — apply to our
+     * copy. `ended` is the host's: statuses its copy lost (`hostEndEnemyStatuses`).
+     */
     onEnemyEffect?: (e: {
         enemyId: string;
         byPeerId: string;
         status?: string[];
         boosts?: Record<string, number>;
+        ended?: string[];
     }) => void;
     /** Host only: a peer's hit landed — apply to the authoritative enemy copy. */
     onEnemyDamageIntent?: (enemyId: string, damage: number, fromPeerId: string) => void;
@@ -2380,6 +2384,18 @@ export class FloorSyncService {
         this.broadcastAndApply([this.host.setEnemyHp(enemyId, hp, byPeerId)]);
     }
 
+    /**
+     * Statuses our authoritative copy of an enemy lost this round (doc 55:
+     * the host owns an enemy's statuses, and only its engine ticks them).
+     * Rides `enemyEffectSet` as `ended`, reported by us, so every other
+     * client drops them and we skip our own.
+     */
+    hostEndEnemyStatuses(enemyId: string, statuses: string[]): void {
+        if (!this.host || !this.state || statuses.length === 0) return;
+        if (this.isEnemyDefeatedShared(enemyId)) return;
+        this.broadcastAndApply([this.host.endEnemyStatuses(enemyId, statuses, this.session.selfId)]);
+    }
+
     /** Host-ordered escort movement, for every other peer to replay. */
     hostAnnounceEscortMove(escortId: string, to: GridPos, direction: string): void {
         if (!this.host || !this.state) return;
@@ -3149,6 +3165,7 @@ export class FloorSyncService {
                 byPeerId: event.body.byPeerId,
                 status: event.body.status,
                 boosts: event.body.boosts,
+                ended: event.body.ended,
             });
         }
         // Everyone EXCEPT the dropper materializes it (they already have it

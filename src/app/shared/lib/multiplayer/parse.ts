@@ -1331,13 +1331,15 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const byPeerId = id(raw['byPeerId']);
             const status = optional(raw['status'], statuses);
             const stages = optional(raw['boosts'], boosts);
-            if (!enemyId || !byPeerId || bad(status) || bad(stages)) return null;
+            const ended = optional(raw['ended'], statuses);
+            if (!enemyId || !byPeerId || bad(status) || bad(stages) || bad(ended)) return null;
             return {
                 kind: 'enemyEffectSet',
                 enemyId,
                 byPeerId,
                 status: status ?? undefined,
                 boosts: stages ?? undefined,
+                ...(ended ? { ended } : {}),
             };
         }
         case 'moveRejected': {
