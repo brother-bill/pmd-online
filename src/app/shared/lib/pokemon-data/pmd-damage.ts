@@ -6,6 +6,9 @@ import { BALANCE } from '../../config/balance.config';
 import type { PMDDamageContext, PMDDamageResult, PMDStatStages } from './pmd-types';
 import { toPMDEffectiveness, PMD_NOT_EFFECTIVE, PMD_NEUTRAL } from './pmd-type-effectiveness';
 import { pmdGenerations as gens } from './pmd-generations';
+import { getPMDMove } from './pmd-move-adapter';
+import { resolveMovePower } from './pmd-move-power';
+import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 
 /**
  * Calculate PMD-style damage using @smogon/calc as the base engine.
@@ -78,7 +81,20 @@ export function calculatePMDDamage(
         defender.originalCurHP = scaledCurHP(defender.maxHP(), context.defenderHpFraction);
     }
 
+    const adapted = getPMDMove(moveName, genNum);
+    const resolved = resolveMovePower(adapted, context, defender.species.weightkg);
+    const rule = PMD_MOVE_OVERRIDES[adapted.id]?.damageRule;
     const move = new Move(gen, moveName, {
+        // A renamed override prevents Smogon's name-based variable-power
+        // switch from replacing EoS power with the mainline rule. Store it in
+        // overrides too: calculate() clones the Move before using it.
+        ...(rule && resolved.power !== undefined ? {
+            overrides: {
+                name: 'PMD resolved move' as Move['name'],
+                basePower: resolved.power,
+                category: adapted.category,
+            },
+        } : {}),
         isCrit: context.isCritical ?? false,
         ...(context.hitsOverride !== undefined ? { hits: context.hitsOverride } : {}),
     });
@@ -129,6 +145,32 @@ export function calculatePMDDamage(
     const field = new Field({
         weather: context.weather ? SMOGON_WEATHER[context.weather] : undefined,
     });
+
+    // Fixed damage bypasses the power formula, variance, crit and stat/ability
+    // multipliers. Magnitude alone applies its documented type/STAB modifiers.
+    if (resolved.fixedDamage !== undefined) {
+        let effectiveness = 1;
+        const stab = !!resolved.fixedTypeModifiers && !context.typeless &&
+            attacker.types.includes(move.type);
+        if (resolved.fixedTypeModifiers && !context.typeless) {
+            for (const type of defender.types) {
+                const mainline = gen.types.get(move.type)?.effectiveness?.[type] ?? 1;
+                effectiveness *= toPMDEffectiveness(mainline, move.type as TypeName, type as TypeName,
+                    context.iqSkills?.includes('Erratic Player') ?? false);
+            }
+        }
+        const damage = Math.max(1, Math.floor(resolved.fixedDamage * effectiveness *
+            (stab ? STANDARD_STAB : 1)));
+        return {
+            damage: [damage, damage],
+            damageRolls: Array.from({ length: 16 }, () => damage),
+            typeEffectiveness: effectiveness,
+            isCritical: false,
+            isSTAB: stab,
+            description: buildDescription(attacker.name, defender.name, adapted.name,
+                damage, damage, getEffectivenessLabel(effectiveness), stab, false),
+        };
+    }
 
     // Get base calculation from @smogon/calc
     const result = calculate(gen, attacker, defender, move, field);
@@ -251,7 +293,7 @@ export function calculatePMDDamage(
     }
 
     // 3. Generate PMD damage rolls with +/-12.5% variance (16 rolls)
-    const rolls = generatePMDRolls(penalizedDamage);
+    const rolls = generatePMDRolls(penalizedDamage * resolved.scalar);
     const pmdMin = Math.max(1, Math.floor(rolls[0]));
     const pmdMax = Math.max(1, Math.floor(rolls[rolls.length - 1]));
 
@@ -264,7 +306,7 @@ export function calculatePMDDamage(
     const description = buildDescription(
         attacker.name,
         defender.name,
-        move.name,
+        adapted.name,
         pmdMin,
         pmdMax,
         effLabel,

@@ -99,6 +99,16 @@ export interface PMDStatStages {
 
 /** Context for a PMD damage calculation */
 export interface PMDDamageContext {
+    /** Host rolls once per move use; every target reuses this level. */
+    magnitudeLevel?: number;
+    defenderDigging?: boolean;
+    /** Actual Half Speed status; statStages.speed is not travel speed. */
+    attackerHalfSpeed?: boolean;
+    attackerIq?: number;
+    /** PP fraction at use time, supplied by the turn resolver. */
+    movePpFraction?: number;
+    /** Caller consumes these stocks after resolving the move. */
+    stockpileCount?: number;
     attackerLevel: number;
     defenderLevel: number;
     attackerTypes: TypeName[];

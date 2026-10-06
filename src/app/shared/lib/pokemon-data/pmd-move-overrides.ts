@@ -1,4 +1,5 @@
 import type { MoveCategory } from '@pkmn/data';
+import type { MoveDamageRule } from './pmd-move-power';
 import type {
     PMDMoveRange,
     PMDMoveTarget,
@@ -28,6 +29,7 @@ export interface PMDMoveOverride {
     beamFallbackKey?: string;
     /** `column` = a strike from above rather than a cast along the line. */
     beamShape?: PMDBeamShape;
+    damageRule?: MoveDamageRule;
     pmdPower?: number; // override basePower for PMD balance
     /** The EoS category, where the dex's mainline one is a different move. */
     pmdCategory?: MoveCategory;
@@ -47,6 +49,61 @@ export type PMDMoveData = Pick<PMDMoveOverride, 'pmdPp' | 'pmdAccuracy' | 'pmdDe
  * Known PMD move overrides. Keys are lowercased move IDs (@pkmn/data format).
  */
 export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
+    // Variable/fixed moves must opt into a rule. EoS values: each move's
+    // Bulbapedia "Pokémon Mystery Dungeon series" table; see also docs/faq/movelist.txt.
+    lowkick: { pmdPower: 7, damageRule: 'target-weight' },
+    grassknot: { pmdPower: 1, damageRule: 'target-weight' },
+    flail: { pmdPower: 2, damageRule: 'user-hp' },
+    reversal: { pmdPower: 2, damageRule: 'user-hp' },
+    gyroball: { pmdPower: 1, damageRule: 'half-speed' },
+    crushgrip: { pmdPower: 15, damageRule: 'target-hp' },
+    wringout: { pmdPower: 1, damageRule: 'target-hp' },
+    trumpcard: { pmdPower: 1, damageRule: 'pp' },
+    spitup: { pmdPower: 20, damageRule: 'stockpile' },
+    magnitude: { damageRule: 'magnitude' },
+    return: { damageRule: 'iq' },
+    frustration: { damageRule: 'iq' },
+
+    // No EoS counterpart (introduced after gen 4): keep the existing calc's
+    // speed-ratio, weight-ratio and target-HP rules, explicitly, not a fallback.
+    electroball: { damageRule: 'mainline' },
+    heavyslam: { damageRule: 'mainline' },
+    heatcrash: { damageRule: 'mainline' },
+    hardpress: { damageRule: 'mainline' },
+    // Existing fixed-damage implementations in @smogon/calc. These do not
+    // enter its base-power formula. EoS parity remains a separate effect task.
+    dragonrage: { damageRule: 'mainline' },
+    sonicboom: { damageRule: 'mainline' },
+    nightshade: { damageRule: 'mainline' },
+    seismictoss: { damageRule: 'mainline' },
+    finalgambit: { damageRule: 'mainline' },
+
+    // Explicitly unresolved turn effects, NOT substitute attack powers.
+    // The damage entry point rejects these until the resolver handles them.
+    // Beat Up summons allies; Fling throws an entity; Counter/Mirror Coat/Bide
+    // install reactive statuses in EoS (docs/faq/movelist.txt).
+    beatup: { damageRule: 'resolver' },
+    fling: { damageRule: 'resolver' },
+    counter: { damageRule: 'resolver' },
+    mirrorcoat: { damageRule: 'resolver' },
+    bide: { damageRule: 'resolver' },
+    metalburst: { damageRule: 'resolver' },
+    comeuppance: { damageRule: 'resolver' },
+    endeavor: { damageRule: 'resolver' },
+    superfang: { damageRule: 'resolver' },
+    naturesmadness: { damageRule: 'resolver' },
+    ruination: { damageRule: 'resolver' },
+    guardianofalola: { damageRule: 'resolver' },
+    fissure: { damageRule: 'resolver' },
+    guillotine: { damageRule: 'resolver' },
+    horndrill: { damageRule: 'resolver' },
+    sheercold: { damageRule: 'resolver' },
+    present: { damageRule: 'resolver' }, // random damage OR healing
+    psywave: { damageRule: 'resolver' }, // random fixed damage
+    naturalgift: { damageRule: 'resolver' }, // PMD berry type/power table
+    hiddenpower: { damageRule: 'resolver' }, // dungeon-specific type/power
+    punishment: { damageRule: 'resolver' }, // boost count, ignores boosted Defense
+
     // ─── Particles for common melee (ranges come from canon/classifier) ───
     tackle: { particleKey: 'Hit_Neutral' },
     scratch: { particleKey: 'Scratch' },
@@ -509,3 +566,32 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     nightshade: { particleKey: 'Spite' }, // the frightening mirage
     silverwind: { particleKey: 'Gust.None' }, // the white whirlwind, one layer
 };
+
+/** EoS variable-damage tables. HP and PP tiers are inclusive; weight ceilings
+ * are exclusive. Keep the fixed-damage values distinct from move power.
+ * Sources: https://bulbapedia.bulbagarden.net/wiki/Low_Kick_(move)#In_other_games
+ * and the corresponding Flail, Crush Grip, Gyro Ball, Trump Card, Spit Up,
+ * Magnitude, Return and Frustration pages (Explorers rows, not Rescue Team).
+ */
+export const PMD_VARIABLE_DAMAGE = {
+    userHpScalars: [[0.25, 2], [0.5, 1.5], [Infinity, 1]],
+    targetHpScalars: [[0.25, 25 / 256], [0.5, 51 / 256], [0.75, 0.5], [Infinity, 1]],
+    weightScalars: [
+        [20, 153 / 256], [30, 179 / 256], [40, 204 / 256], [50, 230 / 256],
+        [60, 1], [70, 281 / 256], [80, 307 / 256], [200, 332 / 256], [Infinity, 358 / 256],
+    ],
+    halfSpeedScalar: 2,
+    ppScalars: [[0.2, 2.5], [0.5, 2], [0.7, 1.5], [Infinity, 1]],
+    maxStockpile: 3,
+    diggingScalar: 2,
+    magnitude: [
+        { level: 4, damage: 5, weight: 5 }, { level: 5, damage: 10, weight: 10 },
+        { level: 6, damage: 15, weight: 20 }, { level: 7, damage: 25, weight: 30 },
+        { level: 8, damage: 30, weight: 20 }, { level: 9, damage: 35, weight: 10 },
+        { level: 10, damage: 40, weight: 5 },
+    ],
+    returnDamage: [[49, 5], [99, 10], [199, 15], [299, 20], [399, 25],
+        [499, 30], [599, 35], [699, 40], [Infinity, 45]],
+    frustrationDamage: [[49, 45], [99, 40], [199, 35], [299, 30], [399, 25],
+        [499, 20], [599, 15], [699, 10], [Infinity, 5]],
+} as const;
