@@ -1,4 +1,4 @@
-import { RHYTHM_LIMITS, RHYTHM_VERSION } from './rhythm-protocol';
+import { RHYTHM_HIT_CODES, RHYTHM_LIMITS, RHYTHM_VERSION } from './rhythm-protocol';
 import type { RhythmAuthority, RhythmMessage, RhythmRunIdentity } from './rhythm-protocol';
 import { isBase64Url, TRADE_ANSWERS, TRADE_LIMITS, TRADE_VERSION } from './trade-protocol';
 import type { TradeMessage, TradeRow } from './trade-protocol';
@@ -2458,6 +2458,18 @@ function rhythmAuthority(raw: unknown): RhythmAuthority | null {
         ? null : { coordinatorId, generation, stateSeq };
 }
 
+const RHYTHM_HIT = new RegExp(`^(0|[1-9a-z][0-9a-z]*)[${Object.values(RHYTHM_HIT_CODES).join('')}]$`);
+
+/** `participant.hits`: canonical base36 indexes (no leading zeros) up to `count`, known codes, single spaces. */
+function rhythmHits(value: unknown): string | null {
+    if (typeof value !== 'string' || value.length === 0 || value.length > RHYTHM_LIMITS.hitsChars) return null;
+    for (const hit of value.split(' ')) {
+        const match = RHYTHM_HIT.exec(hit);
+        if (!match || parseInt(match[1], 36) > RHYTHM_LIMITS.count) return null;
+    }
+    return value;
+}
+
 /** Total wire gate. Ordering, compatibility and sender authority belong to the consumer. */
 export function parseRhythmMessage(raw: unknown): RhythmMessage | null {
     if (!isRecord(raw) || raw['version'] !== RHYTHM_VERSION) return null;
@@ -2473,18 +2485,26 @@ export function parseRhythmMessage(raw: unknown): RhythmMessage | null {
         if (!run) return null;
         if (kind === 'proposal') return { version, kind, run };
         const authority = rhythmAuthority(raw['authority']);
-        const phase = oneOf(raw['phase'], ['count-in', 'playing'] as const);
+        const phase = oneOf(raw['phase'], ['lobby', 'count-in', 'playing'] as const);
         const coordinatorTimeMs = rhythmNumber(raw['coordinatorTimeMs'], 0, RHYTHM_LIMITS.timestampMs);
         const songPositionMs = rhythmNumber(raw['songPositionMs'], -RHYTHM_LIMITS.countInMs, run.durationMs);
+        const timeBase = optional(raw['timeBase'], v => oneOf(v, ['server', 'local'] as const));
+        const capacity = optional(raw['capacity'], v => int(v, 1, RHYTHM_LIMITS.capacity));
         if (!authority || !phase || coordinatorTimeMs === null || songPositionMs === null ||
-            (phase === 'count-in' ? songPositionMs >= 0 : songPositionMs < 0)) return null;
-        return { version, kind, run, authority, phase, coordinatorTimeMs, songPositionMs };
+            bad(timeBase) || bad(capacity)) return null;
+        // A lobby has no timeline yet: zero anchors, and it must say how many seats it has.
+        if (phase === 'lobby' ? coordinatorTimeMs !== 0 || songPositionMs !== 0 || capacity === undefined
+            : phase === 'count-in' ? songPositionMs >= 0 : songPositionMs < 0) return null;
+        return {
+            version, kind, run, authority, phase, coordinatorTimeMs, songPositionMs,
+            ...(timeBase !== undefined && { timeBase }), ...(capacity !== undefined && { capacity }),
+        };
     }
     const runId = id(raw['runId'], RHYTHM_LIMITS.idChars);
     if (runId === null) return null;
     switch (kind) {
         case 'reject': {
-            const reason = oneOf(raw['reason'], ['chart', 'fingerprint', 'rules', 'duration'] as const);
+            const reason = oneOf(raw['reason'], ['chart', 'fingerprint', 'rules', 'duration', 'full'] as const);
             return reason ? { version, kind, runId, reason } : null;
         }
         case 'clock-request':
@@ -2504,16 +2524,20 @@ export function parseRhythmMessage(raw: unknown): RhythmMessage | null {
             if (seq === null) return null;
             if (kind === 'leave') return { version, kind, runId, seq };
             const joinPositionMs = rhythmNumber(raw['joinPositionMs'], -RHYTHM_LIMITS.countInMs, RHYTHM_LIMITS.durationMs);
-            const status = oneOf(raw['status'], ['ready', 'playing', 'finished', 'failed'] as const);
+            const status = oneOf(raw['status'], ['waiting', 'ready', 'playing', 'finished', 'failed'] as const);
             const score = int(raw['score'], 0, RHYTHM_LIMITS.score);
             const combo = int(raw['combo'], 0, RHYTHM_LIMITS.count);
             const maxCombo = int(raw['maxCombo'], 0, RHYTHM_LIMITS.count);
             const judged = int(raw['judged'], 0, RHYTHM_LIMITS.count);
             const accountable = int(raw['accountable'], 0, RHYTHM_LIMITS.count);
+            const hits = optional(raw['hits'], rhythmHits);
             if (joinPositionMs === null || !status || score === null || combo === null ||
-                maxCombo === null || judged === null || accountable === null ||
+                maxCombo === null || judged === null || accountable === null || bad(hits) ||
                 combo > maxCombo || maxCombo > judged || judged > accountable) return null;
-            return { version, kind, runId, seq, joinPositionMs, status, score, combo, maxCombo, judged, accountable };
+            return {
+                version, kind, runId, seq, joinPositionMs, status, score, combo, maxCombo, judged, accountable,
+                ...(hits !== undefined && { hits }),
+            };
         }
         case 'end': {
             const authority = rhythmAuthority(raw['authority']);
