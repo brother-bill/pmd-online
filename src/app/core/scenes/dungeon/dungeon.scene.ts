@@ -171,6 +171,14 @@ import type { PmdMissionDoc, PmdRunPartyMember } from '../../services/database/d
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { darknessForFloor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
+import { UnstuckService } from '../../services/dungeon-action/unstuck.service';
+import { MpEventLogService } from '../../services/party/mp-event-log.service';
+import {
+    runUnstuck,
+    type UnstuckFloor,
+    type UnstuckLeader,
+    type UnstuckReport,
+} from '../../../shared/lib/dungeon/turn-system/unstuck';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import type { RunResume } from '../../services/dungeon-run/dungeon-run.service';
 import { MusicService } from '../../services/music/music.service';
@@ -495,6 +503,16 @@ export class DungeonScene extends BaseScene {
     private readonly db = inject(DatabaseService);
     private readonly crashReports = inject(CrashReportService);
     private readonly reloadPage = inject(PAGE_RELOAD);
+    private readonly unstuck = inject(UnstuckService);
+    private readonly eventLog = inject(MpEventLogService);
+    /** Takes this scene's Unstuck runner back down (`onShutdown`). */
+    private unregisterUnstuck?: () => void;
+    /**
+     * An Unstuck resync is adopting the host's floor. Unstuck never moves
+     * the character, so the cold-join step off a shared tile is skipped
+     * for it (`adoptSharedFloor`).
+     */
+    private unstuckResyncing = false;
     /**
      * The engine whose floor already spent its one automatic resync
      * (`recoverFromDesync`): a second desync on the same floor asks the
@@ -993,6 +1011,8 @@ export class DungeonScene extends BaseScene {
         // Pokémon and standing props sort by their feet (dungeon-depth.ts).
         // First, before any driver builds a body.
         enableDungeonYSort(this);
+        // The tab menu's Unstuck exists while this scene does.
+        this.unregisterUnstuck = this.unstuck.register(() => this.runUnstuck());
 
         // Hold the floor invisible until entities are spawned — the tilemap
         // renders synchronously in buildDungeon, several awaits before
@@ -4027,6 +4047,61 @@ export class DungeonScene extends BaseScene {
             return;
         }
         this.offerDesyncRejoin();
+    }
+
+    /**
+     * The tab menu's Unstuck (co-op ticket 2026-10-06): `runUnstuck`'s
+     * three steps against this floor — the buffer and the input locks, the
+     * turn gate, the resync — then one line in the combat log, one entry in
+     * the multiplayer event log with the state it found, and the same entry
+     * as the co-op report's "last Unstuck". Solo play gets the first step.
+     */
+    private async runUnstuck(): Promise<UnstuckReport> {
+        const adapter = this.playerAdapter;
+        const actions = this.dungeonActionService;
+        const leader: UnstuckLeader = {
+            dropBufferedAction: () => actions.clearBuffered(),
+            releaseInputLocks: () => adapter?.releaseInputLocks() ?? { walker: false, turnLock: false },
+            get promptOpen() {
+                return adapter?.promptOpen ?? false;
+            },
+            buffered: () => actions.buffered(),
+        };
+        const coop = this.session.isActive() && this.floorSync.isSyncing();
+        const floor: UnstuckFloor | null = coop
+            ? {
+                  selfId: this.session.selfId,
+                  roundDiagnostics: () => this.floorSync.roundDiagnostics(),
+                  reopenTurnGate: () => this.floorSync.reopenTurnGate(),
+                  resync: async () => {
+                      this.unstuckResyncing = true;
+                      try {
+                          return await this.floorSync.resync();
+                      } finally {
+                          this.unstuckResyncing = false;
+                      }
+                  },
+                  names: peerIds =>
+                      peerIds
+                          .map(peerId =>
+                              this.session.peers().find(peer => peer.peerId === peerId)?.name ??
+                              String(this.trans.instant('dungeon.log.party.a-teammate')),
+                          )
+                          .join(', '),
+              }
+            : null;
+        const report = await runUnstuck({
+            leader,
+            engine: this.turnEngine ?? null,
+            floor,
+            // A released gate wakes the loop in a microtask; a resumed prompt
+            // can sit behind one animation frame (`yieldFrame`).
+            settle: () => new Promise(resolve => setTimeout(resolve, BALANCE.unstuckSettleMs)),
+        });
+        this.dungeonTurnStore.addMessage(report.line);
+        this.eventLog.system('party', 'unstuck', { detail: report.detail });
+        if (coop) this.floorSync.noteUnstuck(report.detail);
+        return report;
     }
 
     /**
@@ -7074,7 +7149,7 @@ export class DungeonScene extends BaseScene {
         }
         void this.reconcileReplicatedEscorts(state.escorts ?? {});
         if (reason === 'cold-join') this.takeRememberedSpot(state);
-        this.stepOffOccupiedSpawn(state);
+        if (!this.unstuckResyncing) this.stepOffOccupiedSpawn(state);
         const pos = this.playerAdapter?.position;
         if (pos) this.floorSync.reportMove({ x: pos.x, y: pos.y }, this.roomIndexAt(pos));
         this.dungeonTurnStore.addMessage('dungeon.log.party.caught-up');
@@ -11226,6 +11301,8 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.unregisterUnstuck?.();
+        this.unregisterUnstuck = undefined;
         this.floorEntry.clear();
         this.cutsceneStage?.destroyAll();
         this.cutsceneStage = undefined;

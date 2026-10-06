@@ -3147,7 +3147,8 @@
                         "nobody": "nadie",
                         "none-value": "ninguna",
                         "events-heading": "Eventos multijugador recientes (últimos {{count}})",
-                        "events-none": "No hay eventos multijugador registrados."
+                        "events-none": "No hay eventos multijugador registrados.",
+                        "last-unstuck": "Último uso de Desatascar en este piso: {{detail}}"
                     }
                 },
                 "conn": {
@@ -6954,6 +6955,25 @@
             "boss": {
                 "teleported": "¡{{name}} se teletransportó al otro lado de la arena!",
                 "called-help": "¡{{name}} pidió ayuda!"
+            },
+            "buffer": {
+                "dropped-item": "Se descartó {{action}}: ya no queda {{item}} en la bolsa.",
+                "dropped-target": "Se descartó {{action}}: a quien iba dirigido está fuera de combate.",
+                "dropped-invalid": "Se descartó {{action}}: ahora no se puede hacer.",
+                "dropped-refused": "Se descartó tu movimiento en cola: el piso se está poniendo al día.",
+                "dropped-halt": "Se canceló {{action}}."
+            },
+            "unstuck": {
+                "released": "Desatascar: tus controles vuelven a responder.",
+                "nothing": "Desatascar: no había nada atascado; te toca.",
+                "idle": "Desatascar: no había nada atascado; este turno aún se está resolviendo.",
+                "gate": "Desatascar: se reabrió tu turno en la ronda {{round}}.",
+                "waiting": "Desatascar: no hay nada atascado; la ronda espera a {{names}}.",
+                "playing-out": "Desatascar: la ronda {{round}} aún se está resolviendo; inténtalo dentro de un momento.",
+                "busy-here": "Desatascar: tu turno está abierto, pero esta pantalla sigue ocupada; termina cualquier aviso abierto.",
+                "resynced": "Desatascar: se resincronizó el piso desde el anfitrión.",
+                "resync-failed": "Desatascar: no llegó el piso del anfitrión; si sigue atascado, recarga para volver.",
+                "with-cleared": "{{line}} Se quitó {{action}} de la cola."
             }
         },
         "hud": {
@@ -6984,7 +7004,34 @@
                 "moves": "Movimientos",
                 "items": "Objetos",
                 "throw": "Lanzar",
-                "give_to": "Dar a…"
+                "give_to": "Dar a…",
+                "unstuck": "Desatascar"
+            },
+            "buffer": {
+                "kind": {
+                    "move": "{{move}}",
+                    "attack": "Atacar",
+                    "use": "Usar {{item}}",
+                    "throw": "Lanzar {{item}}",
+                    "give": "Dar {{item}}",
+                    "sell": "Vender {{item}}",
+                    "wait": "Esperar",
+                    "mega": "Megaevolucionar",
+                    "other": "Acción"
+                },
+                "title": "En cola: {{action}}",
+                "when": "Se hará cuando empiece tu turno",
+                "cancel-hint": {
+                    "keyboard": "Esc · cancelar",
+                    "gamepad": "B · cancelar",
+                    "touch": "Toca para cancelar"
+                },
+                "aria": "En cola: {{action}}. Se hará cuando empiece tu turno. Actívalo para cancelarlo.",
+                "announce-queued": "{{action}} en cola. Se hará cuando empiece tu turno. Pulsa Escape o B, o tócalo, para cancelarlo.",
+                "announce-cancelled": "{{action}} cancelado. No gastas el turno."
+            },
+            "unstuck": {
+                "cooldown": "lista en {{seconds}} s"
             }
         },
         "swap": {

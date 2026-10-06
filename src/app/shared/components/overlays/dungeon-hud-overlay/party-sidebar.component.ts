@@ -30,6 +30,7 @@ import { RegisteredSealComponent } from '../../registered-seal/registered-seal.c
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { rankBadgeView } from '../../../config/rank.config';
 import { locationKeyFor } from '../../../config/scene-registry';
+import { BufferedActionIndicatorComponent } from './buffered-action-indicator.component';
 
 /**
  * Party presence sidebar (doc 10 §2): teammates' name, rank badge, species,
@@ -61,7 +62,7 @@ import { locationKeyFor } from '../../../config/scene-registry';
     selector: 'app-party-sidebar',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NgTemplateOutlet, RegisteredSealComponent, RankBadgeComponent],
+    imports: [NgTemplateOutlet, RegisteredSealComponent, RankBadgeComponent, BufferedActionIndicatorComponent],
     template: `
         @if ((!session.isActive() || session.peers().length === 0) && store.dungeonActive()) {
         <!-- Solo (or party-of-one): same combat/exploring read, local engine -->
@@ -73,6 +74,9 @@ import { locationKeyFor } from '../../../config/scene-registry';
                 {{ t('story.party.exploring') }}
                 }
             </div>
+            <!-- A menu pick waiting for the next prompt (co-op ticket
+                 2026-10-06): solo buffers too, while a turn plays out -->
+            <app-buffered-action />
             <ng-container [ngTemplateOutlet]="statusEntry" />
         </aside>
         } @else if (session.isActive() && session.peers().length > 0) {
@@ -155,6 +159,9 @@ import { locationKeyFor } from '../../../config/scene-registry';
                 }}
                 }
             </div>
+            <!-- Beside the clock it is waiting on: what is queued for our
+                 next prompt, and the one-press way to take it back -->
+            <app-buffered-action />
             }
             @if (floorSync.hostId() === session.selfId) {
             <!-- The rail lists teammates only, so when WE referee the floor
