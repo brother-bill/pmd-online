@@ -1362,6 +1362,38 @@ Proving it needs two browsers, so it is a harness scenario rather than a spec:
 compares what A wears against what B *draws* — equipped outside, changed
 inside, and across a reload→rejoin. It exits non-zero, like `--items`.
 
+### The lobby, the dancer cap and the hit relay (2026-10-06)
+
+Session logic only so far (`RhythmSessionService`, spec `rhythm-lobby.spec.ts`);
+the panel is ticket 7 and `RhythmService` is wired by ticket 6. `enter()` is
+unchanged: it is "Dance now", for when nobody else is there.
+
+- **A lobby is a run in its `lobby` phase.** `openLobby()` joins the one the
+  room advertises or proposes one (simultaneous openers resolve like
+  `enter()`'s proposals). Members are the ordinary participant rows, `waiting`
+  or `ready`, so departure, sequence binding and handover come with them.
+- **Start.** The coordinator's `startLobby()` (which counts as its Ready), or
+  every member, two or more, ready for `lobbyAllReadyDelayMs`. A single
+  un-ready cancels that wait. The count-in is published at once in the run's
+  time base. Only `ready` members go in. A `waiting` member is never pulled
+  into a song (WCAG 2.2.1): its lobby reads "started", and `enter()` joins it
+  late. A lobby with no start and no membership change for `lobbyIdleMs`
+  ends `cancelled`. A host who leaves hands it over, and the last one out ends it.
+- **Cap.** `maxDancers` seats a run, the coordinator included. A joiner in a
+  room with fewer peers than seats cannot meet a full run and just announces
+  itself. Otherwise its first update goes to the coordinator ALONE, and the
+  reply is the seat, or a targeted `reject 'full'`. Nobody else ever draws a
+  row for a joiner who was turned away. Only one run is discoverable per club,
+  so a full run leaves "Dance alone".
+- **Hits.** `report(progress, hits)` buffers `{ note, judgement }`, and the
+  next participant update (still every `scoreIntervalMs`) carries them as
+  `hits`. `peerHits` keeps the last `peerHitsKept` per sender, bound to the
+  transport sender like the rows. A lost update loses pips, nothing more.
+- **Budget.** Eight dancers over a 60 s song: on the server time base the
+  coordinator sends 3/s and everybody else 2/s. On clock samples, followers
+  stretch their re-samples (`coordinatorClockRepliesPerSec`) so the
+  coordinator stays at ~3.8/s, inside the relay's 6/s.
+
 ### What is still deferred, and why it is cheap
 
 The shape that makes the scoreboard a bolt-on is one sentence: **every
