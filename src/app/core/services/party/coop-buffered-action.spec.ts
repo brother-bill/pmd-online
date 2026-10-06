@@ -37,6 +37,14 @@ import { FakeNet, type LinkedSession, dungeonPresence } from '../../../../testin
  * keeps the two locks the real one does — `turnLocked` and the swing lock.
  */
 
+/**
+ * A turn loop that spins without yielding to a timer exhausts the worker's
+ * heap long before any assertion runs (it did, once, in this file's
+ * making). Each engine counts its own loop iterations and stops itself past
+ * a bound no case comes near, so a spin fails here, by name.
+ */
+const runaway: string[] = [];
+const LOOP_BOUND = 20_000;
 const HOST = 'aaa-host';
 const GUEST = 'bbb-guest';
 const SPAWNS = [
@@ -124,6 +132,7 @@ function bufferClient(net: FakeNet, id: string, partner: string): BufferClient {
 
     let active = true;
     let turns = 0;
+    let phases = 0;
     const bag: { itemKey: string; count: number }[] = [];
     const log: LogLine[] = [];
     const store = {
@@ -142,8 +151,14 @@ function bufferClient(net: FakeNet, id: string, partner: string): BufferClient {
         setMaxBelly: vi.fn(),
         markExplored: vi.fn(),
         setMinimapPois: vi.fn(),
-        syncEntities: vi.fn(),
-        setPhase: vi.fn(),
+        syncEntities: () => undefined,
+        setPhase: () => {
+            if (++phases > LOOP_BOUND) {
+                phases = -1e9;
+                runaway.push(`${id}: ${JSON.stringify(log.slice(-3))} committed=${committed.length} prompt=${adapter.promptOpen} buffered=${JSON.stringify(actions.buffered())} gate=${sync.myTurn()}`);
+                active = false;
+            }
+        },
         addMessage: vi.fn((key: string | LogLine, params?: LogLine['params']) =>
             void log.push(typeof key === 'string' ? { key, ...(params ? { params } : {}) } : key)),
     };
@@ -164,9 +179,16 @@ function bufferClient(net: FakeNet, id: string, partner: string): BufferClient {
     // ── DungeonScene's wiring (dungeon.scene.ts, the `session.isActive()` block) ──
     const committed: EntityAction[] = [];
     const tickErrors: unknown[] = [];
+    // The hold parks the gate's wake as well as the gate, exactly as the
+    // scene's `externalTurnGateOpened` awaits `waitForBossReaders` — a gate
+    // that is closed while its wake has already resolved is a hot loop.
     let held = false;
+    let release: (() => void) | undefined;
     engine.externalTurnGate = () => sync.myTurn() && !held;
-    engine.externalTurnGateOpened = () => sync.whenMyTurn();
+    engine.externalTurnGateOpened = async () => {
+        await sync.whenMyTurn();
+        if (held) await new Promise<void>(resolve => { release = resolve; });
+    };
     engine.onPlayerActionCommitted = action => {
         committed.push(action);
         // The host only counts spends; every kind spends one (the scene
@@ -201,7 +223,10 @@ function bufferClient(net: FakeNet, id: string, partner: string): BufferClient {
         id, session, sync, engine, adapter, actions, walker, bag, log, committed, tickErrors, desyncs, resyncs,
         hold: next => {
             held = next;
-            if (!next) engine.nudgeTurnGate();
+            if (!next) {
+                release?.();
+                release = undefined;
+            }
         },
         ticks: () => turns,
         canAct: () => adapter.promptOpen && !walker.turnLocked && !walker.swinging,
@@ -223,11 +248,13 @@ describe('a buffered action in co-op either runs or is dropped, and never locks 
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
         net = new FakeNet();
         clients = [];
+        runaway.length = 0;
     });
 
     afterEach(async () => {
         for (const client of clients) await client.stop();
         vi.useRealTimers();
+        expect(runaway).toEqual([]);
     });
 
     async function settle(passes = 4): Promise<void> {

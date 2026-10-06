@@ -23,6 +23,7 @@ import {
 import { Subject } from 'rxjs';
 import { EnemyAI } from './enemy-ai';
 import { PlayerEntityAdapter } from './player-entity-adapter';
+import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 import { EntityGrid } from './entity-grid';
 import { TurnEngine } from './turn-engine';
 import { createEntityStats } from './entity-stats-factory';
@@ -366,12 +367,15 @@ describe('a timed slow, in the real loop', () => {
 describe("the leader's refused step (DungeonPlayer → adapter)", () => {
     function leader() {
         const actions$ = new Subject<EntityAction>();
+        const service = new DungeonActionService();
+        actions$.subscribe(action => service.submitAction(action));
         const player = {
             turnLocked: false,
             currentGridPosition: { x: 1, y: 1 },
             direction: 'down' as const,
             defaultMoveName: 'Tackle',
             useMove: vi.fn(),
+            releaseStaleActionLock: vi.fn(() => false),
             face: vi.fn(),
             sprite: undefined,
             movementRooted: undefined as (() => boolean) | undefined,
@@ -379,7 +383,7 @@ describe("the leader's refused step (DungeonPlayer → adapter)", () => {
             tileOccupiedCheck: undefined as unknown,
         };
         const adapter = new PlayerEntityAdapter(
-            player as never, 'Pikachu', '0025', 10, { actions$: actions$.asObservable() } as never,
+            player as never, 'Pikachu', '0025', 10, service,
         );
         adapter.wireEntityGrid(new EntityGrid());
         const lines: string[] = [];
