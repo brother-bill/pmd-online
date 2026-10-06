@@ -7364,8 +7364,12 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * One hit of a host-resolved strike on an enemy (`renderResolvedStrike`):
-     * the number and the blink at the hit (+ flight) on this screen.
+     * One hit of a host-resolved strike or thrown item on an enemy
+     * (`renderResolvedStrike`, `renderThrownItem`): the number and the blink
+     * at the hit (+ flight) on this screen. Off the host, our copy takes the
+     * hit's outcome now — a cure and a level first (a level up moves the max
+     * HP the HP clamp reads), then the HP, then what it inflicted — and the
+     * status row a cure changed is redrawn when the hit lands.
      */
     private landStrikeHit(peerId: string, enemyId: string, hit: ReplicatedHit, hosting: boolean): void {
         const engine = this.turnEngine!;
@@ -7377,10 +7381,13 @@ export class DungeonScene extends BaseScene {
         const damage = hit.miss ? 0 : hit.damage;
         if (enemy && damage > 0) this.afterMs(inMs, () => void enemy.playDamageFlash?.());
         if (!hosting) {
+            const cured = (hit.cured?.length || hit.levelAfter !== undefined) &&
+                engine.applyReplicatedEnemyChange(enemyId, hit);
             if (hit.hpAfter !== undefined) engine.setReplicatedEnemyHp(enemyId, hit.hpAfter, inMs, damage);
             if (hit.status?.length || (hit.boosts && Object.keys(hit.boosts).length > 0)) {
                 engine.applyReplicatedEnemyEffect(enemyId, hit.status ?? [], hit.boosts ?? {}, { quiet: true });
             }
+            if (cured && enemy) this.afterMs(inMs, () => enemy.updateStatusIndicator?.(enemy.statuses ?? []));
             return;
         }
         if (!enemy || damage <= 0) return;

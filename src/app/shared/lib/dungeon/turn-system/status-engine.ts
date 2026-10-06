@@ -1566,13 +1566,17 @@ export class StatusEngine {
         }
     }
 
-    /** Cure a specific status (berries, Heal Seed — doc 06 hooks call this). */
-    cure(entity: DungeonEntity, type: StatusType, addMessage?: AddMessage): boolean {
+    /**
+     * Cure a specific status (berries, Heal Seed — doc 06 hooks call this).
+     * `redraw: false` leaves the status row to the caller: a replicated cure
+     * shows when its hit lands, not when its event arrives.
+     */
+    cure(entity: DungeonEntity, type: StatusType, addMessage?: AddMessage, { redraw = true } = {}): boolean {
         if (!hasStatus(entity, type)) return false;
         this.remove(entity, type);
         const msg = STATUS_META[type].expireMsg(entity.speciesName);
         if (msg) addMessage?.(msg);
-        entity.updateStatusIndicator?.(entity.statuses ?? []);
+        if (redraw) entity.updateStatusIndicator?.(entity.statuses ?? []);
         return true;
     }
 

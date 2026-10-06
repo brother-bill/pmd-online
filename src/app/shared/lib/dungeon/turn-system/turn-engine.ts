@@ -5216,6 +5216,39 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
     }
 
+    /**
+     * MP: the rest of a host-resolved hit on our copy of an enemy (doc 55
+     * ticket 8): the statuses it took off (`cured`, a thrown Lum Berry) and
+     * the level it left the body at (`levelAfter`, a thrown Doom Seed) —
+     * the executor's own writes, so our copy ends where the host's did.
+     * Silent: the event's log carries the lines. Applied now, so the ordered
+     * events behind it (a defeat's award reads the level) find it; the status
+     * row is NOT redrawn here — the caller redraws it when the hit lands.
+     * Call before `setReplicatedEnemyHp`: a level up moves the max HP the
+     * clamp reads. Returns whether a status came off.
+     */
+    applyReplicatedEnemyChange(
+        enemyId: string,
+        change: Pick<ReplicatedHit, 'cured' | 'levelAfter'>,
+    ): boolean {
+        const enemy = this.enemies.find(e => e.id === enemyId);
+        if (!enemy || enemy.stats.hp <= 0) return false;
+        let cured = false;
+        for (const statusName of change.cured ?? []) {
+            if (this.statusEngine.cure(enemy, statusName as StatusType, undefined, { redraw: false })) cured = true;
+        }
+        const level = change.levelAfter;
+        if (level !== undefined && level !== enemy.stats.level) {
+            // A capped body's level only moves when the seed ends its cap.
+            if (isLevelCapped(enemy.stats)) delete enemy.stats.levelCap;
+            if (level > enemy.stats.level) applyLevelUps(enemy.stats, enemy.speciesName, level);
+            else enemy.stats.level = level;
+            enemy.stats.xp = xpForLevel(level);
+        }
+        this.store.syncEntities(this.snapshotEntities());
+        return cured;
+    }
+
     /** MP: replayed/mirrored moves still flip the floor weather locally. */
     applyWeatherMove(moveName: string): void {
         this.checkWeatherMove(moveName);
