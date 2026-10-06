@@ -61,7 +61,7 @@ describe('starter-home.config — one tent per starter line (#1583, part 4)', ()
 describe('house-registry — the starter tents', () => {
     const tent = getHouse('tent')!;
 
-    it('adds one row per theme: the tent\'s size and ground, its own sheet, awaiting art', () => {
+    it('adds one row per theme: the tent\'s size and ground, its own sheet, art landed', () => {
         const rows = HOUSES.filter(house => house.id.startsWith('tent_'));
         expect(rows.map(row => row.id)).toEqual(STARTER_HOME_THEMES.map(theme => `tent_${theme}`));
         for (const row of rows) {
@@ -69,7 +69,7 @@ describe('house-registry — the starter tents', () => {
             expect(row.footprint).toEqual(tent.footprint);
             expect(row.style).toBe('tent');
             expect(row.minTier).toBe(0);
-            expect(row.awaitingArt).toBe(true);
+            expect(row.awaitingArt).toBeUndefined();
             expect(row.nameKey).toBe(`story.home.house.${row.id}.name`);
             // The pmdHome field is z.string().max(32).
             expect(row.id.length).toBeLessThanOrEqual(32);

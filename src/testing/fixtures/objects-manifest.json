@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 305,
+    "count": 321,
     "frame_ms": null,
     "sheets": [
         {
@@ -5389,6 +5389,294 @@
             "notes": [
                 "Tent.None.png: width 48 not divisible by height 39; using single frame"
             ]
+        },
+        {
+            "key": "Tent_Bulbasaur.None",
+            "name": "Tent_Bulbasaur",
+            "suffix": "None",
+            "image": "Tent_Bulbasaur.None.png",
+            "json": "Tent_Bulbasaur.None.json",
+            "width": 120,
+            "height": 120,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 120,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tent_Charmander.None",
+            "name": "Tent_Charmander",
+            "suffix": "None",
+            "image": "Tent_Charmander.None.png",
+            "json": "Tent_Charmander.None.json",
+            "width": 120,
+            "height": 120,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 120,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tent_Chikorita.None",
+            "name": "Tent_Chikorita",
+            "suffix": "None",
+            "image": "Tent_Chikorita.None.png",
+            "json": "Tent_Chikorita.None.json",
+            "width": 120,
+            "height": 120,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 120,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tent_Chimchar.None",
+            "name": "Tent_Chimchar",
+            "suffix": "None",
+            "image": "Tent_Chimchar.None.png",
+            "json": "Tent_Chimchar.None.json",
+            "width": 120,
+            "height": 120,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 120,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tent_Cyndaquil.None",
+            "name": "Tent_Cyndaquil",
+            "suffix": "None",
+            "image": "Tent_Cyndaquil.None.png",
+            "json": "Tent_Cyndaquil.None.json",
+            "width": 120,
+            "height": 120,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 120,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tent_Mudkip.None",
+            "name": "Tent_Mudkip",
+            "suffix": "None",
+            "image": "Tent_Mudkip.None.png",
+            "json": "Tent_Mudkip.None.json",
+            "width": 120,
+            "height": 120,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 120,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tent_Phanpy.None",
+            "name": "Tent_Phanpy",
+            "suffix": "None",
+            "image": "Tent_Phanpy.None.png",
+            "json": "Tent_Phanpy.None.json",
+            "width": 120,
+            "height": 120,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 120,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tent_Pikachu.None",
+            "name": "Tent_Pikachu",
+            "suffix": "None",
+            "image": "Tent_Pikachu.None.png",
+            "json": "Tent_Pikachu.None.json",
+            "width": 120,
+            "height": 120,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 120,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tent_Piplup.None",
+            "name": "Tent_Piplup",
+            "suffix": "None",
+            "image": "Tent_Piplup.None.png",
+            "json": "Tent_Piplup.None.json",
+            "width": 120,
+            "height": 120,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 120,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tent_Riolu.None",
+            "name": "Tent_Riolu",
+            "suffix": "None",
+            "image": "Tent_Riolu.None.png",
+            "json": "Tent_Riolu.None.json",
+            "width": 120,
+            "height": 120,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 120,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tent_Shinx.None",
+            "name": "Tent_Shinx",
+            "suffix": "None",
+            "image": "Tent_Shinx.None.png",
+            "json": "Tent_Shinx.None.json",
+            "width": 120,
+            "height": 120,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 120,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tent_Squirtle.None",
+            "name": "Tent_Squirtle",
+            "suffix": "None",
+            "image": "Tent_Squirtle.None.png",
+            "json": "Tent_Squirtle.None.json",
+            "width": 120,
+            "height": 120,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 120,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tent_Torchic.None",
+            "name": "Tent_Torchic",
+            "suffix": "None",
+            "image": "Tent_Torchic.None.png",
+            "json": "Tent_Torchic.None.json",
+            "width": 120,
+            "height": 120,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 120,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tent_Totodile.None",
+            "name": "Tent_Totodile",
+            "suffix": "None",
+            "image": "Tent_Totodile.None.png",
+            "json": "Tent_Totodile.None.json",
+            "width": 120,
+            "height": 120,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 120,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tent_Treecko.None",
+            "name": "Tent_Treecko",
+            "suffix": "None",
+            "image": "Tent_Treecko.None.png",
+            "json": "Tent_Treecko.None.json",
+            "width": 120,
+            "height": 120,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 120,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tent_Turtwig.None",
+            "name": "Tent_Turtwig",
+            "suffix": "None",
+            "image": "Tent_Turtwig.None.png",
+            "json": "Tent_Turtwig.None.json",
+            "width": 120,
+            "height": 120,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 120,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
         },
         {
             "key": "Toys_Ball_Pit.None",
