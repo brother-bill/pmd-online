@@ -28,6 +28,8 @@ import { PendingGrantStore } from '../../../../core/services/grant/pending-grant
 import { WardrobeOwnershipService } from '../../../../core/services/wardrobe/wardrobe-ownership.service';
 import type { PmdTownRecords } from '../../../../core/services/database/database.service';
 import type { TownRecordsMutation } from '../../../../core/services/save/save.service';
+import { rankForRp } from '../../../lib/dungeon/progression';
+import { getItemDef } from '../../../config/item-registry';
 
 /** The shop's day — what `DailyCycleService` would resolve. */
 const TODAY = '2026-09-27';
@@ -1090,5 +1092,152 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         expect(labels(el).some(label => label.startsWith('Anvil, '))).toBe(true);
         expect(labels(el).some(label => label.startsWith('Saw, '))).toBe(false);
         expect(labels(el).some(label => label.startsWith('Hammer, '))).toBe(true);
+    });
+});
+
+describe('KecleonShopDialogComponent — the bag counter (#1580)', () => {
+    let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
+
+    /** A save whose bag a buy really fills, so the header has something to move. */
+    class BagSave {
+        money = 10_000;
+        bag: { itemId: string; qty: number; stickyQty: number }[] = [
+            // Unstackable, so three slots
+            { itemId: 'power_band', qty: 3, stickyQty: 0 },
+        ];
+        fits = true;
+        getProfile = async () => ({ money: this.money, rankPoints: 0 });
+        getLeader = async () => null;
+        getBag = async () => this.bag.map(row => ({ ...row }));
+        canAddToBag = vi.fn(async () => this.fits);
+        addToBag = vi.fn(async (itemId: string, qty: number) => {
+            const row = this.bag.find(r => r.itemId === itemId);
+            if (row) row.qty += qty;
+            else this.bag.push({ itemId, qty, stickyQty: 0 });
+            return true;
+        });
+        spendMoney = vi.fn(async (amount: number) => {
+            if (amount > this.money) return false;
+            this.money -= amount;
+            return true;
+        });
+        getTownRecords = async () => ({ id: 'main' }) as PmdTownRecords;
+        mutateTownRecords = async <T>(
+            mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
+        ): Promise<T> => mutate({ id: 'main' } as PmdTownRecords).result;
+    }
+
+    const CAP = rankForRp(0).bagSlots;
+    let save: BagSave;
+    let offerRoomFor: ReturnType<typeof vi.fn>;
+
+    beforeEach(async () => {
+        save = new BagSave();
+        offerRoomFor = vi.fn(async () => false);
+        await TestBed.configureTestingModule({
+            imports: [KecleonShopDialogComponent],
+            providers: [
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: DIALOG_DATA, useValue: { kind: 'items' } },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        instant: (key: string, params?: Record<string, unknown>) =>
+                            key.startsWith('capacity.') && params
+                                ? `${key}:${params['used']}/${params['max']}`
+                                : key,
+                    },
+                },
+                { provide: SaveService, useValue: save },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: ItemGrantService, useValue: { offerRoomFor } },
+                { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
+                { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: TODAY }) } },
+            ],
+        }).compileComponents();
+    });
+
+    afterEach(() => fixture?.destroy());
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 4; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+    }
+
+    async function open(): Promise<HTMLElement> {
+        fixture = TestBed.createComponent(KecleonShopDialogComponent);
+        fixture.detectChanges();
+        await settle();
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    /** The header counter: what it shows, and what a screen reader hears. */
+    function counter(el: HTMLElement): { shown: string; spoken: string } {
+        const node = el.querySelector('.money .capacity');
+        expect(node, el.innerHTML).not.toBeNull();
+        return {
+            shown: node!.querySelector('[aria-hidden="true"]')!.textContent!.trim(),
+            spoken: node!.querySelector('.sr-only')!.textContent!.trim(),
+        };
+    }
+
+    /**
+     * A ware that takes exactly one fresh slot: not one already in the bag,
+     * and not ammo, which sells by a random handful.
+     */
+    const WARE = dailyShopStock(TODAY, 0, 'items', 0).find(
+        w => w.itemKey !== 'power_band' && getItemDef(w.itemKey)?.category !== 'throwable',
+    )!;
+
+    async function buyWare(el: HTMLElement): Promise<void> {
+        const name = ITEM_CONFIGS[WARE.itemKey]?.name ?? WARE.itemKey;
+        const cell = [...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')].find(b =>
+            b.getAttribute('aria-label')!.startsWith(`${name}, `),
+        )!;
+        cell.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        await settle();
+    }
+
+    it('shows the whole bag in slots beside the purse, and moves after a buy', async () => {
+        const el = await open();
+        expect(counter(el)).toEqual({
+            shown: `capacity.bag:3/${CAP}`,
+            spoken: `capacity.aria.bag:3/${CAP}`,
+        });
+
+        await buyWare(el);
+        expect(save.addToBag).toHaveBeenCalledWith(WARE.itemKey, expect.any(Number));
+        expect(counter(el).shown).toBe(`capacity.bag:4/${CAP}`);
+    });
+
+    it("says Kecleon's keyed full-bag line, and charges nothing", async () => {
+        save.fits = false;
+        const el = await open();
+        await buyWare(el);
+
+        expect(offerRoomFor).toHaveBeenCalled();
+        expect(el.querySelector('.notice')!.textContent!.trim()).toBe('story.shop.bagFull');
+        expect(save.spendMoney).not.toHaveBeenCalled();
+        expect(save.addToBag).not.toHaveBeenCalled();
+        expect(counter(el).shown).toBe(`capacity.bag:3/${CAP}`);
+    });
+
+    it('re-reads the counter after the make-room offer, even when the ware still does not fit', async () => {
+        save.fits = false;
+        // The panel put one Power Band away, but that was not room enough
+        offerRoomFor.mockImplementation(async () => {
+            save.bag[0].qty -= 1;
+            return true;
+        });
+        const el = await open();
+        await buyWare(el);
+
+        expect(el.querySelector('.notice')!.textContent!.trim()).toBe('story.shop.bagFull');
+        expect(counter(el).shown).toBe(`capacity.bag:2/${CAP}`);
     });
 });

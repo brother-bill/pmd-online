@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -6,6 +6,7 @@ import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { COUNTER_STYLES } from '../kecleon-shop-dialog/kecleon-counter-dialog.component';
 import type { BazaarSheet } from '../../../lib/dungeon/secret-bazaar';
+import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 
 /**
  * A Secret Bazaar counter (doc 30 §1.3.2) — one component for all five
@@ -39,6 +40,28 @@ const BAZAAR_STYLES = `
     .price {
         color: var(--pmd-gold-bright);
     }
+
+    /* The bag counter rides the purse's line, at its far end */
+    .total {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+    }
+
+    .capacity {
+        margin-left: auto;
+        white-space: nowrap;
+    }
+
+    /* The counter's spoken form; the used/max glyphs are aria-hidden */
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
 `;
 
 @Component({
@@ -50,7 +73,14 @@ const BAZAAR_STYLES = `
         <app-pmd-dialog-frame [label]="keeper('title')" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ keeper('title') }}</h2>
             <p class="body">{{ keeper('lede') }}</p>
-            <p class="total" role="status">{{ t('story.bazaar.purse', { money: data.money }) }}</p>
+            <p class="total" role="status">
+                {{ t('story.bazaar.purse', { money: data.money }) }}
+                <!-- Slots, not rows, off the run's own bag: what a buy here fills -->
+                <span class="capacity">
+                    <span aria-hidden="true">{{ t('capacity.bag', bagCapacity()) }}</span>
+                    <span class="sr-only">{{ t('capacity.aria.bag', bagCapacity()) }}</span>
+                </span>
+            </p>
             <app-pmd-scroll-shell fill>
             <div class="actions" appPmdDialogScroll>
                 @for (offer of data.offers; track offer.id) {
@@ -92,6 +122,13 @@ export class SecretBazaarDialogComponent {
     protected readonly dialogRef = inject<DialogRef<string | null>>(DialogRef);
     protected readonly data = inject<BazaarSheet>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
+    private readonly store = inject(DungeonTurnStore);
+
+    /** The purse line's bag counter params, live off the run store. */
+    protected readonly bagCapacity = computed(() => ({
+        used: this.store.inventorySlots(),
+        max: this.store.bagCap(),
+    }));
 
     /**
      * One keeper's copy. A template literal here rather than a string
