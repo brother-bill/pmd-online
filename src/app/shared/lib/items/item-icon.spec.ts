@@ -19,7 +19,7 @@ describe('itemIconChain', () => {
         // Bookshelf and Lantern shared a dungeon-item stick before this.
         const bookshelf = getItemDef('bookshelf')!;
         expect(itemIconChain('bookshelf')).toEqual([
-            { path: 'objects/Bookshelf_Small.None.png', strip: false },
+            { path: 'objects/Bookshelf_Small_Front.None.png', strip: false },
             { path: `item/${bookshelf.texture}.png`, strip: false },
         ]);
         expect(itemIconChain('lantern_paper')[0]).toEqual({

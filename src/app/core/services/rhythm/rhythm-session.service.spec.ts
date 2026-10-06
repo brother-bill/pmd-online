@@ -389,6 +389,149 @@ describe('RhythmSessionService (multi-client)', () => {
         expect(result.kind === 'joined' && result.role).toBe('coordinator');
     });
 
+    describe('on the server time base', () => {
+        /** A party member whose `ServerClock` is synced, `errorMs` off the true server. */
+        function synced(id: string, offsetMs: number, errorMs: number): Player {
+            const p = player(id, offsetMs);
+            p.client.server.isTrusted = true;
+            p.client.server.errorMs = errorMs;
+            return p;
+        }
+
+        const clockRequests = (p: Player) => p.client.sent.filter(s => s.message.kind === 'clock-request').length;
+        const stateBases = (p: Player) =>
+            new Set(p.client.sent.flatMap(s => (s.message.kind === 'state' ? [s.message.timeBase] : [])));
+
+        it('opening discovery asks for a server sync', () => {
+            const a = player('peer-a');
+            expect(a.client.server.syncRequests).toBe(1);
+        });
+
+        it('two synced clients with skewed device clocks agree within their server errors, and never sample', async () => {
+            const a = synced('peer-a', 0, 12);
+            const b = synced('peer-b', -3_250, -9);
+            void a.session.enter(IDENTITY);
+            void b.session.enter(IDENTITY);
+            await time.advance(3_000);
+
+            expect(b.session.activeRun()?.coordinatorId).toBe('peer-a');
+            expect(stateBases(a)).toEqual(new Set(['server']));
+            expect(gap(a, b)).toBeLessThanOrEqual(12 + 9 + 1);
+            await time.advance(20_000);
+            expect(gap(a, b)).toBeLessThanOrEqual(12 + 9 + 1);
+            expect(clockRequests(b)).toBe(0);
+            expect(clockRequests(a)).toBe(0);
+        });
+
+        it('a synced late joiner joins on the first state it hears, with no clock exchange', async () => {
+            const host = synced('peer-b', 0, -20);
+            await enter(host);
+            await time.advance(CFG.countInMs + 30_000);
+
+            const late = synced('peer-z', -54_321, 25);
+            let result: RhythmEnterResult | null = null;
+            void late.session.enter(IDENTITY).then(r => (result = r));
+            // Two hops: our hello out, the host's state back.
+            await time.advance(2 * 20 + 1);
+            const joined = result as RhythmEnterResult | null;
+            expect(joined?.kind === 'joined' && joined.role).toBe('participant');
+            expect(late.session.status()).toBe('participating');
+            expect(clockRequests(late)).toBe(0);
+            expect(gap(host, late)).toBeLessThanOrEqual(20 + 25 + 1);
+        });
+
+        it('an unsynced joiner falls back to sampling the coordinator’s server-time run clock', async () => {
+            const host = synced('peer-b', 0, 40);
+            await enter(host);
+            await time.advance(CFG.countInMs + 10_000);
+
+            const late = player('peer-z', 7_000);
+            expect((await enter(late)).kind).toBe('joined');
+            expect(clockRequests(late)).toBeGreaterThanOrEqual(CFG.clockMinSamples);
+            // The samples measure the run clock itself, so the server error drops out.
+            expect(gap(host, late)).toBeLessThan(2);
+            const replies = host.client.sent.filter(s => s.message.kind === 'clock-reply');
+            expect(replies.length).toBeGreaterThan(0);
+            for (const r of replies) {
+                if (r.message.kind === 'clock-reply') expect(r.message.coordinatorSendMs).toBeGreaterThan(1e12);
+            }
+        });
+
+        it('an unsynced coordinator runs on its own clock, and a synced joiner samples it', async () => {
+            const host = player('peer-b', 3_000);
+            await enter(host);
+            await time.advance(CFG.countInMs + 10_000);
+
+            const late = synced('peer-z', -2_000, 30);
+            expect((await enter(late)).kind).toBe('joined');
+            expect(stateBases(host)).toEqual(new Set(['local']));
+            expect(clockRequests(late)).toBeGreaterThanOrEqual(CFG.clockMinSamples);
+            expect(gap(host, late)).toBeLessThan(2);
+        });
+
+        it('a re-sync mid-song does not move anybody’s song position', async () => {
+            const a = synced('peer-a', 0, 5);
+            const b = synced('peer-b', 1_500, -5);
+            void a.session.enter(IDENTITY);
+            void b.session.enter(IDENTITY);
+            await time.advance(CFG.countInMs + 10_000);
+            const beforeA = a.session.songPositionMs()!;
+            const beforeB = b.session.songPositionMs()!;
+
+            // Both clocks step by hundreds of ms, the way a fresh sample can.
+            a.client.server.resync(-400);
+            b.client.server.resync(350);
+            await time.advance(5_000);
+            expect(Math.abs(a.session.songPositionMs()! - beforeA - 5_000)).toBeLessThan(1);
+            expect(Math.abs(b.session.songPositionMs()! - beforeB - 5_000)).toBeLessThan(1);
+            expect(gap(a, b)).toBeLessThanOrEqual(5 + 5 + 1);
+        });
+
+        it('mixed trust, synced successor: the unsynced player re-samples the new coordinator; nobody restarts', async () => {
+            const a = synced('peer-a', 0, 8);
+            const b = synced('peer-b', 2_000, -6);
+            const c = player('peer-c', -7_000);
+            for (const p of [a, b, c]) void p.session.enter(IDENTITY);
+            await time.advance(CFG.countInMs + 10_000);
+            const runId = a.session.activeRun()!.runId;
+            expect(clockRequests(b)).toBe(0);
+            expect(clockRequests(c)).toBeGreaterThan(0);
+            expect(gap(a, c)).toBeLessThan(2);
+            const before = b.session.songPositionMs()!;
+
+            room.disconnect('peer-a');
+            await time.advance(3_000);
+            for (const p of [b, c]) {
+                expect(p.session.activeRun()?.runId).toBe(runId);
+                expect(p.session.activeRun()?.coordinatorId).toBe('peer-b');
+                expect(p.session.activeRun()?.generation).toBe(1);
+            }
+            expect(stateBases(b)).toEqual(new Set(['server']));
+            expect(Math.abs(b.session.songPositionMs()! - (before + 3_000))).toBeLessThan(2);
+            expect(gap(b, c)).toBeLessThan(2);
+        });
+
+        it('mixed trust, unsynced successor: the synced player falls back to sampling it', async () => {
+            const a = synced('peer-a', 0, 8);
+            const b = player('peer-b', 2_000);
+            const c = synced('peer-c', -7_000, -6);
+            for (const p of [a, b, c]) void p.session.enter(IDENTITY);
+            await time.advance(CFG.countInMs + 10_000);
+            expect(clockRequests(c)).toBe(0);
+            expect(gap(a, c)).toBeLessThanOrEqual(8 + 6 + 1);
+            const before = b.session.songPositionMs()!;
+
+            room.disconnect('peer-a');
+            await time.advance(3_000);
+            expect(b.session.activeRun()?.role).toBe('coordinator');
+            expect(c.session.activeRun()?.coordinatorId).toBe('peer-b');
+            expect(stateBases(b)).toEqual(new Set(['local']));
+            expect(clockRequests(c)).toBeGreaterThanOrEqual(CFG.clockMinSamples);
+            expect(Math.abs(b.session.songPositionMs()! - (before + 3_000))).toBeLessThan(2);
+            expect(gap(b, c)).toBeLessThan(2);
+        });
+    });
+
     it('leaving the room mid-entry cancels the entry and every timer it started', async () => {
         const a = player('peer-a');
         await enter(a);

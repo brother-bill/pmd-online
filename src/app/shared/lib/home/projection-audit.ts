@@ -86,8 +86,9 @@ export const FEET_GAP_TOLERANCE_SOURCE_PX = 1;
  * of at least `ANGLED_RUN_ROWS` consecutive rows, averaging at least
  * `ANGLED_MEAN_STEP`; and (d) needs BOTH sides to have one.
  *
- * It finds the corner-on pieces (the Driftwood, chess, gummi and card tables,
- * the camping tent). It does NOT find a piece drawn front-on-ish with a
+ * It found the corner-on pieces on the 2026-10-06 sheet (the Driftwood,
+ * chess, gummi and card tables, the camping tent; all since redrawn
+ * front-on). It does NOT find a piece drawn front-on-ish with a
  * visible side face — that silhouette is a rectangle — which is why the
  * contact sheet exists, and why `JUDGED_SIDE_FACE` below carries what a human
  * saw there.
@@ -112,22 +113,7 @@ export const ANGLED_MAX_STEP = 3;
  * the registry no longer has.
  */
 export const JUDGED_SIDE_FACE: Readonly<Record<string, string>> = {
-    arcade_cabinet: 'cabinet turned to show its left side',
-    bed_canopy: 'canopy bed drawn corner-on',
-    bed_double: 'bed drawn corner-on, foot to the bottom-left',
-    bunk_bed: 'bunk frame drawn corner-on',
-    cafe_menu_board: 'board turned to the right',
-    crafting_table: 'bench turned, right end showing',
-    dresser: 'left side face showing',
-    kitchen_counter: 'counter drawn at an angle, top as a parallelogram',
-    kitchen_fridge: 'right side face showing',
     kotatsu: 'drawn corner-on',
-    loom: 'frame turned, both ends showing',
-    piano_upright: 'turned, right side showing',
-    sofa_cozy: 'sofa turned to the right',
-    tech_radio: 'radio turned, side showing',
-    tech_tv: 'set turned to the left',
-    wardrobe_closet: 'right side face showing',
 };
 
 /** A pixel is drawn when its alpha is at least this (`wardrobe-art.ts`'s cutoff). */

@@ -2,7 +2,8 @@
 
 **Status 2026-10-06: DECIDED, partly built.** Written for ticket #1583
 (part 1) from the owner's playtest of 2026-10-06. Part 3 applied the audit
-(§1.3, "Applied"). Furniture "does not sit on
+(§1.3, "Applied"), and the art ticket landed 31 front-on redraws (§1.3,
+"Redrawn"). Furniture "does not sit on
 the floor", and the Driftwood Table is angled against the floor plane. This
 doc records the planning decisions for #1583. Part 1 builds only the
 projection audit in §1.3. The rest of #1583's tickets build the other
@@ -132,12 +133,44 @@ audit knows the new fields: (c) measures what `feet` leaves, (e) clears only
 for a `rotatedTexture`, and that rot-1 view is held to (a), (b), (c) and (f).
 A miss there is `new-art`, because the rot-1 drawing is new art.
 
-The **Driftwood Table keeps 2×2** for now. (b) would allow 2×1, but the
+The **Driftwood Table kept 2×2** in part 3. (b) would allow 2×1, but the
 table has `rotations: 2`. A 2×1 footprint is not square, so at rot 1 it
 stands on 1×2 cells and still draws its 32 px picture, a cell wider than
 the cells it now claims, over cells the shrink just freed. That adds an
 (e) finding to a row that is already `new-art`. Its redraw (the art ticket)
 is the fix, and that ticket can take the footprint to 2×1 as it lands.
+
+**Redrawn 2026-10-06** (#1583, the art ticket). 31 `new-art` pieces were
+redrawn front-on and uploaded under new keys, so the old key still serves
+a rollback (`docs/art/front-redraw-2026-10-06.json` lists them). Most are
+`<Asset>_Front.None`. Each row now draws its new key at 2/3 of the source
+to the nearest px. The chess, card and gummi tables shrank from 2×2 to
+2×1, the cells their shallower art covers. They have one rotation, so they
+never turn.
+
+The Driftwood Table and the camping tent did **not** shrink. Both have
+`rotations: 2`, so at 2×1 they would be non-square. That fails (e), as the
+paragraph above expected, and a turned one already in a save would draw
+over a neighbouring cell. The operator drew them a second time, deep
+enough for a square 2×2: `Table_Driftwood_Deep.None` (art 32×34) and
+`Tent_Camping_Tall.None` (art 32×35). They keep 2×2 and both rotations,
+and mirror at rot 1 like any square piece.
+
+The redrawn ids left `JUDGED_SIDE_FACE`, and only `kotatsu` is still
+there. The re-run reads **240 `ok`, 0 `fix-anchor`, 18 `new-art`**, and
+all 31 redraws are `ok`.
+
+Still open after the redraw:
+
+- **`kotatsu`**: two redraw attempts came out too shallow or too narrow.
+- **The three statues**, under (a). A 32 px statue on one cell needs a
+  wider footprint or a narrower drawing, and a footprint never grows
+  without a decision (§1.2).
+- **(e) only**: `tent`, `carpet_gust`, `tree_town`, `sign_crossroads`,
+  `tent_plain`, `bed`, `rug_long`, `plant_tall`, `stove`, `bench`,
+  `flowerbed`, `trophy_shelf`, `aquarium`. Each draws one art box at
+  every rotation. They need a code rule for rotation, not new art.
+- `floor_tiles` is a placeholder with no art.
 
 ## 2. Home styles
 
@@ -154,7 +187,9 @@ At **tier 0** the plot's tent is chosen by the hero's **evolution line**: it
 draws `objects/Tent_<Species>.None`. If that sheet is not in the live
 manifest, it falls back to the plain tent (`Tent.Flip`, `house-registry.ts`).
 Like every optional sheet (doc 30 §3), the manifest is asked first and a key
-it does not list is never requested.
+it does not list is never requested. **All 16 sheets are on the CDN** since
+2026-10-06 (PixelLab, 120² source drawn at the plain tent's 80²), so the
+rows no longer carry `awaitingArt` and the fallback is only a safety net.
 
 - `<Species>` is the **starter the quiz gave** (one of 16), so evolving does
   not change the tent. That is our call. The brief says "the evolution line",

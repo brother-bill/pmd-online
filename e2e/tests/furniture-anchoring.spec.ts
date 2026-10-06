@@ -277,7 +277,7 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
         // key, and `CraftingDialogComponent` opening over the room.
         const { page } = game;
         await standOnThePlot(page);
-        test.skip(!(await assetsReachable(page, ['objects/Crafting_Table.None.png'])), 'game asset CDN unreachable here');
+        test.skip(!(await assetsReachable(page, ['objects/Crafting_Table_Front.None.png'])), 'game asset CDN unreachable here');
 
         // 2×1 from (3,3): the same row the stool stands on, so the walk up
         // from the doorway meets it the same way.
