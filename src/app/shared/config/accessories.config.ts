@@ -106,6 +106,8 @@ interface WaresOptions {
      * nobody sells it.
      */
     earnedBy?: string;
+    /** It glows: stays bright at night (`AccessoryDefinition.emissive`). */
+    emissive?: true;
 }
 
 function waresPiece(
@@ -116,6 +118,7 @@ function waresPiece(
     return {
         id, slot, unlock: 'earned', earnedBy,
         ...(earnedBy === WARDROBE_WARES ? { waresTier: options.tier ?? 'plain' } : {}),
+        ...(options.emissive ? { emissive: true } : {}),
         frameRules: HIDE_PRONE, pixels, ...pose,
     };
 }
@@ -395,7 +398,7 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
         '12222222222',
         '.222222222.',
         '...00000...',
-    ], { tier: 'fancy', y: CAFE_HAT_Y - 3 }),
+    ], { tier: 'fancy', y: CAFE_HAT_Y - 3, emissive: true }),
     waresHat('cat-ears', [
         '000.....000',
         '0E00...00E0',
