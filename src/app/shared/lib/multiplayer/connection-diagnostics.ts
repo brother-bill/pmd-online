@@ -18,6 +18,9 @@
  *   (`pingSpread`). Both are labelled as proxies wherever they are shown.
  */
 
+import type { EngineRoundDiagnostics } from '../dungeon/turn-system/turn-engine';
+import type { MpLogEntry } from './mp-event-log';
+
 export type CandidateType = 'host' | 'srflx' | 'prflx' | 'relay';
 
 /**
@@ -200,9 +203,12 @@ export interface PeerDiagnostics extends PeerLinkStats {
     pingRttMs: number | null;
     pingSpread: PingSpread;
     /**
-     * Our `joinRoom` to this peer's data channel opening. It is the
-     * time-to-connect only for peers already in the room when we joined.
-     * For a later arrival it is simply how long we had waited.
+     * This peer's time to connect: from its pairing start (or our
+     * `joinRoom`, if that came later) to its data channel opening. Measured
+     * from our join alone it was how long we had WAITED for a later arrival
+     * — the owner's report read 541901 ms for a link that took 5.7 s
+     * (playtest 2026-10-06) — so the pairing start is taken when the event
+     * log observed this peer's connection.
      */
     connectedAfterJoinMs: number | null;
 }
@@ -214,10 +220,58 @@ export interface PartyConnectionDiagnostics {
     measuredAt: string;
     /** `create`: we opened the room, so there was nobody to connect to. */
     joinedBy: 'create' | 'join' | null;
-    /** Our `joinRoom` to the FIRST peer's channel. The headline join time. */
+    /**
+     * The FIRST peer's time to connect: its pairing start (or our join,
+     * whichever came later) to its channel opening. The headline join time.
+     */
     firstPeerAfterJoinMs: number | null;
     relays: { url: string; state: RelaySocketState }[];
     peers: PeerDiagnostics[];
+    /** The floor's game state when this was measured; absent off a floor. */
+    game?: FloorRoundDiagnostics | null;
+    /** The newest multiplayer event-log entries, oldest first (aliases, no ids). */
+    recentEvents?: MpLogEntry[];
+}
+
+/**
+ * The game half of a co-op report (owner playtest 2026-10-06), from
+ * `FloorSyncService.roundDiagnostics`. The owner's report carried only
+ * transport facts while the fault was game state, so this is everything the
+ * round lockstep decides a turn with. `hostId` is a raw peer id here; the
+ * report prints it as an event-log alias.
+ */
+export interface FloorRoundDiagnostics {
+    floor: number;
+    hostId: string | null;
+    hosting: boolean;
+    seq: number;
+    /** FloorSync's round: the last `roundAdvanced` applied. */
+    round: number;
+    /** The turn engine's ledger, when a scene has one wired. */
+    engine: EngineRoundDiagnostics | null;
+    /** Why the floor is desynced now, or null. */
+    desync: string | null;
+    /** The last desync's reason this floor, kept after a resync healed it. */
+    lastDesync: string | null;
+    resyncing: boolean;
+    recovering: boolean;
+    handover: boolean;
+    turn: {
+        /** `myTurn`: may the engine take our next action? */
+        open: boolean;
+        engaged: boolean;
+        spent: number;
+        allowance: number;
+        /** Our actions on the wire that the host has not ordered yet. */
+        pendingSpends: number;
+        catchingUp: boolean;
+        /** Scene effects (world ticks, replays) the event stream waits on. */
+        pendingEffects: number;
+        /** Ordered work queued behind them. */
+        pendingWork: number;
+        /** Peer ids the round is waiting on (printed as aliases). */
+        waitingOn: string[];
+    };
 }
 
 /** Exportable diagnostics: deliberately no room id, peer id or relay URL. */
@@ -225,6 +279,12 @@ export interface ObservedConnectionDiagnostics {
     pc: string;
     peer?: string;
     pairing: boolean;
+    /**
+     * When pairing began: the far side's description applied, or the first
+     * ICE/connection state change — not the connection's creation, which
+     * for a pooled offer is our own join, minutes before anybody answers.
+     */
+    pairingStartedAt?: number;
     measuredAt: number;
     signalling: RTCSignalingState | 'unavailable';
     gathering: RTCIceGatheringState;
@@ -242,6 +302,19 @@ export interface ObservedConnectionDiagnostics {
     remoteApplied: Record<AppliedCandidateType, number>;
     stats: 'not-requested' | 'pending' | 'available' | 'unavailable';
     link: PeerLinkStats;
+}
+
+/**
+ * A peer's time to connect (`PeerDiagnostics.connectedAfterJoinMs`): its
+ * channel opening, measured from whichever came LATER, our join or the
+ * moment pairing with it began. A peer already in the room pairs as we
+ * join; a later arrival begins pairing when it arrives, and measuring it
+ * from our join reported the wait for it instead (owner playtest
+ * 2026-10-06: 541901 ms for a 5.7 s link). Without a pairing start (no
+ * observer, a fake transport) it falls back to our join.
+ */
+export function connectTimeMs(connectedAt: number, joinedAt: number, pairingStartedAt: number | null): number {
+    return Math.max(0, connectedAt - Math.max(joinedAt, pairingStartedAt ?? joinedAt));
 }
 
 export type JoinFailureCategory = 'password' | 'pairing' | 'join-error' | 'unavailable';

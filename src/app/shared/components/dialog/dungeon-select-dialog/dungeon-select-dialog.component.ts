@@ -1769,7 +1769,9 @@ export class DungeonSelectDialogComponent {
                 ? this.t('dungeon_select.info.first_clear.rule', { level: cap.level })
                 : this.t('dungeon_select.info.first_clear.rule_party', { level: cap.level }),
             affects,
-            this.t('dungeon_select.info.first_clear.terms'),
+            this.t('dungeon_select.info.first_clear.terms', {
+                min: BALANCE.firstClearCapMinRecommendedLevel,
+            }),
         ];
     }
 

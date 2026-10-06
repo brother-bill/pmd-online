@@ -176,6 +176,13 @@ export const BALANCE = {
     /** A missing/older host must leave a visible pause, not an endless wait. */
     floorEventReplayTimeoutMs: 10000,
     /**
+     * A desynced floor's one automatic resync (owner playtest 2026-10-06):
+     * how long it waits for the host's snapshot before it gives up and asks
+     * the player to rejoin. The request is re-sent every floor sweep (3s),
+     * so this covers a few lost messages, not a host that is gone.
+     */
+    floorResyncTimeoutMs: 10_000,
+    /**
      * How long a floor keeps an expected teammate eligible for host election
      * while they have not arrived yet (doc 51 §3 B). A member standing
      * anywhere in town but the square is still reading the Follow / Stay
@@ -496,6 +503,14 @@ export const BALANCE = {
      * never pulls the party below the level a new save starts at.
      */
     starterLevel: 5,
+    /**
+     * The lowest recommended level at which a dungeon caps a first-time
+     * party (doc 02 §3.1, owner 2026-10-06 from player feedback: a cap on
+     * every dungeon was too restrictive). A dungeon recommended below it is
+     * never capped, solo or in a party; at or above it the first-clear cap
+     * applies as before. Read only by `firstClearLevelCap`.
+     */
+    firstClearCapMinRecommendedLevel: 70,
 
     /**
      * How many DISTINCT failures one session may send to the error tracker
@@ -1105,6 +1120,25 @@ export const BALANCE = {
     paralysisSkipChance: 0.5,
     /** Chance confusion redirects the chosen action. */
     confusionRedirectChance: 0.5,
+    /**
+     * How long one travel-speed change lasts, in the holder's own world
+     * ticks (owner playtest 2026-10-06: one String Shot used to halve the
+     * player's turns for the rest of the floor). EoS gives every speed up and
+     * every speed down its OWN counter. When one runs out, the level is
+     * worked out again from what is still running, so two slows that landed
+     * at different times wear off at different times (`travel-speed.ts`).
+     *
+     * Timed: every move's speed boost or drop (Agility, String Shot, Scary
+     * Face …), the Slow Trap, the Quick Seed, the All-Mach Orb and Double
+     * Team's speed-up. Permanent: Time Tripper, Speed Boost, Steadfast,
+     * Unburden and the shopkeeper's own speed.
+     *
+     * A fixed count rather than a roll: a roll would draw on the seeded
+     * stream the combat golden pins. Both numbers are a guess, not EoS data.
+     * Tune them here.
+     */
+    travelSpeedBoostTurns: 10,
+    travelSpeedSlowTurns: 10,
     /**
      * Multiplier on every point of status-tick damage an ALLY takes — its
      * poison and burn DoT, a Leech Seed's drain, a Bind's squeeze, a Curse's

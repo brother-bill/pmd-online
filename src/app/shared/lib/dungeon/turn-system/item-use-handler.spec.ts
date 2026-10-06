@@ -9,7 +9,7 @@ vi.mock('phaser', async () =>
 );
 
 import { ItemUseHandler, isSupportiveEffect } from './item-use-handler';
-import { StatusEngine, hasStatus } from './status-engine';
+import { StatusEngine, hasStatus, statusRefusing, walkBlocker } from './status-engine';
 import { ITEM_REGISTRY, isThrowOnlyItem } from '../../../config/item-registry';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { EventBus, AppEvents } from '../../../events';
@@ -18,7 +18,7 @@ import { logText } from '../../../../../testing/log-text';
 import { toLogLine, type LogLine, type LogParams } from './log-line';
 
 import { resolvePartyItem } from './party-strike-resolver';
-import { RemotePeerEntity } from './remote-peer-entity';
+import { applyCombatSheet, RemotePeerEntity } from './remote-peer-entity';
 import { gameplayRng, seedGameplayRng } from '../rng';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { FloorHost } from '../../multiplayer/floor-host';
@@ -348,6 +348,34 @@ describe('ItemUseHandler — missed throws land as floor items (doc 06 §3.6)', 
             }
         });
     }
+
+    it('a confused thrower\'s item flies the way the roll sent it, not the way it faced', async () => {
+        const state = makeDungeonState();
+        const { handler, context, messages } = makeThrowHandler(['iron_thorn'], state);
+        const confused = vi.fn(() => 'up' as const);
+        context.confusedThrowDirection = confused;
+        const entity = makeEntity();
+        entity.direction = 'right';
+        await handler.throwItem('iron_thorn', entity, context);
+        expect(confused).toHaveBeenCalledWith(entity);
+        expect(entity.direction).toBe('up');
+        // Straight up from (5,5), not along the row it was facing.
+        expect(state.placed).toHaveLength(1);
+        expect(state.placed[0].x).toBe(5);
+        expect(state.placed[0].y).toBeLessThan(5);
+        expect(messages.join(' ')).toMatch(/Iron Thorn/);
+    });
+
+    it('a roll that spares the thrower leaves the throw straight', async () => {
+        const state = makeDungeonState();
+        const { handler, context } = makeThrowHandler(['iron_thorn'], state);
+        context.confusedThrowDirection = () => null;
+        const entity = makeEntity();
+        entity.direction = 'right';
+        await handler.throwItem('iron_thorn', entity, context);
+        expect(state.placed[0].y).toBe(5);
+        expect(state.placed[0].x).toBeGreaterThan(5);
+    });
 
     it('a straight throw into a wall drops on the tile hugging the wall', async () => {
         const state = makeDungeonState();
@@ -866,6 +894,31 @@ describe('host item outcomes', () => {
         const refused = host.useItem(state, 'missing', 3, intent, resolve);
         expect(refused[0].body).toMatchObject({ kind: 'strikeRefused', reason: 'sheet' });
         expect(resolve).toHaveBeenCalledTimes(1);
+    });
+
+    it('an immobilized teammate still eats: its sheet says held, and the host resolves the berry anyway', () => {
+        // Owner playtest 2026-10-06: a Sand Tombed player could not eat an
+        // Oran Berry. A hold stops walking only (`STATUS_ACTIONS`), so the
+        // owner's engine opens the prompt, the berry goes out with a sheet
+        // naming the hold, and the floor host neither refuses it nor
+        // resolves it any differently from a free teammate's.
+        const { user, handler, ctx } = world('oran_berry');
+        applyCombatSheet(user, { hp: 1, statuses: ['immobilized'] });
+        expect(hasStatus(user, 'immobilized')).toBe(true);
+        expect(new StatusEngine(() => 0).canAct(user)).toBe(true);
+        expect(statusRefusing(user, 'useItem')).toBeNull();
+        expect(walkBlocker(user)).toBe('immobilized');
+
+        const outcome = resolvePartyItem(handler, ctx, user, 'oran_berry', { floorSeed: 37, seq: 4 });
+        expect(outcome.self.heal).toBe(user.stats.maxHp - 1);
+
+        const host = new FloorHost(1);
+        const state = upsertPeer(initialFloorState(1, 'host'), 'user', user.position, 0);
+        const events = host.useItem(state, 'user', 4, {
+            kind: 'useItem', itemKey: 'oran_berry', sheet: { statuses: ['immobilized'] },
+        }, () => outcome);
+        expect(events[0].body).toMatchObject({ kind: 'itemUsed', peerId: 'user', self: outcome.self });
+        expect(parseFloorEvent(events[0])).not.toBeNull();
     });
 
     it('plays an eating cue and its log on an observer', () => {

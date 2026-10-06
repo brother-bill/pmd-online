@@ -190,14 +190,28 @@ describe('completed multiplayer rounds', () => {
         expect(store.turnNumber()).toBe(3);
     });
 
-    it('halts loudly on a missing round without inventing historical state', async () => {
+    it('suspends rounds loudly on a missing round, without inventing historical state', async () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         try {
-            const { engine, store } = fixture(1);
+            const { engine, store, player } = fixture(2);
+            player.stats.travelSpeed = 2; // no extra input prompt may block catch-up
             await expect(engine.requestExternalTick(2)).rejects.toThrow('expected 1, received 2');
-            await engine.run();
-            expect(store.turnNumber()).toBe(0);
             expect(error).toHaveBeenCalledWith('[TurnEngine] Multiplayer desync:', expect.any(String));
+            const run = engine.run();
+            // Out of step, not dead (owner playtest 2026-10-06): a halted
+            // engine locked input for good. Nothing more is taken, and no
+            // world tick runs for the round that never came.
+            expect(engine.isHalted()).toBe(false);
+            expect(engine.roundDiagnostics().roundGap).toContain('expected 1, received 2');
+            await expect(engine.requestExternalTick(1)).rejects.toThrow('out of round step');
+            expect(store.turnNumber()).toBe(0);
+            // The floor resyncs and puts the engine back in step.
+            engine.rebaseExternalRound(4);
+            expect(engine.roundDiagnostics()).toMatchObject({ roundGap: null, lastProcessedRound: 4 });
+            await engine.requestExternalTick(5);
+            await engine.requestExternalTick(6);
+            await run;
+            expect(store.turnNumber()).toBe(2);
         } finally {
             error.mockRestore();
         }

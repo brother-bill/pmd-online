@@ -24,6 +24,11 @@ import {
     readChatPanelPosition,
 } from '../../../lib/chat/chat-panel-position';
 import { ChatWidgetComponent } from './chat-widget.component';
+// The widget imports this dialog lazily (it drags the spar lobby in). Loading
+// it while the file is collected keeps the cold load out of any test's 5 s
+// budget: awaited inside the test, it took over 5 s when the full suite kept
+// the box busy (2026-10-06), and 2.6 s the day before.
+import '../../dialog/party-dialog/party-dialog.component';
 
 // ChatService lazy-imports the EventBus to float chat bubbles, and that
 // reaches `phaser` — slow under jsdom and needing a canvas. The shared
@@ -154,6 +159,9 @@ async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true } 
     const scene$ = new BehaviorSubject<unknown>({ scene: { key: scene } });
     const canvas = document.createElement('canvas');
     const opened: unknown[] = [];
+    /** Resolves when the widget opens its first dialog: an event to await, not a count of event-loop turns. */
+    let firstOpened!: () => void;
+    const dialogOpened = new Promise<void>(resolve => (firstOpened = resolve));
     const modalOpen = signal(false);
 
     TestBed.configureTestingModule({
@@ -177,6 +185,7 @@ async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true } 
                     hasOpenDialogs: modalOpen,
                     open: (component: unknown) => {
                         opened.push(component);
+                        firstOpened();
                         return { closed: new Subject() };
                     },
                 },
@@ -205,6 +214,7 @@ async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true } 
         save,
         gates,
         opened,
+        dialogOpened,
         scene$,
         pill: () => root.querySelector<HTMLButtonElement>('.chat-pill'),
         panel: () => root.querySelector<HTMLElement>('.chat-panel'),
@@ -298,17 +308,14 @@ describe('ChatWidgetComponent — finding chat without being told', () => {
         expect(ui.panel()).not.toBeNull();
         expect(ui.buttonLabels()).toContain('story.chat.startParty');
 
-        // The widget imports the dialog lazily (it drags the spar lobby in).
-        // Load that module HERE first, so the widget's own import() resolves
-        // from the module cache in a few turns of the event loop. Polling a
-        // 2 s wall-clock budget for the first, cold load failed whenever the
-        // full suite kept the box busy (2026-10-05: 2.6 s under load).
-        await import('../../dialog/party-dialog/party-dialog.component');
+        // The widget imports the dialog lazily. The module is already loaded
+        // (static import at the top of this file), but how many turns of the
+        // event loop the import() takes to settle is the runner's business:
+        // 50 were not enough under a full-suite run (2026-10-06). Wait for
+        // the open itself.
         const start = ui.startParty();
         start?.click();
-        for (let i = 0; i < 50 && ui.opened.length === 0; i++) {
-            await new Promise(resolve => setTimeout(resolve, 0));
-        }
+        await ui.dialogOpened;
         ui.detect();
         expect(ui.opened).toHaveLength(1);
         expect(ui.panel()).toBeNull(); // the panel got out of the dialog's way

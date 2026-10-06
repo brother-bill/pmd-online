@@ -48,7 +48,9 @@ export interface FirstClearCapPreview {
 
 /**
  * What the first-clear cap will do to this party in this dungeon, or null
- * when there is no cap (the dungeon has been cleared). The cap itself and
+ * when there is no cap (the dungeon has been cleared, or is recommended
+ * below `BALANCE.firstClearCapMinRecommendedLevel`, so the pane shows no cap
+ * line at all). The cap itself and
  * who it touches come from the same functions the dungeon scene builds its
  * entrants with, so the pane cannot promise a rule the run then breaks.
  */
@@ -81,7 +83,9 @@ export interface PartyFirstClearCapPreview extends FirstClearCapPreview {
  * would start the run. The run has ONE cap (owner, 2026-10-05; doc 55
  * §4.7): no member enters uncapped while any member has not cleared the
  * dungeon, a member who HAS cleared it included. So every entrant is
- * measured against the one cap, and there is always something to say:
+ * measured against the one cap. A dungeon that never caps (recommended below
+ * `BALANCE.firstClearCapMinRecommendedLevel`) gives null — nothing to say,
+ * whoever enters. Otherwise there is always something to say:
  *
  * - The viewer has not cleared it (`certain`): the party is capped, whoever
  *   else comes.

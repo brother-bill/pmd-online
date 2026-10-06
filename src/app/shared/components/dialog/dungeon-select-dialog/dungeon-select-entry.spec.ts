@@ -19,6 +19,7 @@ import type { DungeonDef } from '../../../config/dungeon-registry';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../../config/dungeon-registry';
 import { PIT_ID } from '../../../config/pit-config';
 import { RAID_DUNGEON_LEVEL, RAID_ID, raidBossLevel } from '../../../config/raid-config';
+import { placementFor } from '../../../config/regions.config';
 import type { DungeonSelectDialogData } from './dungeon-select-dialog.component';
 import { DungeonSelectDialogComponent } from './dungeon-select-dialog.component';
 import { bossMatchup, isUnderLevel, teamTopLevel } from './dungeon-entry-info';
@@ -68,6 +69,23 @@ const CANCEL = 'pmdDialogCancel';
 const GRACE = BALANCE.confirmGraceMs;
 const OPENED = 80_000;
 const TINY_WOODS = DUNGEON_REGISTRY[0];
+/**
+ * Only a dungeon recommended for `BALANCE.firstClearCapMinRecommendedLevel`
+ * (70) or higher caps a first clear (owner, 2026-10-06). The gate's list is
+ * windowed, so each dungeon here is one its region's scoped gate (as the
+ * world map opens it) shows on the first page: the first of the Sunless Span
+ * (Chasm Cave, Lv 72), which caps, and the one just under the threshold
+ * (Murky Cave, Lv 69), which does not. The exact-70 boundary is pinned in
+ * `progression/first-clear-cap.spec.ts`.
+ */
+const CAP_MIN = BALANCE.firstClearCapMinRecommendedLevel;
+const CAPPING = DUNGEON_REGISTRY.find(def => placementFor(def.id)?.regionId === 'the-sunless-span')!;
+const CAPPING_ROW = new RegExp(CAPPING.displayName, 'i');
+const CAPPING_SCOPE = { regionId: placementFor(CAPPING.id)!.regionId };
+const JUST_UNDER = DUNGEON_REGISTRY.find(def => dungeonLevel(def.index) === CAP_MIN - 1)!;
+const JUST_UNDER_ROW = new RegExp(JUST_UNDER.displayName, 'i');
+const JUST_UNDER_SCOPE = { regionId: placementFor(JUST_UNDER.id)!.regionId };
+const UNLOCKED = new Set([TINY_WOODS.id, CAPPING.id, JUST_UNDER.id]);
 
 describe('the dungeon gate: info first, then an explicit confirm', () => {
     const buttons = new Subject<{ action: string; type: 'down' | 'up' }>();
@@ -106,7 +124,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                 {
                     provide: ProgressService,
                     useValue: {
-                        isUnlocked: (id: string) => id === TINY_WOODS.id,
+                        isUnlocked: (id: string) => UNLOCKED.has(id),
                         isRegionArrived: (id: string) => id === 'the-hometown-wilds',
                         isCleared: () => cleared,
                     },
@@ -284,15 +302,21 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
     describe('the first-clear cap (doc 02 §3.1)', () => {
         const rules = () => [...pane().querySelectorAll('.rules li')].map(li => li.textContent?.trim());
         const partyRows = () => [...pane().querySelectorAll('.rows .row')].map(li => li.textContent ?? '');
+        const terms = () => fill('dungeon_select.info.first_clear.terms', { min: CAP_MIN });
+        const cap = dungeonLevel(CAPPING.index);
+
+        it('found a dungeon that caps and one just under the threshold', () => {
+            expect(CAP_MIN).toBe(70);
+            expect(cap).toBeGreaterThanOrEqual(CAP_MIN);
+            expect(cap).toBeLessThan(80);
+            expect(dungeonLevel(JUST_UNDER.index)).toBe(CAP_MIN - 1);
+        });
 
         it('before the first clear, states the cap and who it touches, in words', async () => {
             cleared = false;
-            // Tiny Woods is recommended below the starting level, so it caps
-            // AT the starting level (owner, 2026-09-28), never under it.
-            const cap = Math.max(dungeonLevel(TINY_WOODS.index), BALANCE.starterLevel);
-            expect(cap).toBe(BALANCE.starterLevel);
-            await open();
-            row(/tiny woods/i).click();
+            partyLevel = 80;
+            await open(CAPPING_SCOPE);
+            row(CAPPING_ROW).click();
             await settle();
 
             expect(rules()).toEqual([
@@ -301,16 +325,17 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                     level: cap,
                     names: fill('dungeon_select.info.first_clear.member', {
                         species: 'Piplup',
-                        level: 20,
+                        level: 80,
                     }),
                 }),
-                fill('dungeon_select.info.first_clear.terms'),
+                terms(),
             ]);
             expect(rules()[0]).toBe(`First clear: party capped to Lv ${cap}`);
+            expect(rules()[2]).toContain(`Only dungeons recommended for Lv ${CAP_MIN}+ cap a first clear.`);
             // The party list says it per member: Piplup capped, Turtwig (Lv 2) not
             const [piplup, turtwig] = partyRows();
             expect(piplup).toContain(
-                fill('dungeon_select.info.member_level_capped', { level: 20, cap }),
+                fill('dungeon_select.info.member_level_capped', { level: 80, cap }),
             );
             expect(turtwig).toContain(fill('dungeon_select.info.member_level', { level: 2 }));
             expect(turtwig).not.toContain('capped');
@@ -319,20 +344,41 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
         it('says so when nobody in the party is over the cap', async () => {
             cleared = false;
             partyLevel = 1;
-            await open();
-            row(/tiny woods/i).click();
+            await open(CAPPING_SCOPE);
+            row(CAPPING_ROW).click();
             await settle();
 
             expect(rules()).toContain(fill('dungeon_select.info.first_clear.affects_none'));
         });
 
         it('once cleared, says nothing about a cap', async () => {
-            await open();
-            row(/tiny woods/i).click();
+            partyLevel = 80;
+            await open(CAPPING_SCOPE);
+            row(CAPPING_ROW).click();
             await settle();
 
             expect(pane().querySelector('.rules')).toBeNull();
             expect(info()!.textContent).not.toContain('capped');
+        });
+
+        it('a dungeon recommended below Lv 70 shows no cap line at all, even before the first clear', async () => {
+            cleared = false;
+            partyLevel = 80;
+            for (const [scope, pattern] of [
+                [{}, /tiny woods/i],
+                [JUST_UNDER_SCOPE, JUST_UNDER_ROW],
+            ] as const) {
+                const { ref } = await open(scope);
+                row(pattern).click();
+                await settle();
+
+                expect(pane().querySelector('.rules'), String(pattern)).toBeNull();
+                expect(info()!.textContent, String(pattern)).not.toContain('capped');
+                const [piplup] = partyRows();
+                expect(piplup).toContain(fill('dungeon_select.info.member_level', { level: 80 }));
+                ref.close();
+                await settle();
+            }
         });
 
         /**
@@ -342,24 +388,24 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
          * can read before the run starts.
          */
         describe('online, where any member’s first clear caps the party', () => {
-            const cap = Math.max(dungeonLevel(TINY_WOODS.index), BALANCE.starterLevel);
-            const VETERAN = { peerId: 'peer-vet', species: 'Lucario', level: 40, name: 'Vet' };
+            const VETERAN = { peerId: 'peer-vet', species: 'Lucario', level: 90, name: 'Vet' };
             const ROOKIE = { peerId: 'peer-new', species: 'Pichu', level: 1, name: 'New' };
             const selfNote = () => fill('dungeon_select.info.first_clear.party_self', { level: cap });
             const anyNote = () => fill('dungeon_select.info.first_clear.party_any', { level: cap });
 
             it('a first clear for you caps every entrant over it, and the note says why', async () => {
                 cleared = false;
+                partyLevel = 80;
                 peers = [VETERAN, ROOKIE];
-                await open();
-                row(/tiny woods/i).click();
+                await open(CAPPING_SCOPE);
+                row(CAPPING_ROW).click();
                 await settle();
 
                 const [you, veteran, rookie] = partyRows();
                 expect(you).toContain('Piplup');
-                expect(you).toContain(fill('dungeon_select.info.member_level_capped', { level: 20, cap }));
+                expect(you).toContain(fill('dungeon_select.info.member_level_capped', { level: 80, cap }));
                 expect(veteran).toContain('Lucario');
-                expect(veteran).toContain(fill('dungeon_select.info.member_level_capped', { level: 40, cap }));
+                expect(veteran).toContain(fill('dungeon_select.info.member_level_capped', { level: 90, cap }));
                 // Under the cap is untouched, online as solo.
                 expect(rookie).toContain(fill('dungeon_select.info.member_level', { level: 1 }));
                 expect(rookie).not.toContain('capped');
@@ -370,24 +416,25 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                     fill('dungeon_select.info.first_clear.affects', {
                         level: cap,
                         names: [
-                            fill('dungeon_select.info.first_clear.member', { species: 'Piplup', level: 20 }),
-                            fill('dungeon_select.info.first_clear.member', { species: 'Lucario', level: 40 }),
+                            fill('dungeon_select.info.first_clear.member', { species: 'Piplup', level: 80 }),
+                            fill('dungeon_select.info.first_clear.member', { species: 'Lucario', level: 90 }),
                         ].join(', '),
                     }),
                 );
             });
 
             it('once you have cleared it, says a teammate’s first clear may still cap the party', async () => {
+                partyLevel = 80;
                 peers = [VETERAN];
-                await open();
-                row(/tiny woods/i).click();
+                await open(CAPPING_SCOPE);
+                row(CAPPING_ROW).click();
                 await settle();
 
                 // No verdict on any row: this client cannot read the
                 // teammate's record until the run starts.
                 const [you, veteran] = partyRows();
-                expect(you).toContain(fill('dungeon_select.info.member_level', { level: 20 }));
-                expect(veteran).toContain(fill('dungeon_select.info.member_level', { level: 40 }));
+                expect(you).toContain(fill('dungeon_select.info.member_level', { level: 80 }));
+                expect(veteran).toContain(fill('dungeon_select.info.member_level', { level: 90 }));
                 expect(partyRows().some(text => text.includes(anyNote()))).toBe(true);
                 expect(partyRows().some(text => text.includes(selfNote()))).toBe(false);
                 expect(rules()).toEqual([
@@ -395,12 +442,30 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                     fill('dungeon_select.info.first_clear.affects_party', {
                         level: cap,
                         names: [
-                            fill('dungeon_select.info.first_clear.member', { species: 'Piplup', level: 20 }),
-                            fill('dungeon_select.info.first_clear.member', { species: 'Lucario', level: 40 }),
+                            fill('dungeon_select.info.first_clear.member', { species: 'Piplup', level: 80 }),
+                            fill('dungeon_select.info.first_clear.member', { species: 'Lucario', level: 90 }),
                         ].join(', '),
                     }),
-                    fill('dungeon_select.info.first_clear.terms'),
+                    terms(),
                 ]);
+            });
+
+            it('below Lv 70 no member’s first clear caps anyone, so there is no note and no cap line', async () => {
+                cleared = false;
+                partyLevel = 80;
+                peers = [VETERAN, ROOKIE];
+                await open(JUST_UNDER_SCOPE);
+                row(JUST_UNDER_ROW).click();
+                await settle();
+
+                expect(pane().querySelector('.rules')).toBeNull();
+                expect(info()!.textContent).not.toContain('capped');
+                expect(info()!.textContent).not.toContain(
+                    lookup('dungeon_select.info.first_clear.party_self').split('{{')[0],
+                );
+                expect(info()!.textContent).not.toContain(
+                    lookup('dungeon_select.info.first_clear.party_any').split('{{')[0],
+                );
             });
         });
     });

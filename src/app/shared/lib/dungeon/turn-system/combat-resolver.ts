@@ -79,6 +79,7 @@ import {
 import { chance, gameplayRng, randInt } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
 import { RangeResolver } from './range-resolver';
+import { addTimedTravelSpeed } from './travel-speed';
 import {
     CURSE_MOVE,
     DECOY_MOVE,
@@ -1006,7 +1007,10 @@ export class CombatResolver {
      * local resolution and MP replication step through here, otherwise a
      * peer's String Shot slows the enemy on their screen but not on the
      * host's, where enemy turn-skipping is actually decided.
-     * Returns the applied level delta sign (0 when already at the bound).
+     *
+     * Every step is TIMED (`travel-speed.ts`, owner playtest 2026-10-06):
+     * it carries its own counter and wears off on the holder's clock.
+     * Returns the sign of what landed (0 when already at the bound).
      */
     private static stepTravelSpeed(
         target: DungeonEntity,
@@ -1014,15 +1018,8 @@ export class CombatResolver {
         messages: LogLine[],
     ): number {
         const level = target.stats.travelSpeed ?? 1;
-        const next =
-            direction < 0
-                ? level > 1
-                    ? level - 1
-                    : 0.5
-                : level < 1
-                  ? 1
-                  : Math.min(4, level + 1);
-        if (next === level) {
+        const landed = addTimedTravelSpeed(target.stats, direction);
+        if (landed === 0) {
             messages.push(
                 logLine(
                     direction < 0
@@ -1033,19 +1030,19 @@ export class CombatResolver {
             );
             return 0;
         }
-        target.stats.travelSpeed = next;
+        const next = target.stats.travelSpeed;
         if (next > level) void target.playSpeedUpAnim?.();
         messages.push(
             logLine(
-                next === 0.5
+                next === 0.5 && level !== 0.5
                     ? 'dungeon.log.combat.speed-halved'
-                    : next < level
+                    : landed < 0
                       ? 'dungeon.log.combat.speed-down'
                       : 'dungeon.log.combat.speed-up',
                 { name: target.speciesName },
             ),
         );
-        return next < level ? -1 : 1;
+        return landed;
     }
 
     /**
