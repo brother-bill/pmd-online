@@ -6,6 +6,7 @@ import { SWATCH_LIST } from '../../config/swatch-registry';
 import { WARES_ART_CATEGORIES } from '../../config/shop.config';
 import { SHADOW_SHEET } from '../home/furniture-draw';
 import { homeStyleSheets } from '../../config/home-style.config';
+import { starterTentSheets } from '../../config/house-registry';
 import {
     LEDGER_CATEGORY_ORDER,
     furniturePlaceholderRows,
@@ -17,6 +18,7 @@ import {
     recommendedArtSource,
     renderArtLedger,
     sortLedger,
+    starterTentSheetRows,
 } from './placeholder-art';
 import type { PlaceholderRow } from './placeholder-art';
 import OBJECTS_MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
@@ -113,6 +115,7 @@ function registryLedger(): PlaceholderRow[] {
                         : [],
                 ),
                 ...homeStyleSheetRows(homeStyleSheets()),
+                ...starterTentSheetRows(starterTentSheets()),
                 {
                     id: SHADOW_SHEET,
                     label: 'Prop drop shadow',
@@ -175,6 +178,7 @@ describe('placeholder-art ledger — the audit counts the registry (doc 31 §7)'
             SHADOW_SHEET,
             ...SWATCH_LIST.flatMap(def => (def.art.kind === 'sheet' ? [def.art.sheet] : [])),
             ...homeStyleSheets(),
+            ...starterTentSheets(),
         ];
         expect(named.length).toBeGreaterThan(1);
         for (const key of named) {

@@ -156,12 +156,22 @@ manifest, it falls back to the plain tent (`Tent.Flip`, `house-registry.ts`).
 Like every optional sheet (doc 30 §3), the manifest is asked first and a key
 it does not list is never requested.
 
-- `<Species>` is the line's **first stage**, so evolving does not change the
-  tent. That is our call. The brief says "the evolution line", and keying on
-  the current species would swap the tent at every evolution.
-- It shows **on the plot**, for your own home and for homes you visit. A
-  visitor sees the owner's themed tent.
-- **Tiers 1+ are unchanged.** `houseForTier` still picks the structure.
+- `<Species>` is the **starter the quiz gave** (one of 16), so evolving does
+  not change the tent. That is our call. The brief says "the evolution line",
+  and keying on the current species would swap the tent at every evolution.
+  The lines are `starter-home.config.ts`, held to `evolutionTargets()` by
+  its spec; Pikachu's includes Pichu but the sheet is still `Tent_Pikachu`.
+- The hero is the **original** one (`StoryStateService.cast().original.hero`),
+  not the party leader: a leader swap does not move house. A hero on no
+  starter line, or no cast yet, gets the plain tent.
+- The id is `tent_<starter>`, carried by the home snapshot's `house` field
+  (no contract or save change). A visitor's `houseForTier` reads it back as
+  the themed tent at tier 0 and as the plain house at tier 1+, and an older
+  build clamps it to the plain tent. **Today no visitor sees it**: a tier-0
+  home publishes no snapshot (`HomeService.buildMine` returns null), so the
+  wire path only matters once tier-0 camps are visitable.
+- **Tiers 1+ are unchanged.** `houseForTier` still picks the structure, and
+  any tent id there is the plain house.
 
 ## 4. 3D view
 

@@ -3475,6 +3475,54 @@
                 },
                 "hut": {
                     "name": "Tree Hut"
+                },
+                "tent_bulbasaur": {
+                    "name": "Bulbasaur Tent"
+                },
+                "tent_charmander": {
+                    "name": "Charmander Tent"
+                },
+                "tent_squirtle": {
+                    "name": "Squirtle Tent"
+                },
+                "tent_pikachu": {
+                    "name": "Pikachu Tent"
+                },
+                "tent_chikorita": {
+                    "name": "Chikorita Tent"
+                },
+                "tent_cyndaquil": {
+                    "name": "Cyndaquil Tent"
+                },
+                "tent_totodile": {
+                    "name": "Totodile Tent"
+                },
+                "tent_treecko": {
+                    "name": "Treecko Tent"
+                },
+                "tent_torchic": {
+                    "name": "Torchic Tent"
+                },
+                "tent_mudkip": {
+                    "name": "Mudkip Tent"
+                },
+                "tent_turtwig": {
+                    "name": "Turtwig Tent"
+                },
+                "tent_chimchar": {
+                    "name": "Chimchar Tent"
+                },
+                "tent_piplup": {
+                    "name": "Piplup Tent"
+                },
+                "tent_shinx": {
+                    "name": "Shinx Tent"
+                },
+                "tent_riolu": {
+                    "name": "Riolu Tent"
+                },
+                "tent_phanpy": {
+                    "name": "Phanpy Tent"
                 }
             }
         },

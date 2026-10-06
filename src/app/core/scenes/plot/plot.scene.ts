@@ -35,7 +35,7 @@ import { campScenery } from './camp-scenery';
 import { HomeTerrainService } from '../../services/home/home-terrain.service';
 import { DEFAULT_TERRAIN, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
-import { houseForTier } from '../../../shared/config/house-registry';
+import { drawableHouse, houseForTier } from '../../../shared/config/house-registry';
 import type { HouseDef } from '../../../shared/config/house-registry';
 import { HOME_STYLES, homeStyleAmbient, roomSurfaces } from '../../../shared/config/home-style.config';
 import type { HomeStyleDef } from '../../../shared/config/home-style.config';
@@ -456,12 +456,17 @@ export class PlotScene extends DistrictScene {
         return snapshot ? terrainFor(snapshot.terrain) : this.terrains.def();
     }
 
-    /** The structure on screen: the host's while visiting, ours at home. */
+    /**
+     * The structure on screen: the host's while visiting, ours at home — and
+     * a starter tent whose art has not landed is the plain tent (ticket
+     * #1583, part 4), asked of the live manifest like every optional sheet.
+     */
     private viewStructure(): HouseDef {
         const snapshot = this.visits.snapshot();
-        return snapshot
+        const house = snapshot
             ? houseForTier(snapshot.house, snapshot.tier)
             : this.terrains.structureFor(this.editor.tier());
+        return drawableHouse(house, sheet => this.sheetLoader.exists('objects', sheet));
     }
 
     /**
@@ -881,10 +886,11 @@ export class PlotScene extends DistrictScene {
      * 112px solid box is a base with no way out on the narrow camps.
      *
      * The sheet is asked of the LIVE objects manifest (doc 30 §3): a house
-     * the CDN does not carry costs no request and no 404, and
-     * `houseForTier` has already degraded an unavailable choice to the plain
-     * house — so the worst case here is a base with no structure drawn on it,
-     * and the door still opens.
+     * the CDN does not carry costs no request and no 404, `houseForTier` has
+     * already degraded an unavailable choice to the plain house, and
+     * `viewStructure` a starter tent with no art yet to the plain tent — so
+     * the worst case here is a base with no structure drawn on it, and the
+     * door still opens.
      */
     private async createStructure(): Promise<void> {
         const visit = districtArtVisit(this);
@@ -1318,6 +1324,7 @@ export class PlotScene extends DistrictScene {
             this.editor.rooms();
             this.editor.tier();
             this.terrains.house();
+            this.terrains.heroTent();
             this.terrains.def();
             untracked(() => {
                 if (this.restageForTerrain()) return;
