@@ -3839,12 +3839,18 @@ export class DungeonScene extends BaseScene {
             // calc, so every copy of an enemy must carry the same debuffs
             this.turnEngine.onEnemyEffectApplied = (enemyId, status, boosts) =>
                 this.floorSync.reportEnemyEffect(enemyId, status, boosts);
-            this.floorSync.onEnemyEffect = e =>
+            this.floorSync.onEnemyEffect = e => {
                 this.turnEngine?.applyReplicatedEnemyEffect(
                     e.enemyId,
                     e.status ?? [],
                     e.boosts ?? {},
                 );
+                if (e.ended) this.turnEngine?.endReplicatedEnemyStatuses(e.enemyId, e.ended);
+            };
+            // …and the host's own expiries: only its engine ticks an enemy's
+            // statuses, so a sleep or a hold it wore off has to be sent.
+            this.turnEngine.onEnemyStatusesEnded = (enemyId, statuses) =>
+                this.floorSync.hostEndEnemyStatuses(enemyId, statuses);
             this.floorSync.onEnemyDamageIntent = (enemyId, damage, fromPeerId) =>
                 this.applyTeammateEnemyDamage(enemyId, damage, fromPeerId);
             // Host-authoritative combat (doc 55 §4.3): a teammate's strike is

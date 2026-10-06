@@ -503,6 +503,8 @@ describe('parse gate — floor events', () => {
             { kind: 'escortDefeated', escortId: 'escort-daily' },
             { kind: 'escortsCarried' },
             { kind: 'enemyEffectSet', enemyId: 'e', byPeerId: 'p', boosts: { def: -2 } },
+            // The host's own report: what its copy of the enemy lost this round
+            { kind: 'enemyEffectSet', enemyId: 'e', byPeerId: 'h', ended: ['sleep', 'immobilized'] },
             { kind: 'peerThrew', peerId: 'p', direction: 'up', itemKey: 'gravelerock' },
             { kind: 'itemDropped', byPeerId: 'p', at: { x: 9, y: 9 }, itemKey: 'apple_red', count: 3, instanceId: 'i2:8' },
             { kind: 'itemDropped', byPeerId: 'p', at: { x: 9, y: 9 }, itemKey: 'apple_red', instanceId: 'i2:9', catcherPeerId: 'q' },
@@ -573,6 +575,11 @@ describe('parse gate — floor events', () => {
         // Whose strike an HP belongs to is a peer id, when it is anything
         for (const byPeerId of ['', 7, null, 'x'.repeat(65)]) {
             expect(parseFloorEvent({ seq: 1, floor: 1, body: { kind: 'enemyHpSet', enemyId: 'e', hp: 3, byPeerId } }))
+                .toBeNull();
+        }
+        // What an enemy's host copy lost is a status list, when it is anything
+        for (const ended of ['sleep', [7], [''], {}, null]) {
+            expect(parseFloorEvent({ seq: 1, floor: 1, body: { kind: 'enemyEffectSet', enemyId: 'e', byPeerId: 'h', ended } }))
                 .toBeNull();
         }
         // A forged drop of an item that does not exist dies at the boundary,
