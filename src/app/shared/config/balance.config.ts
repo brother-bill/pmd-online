@@ -503,6 +503,14 @@ export const BALANCE = {
      * never pulls the party below the level a new save starts at.
      */
     starterLevel: 5,
+    /**
+     * The lowest recommended level at which a dungeon caps a first-time
+     * party (doc 02 §3.1, owner 2026-10-06 from player feedback: a cap on
+     * every dungeon was too restrictive). A dungeon recommended below it is
+     * never capped, solo or in a party; at or above it the first-clear cap
+     * applies as before. Read only by `firstClearLevelCap`.
+     */
+    firstClearCapMinRecommendedLevel: 70,
 
     /**
      * How many DISTINCT failures one session may send to the error tracker
