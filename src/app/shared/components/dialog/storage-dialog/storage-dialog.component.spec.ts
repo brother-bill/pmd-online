@@ -19,6 +19,7 @@ import type { PlacementRect } from '../../hover-detail/hover-detail-placement';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { LibGamepadService } from '@singularity/ngx-ui';
 import { Subject } from 'rxjs';
+import { logText } from '../../../../../testing/log-text';
 
 /**
  * jsdom has no layout, so `appPmdIconGrid` cannot measure a window and the
@@ -988,6 +989,125 @@ describe('StorageDialogComponent', () => {
             actions(el)[1].click();
             await settle();
             expect(withdraw).toHaveBeenCalledWith('oran-berry', 40);
+        });
+    });
+
+    /**
+     * The counters (doc 57): the bag's slots on "Your bag", and on "In
+     * storage" the two storage limits the filter is showing. Rendered
+     * through the REAL en.json, so a counter that lost its key, or a locked
+     * note gone back to inline English, fails on the words.
+     */
+    describe('the limit counters', () => {
+        beforeEach(() => {
+            TestBed.overrideProvider(TranslateService, { useValue: { instant: logText } });
+        });
+
+        /** Each counter on the vault header: its pool, what is shown, what is read out. */
+        function counters(el: HTMLElement) {
+            return [...el.querySelectorAll<HTMLElement>('h3.section .counter')].map(counter => ({
+                pool: counter.dataset['pool'],
+                shown: [...counter.querySelectorAll('[aria-hidden="true"]')]
+                    .map(node => node.textContent!.trim())
+                    .join(' '),
+                read: [...counter.querySelectorAll('.sr-only')]
+                    .map(node => node.textContent!.trim())
+                    .join(' '),
+            }));
+        }
+
+        function filterTo(el: HTMLElement, kind: string): void {
+            const filter = el.querySelector<HTMLSelectElement>('.filter-input')!;
+            filter.value = kind;
+            filter.dispatchEvent(new Event('change'));
+            fixture.detectChanges();
+        }
+
+        it('counts the bag in slots against its cap on "Your bag"', async () => {
+            // 120 berries are two slots and a stool is one: three, not 121.
+            vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([
+                { itemId: 'oran_berry', qty: 120, stickyQty: 0 },
+                { itemId: 'stump_chair', qty: 1, stickyQty: 0 },
+            ]);
+            const el = await render();
+            const head = el.querySelector('h3.section')!;
+            expect(head.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe(
+                logText('capacity.bag', { used: 3, max: 40 }),
+            );
+            expect(head.querySelector('.sr-only')!.textContent!.trim()).toBe(
+                logText('capacity.aria.bag', { used: 3, max: 40 }),
+            );
+            // The storage limits are the other tab's.
+            expect(counters(el)).toEqual([]);
+        });
+
+        it('shows both storage limits under "Everything", and each filter its own', async () => {
+            vi.spyOn(TestBed.inject(SaveService), 'getStorageUsage').mockResolvedValue({
+                kangaskhan: { used: 47, cap: 200, locked: 0 },
+                home: { used: 12, cap: 500, locked: 0 },
+            });
+            const el = await render();
+            await openSide(el, 'vault');
+            const kangaskhan = {
+                pool: 'kangaskhan',
+                shown: logText('capacity.kangaskhan', { used: 47, max: 200 }),
+                read: logText('capacity.aria.kangaskhan', { used: 47, max: 200 }),
+            };
+            const home = {
+                pool: 'home',
+                shown: logText('capacity.home', { used: 12, max: 500 }),
+                read: logText('capacity.aria.home', { used: 12, max: 500 }),
+            };
+            expect(counters(el)).toEqual([kangaskhan, home]);
+            expect(el.querySelector('h3.section')!.textContent).toContain(logText('story.storage.vault'));
+
+            filterTo(el, 'base');
+            expect(counters(el)).toEqual([home]);
+            filterTo(el, 'dungeon');
+            expect(counters(el)).toEqual([kangaskhan]);
+            filterTo(el, 'held');
+            expect(counters(el)).toEqual([kangaskhan]);
+            filterTo(el, 'all');
+            expect(counters(el)).toEqual([kangaskhan, home]);
+        });
+
+        it('gives each limit its own locked note, through the language pack', async () => {
+            vi.spyOn(TestBed.inject(SaveService), 'getStorageUsage').mockResolvedValue({
+                kangaskhan: { used: 47, cap: 200, locked: 4 },
+                home: { used: 500, cap: 500, locked: 2 },
+            });
+            const el = await render();
+            await openSide(el, 'vault');
+            const notes = () =>
+                [...el.querySelectorAll<HTMLElement>('.counter .locked-note')].map(note => ({
+                    pool: note.closest<HTMLElement>('.counter')!.dataset['pool'],
+                    text: note.textContent!.trim(),
+                }));
+            expect(notes()).toEqual([
+                { pool: 'kangaskhan', text: `· ${logText('story.storage.lockedNote', { n: 4 })}` },
+                { pool: 'home', text: `· ${logText('story.storage.lockedNote', { n: 2 })}` },
+            ]);
+            const [kangaskhan, home] = counters(el);
+            expect(kangaskhan.read).toContain(logText('capacity.locked', { n: 4 }));
+            expect(home.read).toContain(logText('capacity.locked', { n: 2 }));
+
+            // Each note follows its own counter through the filter.
+            filterTo(el, 'base');
+            expect(notes()).toEqual([
+                { pool: 'home', text: `· ${logText('story.storage.lockedNote', { n: 2 })}` },
+            ]);
+        });
+
+        it('shows no locked note on a limit with nothing waiting', async () => {
+            vi.spyOn(TestBed.inject(SaveService), 'getStorageUsage').mockResolvedValue({
+                kangaskhan: { used: 47, cap: 200, locked: 4 },
+                home: { used: 12, cap: 500, locked: 0 },
+            });
+            const el = await render();
+            await openSide(el, 'vault');
+            const home = el.querySelector('.counter[data-pool="home"]')!;
+            expect(home.querySelector('.locked-note')).toBeNull();
+            expect(home.querySelectorAll('.sr-only')).toHaveLength(1);
         });
     });
 });
