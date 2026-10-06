@@ -1,6 +1,5 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
 
-import { FISHING_3D } from '../../config/fishing-3d.config';
 import { padButtonPressed, padStick } from '../input/gamepad-poll';
 
 /** Orbit pose: radians, radians from straight down, world units. */
@@ -16,7 +15,44 @@ export interface PullVector {
     readonly y: number;
 }
 
-const O = FISHING_3D.orbit;
+/**
+ * The numbers an orbit is made of — every rate, clamp and start the camera
+ * reads. Each view hands in its own (`FISHING_3D.orbit` is the lake's, and
+ * the café's today), so a new view tunes its camera without touching the
+ * lake's. A config with more keys (the lake's pivot and look-ahead, which
+ * its scene reads) fits as it is.
+ */
+export interface OrbitConfig {
+    /** Radians. */
+    readonly startAzimuth: number;
+    /** Radians from straight down. */
+    readonly startPolar: number;
+    readonly startDistance: number;
+    readonly minDistance: number;
+    readonly maxDistance: number;
+    readonly minPolar: number;
+    readonly maxPolar: number;
+    /** Mouse or one-finger drag, radians per CSS pixel. */
+    readonly dragRadPerPx: number;
+    /** Either stick at full deflection. */
+    readonly stickRadPerSec: number;
+    /** Arrows / WASD. */
+    readonly keyRadPerSec: number;
+    /** Radial stick deadzone, and the triggers' resting-drift floor. */
+    readonly stickDeadzone: number;
+    /** Fraction of the distance one wheel pixel moves the camera. */
+    readonly zoomPerWheelPx: number;
+    /** Q/E, -/+ and LT/RT at full travel, world units per second. */
+    readonly zoomPerSec: number;
+    /** Exponential smoothing rate (1/s). Reduced motion snaps instead. */
+    readonly damping: number;
+}
+
+export interface PmdOrbitCameraOptions {
+    readonly reducedMotion: boolean;
+    readonly orbit: OrbitConfig;
+}
+
 const TAU = Math.PI * 2;
 const NO_PULL: PullVector = { x: 0, y: 0 };
 
@@ -49,10 +85,12 @@ export const LAKE_KEYS: Readonly<Record<string, LakeKey | 'recentre'>> = {
 };
 
 /**
- * The Lakeside camera (doc 44 §1.4, §1.5, §3.1): one orbit, three input
- * worlds, and nothing else. No three.js and no DOM — `LakesideScene` asks it
- * for a pose each frame and `LakesideViewComponent` forwards events to it,
- * so the whole input model is testable as plain numbers.
+ * The 3D views' camera (doc 44 §1.4, §1.5, §3.1; doc 48): one orbit, three
+ * input worlds, and nothing else. No three.js and no DOM — a scene asks it
+ * for a pose each frame (`placeOrbitCamera`) and its view forwards events to
+ * it (`bindOrbitInput`), so the whole input model is testable as plain
+ * numbers. Every rate and clamp comes from the `OrbitConfig` the view hands
+ * in; the lake's is `FISHING_3D.orbit` (`LakesideCamera`).
  *
  * ## One model for every device
  *
@@ -83,8 +121,9 @@ export const LAKE_KEYS: Readonly<Record<string, LakeKey | 'recentre'>> = {
  */
 export class PmdOrbitCamera {
     /** Where input has steered to; the pose eases (or snaps) here. */
-    readonly goal: OrbitPose = { az: O.startAzimuth, polar: O.startPolar, dist: O.startDistance };
-    private readonly pose: OrbitPose = { ...this.goal };
+    readonly goal: OrbitPose;
+    private readonly pose: OrbitPose;
+    private readonly orbit: OrbitConfig;
 
     private reducedMotion: boolean;
     private wrangling = false;
@@ -96,8 +135,12 @@ export class PmdOrbitCamera {
     private padPull: PullVector = NO_PULL;
     private r3Was = false;
 
-    constructor(options: { reducedMotion: boolean }) {
+    constructor(options: PmdOrbitCameraOptions) {
         this.reducedMotion = options.reducedMotion;
+        this.orbit = options.orbit;
+        const O = this.orbit;
+        this.goal = { az: O.startAzimuth, polar: O.startPolar, dist: O.startDistance };
+        this.pose = { ...this.goal };
     }
 
     // ─── state ───
@@ -164,7 +207,7 @@ export class PmdOrbitCamera {
 
     /** Wheel pixels (down = away). Multiplicative, so a notch feels alike near and far. */
     wheel(deltaPx: number): void {
-        this.zoomBy(this.goal.dist * deltaPx * O.zoomPerWheelPx);
+        this.zoomBy(this.goal.dist * deltaPx * this.orbit.zoomPerWheelPx);
     }
 
     // ─── worlds 1 and 3: pointers (mouse drag, one-finger drag, pinch) ───
@@ -181,7 +224,8 @@ export class PmdOrbitCamera {
         const dy = y - was.y;
         this.pointers.set(id, { x, y });
         if (this.pointers.size === 1) {
-            this.orbitBy(dx * O.dragRadPerPx, dy * O.dragRadPerPx);
+            const { dragRadPerPx } = this.orbit;
+            this.orbitBy(dx * dragRadPerPx, dy * dragRadPerPx);
             return;
         }
         // Two fingers: a pinch zooms and does not orbit. Spreading them
@@ -219,6 +263,7 @@ export class PmdOrbitCamera {
         // The azimuth is unbounded (a player may orbit five times), so the
         // start angle is taken in whichever turn is nearest: recentring never
         // spins the camera the long way.
+        const O = this.orbit;
         const turns = Math.round((this.pose.az - O.startAzimuth) / TAU);
         this.goal.az = O.startAzimuth + turns * TAU;
         this.goal.polar = O.startPolar;
@@ -233,6 +278,7 @@ export class PmdOrbitCamera {
     step(dtSec: number, pad: Gamepad | null = null): Readonly<OrbitPose> {
         this.readPad(pad, dtSec);
 
+        const O = this.orbit;
         const keys = this.keyVector();
         if (!this.wrangling) this.orbitBy(keys.x * O.keyRadPerSec * dtSec, keys.y * O.keyRadPerSec * dtSec);
         const zoomKeys = (this.held.has('zoomOut') ? 1 : 0) - (this.held.has('zoomIn') ? 1 : 0);
@@ -248,6 +294,7 @@ export class PmdOrbitCamera {
     // ─── internals ───
 
     private readPad(pad: Gamepad | null, dtSec: number): void {
+        const O = this.orbit;
         const right = padStick(pad, 'right', O.stickDeadzone);
         this.orbitBy(right.x * O.stickRadPerSec * dtSec, right.y * O.stickRadPerSec * dtSec);
 
@@ -256,7 +303,8 @@ export class PmdOrbitCamera {
         else this.orbitBy(left.x * O.stickRadPerSec * dtSec, left.y * O.stickRadPerSec * dtSec);
 
         // LT pulls the camera back, RT pushes in — Q and E, in the same order.
-        const zoom = trigger(pad, LibGamepadButton.LT) - trigger(pad, LibGamepadButton.RT);
+        const zoom =
+            trigger(pad, LibGamepadButton.LT, O.stickDeadzone) - trigger(pad, LibGamepadButton.RT, O.stickDeadzone);
         if (zoom !== 0) this.zoomBy(zoom * O.zoomPerSec * dtSec);
 
         const r3 = padButtonPressed(pad, LibGamepadButton.R3);
@@ -273,11 +321,11 @@ export class PmdOrbitCamera {
     private orbitBy(x: number, y: number): void {
         if (x === 0 && y === 0) return;
         this.goal.az -= x;
-        this.goal.polar = clamp(this.goal.polar - y, O.minPolar, O.maxPolar);
+        this.goal.polar = clamp(this.goal.polar - y, this.orbit.minPolar, this.orbit.maxPolar);
     }
 
     private zoomBy(delta: number): void {
-        this.goal.dist = clamp(this.goal.dist + delta, O.minDistance, O.maxDistance);
+        this.goal.dist = clamp(this.goal.dist + delta, this.orbit.minDistance, this.orbit.maxDistance);
     }
 
     private span(): number {
@@ -292,9 +340,9 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /** An analog trigger's travel, with the stick's deadzone against resting drift. */
-function trigger(pad: Gamepad | null, index: number): number {
+function trigger(pad: Gamepad | null, index: number, deadzone: number): number {
     const button = pad?.buttons[index];
     if (!button) return 0;
     const value = button.value || (button.pressed ? 1 : 0);
-    return value > O.stickDeadzone ? value : 0;
+    return value > deadzone ? value : 0;
 }
