@@ -935,14 +935,33 @@ function runSchedule(seed: number): { world: World; held: number } {
 }
 
 describe('trade machine: conservation over a lossy wire', () => {
-    it('no seed creates or destroys an item, and every trade resolves', () => {
-        const edges = new Map<string, number>();
-        let held = 0;
-        for (let seed = 1; seed <= 150; seed++) {
-            const run = runSchedule(seed);
-            held += run.held;
-            for (const [edge, n] of run.world.edges) edges.set(edge, (edges.get(edge) ?? 0) + n);
-        }
+    // 150 seeded schedules, 25 to a test. Each seed's invariants are checked
+    // inside `runSchedule` and do not depend on any other seed, so the split
+    // changes nothing that is asserted. As ONE test the 150 shared one 5 s
+    // budget and went over it whenever a full-suite run kept the box busy
+    // (2026-10-05 on the CI runner, 2026-10-06 here); a sixth of the work
+    // per test has room to spare, and no budget was raised.
+    const SEEDS = 150;
+    const PER_TEST = 25;
+    const edges = new Map<string, number>();
+    let held = 0;
+    let seedsRun = 0;
+
+    for (let first = 1; first <= SEEDS; first += PER_TEST) {
+        const last = Math.min(SEEDS, first + PER_TEST - 1);
+        it(`seeds ${first}–${last}: no seed creates or destroys an item, and every trade resolves`, () => {
+            for (let seed = first; seed <= last; seed++) {
+                const run = runSchedule(seed);
+                held += run.held;
+                seedsRun++;
+                for (const [edge, n] of run.world.edges) edges.set(edge, (edges.get(edge) ?? 0) + n);
+            }
+        });
+    }
+
+    it('the schedules still reach every way a commit can end', () => {
+        // Reads what the seed tests above collected; they run first, in order.
+        expect(seedsRun).toBe(SEEDS);
         // The schedules are worth something only if they keep reaching every
         // way a commit can end. Measured 2026-10-05: 127 settles, 54 refunds
         // on void, 18 voids on a crossed give, 3 refused commits.

@@ -35,6 +35,7 @@ import type {
 } from './floor-state';
 import { PRESENCE_LOCATIONS } from '../../config/scene-registry';
 import { DEFAULT_PMD_STAT_STAGES } from '../pokemon-data/pmd-types';
+import { PMD_VARIABLE_DAMAGE } from '../pokemon-data/pmd-move-overrides';
 import { IQ_SKILLS } from '../pokemon-data/pmd-iq-data.generated';
 import { MAX_MOVES } from '../../types/pokemon';
 import type { LogLine, LogParams } from '../dungeon/turn-system/log-line';
@@ -522,6 +523,8 @@ const clampedInt = (value: unknown, min: number, max: number): number | null => 
 };
 
 const sheetStat = (value: unknown): number | null => clampedInt(value, 0, MAX_SHEET_STAT);
+const stockpileCount = (value: unknown): number | null =>
+    clampedInt(value, 0, PMD_VARIABLE_DAMAGE.maxStockpile);
 
 /**
  * The attacker's body (`CombatSheet`). Labels must be labels and lists must
@@ -577,7 +580,18 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     if (bad(iqSkills) || bad(sheetStatuses) || bad(statStages) || bad(combatBonuses) || bad(gender)) {
         return null;
     }
+    const iq = optional(raw['iq'], sheetStat);
+    const stockpile = optional(raw['stockpile'], stockpileCount);
+    const pp = optional(raw['pp'], v =>
+        list(v, MAX_MOVES, entry => {
+            if (!isRecord(entry)) return null;
+            const max = clampedInt(entry['max'], 0, MAX_SHEET_STAT);
+            const current = clampedInt(entry['current'], 0, MAX_SHEET_STAT);
+            return max === null || current === null ? null : { current: Math.min(current, max), max };
+        }),
+    );
     if (bad(moves) || bad(moveLinks) || bad(charging) || bad(lastDamageTaken)) return null;
+    if (bad(iq) || bad(stockpile) || bad(pp)) return null;
     const sheet: CombatSheet = {};
     for (const [key, value] of Object.entries({ ...labels, ...numbers })) {
         if (value !== undefined) (sheet as Record<string, unknown>)[key] = value;
@@ -593,6 +607,9 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     if (moveLinks !== undefined) sheet.moveLinks = moveLinks;
     if (charging !== undefined) sheet.charging = charging;
     if (lastDamageTaken !== undefined) sheet.lastDamageTaken = lastDamageTaken;
+    if (iq !== undefined) sheet.iq = iq;
+    if (stockpile !== undefined) sheet.stockpile = stockpile;
+    if (pp !== undefined) sheet.pp = pp;
     return sheet;
 }
 
@@ -603,12 +620,14 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
     const heal = optional(value['heal'], amount);
     const status = optional(value['status'], statuses);
     const stages = optional(value['boosts'], boosts);
-    if (bad(damage) || bad(heal) || bad(status) || bad(stages)) return null;
+    const stocks = optional(value['stockpile'], stockpileCount);
+    if (bad(damage) || bad(heal) || bad(status) || bad(stages) || bad(stocks)) return null;
     const out: PeerSelfEffect = {};
     if (damage !== undefined) out.damage = damage;
     if (heal !== undefined) out.heal = heal;
     if (status !== undefined) out.status = status;
     if (stages !== undefined) out.boosts = stages;
+    if (stocks !== undefined) out.stockpile = stocks;
     return out;
 }
 

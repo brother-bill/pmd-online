@@ -8,12 +8,19 @@ export const environment = {
     /** Never true in a shipped build — see `environment.ts` for the why. */
     debugHooks: false,
     /**
-     * The Loader Script of the `pmd-online` Sentry project (org tahatime-llc,
-     * created 2026-09-28). The key in it is the project's public DSN key —
-     * public by design, like `googleClientId`. Fetched on the first report
-     * only, and initialised errors-only — see `CrashReportService`.
+     * The public DSN of the `pmd-online` Sentry project (org tahatime-llc,
+     * created 2026-09-28) — public by design, like `googleClientId`. The SDK
+     * is bundled and loaded on the first report only, initialised errors-only
+     * — see `CrashReportService`.
      */
-    sentryLoaderUrl: 'https://js.sentry-cdn.com/8ca24e97f68771e611cbfb693075489c.min.js',
+    sentryDsn: 'https://8ca24e97f68771e611cbfb693075489c@o4510095783886848.ingest.us.sentry.io/4512166797377536',
+    /**
+     * Where the SDK posts its envelopes instead of `*.ingest.sentry.io`, which
+     * ad blockers block: api-time's tunnel, on this origin through the same
+     * `/api` proxy as every other call. It forwards an envelope only when the
+     * envelope's DSN is the one above. See `environment.ts`.
+     */
+    sentryTunnel: '/api/pmd/issues',
     /**
      * The Zosma relay (doc 50 §7.3), launched 2026-09-30, open to every
      * signed-in player. Who may join is api-time's `pmd.world.open` flag; the

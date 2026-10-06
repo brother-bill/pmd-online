@@ -24,16 +24,24 @@ import { levelForXp, xpForLevel } from './xp-engine';
  * through a dungeon, every party Pokémon above its recommended level (never
  * below the starting level) enters at that level, with stats rebuilt FOR that level and its own moves; after
  * the first clear the cap is gone. The run is the only thing capped — the
- * save keeps the real level and banks the XP.
+ * save keeps the real level and banks the XP. Only a dungeon recommended for
+ * `BALANCE.firstClearCapMinRecommendedLevel` (70) or higher caps at all
+ * (owner, 2026-10-06).
  */
 
 // Specs are bundled for the browser but execute in Node (vitest/jsdom).
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const SCENE_SRC = join(nodeProcess?.cwd() ?? '', 'src/app/core/scenes/dungeon/dungeon.scene.ts');
 
+const THRESHOLD = BALANCE.firstClearCapMinRecommendedLevel;
 const DUNGEON_20 = DUNGEON_REGISTRY.find(def => recommendedLevel(def.index) === 20)!;
+/** The boundary: recommended for exactly the threshold — it caps. */
+const DUNGEON_70 = DUNGEON_REGISTRY.find(def => recommendedLevel(def.index) === THRESHOLD)!;
+/** One level under the boundary — it never caps. */
+const DUNGEON_69 = DUNGEON_REGISTRY.find(def => recommendedLevel(def.index) === THRESHOLD - 1)!;
 const TINY_WOODS = DUNGEON_REGISTRY.find(def => def.index === 1)!;
 const DUNGEON_2 = DUNGEON_REGISTRY.find(def => def.index === 2)!;
+const UNCLEARED = { kind: 'expedition', cleared: false } as const;
 
 function entry(overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry {
     return {
@@ -59,8 +67,11 @@ function combatNumbers(stats: ReturnType<typeof createRosterStats>) {
 }
 
 describe('first-clear level cap (doc 02 §3.1)', () => {
-    it('found a dungeon recommended for Lv 20 to test against', () => {
+    it('found dungeons recommended for Lv 20, 69 and 70 to test against', () => {
+        expect(THRESHOLD).toBe(70);
         expect(DUNGEON_20).toBeDefined();
+        expect(DUNGEON_69).toBeDefined();
+        expect(DUNGEON_70).toBeDefined();
     });
 
     describe('the stat recompute', () => {
@@ -131,39 +142,57 @@ describe('first-clear level cap (doc 02 §3.1)', () => {
     });
 
     describe('the cleared / uncleared switch', () => {
-        it('an uncleared dungeon caps at its recommended level, never below the starting level', () => {
-            for (const def of DUNGEON_REGISTRY) {
-                expect(firstClearLevelCap(def, { kind: 'expedition', cleared: false }), def.id).toBe(
-                    Math.max(recommendedLevel(def.index), BALANCE.starterLevel),
-                );
+        it('an uncleared dungeon recommended for Lv 70+ caps at its recommended level', () => {
+            const capping = DUNGEON_REGISTRY.filter(def => recommendedLevel(def.index) >= THRESHOLD);
+            expect(capping.length).toBeGreaterThan(0);
+            for (const def of capping) {
+                expect(firstClearLevelCap(def, UNCLEARED), def.id).toBe(recommendedLevel(def.index));
             }
         });
 
-        it('Tiny Woods and dungeon 2 (recommended below it) cap at the starting level', () => {
-            // Owner, 2026-09-28: a new save's Lv 5 starters are not pulled down
-            // to Lv 3 against a Lv 8 boss.
-            expect(recommendedLevel(TINY_WOODS.index)).toBeLessThan(BALANCE.starterLevel);
-            expect(recommendedLevel(DUNGEON_2.index)).toBeLessThan(BALANCE.starterLevel);
-            for (const def of [TINY_WOODS, DUNGEON_2]) {
-                expect(firstClearLevelCap(def, { kind: 'expedition', cleared: false }), def.id).toBe(
-                    BALANCE.starterLevel,
-                );
+        it('a dungeon recommended below Lv 70 never caps, whatever the records say', () => {
+            const below = DUNGEON_REGISTRY.filter(def => recommendedLevel(def.index) < THRESHOLD);
+            expect(below.length).toBeGreaterThan(0);
+            for (const def of below) {
+                for (const cleared of [false, true]) {
+                    for (const hostFirstClear of [undefined, false, true]) {
+                        expect(
+                            firstClearLevelCap(def, { kind: 'expedition', cleared, hostFirstClear }),
+                            `${def.id} cleared=${cleared} hostFirstClear=${hostFirstClear}`,
+                        ).toBeNull();
+                    }
+                }
             }
         });
 
-        it('a new save\'s starters enter Tiny Woods at their own level, uncapped', () => {
+        it('the boundary: exactly Lv 70 caps, Lv 69 does not', () => {
+            expect(firstClearLevelCap(DUNGEON_70, UNCLEARED)).toBe(THRESHOLD);
+            expect(firstClearLevelCap(DUNGEON_69, UNCLEARED)).toBeNull();
+        });
+
+        it('a new save\'s starters enter the early dungeons uncapped', () => {
+            // Tiny Woods (Lv 3) and dungeon 2 (Lv 4) sit under the starters'
+            // Lv 5 and far under the threshold: no cap at all, so nobody is
+            // pulled down (owner, 2026-09-28).
             const starter = entry({ level: BALANCE.starterLevel, xp: 0 });
-            const cap = firstClearLevelCap(TINY_WOODS, { kind: 'expedition', cleared: false });
-            expect(firstClearEntrant(starter, cap)).toBe(starter);
+            for (const def of [TINY_WOODS, DUNGEON_2]) {
+                expect(recommendedLevel(def.index), def.id).toBeLessThan(BALANCE.starterLevel);
+                const cap = firstClearLevelCap(def, UNCLEARED);
+                expect(cap, def.id).toBeNull();
+                expect(firstClearEntrant(starter, cap)).toBe(starter);
+            }
         });
 
-        it('a dungeon recommended above the starting level caps at its recommendation', () => {
-            expect(recommendedLevel(DUNGEON_20.index)).toBeGreaterThan(BALANCE.starterLevel);
-            expect(firstClearLevelCap(DUNGEON_20, { kind: 'expedition', cleared: false })).toBe(20);
+        it('a Lv 30 Pokémon enters a Lv 20 dungeon at its own level on the first visit', () => {
+            const saved = entry();
+            const cap = firstClearLevelCap(DUNGEON_20, UNCLEARED);
+            expect(cap).toBeNull();
+            expect(firstClearEntrant(saved, cap)).toBe(saved);
+            expect(createRosterStats(firstClearEntrant(saved, cap)).levelCap).toBeUndefined();
         });
 
         it('a cleared one has no cap, for good', () => {
-            for (const def of [TINY_WOODS, DUNGEON_2, DUNGEON_20]) {
+            for (const def of [TINY_WOODS, DUNGEON_2, DUNGEON_20, DUNGEON_69, DUNGEON_70]) {
                 expect(firstClearLevelCap(def, { kind: 'expedition', cleared: true }), def.id).toBeNull();
             }
         });
@@ -173,18 +202,16 @@ describe('first-clear level cap (doc 02 §3.1)', () => {
         });
 
         it('the same party enters capped the first time and uncapped after', () => {
-            const saved = entry();
-            const first = firstClearEntrant(
-                saved,
-                firstClearLevelCap(DUNGEON_20, { kind: 'expedition', cleared: false }),
-            );
+            const saved = entry({ level: 80, xp: xpForLevel(80) + 500 });
+            const first = firstClearEntrant(saved, firstClearLevelCap(DUNGEON_70, UNCLEARED));
             const again = firstClearEntrant(
                 saved,
-                firstClearLevelCap(DUNGEON_20, { kind: 'expedition', cleared: true }),
+                firstClearLevelCap(DUNGEON_70, { kind: 'expedition', cleared: true }),
             );
 
-            expect(createRosterStats(first).level).toBe(20);
-            expect(createRosterStats(again).level).toBe(30);
+            expect(createRosterStats(first).level).toBe(70);
+            expect(createRosterStats(first).levelCap).toBe(70);
+            expect(createRosterStats(again).level).toBe(80);
             expect(again).toBe(saved);
         });
     });
@@ -192,7 +219,9 @@ describe('first-clear level cap (doc 02 §3.1)', () => {
     describe('the existing caps and restrictions still govern', () => {
         it('the pit, a raid and the dojo take their own rule, never this one', () => {
             for (const kind of ['pit', 'raid', 'dojo'] as const) {
-                expect(firstClearLevelCap(DUNGEON_20, { kind, cleared: false }), kind).toBeNull();
+                for (const def of [DUNGEON_20, DUNGEON_70]) {
+                    expect(firstClearLevelCap(def, { kind, cleared: false }), `${kind} ${def.id}`).toBeNull();
+                }
             }
         });
 
@@ -262,24 +291,31 @@ describe('first-clear level cap (doc 02 §3.1)', () => {
 
     describe('the gate\'s preview (the same computation as the entrants)', () => {
         const party = [
-            entry({ id: 'lead', species: 'Charmander', level: 30, partySlot: 0 }),
-            entry({ id: 'ally', species: 'Pikachu', level: 20, partySlot: 1 }),
+            entry({ id: 'lead', species: 'Charmander', level: 80, partySlot: 0 }),
+            entry({ id: 'ally', species: 'Pikachu', level: 70, partySlot: 1 }),
             entry({ id: 'kid', species: 'Bulbasaur', level: 9, partySlot: 2 }),
         ];
 
         it('names the cap and only the members over it', () => {
-            expect(firstClearCapPreview(DUNGEON_20, false, party)).toEqual({
-                level: 20,
-                affected: [{ species: 'Charmander', ownLevel: 30 }],
+            expect(firstClearCapPreview(DUNGEON_70, false, party)).toEqual({
+                level: 70,
+                affected: [{ species: 'Charmander', ownLevel: 80 }],
             });
         });
 
         it('says nothing once the dungeon is cleared', () => {
-            expect(firstClearCapPreview(DUNGEON_20, true, party)).toBeNull();
+            expect(firstClearCapPreview(DUNGEON_70, true, party)).toBeNull();
+        });
+
+        it('says nothing for a dungeon recommended below Lv 70, cleared or not', () => {
+            for (const def of [DUNGEON_20, DUNGEON_69]) {
+                expect(firstClearCapPreview(def, false, party), def.id).toBeNull();
+                expect(firstClearCapPreview(def, true, party), def.id).toBeNull();
+            }
         });
 
         it('agrees with the entrants member by member', () => {
-            const preview = firstClearCapPreview(DUNGEON_20, false, party)!;
+            const preview = firstClearCapPreview(DUNGEON_70, false, party)!;
             const cappedIds = party
                 .filter(member => firstClearEntrant(member, preview.level) !== member)
                 .map(member => member.species);
@@ -323,30 +359,59 @@ describe('first-clear level cap (doc 02 §3.1)', () => {
 
         it('a cleared save under `hostFirstClear` enters capped, a veteran included', () => {
             expect(
-                firstClearLevelCap(DUNGEON_20, { kind: 'expedition', cleared: true, hostFirstClear: true }),
-            ).toBe(20);
+                firstClearLevelCap(DUNGEON_70, { kind: 'expedition', cleared: true, hostFirstClear: true }),
+            ).toBe(70);
+        });
+
+        it('below Lv 70 an uncleared member caps nobody, the veteran nor themselves', () => {
+            for (const def of [DUNGEON_20, DUNGEON_69]) {
+                // The veteran under the starter's flag, and the uncleared member.
+                expect(
+                    firstClearLevelCap(def, { kind: 'expedition', cleared: true, hostFirstClear: true }),
+                    def.id,
+                ).toBeNull();
+                expect(
+                    firstClearLevelCap(def, { kind: 'expedition', cleared: false, hostFirstClear: true }),
+                    def.id,
+                ).toBeNull();
+            }
+        });
+
+        it('a late joiner who has not cleared it is capped by their own record only at Lv 70+', () => {
+            // No `hostFirstClear` on the run: everyone inside had cleared it.
+            const lateJoiner = { kind: 'expedition', cleared: false, hostFirstClear: false } as const;
+            expect(firstClearLevelCap(DUNGEON_70, lateJoiner)).toBe(70);
+            expect(firstClearLevelCap(DUNGEON_69, lateJoiner)).toBeNull();
+            expect(firstClearLevelCap(DUNGEON_20, lateJoiner)).toBeNull();
         });
 
         describe('the online gate', () => {
             const entrants = [
-                { species: 'Charmander', level: 30 },
+                { species: 'Charmander', level: 80 },
                 { species: 'Pichu', level: 9 },
             ];
 
             it('your own first clear makes the cap certain', () => {
-                expect(partyFirstClearCapPreview(DUNGEON_20, false, entrants)).toEqual({
-                    level: 20,
-                    affected: [{ species: 'Charmander', ownLevel: 30 }],
+                expect(partyFirstClearCapPreview(DUNGEON_70, false, entrants)).toEqual({
+                    level: 70,
+                    affected: [{ species: 'Charmander', ownLevel: 80 }],
                     certain: true,
                 });
             });
 
             it('cleared, it still states the cap any teammate could bring — as a possibility', () => {
-                expect(partyFirstClearCapPreview(DUNGEON_20, true, entrants)).toEqual({
-                    level: 20,
-                    affected: [{ species: 'Charmander', ownLevel: 30 }],
+                expect(partyFirstClearCapPreview(DUNGEON_70, true, entrants)).toEqual({
+                    level: 70,
+                    affected: [{ species: 'Charmander', ownLevel: 80 }],
                     certain: false,
                 });
+            });
+
+            it('below Lv 70 it says nothing at all, whoever you are', () => {
+                for (const def of [DUNGEON_20, DUNGEON_69]) {
+                    expect(partyFirstClearCapPreview(def, false, entrants), def.id).toBeNull();
+                    expect(partyFirstClearCapPreview(def, true, entrants), def.id).toBeNull();
+                }
             });
         });
     });
