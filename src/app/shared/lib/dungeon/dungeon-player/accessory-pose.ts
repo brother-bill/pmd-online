@@ -56,6 +56,12 @@ export interface AccessoryDefinition {
     pivot: SnapPoint;
     /** Small original pixel art, baked once into a shared Phaser texture. */
     pixels: readonly string[];
+    /**
+     * The piece IS a light (the halo), so it keeps full brightness when the
+     * town darkens. Everything else is lit exactly like the body wearing it
+     * (`PokemonAccessoryRig`); a piece is never emissive just for being gold.
+     */
+    emissive?: true;
 }
 
 export interface AccessoryFrame {

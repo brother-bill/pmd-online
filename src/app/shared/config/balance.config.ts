@@ -409,6 +409,20 @@ export const BALANCE = {
      */
     turnGateWakeBoundMs: 1_000,
     /**
+     * Unstuck's cooldown (co-op ticket 2026-10-06): the tab menu's "my
+     * controls stopped answering" button. Long enough that it cannot be
+     * pressed in a loop (each use is an event-log entry, and its last step
+     * can ask the host for the whole floor), short enough that a player who
+     * is still stuck after one try is not left staring at a timer.
+     */
+    unstuckCooldownMs: 10_000,
+    /**
+     * How long each Unstuck step lets the turn loop run before it looks for
+     * an open prompt again: a released gate wakes the loop in a microtask,
+     * a resumed prompt can sit behind one animation frame (`yieldFrame`).
+     */
+    unstuckSettleMs: 50,
+    /**
      * How far behind real time a teammate's queued swings may run on an
      * observer's screen (doc 51 §2, `AttackTimeline`). Strikes play back to
      * back like the attacker's; a burst that would start one later than
@@ -2302,6 +2316,14 @@ export const BALANCE = {
     homeSlotsByTier: [4, 20, 40, 60, 60],
     /** Exterior (yard) slots per tier — `outdoors` furniture only. */
     homeExteriorSlotsByTier: [4, 4, 8, 8, 12],
+    /**
+     * Home storage limit per tier, in STACKS (doc 57): campsite, cabin,
+     * house, extension, yard. Furniture, materials and tools count here, a
+     * stack of up to 99 as one and a non-stackable piece as one; everything
+     * else counts toward Kangaskhan's `storageCap`. No home yet reads the
+     * campsite's number (`homeStorageCap`).
+     */
+    homeStorageStacksByTier: [500, 500, 1000, 2000, 2000],
     /**
      * How far the yard reaches from the door, in CELLS (doc 33 §3, W5a).
      *

@@ -3147,7 +3147,8 @@
                         "nobody": "nadie",
                         "none-value": "ninguna",
                         "events-heading": "Eventos multijugador recientes (últimos {{count}})",
-                        "events-none": "No hay eventos multijugador registrados."
+                        "events-none": "No hay eventos multijugador registrados.",
+                        "last-unstuck": "Último uso de Desatascar en este piso: {{detail}}"
                     }
                 },
                 "conn": {
@@ -3622,7 +3623,8 @@
                 "stored": "Guardaste {{count}} objetos de tu bolsa.",
                 "leftover": "{{count}} no cupieron: el almacén está lleno.",
                 "stuck": "{{count}} pegados se quedaron en tu bolsa."
-            }
+            },
+            "lockedNote": "🔒 {{n}} por encima del límite"
         },
         "bag": {
             "sticky": {
@@ -3718,7 +3720,8 @@
                     "info": "Un pergamino de receta. Al comprarlo aprendes la receta para siempre, y no ocupa sitio en la bolsa. Fabrícala en la estación que indica la receta.",
                     "bought": "¡Aprendida: {{name}}! Está en la lista de fabricación de su estación."
                 }
-            }
+            },
+            "bagFull": "Kecleon: “¡Tu bolsa está llenísima! Haz sitio primero.”"
         },
         "dungeon": {
             "status": {
@@ -5451,6 +5454,10 @@
                     "no": "Seguir esperando"
                 }
             }
+        },
+        "results": {
+            "lootStored": "📦 La bolsa estaba llena; enviado al almacén:",
+            "lootOwed": "🧺 No quedaba espacio; te espera en la plaza:"
         }
     },
     "species": {
@@ -6948,6 +6955,25 @@
             "boss": {
                 "teleported": "¡{{name}} se teletransportó al otro lado de la arena!",
                 "called-help": "¡{{name}} pidió ayuda!"
+            },
+            "buffer": {
+                "dropped-item": "Se descartó {{action}}: ya no queda {{item}} en la bolsa.",
+                "dropped-target": "Se descartó {{action}}: a quien iba dirigido está fuera de combate.",
+                "dropped-invalid": "Se descartó {{action}}: ahora no se puede hacer.",
+                "dropped-refused": "Se descartó tu movimiento en cola: el piso se está poniendo al día.",
+                "dropped-halt": "Se canceló {{action}}."
+            },
+            "unstuck": {
+                "released": "Desatascar: tus controles vuelven a responder.",
+                "nothing": "Desatascar: no había nada atascado; te toca.",
+                "idle": "Desatascar: no había nada atascado; este turno aún se está resolviendo.",
+                "gate": "Desatascar: se reabrió tu turno en la ronda {{round}}.",
+                "waiting": "Desatascar: no hay nada atascado; la ronda espera a {{names}}.",
+                "playing-out": "Desatascar: la ronda {{round}} aún se está resolviendo; inténtalo dentro de un momento.",
+                "busy-here": "Desatascar: tu turno está abierto, pero esta pantalla sigue ocupada; termina cualquier aviso abierto.",
+                "resynced": "Desatascar: se resincronizó el piso desde el anfitrión.",
+                "resync-failed": "Desatascar: no llegó el piso del anfitrión; si sigue atascado, recarga para volver.",
+                "with-cleared": "{{line}} Se quitó {{action}} de la cola."
             }
         },
         "hud": {
@@ -6978,8 +7004,43 @@
                 "moves": "Movimientos",
                 "items": "Objetos",
                 "throw": "Lanzar",
-                "give_to": "Dar a…"
+                "give_to": "Dar a…",
+                "unstuck": "Desatascar"
+            },
+            "buffer": {
+                "kind": {
+                    "move": "{{move}}",
+                    "attack": "Atacar",
+                    "use": "Usar {{item}}",
+                    "throw": "Lanzar {{item}}",
+                    "give": "Dar {{item}}",
+                    "sell": "Vender {{item}}",
+                    "wait": "Esperar",
+                    "mega": "Megaevolucionar",
+                    "other": "Acción"
+                },
+                "title": "En cola: {{action}}",
+                "when": "Se hará cuando empiece tu turno",
+                "cancel-hint": {
+                    "keyboard": "Esc · cancelar",
+                    "gamepad": "B · cancelar",
+                    "touch": "Toca para cancelar"
+                },
+                "aria": "En cola: {{action}}. Se hará cuando empiece tu turno. Actívalo para cancelarlo.",
+                "announce-queued": "{{action}} en cola. Se hará cuando empiece tu turno. Pulsa Escape o B, o tócalo, para cancelarlo.",
+                "announce-cancelled": "{{action}} cancelado. No gastas el turno."
+            },
+            "unstuck": {
+                "cooldown": "lista en {{seconds}} s"
             }
+        },
+        "swap": {
+            "title": "¡Bolsa llena!",
+            "body": "Has pisado {{item}}, pero tu bolsa no tiene espacio. ¿Lo cambias por algo?",
+            "leave": "Dejar {{item}}",
+            "ariaLabel": "Cambiar {{name}} por {{item}}",
+            "label": "La bolsa está llena",
+            "swap": "Cambiar {{name}}"
         }
     },
     "title": {
@@ -7098,6 +7159,17 @@
         "sync": {
             "droppedOne": "{{species}} volvió a brobot desde otro dispositivo, así que ha dejado esta lista.",
             "droppedMany": "{{count}} Pokémon volvieron a brobot desde otro dispositivo, así que han dejado esta lista."
+        }
+    },
+    "capacity": {
+        "bag": "Bolsa {{used}}/{{max}}",
+        "kangaskhan": "Kangaskhan {{used}}/{{max}}",
+        "home": "Almacén de casa {{used}}/{{max}}",
+        "locked": "🔒 {{n}} esperando por encima del límite",
+        "aria": {
+            "bag": "{{used}} de {{max}} huecos de la bolsa ocupados",
+            "kangaskhan": "{{used}} de {{max}} espacios del almacén de Kangaskhan ocupados",
+            "home": "{{used}} de {{max}} pilas del almacén de casa ocupadas"
         }
     }
 }

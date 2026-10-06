@@ -393,6 +393,7 @@ describe('party status dialog', () => {
             engine: { state: 'running', lastProcessedRound: 8, activeRound: null, pendingRounds: [], roundGap: null },
             desync: 'World round gap: expected 9, received 10',
             lastDesync: 'World round gap: expected 9, received 10',
+            lastUnstuck: null,
             resyncing: true,
             recovering: false,
             handover: false,
