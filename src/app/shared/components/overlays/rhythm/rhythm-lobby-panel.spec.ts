@@ -89,6 +89,8 @@ function fakeRhythm() {
         result: signal(null),
         activeRun: signal(null),
         participants: signal([]),
+        peerHits: signal(new Map()),
+        isPartyMate: () => true,
         chart: signal(null),
         notes: signal([]),
         songMs: signal(0),

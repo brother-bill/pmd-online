@@ -219,6 +219,8 @@ export class RhythmService {
     readonly chartId = this._chartId.asReadonly();
     /** Each peer's last judged notes in the shared run (`RhythmSessionService.peerHits`). Cosmetic. */
     readonly peerHits: () => ReadonlyMap<string, readonly RhythmHit[]> = this.session.peerHits;
+    /** Is this dancer in our party room right now (`RhythmSessionService.isPartyMate`)? */
+    readonly isPartyMate = (peerId: string): boolean => this.session.isPartyMate(peerId);
     /**
      * A synchronized run holds the music: the club must not restart its
      * ambience over a synced start or a recovery seek.
