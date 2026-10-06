@@ -174,22 +174,21 @@ describe('Fishing — every item catch lands somewhere the player can see', () =
     });
 
     describe('a furniture piece', () => {
-        it('with room goes in the bag', async () => {
+        it('goes to home storage even with room in the bag (doc 53 §1.5)', async () => {
             const h = setup();
-            await h.land(piece);
-            expect(await h.where(PIECE_ID)).toEqual({ bag: 1, storage: 0, held: 0 });
-            expect(h.fishing.lastCatch()?.landedIn).toBe('bag');
-            expect(await h.reload().where(PIECE_ID)).toEqual({ bag: 1, storage: 0, held: 0 });
-        });
-
-        it('on a bag full by SLOTS (fewer rows than slots) goes to storage, not owed', async () => {
-            // Two slots in one row: 150 Oran Berries. Distinct rows are one
-            // short of the cap, which is what the planner used to count.
-            const h = setup({ bag: [...fill(TIER1.bagSlots - 2, 'filler'), { itemId: 'oran_berry', qty: 150 }] });
             await h.land(piece);
             expect(await h.where(PIECE_ID)).toEqual({ bag: 0, storage: 1, held: 0 });
             expect(h.fishing.lastCatch()?.landedIn).toBe('storage');
             expect(h.fishing.messages()).toEqual(['story.fishing.junk.furniture.stored']);
+            expect(await h.reload().where(PIECE_ID)).toEqual({ bag: 0, storage: 1, held: 0 });
+        });
+
+        it('with home storage full goes in the bag, not owed', async () => {
+            const h = setup({ storage: FULL.storage });
+            await h.land(piece);
+            expect(await h.where(PIECE_ID)).toEqual({ bag: 1, storage: 0, held: 0 });
+            expect(h.fishing.lastCatch()?.landedIn).toBe('bag');
+            expect(h.fishing.messages()).toEqual([PIECE.nameKey]);
         });
 
         it('with a full bag AND storeroom is held, and a freed slot delivers it', async () => {
@@ -211,8 +210,8 @@ describe('Fishing — every item catch lands somewhere the player can see', () =
             const h = setup();
             await h.land(piece);
             await h.land(piece);
-            expect(await h.where(PIECE_ID)).toEqual({ bag: 1, storage: 0, held: 0 });
-            expect(h.fishing.messages()).toEqual([PIECE.nameKey, 'story.fishing.junk.furnitureDup']);
+            expect(await h.where(PIECE_ID)).toEqual({ bag: 0, storage: 1, held: 0 });
+            expect(h.fishing.messages()).toEqual(['story.fishing.junk.furniture.stored', 'story.fishing.junk.furnitureDup']);
             expect((await h.save.getProfile()).money).toBe(BALANCE.fishPearlMoney);
         });
     });

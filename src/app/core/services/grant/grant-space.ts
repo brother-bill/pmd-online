@@ -20,7 +20,8 @@ import {
  * scarf is a second slot), while STORAGE has two limits on the same rows
  * (doc 57): Kangaskhan's counts copies (throwables by the stack) and home
  * storage counts stacks. Which one an item lands in is its own
- * (`storagePoolFor`), so a full home never turns a berry away.
+ * (`storagePoolFor`), so a full home never turns a berry away — and the
+ * same pool decides which side is tried first (`grantDestination`).
  *
  * Rows rather than counts on both sides because a whole haul is planned at
  * once (`planGrants`): two of the same berry share a partial stack, and a
@@ -67,16 +68,34 @@ export async function readGrantSpace(save: SaveService): Promise<GrantSpace> {
  * reward inside a cutscene you cannot refuse), and the signal that turns
  * into the make-room step. Storage means the item's OWN limit.
  *
- * The bag wins ties: it is where a player looks for something they were
- * just handed, and it is the only one of the two they can use items out of.
+ * The order follows the item's pool, so no caller picks it:
+ *
+ * - `home` (furniture, materials, tools) goes to storage first (doc 53
+ *   §1.5). Nothing in a dungeon uses them, and the bag rides into the run,
+ *   where a stack of wood takes a slot and pays the collapse penalty. Home
+ *   storage is hundreds of stacks (`homeStorageStacksByTier`), so this is
+ *   nearly always where they land; a full one spills into the bag.
+ * - everything else goes to the bag first: it is where a player looks for
+ *   something they were just handed, and the only one of the two they can
+ *   use items out of.
+ *
+ * A shop purchase is not a grant and still lands in the bag.
  */
 export function grantDestination(
     space: GrantSpace,
     itemId: string,
     qty: number,
 ): 'bag' | 'storage' | null {
-    if (rowsFit(space.bag, itemId, qty, space.bagCap)) return 'bag';
-    if (qty <= storageRoomFor(space.storage, itemId, space.storageCaps)) return 'storage';
+    const fitsBag = (): boolean => rowsFit(space.bag, itemId, qty, space.bagCap);
+    const fitsStorage = (): boolean =>
+        qty <= storageRoomFor(space.storage, itemId, space.storageCaps);
+    if (storagePoolFor(itemId) === 'home') {
+        if (fitsStorage()) return 'storage';
+        if (fitsBag()) return 'bag';
+        return null;
+    }
+    if (fitsBag()) return 'bag';
+    if (fitsStorage()) return 'storage';
     return null;
 }
 
