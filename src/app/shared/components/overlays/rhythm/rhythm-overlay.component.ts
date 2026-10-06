@@ -82,7 +82,8 @@ export type RhythmSyncNotice =
     | 'refused-clock'
     | 'refused-late'
     | 'failed'
-    | 'settled';
+    | 'settled'
+    | 'lobby-started';
 
 export function syncNotice(status: RhythmSyncStatus): RhythmSyncNotice {
     switch (status.kind) {

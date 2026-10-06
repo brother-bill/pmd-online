@@ -1394,6 +1394,24 @@ unchanged: it is "Dance now", for when nobody else is there.
   stretch their re-samples (`coordinatorClockRepliesPerSec`) so the
   coordinator stays at ~3.8/s, inside the relay's 6/s.
 
+**`RhythmService` in the lobby (ticket 6).** The run orchestrator follows the
+session's lobby; nothing calls it yet (ticket 7 points the star at it), so the
+club still calls `start()`. Spec: `rhythm-lobby-run.spec.ts`.
+
+- `openLobby(chartId)` loads and clips the chart, fingerprints it and starts
+  `prepareSynced` BEFORE asking the session, so the count-in waits on nothing.
+  Phase `lobby` while we are in it; `holdsMusic` stays false there, so the club
+  keeps its ambience. Outside a party it is an ordinary solo run, like `start()`.
+- When the lobby starts and we were ready, the join is `start()`'s own from
+  the prepare onward (`joinSynced`): the session hands `enter()` the started
+  run. Waiting, we stay in `lobby` with `syncStatus` `lobby-started`, and
+  `start()` is the late join. A seat refused surfaces as `refused: 'full'`.
+- `danceAlone(chartId)` is the private solo run: no discovery, nothing on the
+  wire, so nobody can late-join it.
+- `RhythmEvent.note` (the chart index, on a hit or a miss) is what `judge()`
+  forwards as `{ note, judgement }` through `session.report` in a synced run.
+  The payout is unchanged: our own machine, once per `runId`.
+
 ### What is still deferred, and why it is cheap
 
 The shape that makes the scoreboard a bolt-on is one sentence: **every
