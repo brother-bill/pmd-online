@@ -260,6 +260,8 @@ export class FloorSyncService {
     } | null = null;
     /** Why the last desync happened, kept after a resync clears `desync` (the co-op report). */
     private lastDesyncReason: string | null = null;
+    /** What the last Unstuck on this floor found and did (the co-op report). */
+    private lastUnstuck: string | null = null;
     /**
      * The scene's turn engine, as the co-op report reads it. Set by the
      * scene that owns the engine, cleared with the floor.
@@ -678,6 +680,39 @@ export class FloorSyncService {
         return done;
     }
 
+    /**
+     * Unstuck, step two (co-op ticket 2026-10-06): re-read our turn gate
+     * from the host's floor as it stands, at its current round.
+     *
+     * The gate counts our actions still on the wire (`pendingSpends`)
+     * against the allowance. One the host has already ORDERED — at or below
+     * its watermark for us, `intentSeen` — is in `spent` already (or was
+     * refused), so a copy still held here can only close the gate on an
+     * action that no longer exists. Those are retired; anything above the
+     * watermark is genuinely in flight and stays. Nothing else changes: not
+     * the round, not `spent`, not the allowance — so this can open the gate
+     * only to an action the host's own state already grants.
+     */
+    reopenTurnGate(): void {
+        if (!this.state) return;
+        const seen = this.state.intentSeen?.[this.session.selfId] ?? 0;
+        const before = this.pendingSpends.length;
+        this.pendingSpends = this.pendingSpends.filter(seq => seq > seen);
+        if (this.pendingSpends.length !== before) {
+            mplog('turn', `unstuck retired ${before - this.pendingSpends.length} ordered spend(s) at or below #${seen}`);
+        }
+        this.refreshRoundSignals();
+    }
+
+    /**
+     * Remember what an Unstuck found, for the co-op report's game half. The
+     * event-log entry is the scene's (`MpEventLogService.system`), which
+     * records solo uses too.
+     */
+    noteUnstuck(detail: string): void {
+        this.lastUnstuck = detail;
+    }
+
     /** Settle a resync in flight, if there is one. */
     private endResync(healed: boolean): void {
         const resync = this.resyncing;
@@ -705,6 +740,7 @@ export class FloorSyncService {
             engine: this.engineDiagnostics?.() ?? null,
             desync: this._desync(),
             lastDesync: this.lastDesyncReason,
+            lastUnstuck: this.lastUnstuck,
             resyncing: this.resyncing !== null,
             recovering: this.recovery !== null,
             handover: this.handover !== null,
@@ -1587,6 +1623,7 @@ export class FloorSyncService {
         this.pendingWorldReports = [];
         this._desync.set(null);
         this.lastDesyncReason = null;
+        this.lastUnstuck = null;
         this.endResync(false);
         this.engineDiagnostics = undefined;
         this.ownItems.clear();

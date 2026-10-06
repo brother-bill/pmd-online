@@ -142,6 +142,7 @@ describe('party connection report formatting', () => {
                 engine: { state: 'running', lastProcessedRound: 11, activeRound: 12, pendingRounds: [], roundGap: null },
                 desync: null,
                 lastDesync: null,
+                lastUnstuck: null,
                 resyncing: false,
                 recovering: false,
                 handover: false,
@@ -184,6 +185,14 @@ describe('party connection report formatting', () => {
                 'My turn gate: closed; engaged: yes; actions 1 of 1; unacknowledged actions 0; '
                 + 'scene effects pending 1; queued events 2; waiting on p1',
             );
+        });
+
+        it('says what the last Unstuck found, so a report shows why somebody needed it', () => {
+            const detail = 'buf=attack:Tackle prompt=closed engine=running last=4 active=- queued=0 '
+                + 'round=4 gate=closed spent=1/1 wire=0 fx=0 work=0 waiting=1 -> waiting (cleared buffer)';
+            const report = formatConnectionReport(diagnostics({ game: game({ lastUnstuck: detail }) }), [], t);
+            expect(report).toContain(`Last Unstuck on this floor: ${detail}`);
+            expect(formatConnectionReport(diagnostics({ game: game() }), [], t)).not.toContain('Last Unstuck');
         });
 
         it('keeps a healed desync, and says when the device is not on a floor', () => {

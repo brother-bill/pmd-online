@@ -4032,7 +4032,8 @@
                         "nobody": "nobody",
                         "none-value": "none",
                         "events-heading": "Recent multiplayer events (last {{count}})",
-                        "events-none": "No multiplayer events recorded."
+                        "events-none": "No multiplayer events recorded.",
+                        "last-unstuck": "Last Unstuck on this floor: {{detail}}"
                     }
                 },
                 "conn": {
@@ -6956,6 +6957,25 @@
             "boss": {
                 "teleported": "{{name}} teleported across the arena!",
                 "called-help": "{{name}} called for help!"
+            },
+            "buffer": {
+                "dropped-item": "{{action}} was dropped: no {{item}} left in the bag.",
+                "dropped-target": "{{action}} was dropped: whoever it was for is down.",
+                "dropped-invalid": "{{action}} was dropped: it can’t be done now.",
+                "dropped-refused": "Your queued move was dropped: the floor is catching up.",
+                "dropped-halt": "{{action}} was cancelled."
+            },
+            "unstuck": {
+                "released": "Unstuck: your controls are free again.",
+                "nothing": "Unstuck: nothing was stuck — it’s your move.",
+                "idle": "Unstuck: nothing was stuck — this turn is still playing out.",
+                "gate": "Unstuck: reopened your turn for round {{round}}.",
+                "waiting": "Unstuck: nothing is stuck — the round is waiting on {{names}}.",
+                "playing-out": "Unstuck: round {{round}} is still playing out — try again in a moment.",
+                "busy-here": "Unstuck: your turn is open, but this screen is still busy — finish any open prompt.",
+                "resynced": "Unstuck: resynced the floor from the host.",
+                "resync-failed": "Unstuck: the host’s floor didn’t arrive — if this stays stuck, reload to rejoin.",
+                "with-cleared": "{{line}} The queued {{action}} was cleared."
             }
         },
         "hud": {
@@ -6986,7 +7006,34 @@
                 "moves": "Moves",
                 "items": "Items",
                 "throw": "Throw",
-                "give_to": "Give to…"
+                "give_to": "Give to…",
+                "unstuck": "Unstuck"
+            },
+            "buffer": {
+                "kind": {
+                    "move": "{{move}}",
+                    "attack": "Attack",
+                    "use": "Use {{item}}",
+                    "throw": "Throw {{item}}",
+                    "give": "Give {{item}}",
+                    "sell": "Sell {{item}}",
+                    "wait": "Wait",
+                    "mega": "Mega Evolve",
+                    "other": "Action"
+                },
+                "title": "Queued: {{action}}",
+                "when": "Runs when your turn opens",
+                "cancel-hint": {
+                    "keyboard": "Esc · cancel",
+                    "gamepad": "B · cancel",
+                    "touch": "Tap to cancel"
+                },
+                "aria": "Queued: {{action}}. It runs when your turn opens. Activate to cancel it.",
+                "announce-queued": "{{action}} queued. It runs when your turn opens. Press Escape or B, or tap it, to cancel.",
+                "announce-cancelled": "{{action}} cancelled. Your turn is not spent."
+            },
+            "unstuck": {
+                "cooldown": "ready in {{seconds}}s"
             }
         },
         "swap": {

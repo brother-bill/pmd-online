@@ -266,6 +266,9 @@ function gameLines(game: FloorRoundDiagnostics | null, t: ConnectionReportTransl
     if (game.lastDesync !== null && game.desync === null) {
         lines.push(t('story.party.status.report.game.last-desync', { reason: oneLine(game.lastDesync) }));
     }
+    if (game.lastUnstuck) {
+        lines.push(t('story.party.status.report.game.last-unstuck', { detail: oneLine(game.lastUnstuck) }));
+    }
     lines.push(t('story.party.status.report.game.catching-up', {
         resync: yesNo(game.resyncing),
         recovery: yesNo(game.recovering),

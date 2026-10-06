@@ -45,6 +45,8 @@ import { megaEligibility } from '../../../lib/pokemon-data';
 import { canLearnMove, canLinkAt, linkBoxRequiredAt } from '../../../lib/dungeon/progression';
 import { BALANCE } from '../../../config/balance.config';
 import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
+import { UnstuckService } from '../../../../core/services/dungeon-action/unstuck.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
@@ -200,11 +202,29 @@ const PAD_ACTIONS = {
                 (click)="openPartyStatus()">
                 {{ t('story.party.status.open') }}
             </button>
+            <!-- Unstuck (co-op ticket 2026-10-06): frees the controls when the
+                 game stops answering — never a turn, never a step. Cooling
+                 down it stays readable (aria-disabled, never the disabled
+                 attribute) and says how long is left. -->
+            <button
+                class="menu-item item-entry"
+                [class.selected]="selectedIndex() === 8"
+                [class.refused]="unstuckWaitSecs() > 0"
+                [attr.aria-disabled]="unstuckWaitSecs() > 0"
+                (mouseenter)="selectIndex(8)"
+                (click)="doUnstuck()">
+                <span class="item-name">{{ t('dungeon.hud.menu.unstuck') }}</span>
+                @if (unstuckWaitSecs() > 0) {
+                <span class="item-count">{{
+                    t('dungeon.hud.unstuck.cooldown', { seconds: unstuckWaitSecs() })
+                }}</span>
+                }
+            </button>
             @if (canRest()) {
             <button
                 class="menu-item"
-                [class.selected]="selectedIndex() === 8"
-                (mouseenter)="selectIndex(8)"
+                [class.selected]="selectedIndex() === 9"
+                (mouseenter)="selectIndex(9)"
                 (click)="doRest()">
                 Rest (save & leave)
             </button>
@@ -555,6 +575,15 @@ const PAD_ACTIONS = {
 export class DungeonGroundMenuComponent {
     protected readonly store = inject(DungeonTurnStore);
     private readonly actionService = inject(DungeonActionService);
+    protected readonly unstuck = inject(UnstuckService);
+    private readonly crashReports = inject(CrashReportService);
+    /** The clock the Unstuck cooldown is read against (`tickUnstuckCooldown`). */
+    private readonly now = signal(Date.now());
+    private unstuckTimer?: ReturnType<typeof setInterval>;
+    /** Whole seconds until Unstuck can be used again (0 = ready). */
+    protected readonly unstuckWaitSecs = computed(() =>
+        Math.ceil(Math.max(0, this.unstuck.readyAt() - this.now()) / 1000),
+    );
     private readonly sceneService = inject(SceneService);
     private readonly dialogService = inject(DialogService);
     private readonly runService = inject(DungeonRunService);
@@ -587,9 +616,9 @@ export class DungeonGroundMenuComponent {
             !!megaEligibility(p.speciesName, p.heldItem, p.moves)
         );
     });
-    /** Menu index of the Mega Evolve entry (after Co-op Status / optional Rest). */
+    /** Menu index of the Mega Evolve entry (after Co-op Status, Unstuck and the optional Rest). */
     protected megaIndex(): number {
-        return this.canRest() ? 9 : 8;
+        return this.canRest() ? 10 : 9;
     }
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
@@ -903,6 +932,11 @@ export class DungeonGroundMenuComponent {
                     this.toggleMenu();
                     return;
                 }
+                // B with the menu closed: take back a buffered pick (Esc's twin)
+                if (event.action === PAD_ACTIONS.BACK && this.menuState() === 'closed') {
+                    this.cancelBufferedAction();
+                    return;
+                }
                 if (this.menuState() === 'closed') return;
                 // Tactics page: the d-pad is re-dispatched onto the focused
                 // option as a REAL keydown (doc 29 §3.3), so the listbox's
@@ -936,6 +970,7 @@ export class DungeonGroundMenuComponent {
             });
 
         this.destroyRef.onDestroy(() => {
+            clearInterval(this.unstuckTimer);
             this.menuState.set('closed');
             this.store.setGroundMenuOpen(false);
             for (const action of Object.values(PAD_ACTIONS)) {
@@ -1003,7 +1038,17 @@ export class DungeonGroundMenuComponent {
             return;
         }
         // ESC opens the menu for players too (Tab isn't discoverable); in
-        // ?debug the scene owns ESC for the dungeon-generator dialog
+        // ?debug the scene owns ESC for the dungeon-generator dialog. With a
+        // pick buffered for the next prompt, ESC takes that back first.
+        if (
+            event.key === 'Escape' &&
+            this.menuState() === 'closed' &&
+            !this.debugMode &&
+            this.cancelBufferedAction()
+        ) {
+            event.preventDefault();
+            return;
+        }
         if (event.key === 'Escape' && this.menuState() === 'closed' && !this.debugMode) {
             event.preventDefault();
             this.toggleMenu();
@@ -1381,6 +1426,45 @@ export class DungeonGroundMenuComponent {
         openPartyStatus(this.dialogService);
     }
 
+    /**
+     * Unstuck (co-op ticket 2026-10-06). The menu closes first so the
+     * controls it frees are the player's at once; what it did arrives as
+     * one combat-log line. While it cools down the row only says how long.
+     */
+    protected doUnstuck(): void {
+        if (this.unstuckWaitSecs() > 0 || this.unstuck.running()) {
+            this.playSound('menuCancel');
+            return;
+        }
+        this.closeMenu();
+        this.unstuck.run().catch(this.crashReports.reportRejection('dungeon/unstuck'));
+        this.tickUnstuckCooldown();
+    }
+
+    /** Re-read the clock once a second while the cooldown runs, then stop. */
+    private tickUnstuckCooldown(): void {
+        if (this.unstuckTimer) return;
+        this.now.set(Date.now());
+        this.unstuckTimer = setInterval(() => {
+            this.now.set(Date.now());
+            if (this.unstuck.cooldownLeftMs(this.now()) > 0) return;
+            clearInterval(this.unstuckTimer);
+            this.unstuckTimer = undefined;
+        }, 1000);
+    }
+
+    /**
+     * Esc / pad B with the menu closed: take back the buffered action, if
+     * there is one (co-op ticket 2026-10-06). Nothing is spent and nothing
+     * is logged — the HUD chip's live region says it was cancelled. False
+     * when there was nothing to cancel, so the key keeps its usual job.
+     */
+    private cancelBufferedAction(): boolean {
+        if (!this.actionService.cancelBuffered()) return false;
+        this.playSound('menuCancel');
+        return true;
+    }
+
     /** Park the run on the expedition board and head home (doc 05 §4). */
     protected doRest(): void {
         this.closeMenu();
@@ -1717,7 +1801,8 @@ export class DungeonGroundMenuComponent {
                 else if (idx === 5) this.openParty();
                 else if (idx === 6) this.openStatus();
                 else if (idx === 7) this.openPartyStatus();
-                else if (idx === 8 && this.canRest()) this.doRest();
+                else if (idx === 8) this.doUnstuck();
+                else if (idx === 9 && this.canRest()) this.doRest();
                 else if (idx === this.megaIndex() && this.canMega()) this.doMegaEvolve();
                 break;
             case 'party': {
@@ -1795,7 +1880,7 @@ export class DungeonGroundMenuComponent {
     private getItemCount(): number {
         switch (this.menuState()) {
             case 'main':
-                return (this.canRest() ? 9 : 8) + (this.canMega() ? 1 : 0);
+                return (this.canRest() ? 10 : 9) + (this.canMega() ? 1 : 0);
             case 'moves':
                 return this.moveSlots().length + (this.canArrangeLinks() ? 1 : 0);
             case 'link-moves':
