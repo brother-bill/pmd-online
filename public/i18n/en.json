@@ -1190,7 +1190,7 @@
             },
             "announce": {
                 "bag": "Crafted {{qty}} {{item}}.",
-                "storage": "Crafted {{qty}} {{item}}. Your bag is full, so it went to storage.",
+                "storage": "Crafted {{qty}} {{item}}. It went to storage.",
                 "owed": "Crafted {{qty}} {{item}}. There is no room for it yet; it will be waiting when you are back in town.",
                 "declined": "Crafted {{qty}} {{item}}, and left it behind.",
                 "wardrobe": "Crafted {{item}}. It is in your wardrobe now."
@@ -3563,11 +3563,11 @@
                 "berryStored": "You fished up a {{item}}! The bag is full, so it goes to Kangaskhan Storage.",
                 "furniture": {
                     "hauled": "You haul up a {{item}} — waterlogged but sound. Whiscash dries it off and it goes in your bag.",
-                    "stored": "You haul up a {{item}} — waterlogged but sound. Your bag is full, so Whiscash dries it off and sends it to Kangaskhan Storage."
+                    "stored": "You haul up a {{item}} — waterlogged but sound. Whiscash dries it off and sends it to Kangaskhan Storage."
                 },
                 "furnitureDup": "More flotsam you already own — Whiscash trades it for {{n}} Poké.",
                 "material": "Flotsam for the workbench! You fish up {{item}} ×{{n}}. It goes in the bag.",
-                "materialStored": "Flotsam for the workbench! You fish up {{item}} ×{{n}}. The bag is full, so it goes to Kangaskhan Storage.",
+                "materialStored": "Flotsam for the workbench! You fish up {{item}} ×{{n}}. It goes to Kangaskhan Storage.",
                 "lines": "A tangle of old line — one of Whiscash's! ({{n}}/{{total}} found)",
                 "held": "You fished up a {{item}}, but your bag and storage are both full — Whiscash is holding it for you. Make room and it's yours."
             },

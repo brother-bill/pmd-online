@@ -180,20 +180,23 @@ describe('CraftingService.craft — refusals write nothing', () => {
 });
 
 describe('CraftingService.craft — spend and deliver', () => {
-    it('spends the inputs and delivers the output to the bag through the ledger, under a craft: id', async () => {
+    it('spends the inputs and delivers the output to home storage through the ledger, under a craft: id', async () => {
+        // A hammer is a tool, so it goes to storage first even with the bag
+        // empty (doc 53 §1.5).
         const h = setup({ bag: HAMMER_STOCK });
-        expect(await h.crafting.craft('hammer')).toMatchObject({ ok: true, delivery: 'bag' });
-        expect(bagOf(h.collections)).toEqual([{ itemId: 'hammer', qty: 1 }]);
+        expect(await h.crafting.craft('hammer')).toMatchObject({ ok: true, delivery: 'storage' });
+        expect(bagOf(h.collections)).toEqual([]);
+        expect(qtyIn(storageOf(h.collections), 'hammer')).toBe(1);
         const [row] = ledgerOf(h.collections);
         expect(row.id).toMatch(/^craft:hammer:[0-9a-f-]{36}$/);
-        expect(row).toMatchObject({ itemId: 'hammer', qty: 1, source: 'craft', status: 'settled', outcome: 'bag' });
+        expect(row).toMatchObject({ itemId: 'hammer', qty: 1, source: 'craft', status: 'settled', outcome: 'storage' });
     });
 
     it('never removes a tool', async () => {
         const h = setup({ bag: [...HAMMER_STOCK, { itemId: 'hammer', qty: 1 }] });
-        expect(await h.crafting.craft('saw')).toMatchObject({ ok: true, delivery: 'bag' });
+        expect(await h.crafting.craft('saw')).toMatchObject({ ok: true, delivery: 'storage' });
         expect(qtyIn(bagOf(h.collections), 'hammer')).toBe(1);
-        expect(qtyIn(bagOf(h.collections), 'saw')).toBe(1);
+        expect(qtyIn(storageOf(h.collections), 'saw')).toBe(1);
         expect(qtyIn(bagOf(h.collections), 'wood')).toBe(0);
     });
 
@@ -216,21 +219,21 @@ describe('CraftingService.craft — spend and deliver', () => {
             bag: [{ itemId: 'wool_tuft', qty: 1 }],
             townRecords: [{ id: 'main', crafting: { v: 1, known: ['string'] } }],
         });
-        expect(await h.crafting.craft('string')).toMatchObject({ ok: true, delivery: 'bag' });
-        expect(bagOf(h.collections)).toEqual([{ itemId: 'string', qty: 2 }]);
+        expect(await h.crafting.craft('string')).toMatchObject({ ok: true, delivery: 'storage' });
+        expect(qtyIn(storageOf(h.collections), 'string')).toBe(2);
     });
 
-    it('falls back to storage when the bag has no slot, via the grant ledger', async () => {
-        // Every slot holds something the craft does not spend, so spending
-        // frees none of them.
+    it('falls back to the bag when home storage is full, via the grant ledger', async () => {
+        // 500 pieces of furniture are 500 stacks: home storage stays full
+        // once the inputs leave, so the hammer spills into the bag.
         const h = setup({
-            bag: Array.from({ length: rankForRp(0).bagSlots }, (_, i) => ({ itemId: `filler_${i}`, qty: 1 })),
-            storage: HAMMER_STOCK,
+            bag: HAMMER_STOCK,
+            storage: [{ itemId: Object.keys(FURNITURE_REGISTRY)[0], qty: BALANCE.homeStorageStacksByTier[0] }],
         });
-        expect(await h.crafting.craft('hammer')).toMatchObject({ ok: true, delivery: 'storage' });
-        expect(qtyIn(storageOf(h.collections), 'hammer')).toBe(1);
-        expect(qtyIn(bagOf(h.collections), 'hammer')).toBe(0);
-        expect(ledgerOf(h.collections)[0]).toMatchObject({ status: 'settled', outcome: 'storage' });
+        expect(await h.crafting.craft('hammer')).toMatchObject({ ok: true, delivery: 'bag' });
+        expect(bagOf(h.collections)).toEqual([{ itemId: 'hammer', qty: 1 }]);
+        expect(qtyIn(storageOf(h.collections), 'hammer')).toBe(0);
+        expect(ledgerOf(h.collections)[0]).toMatchObject({ status: 'settled', outcome: 'bag' });
     });
 
     it('leaves the output owed when neither side has room, and the drain hands it over once there is', async () => {
@@ -258,7 +261,7 @@ describe('CraftingService.craft — spend and deliver', () => {
         const [a, b] = await Promise.all([h.crafting.craft('hammer'), h.crafting.craft('hammer')]);
         expect([a.ok, b.ok].sort()).toEqual([false, true]);
         expect([a, b].find(r => !r.ok)).toMatchObject({ reason: 'short' });
-        expect(bagOf(h.collections)).toEqual([{ itemId: 'hammer', qty: 1 }]);
+        expect(qtyIn(storageOf(h.collections), 'hammer')).toBe(1);
         expect(ledgerOf(h.collections)).toHaveLength(1);
     });
 });
@@ -275,8 +278,8 @@ describe('CraftingService.craft — a crash never loses the output', () => {
         expect(ledgerOf(h.collections)[0]).toMatchObject({ itemId: 'hammer', status: 'queued', source: 'craft' });
 
         const reloaded = h.reload();
-        expect(await reloaded.grants.drain()).toMatchObject([{ itemId: 'hammer', destination: 'bag' }]);
-        expect(bagOf(h.collections)).toEqual([{ itemId: 'hammer', qty: 1 }]);
+        expect(await reloaded.grants.drain()).toMatchObject([{ itemId: 'hammer', destination: 'storage' }]);
+        expect(qtyIn(storageOf(h.collections), 'hammer')).toBe(1);
     });
 
     it('the ledger row is written before the spend completes: a tab dying mid-spend still owes the output', async () => {
@@ -291,7 +294,7 @@ describe('CraftingService.craft — a crash never loses the output', () => {
         expect(ledgerOf(h.collections)[0]).toMatchObject({ itemId: 'hammer', status: 'queued' });
 
         const reloaded = h.reload();
-        expect(await reloaded.grants.drain()).toMatchObject([{ itemId: 'hammer', destination: 'bag' }]);
+        expect(await reloaded.grants.drain()).toMatchObject([{ itemId: 'hammer', destination: 'storage' }]);
     });
 
     it('a ledger write that fails spends nothing', async () => {

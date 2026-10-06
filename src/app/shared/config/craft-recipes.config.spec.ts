@@ -14,6 +14,7 @@ import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY, getFurnitureDef } from './furnit
 import { ITEM_REGISTRY, WATERING_CAN_ID, getItemDef } from './item-registry';
 import { WORKSHOP_MATERIALS } from './shop.config';
 import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.json';
+import { landedArt } from '../../../testing/front-redraw';
 
 /**
  * The crafting recipe table (doc 53 §3.1): every id it names is real, and
@@ -72,10 +73,12 @@ describe('craft-recipes.config', () => {
         const sheets = Object.entries(NEW_FURNITURE_B.craftedForDoc53);
         expect(sheets).toHaveLength(13);
         for (const [asset, { sourcePx }] of sheets) {
-            const def = Object.values(FURNITURE_REGISTRY).find(row => row.baseTexture === asset);
-            expect(def, asset).toBeDefined();
+            // The plank shelf's sheet was since redrawn front-on (2026-10-06).
             const [w, h] = sourcePx.split('x').map(Number);
-            expect(def!.art, def!.id).toEqual({ w: (w * 2) / 3, h: (h * 2) / 3 });
+            const landed = landedArt(asset, { w: (w * 2) / 3, h: (h * 2) / 3 });
+            const def = Object.values(FURNITURE_REGISTRY).find(row => row.baseTexture === landed.asset);
+            expect(def, asset).toBeDefined();
+            expect(def!.art, def!.id).toEqual(landed.art);
             expect(def!.footprint.w * 24, def!.id).toBe(w);
             expect(def!.source, def!.id).toBe('craft');
             expect(def!.shopWeight, def!.id).toBe(0);

@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 356,
+    "count": 358,
     "frame_ms": null,
     "sheets": [
         {
@@ -5691,6 +5691,26 @@
             ]
         },
         {
+            "key": "Table_Driftwood_Deep.None",
+            "name": "Table_Driftwood_Deep",
+            "suffix": "None",
+            "image": "Table_Driftwood_Deep.None.png",
+            "json": "Table_Driftwood_Deep.None.json",
+            "width": 48,
+            "height": 51,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 51,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Table_Driftwood_Deep.None.png: width 48 not divisible by height 51; using single frame"
+            ]
+        },
+        {
             "key": "Table_Driftwood_Front.None",
             "name": "Table_Driftwood_Front",
             "suffix": "None",
@@ -5981,6 +6001,26 @@
             ],
             "flip_hint": false,
             "notes": []
+        },
+        {
+            "key": "Tent_Camping_Tall.None",
+            "name": "Tent_Camping_Tall",
+            "suffix": "None",
+            "image": "Tent_Camping_Tall.None.png",
+            "json": "Tent_Camping_Tall.None.json",
+            "width": 48,
+            "height": 53,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 53,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Tent_Camping_Tall.None.png: width 48 not divisible by height 53; using single frame"
+            ]
         },
         {
             "key": "Tent_Charmander.None",
