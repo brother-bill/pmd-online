@@ -4,7 +4,17 @@ import type { EffectRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { interactInRoom, roomInteractionCell, handoffRoom } from './room-input';
 import { Scenes } from '../../../shared/enums/scenes';
-import { roomDescriptor, roomMap, roomColliders, safeRoomCell, tentRoom, atRoomDoor } from './room-map';
+import {
+    ROOM_ORIGIN,
+    atRoomDoor,
+    roomCameraBounds,
+    roomColliders,
+    roomDescriptor,
+    roomMap,
+    roomWalkBounds,
+    safeRoomCell,
+    tentRoom,
+} from './room-map';
 import { buildColliders, followWithFixedZoom } from '../district/district-plumbing';
 import { interactCells } from '../../../shared/lib/home/home-interact';
 import type { PmdRosterEntry } from '../../services/database/database.service';
@@ -27,6 +37,8 @@ import { DEFAULT_TERRAIN, terrainFor } from '../../../shared/config/terrain-regi
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
 import { houseForTier } from '../../../shared/config/house-registry';
 import type { HouseDef } from '../../../shared/config/house-registry';
+import { HOME_STYLES, homeStyleAmbient, roomSurfaces } from '../../../shared/config/home-style.config';
+import type { HomeStyleDef } from '../../../shared/config/home-style.config';
 import { blockedYardCells, seedYardPlacements, yardOrigin } from './base-ground';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { InputBindingsService } from '../../services/input/input-bindings.service';
@@ -104,7 +116,7 @@ import type { InteriorSet } from './interior-set';
 import { buildYardSet, yardStructureDepth, yardWalkerDepth } from './yard-set';
 import type { YardSet } from './yard-set';
 import type { ShadowArt } from './placed-props';
-import { SHADOW_SHEET } from '../../../shared/lib/home/furniture-draw';
+import { SHADOW_SHEET, WALL_FACE_PX } from '../../../shared/lib/home/furniture-draw';
 import { stillFrameName } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { flowerLook, plantedFlower } from '../../../shared/lib/home/garden';
@@ -305,7 +317,7 @@ export class PlotScene extends DistrictScene {
     private interiorOpen = false;
     private interiorEnteredAt = 0;
     private houseSet?: InteriorSet;
-    private houseOrigin = { x: 0, y: 0 };
+    private houseOrigin = { ...ROOM_ORIGIN };
     /**
      * The SHAPE the staged geometry belongs to — `houseOrigin`, the grid and
      * the cursor are all derived from it. Kept so the room watcher can tell a
@@ -409,6 +421,13 @@ export class PlotScene extends DistrictScene {
         if (this.roomScene) {
             this.visitedRoomId.set('main');
             await this.editor.loadForView();
+            try {
+                // Which structure we are inside decides the room's default
+                // skin (`homeStyle()`); the plot has usually read it already.
+                await this.terrains.load();
+            } catch {
+                // An unreadable save draws the plain house's planks.
+            }
             const room = this.viewRoom() ?? tentRoom();
             const descriptor = roomDescriptor(room);
             this.cache.tilemap.add(descriptor.key, { data: roomMap(room) });
@@ -443,6 +462,15 @@ export class PlotScene extends DistrictScene {
         return snapshot
             ? houseForTier(snapshot.house, snapshot.tier)
             : this.terrains.structureFor(this.editor.tier());
+    }
+
+    /**
+     * The interior skin of the structure on screen (ticket #1583) — what a
+     * room with no wallpaper or floor of its own draws. Off `viewStructure()`,
+     * so a visitor stands on the host's canvas or planks, not their own.
+     */
+    private homeStyle(): HomeStyleDef {
+        return HOME_STYLES[this.viewStructure().style];
     }
 
     /**
@@ -2453,10 +2481,9 @@ export class PlotScene extends DistrictScene {
         this.obstacles = buildColliders(this, roomColliders(room));
         this.attachPlayerCollider();
         if (this.sitting && this.playerCollider) this.playerCollider.active = false;
-        this.physics.world.setBounds(0, CELL_PX, room.w * CELL_PX, (room.h - 1) * CELL_PX);
-        followWithFixedZoom(this, this.player.sprite, this.descriptor.zoom, {
-            width: room.w * CELL_PX, height: room.h * CELL_PX,
-        });
+        const walk = roomWalkBounds(room);
+        this.physics.world.setBounds(walk.x, walk.y, walk.width, walk.height);
+        followWithFixedZoom(this, this.player.sprite, this.descriptor.zoom, roomCameraBounds(room));
         const before = respawn ? roomDoor(room)
             : worldToCell(this.houseOrigin, this.player.sprite.x, this.player.sprite.y);
         const cell = safeRoomCell(room, before);
@@ -2595,11 +2622,12 @@ export class PlotScene extends DistrictScene {
         this.cursorLabel?.destroy();
         this.stagedRoom = { id: room.id, w: room.w, h: room.h };
 
-        this.houseOrigin = { x: 0, y: 0 };
+        this.houseOrigin = { ...ROOM_ORIGIN };
         this.refreshRoomPhysics(room, true);
         this.houseSet = buildInteriorSet({
             scene: this,
             room,
+            style: this.homeStyle(),
             originX: this.houseOrigin.x,
             originY: this.houseOrigin.y,
             debug: this.debugMarkers,
@@ -2659,7 +2687,13 @@ export class PlotScene extends DistrictScene {
      */
     private applyRoomEffects(): void {
         const next = this.houseSet?.effects() ?? {};
-        if (sameRoomEffects(next, this.roomEffects)) return;
+        if (sameRoomEffects(next, this.roomEffects)) {
+            // An undecorated room resolves to `{}`, which is also what a fresh
+            // stage starts from — but it still has its STYLE's ambient tint,
+            // and nothing would draw it if "no change" meant "no light".
+            if (!this.lightOverlay && this.houseSet) this.applyRoomLight(next);
+            return;
+        }
         const moodChanged = next.mood !== this.roomEffects.mood;
         this.roomEffects = next;
 
@@ -2675,19 +2709,30 @@ export class PlotScene extends DistrictScene {
         }
     }
 
-    /** Ambient tint, laid over the room. One rectangle, never a per-object tint. */
+    /**
+     * Ambient tint, laid over the room. One rectangle, never a per-object tint.
+     *
+     * A swatch's or a rug's `light` wins; without one the room still has the
+     * STRUCTURE's own (ticket #1583) — warm under canvas, cool under stone —
+     * and the room-effects light REPLACES that, it never stacks on it. The
+     * rectangle covers the wall face as well as the floor: light falls on
+     * the whole room, not on the part you can walk on.
+     */
     private applyRoomLight(effects: RoomEffects): void {
         this.lightOverlay?.destroy();
         this.lightOverlay = undefined;
-        const room = this.viewRoom();
-        if (!effects.light || !room) return;
-        const tint = LIGHT_TINT[effects.light];
+        const room = this.viewRoom() ?? (this.houseSet ? tentRoom() : undefined);
+        if (!room) return;
+        const tint = effects.light ? LIGHT_TINT[effects.light] : homeStyleAmbient(this.homeStyle().id);
+        if (tint.alpha <= 0) return;
+        const faceAbove = WALL_FACE_PX - CELL_PX;
+        const height = room.h * CELL_PX + faceAbove;
         this.lightOverlay = this.add
             .rectangle(
                 this.houseOrigin.x + (room.w * CELL_PX) / 2,
-                this.houseOrigin.y + (room.h * CELL_PX) / 2,
+                this.houseOrigin.y - faceAbove + height / 2,
                 room.w * CELL_PX,
-                room.h * CELL_PX,
+                height,
                 tint.colour,
                 tint.alpha,
             )
@@ -2858,7 +2903,7 @@ export class PlotScene extends DistrictScene {
      */
     private async loadSwatchSheets(room: RoomLayout): Promise<boolean> {
         let loadedAny = false;
-        for (const ref of [room.wallpaper, room.floor] as (SwatchRef | undefined)[]) {
+        for (const ref of this.surfaceRefs(room)) {
             if (!isSheetSwatch(ref)) continue;
             if (this.sheetLoader.isLoaded('objects', ref.sheet)) continue;
             if (!this.scene.isActive()) return loadedAny;
@@ -2899,7 +2944,7 @@ export class PlotScene extends DistrictScene {
     private async loadSwatchAtlases(room: RoomLayout): Promise<boolean> {
         let loadedAny = false;
         const asked = new Set<string>();
-        for (const ref of [room.wallpaper, room.floor] as (SwatchRef | undefined)[]) {
+        for (const ref of this.surfaceRefs(room)) {
             const tileset = atlasSwatch(ref)?.tileset;
             if (!tileset || asked.has(tileset)) continue;
             asked.add(tileset);
@@ -2912,6 +2957,18 @@ export class PlotScene extends DistrictScene {
             loadedAny = !!(await this.dungeonLoader.load(this, tileset)) || loadedAny;
         }
         return loadedAny;
+    }
+
+    /**
+     * The two surfaces a room DRAWS, which is not the two it stores: a room
+     * with no wallpaper or floor draws its structure's (ticket #1583), so the
+     * loaders above fetch those too. Both ask the live manifest first, so a
+     * style sheet the CDN does not carry yet costs nothing and the room draws
+     * the style's still atlas tile instead.
+     */
+    private surfaceRefs(room: RoomLayout): SwatchRef[] {
+        const surfaces = roomSurfaces(room, this.homeStyle());
+        return [surfaces.wall, surfaces.floor];
     }
 
     /** The handle an animated swatch draws its cells from, or null. */

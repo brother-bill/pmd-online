@@ -38,6 +38,8 @@ import type { GalleryRow } from './asset-gallery';
  *     standing prop sits on. `SheetLoaderService` only ever requests a key
  *     its live manifest carries, so these never 404 — they silently fall back
  *     (the swatch draws its static atlas twin, the prop gets the ellipse).
+ *     The structures' default interior sheets (`home-style.config.ts`,
+ *     ticket #1583) are the third family, and fall back the swatch way.
  *     Silent is exactly why they belong in a ledger, and a key that LANDS
  *     leaves it with no code change: `Shadow_Blob.None` did on 2026-09-15,
  *     the day after this was written, which is the ledger working.
@@ -233,6 +235,31 @@ export function furniturePlaceholderRows(
             reason: 'no baseTexture — labelled primitive',
             source: recommendedArtSource('furniture', row.id, row.category),
         }));
+}
+
+/**
+ * Ledger inputs for the structures' default wall and floor sheets (ticket
+ * #1583) — `Wall_Home_<Style>.None` and `Floor_Home_<Style>.None`, named in
+ * `home-style.config.ts`.
+ *
+ * Built from the KEY alone, so the audit's text scan of that file and the
+ * app's own `homeStyleSheets()` produce identical rows without either one
+ * importing the other. A wall is a wallpaper and a floor a floor, the same
+ * two shelves the swatch rows sit on.
+ */
+export function homeStyleSheetRows(sheets: readonly string[]): SheetLedgerInput[] {
+    return sheets.map(sheet => {
+        const match = /^(Floor|Wall)_Home_([A-Za-z]+)\.None$/.exec(sheet);
+        const isWall = match?.[1] === 'Wall';
+        const style = match?.[2] ?? sheet;
+        return {
+            id: `home_${isWall ? 'wall' : 'floor'}_${style.toLowerCase()}`,
+            label: `${style} default ${isWall ? 'wall' : 'floor'}`,
+            category: isWall ? 'wallpaper' : 'floor',
+            sheet,
+            fallback: 'draws its style still atlas tile',
+        };
+    });
 }
 
 /**

@@ -20,9 +20,13 @@ import {
 import OBJECTS_MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import { CELL_PX } from '../../../shared/lib/home/furniture-draw';
+import { CELL_PX, WALL_FACE_PX } from '../../../shared/lib/home/furniture-draw';
+import { roomDoor } from '../../../shared/lib/home/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
 import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-registry';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { HOME_STYLES, homeStyleTrim } from '../../../shared/config/home-style.config';
+import type { HomeStyleDef } from '../../../shared/config/home-style.config';
 import { buildInteriorSet, INTERIOR_DEPTHS } from './interior-set';
 
 /**
@@ -135,12 +139,14 @@ function build(
         frames?: string[];
         swatchSkin?: (ref: SheetSwatchRef) => AnimatedPropHandle | null;
         reducedMotion?: boolean;
+        style?: HomeStyleDef;
     } = {},
 ) {
     const { scene, added, make } = fakeScene(options.textures ?? [], options.frames ?? []);
     const set = buildInteriorSet({
         scene,
         room: layout,
+        style: options.style ?? HOME_STYLES.house,
         originX: ORIGIN.x,
         originY: ORIGIN.y,
         debug: false,
@@ -198,6 +204,18 @@ function handle(overrides: Partial<AnimatedPropHandle> = {}): AnimatedPropHandle
     };
 }
 
+/**
+ * A scene whose sheet loader has ONLY the Sea Cradle strip — so the room's
+ * other surface, the one it has no swatch for, falls to its style's still
+ * tile (not in this fake's registry either) and then to flat colour.
+ */
+const seaOnly = (ref: SheetSwatchRef): AnimatedPropHandle | null =>
+    ref.sheet === 'Sea_Cradle.None' ? handle() : null;
+
+/** What the room drew at one depth band, still alive. */
+const atDepth = (added: Added[], depth: number) =>
+    added.filter(a => !a.destroyed && a.depth === depth);
+
 const ATLAS_TEXTURE = 'dungeon:atlas:StormySea1';
 const ATLAS_FRAMES = [
     `${ATLAS_TEXTURE}|tileset_0_floor_0`,
@@ -214,23 +232,21 @@ const ATLAS_REF: SwatchRef = { tileset: 'StormySea1', variant: '0' };
 
 describe('skinFor — an animated floor (doc 31 §2.2)', () => {
     it('draws one sprite per FLOOR cell from the strips atlas', () => {
-        const { added } = build(room({ floor: SHEET_REF }), {
-            swatchSkin: () => handle(),
-        });
+        const { added } = build(room({ floor: SHEET_REF }), { swatchSkin: seaOnly });
         const sprites = added.filter(a => a.kind === 'sprite');
-        // 4 wide × 2 floor rows (row 0 is the back wall, still flat colour).
+        // 4 wide × 2 floor rows (row 0 is the back wall).
         expect(sprites).toHaveLength(8);
         for (const sprite of sprites) {
             expect(sprite.args[0]).toBe('sheet:objects:Sea_Cradle.None');
             expect(sprite.depth).toBe(INTERIOR_DEPTHS.floorSkin);
             expect({ w: sprite.w, h: sprite.h }).toEqual({ w: CELL_PX, h: CELL_PX });
         }
-        // The wall row is untouched by a FLOOR swatch.
-        expect(added.filter(a => a.kind === 'sprite' && a.y === ORIGIN.y)).toEqual([]);
+        // The wall is untouched by a FLOOR swatch.
+        expect(atDepth(added, INTERIOR_DEPTHS.wallSkin).some(a => a.kind === 'sprite')).toBe(false);
     });
 
     it('phases each cell from the cell, so a wall does not pulse in lockstep', () => {
-        const { added } = build(room({ floor: SHEET_REF }), { swatchSkin: () => handle() });
+        const { added } = build(room({ floor: SHEET_REF }), { swatchSkin: seaOnly });
         const delays = added
             .filter(a => a.kind === 'sprite')
             .map(a => a.played?.delay ?? -1);
@@ -243,8 +259,8 @@ describe('skinFor — an animated floor (doc 31 §2.2)', () => {
     it('redraws identically — the phase is the cell, never a fresh roll', () => {
         // The room is rebuilt from scratch after every editor commit. A
         // random phase would make the floor ripple each time a chair moved.
-        const first = build(room({ floor: SHEET_REF }), { swatchSkin: () => handle() });
-        const second = build(room({ floor: SHEET_REF }), { swatchSkin: () => handle() });
+        const first = build(room({ floor: SHEET_REF }), { swatchSkin: seaOnly });
+        const second = build(room({ floor: SHEET_REF }), { swatchSkin: seaOnly });
         const delays = (r: typeof first) =>
             r.added.filter(a => a.kind === 'sprite').map(a => a.played?.delay);
         expect(delays(first)).toEqual(delays(second));
@@ -252,7 +268,7 @@ describe('skinFor — an animated floor (doc 31 §2.2)', () => {
 
     it('holds frame 0 under reduced motion, and still draws the room', () => {
         const { added } = build(room({ floor: SHEET_REF }), {
-            swatchSkin: () => handle(),
+            swatchSkin: seaOnly,
             reducedMotion: true,
         });
         const sprites = added.filter(a => a.kind === 'sprite');
@@ -263,14 +279,21 @@ describe('skinFor — an animated floor (doc 31 §2.2)', () => {
         }
     });
 
-    it('skins the WALL row from an animated wallpaper', () => {
-        const { added } = build(room({ wallpaper: SHEET_REF }), { swatchSkin: () => handle() });
+    it('skins the WALL face from an animated wallpaper, its 16px fill stacked twice', () => {
+        const { added } = build(room({ wallpaper: SHEET_REF }), { swatchSkin: seaOnly });
         const sprites = added.filter(a => a.kind === 'sprite');
-        expect(sprites).toHaveLength(4);
+        // A player's wallpaper is a CELL fill, not a 16×32 column: two per
+        // column cover the face (row 0 and the row above it).
+        expect(sprites).toHaveLength(4 * 2);
         for (const sprite of sprites) {
-            expect(sprite.y).toBe(ORIGIN.y);
+            expect([ORIGIN.y - CELL_PX, ORIGIN.y]).toContain(sprite.y);
+            expect({ w: sprite.w, h: sprite.h }).toEqual({ w: CELL_PX, h: CELL_PX });
             expect(sprite.depth).toBe(INTERIOR_DEPTHS.wallSkin);
         }
+        // …and the two halves of a column do not pulse in lockstep.
+        const column = sprites.filter(a => a.x === ORIGIN.x);
+        expect(column).toHaveLength(2);
+        expect(column[0].played?.delay).not.toBe(column[1].played?.delay);
     });
 
     it('falls back to the swatchs still twin until the strip lands', () => {
@@ -292,8 +315,11 @@ describe('skinFor — an animated floor (doc 31 §2.2)', () => {
         const { added } = build(room({ floor: SHEET_REF }), { swatchSkin: () => null });
         expect(added.filter(a => a.kind === 'sprite')).toEqual([]);
         expect(added.filter(a => a.kind === 'image')).toEqual([]);
-        // Every cell plus the void rectangle and the doorway.
-        expect(added.filter(a => a.kind === 'rectangle').length).toBe(4 * 3 + 2);
+        // Every floor cell, and one 16×32 rectangle per wall column.
+        expect(atDepth(added, INTERIOR_DEPTHS.floorSkin)).toHaveLength(4 * 2);
+        const wall = atDepth(added, INTERIOR_DEPTHS.wallSkin);
+        expect(wall).toHaveLength(4);
+        for (const column of wall) expect(column.args.slice(0, 2)).toEqual([CELL_PX, WALL_FACE_PX]);
     });
 
     it('still draws a plain atlas swatch exactly as it did before D3', () => {
@@ -302,8 +328,9 @@ describe('skinFor — an animated floor (doc 31 §2.2)', () => {
             frames: ATLAS_FRAMES,
         });
         const images = added.filter(a => a.kind === 'image');
-        expect(images).toHaveLength(12);
-        expect(images.filter(i => i.args[1] === 'tileset_0_wall_0')).toHaveLength(4);
+        // The wall's solid tile twice per column, now that the face is 32px.
+        expect(images).toHaveLength(16);
+        expect(images.filter(i => i.args[1] === 'tileset_0_wall_0')).toHaveLength(4 * 2);
         expect(images.filter(i => i.args[1] === 'tileset_0_floor_0')).toHaveLength(8);
     });
 
@@ -332,11 +359,12 @@ describe('skinFor — an animated floor (doc 31 §2.2)', () => {
         // the CDN does not have — never a throw, never an empty room.
         const { added } = build(room({ floor: ATLAS_REF, wallpaper: ATLAS_REF }));
         expect(added.filter(a => a.kind === 'image')).toEqual([]);
-        expect(added.filter(a => a.kind === 'rectangle').length).toBe(4 * 3 + 2);
+        expect(atDepth(added, INTERIOR_DEPTHS.floorSkin)).toHaveLength(4 * 2);
+        expect(atDepth(added, INTERIOR_DEPTHS.wallSkin)).toHaveLength(4);
     });
 
     it('destroys every cell sprite on refresh — no strip outlives its room', () => {
-        const { set, added } = build(room({ floor: SHEET_REF }), { swatchSkin: () => handle() });
+        const { set, added } = build(room({ floor: SHEET_REF }), { swatchSkin: seaOnly });
         const first = added.length;
         set.refresh(room({ floor: SHEET_REF }));
         expect(added.slice(0, first).every(a => a.destroyed)).toBe(true);
@@ -345,9 +373,176 @@ describe('skinFor — an animated floor (doc 31 §2.2)', () => {
     });
 });
 
+// ─── the structure's own skin, the face and the light (ticket #1583) ───
+
+/** The house style's two still fallbacks, as the dungeon loader keys them. */
+const HOUSE_WALL_ATLAS = `dungeon:atlas:${HOME_STYLES.house.wall.tileset}`;
+const HOUSE_FLOOR_ATLAS = `dungeon:atlas:${HOME_STYLES.house.floor.tileset}`;
+const HOUSE_ATLASES = {
+    textures: [HOUSE_WALL_ATLAS, HOUSE_FLOOR_ATLAS],
+    frames: [`${HOUSE_WALL_ATLAS}|tileset_0_wall_0`, `${HOUSE_FLOOR_ATLAS}|tileset_0_floor_0`],
+};
+
+/** A loaded style wall sheet: one 24×48 column per frame. */
+const houseWallSheet = (ref: SheetSwatchRef): AnimatedPropHandle | null =>
+    ref.sheet === HOME_STYLES.house.wall.sheet
+        ? handle({
+              texture: 'sheet:objects:Wall_Home_House.None',
+              stillFrame: 'Wall_Home_House.None_000_000.png',
+              anim: 'sheet:objects:Wall_Home_House.None:down@6r-1',
+              frames: 1,
+          })
+        : null;
+
+describe('an undecorated room draws its STRUCTURE, not a brown box (#1583)', () => {
+    it('skins an unswatched room from the style’s still tiles, with no flat rectangle', () => {
+        // The playtest's room: no wallpaper, no floor. It used to paint
+        // 0x6b5a48 and 0xd9b06a; with the style's atlases in, it is planks.
+        const { added } = build(room(), HOUSE_ATLASES);
+        const floor = atDepth(added, INTERIOR_DEPTHS.floorSkin);
+        const wall = atDepth(added, INTERIOR_DEPTHS.wallSkin);
+        expect(floor).toHaveLength(4 * 2);
+        expect(floor.every(a => a.kind === 'image' && a.args[0] === HOUSE_FLOOR_ATLAS)).toBe(true);
+        // An atlas tile is a 16px cell, so the still fallback stacks twice.
+        expect(wall).toHaveLength(4 * 2);
+        expect(wall.every(a => a.kind === 'image' && a.args[0] === HOUSE_WALL_ATLAS)).toBe(true);
+        expect([...floor, ...wall].some(a => a.kind === 'rectangle')).toBe(false);
+    });
+
+    it('draws a 32 px wall face: one 16×32 column per cell of a style wall sheet', () => {
+        const { added } = build(room(), { ...HOUSE_ATLASES, swatchSkin: houseWallSheet });
+        const wall = atDepth(added, INTERIOR_DEPTHS.wallSkin);
+        expect(wall).toHaveLength(4);
+        for (const [x, column] of wall.entries()) {
+            expect(column.kind).toBe('sprite');
+            expect(column.args[0]).toBe('sheet:objects:Wall_Home_House.None');
+            expect({ w: column.w, h: column.h }).toEqual({ w: CELL_PX, h: WALL_FACE_PX });
+            expect(WALL_FACE_PX).toBe(32);
+            // The face ends on row 0's bottom edge — the wall line — and
+            // reaches one row ABOVE the room's origin.
+            expect(column.x).toBe(ORIGIN.x + x * CELL_PX);
+            expect(column.y).toBe(ORIGIN.y + CELL_PX - WALL_FACE_PX);
+        }
+    });
+
+    it('asks for the STYLE’s atlases, so a tent is canvas and a house is planks', () => {
+        build(room(), { style: HOME_STYLES.tent });
+        expect(atlasKeyCalls).toEqual([
+            HOME_STYLES.tent.floor.tileset,
+            HOME_STYLES.tent.wall.tileset,
+        ]);
+        atlasKeyCalls = [];
+        build(room(), { style: HOME_STYLES.house });
+        expect(atlasKeyCalls).toEqual([
+            HOME_STYLES.house.floor.tileset,
+            HOME_STYLES.house.wall.tileset,
+        ]);
+        expect(HOME_STYLES.tent.wall.tileset).not.toBe(HOME_STYLES.house.wall.tileset);
+    });
+
+    it('lets a swatch the room DOES own win over the style', () => {
+        const { added } = build(room({ floor: ATLAS_REF, wallpaper: ATLAS_REF }), {
+            textures: [ATLAS_TEXTURE, ...HOUSE_ATLASES.textures],
+            frames: [...ATLAS_FRAMES, ...HOUSE_ATLASES.frames],
+            swatchSkin: houseWallSheet,
+        });
+        const skins = [
+            ...atDepth(added, INTERIOR_DEPTHS.floorSkin),
+            ...atDepth(added, INTERIOR_DEPTHS.wallSkin),
+        ];
+        expect(skins.every(a => a.args[0] === ATLAS_TEXTURE)).toBe(true);
+    });
+
+    it('still draws flat colour while the style’s art is on the wire', () => {
+        const { added } = build(room());
+        expect(atDepth(added, INTERIOR_DEPTHS.floorSkin).every(a => a.kind === 'rectangle')).toBe(
+            true,
+        );
+        expect(atDepth(added, INTERIOR_DEPTHS.wallSkin)).toHaveLength(4);
+    });
+
+    it('covers the face with the void, so nothing outside shows above the wall', () => {
+        const { added } = build(room());
+        const voidRect = added[0];
+        expect(voidRect.kind).toBe('rectangle');
+        const [w, h] = voidRect.args as number[];
+        // Centre-origin: its top edge is above the face's top edge.
+        expect(voidRect.y - h / 2).toBeLessThan(ORIGIN.y + CELL_PX - WALL_FACE_PX);
+        expect(w).toBeGreaterThan(4 * CELL_PX);
+    });
+});
+
+describe('the lighting pass (#1583)', () => {
+    const tuning = BALANCE.homeInterior;
+    const layout = room({ w: 6, h: 4 });
+    const door = roomDoor(layout);
+    const rects = (depth: number) =>
+        atDepth(build(layout).added, depth).filter(a => a.kind === 'rectangle');
+
+    it('casts the wall’s contact shadow on floor row 1, darkest at the wall', () => {
+        const bands = rects(INTERIOR_DEPTHS.shadow);
+        expect(bands).toHaveLength(2);
+        for (const band of bands) {
+            expect(band.y).toBe(ORIGIN.y + CELL_PX);
+            expect(band.args[0]).toBe(6 * CELL_PX);
+            expect(band.args[2]).toBe(0x000000);
+        }
+        expect(bands.map(b => b.args[1])).toEqual([
+            tuning.wallShadow.px,
+            Math.ceil(tuning.wallShadow.px / 2),
+        ]);
+        // Over the floor and the rugs, under everything that stands.
+        expect(INTERIOR_DEPTHS.shadow).toBeGreaterThan(INTERIOR_DEPTHS.rug);
+        expect(INTERIOR_DEPTHS.shadow).toBeLessThan(INTERIOR_DEPTHS.wall);
+    });
+
+    it('lights the threshold instead of painting a dark square on it', () => {
+        const lit = rects(INTERIOR_DEPTHS.threshold);
+        expect(lit).toHaveLength(2);
+        for (const glow of lit) {
+            expect(glow.x).toBe(ORIGIN.x + door.x * CELL_PX);
+            expect(glow.args[2]).toBe(tuning.door.colour);
+        }
+        expect(lit.map(glow => glow.args[3])).toEqual([tuning.door.alpha, tuning.door.sillAlpha]);
+        const everything = build(layout).added;
+        expect(everything.some(a => a.kind === 'rectangle' && a.args[2] === 0x3a2c20)).toBe(false);
+    });
+
+    it('trims both sides and the front, with a gap at the door', () => {
+        const trim = rects(INTERIOR_DEPTHS.trim);
+        const colour = homeStyleTrim('house');
+        expect(trim.every(t => t.args[2] === colour)).toBe(true);
+        const sides = trim.filter(t => t.args[0] === tuning.sidePx);
+        expect(sides.map(side => side.x)).toEqual([
+            ORIGIN.x,
+            ORIGIN.x + 6 * CELL_PX - tuning.sidePx,
+        ]);
+        for (const side of sides) expect(side.y).toBe(ORIGIN.y + CELL_PX);
+
+        const lip = trim.filter(t => t.args[1] === tuning.lipPx && t.args[0] !== tuning.sidePx);
+        expect(lip).toHaveLength(2);
+        for (const segment of lip) expect(segment.y).toBe(ORIGIN.y + 4 * CELL_PX - tuning.lipPx);
+        const doorLeft = ORIGIN.x + door.x * CELL_PX;
+        // Left segment ends at the door; right one starts a cell after it.
+        expect(lip[0].x + (lip[0].args[0] as number)).toBe(doorLeft);
+        expect(lip[1].x).toBe(doorLeft + CELL_PX);
+        // The trim is the room's edge: residents and furniture stand over it.
+        expect(INTERIOR_DEPTHS.trim).toBeLessThan(INTERIOR_DEPTHS.object);
+    });
+
+    it('takes its trim colour from the structure on screen', () => {
+        const tent = atDepth(
+            build(layout, { style: HOME_STYLES.tent }).added,
+            INTERIOR_DEPTHS.trim,
+        );
+        expect(tent.every(t => t.args[2] === homeStyleTrim('tent'))).toBe(true);
+        expect(homeStyleTrim('tent')).not.toBe(homeStyleTrim('house'));
+    });
+});
+
 describe('the interior reports what the room DOES (doc 31 §2.2)', () => {
     it('resolves the rooms effects, and re-resolves them on refresh', () => {
-        const { set } = build(room({ floor: SHEET_REF }), { swatchSkin: () => handle() });
+        const { set } = build(room({ floor: SHEET_REF }), { swatchSkin: seaOnly });
         // `Sea_Cradle.None` as a FLOOR is the Stormy Sea Tidepool row.
         expect(set.effects()).toEqual({
             mood: 'restful',
