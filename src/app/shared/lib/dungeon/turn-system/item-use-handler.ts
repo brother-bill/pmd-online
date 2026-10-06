@@ -23,6 +23,7 @@ import type {
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
 import { isEmbargoed, isMuzzled, statusBeamKey } from './status-engine';
+import { raiseTimedTravelSpeedTo } from './travel-speed';
 import {
     iqHealMultiplier,
     iqSurvivalist,
@@ -451,6 +452,12 @@ export class ItemUseHandler {
             });
             return false;
         }
+
+        // Confusion (EoS): the item may fly off in a random direction. The
+        // thrower turns to face it, so the flight, the sprite and the
+        // `direction` a co-op host is sent all agree.
+        const flail = context.confusedThrowDirection?.(entity);
+        if (flail) entity.direction = flail;
 
         const itemName = def.name;
         // Three ways to pierce, ORed: the ammunition's own shape, the Pierce
@@ -1327,9 +1334,8 @@ export class ItemUseHandler {
      * speeds or skip each other's speed-up flash.
      */
     private raiseTravelSpeed(member: DungeonEntity): boolean {
-        const level = BALANCE.itemTravelSpeedLevel;
-        if ((member.stats.travelSpeed ?? 1) >= level) return false;
-        member.stats.travelSpeed = level;
+        // Timed, like every item speed-up in EoS: one counter for the climb.
+        if (!raiseTimedTravelSpeedTo(member.stats, BALANCE.itemTravelSpeedLevel)) return false;
         void member.playSpeedUpAnim?.();
         return true;
     }

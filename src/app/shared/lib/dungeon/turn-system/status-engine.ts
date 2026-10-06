@@ -14,6 +14,11 @@ import {
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
 import { isOppositeGender } from './gender';
 import type { DungeonEntity, EntityStatus, GridPosition, StatusType } from './entity-types';
+import {
+    raiseTravelSpeedBase,
+    tickTravelSpeedChanges,
+    travelSpeedRestoredKey,
+} from './travel-speed';
 import { logLine, type AddMessage, type LogLine } from './log-line';
 
 /**
@@ -673,6 +678,163 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     },
 };
 
+/** The four things a Pokémon may try to do on a turn it gets. */
+export type StatusAction = 'move' | 'attack' | 'useItem' | 'throwItem';
+
+/**
+ * How a status takes the WHOLE turn away before any prompt opens:
+ *  - `'lost'` every turn it holds (sleep, freeze, petrified);
+ *  - `'lostOnce'` one turn, and the state is spent with it (cringe, the
+ *    recharge after Hyper Beam);
+ *  - `{ skipChance }` rolled each turn on the seeded stream (paralysis,
+ *    infatuation). A turn the roll spares is a normal turn.
+ */
+export type StatusTurnRule = 'lost' | 'lostOnce' | { skipChance: () => number };
+
+export interface StatusActionRule {
+    /** Walk a step. */
+    move: boolean;
+    /** The regular attack and the moveset. */
+    attack: boolean;
+    /** Eat, drink, use an orb or a seed from the bag. */
+    useItem: boolean;
+    /** Throw from the bag. */
+    throwItem: boolean;
+    /** Takes the turn before the prompt (see `StatusTurnRule`). */
+    turn?: StatusTurnRule;
+    /** The line printed when this state takes the turn, or refuses a step. */
+    refusedKey?: string;
+}
+
+const FREE: StatusActionRule = { move: true, attack: true, useItem: true, throwItem: true };
+const NOTHING = { move: false, attack: false, useItem: false, throwItem: false } as const;
+
+/**
+ * What each status still lets its holder do: walk, attack, use an item, throw
+ * one (owner playtest 2026-10-06: "as close to Explorers of Sky as
+ * possible"). The ONE table. `canAct` reads `turn` and `walkBlocker` reads
+ * `move`. The rows that only narrow a column (Taunt, Terrified, Muzzled,
+ * Embargo) keep their own gates where the action happens, and
+ * `status-actions.spec.ts` holds each of those gates to its row here.
+ *
+ * ORDER MATTERS for the rows with a `turn`. `canAct` walks them top to
+ * bottom and stops at the first that takes the turn, so it decides which
+ * line prints and whether a paralysis roll is drawn at all. That draw is
+ * part of the seeded stream the combat golden pins, so the turn rows sit
+ * first, in the order `canAct` always checked them.
+ *
+ * EoS rules, by row:
+ *  - sleep, napping, nightmare, frozen and petrified hold the whole turn;
+ *    cringe and recharging take exactly one turn;
+ *  - paralysis keeps its skip chance, and on a turn it spares everything works;
+ *  - confusion allows everything; a step, a swing or a THROW may go off in
+ *    a random direction (`confusionRedirectChance`);
+ *  - immobilized (Bind, Wrap, Sand Tomb, Spider Web, Arena Trap) and Ingrain
+ *    stop WALKING only. Until 2026-10-06 immobilized took the whole turn, so
+ *    a Sand Tombed player could not even eat an Oran Berry.
+ */
+export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
+    // ─── Turn takers, in `canAct`'s order ───
+    cringe: { ...NOTHING, turn: 'lostOnce', refusedKey: 'dungeon.log.status.cringe.blocked' },
+    recharging: { ...NOTHING, turn: 'lostOnce', refusedKey: 'dungeon.log.status.recharging.blocked' },
+    sleep: { ...NOTHING, turn: 'lost', refusedKey: 'dungeon.log.status.sleep.blocked' },
+    // Separate lines for the three sleeps: a nap ends in a full heal and a
+    // nightmare in HP gone, and the player needs to know which one it is.
+    napping: { ...NOTHING, turn: 'lost', refusedKey: 'dungeon.log.status.napping.blocked' },
+    nightmare: { ...NOTHING, turn: 'lost', refusedKey: 'dungeon.log.status.nightmare.blocked' },
+    freeze: { ...NOTHING, turn: 'lost', refusedKey: 'dungeon.log.status.freeze.blocked' },
+    petrified: { ...NOTHING, turn: 'lost', refusedKey: 'dungeon.log.status.petrified.blocked' },
+    paralysis: {
+        ...FREE,
+        turn: { skipChance: () => BALANCE.paralysisSkipChance },
+        refusedKey: 'dungeon.log.status.paralysis.blocked',
+    },
+    // Rolled LAST, so it only draws on a turn the holder would otherwise
+    // have taken: the same rule paralysis keeps, and what stops two coin-flip
+    // states forking the seeded stream by where they sit in the array.
+    infatuation: {
+        ...FREE,
+        turn: { skipChance: () => BALANCE.infatuationSkipChance },
+        refusedKey: 'dungeon.log.status.infatuation.blocked',
+    },
+
+    // ─── Held in place: no walking, everything else ───
+    immobilized: { ...FREE, move: false, refusedKey: 'dungeon.log.status.immobilized.blocked' },
+    ingrain: { ...FREE, move: false, refusedKey: 'dungeon.log.status.ingrain.anchored' },
+
+    // ─── Narrowed, gated where the action happens ───
+    // Only damaging moves and the regular attack (`terrifiedBlocksMove`, and
+    // the resolver for the swing). Status moves still work.
+    terrified: { ...FREE, attack: false },
+    // Can't use or throw items (`isEmbargoed`, in ItemUseHandler).
+    embargo: { ...FREE, useItem: false, throwItem: false },
+    // Can't EAT (`isMuzzled`). Orbs and non-food seeds still work, so the
+    // column stays true: the narrowing lives in the item handler.
+    muzzled: FREE,
+    // Taunt, Encore, Torment and Disable shut certain MOVES
+    // (`canEntityUseMove`). The moveset as a whole is still open.
+    taunt: FREE,
+    encore: FREE,
+    torment: FREE,
+    disable: FREE,
+
+    // ─── Everything allowed ───
+    confusion: FREE,
+    poison: FREE,
+    badPoison: FREE,
+    burn: FREE,
+    yawn: FREE,
+    protect: FREE,
+    reflect: FREE,
+    lightScreen: FREE,
+    safeguard: FREE,
+    mist: FREE,
+    leechSeed: FREE,
+    curse: FREE,
+    perishSong: FREE,
+    blinker: FREE,
+    exposed: FREE,
+    invisible: FREE,
+    magnetRise: FREE,
+    whiffer: FREE,
+    sleepless: FREE,
+};
+
+/** The rows `canAct` asks, in table order. */
+const TURN_RULES = (Object.entries(STATUS_ACTIONS) as [StatusType, StatusActionRule][]).filter(
+    ([, rule]) => rule.turn !== undefined,
+);
+
+/**
+ * The first status on this body that refuses `action`, or null. Table order,
+ * so the line a refusal prints is stable across peers.
+ */
+export function statusRefusing(entity: DungeonEntity, action: StatusAction): StatusType | null {
+    const held = getStatuses(entity);
+    if (held.length === 0) return null;
+    for (const type of Object.keys(STATUS_ACTIONS) as StatusType[]) {
+        if (!STATUS_ACTIONS[type][action] && held.some(s => s.type === type)) return type;
+    }
+    return null;
+}
+
+/**
+ * What stops this body WALKING on a turn it gets: Ingrain or a hold
+ * (immobilized). The turn takers are left out on purpose, because they never
+ * reach a step at all. Read by the engine's `canMoveTo` (every AI step,
+ * every confusion redirect) and by the leader's own step in `DungeonPlayer`.
+ */
+export function walkBlocker(entity: DungeonEntity): StatusType | null {
+    const held = getStatuses(entity);
+    if (held.length === 0) return null;
+    for (const type of Object.keys(STATUS_ACTIONS) as StatusType[]) {
+        const rule = STATUS_ACTIONS[type];
+        if (rule.move || rule.turn !== undefined) continue;
+        if (held.some(s => s.type === type)) return type;
+    }
+    return null;
+}
+
 /**
  * The sleep family (doc 30 §1.1): every state that means "this Pokémon is
  * asleep", rather than just the one called Sleep.
@@ -1119,10 +1281,7 @@ export class StatusEngine {
         // it found it. Applied on the way IN rather than when the cringe is
         // consumed, so the speed is already up for the turn the flinch costs.
         if (type === 'cringe' && abilityBoostsSpeedOnCringe(entity)) {
-            const before = entity.stats.travelSpeed ?? 1;
-            const after = Math.min(4, before + BALANCE.abilities.speedLevelsPerBoost);
-            if (after !== before) {
-                entity.stats.travelSpeed = after;
+            if (raiseTravelSpeedBase(entity.stats, BALANCE.abilities.speedLevelsPerBoost) !== 0) {
                 addMessage?.('dungeon.log.ability.movement-speed-up', {
                     name: entity.speciesName,
                     ability: entity.stats.ability ?? '',
@@ -1148,6 +1307,27 @@ export class StatusEngine {
         entity: DungeonEntity,
         addMessage?: AddMessage,
         env?: StatusTickEnv,
+    ): { damage: number } {
+        const result = this.tickStatuses(entity, addMessage, env);
+        this.tickTravelSpeed(entity, addMessage);
+        return result;
+    }
+
+    /**
+     * The speed counters' half of a tick (`travel-speed.ts`): each timed
+     * change counts down on the holder's own clock, and one ending says so
+     * when it moved the level. No roll, so it is safe to run on a copy that
+     * does not own the body's statuses (a puppet's enemies).
+     */
+    tickTravelSpeed(entity: DungeonEntity, addMessage?: AddMessage): void {
+        const changed = tickTravelSpeedChanges(entity.stats);
+        if (changed) addMessage?.(travelSpeedRestoredKey(changed), { name: entity.speciesName });
+    }
+
+    private tickStatuses(
+        entity: DungeonEntity,
+        addMessage: AddMessage | undefined,
+        env: StatusTickEnv | undefined,
     ): { damage: number } {
         const statuses = entity.statuses;
         if (!statuses || statuses.length === 0) return { damage: 0 };
@@ -1458,63 +1638,24 @@ export class StatusEngine {
 
     /**
      * Whether the entity may act this turn. Emits the skip message itself.
-     * Cringe is consumed here (it only ever skips one turn).
+     * Every rule is a `turn` row of `STATUS_ACTIONS`, walked in table order.
+     * A one-turn state (cringe, recharging) is spent here.
+     *
+     * A hold (immobilized) is NOT here any more. It stops walking only, and
+     * that is `walkBlocker`'s question, asked where a step is decided.
      */
     canAct(entity: DungeonEntity, addMessage?: AddMessage): boolean {
-        if (hasStatus(entity, 'cringe')) {
-            this.remove(entity, 'cringe');
-            entity.updateStatusIndicator?.(entity.statuses ?? []);
-            addMessage?.('dungeon.log.status.cringe.blocked', { name: entity.speciesName });
-            return false;
-        }
-        // Hyper Beam / Giga Impact aftermath — consumed like cringe (one
-        // skipped turn), applied by the resolver on a successful hit
-        if (hasStatus(entity, 'recharging')) {
-            this.remove(entity, 'recharging');
-            entity.updateStatusIndicator?.(entity.statuses ?? []);
-            addMessage?.('dungeon.log.status.recharging.blocked', { name: entity.speciesName });
-            return false;
-        }
-        if (hasStatus(entity, 'sleep')) {
-            addMessage?.('dungeon.log.status.sleep.blocked', { name: entity.speciesName });
-            return false;
-        }
-        // The other two sleeps (G4d). Separate lines rather than one "is
-        // asleep" branch over SLEEP_STATUSES, because the player needs to
-        // know WHICH one it is: a nap ends in a full heal and a nightmare
-        // ends in HP gone, and "X is fast asleep" for all three would hide
-        // the only fact worth acting on.
-        if (hasStatus(entity, 'napping')) {
-            addMessage?.('dungeon.log.status.napping.blocked', { name: entity.speciesName });
-            return false;
-        }
-        if (hasStatus(entity, 'nightmare')) {
-            addMessage?.('dungeon.log.status.nightmare.blocked', { name: entity.speciesName });
-            return false;
-        }
-        if (hasStatus(entity, 'freeze')) {
-            addMessage?.('dungeon.log.status.freeze.blocked', { name: entity.speciesName });
-            return false;
-        }
-        if (hasStatus(entity, 'immobilized')) {
-            addMessage?.('dungeon.log.status.immobilized.blocked', { name: entity.speciesName });
-            return false;
-        }
-        if (hasStatus(entity, 'petrified')) {
-            addMessage?.('dungeon.log.status.petrified.blocked', { name: entity.speciesName });
-            return false;
-        }
-        if (hasStatus(entity, 'paralysis') && this.rng() < BALANCE.paralysisSkipChance) {
-            addMessage?.('dungeon.log.status.paralysis.blocked', { name: entity.speciesName });
-            return false;
-        }
-        // Infatuation (doc 30 §1.1): half the turns go to mooning at the one
-        // who charmed it. Rolled LAST so it only draws on a turn the holder
-        // would otherwise have taken — the same discipline paralysis keeps,
-        // and what stops two coin-flip states from forking the seeded stream
-        // by the order they happen to sit in the array.
-        if (hasStatus(entity, 'infatuation') && this.rng() < BALANCE.infatuationSkipChance) {
-            addMessage?.('dungeon.log.status.infatuation.blocked', { name: entity.speciesName });
+        if (getStatuses(entity).length === 0) return true;
+        for (const [type, rule] of TURN_RULES) {
+            if (!hasStatus(entity, type)) continue;
+            const turn = rule.turn!;
+            if (typeof turn === 'object') {
+                if (this.rng() >= turn.skipChance()) continue;
+            } else if (turn === 'lostOnce') {
+                this.remove(entity, type);
+                entity.updateStatusIndicator?.(entity.statuses ?? []);
+            }
+            if (rule.refusedKey) addMessage?.(rule.refusedKey, { name: entity.speciesName });
             return false;
         }
         return true;
