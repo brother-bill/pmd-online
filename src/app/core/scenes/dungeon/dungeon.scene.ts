@@ -108,6 +108,7 @@ import type {
     FloorEventBody,
     FloorIntent,
     PeerDisplacement,
+    PeerItemFlight,
     PeerSelfEffect,
     PeerStrikeTiming,
     ReplicatedHit,
@@ -120,6 +121,7 @@ import {
     type HostThrowRequest,
     type HostThrowSettlement,
     type HostThrowTicket,
+    type LocalThrowCue,
 } from '../../../shared/lib/dungeon/turn-system/item-use-handler';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
@@ -209,7 +211,7 @@ import {
 import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
 import { chebyshev, manhattan } from '../../../shared/lib/dungeon/grid-util';
 import { GhostStepQueue } from '../../../shared/lib/dungeon/ghost-step-queue';
-import { animateItemThrow, whirlThrower } from '../../../shared/lib/dungeon/item-throw-animation';
+import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../../../shared/lib/dungeon/item-throw-animation';
 import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-animation';
 import { itemThrowPath } from '../../../shared/lib/dungeon/turn-system/item-throw-path';
 import {
@@ -423,6 +425,7 @@ type ResolvedStrikeEvent = Extract<FloorEventBody, { kind: 'strikeResolved' }>;
 
 /** An item outcome the floor host ordered (`FloorSyncService.onItemUsed`). */
 type UsedItemEvent = Extract<FloorEventBody, { kind: 'itemUsed' }>;
+type PeerThrewEvent = Extract<FloorEventBody, { kind: 'peerThrew' }>;
 
 /**
  * The floor's weather, in the log. Keyed off the weather id so a pool entry
@@ -558,6 +561,12 @@ export class DungeonScene extends BaseScene {
      * seq: how to finish each one's turn.
      */
     private readonly ownThrows = new Map<number, (settled: HostThrowSettlement) => void>();
+    /**
+     * Teammates' thrown items reported on the floor before their flight
+     * landed HERE, by tile (`landPeerDrop`): each is put down at the landing,
+     * unless somebody snatched it or a ledger sync settled it first.
+     */
+    private readonly dropsInFlight = new Map<string, { cancelled: boolean }>();
     private sparResultDialog?: DialogRef<SparResultChoice, SparResultDialogComponent>;
     /** Seeded (pre-rank-offset) spawn tile — MP peer-roster seeding needs it. */
     private mpSeededSpawn: { x: number; y: number } | null = null;
@@ -1315,9 +1324,11 @@ export class DungeonScene extends BaseScene {
                 followUp: false,
             }, spd);
         } else if (action.type === 'throwItem' && action.itemKey) {
-            // Peers replay the flight from our tile (visual; damage lands
-            // via the regular enemy-damage report)
-            this.floorSync.reportThrow(this.playerAdapter.direction, action.itemKey, spd);
+            // A throw that flew is on the wire from its whirl
+            // (`announceOwnThrow`, or `sendOwnThrow` for the host's to
+            // resolve). One that never left the bag (an Embargo) still
+            // spent the turn, and there is nothing for peers to replay.
+            this.floorSync.submitIntent({ kind: 'wait', spd });
         } else if (action.type === 'wait') {
             this.floorSync.submitIntent({ kind: 'wait', spd });
         } else if (action.type === 'useItem' || action.type === 'giveItem') {
@@ -3553,6 +3564,7 @@ export class DungeonScene extends BaseScene {
             };
             this.turnEngine.onPlayerActionCommitted = action =>
                 this.mirrorActionToParty(action);
+            this.turnEngine.onLocalThrow = cue => this.announceOwnThrow(cue);
             this.turnEngine.onPlayerStrikeResolving = () => this.floorSync.holdStrikeReports();
             this.turnEngine.onPlayerStrikeHit = strike => this.mirrorStrikeToParty(strike);
             // Host-authoritative combat, as a non-host (doc 55 §4.4): our
@@ -3696,29 +3708,17 @@ export class DungeonScene extends BaseScene {
             // occupied. That is the "dropping items not synced… player host
             // doesn't see it" half of the 2026-09-21 owner report, and it
             // was a symptom of the claim never arriving, not of the drop.
-            this.floorSync.onPeerItemDropped = (at, itemKey, count, catchIt) => {
-                this.dungeonState.setItemAt(at.x, at.y, itemKey, count);
-                EventBus.emit(AppEvents.ITEM_DROPPED, {
-                    x: at.x,
-                    y: at.y,
-                    itemKey,
-                    count,
-                    replicated: true,
-                });
-                // …thrown to US (doc 06 §3.6): catch it. A pickup, not a
-                // meal — the claim it makes is what keeps it in one bag. A
-                // downed player's intents are dropped unanswered, so a body
-                // catches nothing and the item waits on the floor.
-                if (catchIt && !this.floorSync.isSelfDowned()) {
-                    this.turnEngine?.catchThrownItem(at, itemKey, count);
-                }
-            };
+            this.floorSync.onPeerItemDropped = (at, itemKey, count, catchIt, byPeerId) =>
+                this.landPeerDrop(at, itemKey, count, catchIt, byPeerId);
             // Somebody else got there first (SNATCH, owner ruling
             // 2026-09-21). Take the item off our floor whether or not we
             // were racing for it — `onClaimRejected` above handles the bag
             // and the message when we WERE, and says nothing when we were
             // just a bystander watching a teammate pick something up.
-            this.floorSync.onItemSnatched = at => this.removeFloorItemAt(at.x, at.y);
+            this.floorSync.onItemSnatched = at => {
+                this.cancelDropInFlight(at);
+                this.removeFloorItemAt(at.x, at.y);
+            };
             // A wholesale ledger sync: our first snapshot as a mid-floor
             // joiner, or a heal after a desync. Make our floor say what the
             // shared one says — no more, no less.
@@ -7721,43 +7721,11 @@ export class DungeonScene extends BaseScene {
         const own = item.peerId === this.session.selfId;
         const settle = own ? this.ownThrows.get(item.seq) : undefined;
         if (own) this.ownThrows.delete(item.seq);
-        const flight = item.flight;
         const launchMs = item.hitDelayMs ?? 0;
-        const flightMs = flight?.impactMs ?? Math.max(0, (item.impactMs ?? 0) - launchMs);
-        if (!own) {
-            const ghost = this.ghostSprites.get(item.peerId);
-            const dir = (item.direction || ghost?.direction || 'down') as Direction8;
-            this.attackTimeline.strike(
-                item.peerId,
-                { hitDelayMs: launchMs, animMs: launchMs },
-                {
-                    swing: () => {
-                        if (!ghost) return;
-                        ghost.direction = dir;
-                        this.playGhostPose(item.peerId, 'Throw');
-                    },
-                    hit: () => undefined,
-                    idle: () => undefined,
-                },
-                { startDelayMs: ghost?.steps.drainsInMs() ?? 0 },
-            );
-        }
-        // Behind the throw that lets it go: the flight, then the landing.
-        this.attackTimeline.strike(
-            item.peerId,
-            { hitDelayMs: flightMs, animMs: flightMs },
-            {
-                swing: () => {
-                    if (!flight) return;
-                    void this.playThrowTween(
-                        { itemKey: item.itemKey, from: flight.from, to: flight.to, pierce: flight.pierce },
-                        { whirl: false },
-                    );
-                },
-                hit: () => undefined,
-                idle: () => undefined,
-            },
-        );
+        // Our own leader whirled when we threw (`sendOwnThrow`).
+        if (!own) this.swingThrowingGhost(item.peerId, item.direction, launchMs);
+        this.flyThrownItem(item.peerId, item.itemKey, item.flight,
+            item.flight?.impactMs ?? Math.max(0, (item.impactMs ?? 0) - launchMs));
         const landInMs = this.attackTimeline.outcomeDelayMs(item.peerId);
         const warp = getItemDef(item.itemKey)?.effect.kind === 'warp';
         for (const hit of item.hits ?? []) {
@@ -7993,35 +7961,149 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * A teammate threw an item — replay the flight from their tile with the
-     * same wall/arc rules (visual only: the thrower's client owns the damage
-     * and reports it through the enemy-damage intent).
+     * A teammate's throw that met nothing the floor host owns (`peerThrew`):
+     * the same three beats as a host-resolved one — the throw on their ghost,
+     * the flight when it lets go, the landing — along the flight the thrower
+     * sent. Visual only: the thrower reports where the item came to rest
+     * (`itemDropped`), and that waits for this landing (`landPeerDrop`).
+     *
+     * A thrower too old to send its flight is replayed the way it always
+     * was: from their tile, along our own board's path, at once.
      */
-    private renderPeerThrow(t: { peerId: string; direction: string; itemKey: string }): void {
+    private renderPeerThrow(t: PeerThrewEvent): void {
+        const flight = t.flight ?? this.guessPeerThrowFlight(t);
+        if (!flight) return;
+        const launchMs = t.hitDelayMs ?? 0;
+        this.swingThrowingGhost(t.peerId, t.direction, launchMs);
+        this.flyThrownItem(t.peerId, t.itemKey, flight, flight.impactMs ?? itemThrowFlightMs(flight.from, flight.to));
+    }
+
+    /** An older thrower's flight: from their tile, with our board's wall/arc rules. */
+    private guessPeerThrowFlight(t: PeerThrewEvent): PeerItemFlight | undefined {
         const engine = this.turnEngine;
         const peer = this.session
             .peersOnFloor(this.dungeonTurnStore.floorNumber())
             .find(p => p.peerId === t.peerId);
-        if (!engine || !peer) return;
         const def = getItemDef(t.itemKey);
-        if (!def) return;
-        const pierce = def.throwable?.pierce ?? false;
+        if (!engine || !peer || !def) return undefined;
         const from = { x: peer.x, y: peer.y };
-        const { landing } = itemThrowPath(
-            def, from, t.direction as Direction8, `peer-${t.peerId}`, engine,
+        const { landing } = itemThrowPath(def, from, t.direction as Direction8, `peer-${t.peerId}`, engine);
+        return { from, to: landing, pierce: def.throwable?.pierce ?? false };
+    }
+
+    /**
+     * A teammate's throw, beat one, on their attack timeline: their ghost
+     * turns and throws when its walk (and any swing before) is done, and
+     * holds the item for `launchMs` — the thrower's whirl.
+     */
+    private swingThrowingGhost(peerId: string, direction: string | undefined, launchMs: number): void {
+        const ghost = this.ghostSprites.get(peerId);
+        const dir = (direction || ghost?.direction || 'down') as Direction8;
+        this.attackTimeline.strike(
+            peerId,
+            { hitDelayMs: launchMs, animMs: launchMs },
+            {
+                swing: () => {
+                    if (!ghost) return;
+                    ghost.direction = dir;
+                    this.playGhostPose(peerId, 'Throw');
+                },
+                hit: () => undefined,
+                idle: () => undefined,
+            },
+            { startDelayMs: ghost?.steps.drainsInMs() ?? 0 },
         );
-        void this.playThrowTween(
-            { itemKey: t.itemKey, from, to: landing, pierce },
-            { whirl: false },
+    }
+
+    /**
+     * A throw's flight, behind the swing that lets it go: the item leaves
+     * the thrower's tile then and lands `flightMs` later — which is when the
+     * thrower's `outcomeDelayMs` says its hits, and its drop, are drawn.
+     */
+    private flyThrownItem(peerId: string, itemKey: string, flight: PeerItemFlight | undefined, flightMs: number): void {
+        this.attackTimeline.strike(
+            peerId,
+            { hitDelayMs: flightMs, animMs: flightMs },
+            {
+                swing: () => {
+                    if (!flight) return;
+                    void this.playThrowTween(
+                        { itemKey, from: flight.from, to: flight.to, pierce: flight.pierce },
+                        { whirl: false },
+                    );
+                },
+                hit: () => undefined,
+                idle: () => undefined,
+            },
         );
-        // The owner's ITEM_DROPPED report carries the actual resting tile,
-        // including occupied-tile backtracking. Never mint a second guessed drop.
-        // Face the thrower's ghost the way they threw
-        const ghost = this.ghostSprites.get(t.peerId);
-        if (ghost) {
-            ghost.direction = t.direction as Direction8;
-            this.playGhostPose(t.peerId, 'Throw');
+    }
+
+    /**
+     * Our throw met nothing the floor host owns (the floor, a wall, a catch,
+     * a body), and its whirl is starting: it goes on the wire NOW, with the
+     * flight it takes and the whirl's length, as the turn's mirror. Sent at
+     * the turn's commit it trailed the drop we report at our own landing,
+     * and teammates saw the item appear on the floor with no throw at all
+     * (owner playtest 2026-10-06).
+     */
+    private announceOwnThrow(cue: LocalThrowCue): boolean {
+        if (!this.session.isActive() || !this.playerAdapter) return false;
+        this.floorSync.reportThrow(cue.direction, cue.itemKey, this.playerAdapter.stats.travelSpeed ?? 1, {
+            flight: cue.flight,
+            hitDelayMs: cue.hitDelayMs,
+        });
+        return true;
+    }
+
+    /**
+     * A teammate's item on the floor (doc 10 §2). One they THREW is reported
+     * at their own landing, and ours can be later — their ghost was still
+     * walking, or the throw reached us late — so it is put down when the
+     * throw lands HERE (`outcomeDelayMs`), never while it is still in the
+     * air. Anything else they drop has no swing in progress and lands at
+     * once.
+     */
+    private landPeerDrop(at: GridPosition, itemKey: string, count: number, catchIt: boolean, byPeerId: string): void {
+        const land = () => {
+            this.dungeonState.setItemAt(at.x, at.y, itemKey, count);
+            EventBus.emit(AppEvents.ITEM_DROPPED, {
+                x: at.x,
+                y: at.y,
+                itemKey,
+                count,
+                replicated: true,
+            });
+            // …thrown to US (doc 06 §3.6): catch it. A pickup, not a
+            // meal — the claim it makes is what keeps it in one bag. A
+            // downed player's intents are dropped unanswered, so a body
+            // catches nothing and the item waits on the floor.
+            if (catchIt && !this.floorSync.isSelfDowned()) {
+                this.turnEngine?.catchThrownItem(at, itemKey, count);
+            }
+        };
+        const waitMs = this.attackTimeline.outcomeDelayMs(byPeerId);
+        if (waitMs <= 0) {
+            land();
+            return;
         }
+        const tile = `${at.x},${at.y}`;
+        const floor = this.dungeonTurnStore.floorNumber();
+        const pending = { cancelled: false };
+        this.dropsInFlight.set(tile, pending);
+        this.afterMs(waitMs, () => {
+            if (this.dropsInFlight.get(tile) === pending) this.dropsInFlight.delete(tile);
+            if (pending.cancelled || floor !== this.dungeonTurnStore.floorNumber()) return;
+            land();
+        });
+    }
+
+    /** Somebody took a thrown item before it landed here: it never lands. */
+    private cancelDropInFlight(at: GridPosition): void {
+        const tile = `${at.x},${at.y}`;
+        const pending = this.dropsInFlight.get(tile);
+        if (!pending) return;
+        pending.cancelled = true;
+        this.dropsInFlight.delete(tile);
     }
 
     /**
@@ -8193,6 +8275,9 @@ export class DungeonScene extends BaseScene {
         }[],
     ): void {
         if (ledger.length === 0) return;
+        // The ledger is the whole truth, a throw still in the air included.
+        for (const pending of this.dropsInFlight.values()) pending.cancelled = true;
+        this.dropsInFlight.clear();
         for (const { at, item } of ledger) {
             if (item.by !== undefined) {
                 this.dungeonState.pickUpItem(at.x, at.y);

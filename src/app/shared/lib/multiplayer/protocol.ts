@@ -449,6 +449,12 @@ export type FloorIntent =
      * I threw an item. The sheet is optional for older hosts; host-combat
      * throws include it so damage and secondary effects resolve once, on the
      * floor host, just like a `strike`.
+     *
+     * One WITHOUT a sheet is a throw that met nothing the host owns (the
+     * floor, a wall, a teammate's catch), sent as the thrower's whirl starts:
+     * `flight` is where it really went and `hitDelayMs` the whirl, so every
+     * screen plays the wind-up, then the flight, then the landing — and the
+     * ground item, which the thrower reports at its landing, after them.
      */
     | {
           kind: 'throwItem';
@@ -456,6 +462,7 @@ export type FloorIntent =
           itemKey: string;
           spd?: number;
           sheet?: CombatSheet;
+          flight?: PeerItemFlight;
           hitDelayMs?: number;
           animMs?: number;
       }
@@ -802,7 +809,12 @@ export type FloorEventBody =
           status?: string[];
           boosts?: Record<string, number>;
       }
-    /** A peer threw an item — replay the flight from their tile (visual). */
+    /**
+     * A peer threw an item that met nothing the host owns — replay it
+     * (visual): the throw at once, the flight `hitDelayMs` later, along
+     * `flight` when the thrower sent one (else from their tile, along our
+     * own board's path).
+     */
     | {
           kind: 'peerThrew';
           peerId: string;

@@ -206,7 +206,7 @@ timeline at all, so they land before their flight or swing.
 | Faint (teammate) | partial | log + banner; ghost dims to 0.25 from presence; no faint animation |
 | Status puff / badge | enemies yes (not held to the hit); teammates badge only | `enemyEffectSet`; presence `st` → `peer-status-rigs.ts` |
 | Stat-change arrow | enemies yes; teammates persistent badge only, no one-shot arrow | `enemyEffectSet`; presence `stg` |
-| Item throw | flight only | `peerThrew` → `renderPeerThrow`, from the presence tile; the ghost turns, never plays a throw |
+| Item throw | flight only | `peerThrew` → `renderPeerThrow`, from the presence tile; the ghost turns, never plays a throw (before ticket 8; see §4.8 as built) |
 | Item use (orbs …) | **no** | sent as `wait` |
 | Eating | **no** | sent as `wait`; belly is not in presence |
 | Level-up | **no** | presence `level` updates the mirror silently |
@@ -497,6 +497,25 @@ As built (ticket 8, throws and hand-offs):
 - **A throw the host saw land on nothing** comes back with no hits and the
   `throw-landed` line; its thrower puts the item down on the flight's end
   (`thrownItemRestingAt`), so the drop is ordered once.
+- **A throw that stays local** (the floor, a wall, a catch, a body) goes on
+  the wire as its whirl STARTS (`ItemUseHandler.announceThrow` →
+  `TurnEngine.onLocalThrow` → `DungeonScene.announceOwnThrow`): `throwItem`
+  without a sheet, with the thrower's own `flight` and `hitDelayMs`, as the
+  turn's mirror (`itemOnWire`, so the commit sends nothing more; a throw
+  that never flew mirrors as `wait`). `FloorHost.validate` passes both to
+  `peerThrew`, and `renderPeerThrow` plays it on the same three beats as
+  `renderThrownItem` (`swingThrowingGhost`, `flyThrownItem`). Until
+  2026-10-06 it went at the turn's COMMIT, after the thrower's whole flight
+  and after the drop it ends in, so every other screen got the item on the
+  floor first and no throw at all (owner playtest 2026-10-06).
+- **The ground item waits for the landing.** A drop is reported at the
+  THROWER's landing, which can be earlier than an observer's (its ghost was
+  still walking, the throw reached it late). `landPeerDrop` puts a
+  teammate's drop down after their `outcomeDelayMs` — the landing of the
+  throw on OUR timeline — never while it is in the air. A snatch of that
+  tile, or a ledger sync, before then cancels it (`dropsInFlight`).
+  `coop-throw-visuals.spec.ts` holds the order on the screen that did not
+  throw: hit, miss, empty floor, by either the host or a guest.
 - **`give`.** An equip (`ITEM_GIVEN` on the leader) and a throw a teammate
   catches send a non-spending `peerCue {cue: 'give', itemKey,
   targetPeerId?}`; every other screen logs `dungeon.log.party.peer-gave` /

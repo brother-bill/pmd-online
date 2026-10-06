@@ -734,6 +734,16 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         expect(state.peers[PEER].spent).toBe(1);
         expect(host.validate(state, PEER, { kind: 'wait' })).toEqual([]);
     });
+
+    it("a throw's flight and whirl reach its peers, so they replay it in the thrower's order", () => {
+        const flight = { from: { x: 5, y: 5 }, to: { x: 1, y: 5 }, pierce: false, impactMs: 144 };
+        const [threw] = new FloorHost(2).validate(seedCombat(seedState()), PEER, {
+            kind: 'throwItem', direction: 'left', itemKey: 'rock_brown', flight, hitDelayMs: 180, animMs: 180,
+        });
+        expect(threw.body).toEqual({
+            kind: 'peerThrew', peerId: PEER, direction: 'left', itemKey: 'rock_brown', flight, hitDelayMs: 180, animMs: 180,
+        });
+    });
 });
 
 /** One opening-roster enemy, as the scene seeds it. */
