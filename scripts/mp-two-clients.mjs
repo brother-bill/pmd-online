@@ -106,7 +106,8 @@
  *    the bag picker, and the refund when the host refuses.
  *  - `--combat` asks whether two screens agree about one hit: the number,
  *    the log line, and whether the enemy is still standing (doc 55 §6.1).
- *    It reads `__pmdTestApi.combatTrace()` on both clients after every hit.
+ *    It reads `__pmdTestApi.combatTrace()` on both clients after every hit,
+ *    and ends with the non-host throwing a Gravelerock (doc 55 ticket 8).
  *  - `--stadium` asks whether a hat is replicated at all — what one client
  *    wears against what the other one DRAWS, which is a question no single
  *    browser can answer (owner 2026-09-22).
@@ -1083,8 +1084,12 @@ async function runCombatScenario(a, b) {
         });
 
     const hits = [];
-    /** One strike by `attacker` on `enemy`, read on both screens. */
-    const strike = async (attacker, enemy) => {
+    /**
+     * One strike by `attacker` on `enemy`, read on both screens. With
+     * `throwKey` it is that item, thrown from the bag through the real action
+     * path instead (doc 55 ticket 8: resolved on the floor host too).
+     */
+    const strike = async (attacker, enemy, throwKey) => {
         const observer = otherOf(attacker);
         // Both at the round's prompt: the attacker to swing, the observer so
         // that ITS wait, after the read, is what closes the round.
@@ -1108,7 +1113,14 @@ async function runCombatScenario(a, b) {
         const said = (t, tag) => t.log.slice(before[tag].log.length).filter(l => l.includes(enemy.species));
 
         await face(attacker, at);
-        await attacker.page.evaluate(m => window.__pmdTestApi.useMove(m), move[attacker.tag]);
+        if (throwKey) {
+            await attacker.page.evaluate(key => {
+                window.__pmdTestApi.addToRunInventory(key, 1);
+                window.__pmdTestApi.throwAt(key);
+            }, throwKey);
+        } else {
+            await attacker.page.evaluate(m => window.__pmdTestApi.useMove(m), move[attacker.tag]);
+        }
 
         // The attacker's own screen resolves the swing first: a number, a
         // miss, or the body going.
@@ -1157,10 +1169,11 @@ async function runCombatScenario(a, b) {
                 window.__pmdTestApi
                     .mpLog()
                     // `attack` from the floor host (and under an older one),
-                    // `strike` from a non-host on a host-combat floor (doc 55 §4.4)
-                    .filter(e => e.t > from && e.kind === 'intent-out' && / (attack|strike)\b/.test(e.detail ?? ''))
+                    // `strike` from a non-host on a host-combat floor (doc 55 §4.4),
+                    // `throwItem` for a thrown item
+                    .filter(e => e.t > from && e.kind === 'intent-out' && / (attack|strike|throwItem)\b/.test(e.detail ?? ''))
                     .map(e => {
-                        const kind = / strike\b/.test(e.detail) ? 'strike' : 'attack';
+                        const kind = / strike\b/.test(e.detail) ? 'strike' : / throwItem\b/.test(e.detail) ? 'throwItem' : 'attack';
                         return `${kind} ${/\(self-host\)/.test(e.detail) ? '(self-host)' : '→host'}`;
                     })[0] ?? null,
             mpFrom,
@@ -1199,7 +1212,7 @@ async function runCombatScenario(a, b) {
 
         const mark = ok => (ok ? '✓' : '✗');
         console.log(
-            `  hit ${n}  ${attacker.tag} → ${enemy.species} (${enemy.id})  ·  floor host ${hostNow}` +
+            `  hit ${n}  ${attacker.tag}${throwKey ? ` throws ${throwKey}` : ''} → ${enemy.species} (${enemy.id})  ·  floor host ${hostNow}` +
                 `  ·  ${attacker.tag}'s intent ${intent ?? '(none logged)'}${killed ? '  ·  KO' : ''}`,
         );
         console.log(
@@ -1259,6 +1272,26 @@ async function runCombatScenario(a, b) {
                 break;
             }
         }
+    }
+
+    // ── a thrown item (doc 55 ticket 8) ──────────────────────────────────
+    //
+    // The non-host throws a Gravelerock at an enemy left standing: the floor
+    // host resolves it from the thrower's sheet, and both screens must draw
+    // the one number its `itemUsed` carries.
+    const thrower = otherOf(host);
+    const standing = [];
+    for (const enemy of roster) if (await whereIs(enemy)) standing.push(enemy);
+    if (standing.length) {
+        const target = standing[0];
+        console.log(`\n  ${target.species} (${target.id}), ${thrower.tag} throws a Gravelerock\n`);
+        await stage(target);
+        const record = await strike(thrower, target, 'gravelerock');
+        if (!record.view[thrower.tag].drew.length && record.view[thrower.tag].state?.alive) {
+            failures.push(`${thrower.tag}'s Gravelerock drew no number on its own screen`);
+        }
+    } else {
+        note('no enemy left standing for the throw step; it was skipped');
     }
 
     // ── the verdict ──────────────────────────────────────────────────────

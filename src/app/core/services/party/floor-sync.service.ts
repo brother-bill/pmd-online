@@ -52,6 +52,7 @@ import type {
 import type { SharedEnemyRoster } from '../../../shared/lib/multiplayer/enemy-roster';
 import type {
     HostStrikeOutcome,
+    HostThrowOutcome,
     PeerVitals,
     StrikeResolver,
 } from '../../../shared/lib/multiplayer/floor-host';
@@ -700,6 +701,26 @@ export class FloorSyncService {
 
     /** Item actions awaiting an ordered outcome or refusal. */
     private readonly ownItems = new Map<number, string>();
+    /** Our host-resolved throws awaiting an outcome or refusal (doc 55 ticket 8). */
+    private readonly ownThrows = new Set<number>();
+    /**
+     * FLOOR HOST: enemies our OWN host-resolved throws knocked out. Our engine
+     * did not defeat them — the resolver only wrote their HP — so the ordered
+     * `enemyDefeated` settles them here as it does a teammate's kill.
+     */
+    private readonly ownThrowKills = new Set<string>();
+    /**
+     * FLOOR HOST, host-combat floor: resolve a thrown item that carries its
+     * thrower's sheet (doc 55 ticket 8) — ours included — and return the
+     * outcome, or why it was refused. Called once `FloorHost` admitted it.
+     */
+    onThrowIntent?: (
+        from: string,
+        seq: number,
+        intent: Extract<FloorIntent, { kind: 'throwItem' }>,
+    ) => HostThrowOutcome | StrikeRefusal;
+    /** The floor host refused one of OUR throws; its spend is released already. */
+    onThrowRefused?: (seq: number, reason: StrikeRefusal) => void;
     onItemRefused?: (itemKey: string) => void;
     onItemIntent?: (from: string, seq: number, intent: Extract<FloorIntent, { kind: 'useItem' }>) => ItemResolution | StrikeRefusal;
     onItemUsed?: (item: Extract<FloorEventBody, { kind: 'itemUsed' }>, hosting: boolean) => void | Promise<void>;
@@ -1433,6 +1454,10 @@ export class FloorSyncService {
         this.pendingWorldReports = [];
         this._desync.set(null);
         this.ownItems.clear();
+        this.ownThrows.clear();
+        this.ownThrowKills.clear();
+        this.onThrowIntent = undefined;
+        this.onThrowRefused = undefined;
         this.onItemRefused = undefined;
         this.onItemIntent = undefined;
         this.onItemUsed = undefined;
@@ -1548,6 +1573,29 @@ export class FloorSyncService {
             this.ownItems.set(seq, intent.itemKey);
         });
         return sent;
+    }
+
+    /**
+     * One of OUR throws, for the floor host to resolve (doc 55 ticket 8) —
+     * on a host-combat floor, the host's own included, which it handles
+     * inline. Numbered, retried and deduped like a strike. Returns its seq,
+     * which the host's `itemUsed` / `strikeRefused` will name, or null when it
+     * was not sent (not a host-combat floor, a desync, a recovery).
+     * `numbered` hears the seq before anything can answer it — on the floor
+     * host the answer comes back inside this call.
+     */
+    submitThrow(
+        intent: Extract<FloorIntent, { kind: 'throwItem' }>,
+        numbered?: (seq: number) => void,
+    ): number | null {
+        if (!this.hostResolvesCombat() && !this.strikesViaHost()) return null;
+        const seqs: number[] = [];
+        this.submitNumbered(intent, seq => {
+            seqs.push(seq);
+            this.ownThrows.add(seq);
+            numbered?.(seq);
+        });
+        return seqs[0] ?? null;
     }
 
     /**
@@ -2455,6 +2503,15 @@ export class FloorSyncService {
         if (intent.kind === 'move' && !this.state.peers[from]) {
             this.state = upsertPeer(this.state, from, intent.to, intent.roomIndex);
         }
+        // A throw that carries its thrower's sheet is the host's to resolve
+        // (doc 55 ticket 8). One without (an older peer) keeps `peerThrew`.
+        if (intent.kind === 'throwItem' && intent.sheet && seq !== undefined && this.state.combat === 'host') {
+            const events = this.host.throwItem(this.state, from, seq, intent,
+                () => this.onThrowIntent?.(from, seq, intent) ?? 'sheet');
+            mplog('host-validate', `throw #${seq} from ${sid(from)} →`, events.map(e => e.body.kind).join(','));
+            this.broadcastAndApply(events);
+            return;
+        }
         if (intent.kind === 'useItem' && seq !== undefined) {
             const events = this.host.useItem(this.state, from, seq, intent,
                 () => this.onItemIntent?.(from, seq, intent) ?? 'sheet');
@@ -2834,10 +2891,13 @@ export class FloorSyncService {
         // (doc 55 §4.4): nothing removed or paid for it here, so it takes
         // the same path a teammate's does. `creditedDefeats` keeps a kill
         // this client did settle (a thrown item) from paying twice.
+        // So is the host's own kill with a thrown item (`ownThrowKills`).
         const ownKillIsOrdered = !this.host && this.state.combat === 'host';
         if (
             event.body.kind === 'enemyDefeated' &&
-            (event.body.byPeerId !== this.session.selfId || ownKillIsOrdered)
+            (event.body.byPeerId !== this.session.selfId ||
+                ownKillIsOrdered ||
+                this.ownThrowKills.delete(event.body.enemyId))
         ) {
             this.onEnemyDefeated?.(
                 event.body.enemyId,
@@ -2916,7 +2976,15 @@ export class FloorSyncService {
             );
         }
         if (event.body.kind === 'itemUsed') {
-            if (event.body.peerId === this.session.selfId) this.ownItems.delete(event.body.seq);
+            if (event.body.peerId === this.session.selfId) {
+                this.ownItems.delete(event.body.seq);
+                this.ownThrows.delete(event.body.seq);
+                if (this.host && event.body.action === 'throw') {
+                    for (const hit of event.body.hits ?? []) {
+                        if (hit.fainted && hit.targetEnemyId) this.ownThrowKills.add(hit.targetEnemyId);
+                    }
+                }
+            }
             this.waitForEffect(this.onItemUsed?.(event.body, this.host !== null));
         }
         if (event.body.kind === 'peerThrew' && event.body.peerId !== this.session.selfId) {
@@ -2942,6 +3010,7 @@ export class FloorSyncService {
                 const item = this.ownItems.get(event.body.seq);
                 this.ownItems.delete(event.body.seq);
                 if (item) this.onItemRefused?.(item);
+                else if (this.ownThrows.delete(event.body.seq)) this.onThrowRefused?.(event.body.seq, event.body.reason);
                 else this.onStrikeRefused?.(event.body.seq, event.body.reason);
             }
         }

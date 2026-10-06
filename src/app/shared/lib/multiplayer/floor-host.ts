@@ -8,6 +8,7 @@ import type {
     FloorEventBody,
     FloorIntent,
     GridPos,
+    PeerItemFlight,
     PeerSelfEffect,
     PeerVfxHit,
     ReplicatedHit,
@@ -78,6 +79,26 @@ export interface HostStrikeOutcome {
     animMs?: number;
     /** A later swing of a turn its first swing already spent. */
     followUp?: boolean;
+}
+
+/**
+ * A thrown item the floor host resolved (doc 55 ticket 8) — what its scene's
+ * engine hands back for `FloorHost.throwItem` to order as one `itemUsed`.
+ */
+export interface HostThrowOutcome {
+    /** The way it was thrown. */
+    direction: string;
+    /** The thrower's tile when it resolved. */
+    at: GridPos;
+    /** The flight on the host's board, with its launch → landing time. */
+    flight: PeerItemFlight;
+    /** One hit per body the host owns on the line, in flight order. */
+    hits: ReplicatedHit[];
+    /** Aftermath on the thrower's own body: the owner applies it. */
+    self?: PeerSelfEffect;
+    log: LogLine[];
+    /** Enemies it knocked out, in the order they fell. */
+    defeats: readonly string[];
 }
 
 /** Admits a `strike` and resolves it: the outcome, or why it would not. */
@@ -960,6 +981,54 @@ export class FloorHost {
         })]);
     }
 
+    /**
+     * A thrown item from `from` that carries its thrower's sheet (doc 55
+     * ticket 8): admitted and charged exactly like a strike, resolved by the
+     * scene's engine, and ordered as ONE `itemUsed` (`action: 'throw'`) with
+     * its flight, its hits and their timing — then the KOs and what they set
+     * off, as a strike's are. A throw with no sheet (an older peer) is not
+     * this: it takes `validate`'s `peerThrew` path, as it always has.
+     *
+     * `impactMs` is swing start → landing: the thrower's whirl
+     * (`hitDelayMs`) plus the flight, so every screen lands the number when
+     * its own tween does.
+     */
+    throwItem(
+        state: FloorSimState,
+        from: string,
+        seq: number,
+        intent: Extract<FloorIntent, { kind: 'throwItem' }>,
+        resolve: () => HostThrowOutcome | StrikeRefusal,
+    ): FloorEvent[] {
+        const refusal = this.strikeRefusal(state, from, intent.spd) ?? (state.peers[from] ? null : 'sheet');
+        if (refusal) return [this.refuseStrike(from, seq, refusal)];
+        const outcome = resolve();
+        if (typeof outcome === 'string') return [this.refuseStrike(from, seq, outcome)];
+        const { log, after } = this.strikeAftermath(state, from, outcome.hits, outcome.defeats, outcome.log);
+        const fit = fitStrikeOutcome({ log, strikes: [{ vfx: [], hits: outcome.hits }] });
+        const hitDelayMs = fitStrikeMs(intent.hitDelayMs);
+        const animMs = fitStrikeMs(intent.animMs);
+        const impactMs = fitStrikeMs((intent.hitDelayMs ?? 0) + (outcome.flight.impactMs ?? 0));
+        const used = this.emit({
+            kind: 'itemUsed',
+            peerId: from,
+            seq,
+            itemKey: intent.itemKey,
+            action: 'throw',
+            direction: outcome.direction,
+            at: { ...outcome.at },
+            flight: outcome.flight,
+            ...(intent.spd !== undefined ? { spd: intent.spd } : {}),
+            hits: fit.strikes[0]?.hits ?? [],
+            ...(outcome.self && Object.keys(outcome.self).length > 0 ? { self: outcome.self } : {}),
+            log: fit.log,
+            ...(hitDelayMs !== undefined ? { hitDelayMs } : {}),
+            ...(animMs !== undefined ? { animMs } : {}),
+            ...(impactMs !== undefined ? { impactMs } : {}),
+        });
+        return this.spendAndMaybeAdvance(state, [used, ...after.map(body => this.emit(body))]);
+    }
+
     refuseStrike(peerId: string, seq: number, reason: StrikeRefusal): FloorEvent {
         return this.emit({ kind: 'strikeRefused', peerId, seq, reason });
     }
@@ -990,11 +1059,52 @@ export class FloorHost {
         seq: number,
         outcome: HostStrikeOutcome,
     ): FloorEvent[] {
-        const hits = outcome.strikes.flatMap(strike => strike.hits);
-        const log = [...outcome.log];
+        const { log, after } = this.strikeAftermath(
+            state,
+            from,
+            outcome.strikes.flatMap(strike => strike.hits),
+            outcome.defeats,
+            outcome.log,
+        );
+        const fit = fitStrikeOutcome({ log, strikes: outcome.strikes });
+        const hitDelayMs = fitStrikeMs(outcome.hitDelayMs);
+        const animMs = fitStrikeMs(outcome.animMs);
+        const resolved = this.emit({
+            kind: 'strikeResolved',
+            peerId: from,
+            seq,
+            moveName: outcome.moveName,
+            direction: outcome.direction,
+            at: { ...outcome.at },
+            ...(outcome.spd !== undefined ? { spd: outcome.spd } : {}),
+            strikes: fit.strikes,
+            ...(outcome.self && Object.keys(outcome.self).length > 0 ? { self: outcome.self } : {}),
+            log: fit.log,
+            ...(hitDelayMs !== undefined ? { hitDelayMs } : {}),
+            ...(animMs !== undefined ? { animMs } : {}),
+            ...(outcome.followUp ? { followUp: true as const } : {}),
+        });
+        return this.spendAndMaybeAdvance(state, [resolved, ...after.map(body => this.emit(body))]);
+    }
+
+    /**
+     * What a resolved action's hits set off on the floor, ordered behind it
+     * (`resolvedStrike`, `throwItem`): an `enemyDefeated` with the frozen EXP
+     * roster per KO in the order they fell, a fallen escort, a fallen
+     * outlaw's mission, the calm shopkeeper's assault — and the lines those
+     * add to the action's log.
+     */
+    private strikeAftermath(
+        state: FloorSimState,
+        from: string,
+        hits: readonly ReplicatedHit[],
+        defeats: readonly string[],
+        outcomeLog: readonly LogLine[],
+    ): { log: LogLine[]; after: FloorEventBody[] } {
+        const log = [...outcomeLog];
         const after: FloorEventBody[] = [];
         const fallen = new Set<string>();
-        for (const enemyId of outcome.defeats) {
+        for (const enemyId of defeats) {
             if (fallen.has(enemyId) || isEnemyDefeated(state, enemyId)) continue;
             fallen.add(enemyId);
             after.push({
@@ -1025,25 +1135,7 @@ export class FloorHost {
             log.push(logLine('dungeon.log.shop.thief'));
             after.push({ kind: 'shopTurnedHostile', byPeerId: from, value: 0 });
         }
-        const fit = fitStrikeOutcome({ log, strikes: outcome.strikes });
-        const hitDelayMs = fitStrikeMs(outcome.hitDelayMs);
-        const animMs = fitStrikeMs(outcome.animMs);
-        const resolved = this.emit({
-            kind: 'strikeResolved',
-            peerId: from,
-            seq,
-            moveName: outcome.moveName,
-            direction: outcome.direction,
-            at: { ...outcome.at },
-            ...(outcome.spd !== undefined ? { spd: outcome.spd } : {}),
-            strikes: fit.strikes,
-            ...(outcome.self && Object.keys(outcome.self).length > 0 ? { self: outcome.self } : {}),
-            log: fit.log,
-            ...(hitDelayMs !== undefined ? { hitDelayMs } : {}),
-            ...(animMs !== undefined ? { animMs } : {}),
-            ...(outcome.followUp ? { followUp: true as const } : {}),
-        });
-        return this.spendAndMaybeAdvance(state, [resolved, ...after.map(body => this.emit(body))]);
+        return { log, after };
     }
 
     /** Prefer an owner who picked it; otherwise transfer to a present owner. */

@@ -1,5 +1,5 @@
 import type { RemotePeerEntity } from './remote-peer-entity';
-import { resolvePartyItem } from './party-strike-resolver';
+import { resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
 import type { DamageSource, FatalDamage } from './defeat-report';
 import { trapDef, trapDisplayName } from '../../../config/trap-table';
 import type { Scene } from 'phaser';
@@ -283,16 +283,31 @@ export class TurnEngine implements TurnEngineContext {
 
     private itemOnWire = false;
 
-    configurePartyItems(send: ItemUseHandler['sendUse'], enabled: () => boolean): void {
+    configurePartyItems(
+        send: ItemUseHandler['sendUse'],
+        enabled: () => boolean,
+        sendThrow?: ItemUseHandler['sendThrow'],
+    ): void {
         this.itemHandler.partyItemsEnabled = enabled;
         this.itemHandler.sendUse = send ? (key, user, resolve) => {
             this.itemOnWire = true;
             send(key, user, resolve);
         } : undefined;
+        // A throw that went to the host is on the wire already: the turn's
+        // commit must not mirror it again as a legacy `throwItem`.
+        this.itemHandler.sendThrow = sendThrow ? request => {
+            this.itemOnWire = true;
+            return sendThrow(request);
+        } : undefined;
     }
 
     resolvePartyItemUse(mirror: RemotePeerEntity, itemKey: string, floorSeed: number, seq: number, resolve: boolean) {
         return resolvePartyItem(this.itemHandler, this, mirror, itemKey, { floorSeed, seq }, resolve);
+    }
+
+    /** FLOOR HOST: a teammate's (or our own) thrown item, on its action's stream (doc 55 ticket 8). */
+    resolvePartyThrow(mirror: RemotePeerEntity, itemKey: string, floorSeed: number, seq: number) {
+        return resolvePartyThrow(this.itemHandler, this, mirror, itemKey, { floorSeed, seq });
     }
     readonly statusEngine = new StatusEngine();
 
@@ -4619,6 +4634,23 @@ export class TurnEngine implements TurnEngineContext {
         this.queueReplicatedMoveAnim(enemyId, () =>
             enemy.executeAction({ type: 'move', direction, targetPosition: to }, this),
         );
+    }
+
+    /**
+     * MP, off the floor host: a host-resolved item moved this enemy (a thrown
+     * Warp Seed, doc 55 ticket 8). The grid takes it NOW, so the ordered
+     * events behind it find the enemy where the host has it; the body is the
+     * caller's to draw there when the throw lands. Returns the enemy when it
+     * moved.
+     */
+    displaceReplicatedEnemy(enemyId: string, to: GridPosition): DungeonEntity | undefined {
+        const enemy = this.enemies.find(e => e.id === enemyId);
+        if (!enemy || enemy.stats.hp <= 0) return undefined;
+        const from = { ...enemy.position };
+        if (from.x === to.x && from.y === to.y) return enemy;
+        if (!this.entityGrid.claimStep(enemy, from, to)) return undefined;
+        this.store.syncEntities(this.snapshotEntities());
+        return enemy;
     }
 
     /** Replay a host-ordered escort step on a puppet client. */

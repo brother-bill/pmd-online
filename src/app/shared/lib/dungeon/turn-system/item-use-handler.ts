@@ -38,7 +38,9 @@ import { BALANCE } from '../../../config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { CombatResolver } from './combat-resolver';
 import { logLine, type LogLine } from './log-line';
-import type { PeerSelfEffect, ReplicatedHit } from '../../multiplayer/protocol';
+import type { PeerItemFlight, PeerSelfEffect, ReplicatedHit } from '../../multiplayer/protocol';
+import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation';
+import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 
 
 /**
@@ -113,6 +115,15 @@ export function isCatchableThrow(def: ItemDef): boolean {
     return !def.throwable?.damage && !def.throwable?.applyEffectOnHit;
 }
 
+/**
+ * What a thrown item does to whoever it hits: the item's own damage, which
+ * Power Pitcher IQ raises. Read off the THROWER's body, so on the floor host
+ * it is the thrower's sheet that decides it (doc 55 ticket 8).
+ */
+export function thrownItemDamage(def: ItemDef, thrower: DungeonEntity): number {
+    return Math.round((def.throwable?.damage ?? 0) * iqThrowDamageMultiplier(thrower));
+}
+
 /** "<who> used the <what>!" — the line every orb and room effect opens with. */
 const usedItem = (user: DungeonEntity, item: string): LogLine =>
     logLine('dungeon.log.item.used', { name: user.speciesName, item });
@@ -129,10 +140,109 @@ export interface ItemResolution {
     log: LogLine[];
 }
 
+/**
+ * What the floor host's board takes a thrown item's hit for (doc 55 ticket
+ * 8): an enemy or an escort. A player-side body is its owner's.
+ */
+function isHostResolvedTarget(target: DungeonEntity): boolean {
+    return !target.isPlayer && !target.isRemotePeer;
+}
+
+/** One body as a thrown item found it — what its hit is measured against. */
+interface BodyState {
+    hp: number;
+    statuses: Set<string>;
+    stages: Record<string, number>;
+    position: GridPosition;
+}
+
+function bodyState(body: DungeonEntity): BodyState {
+    return {
+        hp: body.stats.hp,
+        statuses: new Set((body.statuses ?? []).map(status => status.type)),
+        stages: { ...(body.stats.statStages as unknown as Record<string, number>) },
+        position: { ...body.position },
+    };
+}
+
+/** The wire's account of one thrown-item hit: what changed, measured. */
+function hitFrom(body: DungeonEntity, before: BodyState, damage: number, fainted: boolean): ReplicatedHit {
+    const hit: ReplicatedHit = body.id.startsWith('escort-')
+        ? { targetEscortId: body.id, damage }
+        : { targetEnemyId: body.id, damage };
+    const status = (body.statuses ?? []).map(entry => entry.type).filter(type => !before.statuses.has(type));
+    if (status.length > 0) hit.status = status;
+    const stages = body.stats.statStages as unknown as Record<string, number>;
+    const boosts: Record<string, number> = {};
+    for (const [key, stage] of Object.entries(before.stages)) {
+        if (stages[key] !== stage) boosts[key] = stages[key] - stage;
+    }
+    if (Object.keys(boosts).length > 0) hit.boosts = boosts;
+    // An overkill's clamp to 0 is not a heal.
+    const healed = fainted ? 0 : body.stats.hp - (before.hp - damage);
+    if (healed > 0) hit.heal = healed;
+    const { x, y } = body.position;
+    if (x !== before.position.x || y !== before.position.y) {
+        hit.displacement = { from: before.position, to: { x, y } };
+    }
+    hit.hpAfter = Math.max(0, body.stats.hp);
+    if (fainted) hit.fainted = true;
+    return hit;
+}
+
+/** What the floor host's board made of one thrown item (`resolveHostThrow`). */
+export interface HostThrowResolution {
+    /** The flight on the host's board: thrower's tile → where it stopped. */
+    flight: PeerItemFlight;
+    /** One hit per body the host owns on the line, in flight order. */
+    hits: ReplicatedHit[];
+    /** Enemies it knocked out, in the order they fell. */
+    defeats: string[];
+}
+
+/** One of the leader's throws, for the floor host to resolve (`sendThrow`). */
+export interface HostThrowRequest {
+    itemKey: string;
+    /** The thrower's body: the scene reads its `CombatSheet` off it. */
+    thrower: DungeonEntity;
+    direction: Direction8;
+    /** Swing start → the item leaving the hand (the whirl). */
+    hitDelayMs: number;
+}
+
+/**
+ * How a host-resolved throw ended for its thrower: its outcome was drawn,
+ * the host refused it, or no answer came in time.
+ */
+export type HostThrowSettlement = 'drawn' | 'refused' | 'lost';
+
+/**
+ * Where a host-resolved throw that met nothing on the host's board came to
+ * rest (doc 55 ticket 8): the end of its flight, when the host said it
+ * landed. Its THROWER puts it down there — the one client whose bag it left,
+ * so the drop is ordered exactly once. Undefined for a throw that hit
+ * something, or vanished.
+ */
+export function thrownItemRestingAt(item: {
+    flight?: PeerItemFlight;
+    hits?: readonly ReplicatedHit[];
+    log: readonly LogLine[];
+}): GridPosition | undefined {
+    if (!item.flight || (item.hits?.length ?? 0) > 0) return undefined;
+    return item.log.some(line => line.key === 'dungeon.log.item.throw-landed') ? { ...item.flight.to } : undefined;
+}
+
+/** A throw on its way to the floor host. Settles once its outcome is drawn. */
+export interface HostThrowTicket {
+    settled: Promise<HostThrowSettlement>;
+}
+
 export class ItemUseHandler {
     /** Installed only on host-combat floors. Bag validation/spending stays here. */
     partyItemsEnabled?: () => boolean;
     sendUse?: (itemKey: string, user: DungeonEntity, resolve: boolean) => void;
+    /** Host-combat floors: a throw at a host-owned body goes here (`throwViaHost`). */
+    sendThrow?: (request: HostThrowRequest) => HostThrowTicket | null;
 
     /** Synchronous: the caller holds this action's private RNG stream. */
     resolveHostUse(itemKey: string, user: DungeonEntity, context: TurnEngineContext, resolve = true): ItemResolution {
@@ -370,6 +480,14 @@ export class ItemUseHandler {
             ? targets.find(t => t.isRemotePeer || t.isAlly || t.isPlayer)
             : undefined;
 
+        // Host-combat floor (doc 55 ticket 8): a throw that reaches anything
+        // the floor host owns is the host's to resolve. A body, a catch and a
+        // miss stay here — they are about bags and teammates, which are ours.
+        const sendThrow = this.partyItemsEnabled?.() ? this.sendThrow : undefined;
+        if (sendThrow && !body && !catcher && targets.some(isHostResolvedTarget)) {
+            return this.throwViaHost(itemKey, def, entity, targets, context, sendThrow);
+        }
+
         context.addMessage('dungeon.log.item.threw', {
             name: entity.speciesName,
             item: itemName,
@@ -426,24 +544,7 @@ export class ItemUseHandler {
             // effect (doc 10 §2 owner authority). Thrown damage at peers
             // stays out (friendly-fire policy undecided).
             if (target.isRemotePeer) {
-                if (
-                    def.throwable?.applyEffectOnHit &&
-                    isSupportiveEffect(def.effect.kind)
-                ) {
-                    EventBus.emit(AppEvents.PEER_ITEM_HIT, {
-                        peerEntityId: target.id,
-                        itemKey,
-                    });
-                    context.addMessage('dungeon.log.item.throw-hit', {
-                        item: itemName,
-                        name: target.speciesName,
-                    });
-                } else {
-                    context.addMessage('dungeon.log.item.throw-bounced', {
-                        item: itemName,
-                        name: target.speciesName,
-                    });
-                }
+                this.throwAtTeammate(def, itemKey, target, context);
                 continue;
             }
             // Orbs activate through Use, not Throw. A hit used to consume the
@@ -454,9 +555,7 @@ export class ItemUseHandler {
                 });
             }
             if (def.throwable?.damage) {
-                // Power Pitcher IQ boosts thrown-item damage.
-                const dmg = Math.round(def.throwable.damage * iqThrowDamageMultiplier(entity));
-                await this.dealDamage(target, dmg, entity, context, itemName);
+                await this.dealDamage(target, thrownItemDamage(def, entity), entity, context, itemName);
             }
             if (def.throwable?.applyEffectOnHit) {
                 await this.execute(def.effect, def, entity, target, context);
@@ -475,6 +574,136 @@ export class ItemUseHandler {
 
         this.store.removeFromInventory(itemKey);
         return true;
+    }
+
+    /**
+     * A thrown item reached a remote teammate's mirror. Supportive throws
+     * ride an intent to the OWNER, who applies the real effect (doc 10 §2
+     * owner authority); anything else bounces off.
+     */
+    private throwAtTeammate(
+        def: ItemDef,
+        itemKey: string,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+    ): void {
+        if (def.throwable?.applyEffectOnHit && isSupportiveEffect(def.effect.kind)) {
+            EventBus.emit(AppEvents.PEER_ITEM_HIT, {
+                peerEntityId: target.id,
+                itemKey,
+            });
+            context.addMessage('dungeon.log.item.throw-hit', {
+                item: def.name,
+                name: target.speciesName,
+            });
+        } else {
+            context.addMessage('dungeon.log.item.throw-bounced', {
+                item: def.name,
+                name: target.speciesName,
+            });
+        }
+    }
+
+    /**
+     * The thrower's half of a host-resolved throw (doc 55 ticket 8). The item
+     * leaves the bag at decision time, as PP does for a strike; a teammate on
+     * the line is still reached from here. Then the throw goes to the floor
+     * host, and what it did to anything else — flight, numbers, statuses, a
+     * warp, the log — lands when its outcome does (`sendThrow`). Nothing is
+     * rolled here.
+     *
+     * A refusal hands the item back: the host says the throw never happened.
+     * A silence does not, because a late outcome still lands on every copy.
+     * (A host whose board had nothing on the line answers with where the item
+     * came to rest; the scene puts it down, `thrownItemRestingAt`.)
+     */
+    private async throwViaHost(
+        itemKey: string,
+        def: ItemDef,
+        entity: DungeonEntity,
+        targets: readonly DungeonEntity[],
+        context: TurnEngineContext,
+        send: NonNullable<ItemUseHandler['sendThrow']>,
+    ): Promise<boolean> {
+        this.store.removeFromInventory(itemKey);
+        for (const target of targets) {
+            if (target.isRemotePeer) this.throwAtTeammate(def, itemKey, target, context);
+        }
+        const ticket = send({ itemKey, thrower: entity, direction: entity.direction, hitDelayMs: ITEM_THROW_LAUNCH_MS });
+        const settled: HostThrowSettlement = ticket ? await ticket.settled : 'refused';
+        if (settled === 'refused') this.store.addToInventory(itemKey);
+        if (settled !== 'drawn') {
+            context.addMessage('dungeon.log.party.throw-lost', { name: entity.speciesName, item: def.name });
+        }
+        return true;
+    }
+
+    /**
+     * FLOOR HOST: a thrown item, resolved from the thrower's body (doc 55
+     * ticket 8) — on a mirror its `CombatSheet` was folded onto, standing on
+     * its ordered tile and facing the way it threw. The flight is this
+     * board's: the same `itemThrowPath` the thrower's own screen walks, with
+     * the sheet's pierce and Gap Prober. Each body the host owns on it (an
+     * enemy, an escort) takes the hit for real: the item's damage (Power
+     * Pitcher read off the sheet) and its on-hit effect, through the same
+     * executors a local throw uses. A player-side body is skipped — its
+     * owner's, and the thrower already reached it.
+     *
+     * Synchronous on purpose: the caller holds the action's private RNG
+     * stream (`resolvePartyThrow`). Lines go to `context.addMessage` and
+     * nothing is defeated here — the fallen are returned, and the ordered
+     * `enemyDefeated` that follows does the rest on every screen. The item
+     * is never put down here: with nothing on the line, the flight ends on
+     * its resting tile and the thrower drops it.
+     */
+    resolveHostThrow(itemKey: string, thrower: DungeonEntity, context: TurnEngineContext): HostThrowResolution {
+        const from = { ...thrower.position };
+        const def = getItemDef(itemKey);
+        if (!def) return { flight: { from, to: from, pierce: false }, hits: [], defeats: [] };
+        const pierce =
+            (def.throwable?.pierce ?? false) || iqPierceHurler(thrower) || thrownPierceFromHeldItem(thrower);
+        const { path, targets, landing } = itemThrowPath(
+            def, from, thrower.direction, thrower.id, context, pierce, iqGapProber(thrower),
+        );
+        context.addMessage('dungeon.log.item.threw', { name: thrower.speciesName, item: def.name });
+        const flightTo = (to: GridPosition): PeerItemFlight => ({
+            from, to: { ...to }, pierce, impactMs: Math.round(itemThrowFlightMs(from, to)),
+        });
+        if (targets.length === 0) {
+            const rest = this.dungeonState
+                ? thrownItemRest(path, pos => {
+                    const item = this.dungeonState!.getTileStateAt(pos.x, pos.y)?.hasItem;
+                    return !!item && !item.pickedUp;
+                })
+                : undefined;
+            context.addMessage(rest
+                ? logLine('dungeon.log.item.throw-landed', { item: def.name })
+                : logLine('dungeon.log.item.throw-vanished'));
+            return { flight: flightTo(rest ?? landing), hits: [], defeats: [] };
+        }
+        const hits: ReplicatedHit[] = [];
+        const defeats: string[] = [];
+        for (const target of targets.filter(isHostResolvedTarget)) {
+            const before = bodyState(target);
+            let damage = 0;
+            if (def.category === 'orb' && !def.throwable?.applyEffectOnHit) {
+                context.addMessage('story.dungeon.item.orb-thrown', { name: target.speciesName });
+            }
+            if (def.throwable?.damage) {
+                damage = thrownItemDamage(def, thrower);
+                this.woundWithItem(target, damage, thrower, context, def.name);
+            }
+            const fainted = before.hp > 0 && target.stats.hp <= 0;
+            if (fainted) {
+                target.stats.hp = 0;
+                context.addMessage('dungeon.log.combat.fainted', { name: target.speciesName });
+                if (!target.isAlly) defeats.push(target.id);
+            } else if (def.throwable?.applyEffectOnHit && def.effect.kind !== 'damage' && def.effect.kind !== 'teach-move') {
+                this.executeSync(def.effect, def, thrower, target, context);
+            }
+            hits.push(hitFrom(target, before, damage, fainted));
+        }
+        return { flight: flightTo(landing), hits, defeats };
     }
 
     /**
@@ -653,6 +882,48 @@ export class ItemUseHandler {
         chosenMove?: string,
     ): Promise<boolean> {
         const name = def.name;
+        if (effect.kind === 'damage') {
+            // Eaten/used blast items hit the tile in front of the user
+            const offset = DIRECTION_OFFSETS[user.direction];
+            const frontTarget =
+                target !== user
+                    ? target
+                    : offset
+                      ? context.getEntityAt({
+                            x: user.position.x + offset.x,
+                            y: user.position.y + offset.y,
+                        })
+                      : undefined;
+            if (!frontTarget || frontTarget.id === user.id) {
+                context.addMessage('dungeon.log.item.used-nothing', {
+                    name: user.speciesName,
+                    item: name,
+                });
+                return true;
+            }
+            await this.dealDamage(frontTarget, effect.amount, user, context, name);
+            return true;
+        }
+        if (effect.kind === 'teach-move') return this.teachMove(effect.move, def, target, context);
+        return this.executeSync(effect, def, user, target, context, chosenMove);
+    }
+
+    /**
+     * Every effect that finishes without waiting on anything — all but a
+     * blast item's damage (the defeat pipeline) and a TM (the keep-4 prompt).
+     * Split out so the floor host can resolve a thrown item's effect inside
+     * the action's own RNG stream, which an `await` would leak out of
+     * (`resolveHostThrow`, doc 55 ticket 8).
+     */
+    private executeSync(
+        effect: Exclude<ItemEffect, { kind: 'damage' | 'teach-move' }>,
+        def: ItemDef,
+        user: DungeonEntity,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+        chosenMove?: string,
+    ): boolean {
+        const name = def.name;
         switch (effect.kind) {
             case 'heal-hp': {
                 // Wise Healer IQ skill boosts healing by 15%.
@@ -778,29 +1049,6 @@ export class ItemUseHandler {
                 ) {
                     emitStatusBeam(statusBeamKey(effect.status), target.position);
                 }
-                return true;
-            }
-
-            case 'damage': {
-                // Eaten/used blast items hit the tile in front of the user
-                const offset = DIRECTION_OFFSETS[user.direction];
-                const frontTarget =
-                    target !== user
-                        ? target
-                        : offset
-                          ? context.getEntityAt({
-                                x: user.position.x + offset.x,
-                                y: user.position.y + offset.y,
-                            })
-                          : undefined;
-                if (!frontTarget || frontTarget.id === user.id) {
-                    context.addMessage('dungeon.log.item.used-nothing', {
-                        name: user.speciesName,
-                        item: name,
-                    });
-                    return true;
-                }
-                await this.dealDamage(frontTarget, effect.amount, user, context, name);
                 return true;
             }
 
@@ -966,9 +1214,6 @@ export class ItemUseHandler {
 
             case 'room-effect':
                 return this.executeRoomEffect(effect.effect, def, user, context);
-
-            case 'teach-move':
-                return this.teachMove(effect.move, def, target, context);
 
             case 'iq-gain':
                 // Gummis fill the belly AND raise IQ in-dungeon (doc 16) —
@@ -1292,6 +1537,26 @@ export class ItemUseHandler {
         return false;
     }
 
+    /**
+     * The HP half of an item's damage, which the floor host shares
+     * (`resolveHostThrow`): the hit and its line, nothing drawn and nothing
+     * defeated. The hit may leave HP below zero, as `dealDamage` expects.
+     */
+    private woundWithItem(
+        target: DungeonEntity,
+        damage: number,
+        attacker: DungeonEntity,
+        context: TurnEngineContext,
+        itemName: string,
+    ): void {
+        context.recordFatalDamage?.(target, { source: attacker.speciesName, move: itemName, damage });
+        target.stats.hp -= damage;
+        context.addMessage('dungeon.log.combat.took-damage-plain', {
+            name: target.speciesName,
+            damage,
+        });
+    }
+
     private async dealDamage(
         target: DungeonEntity,
         damage: number,
@@ -1299,12 +1564,7 @@ export class ItemUseHandler {
         context: TurnEngineContext,
         itemName: string,
     ): Promise<void> {
-        context.recordFatalDamage?.(target, { source: attacker.speciesName, move: itemName, damage });
-        target.stats.hp -= damage;
-        context.addMessage('dungeon.log.combat.took-damage-plain', {
-            name: target.speciesName,
-            damage,
-        });
+        this.woundWithItem(target, damage, attacker, context, itemName);
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {
             entityId: target.id,
             damage,

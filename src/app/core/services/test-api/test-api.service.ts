@@ -9,7 +9,7 @@ import type { Mission } from '@singularity/pmd-contracts';
 // which breaks jsdom unit suites that (transitively) import AppComponent.
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 import type { WeatherType } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
-import type { StatusType, TurnMessage } from '../../../shared/lib/dungeon/turn-system/entity-types';
+import type { EntityAction, StatusType, TurnMessage } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import { translateLine } from '../../../shared/lib/dungeon/turn-system/log-line';
 import type { EventBus as EventBusType } from '../../../shared/events/event-bus';
 import type { AppEvents as AppEventsType } from '../../../shared/events/event-types';
@@ -3032,8 +3032,18 @@ export class TestApiService {
             /**
              * Throw a bag item in a direction through the real action path
              * (same intent the ground menu's Throw submits) — MP probes use
-             * it to land supportive berries on teammates.
+             * it to land supportive berries on teammates, and the `--combat`
+             * scenario to throw at an enemy on a host-combat floor (doc 55
+             * ticket 8), where `throwItem` above would skip the turn loop.
              */
+            throwAt: (itemKey: string, direction?: string) => {
+                this.actionService.submitAction({
+                    type: 'throwItem',
+                    itemKey,
+                    ...(direction ? { direction: direction as EntityAction['direction'] } : {}),
+                });
+            },
+
             /** Put an item straight into the RUN inventory (dungeon bag). */
             addToRunInventory: (itemKey: string, count = 1) =>
                 this.store.addToInventory(itemKey, count),
