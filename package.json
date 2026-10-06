@@ -70,6 +70,7 @@
         "@ngx-translate/http-loader": "^16.0.1",
         "@pkmn/data": "^0.10.6",
         "@pkmn/dex": "^0.10.6",
+        "@sentry/browser": "^10.76.0",
         "@singularity/contracts": "workspace:*",
         "@singularity/ngx-auth": "workspace:*",
         "@singularity/ngx-ui": "workspace:*",

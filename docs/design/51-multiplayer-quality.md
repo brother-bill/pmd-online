@@ -572,7 +572,7 @@ release.
   bundle exposes `captureFeedback` (SDK ≥ 8), and feature-detects it at
   runtime. Without it, or with the loader blocked, the dialog says so and
   offers the copy fallback. It never says "sent" when nothing was.
-- In dev and e2e (`sentryLoaderUrl` empty) the send logs to the console, like
+- In dev and e2e (`sentryLoaderUrl`, since 2026-10-06 `sentryDsn`, empty) the send logs to the console, like
   `captureMessage` does today.
 
 *Landed (2026-09-30):* `issue-report.ts` (the summary, tags, attachments,
@@ -601,6 +601,28 @@ hook. No project setting needs to change. Choices the plan left open:
   Copy.
 - **Over the 3D café, the dialog opens as a full-view panel,** like the
   Options dialog it came from.
+
+*Changed (2026-10-06): reports are first-party.* The owner's playtest that
+day answered "An ad blocker or the network may have stopped it" on a
+healthy network, and the project had no issues at all in 14 days. The
+Loader Script came from js.sentry-cdn.com and uploaded to
+`*.ingest.sentry.io`, and every common block list carries both. So:
+- **The SDK is bundled.** `@sentry/browser` is a dependency. Its lazy chunk
+  (`crash-report/sentry-sdk.ts`, six named re-exports, about 30 KB gzip) is
+  fetched from the game's own origin on the first report.
+  `CrashReportService` calls `init` itself. `environment.sentryLoaderUrl` is
+  gone. The project's public DSN is now `environment.sentryDsn`.
+- **Uploads go through a tunnel.** Sentry's `tunnel` option is
+  `environment.sentryTunnel`, which is `/api/pmd/issues` in prod. That is
+  an api-time endpoint, behind the same `/api` proxy as every other call.
+  It forwards an envelope only when the envelope's DSN names this one
+  project. It also caps the body size and rate-limits per client. It is
+  api-time's own ticket, and until it is deployed every send through the
+  tunnel fails and reads `blocked`.
+- **The outcomes are unchanged.** The tunnel passes back Sentry's own
+  status, so `sent` is still a 2xx from Sentry. A chunk that cannot be
+  fetched, a refused upload (413, 429, 5xx) or a timeout reads `blocked`.
+  No DSN reads `unavailable`. The copy fallback is untouched.
 
 ## §7 Zosma shares the layer
 
