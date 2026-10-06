@@ -187,6 +187,14 @@ describe('party connection report formatting', () => {
             );
         });
 
+        it('says what the last Unstuck found, so a report shows why somebody needed it', () => {
+            const detail = 'buf=attack:Tackle prompt=closed engine=running last=4 active=- queued=0 '
+                + 'round=4 gate=closed spent=1/1 wire=0 fx=0 work=0 waiting=1 -> waiting (cleared buffer)';
+            const report = formatConnectionReport(diagnostics({ game: game({ lastUnstuck: detail }) }), [], t);
+            expect(report).toContain(`Last Unstuck on this floor: ${detail}`);
+            expect(formatConnectionReport(diagnostics({ game: game() }), [], t)).not.toContain('Last Unstuck');
+        });
+
         it('keeps a healed desync, and says when the device is not on a floor', () => {
             const healed = formatConnectionReport(
                 diagnostics({ game: game({ lastDesync: 'Intent buffer lost p2 #4' }) }),

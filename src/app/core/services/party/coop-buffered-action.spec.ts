@@ -11,6 +11,7 @@ import type { LogLine } from '../../../shared/lib/dungeon/turn-system/log-line';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 import type { FloorSyncService } from './floor-sync.service';
 import { FakeNet, type LinkedSession, dungeonPresence } from '../../../../testing/floor-sync-net.harness';
+import { runUnstuck, type UnstuckReport } from '../../../shared/lib/dungeon/turn-system/unstuck';
 
 /**
  * The buffered action in co-op (owner, 2026-10-06, after ticket #1568).
@@ -211,10 +212,12 @@ function bufferClient(net: FakeNet, id: string, partner: string): BufferClient {
     sync.engineDiagnostics = () => engine.roundDiagnostics();
     const desyncs: string[] = [];
     const resyncs: boolean[] = [];
+    // `DungeonScene.recoverFromDesync`: the first desync on a floor resyncs,
+    // any later one offers the rejoin instead (and leaves the floor paused).
     sync.onDesync = reason => {
         desyncs.push(reason);
         adapter.tickIdleWait();
-        if (engine.isHalted()) return;
+        if (engine.isHalted() || desyncs.length > 1) return;
         void sync.resync().then(healed => void resyncs.push(healed));
     };
 
@@ -441,3 +444,201 @@ describe('a buffered action in co-op either runs or is dropped, and never locks 
         expectHealthy(host, guest);
     });
 });
+
+/**
+ * Unstuck against the same two real clients (co-op ticket 2026-10-06), wired
+ * the way `DungeonScene.runUnstuck` wires it. Every case also checks what it
+ * must never do: spend a turn (nothing committed), skip an enemy turn (one
+ * world tick per round, the round unchanged unless the floor moved on by
+ * itself), or move the character.
+ */
+describe('Unstuck on a live co-op floor (ticket 2026-10-06)', () => {
+    let net: FakeNet;
+    let clients: BufferClient[];
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        net = new FakeNet();
+        clients = [];
+        runaway.length = 0;
+    });
+
+    afterEach(async () => {
+        for (const client of clients) await client.stop();
+        vi.useRealTimers();
+        expect(runaway).toEqual([]);
+    });
+
+    async function settle(passes = 4): Promise<void> {
+        for (let pass = 0; pass < passes; pass++) {
+            net.flush();
+            await vi.advanceTimersByTimeAsync(BALANCE.turnGateWakeBoundMs + 400);
+        }
+        net.flush();
+    }
+
+    async function pair() {
+        const host = bufferClient(net, HOST, GUEST);
+        const guest = bufferClient(net, GUEST, HOST);
+        clients.push(host, guest);
+        await settle();
+        return { host, guest };
+    }
+
+    /** `DungeonScene.runUnstuck`, against a harness client. */
+    async function unstuck(client: BufferClient): Promise<UnstuckReport> {
+        const run = runUnstuck({
+            leader: {
+                dropBufferedAction: () => client.actions.clearBuffered(),
+                releaseInputLocks: () => client.adapter.releaseInputLocks(),
+                get promptOpen() {
+                    return client.adapter.promptOpen;
+                },
+                buffered: () => client.actions.buffered(),
+            },
+            engine: client.engine,
+            floor: {
+                selfId: client.id,
+                roundDiagnostics: () => client.sync.roundDiagnostics(),
+                reopenTurnGate: () => client.sync.reopenTurnGate(),
+                resync: () => client.sync.resync(),
+                names: ids => ids.join(', '),
+            },
+            settle: () => new Promise(resolve => setTimeout(resolve, BALANCE.unstuckSettleMs)),
+        });
+        for (let pass = 0; pass < 6; pass++) {
+            net.flush();
+            await vi.advanceTimersByTimeAsync(BALANCE.unstuckSettleMs);
+        }
+        return run;
+    }
+
+    /** What Unstuck may never change on its own. */
+    function snapshot(client: BufferClient) {
+        return {
+            round: client.sync.round(),
+            ticks: client.ticks(),
+            committed: client.committed.length,
+            position: client.adapter.position,
+        };
+    }
+
+    it('a pick buffered while the round waits on a teammate: cleared, and nothing else moves', async () => {
+        const { host, guest } = await pair();
+        expect(guest.walker.press({ type: 'wait' })).toBe(true);
+        await settle(1);
+        guest.actions.submitAction({ type: 'attack', moveName: 'Tackle' });
+        const before = snapshot(guest);
+
+        const report = await unstuck(guest);
+        expect(report.outcome).toBe('waiting');
+        expect(report.line.key).toBe('dungeon.log.unstuck.with-cleared');
+        expect(report.detail).toContain('buf=attack:Tackle');
+        expect(report.detail).toContain('gate=closed');
+        expect(guest.actions.buffered()).toBeNull();
+        expect(guest.resyncs).toEqual([]);
+        expect(snapshot(guest)).toEqual(before);
+
+        // The round still completes the ordinary way, with one tick each.
+        expect(host.walker.press({ type: 'wait' })).toBe(true);
+        await settle();
+        expect(guest.sync.round()).toBe(before.round + 1);
+        expect(guest.ticks()).toBe(guest.sync.round());
+        expect(guest.committed).toHaveLength(before.committed);
+        expect(guest.canAct()).toBe(true);
+    });
+
+    it('step 1: a prompt something else locked is unlocked, and the turn is not spent', async () => {
+        const { guest } = await pair();
+        // A cutscene outro (a teammate's kill) locks the walker mid-prompt.
+        guest.walker.turnLocked = true;
+        expect(guest.canAct()).toBe(false);
+        const before = snapshot(guest);
+        const report = await unstuck(guest);
+        expect(report.outcome).toBe('released');
+        expect(guest.canAct()).toBe(true);
+        expect(snapshot(guest)).toEqual(before);
+    });
+
+    it('step 2: an action the host already ordered no longer holds the gate shut', async () => {
+        const { host, guest } = await pair();
+        expect(guest.walker.press({ type: 'wait' })).toBe(true);
+        expect(host.walker.press({ type: 'wait' })).toBe(true);
+        await settle();
+        expect(guest.canAct()).toBe(true);
+        // The stale copy of an ordered spend the #1568 report suspected: the
+        // host's watermark is past it, yet the guest still counts it.
+        const seen = guest.sync.roundDiagnostics()!;
+        const watermark = guest.sync['state']!.intentSeen![GUEST];
+        expect(watermark).toBeGreaterThan(0);
+        guest.sync['pendingSpends'].push(watermark);
+        guest.sync['refreshRoundSignals']();
+        guest.adapter.tickIdleWait();
+        await settle(1);
+        expect(guest.sync.myTurn()).toBe(false);
+        expect(guest.adapter.promptOpen).toBe(false);
+        const before = snapshot(guest);
+
+        const report = await unstuck(guest);
+        expect(report.outcome).toBe('gate');
+        expect(report.line).toEqual({ key: 'dungeon.log.unstuck.gate', params: { round: seen.round + 1 } });
+        expect(guest.canAct()).toBe(true);
+        expect(guest.resyncs).toEqual([]);
+        expect(snapshot(guest)).toEqual(before);
+    });
+
+    it('step 3: a floor left desynced (its own resync failed) is healed by the resync', async () => {
+        const { host, guest } = await pair();
+        const answer = host.session.onSnapshotRequest;
+        host.session.onSnapshotRequest = undefined;
+        guest.sync['failDesync']('forged for the spec');
+        await vi.advanceTimersByTimeAsync(BALANCE.floorResyncTimeoutMs + 100);
+        net.flush();
+        expect(guest.resyncs).toEqual([false]);
+        expect(guest.sync.desync()).toContain('did not arrive in time');
+        host.session.onSnapshotRequest = answer;
+
+        const report = await unstuck(guest);
+        expect(report.outcome).toBe('resynced');
+        expect(report.detail).toContain('desync');
+        expect(guest.sync.desync()).toBeNull();
+        await settle();
+        expect(guest.canAct()).toBe(true);
+        expect(guest.sync.roundDiagnostics()?.lastUnstuck ?? null).toBeNull(); // the scene records it, not FloorSync
+    });
+
+    it('step 3 refuses while a round is still playing out: no resync can drop a hit on us', async () => {
+        const { host, guest } = await pair();
+        expect(guest.walker.press({ type: 'wait' })).toBe(true);
+        await settle(1);
+        // Hold the guest's next world tick back: the round's scene effect
+        // has not finished, so FloorSync holds its events behind it.
+        let release!: () => void;
+        const held = new Promise<void>(resolve => { release = resolve; });
+        const tick = guest.sync.onRoundAdvanced!;
+        guest.sync.onRoundAdvanced = (round, engaged) => held.then(() => tick(round, engaged));
+        try {
+            expect(host.walker.press({ type: 'wait' })).toBe(true);
+            await settle(1);
+            expect(guest.sync.round()).toBe(1);
+            expect(guest.engine.roundDiagnostics().lastProcessedRound).toBe(0);
+            const before = snapshot(guest);
+            const report = await unstuck(guest);
+            expect(report.outcome).toBe('playing-out');
+            expect(report.line).toEqual({ key: 'dungeon.log.unstuck.playing-out', params: { round: 2 } });
+            expect(guest.resyncs).toEqual([]);
+            expect(guest.sync.desync()).toBeNull();
+            expect(snapshot(guest)).toEqual(before);
+        } finally {
+            release();
+            guest.sync.onRoundAdvanced = tick;
+        }
+
+        // The round finishes the ordinary way, its tick intact.
+        await settle();
+        expect(guest.ticks()).toBe(guest.sync.round());
+        expect(guest.canAct()).toBe(true);
+    });
+});
+
