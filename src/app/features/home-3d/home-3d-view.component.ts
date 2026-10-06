@@ -23,6 +23,8 @@ import { SceneService } from '../../core/services/scene/scene.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { getFurnitureDef, rotatedFootprint } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
+import { HOME_3D_CAMERA_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../shared/config/input-bindings.config';
+import { keyName, padButtonName } from '../../shared/components/dialog/controls-dialog/controls-labels';
 import { HOME_STYLES, homeStyleTrim, roomSurfaces } from '../../shared/config/home-style.config';
 import { SheetLoaderService } from '../../shared/lib/dungeon/sheets/sheet-loader.service';
 import type { Cell, PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
@@ -37,6 +39,7 @@ import {
     Home3dControls,
     bindHome3dInput,
     home3dCameraKeyGate,
+    home3dCameraRoutes,
     home3dHover,
     home3dTap,
     home3dTriggersFree,
@@ -46,11 +49,26 @@ import { home3dCursorRect, home3dPiece, home3dShell } from './home-3d-layout';
 import type { Home3dRoomArt } from './home-3d-room';
 import { Home3dScene, type Home3dSceneResident } from './home-3d-scene';
 
-/**
- * What the canvas answers to, for `aria-keyshortcuts`: the editor's cursor
- * keys (arrows, W/A/S/D, Enter) and the camera's (`HOME_3D_CAMERA_KEYS`).
- */
-const KEY_SHORTCUTS = 'ArrowUp ArrowLeft ArrowDown ArrowRight W A S D Enter Z X - = C';
+/** The editor's keys the canvas answers to: its four directions and confirm. W/A/S/D are fixed beside them. */
+const CANVAS_EDITOR_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.HOME_UP,
+    INPUT_ACTIONS.HOME_LEFT,
+    INPUT_ACTIONS.HOME_DOWN,
+    INPUT_ACTIONS.HOME_RIGHT,
+];
+
+/** A binding token as `aria-keyshortcuts` spells a key (`'shift+z'` → `Shift+Z`, `arrowup` → `ArrowUp`). */
+function ariaKey(token: string): string {
+    const names: Readonly<Record<string, string>> = {
+        ctrl: 'Control', alt: 'Alt', shift: 'Shift', space: 'Space', enter: 'Enter', escape: 'Escape',
+        arrowup: 'ArrowUp', arrowdown: 'ArrowDown', arrowleft: 'ArrowLeft', arrowright: 'ArrowRight',
+        backspace: 'Backspace', pageup: 'PageUp', pagedown: 'PageDown',
+    };
+    return token
+        .split('+')
+        .map(part => names[part] ?? (part.length === 1 ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1)))
+        .join('+');
+}
 
 /** One camera button: its command, its glyph and its name's key. */
 interface CameraButton {
@@ -104,7 +122,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
                 #canvas
                 tabindex="0"
                 role="img"
-                [attr.aria-keyshortcuts]="keyShortcuts"
+                [attr.aria-keyshortcuts]="keyShortcuts()"
                 [attr.aria-label]="description()"
                 aria-describedby="home3d-controls"></canvas>
             <div class="stage-tools" role="group" [attr.aria-label]="t('story.home.view3d.camera.label')">
@@ -131,7 +149,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
                 </div>
             }
         </div>
-        <p id="home3d-controls" class="controls">{{ t('story.home.view3d.controls') }}</p>
+        <p id="home3d-controls" class="controls">{{ t('story.home.view3d.controls', controlsParams()) }}</p>
     `,
     styles: [`
         /* Screen space inside the full view's zoom (FullViewComponent):
@@ -171,7 +189,45 @@ export class Home3dViewComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
 
-    protected readonly keyShortcuts = KEY_SHORTCUTS;
+    /**
+     * What the canvas answers to, for `aria-keyshortcuts`: the editor's
+     * cursor keys and confirm, W/A/S/D, and the camera's — all from the
+     * player's bindings, so a remap re-labels it.
+     */
+    protected readonly keyShortcuts = computed(() => {
+        this.bindings.bindings();
+        const tokens = [
+            ...CANVAS_EDITOR_ACTIONS.flatMap(action => this.bindings.keysFor(action)),
+            'w', 'a', 's', 'd',
+            ...this.bindings.keysFor(INPUT_ACTIONS.HOME_CONFIRM),
+            ...HOME_3D_CAMERA_ACTIONS.flatMap(action => this.bindings.keysFor(action)),
+        ];
+        return [...new Set(tokens.map(ariaKey))].join(' ');
+    });
+
+    /** The camera's routes in the controls sentence, in words, from the bindings. */
+    protected readonly controlsParams = computed(() => {
+        this.bindings.bindings();
+        const t = (key: string, params?: object) => this.t(key, params as Record<string, string | number>);
+        const keys = (action: InputAction) => {
+            const first = this.bindings.keysFor(action)[0];
+            return first ? keyName(first, t) : this.t('story.controls.none');
+        };
+        const buttons = (action: InputAction) => {
+            const first = this.bindings.buttonsFor(action)[0];
+            return first === undefined ? this.t('story.controls.none') : padButtonName(first, t);
+        };
+        const recentre = [
+            ...this.bindings.keysFor(INPUT_ACTIONS.HOME_CAMERA_RECENTRE).map(key => keyName(key, t)),
+            ...this.bindings.buttonsFor(INPUT_ACTIONS.HOME_CAMERA_RECENTRE).map(button => padButtonName(button, t)),
+        ];
+        return {
+            orbit: `${keys(INPUT_ACTIONS.HOME_CAMERA_LEFT)} / ${keys(INPUT_ACTIONS.HOME_CAMERA_RIGHT)}`,
+            zoom: `${keys(INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT)} / ${keys(INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN)}`,
+            zoomPad: `${buttons(INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT)} / ${buttons(INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN)}`,
+            recentre: recentre.length ? recentre.join(' / ') : this.t('story.controls.none'),
+        };
+    });
     protected readonly cameraButtons = CAMERA_BUTTONS;
     protected readonly interrupted = signal(false);
 
@@ -186,10 +242,14 @@ export class Home3dViewComponent {
     readonly camera = new PmdOrbitCamera({ reducedMotion: this.ui.reduceMotion(), orbit: this.orbitFor(this.editor.room()) });
 
     /** Keys, buttons and gestures for the camera, and what a pointer means for the editor. */
-    readonly controls = new Home3dControls(this.camera, {
-        hover: (x, y) => this.hover(x, y),
-        tap: (x, y) => this.tap(x, y),
-    });
+    readonly controls = new Home3dControls(
+        this.camera,
+        {
+            hover: (x, y) => this.hover(x, y),
+            tap: (x, y) => this.tap(x, y),
+        },
+        home3dCameraRoutes(this.bindings),
+    );
 
     /** The canvas's name: the room as it stands, never the camera — it does not change while you look around. */
     protected readonly description = computed(() => this.describe(this.editor.room()));

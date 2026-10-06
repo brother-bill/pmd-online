@@ -1301,6 +1301,19 @@ export class HomeEditorComponent {
             entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_ROOM_NEXT), key: 'story.home.editor.legend.room' });
         }
         if (this.docked()) {
+            // The 3D camera's own actions (doc 56 §4): never an editor key,
+            // so they are listed beside the editor's, not instead of them.
+            // The orbit has no pad BUTTON — it is the right stick.
+            const pair = (a: InputAction, b: InputAction) => [glyph(a), glyph(b)].filter(part => part !== '').join('/');
+            const orbit = pair(INPUT_ACTIONS.HOME_CAMERA_LEFT, INPUT_ACTIONS.HOME_CAMERA_RIGHT);
+            entries.push(
+                {
+                    glyph: orbit !== '' ? orbit : this.inputDevice.choose('', 'RS'),
+                    key: 'story.home.editor.legend.orbit',
+                },
+                { glyph: pair(INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT, INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN), key: 'story.home.editor.legend.zoom' },
+                { glyph: glyph(INPUT_ACTIONS.HOME_CAMERA_RECENTRE), key: 'story.home.editor.legend.recentre' },
+            );
             // In 3D, back and the toggle both lead to the 2D editor: one entry.
             entries.push({
                 glyph: [glyph(INPUT_ACTIONS.HOME_BACK), glyph(INPUT_ACTIONS.HOME_VIEW_3D)]

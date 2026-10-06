@@ -2349,7 +2349,10 @@
                     "room": "次の部屋",
                     "back": "戻る",
                     "put-back": "しまう",
-                    "close": "閉じる"
+                    "close": "閉じる",
+                    "orbit": "回す",
+                    "zoom": "ズーム",
+                    "recentre": "もどす"
                 },
                 "view-3d-off": {
                     "save-data": "このブラウザがデータ節約を求めているため、3D表示はオフです。",
@@ -2653,7 +2656,7 @@
                 "load-failed": "3D表示を読みこめませんでした。2D表示はそのまま使えます。",
                 "interrupted": "グラフィックスがリセットされたため、3D表示がとまりました。",
                 "recentre": "カメラをもどす",
-                "controls": "ねらう: 矢印キー、W A S D、十字ボタン、または部屋をさす。置く: Enter、A、クリック、タップ。カメラを回す: ZとX、右ボタンドラッグ、2本指、右スティック。ズーム: マイナスとイコール、ホイール、ピンチ、トリガー。CかR3でカメラをもどします。EscかBで2D表示にもどります。",
+                "controls": "ねらう: 矢印キー、W A S D、十字ボタン、または部屋をさす。置く: Enter、A、クリック、タップ。カメラを回す: {{orbit}}、右ボタンドラッグ、2本指、右スティック。ズーム: {{zoom}}、ホイール、ピンチ、{{zoomPad}}。{{recentre}}でカメラをもどします。EscかBで2D表示にもどります。",
                 "description": "{{room}}の3D表示、{{w}}×{{h}}マス。家具: {{pieces}}。住人: {{residents}}。",
                 "several": "{{item}}({{count}})",
                 "none": "なし",
@@ -5337,7 +5340,8 @@
                 "plot": "ハウスの敷地",
                 "dialogs": "メニューとダイアログ",
                 "fishing": "つり",
-                "global": "どこでも"
+                "global": "どこでも",
+                "home3d": "3Dのハウス"
             },
             "action": {
                 "homeUp": "上に移動",
@@ -5363,7 +5367,12 @@
                 "fishingLeave": "湖から出る",
                 "issueReport": "報告を送る",
                 "sprint": "ダッシュ（長押し）",
-                "homeView3d": "2Dと3Dの表示をきりかえる"
+                "homeView3d": "2Dと3Dの表示をきりかえる",
+                "homeCameraLeft": "3Dカメラ: 左に回す",
+                "homeCameraRight": "3Dカメラ: 右に回す",
+                "homeCameraZoomIn": "3Dカメラ: ズームイン",
+                "homeCameraZoomOut": "3Dカメラ: ズームアウト",
+                "homeCameraRecentre": "3Dカメラ: もとにもどす"
             },
             "key": {
                 "arrowUp": "上矢印",
@@ -5402,7 +5411,9 @@
                 "dpadDown": "十字キー下",
                 "dpadLeft": "十字キー左",
                 "dpadRight": "十字キー右",
-                "other": "ボタン{{n}}"
+                "other": "ボタン{{n}}",
+                "rightStickLeft": "右スティック左",
+                "rightStickRight": "右スティック右"
             }
         },
         "partner_select": {

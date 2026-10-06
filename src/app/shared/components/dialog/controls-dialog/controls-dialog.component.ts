@@ -11,6 +11,7 @@ import { Home3dOverlayService } from '../../../../core/services/home/home-3d-ove
 import {
     DEFAULT_INPUT_BINDINGS,
     HELD_ACTIONS,
+    HOME_3D_CAMERA_ACTIONS,
     INPUT_ACTION_GROUPS,
     INPUT_ACTIONS,
     eventToken,
@@ -26,6 +27,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import {
     ACTION_LABEL_KEYS,
     BINDABLE_PAD_BUTTONS,
+    FIXED_PAD_ROUTE_KEYS,
     GROUP_LABEL_KEYS,
     keyName,
     padButtonName,
@@ -301,10 +303,11 @@ export class ControlsDialogComponent {
     /**
      * An action whose feature is switched off is not listed: a row for a
      * control that does nothing anywhere is a puzzle, not a setting. Today
-     * that is only the home's 2D/3D toggle (`BALANCE.home3dEnabled`).
+     * that is only the home's 2D/3D toggle and its camera
+     * (`BALANCE.home3dEnabled`).
      */
     private readonly offered = (action: InputAction): boolean =>
-        action !== INPUT_ACTIONS.HOME_VIEW_3D || this.home3d.enabled();
+        (action !== INPUT_ACTIONS.HOME_VIEW_3D && !HOME_3D_CAMERA_ACTIONS.includes(action)) || this.home3d.enabled();
 
     protected readonly sections: readonly ControlsSection[] = INPUT_ACTION_GROUPS.map(
         (group, index) => {
@@ -316,7 +319,7 @@ export class ControlsDialogComponent {
                 shared: group.actions.filter(action => this.offered(action) && listed(action)),
             };
         },
-    );
+    ).filter(section => section.actions.length > 0);
 
     /** The action waiting for a press, or null. */
     protected readonly capturing = signal<InputAction | null>(null);
@@ -378,9 +381,11 @@ export class ControlsDialogComponent {
     }
 
     protected buttonsText(action: InputAction): string {
-        const buttons = this.bindings.buttonsFor(action);
-        if (buttons.length === 0) return this.t('story.controls.none');
-        return buttons.map(button => padButtonName(button, this.t.bind(this))).join(', ');
+        const names = this.bindings.buttonsFor(action).map(button => padButtonName(button, this.t.bind(this)));
+        const fixed = FIXED_PAD_ROUTE_KEYS[action];
+        if (fixed) names.push(this.t(fixed));
+        if (names.length === 0) return this.t('story.controls.none');
+        return names.join(', ');
     }
 
     protected sharedNote(section: ControlsSection): string {

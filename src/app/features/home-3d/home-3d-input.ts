@@ -1,14 +1,74 @@
-import { HOME_3D, HOME_3D_CAMERA_KEYS, type Home3dCameraKey } from '../../shared/config/home-3d.config';
+import { HOME_3D } from '../../shared/config/home-3d.config';
 import {
     DIALOG_PAGE_ACTIONS,
     DIALOG_TAB_ACTIONS,
     GLOBAL_ACTIONS,
+    HOME_3D_CAMERA_ACTIONS,
     HOME_EDITOR_ACTIONS,
+    INPUT_ACTIONS,
     type InputAction,
 } from '../../shared/config/input-bindings.config';
 import type { Cell, RoomLayout } from '../../shared/lib/home/placement';
 import { acceptsTypedText } from '../../shared/lib/input/typed-text';
-import { padTriggerPull, type PmdOrbitCamera } from '../../shared/lib/three/pmd-orbit-camera';
+import type { PmdOrbitCamera } from '../../shared/lib/three/pmd-orbit-camera';
+
+/** What a camera binding does: hold to turn or zoom, press to recentre. */
+export type Home3dCameraCommand = 'turnLeft' | 'turnRight' | 'zoomIn' | 'zoomOut' | 'recentre';
+
+/**
+ * Each command's action (`INPUT_ACTIONS.HOME_CAMERA_*`). The keys and pad
+ * buttons are the player's, from `InputBindingsService` — Z / X, minus /
+ * equals, C and R3 by default — never a table here, so a remap reaches the
+ * camera, the Controls dialog and the editor's legend at once.
+ */
+export const HOME_3D_CAMERA_COMMANDS: Readonly<Record<Home3dCameraCommand, InputAction>> = {
+    turnLeft: INPUT_ACTIONS.HOME_CAMERA_LEFT,
+    turnRight: INPUT_ACTIONS.HOME_CAMERA_RIGHT,
+    zoomIn: INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN,
+    zoomOut: INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT,
+    recentre: INPUT_ACTIONS.HOME_CAMERA_RECENTRE,
+};
+
+const COMMAND_BY_ACTION = new Map<InputAction, Home3dCameraCommand>(
+    (Object.entries(HOME_3D_CAMERA_COMMANDS) as [Home3dCameraCommand, InputAction][]).map(([command, action]) => [action, command]),
+);
+
+/** Where the camera's routes come from: the player's bindings. */
+export interface Home3dCameraRoutes {
+    /** The command a key press means, or null. */
+    commandFor(event: KeyboardEvent): Home3dCameraCommand | null;
+    /** The pad buttons a command is bound to. */
+    buttonsFor(command: Home3dCameraCommand): readonly number[];
+}
+
+/** The routes, read live from `InputBindingsService` (or anything shaped like it). */
+export function home3dCameraRoutes(bindings: {
+    actionFor(event: KeyboardEvent, among: readonly InputAction[]): InputAction | null;
+    buttonsFor(action: InputAction): readonly number[];
+}): Home3dCameraRoutes {
+    return {
+        commandFor: event => {
+            const action = bindings.actionFor(event, HOME_3D_CAMERA_ACTIONS);
+            return action ? (COMMAND_BY_ACTION.get(action) ?? null) : null;
+        },
+        buttonsFor: command => bindings.buttonsFor(HOME_3D_CAMERA_COMMANDS[command]),
+    };
+}
+
+/** How far a button is in, 0..1: a trigger's analog travel, else pressed or not; under `deadzone` is 0. */
+function buttonTravel(pad: Gamepad | null, index: number, deadzone: number): number {
+    const button = pad?.buttons[index];
+    if (!button) return 0;
+    const value = button.value || (button.pressed ? 1 : 0);
+    return value > deadzone ? value : 0;
+}
+
+/** The furthest-in of a command's buttons. */
+function travel(pad: Gamepad | null, buttons: readonly number[], deadzone: number): number {
+    let most = 0;
+    for (const index of buttons) most = Math.max(most, buttonTravel(pad, index, deadzone));
+    return most;
+}
 
 /** Wheel `deltaMode` → pixels, as `bindOrbitInput` scales it. */
 const WHEEL_LINE_PX = 16;
@@ -64,11 +124,12 @@ export type Home3dCameraButton = 'turnLeft' | 'turnRight' | 'raise' | 'lower' | 
  * - **Right button drag**: orbit. **Wheel**: zoom.
  * - **One finger**: a tap places or aims; a one-finger drag does nothing,
  *   for the same reason. **Two fingers**: dragging orbits, pinching zooms.
- * - **Keys** (`HOME_3D_CAMERA_KEYS`): held turn and zoom, a press recentres.
- *   Which key presses reach here is the view's call — never one the editor
- *   is bound to.
- * - **Pad**: the right stick orbits and R3 recentres (the camera reads
- *   those itself); the triggers zoom only when `step` is told they are free.
+ * - **Keys and pad buttons** (`HOME_3D_CAMERA_COMMANDS`, the player's
+ *   bindings): held turn and zoom, a press recentres. Which key presses
+ *   reach here is the view's call — never one the editor is bound to.
+ * - **Pad**: the right stick orbits (the camera reads it itself); the bound
+ *   buttons — the triggers zoom, R3 recentres — are read in `step`, and
+ *   zoom only when `step` is told no list has the triggers for paging.
  * - **Buttons** (`press`): one step per press, every gesture covered.
  */
 export class Home3dControls {
@@ -78,28 +139,39 @@ export class Home3dControls {
     private midX = 0;
     private midY = 0;
     private span = 0;
-    private readonly held = new Set<Home3dCameraKey>();
+    /** Held camera keys, by the key that holds them — its release ends it, whatever the modifiers did meanwhile. */
+    private readonly held = new Map<string, Home3dCameraCommand>();
+    /** The recentre buttons were down last frame (a press recentres once). */
+    private recentreWas = true; // the press that opened the view may still be down
 
     constructor(
         private readonly camera: Home3dCameraTarget,
         private readonly intents: Home3dPointerIntents,
+        private readonly routes: Home3dCameraRoutes,
     ) {}
 
     // ─── keys ───
 
     /** A key the view has offered. True when it is a camera key (the caller stops it). */
-    keyDown(key: string): boolean {
-        const meaning = HOME_3D_CAMERA_KEYS[key.toLowerCase()];
-        if (!meaning) return false;
-        if (meaning === 'recentre') this.camera.recentre();
-        else this.held.add(meaning);
+    keyDown(event: KeyboardEvent): boolean {
+        const command = this.routes.commandFor(event);
+        if (!command) return false;
+        if (command === 'recentre') {
+            if (!event.repeat) this.camera.recentre();
+        } else {
+            this.held.set(event.key.toLowerCase(), command);
+        }
         return true;
     }
 
     /** Released wherever focus went, so a key cannot stick. */
-    keyUp(key: string): void {
-        const meaning = HOME_3D_CAMERA_KEYS[key.toLowerCase()];
-        if (meaning) this.held.delete(meaning);
+    keyUp(event: Pick<KeyboardEvent, 'key'>): void {
+        this.held.delete(event.key.toLowerCase());
+    }
+
+    private holding(command: Home3dCameraCommand): boolean {
+        for (const held of this.held.values()) if (held === command) return true;
+        return false;
     }
 
     /** Focus left the window: nothing is held, no gesture is half-done. */
@@ -143,15 +215,25 @@ export class Home3dControls {
     // ─── every frame ───
 
     /**
-     * Held keys, and the triggers when they are free (`triggersFree`: no
-     * list has focus to page). The sticks and R3 are the camera's own step.
+     * Held keys and bound pad buttons. Zoom's buttons only count when
+     * `triggersFree` (no list has focus to page with them — LT/RT are
+     * both, by default). The sticks are the camera's own step.
      */
     step(dtSec: number, pad: Gamepad | null, triggersFree: boolean): void {
-        const turn = (this.held.has('turnRight') ? 1 : 0) - (this.held.has('turnLeft') ? 1 : 0);
+        const dz = ORBIT.stickDeadzone;
+        const button = (command: Home3dCameraCommand) => travel(pad, this.routes.buttonsFor(command), dz);
+        const key = (command: Home3dCameraCommand) => (this.holding(command) ? 1 : 0);
+
+        const turn = Math.max(key('turnRight'), button('turnRight')) - Math.max(key('turnLeft'), button('turnLeft'));
         if (turn !== 0) this.camera.turn(turn * ORBIT.keyRadPerSec * dtSec, 0);
-        let zoom = (this.held.has('zoomOut') ? 1 : 0) - (this.held.has('zoomIn') ? 1 : 0);
-        if (triggersFree) zoom += padTriggerPull(pad, ORBIT.stickDeadzone);
+
+        let zoom = key('zoomOut') - key('zoomIn');
+        if (triggersFree) zoom += button('zoomOut') - button('zoomIn');
         if (zoom !== 0) this.camera.zoom(zoom * ORBIT.zoomPerSec * dtSec);
+
+        const recentre = button('recentre') > 0;
+        if (recentre && !this.recentreWas) this.camera.recentre();
+        this.recentreWas = recentre;
     }
 
     // ─── pointers ───
@@ -344,11 +426,11 @@ export function bindHome3dInput(canvas: HTMLCanvasElement, controls: Home3dContr
     const keydown = (event: KeyboardEvent): void => {
         if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
         if (!gate(event)) return;
-        if (!controls.keyDown(event.key)) return;
+        if (!controls.keyDown(event)) return;
         event.preventDefault();
         event.stopPropagation();
     };
-    const keyup = (event: KeyboardEvent): void => controls.keyUp(event.key);
+    const keyup = (event: KeyboardEvent): void => controls.keyUp(event);
     const blur = (): void => controls.release();
 
     canvas.addEventListener('pointerdown', down);

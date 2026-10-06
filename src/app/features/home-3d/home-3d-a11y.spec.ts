@@ -13,7 +13,8 @@ import { HOME_RENDERER_STORAGE_KEY } from '../../core/services/home/home-rendere
 import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { SyncService } from '../../core/services/sync/sync.service';
-import { HOME_3D_CAMERA_KEYS } from '../../shared/config/home-3d.config';
+import { InputBindingsService } from '../../core/services/input/input-bindings.service';
+import { INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
 import { Home3dOverlayComponent } from '../../shared/components/overlays/home-3d/home-3d-overlay.component';
 import { HomeEditorComponent } from '../../shared/components/overlays/home-editor/home-editor.component';
 import { SheetLoaderService } from '../../shared/lib/dungeon/sheets/sheet-loader.service';
@@ -122,7 +123,7 @@ describe('The home in 3D — accessibility', () => {
             expect(canvas.getAttribute('aria-label')).toContain('story.home.view3d.description');
             expect(canvas.getAttribute('aria-label')).toContain('story.home.room.');
             const described = canvas.getAttribute('aria-describedby')!;
-            expect(el.querySelector(`#${described}`)?.textContent?.trim()).toBe('story.home.view3d.controls');
+            expect(el.querySelector(`#${described}`)?.textContent?.trim()).toContain('story.home.view3d.controls');
         });
 
         it("its name follows the room — a placed piece is in it — and never the camera", async () => {
@@ -144,11 +145,20 @@ describe('The home in 3D — accessibility', () => {
             for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'W', 'A', 'S', 'D', 'Enter']) {
                 expect(keys).toContain(key);
             }
-            for (const key of Object.keys(HOME_3D_CAMERA_KEYS).filter(key => /^[a-z]$/.test(key))) {
-                expect(keys).toContain(key.toUpperCase());
-            }
-            // Q/E are the panes and R turns the piece: not the camera's.
+            // The camera's own actions: Z / X, minus / equals, C by default.
+            for (const key of ['Z', 'X', '-', '=', 'C']) expect(keys).toContain(key);
+            // Q/E are the panes and R turns the piece: not the canvas's.
             for (const key of ['Q', 'E', 'R']) expect(keys).not.toContain(key);
+        });
+
+        it('a remap re-labels the shortcuts and the controls sentence', async () => {
+            const { fixture, el, canvas } = await view();
+            TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.HOME_CAMERA_LEFT, { keys: ['k'] });
+            fixture.detectChanges();
+            const keys = canvas.getAttribute('aria-keyshortcuts')!.split(' ');
+            expect(keys).toContain('K');
+            expect(keys).not.toContain('Z');
+            expect(el.querySelector('#home3d-controls')?.textContent).toContain('"orbit":"K / X"');
         });
 
         it('every camera button has a name of its own, in a named group', async () => {

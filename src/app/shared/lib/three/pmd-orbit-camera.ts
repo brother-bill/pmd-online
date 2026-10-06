@@ -50,6 +50,11 @@ export interface OrbitConfig {
      * on them itself, only while they are not turning a list's page.
      */
     readonly triggersZoom?: boolean;
+    /**
+     * Does R3 recentre (default true)? The home's 3D view says no: its
+     * recentre is a remappable action whose default is R3, read there.
+     */
+    readonly r3Recentres?: boolean;
     /** Mouse or one-finger drag, radians per CSS pixel. */
     readonly dragRadPerPx: number;
     /** Either stick at full deflection. */
@@ -344,7 +349,7 @@ export class PmdOrbitCamera {
         }
 
         const r3 = padButtonPressed(pad, LibGamepadButton.R3);
-        if (r3 && !this.r3Was) this.recentre();
+        if (r3 && !this.r3Was && O.r3Recentres !== false) this.recentre();
         this.r3Was = r3;
     }
 

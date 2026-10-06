@@ -14,13 +14,26 @@ import { InputDeviceService } from '../../core/services/input/input-device.servi
 import { SaveService } from '../../core/services/save/save.service';
 import { SyncService } from '../../core/services/sync/sync.service';
 import { HOME_3D } from '../../shared/config/home-3d.config';
-import { INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
+import {
+    DEFAULT_INPUT_BINDINGS,
+    HOME_3D_CAMERA_ACTIONS,
+    INPUT_ACTIONS,
+    findBindingConflict,
+} from '../../shared/config/input-bindings.config';
 import { Home3dOverlayComponent } from '../../shared/components/overlays/home-3d/home-3d-overlay.component';
 import type { Cell } from '../../shared/lib/home/placement';
 import { PmdOrbitCamera } from '../../shared/lib/three/pmd-orbit-camera';
 import { skipDeferredMetadata } from '../../../testing/deferred-metadata';
 import { FakeEditorPad, FakeHomeSave } from '../../../testing/home-editor-fakes';
-import { Home3dControls, bindHome3dInput, home3dCameraKeyGate, home3dHover, home3dTap, home3dTriggersFree } from './home-3d-input';
+import {
+    Home3dControls,
+    bindHome3dInput,
+    home3dCameraKeyGate,
+    home3dCameraRoutes,
+    home3dHover,
+    home3dTap,
+    home3dTriggersFree,
+} from './home-3d-input';
 
 /**
  * The 3D view's input matrix (ticket #1583, step 3): every keyboard, pad,
@@ -112,10 +125,14 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
         canvas.tabIndex = 0;
         root.querySelector('.room')!.appendChild(canvas);
         const camera = new PmdOrbitCamera({ reducedMotion: true, orbit: HOME_3D.orbit });
-        const controls = new Home3dControls(camera, {
-            hover: (x, y) => home3dHover(store, cellAt(x, y)),
-            tap: (x, y) => home3dTap(store, cellAt(x, y)),
-        });
+        const controls = new Home3dControls(
+            camera,
+            {
+                hover: (x, y) => home3dHover(store, cellAt(x, y)),
+                tap: (x, y) => home3dTap(store, cellAt(x, y)),
+            },
+            home3dCameraRoutes(bindings),
+        );
         const surface = canvas;
         unbind = bindHome3dInput(canvas, controls, home3dCameraKeyGate(bindings, () => dialogs.drivesInput(surface)));
         canvas.focus();
@@ -156,6 +173,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
                 fixture.detectChanges();
             },
             pane: () => root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim(),
+            bindings,
         };
     }
 
@@ -229,6 +247,38 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             expect(ui.pose()).toEqual(ui.start);
         });
 
+        it('the camera keys are remappable actions: K bound to orbit left orbits, and Z no longer does', async () => {
+            const ui = await setup({ remap: bindings => bindings.setBinding(INPUT_ACTIONS.HOME_CAMERA_LEFT, { keys: ['k'] }) });
+            ui.hold('z');
+            ui.frame(0.3);
+            expect(ui.pose()).toEqual(ui.start);
+            ui.press('z');
+            ui.hold('k');
+            ui.frame(0.3);
+            expect(ui.pose().az).toBeGreaterThan(ui.start.az);
+            ui.press('k');
+            ui.press('c');
+            ui.frame(0);
+            expect(ui.pose()).toEqual(ui.start);
+        });
+
+        it('a remap that would make one key do two things is refused, both ways', () => {
+            const map = DEFAULT_INPUT_BINDINGS;
+            // The brief's keys: Q/E are the pane tabs and R turns the piece.
+            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_LEFT, { key: 'q' })?.action).toBe(INPUT_ACTIONS.DIALOG_TAB_PREV);
+            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_RIGHT, { key: 'e' })?.action).toBe(INPUT_ACTIONS.DIALOG_TAB_NEXT);
+            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_RECENTRE, { key: 'r' })?.action).toBe(INPUT_ACTIONS.HOME_ROTATE);
+            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_ROTATE, { key: 'z' })?.action).toBe(INPUT_ACTIONS.HOME_CAMERA_LEFT);
+            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_RECENTRE, { button: LibGamepadButton.L3 })?.action).toBe(
+                INPUT_ACTIONS.HOME_VIEW_3D,
+            );
+            // The shipped defaults have no such overlap (the triggers' paging is a deliberate one).
+            for (const action of HOME_3D_CAMERA_ACTIONS) {
+                for (const key of map[action].keys) expect(findBindingConflict(map, action, { key }), `${action} ${key}`).toBeNull();
+                for (const button of map[action].buttons) expect(findBindingConflict(map, action, { button }), `${action} pad ${button}`).toBeNull();
+            }
+        });
+
         it('Escape goes back to 2D with the editor still open and the piece still in hand', async () => {
             const ui = await setup();
             ui.take();
@@ -277,6 +327,19 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             ui.frame(0.5, padState({ left: [1, 0] }));
             expect(ui.pose()).toEqual(ui.start);
             ui.frame(0.5, padState({ right: [1, 0] }));
+            expect(ui.pose().az).not.toBe(ui.start.az);
+        });
+
+        it('R3 recentres — the recentre binding\'s pad route — once per press', async () => {
+            const ui = await setup();
+            const r3 = padState();
+            (r3.buttons as unknown as { pressed: boolean; value: number }[])[LibGamepadButton.R3] = { pressed: true, value: 1 } as never;
+            ui.frame(0.016, null); // the press that opened the view is up
+            ui.controls.press('turnLeft');
+            ui.frame(0, r3);
+            expect(ui.pose()).toEqual(ui.start);
+            ui.controls.press('turnLeft');
+            ui.frame(0, r3);
             expect(ui.pose().az).not.toBe(ui.start.az);
         });
 
