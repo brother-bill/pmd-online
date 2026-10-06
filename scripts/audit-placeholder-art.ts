@@ -13,8 +13,9 @@
  *      doc 22 §8);
  *   2. every sheet key the app NAMES that `objects/manifest.json` does not
  *      list — checked against the doc 31 §2.2 batch-2 swatch strips waiting
- *      on the D5 exporter and `SHADOW_SHEET`, the drop shadow every standing
- *      prop sits on. These never 404: `SheetLoaderService` only requests keys
+ *      on the D5 exporter, the structures' default interior sheets
+ *      (`home-style.config.ts`) and `SHADOW_SHEET`, the drop shadow every
+ *      standing prop sits on. These never 404: `SheetLoaderService` only requests keys
  *      its manifest carries, so they fall back in silence;
  *   3. every furniture row whose `itemTexture` (its BAG icon) HEADs 404.
  *
@@ -52,6 +53,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import {
     furniturePlaceholderRows,
     groupLedger,
+    homeStyleSheetRows,
     ledgerSummary,
     missingSheetRows,
     renderArtLedger,
@@ -77,6 +79,7 @@ const read = (path: string) => readFileSync(new URL(path, APP), 'utf-8');
 const FURNITURE_SRC = 'src/app/shared/config/furniture-registry.ts';
 const SWATCH_SRC = 'src/app/shared/config/swatch-registry.ts';
 const DRAW_SRC = 'src/app/shared/lib/home/furniture-draw.ts';
+const HOME_STYLE_SRC = 'src/app/shared/config/home-style.config.ts';
 const MANIFEST_FIXTURE = 'src/testing/fixtures/objects-manifest.json';
 const DOC = 'docs/design/31-decoration-objects.md';
 
@@ -200,6 +203,19 @@ function scanShadowSheet(source: string): SheetLedgerInput {
     };
 }
 
+/**
+ * The structures' default interior sheets (ticket #1583): every
+ * `sheet: 'Floor_Home_…'` / `'Wall_Home_…'` in `HOME_STYLES`. Two per style,
+ * four styles; fewer means the file changed shape under the scan.
+ */
+function scanHomeStyleSheets(source: string): SheetLedgerInput[] {
+    const sheets = [
+        ...source.matchAll(/\bsheet:\s*'((?:Floor|Wall)_Home_[A-Za-z]+\.None)'/g),
+    ].map(m => m[1]);
+    if (sheets.length < 8) stale(`only ${sheets.length} home style sheets in ${HOME_STYLE_SRC}`);
+    return homeStyleSheetRows(sheets);
+}
+
 /** Keys the frozen `objects/` manifest lists. */
 function liveSheetKeys(): Set<string> {
     const manifest = JSON.parse(read(MANIFEST_FIXTURE)) as { sheets?: { key: string }[] };
@@ -262,7 +278,11 @@ function withArtLedger(doc: string, body: string): string {
 
 const furnitureSource = read(FURNITURE_SRC);
 const furniture = scanFurniture(furnitureSource);
-const sheets = [...scanSwatchSheets(read(SWATCH_SRC)), scanShadowSheet(read(DRAW_SRC))];
+const sheets = [
+    ...scanSwatchSheets(read(SWATCH_SRC)),
+    ...scanHomeStyleSheets(read(HOME_STYLE_SRC)),
+    scanShadowSheet(read(DRAW_SRC)),
+];
 
 const ledger = sortLedger([
     ...furniturePlaceholderRows(furniture),

@@ -5,10 +5,12 @@ import { FURNITURE_REGISTRY, isPlaceholderFurniture } from '../../config/furnitu
 import { SWATCH_LIST } from '../../config/swatch-registry';
 import { WARES_ART_CATEGORIES } from '../../config/shop.config';
 import { SHADOW_SHEET } from '../home/furniture-draw';
+import { homeStyleSheets } from '../../config/home-style.config';
 import {
     LEDGER_CATEGORY_ORDER,
     furniturePlaceholderRows,
     groupLedger,
+    homeStyleSheetRows,
     ledgerSummary,
     missingSheetRows,
     placeholderGalleryRows,
@@ -110,6 +112,7 @@ function registryLedger(): PlaceholderRow[] {
                           ]
                         : [],
                 ),
+                ...homeStyleSheetRows(homeStyleSheets()),
                 {
                     id: SHADOW_SHEET,
                     label: 'Prop drop shadow',
@@ -171,6 +174,7 @@ describe('placeholder-art ledger — the audit counts the registry (doc 31 §7)'
         const named = [
             SHADOW_SHEET,
             ...SWATCH_LIST.flatMap(def => (def.art.kind === 'sheet' ? [def.art.sheet] : [])),
+            ...homeStyleSheets(),
         ];
         expect(named.length).toBeGreaterThan(1);
         for (const key of named) {
