@@ -36,12 +36,17 @@ function harness(options: {
     openDialog?: (component: unknown) => void;
     /** Only read with a world configured (the Zosma row). */
     worldState?: () => WorldSessionState;
+    /** The saved bag rows; one Oran Berry when absent. */
+    bag?: { itemId: string; qty: number; stickyQty?: number }[];
+    rankPoints?: number;
+    /** Translation stand-in; the bare key when absent. */
+    instant?: (key: string, params?: Record<string, unknown>) => string;
 }) {
     const pad = options.pad ?? new Subject<{ type: string; action: string }>();
     TestBed.configureTestingModule({ providers: [
         { provide: SaveService, useValue: {
-            getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
-            getBag: async () => [{ itemId: 'oran-berry', qty: 1 }],
+            getProfile: async () => ({ teamName: 'Team', rankPoints: options.rankPoints ?? 0 }),
+            getBag: async () => options.bag ?? [{ itemId: 'oran-berry', qty: 1 }],
             getLeader: async () => ({ moves: MOVES }),
         } },
         { provide: HubMenuService, useValue: {
@@ -59,7 +64,7 @@ function harness(options: {
             registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
         } },
         { provide: LibSoundFxService, useValue: { play: vi.fn() } },
-        { provide: TranslationService, useValue: { instant: (key: string) => key } },
+        { provide: TranslationService, useValue: { instant: options.instant ?? ((key: string) => key) } },
         { provide: PartySessionService, useValue: { worldState: options.worldState ?? (() => ({ state: 'off' })) } },
     ] });
     return TestBed.createComponent(HubMenuComponent);
@@ -136,6 +141,46 @@ describe('hub move menu', () => {
             expect(row('Moves').disabled).toBe(true);
             expect(row('Team').disabled).toBe(false);
             expect(row('Options').disabled).toBe(false);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+describe('hub menu — Bag counter', () => {
+    it('titles the Bag page with slots used out of the rank cap, counting stacks rather than rows', async () => {
+        // 120 Oran Berries are two slots, three Power Bands are three, and a
+        // stuck Pecha never shares a slot with its clean twin: 2 + 3 + 2 = 7
+        // slots from three rows. Bronze (100 RP) carries 20.
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            bag: [
+                { itemId: 'oran_berry', qty: 120 },
+                { itemId: 'power_band', qty: 3 },
+                { itemId: 'pecha_berry', qty: 2, stickyQty: 1 },
+            ],
+            rankPoints: 100,
+            instant: (key, params) => (params ? `${key}:${params['used']}/${params['max']}` : key),
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            await fixture.whenStable();
+            const bagRow = () =>
+                [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'Bag')!;
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(bagRow().disabled).toBe(false);
+            });
+            bagRow().click();
+            fixture.detectChanges();
+            const counter = root.querySelector('.menu-title .capacity')!;
+            expect(counter, root.innerHTML).not.toBeNull();
+            // The glyphs are hidden from a screen reader, which hears the sentence
+            expect(counter.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe('capacity.bag:7/20');
+            expect(counter.querySelector('.sr-only')!.textContent!.trim()).toBe('capacity.aria.bag:7/20');
+            expect(root.querySelectorAll('.item-entry')).toHaveLength(3);
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();

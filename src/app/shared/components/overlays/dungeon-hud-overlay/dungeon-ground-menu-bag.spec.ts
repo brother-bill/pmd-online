@@ -162,6 +162,33 @@ describe('ground menu — the run bag (doc 30 §1.4)', () => {
         expect(lookup(said[0].key)).toMatch(/stuck to your bag/i);
     });
 
+    it('titles Items and Throw with slots used out of the cap, and a pickup moves it', () => {
+        const view = render(store => {
+            // Two rows' worth of berries is two slots, a held item is one
+            store.addToInventory('oran_berry', 120);
+            store.addToInventory('power_band', 1);
+        });
+        const counter = () => view.fixture.nativeElement.querySelector('.menu-title .capacity') as HTMLElement;
+        view.openBag();
+        // The glyphs are for the eye; a screen reader hears the sentence
+        expect(counter().querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe('Bag 3/16');
+        expect(counter().querySelector('.sr-only')!.textContent!.trim()).toBe('3 of 16 bag slots used');
+
+        // A pickup mid-run: the open page follows the store, no reopen
+        view.store.addToInventory('blast_seed', 1);
+        view.fixture.detectChanges();
+        expect(counter().querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe('Bag 4/16');
+        // …and topping up a partial stack costs no slot
+        view.store.addToInventory('oran_berry', 5);
+        view.fixture.detectChanges();
+        expect(counter().querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe('Bag 4/16');
+
+        // Back to the main page, then the Throw list wears the same counter
+        view.key('Backspace');
+        view.click('Throw');
+        expect(counter().querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe('Bag 4/16');
+    });
+
     it('bag → Power Band → Give → (you) submits the give to the leader', () => {
         const view = render(store => {
             store.addToInventory('power_band', 1);
