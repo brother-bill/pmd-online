@@ -3440,6 +3440,14 @@ export const BALANCE = {
         lobbyIdleMs: 120_000,
         /** A lobby's coordinator re-advertises it this often; well inside `runStaleMs`. */
         lobbyHeartbeatMs: 2_000,
+        /**
+         * After we join somebody's lobby, members who turn up within this long
+         * are the ones already in it answering us, not arrivals: the overlay
+         * lists them and does not announce each as "joined" (doc 26 §10.6).
+         */
+        lobbyArrivalQuietMs: 1_500,
+        /** The lobby panel's all-ready countdown redraws this often (visual only; never announced per tick). */
+        lobbyCountdownTickMs: 250,
         /** Per peer, the most recent judged notes `peerHits` keeps (and the most one update carries). */
         peerHitsKept: 32,
         /**

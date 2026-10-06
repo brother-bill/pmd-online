@@ -20,7 +20,10 @@ import {
     padGlyph,
 } from '../../../../core/services/input/input-device.service';
 import type {
+    RhythmLobby,
+    RhythmLobbyMember,
     RhythmParticipantRow,
+    RhythmRoomRun,
     RhythmRowStatus,
 } from '../../../../core/services/rhythm/rhythm-session.service';
 import {
@@ -28,6 +31,7 @@ import {
     type RhythmPhase,
     type RhythmSyncStatus,
 } from '../../../../core/services/rhythm/rhythm.service';
+import { BALANCE } from '../../../config/balance.config';
 import {
     LANE_GLYPH,
     RHYTHM,
@@ -39,9 +43,20 @@ import {
 import { prefersReducedMotion } from '../../../lib/motion/reduced-motion';
 import { comboMultiplier } from '../../../lib/minigames/rhythm/rhythm-scoring';
 import { laneForKey } from '../../../lib/minigames/rhythm/rhythm-input';
+import { lobbyAllReady } from '../../../lib/minigames/rhythm/rhythm-sync';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import type { RhythmResult } from '../../../lib/minigames/rhythm/rhythm-scoring';
 
+import {
+    RhythmLobbyPanelComponent,
+    lobbyMemberChanges,
+    lobbyMode,
+    lobbyOffer,
+    orderLobbyMembers,
+    type RhythmLobbyAction,
+    type RhythmLobbyMode,
+    type RhythmLobbyView,
+} from './rhythm-lobby-panel.component';
 import { RhythmPartyPanelComponent, type PartyRowView } from './rhythm-party-panel.component';
 import { RhythmResultTallyComponent } from './rhythm-result-tally.component';
 
@@ -79,6 +94,7 @@ export type RhythmSyncNotice =
     | 'blocked'
     | 'stalled'
     | 'refused-chart'
+    | 'refused-full'
     | 'refused-clock'
     | 'refused-late'
     | 'failed'
@@ -92,6 +108,8 @@ export function syncNotice(status: RhythmSyncStatus): RhythmSyncNotice {
         case 'refused':
             if (status.reason === 'clock') return 'refused-clock';
             if (status.reason === 'too-late') return 'refused-late';
+            // No seat: the lobby panel offers Dance alone, and a solo run says why.
+            if (status.reason === 'full') return 'refused-full';
             // chart, fingerprint, rules, duration: the same song is not the
             // same CHART here, and the player cannot tell those apart anyway.
             return 'refused-chart';
@@ -338,9 +356,15 @@ function rowGone(status: RhythmRowStatus): boolean {
  *   score or a combo is never announced — the board is not a live region —
  *   and a dancer joining never moves focus.
  *
- * The pad: the joining and error panels CLAIM it the way the results panel
- * does (below), with `guardConfirm` because they appear under the press that
- * started the run. The in-song "Start the music" is not claimed — mid-song
+ * The lobby (doc 26 §10.6, ticket 7) is a fifth piece:
+ * `RhythmLobbyPanelComponent`, in the `choose` and `lobby` phases, inside a
+ * `.panel` wrapper that carries the claim. The overlay keeps the state and the
+ * live region (`announceLobby`), plus a second, small polite region outside
+ * the active block for the floor notice (`announceFloor`).
+ *
+ * The pad: the joining, error and lobby panels CLAIM it the way the results
+ * panel does (below), with `guardConfirm` because they appear under the press
+ * that started the run. The in-song "Start the music" is not claimed — mid-song
  * every face button is a lane and Ⓑ is a lane too — and a pad press is not a
  * gesture a browser accepts for audio anyway.
  */
@@ -348,7 +372,12 @@ function rowGone(status: RhythmRowStatus): boolean {
     selector: 'app-rhythm-overlay',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AutoScrollOverflowDirective, RhythmPartyPanelComponent, RhythmResultTallyComponent],
+    imports: [
+        AutoScrollOverflowDirective,
+        RhythmLobbyPanelComponent,
+        RhythmPartyPanelComponent,
+        RhythmResultTallyComponent,
+    ],
     template: `
         @if (rhythm.active()) {
             <div
@@ -405,6 +434,16 @@ function rowGone(status: RhythmRowStatus): boolean {
                             />
                         }
                     }
+                }
+
+                @if (lobbyView(); as view) {
+                    <!-- The star's choices and the lobby (doc 26 §10.6). The
+                         wrapper wears the dialog chrome and is the claim's
+                         element (guardConfirm: it opens under the press that
+                         asked for it); the rest is the lobby panel's. -->
+                    <div class="panel" #claimPanel>
+                        <app-rhythm-lobby-panel [view]="view" (act)="lobbyAct($event)" />
+                    </div>
                 }
 
                 @if (rhythm.phase() === 'error') {
@@ -683,6 +722,10 @@ function rowGone(status: RhythmRowStatus): boolean {
                 }
             </div>
         }
+        <!-- A lobby somebody else opened, said while we are on the floor:
+             the canvas nameplate that shows it is invisible to a screen
+             reader. Outside the block above, so it exists before it speaks. -->
+        <p class="sr-only floor-notice" role="status" aria-live="polite">{{ floorNotice() }}</p>
     `,
     styles: [
         `
@@ -1637,6 +1680,8 @@ export class RhythmOverlayComponent {
         switch (this.notice()) {
             case 'refused-chart':
                 return 'story.rhythm.sync.incompatible';
+            case 'refused-full':
+                return 'story.rhythm.lobby.fullSolo';
             case 'refused-clock':
                 return 'story.rhythm.sync.clockRefused';
             case 'alone':
@@ -1671,6 +1716,63 @@ export class RhythmOverlayComponent {
     protected readonly showPartyInRun = computed(
         () => this.partyRows().length > 0 || this.partyNote() !== null,
     );
+
+    /** What the lobby panel is showing (`lobbyMode`), or null for no panel. */
+    private readonly lobbyModeNow = computed(() =>
+        lobbyMode(this.rhythm.phase(), this.notice(), this.rhythm.lobby()),
+    );
+
+    /** Every member of our open lobby is ready, two or more: its all-ready start is coming. */
+    private readonly lobbyAllReady = computed(() => {
+        const lobby = this.rhythm.lobby();
+        return this.lobbyModeNow() === 'open' && lobby !== null && lobbyAllReady(lobby.members);
+    });
+
+    /**
+     * The all-ready countdown's clock: when `lobbyAllReady` turned true and
+     * the last tick, both `performance.now()`. The countdown is drawn from
+     * these; the live region says "Starting in 3" once and never ticks.
+     */
+    private readonly allReadySince = signal<number | null>(null);
+    private readonly countdownNow = signal(0);
+    private countdownTimer: ReturnType<typeof setInterval> | null = null;
+
+    private readonly lobbyCountdown = computed(() => {
+        const since = this.allReadySince();
+        if (since === null) return null;
+        const left = BALANCE.stadiumSync.lobbyAllReadyDelayMs - (this.countdownNow() - since);
+        return Math.max(1, Math.ceil(left / 1000));
+    });
+
+    /** The lobby panel's view: the star's choices, or the lobby we are in (or were turned away from). */
+    protected readonly lobbyView = computed<RhythmLobbyView | null>(() => {
+        const mode = this.lobbyModeNow();
+        if (mode === null) return null;
+        const lobby = this.rhythm.lobby();
+        const room = this.rhythm.roomRun();
+        const members = orderLobbyMembers(lobby?.members ?? []).map(member => ({
+            peerId: member.peerId,
+            self: member.self,
+            host: member.host,
+            ready: member.ready,
+            name: member.self ? this.t('story.rhythm.party.you') : this.memberName(member.name),
+        }));
+        const self = lobby?.members.find(member => member.self) ?? null;
+        return {
+            mode,
+            offer: lobbyOffer(room),
+            hostName: this.lobbyHostName(lobby, room),
+            members: mode === 'open' ? members : [],
+            capacity: lobby?.capacity ?? room?.capacity ?? BALANCE.stadiumSync.maxDancers,
+            ready: self?.ready ?? false,
+            host: self?.host ?? false,
+            countdown: mode === 'open' ? this.lobbyCountdown() : null,
+        };
+    });
+
+    /** The floor's polite line about a lobby somebody else opened — see the template. */
+    private readonly _floorNotice = signal('');
+    protected readonly floorNotice = this._floorNotice.asReadonly();
 
     constructor() {
         // The results panel's claim on the pad and the arrow keys, tied to the
@@ -1724,6 +1826,29 @@ export class RhythmOverlayComponent {
             untracked(() => this.announcePhase(phase, run, notice));
         });
 
+        // The lobby's own lines: opened or joined, members arriving, readying
+        // and leaving, "Starting in 3", the song going without us, a refusal.
+        // Never focus, and never the countdown's ticks.
+        effect(() => {
+            const mode = this.lobbyModeNow();
+            const lobby = this.rhythm.lobby();
+            untracked(() => this.announceLobby(mode, lobby));
+        });
+
+        // The countdown's clock runs only while everybody is ready.
+        effect(() => {
+            const allReady = this.lobbyAllReady();
+            untracked(() => this.followCountdown(allReady));
+        });
+        inject(DestroyRef).onDestroy(() => this.stopCountdown());
+
+        // A lobby somebody else opened, said once while we are on the floor.
+        effect(() => {
+            const room = this.rhythm.roomRun();
+            const onFloor = !this.rhythm.active();
+            untracked(() => this.announceFloor(room, onFloor));
+        });
+
         // Dancers arriving and leaving, mid-song only. Reads the rows (which
         // change with every score) but SAYS something only when a row appears
         // or goes — see `announcePeers`.
@@ -1767,6 +1892,16 @@ export class RhythmOverlayComponent {
     /** The music stalled or was refused since we last said it was fine. */
     private musicWasTroubled = false;
 
+    /** What `announceLobby` last saw: the mode, the lobby, its members, its all-ready. */
+    private lobbyModeSeen: RhythmLobbyMode | null = null;
+    private lobbyRunSeen: string | null = null;
+    private readonly lobbyMembersSeen = new Map<string, RhythmLobbyMember>();
+    private lobbyAllReadySeen = false;
+    /** When we joined somebody's lobby (`performance.now()`), for `lobbyArrivalQuietMs`. */
+    private lobbyJoinedAt = Number.NEGATIVE_INFINITY;
+    /** The advertised lobby the floor notice has spoken of. */
+    private floorLobbySeen: string | null = null;
+
     /** The run `peerStatus` describes, and each peer's last-seen status in it. */
     private peerRunId: string | null = null;
     private readonly peerStatus = new Map<string, RhythmRowStatus>();
@@ -1785,7 +1920,8 @@ export class RhythmOverlayComponent {
         }
 
         const parts: string[] = [];
-        if (noticeChanged) {
+        // The lobby panel's lines are `announceLobby`'s, refusals included.
+        if (noticeChanged && phase !== 'lobby' && phase !== 'choose') {
             const key = this.noticeLine(notice, phaseChanged);
             if (key) parts.push(this.t(key));
         }
@@ -1833,6 +1969,8 @@ export class RhythmOverlayComponent {
                 return 'story.rhythm.sync.alone';
             case 'refused-chart':
                 return 'story.rhythm.sync.incompatible';
+            case 'refused-full':
+                return 'story.rhythm.lobby.fullSolo';
             case 'refused-clock':
                 return 'story.rhythm.sync.clockRefused';
             case 'failed':
@@ -1886,7 +2024,152 @@ export class RhythmOverlayComponent {
     }
 
     private peerName(row: RhythmParticipantRow): string {
-        return row.name?.trim() || this.t('story.rhythm.party.unnamed');
+        return this.memberName(row.name);
+    }
+
+    /** A dancer's party name, or the stand-in for one presence has not named. */
+    private memberName(name: string | null): string {
+        return name?.trim() || this.t('story.rhythm.party.unnamed');
+    }
+
+    /** The lobby's host: its row when we have one, else the room's word for who advertises it. */
+    private lobbyHostName(lobby: RhythmLobby | null, room: RhythmRoomRun | null): string {
+        const host = lobby?.members.find(member => member.host);
+        if (host) return host.self ? this.t('story.rhythm.party.you') : this.memberName(host.name);
+        return this.memberName(room?.hostName ?? null);
+    }
+
+    /**
+     * The lobby's lines in the ONE live region (4.1.3), politely:
+     *
+     * - "You opened a dance lobby." / "You joined Pichu's lobby." once per lobby;
+     * - "Pichu joined / is ready / left the lobby." — several at once is one
+     *   count per kind, like `announcePeers`. The members already in a lobby
+     *   we join answer us over the first `lobbyArrivalQuietMs`; they are
+     *   listed, not announced as arrivals (a departure always is);
+     * - "Starting in 3." once, when everybody is ready — never per second;
+     * - "The song started without you.", "That lobby is full…", "The lobby
+     *   closed." when the panel changes to say so.
+     *
+     * Never a focus move: these are other people's doings.
+     */
+    private announceLobby(mode: RhythmLobbyMode | null, lobby: RhythmLobby | null): void {
+        const before = this.lobbyModeSeen;
+        this.lobbyModeSeen = mode;
+        const parts: string[] = [];
+        if (mode === 'open' && lobby) {
+            const self = lobby.members.find(member => member.self);
+            if (lobby.runId !== this.lobbyRunSeen) {
+                this.lobbyRunSeen = lobby.runId;
+                this.rememberMembers(lobby);
+                const host = self?.host ?? false;
+                this.lobbyJoinedAt = host ? Number.NEGATIVE_INFINITY : performance.now();
+                parts.push(
+                    host
+                        ? this.t('story.rhythm.lobby.opened')
+                        : this.t('story.rhythm.lobby.joined', { name: this.lobbyHostName(lobby, this.rhythm.roomRun()) }),
+                );
+            } else {
+                const change = lobbyMemberChanges(this.lobbyMembersSeen, lobby.members);
+                this.rememberMembers(lobby);
+                if (performance.now() - this.lobbyJoinedAt >= BALANCE.stadiumSync.lobbyArrivalQuietMs) {
+                    this.memberLine(parts, change.joined, 'story.rhythm.lobby.memberJoined', 'story.rhythm.lobby.memberJoinedMany');
+                    this.memberLine(parts, change.ready, 'story.rhythm.lobby.memberReady', 'story.rhythm.lobby.memberReadyMany');
+                }
+                this.memberLine(parts, change.left, 'story.rhythm.lobby.memberLeft', 'story.rhythm.lobby.memberLeftMany');
+            }
+            const allReady = lobbyAllReady(lobby.members);
+            if (allReady && !this.lobbyAllReadySeen) {
+                const sec = Math.ceil(BALANCE.stadiumSync.lobbyAllReadyDelayMs / 1000);
+                parts.push(this.t('story.rhythm.lobby.startingIn', { sec }));
+            }
+            this.lobbyAllReadySeen = allReady;
+        } else {
+            this.lobbyRunSeen = null;
+            this.lobbyAllReadySeen = false;
+            if (mode !== before) {
+                const key = lobbyModeLine(mode, before);
+                if (key) parts.push(this.t(key));
+            }
+        }
+        if (parts.length > 0) this._announcement.set(parts.join(' '));
+    }
+
+    private rememberMembers(lobby: RhythmLobby): void {
+        this.lobbyMembersSeen.clear();
+        for (const member of lobby.members) if (!member.self) this.lobbyMembersSeen.set(member.peerId, member);
+    }
+
+    /** One line for one member, a count for several, nothing for none. */
+    private memberLine(parts: string[], members: readonly RhythmLobbyMember[], one: string, many: string): void {
+        if (members.length === 1) parts.push(this.t(one, { name: this.memberName(members[0].name) }));
+        else if (members.length > 1) parts.push(this.t(many, { count: members.length }));
+    }
+
+    private followCountdown(allReady: boolean): void {
+        if (allReady === (this.allReadySince() !== null)) return;
+        this.stopCountdown();
+        if (!allReady) return;
+        const now = performance.now();
+        this.countdownNow.set(now);
+        this.allReadySince.set(now);
+        this.countdownTimer = setInterval(
+            () => this.countdownNow.set(performance.now()),
+            BALANCE.stadiumSync.lobbyCountdownTickMs,
+        );
+    }
+
+    private stopCountdown(): void {
+        if (this.countdownTimer !== null) clearInterval(this.countdownTimer);
+        this.countdownTimer = null;
+        this.allReadySince.set(null);
+    }
+
+    /**
+     * "Pichu opened a dance lobby — talk to the star to join.", once per
+     * lobby, while we are on the floor: a lobby that opened while our panel
+     * was up is said when we step back off it, unless it is the one we were in.
+     */
+    private announceFloor(room: RhythmRoomRun | null, onFloor: boolean): void {
+        if (room?.phase !== 'lobby') {
+            this.floorLobbySeen = null;
+            if (this._floorNotice() !== '') this._floorNotice.set('');
+            return;
+        }
+        if (room.runId === this.floorLobbySeen) return;
+        if (!onFloor) {
+            if (this.rhythm.lobby()?.runId === room.runId) this.floorLobbySeen = room.runId;
+            return;
+        }
+        this.floorLobbySeen = room.runId;
+        this._floorNotice.set(this.t('story.rhythm.lobby.floorNotice', { name: this.memberName(room.hostName) }));
+    }
+
+    /** A press on the lobby panel. Every way in and out is `RhythmService`'s own. */
+    protected lobbyAct(action: RhythmLobbyAction): void {
+        const chartId = this.rhythm.chartId();
+        switch (action) {
+            case 'open':
+            case 'join-lobby':
+                void this.rhythm.openLobby(chartId);
+                return;
+            case 'join-song':
+                // The late join: `start()` finds the room's song and joins it.
+                void this.rhythm.start(chartId);
+                return;
+            case 'alone':
+                void this.rhythm.danceAlone(chartId);
+                return;
+            case 'ready':
+                this.rhythm.setReady(!(this.lobbyView()?.ready ?? false));
+                return;
+            case 'start':
+                this.rhythm.startLobby();
+                return;
+            case 'leave':
+                this.rhythm.close();
+                return;
+        }
     }
 
     private rowView(row: RhythmParticipantRow): PartyRowView {
@@ -2074,6 +2357,22 @@ export class RhythmOverlayComponent {
                 this.litLanes.set(cleared);
             }, 90),
         );
+    }
+}
+
+/** The live-region line for the lobby panel changing to `mode`, or null. */
+function lobbyModeLine(mode: RhythmLobbyMode | null, before: RhythmLobbyMode | null): string | null {
+    switch (mode) {
+        case 'started':
+            return before === 'open' ? 'story.rhythm.lobby.startedWithoutYou' : 'story.rhythm.lobby.started';
+        case 'full':
+            return 'story.rhythm.lobby.full';
+        case 'incompatible':
+            return 'story.rhythm.lobby.incompatible';
+        case 'closed':
+            return 'story.rhythm.lobby.closed';
+        default:
+            return null;
     }
 }
 
