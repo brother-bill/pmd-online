@@ -9,6 +9,6 @@ describe('Stadium wire contract', () => {
             expect(new TextEncoder().encode(name).length).toBeLessThanOrEqual(12);
             expect(name).not.toBe('runStart');
         }
-        expect(RHYTHM_VERSION).toBe(1);
+        expect(RHYTHM_VERSION).toBe(2);
     });
 });
