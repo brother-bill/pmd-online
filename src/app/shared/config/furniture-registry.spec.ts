@@ -22,6 +22,9 @@ import { WARES_ART_CATEGORIES, waresCategory } from './shop.config';
 import { CRAFT_STATIONS } from './craft-recipes.config';
 import NEW_FURNITURE from '../../../../docs/art/new-furniture-2026-10-04.json';
 import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.json';
+import PROJECTION_AUDIT from '../../../../docs/art/furniture-projection-audit.json';
+import OBJECTS_MANIFEST from '../../../testing/fixtures/objects-manifest.json';
+import { artSize } from '../lib/home/furniture-draw';
 
 describe('furniture registry (doc 22 §5.1/§8)', () => {
     const all = Object.values(FURNITURE_REGISTRY);
@@ -312,6 +315,56 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
                 expect(def.layer, def.id).toBe('object');
             }
             if (def.table) expect(def.layer, def.id).toBe('object');
+        }
+    });
+});
+
+describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
+    const all = Object.values(FURNITURE_REGISTRY);
+    const audited = new Map(PROJECTION_AUDIT.rows.map(row => [row.id, row]));
+    const RERUN = 'stale docs/art/furniture-projection-audit.json: run `pnpm run audit:furniture-projection` and commit it';
+
+    it('leaves no fix-anchor verdict unapplied: every row is ok or new art', () => {
+        // A `fix-anchor` is a save-safe change somebody has not made yet.
+        // `new-art` rows keep their art until the redraw lands.
+        const pending = PROJECTION_AUDIT.rows.filter(row => row.verdict.kind !== 'ok' && row.verdict.kind !== 'new-art');
+        expect(pending.map(row => `${row.id}: ${JSON.stringify(row.verdict)}`)).toEqual([]);
+        expect(PROJECTION_AUDIT.summary.fixAnchor).toBe(0);
+    });
+
+    it('is the audit of THIS registry, so the verdicts above are about the rows that ship', () => {
+        expect([...audited.keys()], RERUN).toEqual(all.map(def => def.id));
+        for (const def of all) {
+            const row = audited.get(def.id)!;
+            const drawn = { footprint: def.footprint, rotations: def.rotations, art: artSize(def, 0), sheet: def.baseTexture };
+            expect({ footprint: row.footprint, rotations: row.rotations, art: row.art, sheet: row.sheet }, `${def.id}: ${RERUN}`)
+                .toEqual(drawn);
+        }
+    });
+
+    it('drops by `feet` only what a standing PNG can carry: half px steps, never a wall piece', () => {
+        for (const def of all) {
+            for (const feet of [def.feet, def.artRot?.feet]) {
+                if (feet === undefined) continue;
+                expect(feet, def.id).toBeGreaterThan(0);
+                expect(Number.isInteger(feet * 2), def.id).toBe(true);
+                expect(def.layer, `${def.id} hangs; it has no feet`).not.toBe('wall');
+            }
+        }
+    });
+
+    it('gives a turned view only to a rotatable non-square piece, on art the CDN lists', () => {
+        // A square piece mirrors (`propDrawBox`); a one-rotation piece never
+        // turns. `rotatedTexture` is a still, loaded beside the base sheet.
+        const keys = new Set(OBJECTS_MANIFEST.sheets.map(sheet => sheet.key));
+        for (const def of all) {
+            if (!def.artRot && !def.rotatedTexture) continue;
+            expect(def.rotations, def.id).toBeGreaterThan(1);
+            expect(def.footprint.w, def.id).not.toBe(def.footprint.h);
+            if (!def.rotatedTexture) continue;
+            expect(def.artRot, `${def.id}: a rotatedTexture needs its artRot box`).toBeDefined();
+            expect(def.animated, def.id).toBeUndefined();
+            expect(keys.has(def.rotatedTexture), `${def.id} → ${def.rotatedTexture}`).toBe(true);
         }
     });
 });
