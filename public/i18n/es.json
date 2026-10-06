@@ -3623,7 +3623,8 @@
                 "stored": "Guardaste {{count}} objetos de tu bolsa.",
                 "leftover": "{{count}} no cupieron: el almacén está lleno.",
                 "stuck": "{{count}} pegados se quedaron en tu bolsa."
-            }
+            },
+            "lockedNote": "🔒 {{n}} por encima del límite"
         },
         "bag": {
             "sticky": {
@@ -3719,7 +3720,8 @@
                     "info": "Un pergamino de receta. Al comprarlo aprendes la receta para siempre, y no ocupa sitio en la bolsa. Fabrícala en la estación que indica la receta.",
                     "bought": "¡Aprendida: {{name}}! Está en la lista de fabricación de su estación."
                 }
-            }
+            },
+            "bagFull": "Kecleon: “¡Tu bolsa está llenísima! Haz sitio primero.”"
         },
         "dungeon": {
             "status": {
@@ -5452,6 +5454,10 @@
                     "no": "Seguir esperando"
                 }
             }
+        },
+        "results": {
+            "lootStored": "📦 La bolsa estaba llena; enviado al almacén:",
+            "lootOwed": "🧺 No quedaba espacio; te espera en la plaza:"
         }
     },
     "species": {
@@ -7027,6 +7033,14 @@
             "unstuck": {
                 "cooldown": "lista en {{seconds}} s"
             }
+        },
+        "swap": {
+            "title": "¡Bolsa llena!",
+            "body": "Has pisado {{item}}, pero tu bolsa no tiene espacio. ¿Lo cambias por algo?",
+            "leave": "Dejar {{item}}",
+            "ariaLabel": "Cambiar {{name}} por {{item}}",
+            "label": "La bolsa está llena",
+            "swap": "Cambiar {{name}}"
         }
     },
     "title": {
@@ -7145,6 +7159,17 @@
         "sync": {
             "droppedOne": "{{species}} volvió a brobot desde otro dispositivo, así que ha dejado esta lista.",
             "droppedMany": "{{count}} Pokémon volvieron a brobot desde otro dispositivo, así que han dejado esta lista."
+        }
+    },
+    "capacity": {
+        "bag": "Bolsa {{used}}/{{max}}",
+        "kangaskhan": "Kangaskhan {{used}}/{{max}}",
+        "home": "Almacén de casa {{used}}/{{max}}",
+        "locked": "🔒 {{n}} esperando por encima del límite",
+        "aria": {
+            "bag": "{{used}} de {{max}} huecos de la bolsa ocupados",
+            "kangaskhan": "{{used}} de {{max}} espacios del almacén de Kangaskhan ocupados",
+            "home": "{{used}} de {{max}} pilas del almacén de casa ocupadas"
         }
     }
 }

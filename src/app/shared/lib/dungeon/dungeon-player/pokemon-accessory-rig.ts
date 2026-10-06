@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import { ACCESSORIES, ACCESSORY_PALETTE } from '../../../config/accessories.config';
 import { BALANCE } from '../../../config/balance.config';
+import { registerOutdoorPokemon } from '../../lighting/town-lighting';
+import type { LightingRegistration } from '../../lighting/lighting.types';
 import { accessoryFrame, resolveAccessoryPose } from './accessory-pose';
 import type { AccessoryDefinition, AccessoryFrame, AccessoryPose, OffsetData } from './accessory-pose';
 
@@ -42,6 +44,7 @@ export class PokemonAccessoryRig {
         image: Phaser.GameObjects.Image;
         pose: AccessoryPose | null;
     }[];
+    private readonly lighting: LightingRegistration[];
     private lastFrame?: Phaser.Textures.Frame;
     private frame: AccessoryFrame | null = null;
     private lastOffsets?: OffsetData;
@@ -71,6 +74,18 @@ export class PokemonAccessoryRig {
                 .setVisible(false),
             pose: null,
         }));
+        // Lit like the body that wears it. Town lighting is a per-sprite tint
+        // (`TownLighting`), and the body registers itself in
+        // `PMDAnimationDriver.initSprites`; an image left out of the scene's
+        // controller stays day-bright on a night-dark wearer (owner playtest
+        // 2026-10-06). Same controller, same 'actor' grade, white base — so
+        // the hat's tint is the body's, frame for frame. Inert where a scene
+        // has no controller (the dungeon, whose darkness is an overlay drawn
+        // over every actor and its accessories alike). A piece that IS a
+        // light (`emissive`: the halo) stays out on purpose.
+        this.lighting = this.attachments
+            .filter(attachment => !attachment.definition.emissive)
+            .map(attachment => registerOutdoorPokemon(scene, attachment.image));
         // postupdate follows movement tweens AND sprite preUpdate animation changes.
         scene.events.on('postupdate', this.sync);
         scene.events.once('shutdown', this.dispose);
@@ -139,6 +154,7 @@ export class PokemonAccessoryRig {
         this.scene.events.off('postupdate', this.sync);
         this.scene.events.off('shutdown', this.dispose);
         this.body.off('destroy', this.dispose);
+        for (const registration of this.lighting) registration.destroy();
         for (const attachment of this.attachments) attachment.image.destroy();
     }
 }

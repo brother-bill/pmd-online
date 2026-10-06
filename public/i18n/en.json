@@ -4508,7 +4508,8 @@
                 "stored": "Stored {{count}} items from your bag.",
                 "leftover": "{{count}} did not fit — the vault is full.",
                 "stuck": "{{count}} stuck stayed in your bag."
-            }
+            },
+            "lockedNote": "🔒 {{n}} over cap"
         },
         "bag": {
             "sticky": {
@@ -4604,7 +4605,8 @@
                     "info": "A recipe scroll. Buying it teaches you the recipe for good, and it never takes a bag slot. Make it at the station the recipe names.",
                     "bought": "Learned the {{name}}! It is in the crafting list at its station."
                 }
-            }
+            },
+            "bagFull": "Kecleon: “Your bag is stuffed full! Make some room first.”"
         },
         "dungeon": {
             "status": {
@@ -6337,6 +6339,10 @@
                     "no": "Keep waiting"
                 }
             }
+        },
+        "results": {
+            "lootStored": "📦 Bag was full — sent to storage:",
+            "lootOwed": "🧺 No room left — waiting for you in the square:"
         }
     },
     "species": {
@@ -7029,6 +7035,14 @@
             "unstuck": {
                 "cooldown": "ready in {{seconds}}s"
             }
+        },
+        "swap": {
+            "title": "Bag full!",
+            "body": "You stepped on a {{item}} but your bag has no room. Swap something for it?",
+            "leave": "Leave the {{item}}",
+            "ariaLabel": "Swap {{name}} for {{item}}",
+            "label": "Bag is full",
+            "swap": "Swap {{name}}"
         }
     },
     "title": {
@@ -7147,6 +7161,17 @@
         "sync": {
             "droppedOne": "{{species}} went back to brobot from another device, so it has left this roster.",
             "droppedMany": "{{count}} Pokémon went back to brobot from another device, so they have left this roster."
+        }
+    },
+    "capacity": {
+        "bag": "Bag {{used}}/{{max}}",
+        "kangaskhan": "Kangaskhan {{used}}/{{max}}",
+        "home": "Home storage {{used}}/{{max}}",
+        "locked": "🔒 {{n}} waiting over the limit",
+        "aria": {
+            "bag": "{{used}} of {{max}} bag slots used",
+            "kangaskhan": "{{used}} of {{max}} Kangaskhan storage spaces used",
+            "home": "{{used}} of {{max}} home storage stacks used"
         }
     }
 }
