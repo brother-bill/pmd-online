@@ -10,8 +10,15 @@ import {
     planGrants,
     readGrantSpace,
     storageShortfall,
+    storageUsed,
     type GrantSpace,
 } from '../../../../core/services/grant/grant-space';
+import {
+    STORAGE_POOLS,
+    copiesFreeing,
+    storagePoolFor,
+    type StoragePool,
+} from '../../../lib/items/storage-pools';
 import { describeItem, getItemDef } from '../../../config/item-registry';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
@@ -47,6 +54,13 @@ interface OwnedRow {
     qty: number;
     /** How many units this button throws away. */
     discardQty: number;
+}
+
+/** One storage limit's counter line, visible and spoken. */
+interface StorageCounter {
+    pool: StoragePool;
+    label: string;
+    aria: string;
 }
 
 interface IncomingRow extends MakeRoomIncoming {
@@ -191,9 +205,15 @@ const SOURCE_KEYS: Record<string, string> = {
                     }
                 </ul>
 
-                <h3 class="section">
-                    {{ t('story.grant.storageSection') }}
-                    <span class="usage">{{ space().storageUsed }}/{{ space().storageCap }}</span>
+                <!-- One counter per limit the arrivals count toward (doc 57):
+                     discarding from the other one would make no room. -->
+                <h3 class="section storage-counters">
+                    @for (counter of storageCounters(); track counter.pool) {
+                    <span class="counter">
+                        <span aria-hidden="true">{{ counter.label }}</span>
+                        <span class="sr-only">{{ counter.aria }}</span>
+                    </span>
+                    }
                 </h3>
                 <ul class="rows">
                     @for (row of storage(); track row.itemId) {
@@ -289,6 +309,23 @@ const SOURCE_KEYS: Record<string, string> = {
                 opacity: 0.85;
             }
 
+            .storage-counters {
+                justify-content: flex-start;
+                flex-wrap: wrap;
+                column-gap: 16px;
+            }
+
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                padding: 0;
+                margin: -1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+            }
+
             .rows {
                 list-style: none;
                 margin: 0;
@@ -374,8 +411,8 @@ export class MakeRoomDialogComponent {
     protected readonly space = signal<GrantSpace>({
         bag: [],
         bagCap: 0,
-        storageUsed: 0,
-        storageCap: 0,
+        storage: [],
+        storageCaps: { kangaskhan: 0, home: 0 },
     });
     /** Still wanted, in arrival order. Leaving a row removes it from here. */
     private readonly kept = signal<MakeRoomIncoming[]>([...this.data.incoming]);
@@ -396,6 +433,29 @@ export class MakeRoomDialogComponent {
             name: this.itemLabel(item.itemId),
             fits: plan[i] !== null,
         }));
+    });
+
+    /**
+     * The limits the arrivals count toward, in counter order — both when the
+     * arrival mixes a berry and a chair. Read off everything the panel was
+     * opened with, so leaving the last chair behind does not pull the home
+     * counter out from under the player.
+     */
+    private readonly pools = computed<StoragePool[]>(() => {
+        const wanted = new Set(this.data.incoming.map(item => storagePoolFor(item.itemId)));
+        return STORAGE_POOLS.filter(pool => wanted.has(pool));
+    });
+
+    protected readonly storageCounters = computed<StorageCounter[]>(() => {
+        const space = this.space();
+        return this.pools().map(pool => {
+            const params = { used: storageUsed(space, pool), max: space.storageCaps[pool] };
+            return {
+                pool,
+                label: this.t(pool === 'home' ? 'capacity.home' : 'capacity.kangaskhan', params),
+                aria: this.t(pool === 'home' ? 'capacity.aria.home' : 'capacity.aria.kangaskhan', params),
+            };
+        });
     });
 
     private readonly homeless = computed(() => this.incoming().filter(row => !row.fits));
@@ -451,8 +511,8 @@ export class MakeRoomDialogComponent {
 
     protected async discardFromStorage(row: OwnedRow): Promise<void> {
         this.confirming.set(null);
-        // Only as much as the batch is short by: storage is capped in item
-        // COUNT, so there is no reason to make the player burn a whole stack.
+        // Only as much as the batch is short by in this item's limit: there is
+        // no reason to make the player burn more than frees that room.
         const removed = await this.save.consumeFromStorage(row.itemId, row.discardQty);
         this.afterDiscard(removed, row);
         await this.refresh();
@@ -492,14 +552,18 @@ export class MakeRoomDialogComponent {
             })),
         );
         const short = storageShortfall(space, this.kept());
+        const pools = this.pools();
         this.storage.set(
             (await this.save.getStorage())
-                .filter(entry => entry.qty > 0)
+                .filter(entry => entry.qty > 0 && pools.includes(storagePoolFor(entry.itemId)))
                 .map(entry => ({
                     itemId: entry.itemId,
                     name: this.itemLabel(entry.itemId),
                     qty: entry.qty,
-                    discardQty: Math.max(1, Math.min(entry.qty, short || 1)),
+                    discardQty: Math.max(
+                        1,
+                        copiesFreeing(entry.itemId, entry.qty, short[storagePoolFor(entry.itemId)] || 1),
+                    ),
                 })),
         );
     }

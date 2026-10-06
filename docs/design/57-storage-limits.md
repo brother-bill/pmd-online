@@ -3,10 +3,12 @@
 _Provenance: decided with the operator on 2026-10-06 (ticket #1580) and
 written by part 1 of its 7 child tickets. **Status: the rules, the numbers
 and the counting library are BUILT** (`shared/lib/items/storage-pools.ts`,
-`BALANCE.homeStorageStacksByTier`, the `capacity.*` keys). Nothing reads them
-yet: today's save service, storage dialog and grant planner still run on the
-one Kangaskhan limit, and the later tickets switch them over. Line numbers
-were read at `4719f192` and drift._
+`BALANCE.homeStorageStacksByTier`, the `capacity.*` keys). **Part 2 put them
+to work:** `SaveService` charges every deposit, grant and banked haul to the
+item's own limit and balances each limit on its own (§5), the grant planner
+routes per limit, and the make-room panel and the storage dialog's pickers
+follow. The storage dialog's header still shows only Kangaskhan's numbers
+until part 3. Line numbers were read at `4719f192` and drift._
 
 ---
 
@@ -67,25 +69,35 @@ rules:
   fits in its pool. Room inside the item's partial stack is free when it
   counts by stack. A pool already over its limit takes nothing, the same
   rule `bagRoomFor` holds the bag to.
-- `planPoolDeposit(bag, rows, caps)`: what replaces `planBagDeposit`. Bag
-  order, each loose copy into its own pool, and a full pool does not stop
-  the other one. It returns `moves`, `leftover` per pool and `sticky`.
+- `planPoolDeposit(bag, rows, caps)`: what replaced `planBagDeposit` (gone
+  since part 2). Bag order, each loose copy into its own pool, and a full
+  pool does not stop the other one. It returns `moves`, `leftover` per pool
+  and `sticky`.
+- Added by part 2: `storageUsage(rows, caps)` (each limit's
+  `{ used, cap, locked }`, the shape `SaveService.getStorageUsage` answers),
+  `copiesFreeing(itemId, qty, units)` (the fewest copies that lower a row's
+  cost by that many units: 51 of 150 Wood frees a stack) and
+  `balanceStorage(rows, caps)`, the pure balancer of §5.
 
 `caps` is a `StorageCaps`, `{ kangaskhan, home }`, each in its pool's own
-unit. `storage-quantity.ts` and `SaveService` are untouched by part 1.
+unit; `SaveService.getStorageCaps()` reads them (rank, and `pmdHome` 'main''s
+tier).
 
 ## §5 Migration
 
 - No schema bump, no change to `PmdStorageEntrySchema`, no api-time change.
   The pool is derived, so there is nothing new to store.
-- The balancer, `SaveService.normalizeStorageOverflow`, runs **once per
-  limit**. Usage beyond a limit moves to `lockedQty`, and room under a limit
-  promotes locked copies back, as it does today for the one limit. Nothing
-  is removed.
-- It runs when the player enters the hub (with the grant drain) and after
-  `importBlob`. Today it runs when the storage dialog opens and from the
-  home editor (`storage-dialog.component.ts:1584`,
-  `home-editor.store.ts:249,741`), and those calls stay.
+- The balancer, `SaveService.normalizeStorageOverflow` over
+  `balanceStorage`, runs **once per limit**, by itemId order. Usage beyond a
+  limit moves to `lockedQty` (the fewest copies: a pile counted by stack
+  gives up whole stacks), and room under a limit promotes locked copies
+  back, filling a partial stack even at the limit. Only `qty` and
+  `lockedQty` move, so every row's total is kept. Nothing is removed.
+- It runs at the top of every `ItemGrantService.drain()` (hub entry always
+  drains, so that is the boot-time migration) and at the end of
+  `importBlob`, after the restored home is in. It still runs when the
+  storage dialog opens and from the home editor
+  (`home-editor.store.ts:249,741`).
 - A returning save whose furniture and materials were filling the
   Kangaskhan limit gets that room back the first time the balancer runs:
   those rows move to the home limit, and the locked Kangaskhan copies are

@@ -96,9 +96,12 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
     /** Connected teammates; any at all makes this an online expedition. */
     let peers: { peerId: string; species: string; level: number; name: string }[] = [];
     let acceptStory: ReturnType<typeof vi.fn>;
+    /** The saved bag rows the info pane counts. */
+    let bag: { itemId: string; qty: number; stickyQty?: number }[] = [];
 
     beforeEach(() => {
         now = OPENED;
+        bag = [{ itemId: 'oran_berry', qty: 3 }];
         partyLevel = 20;
         cleared = true;
         peers = [];
@@ -146,7 +149,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                             { id: 'a', species: 'Piplup', level: partyLevel, partySlot: 0, moves: ['Bubble'] },
                             { id: 'b', species: 'Turtwig', level: 2, partySlot: 1, moves: ['Tackle'] },
                         ],
-                        getBag: async () => [{ qty: 3 }],
+                        getBag: async () => bag,
                         getBagCap: async () => 24,
                         getMissions: async () => [],
                         hasClaimedRaid: async () => false,
@@ -286,6 +289,21 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
             );
             enterButton().click();
             expect((closed.mock.calls[0][0] as DungeonDef).id).toBe(PIT_ID);
+        });
+
+        it('counts the bag in slots, not saved rows', async () => {
+            // Two rows, five slots: 120 Oran Berries stack 99 + 21, and three
+            // Power Bands are three, since a held item never stacks.
+            bag = [
+                { itemId: 'oran_berry', qty: 120 },
+                { itemId: 'power_band', qty: 3 },
+            ];
+            await open();
+            row(/tiny woods/i).click();
+            await settle();
+            expect(info()!.textContent).toContain(
+                fill('dungeon_select.info.bag_summary', { used: 5, cap: 24, items: 123 }),
+            );
         });
 
         it('keeps the boss — and its types — a silhouette until the first clear', async () => {

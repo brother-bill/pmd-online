@@ -82,11 +82,20 @@ class FakeDatabaseService {
         pmdTrades: new FakeCollection('id'),
     };
 
+    /**
+     * Read by every restore, registered or not: the home tier sets home
+     * storage's limit, which `importBlob`'s closing rebalance is held to
+     * (doc 57). Only `collections()` sees it, so `optionalCollection` still
+     * answers null until a test registers the extra.
+     */
+    private readonly homeFallback = new FakeCollection('id');
+
     /** Collections a later ticket registers (doc 22 home, doc 19 §8 records). */
     readonly extras: Record<string, FakeCollection> = {};
 
+    /** An extra a test registered stands in for the store's copy, as in `optionalCollection`. */
     collections() {
-        return Promise.resolve(this.store);
+        return Promise.resolve({ pmdHome: this.homeFallback, ...this.store, ...this.extras });
     }
 
     optionalCollection(name: string) {

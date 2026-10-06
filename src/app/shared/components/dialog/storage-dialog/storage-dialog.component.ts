@@ -42,6 +42,11 @@ import {
     stepQty,
 } from '../../../lib/items/storage-quantity';
 import { BALANCE } from '../../../config/balance.config';
+import {
+    planPoolDeposit,
+    storageRoomFor,
+    type StorageCaps,
+} from '../../../lib/items/storage-pools';
 
 /**
  * The kinds the filter splits on. `base` is home furniture and garden stock
@@ -981,8 +986,11 @@ export class StorageDialogComponent {
         { itemId: string; name: string; qty: number; stacks: number }[]
     >([]);
     protected readonly locked = signal<{ itemId: string; name: string; lockedQty: number }[]>([]);
+    /** Kangaskhan's limit, what the header counts (home storage's joins it in ticket 3). */
     protected readonly used = signal(0);
     protected readonly cap = signal(0);
+    /** Both limits (doc 57): a deposit is held to its own item's. */
+    private readonly caps = signal<StorageCaps>({ kangaskhan: 0, home: 0 });
     protected readonly notice = signal('');
     /** The bag's slot cap, which bounds how many a withdrawal can pick. */
     private readonly bagCap = signal(0);
@@ -1003,8 +1011,9 @@ export class StorageDialogComponent {
 
     /**
      * The picker's ceiling for the open panel: the copies that can move,
-     * clamped to the room where they are going — the rank cap's free space
-     * for a deposit, the bag's free slots for a withdrawal. Zero with no
+     * clamped to the room where they are going — the room left under the
+     * item's own storage limit for a deposit (`storageRoomFor`: 22
+     * Gravelerocks are one), the bag's free slots for a withdrawal. Zero with no
      * panel; see `pickerMax` for why no room still reads one.
      */
     protected readonly pickMax = computed(() => {
@@ -1012,7 +1021,7 @@ export class StorageDialogComponent {
         if (!cell) return 0;
         const room =
             this.side() === 'bag'
-                ? this.cap() - this.used()
+                ? storageRoomFor(this.storage(), cell.itemId, this.caps())
                 : bagRoomFor(this.bag(), cell.itemId, this.bagCap());
         return pickerMax(this.movableOf(cell), room);
     });
@@ -1465,7 +1474,12 @@ export class StorageDialogComponent {
     protected async depositWholeBag(): Promise<void> {
         const loose = this.bagLoose();
         if (loose <= 0 || this.moving) return;
-        const room = Math.max(0, this.cap() - this.used());
+        // What fits, each pile against its own limit — the same plan the
+        // save service runs, so the question cannot promise more than moves.
+        const room = planPoolDeposit(this.bag(), this.storage(), this.caps()).moves.reduce(
+            (sum, move) => sum + move.qty,
+            0,
+        );
         if (room <= 0) {
             this.notice.set(this.t('story.storage.notice.vaultFull'));
             return;
@@ -1489,8 +1503,9 @@ export class StorageDialogComponent {
                     ? this.t('story.storage.bulk.stored', { count: stored })
                     : this.t('story.storage.notice.vaultFull'),
             ];
-            if (stored > 0 && result.leftover > 0) {
-                parts.push(this.t('story.storage.bulk.leftover', { count: result.leftover }));
+            const leftover = result.leftover.kangaskhan + result.leftover.home;
+            if (stored > 0 && leftover > 0) {
+                parts.push(this.t('story.storage.bulk.leftover', { count: leftover }));
             }
             if (result.sticky > 0) {
                 parts.push(this.t('story.storage.bulk.stuck', { count: result.sticky }));
@@ -1611,8 +1626,9 @@ export class StorageDialogComponent {
                 })),
         );
         const usage = await this.save.getStorageUsage();
-        this.used.set(usage.used);
-        this.cap.set(usage.cap);
+        this.used.set(usage.kangaskhan.used);
+        this.cap.set(usage.kangaskhan.cap);
+        this.caps.set({ kangaskhan: usage.kangaskhan.cap, home: usage.home.cap });
         this.bagCap.set(await this.save.getBagCap());
     }
 }
