@@ -361,6 +361,16 @@ export class RhythmSessionService {
         return run !== null && run.role !== 'left';
     });
 
+    /**
+     * Is this dancer in our party room right now? Every row arrives over the
+     * party room, so this is false only for one who has left it since. Reads
+     * the transport's peers, which the party's own transport keeps in a
+     * signal, so a `computed` over it follows departures.
+     */
+    isPartyMate(peerId: string): boolean {
+        return this.transport.peers().includes(peerId);
+    }
+
     constructor() {
         inject(DestroyRef).onDestroy(() => this.closeDiscovery());
     }

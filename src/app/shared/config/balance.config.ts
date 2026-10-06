@@ -3428,6 +3428,10 @@ export const BALANCE = {
         lobbyCountdownTickMs: 250,
         /** Per peer, the most recent judged notes `peerHits` keeps (and the most one update carries). */
         peerHitsKept: 32,
+        /** Other dancers whose hits get a preview lane beside the highway (the board still lists everybody). */
+        peerLanesShown: 3,
+        /** How far back a preview lane shows a dancer's hits, ms of song: its window is [now − this, now]. */
+        peerLaneWindowMs: 3_000,
         /**
          * Clock replies per second a run asks of its coordinator, all followers
          * together: each follower's re-sample stretches past `clockResampleMs`
