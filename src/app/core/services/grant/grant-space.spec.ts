@@ -10,15 +10,19 @@ import {
 } from './grant-space';
 
 /**
- * Grant routing against the two storage limits (doc 57): the bag first, as
- * before, then the item's OWN storage limit. A full Kangaskhan never turns
- * away a chair, a full home never turns away a berry, and what each limit
- * is short by is counted in that limit's unit.
+ * Grant routing against the two storage limits (doc 57): a base item (a
+ * chair, wood, a tool) tries home storage first and the bag second (doc 53
+ * §1.5); everything else tries the bag first and its OWN storage limit
+ * second. A full Kangaskhan never turns away a chair, a full home never
+ * turns away a berry, and what each limit is short by is counted in that
+ * limit's unit.
  */
 describe('grant space — routing per storage limit (doc 57)', () => {
     const STACK = BALANCE.itemStackCap;
     /** A piece of furniture: not stackable, so every piece is one stack. */
     const CHAIR = Object.values(ITEM_REGISTRY).find(d => d.category === 'furniture' && !d.stackable)!.id;
+    /** A crafting tool: base & garden, so home storage first like the chair. */
+    const TOOL = Object.values(ITEM_REGISTRY).find(d => d.category === 'tool')!.id;
 
     /** A bag with no free slot (16 rank-1 slots of filler). */
     const FULL_BAG = Array.from({ length: 16 }, (_, i) => ({ itemId: `filler_${i}`, qty: 1 }));
@@ -28,10 +32,23 @@ describe('grant space — routing per storage limit (doc 57)', () => {
     }
 
     describe('grantDestination', () => {
-        it('still puts the bag first while it has room', () => {
+        it('still puts a berry in the bag first while it has room', () => {
             const roomy = { ...space([]), bagCap: FULL_BAG.length + 1 };
-            expect(grantDestination(roomy, CHAIR, 1)).toBe('bag');
             expect(grantDestination(roomy, 'oran_berry', 1)).toBe('bag');
+            expect(grantDestination(roomy, 'reviver_seed', 1)).toBe('bag');
+        });
+
+        it('sends a material, a chair and a tool to home storage while the bag has room', () => {
+            const roomy = { ...space([]), bagCap: FULL_BAG.length + 5 };
+            expect(grantDestination(roomy, 'wood', 30)).toBe('storage');
+            expect(grantDestination(roomy, CHAIR, 1)).toBe('storage');
+            expect(grantDestination(roomy, TOOL, 1)).toBe('storage');
+        });
+
+        it('falls back to the bag when home storage is full', () => {
+            const roomy = { ...space([{ itemId: CHAIR, qty: 3 }]), bagCap: FULL_BAG.length + 1 };
+            expect(grantDestination(roomy, 'wood', 30)).toBe('bag');
+            expect(grantDestination(roomy, CHAIR, 1)).toBe('bag');
         });
 
         it('sends a chair to home storage when Kangaskhan is full', () => {
@@ -81,6 +98,18 @@ describe('grant space — routing per storage limit (doc 57)', () => {
                 { itemId: 'wood', qty: 5 },
             ]);
             expect(plan).toEqual(['storage', null, 'storage', null, null]);
+        });
+
+        it('fills home storage first with a roomy bag, then spills base items into the bag', () => {
+            const roomy = { ...space([{ itemId: CHAIR, qty: 2 }]), bagCap: FULL_BAG.length + 1 };
+            const plan = planGrants(roomy, [
+                { itemId: CHAIR, qty: 1 },
+                { itemId: CHAIR, qty: 1 },
+                { itemId: 'oran_berry', qty: 1 },
+            ]);
+            // The third home stack has no room, so the second chair takes the
+            // one bag slot and the berry, bag-first, falls back to Kangaskhan.
+            expect(plan).toEqual(['storage', 'bag', 'storage']);
         });
     });
 

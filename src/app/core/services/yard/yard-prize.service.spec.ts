@@ -60,19 +60,23 @@ function setup(yard: Partial<YardRecords> = {}) {
         unlocked,
         town: () => c.pmdTownRecords.rows[0] as unknown as PmdTownRecords,
         bag: () => c.pmdBag.rows as { itemId: string; qty: number }[],
+        storage: () =>
+            (c.pmdStorage.rows as { itemId: string; qty: number }[]).map(({ itemId, qty }) => ({ itemId, qty })),
         grants: () => c.pmdPendingGrants.rows as unknown as PmdPendingGrant[],
     };
 }
 
 describe('YardPrizeService — buying (doc 26 §5)', () => {
-    it('a table: spends the tickets and hands the piece over to the bag', async () => {
+    it('a table: spends the tickets and hands the piece over to home storage', async () => {
         const h = setup({ tickets: 35 });
 
         const bought = await h.wall.buy(CHESS);
 
-        expect(bought).toMatchObject({ ok: true, delivery: 'bag' });
+        // Furniture goes to storage first, bag room or not (doc 53 §1.5).
+        expect(bought).toMatchObject({ ok: true, delivery: 'storage' });
         expect(h.town().yard).toMatchObject({ tickets: 5, prizes: [CHESS] });
-        expect(h.bag()).toEqual([{ itemId: 'chess_table', qty: 1 }]);
+        expect(h.bag()).toEqual([]);
+        expect(h.storage()).toEqual([{ itemId: 'chess_table', qty: 1 }]);
         expect(h.grants()).toEqual([
             expect.objectContaining({ id: yardPrizeGrantId(CHESS), status: 'settled', source: 'yard' }),
         ]);
@@ -130,7 +134,7 @@ describe('YardPrizeService — buying (doc 26 §5)', () => {
 
         expect([first.ok, second.ok].sort()).toEqual([false, true]);
         expect(h.town().yard).toMatchObject({ tickets: 40, prizes: [CHESS] });
-        expect(h.bag()).toEqual([{ itemId: 'chess_table', qty: 1 }]);
+        expect(h.storage()).toEqual([{ itemId: 'chess_table', qty: 1 }]);
     });
 
     it('a refusal still persists a healed day stamp (#1453), and nothing else', async () => {
@@ -164,7 +168,7 @@ describe('YardPrizeService — reconcile', () => {
         await h.wall.reconcile();
 
         expect(ledger.prizes).toEqual([CHESS, GOOD_GAME]);
-        expect(h.bag()).toEqual([{ itemId: 'chess_table', qty: 1 }]);
+        expect(h.storage()).toEqual([{ itemId: 'chess_table', qty: 1 }]);
         expect(h.town().quickChatUnlocked).toEqual(['social.good-game']);
         expect(getYardPrize(CHESS)?.furnitureId).toBe('chess_table');
     });
