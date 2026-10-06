@@ -12,6 +12,36 @@ export interface ItemThrowVisual {
     pierce: boolean;
 }
 
+/** The thrower's whirl before the item leaves the hand, in facing order. */
+const WHIRL: readonly Direction8[] = ['left', 'up', 'right', 'down'];
+
+/** Swing start → the item leaving the hand: the thrower's whirl (doc 06 §3.6). */
+export const ITEM_THROW_LAUNCH_MS = WHIRL.length * BALANCE.throwWhirlStepMs;
+
+/**
+ * Launch → landing for a flight between two tiles. Pure, so the floor host
+ * can stamp a thrown item's impact on its outcome (doc 55 ticket 8) and every
+ * screen lands the hit at the moment its own tween does.
+ */
+export function itemThrowFlightMs(from: GridPosition, to: GridPosition): number {
+    const distance = Math.hypot(tileToWorld(to.x) - tileToWorld(from.x), tileToWorld(to.y) - tileToWorld(from.y));
+    return Math.max(BALANCE.throwMinDurationMs,
+        Math.min(BALANCE.throwMaxDurationMs, distance * BALANCE.throwMsPerPixel));
+}
+
+/**
+ * The thrower's whirl on its own, ending on its facing at the launch: the
+ * half of a host-resolved throw its thrower predicts (doc 55 ticket 8) while
+ * the flight waits for the host's geometry.
+ */
+export function whirlThrower(
+    scene: Scene,
+    thrower: { direction: Direction8; face(direction: Direction8): void },
+): void {
+    WHIRL.forEach((dir, i) => scene.time.delayedCall(i * BALANCE.throwWhirlStepMs, () => thrower.face(dir)));
+    scene.time.delayedCall(ITEM_THROW_LAUNCH_MS, () => thrower.face(thrower.direction));
+}
+
 /** Resolves on landing or scene shutdown; a missing CDN texture still flies. */
 export function animateItemThrow(
     scene: Scene,
@@ -29,8 +59,7 @@ export function animateItemThrow(
             : scene.add.circle(fromX, fromY, BALANCE.throwFallbackRadiusPx, 0xffffff);
         sprite.setDepth(10_000).setScale(BALANCE.throwSpriteScale).setVisible(false);
         const distance = Math.hypot(toX - fromX, toY - fromY);
-        const duration = Math.max(BALANCE.throwMinDurationMs,
-            Math.min(BALANCE.throwMaxDurationMs, distance * BALANCE.throwMsPerPixel));
+        const duration = itemThrowFlightMs(data.from, data.to);
         const arcHeight = def?.throwable?.arc || !data.pierce
             ? Math.max(BALANCE.throwFallbackRadiusPx,
                 Math.min(BALANCE.throwArcHeightPx, distance * BALANCE.throwArcHeightPerPixel))
@@ -63,11 +92,10 @@ export function animateItemThrow(
             });
         };
         if (thrower) {
-            const whirl: Direction8[] = ['left', 'up', 'right', 'down'];
-            whirl.forEach((dir, i) => timers.push(scene.time.delayedCall(
+            WHIRL.forEach((dir, i) => timers.push(scene.time.delayedCall(
                 i * BALANCE.throwWhirlStepMs, () => thrower.face(dir),
             )));
-            timers.push(scene.time.delayedCall(whirl.length * BALANCE.throwWhirlStepMs, launch));
+            timers.push(scene.time.delayedCall(ITEM_THROW_LAUNCH_MS, launch));
         } else {
             launch();
         }

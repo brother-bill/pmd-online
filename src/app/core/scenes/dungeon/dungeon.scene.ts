@@ -106,12 +106,21 @@ import type {
 import type {
     CombatSheet,
     FloorEventBody,
+    FloorIntent,
+    PeerDisplacement,
+    PeerSelfEffect,
     PeerStrikeTiming,
     ReplicatedHit,
     StrikeRefusal,
     TrapOutcome,
 } from '../../../shared/lib/multiplayer/protocol';
-import type { HostStrikeOutcome } from '../../../shared/lib/multiplayer/floor-host';
+import type { HostStrikeOutcome, HostThrowOutcome } from '../../../shared/lib/multiplayer/floor-host';
+import {
+    thrownItemRestingAt,
+    type HostThrowRequest,
+    type HostThrowSettlement,
+    type HostThrowTicket,
+} from '../../../shared/lib/dungeon/turn-system/item-use-handler';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
 import {
@@ -200,7 +209,7 @@ import {
 import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
 import { chebyshev, manhattan } from '../../../shared/lib/dungeon/grid-util';
 import { GhostStepQueue } from '../../../shared/lib/dungeon/ghost-step-queue';
-import { animateItemThrow } from '../../../shared/lib/dungeon/item-throw-animation';
+import { animateItemThrow, whirlThrower } from '../../../shared/lib/dungeon/item-throw-animation';
 import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-animation';
 import { itemThrowPath } from '../../../shared/lib/dungeon/turn-system/item-throw-path';
 import {
@@ -411,6 +420,9 @@ interface OwnStrike {
 /** A host-resolved strike, as it arrives (`FloorSyncService.onStrikeResolved`). */
 type ResolvedStrikeEvent = Extract<FloorEventBody, { kind: 'strikeResolved' }>;
 
+/** An item outcome the floor host ordered (`FloorSyncService.onItemUsed`). */
+type UsedItemEvent = Extract<FloorEventBody, { kind: 'itemUsed' }>;
+
 /**
  * The floor's weather, in the log. Keyed off the weather id so a pool entry
  * added without its line fails `validate:story-keys` rather than shipping
@@ -531,6 +543,11 @@ export class DungeonScene extends BaseScene {
      * the swing we predicted for each, and how to finish its turn.
      */
     private readonly ownStrikes = new Map<number, OwnStrike>();
+    /**
+     * Our throws the floor host has not answered yet (doc 55 ticket 8), by
+     * seq: how to finish each one's turn.
+     */
+    private readonly ownThrows = new Map<number, (settled: HostThrowSettlement) => void>();
     private sparResultDialog?: DialogRef<SparResultChoice, SparResultDialogComponent>;
     /** Seeded (pre-rank-offset) spawn tile — MP peer-roster seeding needs it. */
     private mpSeededSpawn: { x: number; y: number } | null = null;
@@ -1343,7 +1360,11 @@ export class DungeonScene extends BaseScene {
     }
 
     /** One ordered item outcome, including the owner's self effect. */
-    private renderUsedItem(item: Extract<FloorEventBody, { kind: 'itemUsed' }>, hosting: boolean): Promise<void> | void {
+    private renderUsedItem(item: UsedItemEvent, hosting: boolean): Promise<void> | void {
+        if (item.action === 'throw') {
+            this.renderThrownItem(item, hosting);
+            return;
+        }
         const own = item.peerId === this.session.selfId;
         for (const hit of item.hits ?? []) {
             if (hit.targetEnemyId) this.landStrikeHit(item.peerId, hit.targetEnemyId, hit, hosting);
@@ -3534,7 +3555,11 @@ export class DungeonScene extends BaseScene {
                     ...(resolve ? { sheet: combatSheetOf(user) } : {}),
                 });
                 if (!sent) this.floorSync.onItemRefused?.(itemKey);
-            }, () => this.session.isActive() && (this.floorSync.hostResolvesCombat() || this.floorSync.strikesViaHost()));
+            }, () => this.session.isActive() && (this.floorSync.hostResolvesCombat() || this.floorSync.strikesViaHost()),
+            // A throw at anything the host owns (doc 55 ticket 8).
+            request => this.sendOwnThrow(request));
+            this.floorSync.onThrowIntent = (from, seq, intent) => this.resolveThrow(from, seq, intent);
+            this.floorSync.onThrowRefused = (seq, reason) => this.loseOwnThrow(seq, reason);
             this.floorSync.onItemRefused = itemKey => this.dungeonTurnStore.addMessage('dungeon.log.item.used-nothing', {
                 name: this.playerAdapter?.speciesName ?? '', item: getItemDef(itemKey)?.name ?? itemKey,
             });
@@ -4501,6 +4526,11 @@ export class DungeonScene extends BaseScene {
         // Held-item equips persist to the roster docs (doc 06 §3.5), so
         // they survive floor rebuilds and the trip home
         this.onBus(AppEvents.ITEM_GIVEN, data => {
+            // A hand-off shows on every screen (doc 55 §4.8): a cue, which
+            // costs nothing — the give already spent the turn.
+            if (this.session.isActive() && data.targetId === 'player') {
+                this.floorSync.submitIntent({ kind: 'peerCue', cue: 'give', itemKey: data.itemKey });
+            }
             // An equip always arrives CLEAN: the engine refuses to swap a
             // stuck item out, so the only item that can land here is one the
             // bag was free to spend (doc 30 §1.4). Writing the flag off
@@ -4601,12 +4631,17 @@ export class DungeonScene extends BaseScene {
             this.itemManager?.clear();
             this.itemManager?.renderItems(this.dungeonState.getItemLocations());
             if (this.session.isActive() && !data.replicated && !data.shopReturn) {
+                const catcher = data.catcherEntityId?.replace(/^peer-/, '');
                 this.floorSync.reportItemDropped(
                     { x: data.x, y: data.y },
                     data.itemKey,
                     data.count ?? 1,
-                    data.catcherEntityId?.replace(/^peer-/, ''),
+                    catcher,
                 );
+                // A throw a teammate caught is a hand-off (doc 55 §4.8).
+                if (catcher) {
+                    this.floorSync.submitIntent({ kind: 'peerCue', cue: 'give', itemKey: data.itemKey, targetPeerId: catcher });
+                }
             }
         });
 
@@ -7124,15 +7159,19 @@ export class DungeonScene extends BaseScene {
             mplog('host', `strike #${seq} from ${sid(fromPeerId)} refused: ${outcome}`);
             return outcome;
         }
-        this.settleTeammateKos(fromPeerId, outcome);
+        this.settleTeammateKos(fromPeerId, outcome.strikes.flatMap(strike => strike.hits), outcome);
         return outcome;
     }
 
-    /** The KO side effects `resolveTeammateStrike` owns (see there). */
-    private settleTeammateKos(fromPeerId: string, outcome: HostStrikeOutcome): void {
+    /** The KO side effects `resolveTeammateStrike` and `resolveThrow` own (see there). */
+    private settleTeammateKos(
+        fromPeerId: string,
+        hits: readonly ReplicatedHit[],
+        outcome: { defeats: readonly string[]; log: LogLine[]; self?: PeerSelfEffect },
+    ): void {
         const engine = this.turnEngine!;
         const mirror = this.peerMirrors.get(fromPeerId);
-        for (const hit of outcome.strikes.flatMap(strike => strike.hits)) {
+        for (const hit of hits) {
             if (!hit.fainted || !hit.targetEscortId) continue;
             this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-fallen');
             engine.defeatReplicatedEscort(hit.targetEscortId);
@@ -7445,6 +7484,220 @@ export class DungeonScene extends BaseScene {
         const pending = [...this.ownStrikes.values()];
         this.ownStrikes.clear();
         for (const strike of pending) strike.settle(false);
+        const throws = [...this.ownThrows.values()];
+        this.ownThrows.clear();
+        for (const settle of throws) settle('lost');
+    }
+
+    /**
+     * Send one of our throws to the floor host (doc 55 ticket 8,
+     * `ItemUseHandler.sendThrow`) — the floor host's own included, which its
+     * `FloorSyncService` resolves inline, before this returns. Only the throw
+     * itself is predicted: the whirl plays on the leader now, on our attack
+     * timeline, and the flight waits for the host's geometry
+     * (`renderThrownItem`). Null when it could not be sent.
+     */
+    private sendOwnThrow(request: HostThrowRequest): HostThrowTicket | null {
+        const adapter = this.playerAdapter;
+        const player = this.player;
+        if (!adapter) return null;
+        this.attackTimeline.strike(
+            this.session.selfId,
+            { hitDelayMs: request.hitDelayMs, animMs: request.hitDelayMs },
+            {
+                swing: () => {
+                    if (player) whirlThrower(this, { direction: request.direction, face: dir => player.face(dir) });
+                },
+                hit: () => undefined,
+                idle: () => undefined,
+            },
+        );
+        let settle!: (settled: HostThrowSettlement) => void;
+        const settled = new Promise<HostThrowSettlement>(resolve => (settle = resolve));
+        // Registered as it is numbered: on the floor host the outcome comes
+        // back inside this call.
+        const seq = this.floorSync.submitThrow(
+            {
+                kind: 'throwItem',
+                direction: request.direction,
+                itemKey: request.itemKey,
+                spd: adapter.stats.travelSpeed ?? 1,
+                sheet: combatSheetOf(request.thrower),
+                hitDelayMs: request.hitDelayMs,
+                animMs: request.hitDelayMs,
+            },
+            numbered => this.ownThrows.set(numbered, settle),
+        );
+        if (seq === null) return null;
+        mplog('turn', `throw #${seq} sent`);
+        this.time.delayedCall(BALANCE.strikeOutcomeTimeoutMs, () => this.loseOwnThrow(seq, 'timeout'));
+        return { settled };
+    }
+
+    /**
+     * One of our throws will not be answered: refused (the item comes back),
+     * or the host never said (`BALANCE.strikeOutcomeTimeoutMs`). The handler
+     * says the throw did not go through, and the turn ends.
+     */
+    private loseOwnThrow(seq: number, reason: StrikeRefusal | 'timeout'): void {
+        const settle = this.ownThrows.get(seq);
+        if (!settle) return;
+        this.ownThrows.delete(seq);
+        if (reason === 'timeout') this.floorSync.abandonStrike(seq);
+        mplog('turn', `throw #${seq} lost: ${reason}`);
+        settle(reason === 'timeout' ? 'lost' : 'refused');
+    }
+
+    /**
+     * FLOOR HOST: a thrown item that carries its thrower's sheet (doc 55
+     * ticket 8) — a teammate's, or our own — resolved on our engine. The
+     * sheet is folded onto a DETACHED mirror on the thrower's ordered tile,
+     * facing the way it threw: the board's own mirror (or our leader) stays
+     * as it is, so nothing of the thrower's body is written twice. The
+     * resolution is `TurnEngine.resolvePartyThrow`, on the action's stream.
+     * A fallen enemy's Aftermath, and an escort's fall, are settled here as
+     * they are for a strike (`settleTeammateKos`).
+     */
+    private resolveThrow(
+        from: string,
+        seq: number,
+        intent: Extract<FloorIntent, { kind: 'throwItem' }>,
+    ): HostThrowOutcome | StrikeRefusal {
+        const engine = this.turnEngine;
+        const sheet = intent.sheet;
+        const at = this.floorSync.peerSharedPos(from);
+        if (!engine || !sheet || !at || !this.floorSync.hostResolvesCombat()) return 'sheet';
+        const source = from === this.session.selfId ? this.playerAdapter : this.peerMirrors.get(from);
+        const species = sheet.species ?? source?.speciesName;
+        if (!this.knownSpecies(species) || !getPMDSpecies(species!)) return 'sheet';
+        const mirror = new RemotePeerEntity(from, species!, sheet.level ?? BALANCE.starterLevel, { ...at });
+        const fold = applyCombatSheet(mirror, sheet, this.runLevelCap());
+        if (fold.clamped) {
+            mplog('host', `throw #${seq} from ${sid(from)}: Lv ${fold.sentLevel} resolved at the cap, Lv ${fold.level}`);
+        }
+        mirror.direction = intent.direction as Direction8;
+        const resolution = engine.resolvePartyThrow(
+            mirror, intent.itemKey, this.run.floorSeed(this.dungeonTurnStore.floorNumber()), seq,
+        );
+        const outcome: HostThrowOutcome = {
+            direction: intent.direction,
+            at: { ...at },
+            flight: resolution.flight,
+            hits: resolution.hits,
+            log: resolution.log,
+            defeats: resolution.defeats,
+        };
+        this.settleTeammateKos(from, outcome.hits, outcome);
+        return outcome;
+    }
+
+    /**
+     * A thrown item the floor host resolved (doc 55 ticket 8), on every
+     * screen — the thrower's, the host's and every observer's — from the
+     * ONE `itemUsed`. On the thrower's attack timeline: a teammate's ghost
+     * turns and throws (our own leader whirled when we threw), the item flies
+     * the host's flight when the throw lets go, and at its landing every hit
+     * lands — the number (the hit's damage), the blink, statuses, stages, a
+     * warp — with the log, and the faint that the ordered `enemyDefeated`
+     * brings. Off the host the hits also land on our copies: HP after, the
+     * effects quietly, and a displaced enemy on its new tile at once (so
+     * the ordered events behind it find it there), drawn there at the
+     * landing.
+     *
+     * The thrower also puts down a throw that met nothing on the host's
+     * board (`thrownItemRestingAt`), and its turn ends at the landing.
+     */
+    private renderThrownItem(item: UsedItemEvent, hosting: boolean): void {
+        const engine = this.turnEngine;
+        if (!engine) return;
+        const own = item.peerId === this.session.selfId;
+        const settle = own ? this.ownThrows.get(item.seq) : undefined;
+        if (own) this.ownThrows.delete(item.seq);
+        const flight = item.flight;
+        const launchMs = item.hitDelayMs ?? 0;
+        const flightMs = flight?.impactMs ?? Math.max(0, (item.impactMs ?? 0) - launchMs);
+        if (!own) {
+            const ghost = this.ghostSprites.get(item.peerId);
+            const dir = (item.direction || ghost?.direction || 'down') as Direction8;
+            this.attackTimeline.strike(
+                item.peerId,
+                { hitDelayMs: launchMs, animMs: launchMs },
+                {
+                    swing: () => {
+                        if (!ghost) return;
+                        ghost.direction = dir;
+                        this.playGhostPose(item.peerId, 'Throw');
+                    },
+                    hit: () => undefined,
+                    idle: () => undefined,
+                },
+                { startDelayMs: ghost?.steps.drainsInMs() ?? 0 },
+            );
+        }
+        // Behind the throw that lets it go: the flight, then the landing.
+        this.attackTimeline.strike(
+            item.peerId,
+            { hitDelayMs: flightMs, animMs: flightMs },
+            {
+                swing: () => {
+                    if (!flight) return;
+                    void this.playThrowTween(
+                        { itemKey: item.itemKey, from: flight.from, to: flight.to, pierce: flight.pierce },
+                        { whirl: false },
+                    );
+                },
+                hit: () => undefined,
+                idle: () => undefined,
+            },
+        );
+        const landInMs = this.attackTimeline.outcomeDelayMs(item.peerId);
+        const warp = getItemDef(item.itemKey)?.effect.kind === 'warp';
+        for (const hit of item.hits ?? []) {
+            if (hit.targetEnemyId !== undefined) {
+                const moved = hit.displacement && !hosting
+                    ? engine.displaceReplicatedEnemy(hit.targetEnemyId, hit.displacement.to)
+                    : undefined;
+                this.landStrikeHit(item.peerId, hit.targetEnemyId, hit, hosting);
+                const displaced = hit.displacement;
+                if (displaced && (hosting || moved)) {
+                    const enemyId = hit.targetEnemyId;
+                    this.afterMs(landInMs, () => this.drawDisplacement(enemyId, displaced, warp && !hosting));
+                }
+            } else if (hit.targetEscortId !== undefined && hit.hpAfter !== undefined) {
+                this.lastEnemyHpSync.set(hit.targetEscortId, hit.hpAfter);
+                if (!hosting) engine.setReplicatedEscortHp(hit.targetEscortId, hit.hpAfter);
+            }
+        }
+        const resting = own ? thrownItemRestingAt(item) : undefined;
+        this.afterMs(landInMs, () => {
+            for (const line of item.log) this.dungeonTurnStore.addMessage(line);
+            if (own && item.self) {
+                const self = item.self;
+                withSeededRng(partyStrikeSeed(this.run.floorSeed(this.dungeonTurnStore.floorNumber()), item.peerId, item.seq),
+                    () => this.turnEngine?.applyOwnStrikeSelf(self));
+            }
+            if (resting) {
+                this.dungeonState.setItemAt(resting.x, resting.y, item.itemKey, 1);
+                EventBus.emit(AppEvents.ITEM_DROPPED, { ...resting, itemKey: item.itemKey });
+            }
+            settle?.('drawn');
+        });
+    }
+
+    /**
+     * A host-resolved item moved an enemy (a thrown Warp Seed): its body is
+     * drawn on the new tile at the landing, between the warp's two columns
+     * where it was one. The floor host's own copy moved — and its columns
+     * played — when it resolved; this lands its sprite with the throw.
+     */
+    private drawDisplacement(enemyId: string, displaced: PeerDisplacement, columns: boolean): void {
+        const enemy = this.turnEngine?.findEnemyBody(enemyId) as (DungeonEntity & { warpTo?(pos: GridPosition): void }) | undefined;
+        if (!enemy || enemy.position.x !== displaced.to.x || enemy.position.y !== displaced.to.y) return;
+        if (columns) {
+            emitColumn('warp-departure', { at: displaced.from });
+            emitColumn('warp-arrival', { at: displaced.to });
+        }
+        enemy.warpTo?.({ ...displaced.to });
     }
 
     /**
@@ -7583,18 +7836,46 @@ export class DungeonScene extends BaseScene {
         });
     }
 
+    /** A teammate's name for the log, or "a teammate" when we never learned it. */
+    private peerName(peerId: string): string | LogLine {
+        return this.session.peers().find(peer => peer.peerId === peerId)?.name ?? A_TEAMMATE;
+    }
+
+    /**
+     * A teammate handed an item on (doc 55 §4.8): to a teammate who caught
+     * it — us, possibly — or into their own hand. The pass's flight already
+     * played as their throw; this is the line that says who got what, and
+     * the giver's pose.
+     */
+    private renderGiveCue(cue: Extract<FloorEventBody, { kind: 'peerCue' }>, name: string | LogLine): void {
+        const item = getItemDef(cue.itemKey ?? '')?.name ?? cue.itemKey ?? '';
+        if (cue.targetPeerId) {
+            const target = cue.targetPeerId === this.session.selfId
+                ? this.playerAdapter?.speciesName ?? A_TEAMMATE
+                : this.peerName(cue.targetPeerId);
+            this.dungeonTurnStore.addMessage('dungeon.log.party.peer-gave', { name, item, target });
+        } else {
+            this.dungeonTurnStore.addMessage('dungeon.log.party.peer-holds', { name, item });
+        }
+    }
+
     private renderPeerCue(cue: Extract<FloorEventBody, { kind: 'peerCue' }>): void {
         if (cue.peerId === this.session.selfId) return;
-        this.playGhostPose(cue.peerId, cue.cue === 'eat' ? 'Eat' : 'Special0');
+        // A pass to a teammate already threw on the ghost (its `peerThrew`)
+        if (cue.cue !== 'give' || !cue.targetPeerId) {
+            this.playGhostPose(cue.peerId, cue.cue === 'eat' ? 'Eat' : 'Special0');
+        }
         const ghost = this.ghostSprites.get(cue.peerId);
-        if (ghost && cue.cue !== 'eat') {
+        if (ghost && cue.cue !== 'eat' && cue.cue !== 'give') {
             this.tweens.add({
                 targets: ghost.sprite, alpha: 1, yoyo: true,
                 duration: BALANCE.statusBadgeFadeMs,
             });
         }
-        const name = this.session.peers().find(peer => peer.peerId === cue.peerId)?.name ?? A_TEAMMATE;
-        if (cue.cue === 'levelUp') {
+        const name = this.peerName(cue.peerId);
+        if (cue.cue === 'give') {
+            this.renderGiveCue(cue, name);
+        } else if (cue.cue === 'levelUp') {
             this.dungeonTurnStore.addMessage('dungeon.log.party.peer-level-up', { name, level: cue.level ?? 1 });
             EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
         } else if (cue.cue === 'megaEvolve') {
