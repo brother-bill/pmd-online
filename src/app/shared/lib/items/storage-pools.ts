@@ -167,3 +167,83 @@ export function planPoolDeposit(
     }
     return { moves, leftover, sticky };
 }
+
+/** One limit as a counter reads it. `locked` is copies, not units. */
+export interface PoolUsage {
+    used: number;
+    cap: number;
+    locked: number;
+}
+
+/** Both limits at once — what `SaveService.getStorageUsage` answers. */
+export type StorageUsage = Readonly<Record<StoragePool, PoolUsage>>;
+
+/** Each limit's use, cap and waiting copies over the same rows. */
+export function storageUsage(rows: readonly StorageRow[], caps: StorageCaps): StorageUsage {
+    const locked: Record<StoragePool, number> = { kangaskhan: 0, home: 0 };
+    for (const row of rows) locked[storagePoolFor(row.itemId)] += Math.max(0, row.lockedQty ?? 0);
+    return {
+        kangaskhan: { used: poolUsage(rows, 'kangaskhan'), cap: caps.kangaskhan, locked: locked.kangaskhan },
+        home: { used: poolUsage(rows, 'home'), cap: caps.home, locked: locked.home },
+    };
+}
+
+/**
+ * The fewest of `qty` stored copies that have to go for the row to cost
+ * `units` less in its pool. Counted per copy that is `units`; counted by
+ * stack it is whatever brings the pile down to a whole number of fewer
+ * stacks (150 Wood less one stack is 51 copies, leaving 99). Never more
+ * than `qty`.
+ */
+export function copiesFreeing(itemId: string, qty: number, units: number): number {
+    if (qty <= 0 || units <= 0) return 0;
+    const perUnit = countsByStack(itemId) ? stackCapFor(itemId) : 1;
+    const keepUnits = Math.max(0, storageCost(itemId, qty) - units);
+    return qty - Math.min(qty, keepUnits * perUnit);
+}
+
+/**
+ * Settle every row against its own limit (doc 57 §5), by itemId order:
+ *
+ * - a pool over its limit moves the overflow down into `lockedQty`, the
+ *   fewest copies that bring it back to the limit, earliest ids first;
+ * - a pool with room moves waiting copies back up into it, as many as
+ *   `storageRoomFor` says fit, so a partial stack fills even at the limit.
+ *
+ * Each pool is balanced on its own: a full home never locks a berry, and
+ * room under Kangaskhan's limit never promotes a chair. Only `qty` and
+ * `lockedQty` move, so every row's `qty + lockedQty` is what it was. A
+ * second run changes nothing.
+ */
+export function balanceStorage(
+    rows: readonly StorageRow[],
+    caps: StorageCaps,
+): { itemId: string; qty: number; lockedQty: number }[] {
+    const out = rows.map(row => ({
+        itemId: row.itemId,
+        qty: Math.max(0, row.qty),
+        lockedQty: Math.max(0, row.lockedQty ?? 0),
+    }));
+    const byId = [...out].sort((a, b) => a.itemId.localeCompare(b.itemId));
+    for (const pool of STORAGE_POOLS) {
+        const mine = byId.filter(row => storagePoolFor(row.itemId) === pool);
+        let excess = poolUsage(out, pool) - caps[pool];
+        for (const row of mine) {
+            if (excess <= 0) break;
+            const units = Math.min(excess, storageCost(row.itemId, row.qty));
+            const demote = copiesFreeing(row.itemId, row.qty, units);
+            if (demote <= 0) continue;
+            excess -= units;
+            row.qty -= demote;
+            row.lockedQty += demote;
+        }
+        for (const row of mine) {
+            if (row.lockedQty <= 0) continue;
+            const promote = Math.min(row.lockedQty, storageRoomFor(out, row.itemId, caps));
+            if (promote <= 0) continue;
+            row.qty += promote;
+            row.lockedQty -= promote;
+        }
+    }
+    return out;
+}

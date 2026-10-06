@@ -1,32 +1,43 @@
 import type { SaveService } from '../save/save.service';
 import { rowSlotsUsed, rowsFit, type SlotRow } from '../../../shared/lib/items/item-stacking';
+import {
+    STORAGE_POOLS,
+    poolUsage,
+    storagePoolFor,
+    storageRoomFor,
+    type StorageCaps,
+    type StoragePool,
+    type StorageRow,
+} from '../../../shared/lib/items/storage-pools';
 
 /**
  * Where incoming items could land, read once so the service and the
  * make-room dialog answer "does it fit?" the same way.
  *
- * The two caps are counted in different units, which is the whole reason
- * this is a struct and not a boolean: the BAG is capped in SLOTS (doc 04
+ * The caps are counted in different units, which is the whole reason this
+ * is a struct and not a boolean: the BAG is capped in SLOTS (doc 04
  * `bagSlots`, laid out by `item-stacking.ts` — a 99-stack is full, a second
- * scarf is a second slot), while STORAGE is capped in total item count
- * (`storageCap`), so every unit has to fit.
+ * scarf is a second slot), while STORAGE has two limits on the same rows
+ * (doc 57): Kangaskhan's counts copies (throwables by the stack) and home
+ * storage counts stacks. Which one an item lands in is its own
+ * (`storagePoolFor`), so a full home never turns a berry away.
  *
- * The bag ROWS rather than a slot count because a whole haul is planned at
+ * Rows rather than counts on both sides because a whole haul is planned at
  * once (`planGrants`): two of the same berry share a partial stack, and a
- * count could not know that. And rows rather than distinct ids because the
- * planner has to answer exactly as `addToBag` does — when it counted ids, a
- * bag with fewer rows than slots was planned as roomy, `addToBag` refused,
- * and the grant went owed with the storeroom standing empty (fishing,
- * 2026-09-23).
+ * count could not know that. And the planner has to answer exactly as
+ * `addToBag` and `storeGranted` do — when it counted ids, a bag with fewer
+ * rows than slots was planned as roomy, `addToBag` refused, and the grant
+ * went owed with the storeroom standing empty (fishing, 2026-09-23).
  */
 export interface GrantSpace {
     /** Every bag row right now; slots are derived (`rowSlotsUsed`). */
     bag: readonly SlotRow[];
     /** The rank tier's slot cap. */
     bagCap: number;
-    /** Usable storage in use (the locked over-cap bin does NOT count). */
-    storageUsed: number;
-    storageCap: number;
+    /** Every storage row; only `qty` counts (the locked over-cap bin does NOT). */
+    storage: readonly StorageRow[];
+    /** Kangaskhan's limit and home storage's, each in its own unit. */
+    storageCaps: StorageCaps;
 }
 
 /** Bag slots in use — what the make-room panel's counter shows. */
@@ -34,26 +45,27 @@ export function bagSlotsUsed(space: GrantSpace): number {
     return rowSlotsUsed(space.bag);
 }
 
+/** One storage limit's use, in its own unit — the make-room panel's counter. */
+export function storageUsed(space: GrantSpace, pool: StoragePool): number {
+    return poolUsage(space.storage, pool);
+}
+
 /** Read the current bag/storage headroom. */
 export async function readGrantSpace(save: SaveService): Promise<GrantSpace> {
-    const [bag, bagCap, usage] = await Promise.all([
+    const [bag, bagCap, storage, storageCaps] = await Promise.all([
         save.getBag(),
         save.getBagCap(),
-        save.getStorageUsage(),
+        save.getStorage(),
+        save.getStorageCaps(),
     ]);
-    return {
-        bag,
-        bagCap,
-        storageUsed: usage.used,
-        storageCap: usage.cap,
-    };
+    return { bag, bagCap, storage, storageCaps };
 }
 
 /**
  * Where `qty` of one item can go, or null when neither side will take it —
  * the dead end the owner hit on 2026-09-12 (full bag + full storage + a
  * reward inside a cutscene you cannot refuse), and the signal that turns
- * into the make-room step.
+ * into the make-room step. Storage means the item's OWN limit.
  *
  * The bag wins ties: it is where a player looks for something they were
  * just handed, and it is the only one of the two they can use items out of.
@@ -64,8 +76,19 @@ export function grantDestination(
     qty: number,
 ): 'bag' | 'storage' | null {
     if (rowsFit(space.bag, itemId, qty, space.bagCap)) return 'bag';
-    if (space.storageUsed + qty <= space.storageCap) return 'storage';
+    if (qty <= storageRoomFor(space.storage, itemId, space.storageCaps)) return 'storage';
     return null;
+}
+
+/** Rows with `qty` more of an item, merged into its row when it has one. */
+function withQty<T extends { itemId: string; qty: number }>(
+    rows: readonly T[],
+    itemId: string,
+    qty: number,
+): (T | { itemId: string; qty: number })[] {
+    return rows.some(row => row.itemId === itemId)
+        ? rows.map(row => (row.itemId === itemId ? { ...row, qty: row.qty + qty } : row))
+        : [...rows, { itemId, qty }];
 }
 
 /** The space left after placing `qty` of an item on one side. */
@@ -75,16 +98,9 @@ export function afterPlacing(
     qty: number,
     destination: 'bag' | 'storage',
 ): GrantSpace {
-    if (destination === 'bag') {
-        const held = space.bag.some(row => row.itemId === itemId);
-        return {
-            ...space,
-            bag: held
-                ? space.bag.map(row => (row.itemId === itemId ? { ...row, qty: row.qty + qty } : row))
-                : [...space.bag, { itemId, qty }],
-        };
-    }
-    return { ...space, storageUsed: space.storageUsed + qty };
+    return destination === 'bag'
+        ? { ...space, bag: withQty(space.bag, itemId, qty) }
+        : { ...space, storage: withQty(space.storage, itemId, qty) };
 }
 
 /**
@@ -109,16 +125,30 @@ export function planGrants(
 }
 
 /**
- * How many items must leave STORAGE for this batch to fit there — 0 once it
- * does. Freeing BAG stacks works too and is usually cheaper, which is why
- * the panel leads with the bag.
+ * How much each storage limit must free, in that limit's own unit, for
+ * this batch to fit there — 0 for a limit once it does, and for a limit no
+ * homeless item counts toward. Counted after everything the plan places,
+ * storage included. Freeing BAG stacks works too and is usually cheaper,
+ * which is why the panel leads with the bag.
  */
 export function storageShortfall(
     space: GrantSpace,
     items: readonly { itemId: string; qty: number }[],
-): number {
-    const homeless = planGrants(space, items)
-        .map((destination, i) => (destination === null ? items[i].qty : 0))
-        .reduce((sum, qty) => sum + qty, 0);
-    return homeless === 0 ? 0 : Math.max(0, space.storageUsed + homeless - space.storageCap);
+): Record<StoragePool, number> {
+    const plan = planGrants(space, items);
+    let landed = space;
+    const homeless: { itemId: string; qty: number }[] = [];
+    items.forEach((item, i) => {
+        const destination = plan[i];
+        if (destination) landed = afterPlacing(landed, item.itemId, item.qty, destination);
+        else homeless.push(item);
+    });
+    let wanted = landed.storage;
+    for (const item of homeless) wanted = withQty(wanted, item.itemId, item.qty);
+    const short: Record<StoragePool, number> = { kangaskhan: 0, home: 0 };
+    for (const pool of STORAGE_POOLS) {
+        if (!homeless.some(item => storagePoolFor(item.itemId) === pool)) continue;
+        short[pool] = Math.max(0, poolUsage(wanted, pool) - space.storageCaps[pool]);
+    }
+    return short;
 }
