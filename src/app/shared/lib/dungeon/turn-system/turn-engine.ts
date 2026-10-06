@@ -67,6 +67,7 @@ import {
     isExposed,
     isRooted,
     statusBeamKey,
+    walkBlocker,
     statusUnaffectedMessage,
     tauntBlocksMove,
     terrifiedBlocksMove,
@@ -139,6 +140,7 @@ import { isDamagingWeather, weatherChipImmune } from './weather-rules';
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RangeResolver } from './range-resolver';
 import { combatSheetOf } from './combat-sheet';
+import { raiseTimedTravelSpeedTo, raiseTravelSpeedBase, resetTravelSpeed, tickTravelSpeedChanges, travelSpeedRestoredKey } from './travel-speed';
 import { predictStrikeVfx } from './predicted-strike';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
@@ -1085,6 +1087,9 @@ export class TurnEngine implements TurnEngineContext {
                     this.addMessage(key, params),
                 )
             ) {
+                // Sleep, freeze, cringe … (`STATUS_ACTIONS` rows with a
+                // `turn`). A hold is not one: an immobilized leader gets the
+                // prompt, and only a step is refused (`walkBlocker`).
                 playerAction = { type: 'wait' };
                 this.store.syncEntities(this.snapshotEntities());
                 await this.delayMs(STATUS_SKIP_DELAY_MS);
@@ -1101,6 +1106,8 @@ export class TurnEngine implements TurnEngineContext {
                 // keypress, and that is how sleep and paralysis above already
                 // spend it. The wait still commits (and still mirrors as an
                 // MP round action) so the world moves twice per step you take.
+                // The slow itself is timed (`travel-speed.ts`): it ends on
+                // the leader's own clock and says so, so this line stops.
                 playerAction = { type: 'wait' };
                 this.addMessage('dungeon.log.combat.too-slow', {
                     name: this.playerAdapter.speciesName,
@@ -1179,6 +1186,9 @@ export class TurnEngine implements TurnEngineContext {
                 if (playerAction.direction) {
                     this.playerAdapter.direction = playerAction.direction;
                 }
+                // Confusion is rolled inside `throwItem` (`confusedThrowDirection`),
+                // before the flight is worked out, so a co-op host is sent
+                // the direction the item really flew.
                 await this.itemHandler.throwItem(playerAction.itemKey, this.playerAdapter, this);
                 this.store.syncEntities(this.snapshotEntities());
                 // Throw consumes the turn
@@ -2040,8 +2050,17 @@ export class TurnEngine implements TurnEngineContext {
         if (!this.isPuppet()) this.applySleepAuras();
 
         // Puppets don't tick enemy statuses — enemy HP is host-authoritative
-        // (enemyHpSet) and a local DoT tick would drift it between clamps
-        if (!this.isPuppet()) {
+        // (enemyHpSet) and a local DoT tick would drift it between clamps.
+        // The speed counters are the exception: they draw nothing and touch
+        // no HP, and the slow this copy laid when the host's String Shot
+        // replicated has to wear off here too, or the badge stays forever.
+        if (this.isPuppet()) {
+            for (const enemy of this.enemies) {
+                if (enemy.stats.hp > 0) {
+                    this.statusEngine.tickTravelSpeed(enemy, (key, params) => this.addMessage(key, params));
+                }
+            }
+        } else {
             for (const enemy of [...this.enemies]) {
                 if (enemy.stats.hp <= 0) continue;
                 const enemyTick = this.statusEngine.tick(
@@ -2814,7 +2833,9 @@ export class TurnEngine implements TurnEngineContext {
         const progress = (this.speedBoostCounters.get(member.id) ?? 0) + 1;
         if (progress >= interval && member.stats.travelSpeed < 4) {
             this.speedBoostCounters.set(member.id, 0);
-            member.stats.travelSpeed = Math.min(4, member.stats.travelSpeed + 1);
+            // Permanent (the ability's own clock is the counter), so it goes
+            // under any timed slow rather than being wiped when that ends.
+            raiseTravelSpeedBase(member.stats, 1);
             this.addMessage('dungeon.log.ability.speed-boost', { name: member.speciesName });
         } else {
             this.speedBoostCounters.set(member.id, progress);
@@ -3288,12 +3309,14 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     canMoveTo(entity: DungeonEntity, pos: GridPosition): boolean {
-        // Ingrain (doc 30 §1.1, G4c): rooted where it stands. Asked here
-        // rather than at the step sites because this is what the AI's
-        // pathing, the wander, the follow and the confusion redirect all
-        // already ask — the leader's own step is gated by the matching hook
-        // in DungeonPlayer, which owns that input.
-        if (isRooted(entity)) return false;
+        // Ingrain (doc 30 §1.1, G4c) or a hold (immobilized: Bind, Sand
+        // Tomb, Spider Web …): no walking. Asked here rather than at the step
+        // sites because this is what the AI's pathing, the wander, the follow
+        // and the confusion redirect all already ask — the leader's own step
+        // is gated by the matching hook in DungeonPlayer, which owns that
+        // input. Attacking is untouched, so a held enemy still hits what is
+        // in reach (`STATUS_ACTIONS`).
+        if (walkBlocker(entity)) return false;
         if (!this.isWalkableFor(entity, pos)) return false;
 
         // Mission clients are solid (2026-07-15): characters never share a
@@ -5352,7 +5375,7 @@ export class TurnEngine implements TurnEngineContext {
         const adapter = this.playerAdapter;
         const stats = adapter.stats;
         stats.statStages = { ...DEFAULT_PMD_STAT_STAGES };
-        stats.travelSpeed = 1;
+        resetTravelSpeed(stats);
         stats.charging = undefined;
         stats.lastDamageTaken = undefined;
         stats.practiceSwinger = undefined;
@@ -5439,6 +5462,17 @@ export class TurnEngine implements TurnEngineContext {
             getEntityAt: pos => this.getEntityAt(pos),
             addMessage: (key, params) => this.addMessage(key, params),
         });
+    }
+
+    /**
+     * Confusion on a THROW (`TurnEngineContext.confusedThrowDirection`): EoS
+     * sends a confused Pokémon's thrown item off in a random direction. The
+     * same roll a step takes (`confusionRedirectChance`, then one `pick`),
+     * so a throw draws exactly what a confused step would.
+     */
+    confusedThrowDirection(entity: DungeonEntity): Direction8 | null {
+        const dir = this.rollConfusedDirection(entity, 'move');
+        return dir === 'hold' ? null : dir;
     }
 
     /**
@@ -5859,8 +5893,7 @@ export class TurnEngine implements TurnEngineContext {
         };
 
         const newSpeed = SPEED_MOVES[moveName];
-        if (newSpeed && (entity.stats.travelSpeed ?? 1) < newSpeed) {
-            entity.stats.travelSpeed = newSpeed;
+        if (newSpeed && raiseTimedTravelSpeedTo(entity.stats, newSpeed)) {
             this.addMessage('dungeon.log.combat.speed-rose', { name: entity.speciesName });
             // Play the "Double" speed-up animation if available
             if (entity.playSpeedUpAnim) {

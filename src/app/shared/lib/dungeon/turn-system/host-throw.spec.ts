@@ -381,6 +381,25 @@ describe('host-resolved throws: the thrower’s own half', () => {
         }
     });
 
+    it('a confused throw sends the host the direction it really flew', async () => {
+        // Facing left, at nothing; the roll turns it right, at the Wingull.
+        const { board, handler, me } = thrower();
+        const facingAway: DungeonEntity = { ...me, direction: 'left' };
+        const send = vi.fn(() => ({ settled: Promise.resolve<HostThrowSettlement>('drawn') }));
+        handler.partyItemsEnabled = () => true;
+        handler.sendThrow = send;
+        const context = Object.assign(board, { confusedThrowDirection: () => 'right' as const });
+        await handler.throwItem('blast_seed', facingAway, context as unknown as TurnEngineContext);
+        expect(send).toHaveBeenCalledWith(expect.objectContaining({ itemKey: 'blast_seed', direction: 'right' }));
+    });
+
+    it("the host resolves an immobilized teammate's throw like anyone's", () => {
+        const free = resolveOnHost('blast_seed', sheet()).resolution;
+        const held = resolveOnHost('blast_seed', sheet({ statuses: ['immobilized'] })).resolution;
+        expect(held.hits).toEqual(free.hits);
+        expect(held.hits).toHaveLength(1);
+    });
+
     it('throws locally, as it always has, under an older host', async () => {
         const { target, board, handler, me } = thrower();
         handler.partyItemsEnabled = () => false;

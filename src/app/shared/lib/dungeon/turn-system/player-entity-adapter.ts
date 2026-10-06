@@ -14,7 +14,7 @@ import type {
 import type { EntityGrid } from './entity-grid';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
-import { isRooted } from './status-engine';
+import { STATUS_ACTIONS, walkBlocker } from './status-engine';
 import { isCalmShopkeeper } from './entity-queries';
 import type { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 
@@ -49,6 +49,10 @@ export class PlayerEntityAdapter implements DungeonEntity {
     private queuedMenuAction: EntityAction | null = null;
     /** True between a waitForAction call and its resolution. */
     private promptActive = false;
+    /** The engine of the open prompt: where a refused step's line goes. */
+    private promptEngine?: TurnEngineContext;
+    /** One refused-step line per prompt, however long the key is held. */
+    private stepRefusalShown = false;
     /** Engine-owned confusion roll, asked at commit time (doc 07 §1). */
     private confusionRedirect?: ConfusionRedirect;
     /** Scene-owned: may the leader swing now (doc 55 §4.4)? Unset = always. */
@@ -96,8 +100,10 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return this.player.direction;
     }
 
-    set direction(_d: Direction8) {
-        // Direction is managed by DungeonPlayer internally
+    set direction(d: Direction8) {
+        // DungeonPlayer owns the facing; an engine write turns the sprite
+        // (an aimed throw, a confused one that flew off somewhere else).
+        if (d !== this.player.direction) this.player.face(d);
     }
 
     stats: EntityStats;
@@ -180,9 +186,11 @@ export class PlayerEntityAdapter implements DungeonEntity {
             if (isCalmShopkeeper(entity)) return false;
             return !entity.isAlly || entity.midStep === true;
         };
-        // Ingrain (doc 30 §1.1, G4c): the engine's `canMoveTo` never sees the
-        // leader's step, so the root is asked at the Phaser commit instead.
-        this.player.movementRooted = () => isRooted(this);
+        // Ingrain (doc 30 §1.1, G4c) or a hold (immobilized): the engine's
+        // `canMoveTo` never sees the leader's step, so the block is asked at
+        // the Phaser commit instead.
+        this.player.movementRooted = () => walkBlocker(this) !== null;
+        this.player.onRootedStep = () => this.reportRefusedStep();
     }
 
     /**
@@ -233,9 +241,11 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return queued;
     }
 
-    waitForAction(_engine: TurnEngineContext, movementOnly = false): Promise<EntityAction> {
+    waitForAction(engine: TurnEngineContext, movementOnly = false): Promise<EntityAction> {
         // Unlock player input so they can move/attack
         this.player.turnLocked = false;
+        this.promptEngine = engine;
+        this.stepRefusalShown = false;
         this.ensureMenuBuffer();
 
         // A pick made while the prompt was closed (an MP world tick resolved
@@ -472,11 +482,28 @@ export class PlayerEntityAdapter implements DungeonEntity {
         this.animationCompletePromise = undefined;
     }
 
+    /**
+     * A step refused by a hold or Ingrain (`walkBlocker`). EoS's rule, as a
+     * wall bump: the leader turns to face the way it pressed, the line
+     * says why, and the TURN IS NOT SPENT. The prompt stays open for an
+     * attack, a move, an item, a throw or a wait. Printed once per prompt,
+     * because a held key asks again every frame.
+     */
+    private reportRefusedStep(): void {
+        if (this.stepRefusalShown) return;
+        const blocker = walkBlocker(this);
+        const key = blocker ? STATUS_ACTIONS[blocker].refusedKey : undefined;
+        if (!key || !this.promptEngine) return;
+        this.stepRefusalShown = true;
+        this.promptEngine.addMessage(key, { name: this.speciesName });
+    }
+
     destroy(): void {
         this.lockInput();
         this.badges?.destroy();
         this.badges = undefined;
         this.player.tileOccupiedCheck = undefined;
         this.player.movementRooted = undefined;
+        this.player.onRootedStep = undefined;
     }
 }
