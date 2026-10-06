@@ -87,7 +87,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     present: { damageRule: 'resolver' }, // random damage OR healing
     naturalgift: { damageRule: 'resolver' }, // PMD berry type/power table
     hiddenpower: { damageRule: 'resolver' }, // dungeon-specific type/power
-    punishment: { damageRule: 'resolver' }, // boost count, ignores boosted Defense
+    punishment: { pmdPower: 1, damageRule: 'punishment' }, // boost count, ignores boosted Defense
 
     // ─── Particles for common melee (ranges come from canon/classifier) ───
     tackle: { particleKey: 'Hit_Neutral' },
@@ -568,6 +568,9 @@ export const PMD_VARIABLE_DAMAGE = {
     halfSpeedScalar: 2,
     ppScalars: [[0.2, 2.5], [0.5, 2], [0.7, 1.5], [Infinity, 1]],
     maxStockpile: 3,
+    punishmentMaxBoost: 10,
+    neutralStatStage: 10,
+    maxStatStage: 20,
     diggingScalar: 2,
     magnitude: [
         { level: 4, damage: 5, weight: 5 }, { level: 5, damage: 10, weight: 10 },

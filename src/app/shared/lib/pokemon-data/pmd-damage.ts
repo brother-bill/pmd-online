@@ -4,11 +4,12 @@ import { calculate, Pokemon, Move, Field } from '@smogon/calc';
 import { BALANCE } from '../../config/balance.config';
 
 import type { PMDDamageContext, PMDDamageResult, PMDStatStages } from './pmd-types';
+import { DEFAULT_PMD_STAT_STAGES } from './pmd-types';
 import { toPMDEffectiveness, PMD_NOT_EFFECTIVE, PMD_NEUTRAL } from './pmd-type-effectiveness';
 import { pmdGenerations as gens } from './pmd-generations';
 import { getPMDMove } from './pmd-move-adapter';
 import { resolveMovePower } from './pmd-move-power';
-import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
+import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
 
 /**
  * Calculate PMD-style damage using @smogon/calc as the base engine.
@@ -84,6 +85,13 @@ export function calculatePMDDamage(
     const adapted = getPMDMove(moveName, genNum);
     const resolved = resolveMovePower(adapted, context, defender.species.weightkg);
     const rule = PMD_MOVE_OVERRIDES[adapted.id]?.damageRule;
+    if (resolved.attackStageBonus !== undefined) {
+        const stages = context.attackerStatStages;
+        const stage = Math.min(PMD_VARIABLE_DAMAGE.maxStatStage,
+            (stages?.atk ?? PMD_VARIABLE_DAMAGE.neutralStatStage) + resolved.attackStageBonus);
+        attacker.boosts.atk = pmdStagesToCalcBoosts({ ...DEFAULT_PMD_STAT_STAGES, ...stages, atk: stage })['atk'] ?? 0;
+    }
+    if (resolved.ignoreDefenseBoosts) defender.boosts.def = Math.min(0, defender.boosts.def);
     const move = new Move(gen, moveName, {
         // A renamed override prevents Smogon's name-based variable-power
         // switch from replacing EoS power with the mainline rule. Store it in

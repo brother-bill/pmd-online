@@ -5,6 +5,7 @@ import { getPMDMove } from './pmd-move-adapter';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { assertMovePower, resolveMovePower, rollMagnitude } from './pmd-move-power';
 import { calculatePMDDamage } from './pmd-damage';
+import { DEFAULT_PMD_STAT_STAGES } from './pmd-types';
 import { seedGameplayRng, setGameplayRng } from '../dungeon/rng';
 
 // Audit the entire available dex, a superset of level-up/TM/enemy moves.
@@ -115,6 +116,15 @@ describe('EoS variable damage', () => {
         expect(calculatePMDDamage('Eevee', 'Squirtle', 'Return', { attackerIq: 0 }).damage).toEqual([5, 5]);
         expect(calculatePMDDamage('Eevee', 'Squirtle', 'Return', { attackerIq: 700 }).damage).toEqual([45, 45]);
         expect(calculatePMDDamage('Eevee', 'Squirtle', 'Frustration', { attackerIq: 0 }).damage).toEqual([45, 45]);
+    });
+
+    it('Punishment counts positive stages, caps them, and ignores boosted Defense', () => {
+        const defenderStatStages = { ...DEFAULT_PMD_STAT_STAGES, atk: 14, def: 18, spAtk: 1 };
+        expect(resolveMovePower(getPMDMove('Punishment'), { defenderStatStages }, 1))
+            .toMatchObject({ power: 1, attackStageBonus: 10, ignoreDefenseBoosts: true });
+        const normal = calculatePMDDamage('Sableye', 'Squirtle', 'Punishment');
+        const boosted = calculatePMDDamage('Sableye', 'Squirtle', 'Punishment', { defenderStatStages });
+        expect(boosted.damage[1]).toBeGreaterThan(normal.damage[1]);
     });
 
     it('Trump Card uses PP fractions and Spit Up uses stock count', () => {

@@ -6,7 +6,7 @@ import type { PMDDamageContext, PMDMove } from './pmd-types';
 
 export type MoveDamageRule =
     | 'user-hp' | 'target-hp' | 'target-weight' | 'half-speed' | 'pp'
-    | 'stockpile' | 'magnitude' | 'iq' | 'mainline' | 'resolver';
+    | 'stockpile' | 'magnitude' | 'iq' | 'punishment' | 'mainline' | 'resolver';
 
 /** Call ONCE per use on the floor host, before iterating targets (doc 55).
  * Reuse the returned level for every target. Calculation and peer replay never roll.
@@ -34,6 +34,8 @@ export interface ResolvedMovePower {
     /** Undefined only for an explicitly delegated mainline or fixed-damage rule. */
     power?: number;
     scalar: number;
+    attackStageBonus?: number;
+    ignoreDefenseBoosts?: boolean;
     fixedDamage?: number;
     /** Magnitude's fixed damage alone is modified by STAB and type matchup. */
     fixedTypeModifiers?: boolean;
@@ -63,6 +65,16 @@ export function resolveMovePower(
     switch (rule) {
         case 'resolver':
             return movePowerError(move.name, 'requires a turn-system effect; cannot use the power formula');
+        case 'punishment': {
+            // EoS adds positive target stages to the user's Attack stage,
+            // including accuracy/evasion but excluding travel speed.
+            // https://gamefaqs.gamespot.com/ds/938931-pokemon-mystery-dungeon-explorers-of-time/faqs/75112/damage-mechanics-guide
+            const stats = ['atk', 'def', 'spAtk', 'spDef', 'accuracy', 'evasion'] as const;
+            const boost = stats.reduce((sum, stat) => sum + Math.max(0,
+                (context.defenderStatStages?.[stat] ?? config.neutralStatStage) - config.neutralStatStage), 0);
+            return { power: move.basePower, scalar,
+                attackStageBonus: Math.min(config.punishmentMaxBoost, boost), ignoreDefenseBoosts: true };
+        }
         case 'mainline':
             return { scalar };
         case 'magnitude': {
