@@ -325,16 +325,15 @@ describe('the Driftwood Table (owner playtest 2026-10-06)', () => {
         expect(audit.fix).toEqual({ footprint: { w: 2, h: 1 } });
     });
 
-    it('is redrawn front-on at 32×19 on that 2×1, and only its turn is still open', () => {
-        // A 48×28 front-on drawing stands square on its two cells. Its
-        // `rotations: 2` turns it onto 1×2, which needs a rot-1 drawing (e).
+    it('is redrawn front-on at 32×34, deep enough for its 2×2, and mirrors when turned', () => {
+        // A 48×51 front-on drawing fills both rows of its square footprint,
+        // so the table keeps its 2×2 and its two rotations.
         const driftwood = getFurnitureDef('driftwood_table')!;
-        expect(driftwood.baseTexture).toBe('Table_Driftwood_Front.None');
-        expect(driftwood.footprint).toEqual({ w: 2, h: 1 });
-        expect(driftwood.art).toEqual({ w: 32, h: 19 });
-        const audit = auditRow(driftwood, block(48, 28));
-        expect(rulesOf(audit)).toEqual(['one-box']);
-        expect(rulesOf(auditRow({ ...driftwood, rotations: 1 }, block(48, 28)))).toEqual([]);
+        expect(driftwood.baseTexture).toBe('Table_Driftwood_Deep.None');
+        expect(driftwood.footprint).toEqual({ w: 2, h: 2 });
+        expect(driftwood.rotations).toBe(2);
+        expect(driftwood.art).toEqual({ w: 32, h: 34 });
+        expect(auditRow(driftwood, block(48, 51)).verdict).toEqual({ kind: 'ok' });
     });
 });
 

@@ -141,17 +141,24 @@ the cells it now claims, over cells the shrink just freed. That adds an
 is the fix, and that ticket can take the footprint to 2×1 as it lands.
 
 **Redrawn 2026-10-06** (#1583, the art ticket). 31 `new-art` pieces were
-redrawn front-on and uploaded under new keys, `<Asset>_Front.None`, so the
-old key still serves a rollback (`docs/art/front-redraw-2026-10-06.json`
-lists them). Each row now draws its new key at 2/3 of the source to the
-nearest px. Four tables and the camping tent shrank from 2×2 to 2×1, the
-cells their shallower art covers. The redrawn ids left `JUDGED_SIDE_FACE`,
-and only `kotatsu` is still there. The re-run reads **238 `ok`,
-0 `fix-anchor`, 20 `new-art`**. 29 of the 31 come out `ok`. The other two
-are the Driftwood Table and the camping tent. Both have `rotations: 2`, so
-at 2×1 they are non-square and fail (e) alone, as the paragraph above
-expected. They need a rot-1 drawing or a code rule for rotation. Their
-art is not the problem.
+redrawn front-on and uploaded under new keys, so the old key still serves
+a rollback (`docs/art/front-redraw-2026-10-06.json` lists them). Most are
+`<Asset>_Front.None`. Each row now draws its new key at 2/3 of the source
+to the nearest px. The chess, card and gummi tables shrank from 2×2 to
+2×1, the cells their shallower art covers. They have one rotation, so they
+never turn.
+
+The Driftwood Table and the camping tent did **not** shrink. Both have
+`rotations: 2`, so at 2×1 they would be non-square. That fails (e), as the
+paragraph above expected, and a turned one already in a save would draw
+over a neighbouring cell. The operator drew them a second time, deep
+enough for a square 2×2: `Table_Driftwood_Deep.None` (art 32×34) and
+`Tent_Camping_Tall.None` (art 32×35). They keep 2×2 and both rotations,
+and mirror at rot 1 like any square piece.
+
+The redrawn ids left `JUDGED_SIDE_FACE`, and only `kotatsu` is still
+there. The re-run reads **240 `ok`, 0 `fix-anchor`, 18 `new-art`**, and
+all 31 redraws are `ok`.
 
 Still open after the redraw:
 
@@ -161,9 +168,8 @@ Still open after the redraw:
   without a decision (§1.2).
 - **(e) only**: `tent`, `carpet_gust`, `tree_town`, `sign_crossroads`,
   `tent_plain`, `bed`, `rug_long`, `plant_tall`, `stove`, `bench`,
-  `flowerbed`, `trophy_shelf`, `aquarium`, and now `driftwood_table` and
-  `tent_camping`. Each draws one art box at every rotation. They need a
-  code rule for rotation, not new art.
+  `flowerbed`, `trophy_shelf`, `aquarium`. Each draws one art box at
+  every rotation. They need a code rule for rotation, not new art.
 - `floor_tiles` is a placeholder with no art.
 
 ## 2. Home styles

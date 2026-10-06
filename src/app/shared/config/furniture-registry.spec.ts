@@ -378,8 +378,8 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
 
     it('lands the 2026-10-06 front-on redraws: new key, 2/3 of the source, a footprint that only shrank', () => {
         // docs/art/front-redraw-2026-10-06.json: 31 pieces of the new-art
-        // list redrawn front-on and uploaded under `<old>_Front.None`, so
-        // the old key keeps serving a rollback.
+        // list redrawn front-on and uploaded under new keys, so the old key
+        // keeps serving a rollback.
         const sheets = new Map(OBJECTS_MANIFEST.sheets.map(sheet => [sheet.key, sheet]));
         expect(FRONT_REDRAWS).toHaveLength(31);
         for (const piece of FRONT_REDRAWS) {
@@ -405,16 +405,21 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
         }
     });
 
-    it('passes every redraw, except the two whose 2×1 shrink left a turn with no rot-1 drawing', () => {
-        // The driftwood table and the camping tent have `rotations: 2`; at
-        // 2×1 they are non-square, so rule (e) wants a `rotatedTexture`
-        // (doc 56 §1.3, "Applied"). That is a rot-1 drawing or a rotation
-        // rule, not this art. Every other finding would be a redraw that
-        // missed the projection.
-        const redrawn = FRONT_REDRAWS.map(piece => audited.get(piece.id)!);
-        expect(redrawn.filter(row => row.verdict.kind !== 'ok').map(row => row.id)).toEqual(['driftwood_table', 'tent_camping']);
-        for (const row of redrawn) {
-            expect(row.findings.map(finding => finding.rule), row.id).toEqual(row.verdict.kind === 'ok' ? [] : ['one-box']);
+    it('passes the projection audit on every redraw, the two turning 2×2 pieces still square', () => {
+        // The driftwood table and the camping tent have `rotations: 2`. A
+        // 2×1 shrink would make them non-square, so rule (e) would want a
+        // rot-1 drawing, and a turned one already in a save would draw over
+        // a neighbouring cell. Their deeper pictures fill 2×2 instead, and
+        // mirror at rot 1 like any square piece.
+        for (const id of ['driftwood_table', 'tent_camping']) {
+            const def = getFurnitureDef(id)!;
+            expect(def.footprint, id).toEqual({ w: 2, h: 2 });
+            expect(def.rotations, id).toBe(2);
+        }
+        for (const piece of FRONT_REDRAWS) {
+            const row = audited.get(piece.id)!;
+            expect(row.findings, piece.id).toEqual([]);
+            expect(row.verdict, piece.id).toEqual({ kind: 'ok' });
         }
     });
 });

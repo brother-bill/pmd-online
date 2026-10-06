@@ -16,9 +16,9 @@ and the command regenerates it.
 
 The same command with `--only` set to the 31 redrawn rows
 (`docs/art/front-redraw-2026-10-06.json`), before and after the registry
-was pointed at their `_Front.None` keys.
+was pointed at their new keys.
 
 - `redraw-before.png`: the old art, with 31 rows marked `new-art`.
-- `redraw-after.png`: the redraws. 29 rows are `ok`. The driftwood table and
-  the camping tent are still `new-art`, under (e) only: at rot 1 their 2×1
-  turns onto 1×2 cells and still draws the 32 px picture.
+- `redraw-after.png`: the redraws, all 31 `ok`. The driftwood table and the
+  camping tent stay 2×2 on their deeper pictures (`Table_Driftwood_Deep`,
+  `Tent_Camping_Tall`) and mirror at rot 1.

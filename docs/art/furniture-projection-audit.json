@@ -11,15 +11,15 @@
   },
   "summary": {
     "rows": 258,
-    "ok": 238,
+    "ok": 240,
     "fixAnchor": 0,
-    "newArt": 20,
+    "newArt": 18,
     "byRule": {
       "width": 3,
       "shallow": 2,
       "feet-gap": 5,
       "angled": 1,
-      "one-box": 15,
+      "one-box": 13,
       "aspect": 5
     }
   },
@@ -118,7 +118,7 @@
     {"id":"gummi_table","label":"Gummi Drop Table","sheet":"Table_Gummi_Front.None","layer":"object","footprint":{"w":2,"h":1},"rotations":1,"art":{"w":32,"h":29},"frame":{"w":48,"h":44},"findings":[],"fix":null,"verdict":{"kind":"ok"}},
     {"id":"aquarium","label":"Aquarium","sheet":"Aquarium.None","layer":"object","footprint":{"w":2,"h":1},"rotations":2,"art":{"w":32,"h":28},"frame":{"w":48,"h":42},"findings":[{"rule":"one-box","rot":1,"detail":"rot 1 stands on 1×2 cells but draws the rot-0 picture at 32×28 (sticks out sideways) — needs its own rot-1 view"}],"fix":null,"verdict":{"kind":"new-art","reason":"(e) one art box for every rotation: rot 1 stands on 1×2 cells but draws the rot-0 picture at 32×28 (sticks out sideways) — needs its own rot-1 view"}},
     {"id":"fish_mount","label":"Fish Mount","sheet":"Fish_Mount.None","layer":"wall","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":12},"frame":{"w":24,"h":18},"findings":[],"fix":null,"verdict":{"kind":"ok"}},
-    {"id":"driftwood_table","label":"Driftwood Table","sheet":"Table_Driftwood_Front.None","layer":"object","footprint":{"w":2,"h":1},"rotations":2,"art":{"w":32,"h":19},"frame":{"w":48,"h":28},"findings":[{"rule":"one-box","rot":1,"detail":"rot 1 stands on 1×2 cells but draws the rot-0 picture at 32×19 (sticks out sideways) — needs its own rot-1 view"}],"fix":null,"verdict":{"kind":"new-art","reason":"(e) one art box for every rotation: rot 1 stands on 1×2 cells but draws the rot-0 picture at 32×19 (sticks out sideways) — needs its own rot-1 view"}},
+    {"id":"driftwood_table","label":"Driftwood Table","sheet":"Table_Driftwood_Deep.None","layer":"object","footprint":{"w":2,"h":2},"rotations":2,"art":{"w":32,"h":34},"frame":{"w":48,"h":51},"findings":[],"fix":null,"verdict":{"kind":"ok"}},
     {"id":"bell","label":"Bell","sheet":"Bell_Wood.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":32},"frame":{"w":24,"h":48},"findings":[],"fix":null,"verdict":{"kind":"ok"}},
     {"id":"lantern_paper","label":"Paper Lantern","sheet":"Lantern_Paper.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":22},"frame":{"w":24,"h":33},"findings":[],"fix":null,"verdict":{"kind":"ok"}},
     {"id":"lantern_stone","label":"Stone Lantern","sheet":"Lantern_Stone.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":20},"frame":{"w":24,"h":30},"findings":[],"fix":null,"verdict":{"kind":"ok"}},
@@ -142,7 +142,7 @@
     {"id":"piano_upright","label":"Upright Piano","sheet":"Piano_Upright_Front.None","layer":"object","footprint":{"w":2,"h":1},"rotations":1,"art":{"w":32,"h":28},"frame":{"w":48,"h":42},"findings":[],"fix":null,"verdict":{"kind":"ok"}},
     {"id":"picnic_blanket","label":"Picnic Blanket","sheet":"Picnic_Blanket.None","layer":"rug","footprint":{"w":2,"h":2},"rotations":1,"art":{"w":32,"h":22},"frame":{"w":48,"h":33},"findings":[],"fix":null,"verdict":{"kind":"ok"}},
     {"id":"sofa_cozy","label":"Cozy Sofa","sheet":"Sofa_Cozy_Front.None","layer":"object","footprint":{"w":2,"h":1},"rotations":1,"art":{"w":32,"h":16},"frame":{"w":48,"h":24},"findings":[],"fix":null,"verdict":{"kind":"ok"}},
-    {"id":"tent_camping","label":"Camping Tent","sheet":"Tent_Front.None","layer":"object","footprint":{"w":2,"h":1},"rotations":2,"art":{"w":32,"h":31},"frame":{"w":48,"h":47},"findings":[{"rule":"one-box","rot":1,"detail":"rot 1 stands on 1×2 cells but draws the rot-0 picture at 32×31 (sticks out sideways) — needs its own rot-1 view"}],"fix":null,"verdict":{"kind":"new-art","reason":"(e) one art box for every rotation: rot 1 stands on 1×2 cells but draws the rot-0 picture at 32×31 (sticks out sideways) — needs its own rot-1 view"}},
+    {"id":"tent_camping","label":"Camping Tent","sheet":"Tent_Camping_Tall.None","layer":"object","footprint":{"w":2,"h":2},"rotations":2,"art":{"w":32,"h":35},"frame":{"w":48,"h":53},"findings":[],"fix":null,"verdict":{"kind":"ok"}},
     {"id":"wardrobe_closet","label":"Wardrobe","sheet":"Wardrobe_Closet_Front.None","layer":"object","footprint":{"w":2,"h":1},"rotations":1,"art":{"w":32,"h":40},"frame":{"w":48,"h":60},"findings":[],"fix":null,"verdict":{"kind":"ok"}},
     {"id":"beach_ball","label":"Beach Ball","sheet":"Beach_Ball.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":24,"h":24},"findings":[],"fix":null,"verdict":{"kind":"ok"}},
     {"id":"beach_lifebuoy","label":"Lifebuoy","sheet":"Beach_Lifebuoy.None","layer":"wall","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":18},"frame":{"w":24,"h":27},"findings":[],"fix":null,"verdict":{"kind":"ok"}},

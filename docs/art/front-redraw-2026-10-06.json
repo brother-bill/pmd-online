@@ -1,27 +1,17 @@
 {
- "_doc": "Front-on redraws of doc 56's new-art list (ticket #1583), uploaded to the CDN 2026-10-06 by the operator under NEW keys (<old>_Front.None), so the old key still serves until a row points here. art = sourcePx * 2/3 to the nearest px. `footprint` is listed only where it shrank, never grew (doc 56 §1.2). Not redrawn, still open: kotatsu, the three statues, and every row flagged only by rule (e).",
+ "_doc": "Front-on redraws of doc 56's new-art list (ticket #1583), uploaded to the CDN 2026-10-06 by the operator under NEW keys, so the old key still serves until a row points here. Most are <old>_Front.None. driftwood_table and tent_camping rotate, so they got deeper pictures that fill their square 2x2 footprint instead (Table_Driftwood_Deep, Tent_Camping_Tall): a 2x1 shrink would have made them non-square, and a turned one already in a save would draw over a neighbouring cell. art = sourcePx * 2/3 to the nearest px. `footprint` is listed only where it shrank, never grew (doc 56 §1.2). Not redrawn, still open: kotatsu, the three statues, and every row flagged only by rule (e).",
  "pieces": [
   {
    "id": "driftwood_table",
    "replaces": "Table_Driftwood.None",
-   "asset": "Table_Driftwood_Front.None",
+   "asset": "Table_Driftwood_Deep.None",
    "sourcePx": {
     "w": 48,
-    "h": 28
+    "h": 51
    },
    "art": {
     "w": 32,
-    "h": 19
-   },
-   "footprint": {
-    "from": {
-     "w": 2,
-     "h": 2
-    },
-    "to": {
-     "w": 2,
-     "h": 1
-    }
+    "h": 34
    }
   },
   {
@@ -434,24 +424,14 @@
   {
    "id": "tent_camping",
    "replaces": "Tent.None",
-   "asset": "Tent_Front.None",
+   "asset": "Tent_Camping_Tall.None",
    "sourcePx": {
     "w": 48,
-    "h": 47
+    "h": 53
    },
    "art": {
     "w": 32,
-    "h": 31
-   },
-   "footprint": {
-    "from": {
-     "w": 2,
-     "h": 2
-    },
-    "to": {
-     "w": 2,
-     "h": 1
-    }
+    "h": 35
    }
   }
  ]

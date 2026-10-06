@@ -1749,9 +1749,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x6fa8c8,
         itemTexture: 'Orb_Green.None',
     }),
-    prop('driftwood_table', 'Table_Driftwood_Front.None', {
-        art: { w: 32, h: 19 },
-        footprint: { w: 2, h: 1 },
+    prop('driftwood_table', 'Table_Driftwood_Deep.None', {
+        art: { w: 32, h: 34 },
+        footprint: { w: 2, h: 2 },
         layer: 'object',
         rotations: 2,
         surfaceSlots: 2,
@@ -1829,10 +1829,11 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // mirror). Small tabletop things are `surface` rows and the desks,
     // counters and dressers they stand on carry `surfaceSlots`.
     //
-    // A row on a `<Asset>_Front.None` key draws its 2026-10-06 front-on
-    // redraw (doc 56 §1, docs/art/front-redraw-2026-10-06.json) instead:
-    // its `art` is that sheet's 2/3 to the nearest px, and a footprint
-    // there may have shrunk to the cells the new art covers, never grown.
+    // A row listed in docs/art/front-redraw-2026-10-06.json draws its
+    // front-on redraw instead (doc 56 §1): `<Asset>_Front.None`, or a
+    // deeper square picture for the two 2×2 pieces that turn. Its `art` is
+    // that sheet's 2/3 to the nearest px, and a footprint there may have
+    // shrunk to the cells the new art covers, never grown.
     // large pieces
     prop('arcade_cabinet', 'Arcade_Cabinet_Front.None', {
         art: { w: 16, h: 34 },
@@ -2084,9 +2085,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xc04a4a,
         itemTexture: 'Band_Pink.None',
     }),
-    prop('tent_camping', 'Tent_Front.None', {
-        art: { w: 32, h: 31 },
-        footprint: { w: 2, h: 1 },
+    prop('tent_camping', 'Tent_Camping_Tall.None', {
+        art: { w: 32, h: 35 },
+        footprint: { w: 2, h: 2 },
         layer: 'object',
         rotations: 2,
         interact: 'sleep',
