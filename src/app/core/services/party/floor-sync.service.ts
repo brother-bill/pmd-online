@@ -82,6 +82,8 @@ import {
     SWEEP_STRIKES_OTHER_FLOOR,
 } from '../../../shared/lib/multiplayer/protocol';
 import { mplog, sid } from '../../../shared/lib/multiplayer/mp-debug';
+import type { FloorRoundDiagnostics } from '../../../shared/lib/multiplayer/connection-diagnostics';
+import type { EngineRoundDiagnostics } from '../../../shared/lib/dungeon/turn-system/turn-engine';
 import type { Outbox } from '../../../shared/lib/multiplayer/intent-outbox';
 import {
     allocate,
@@ -156,7 +158,7 @@ export interface ReplicatedTrap {
  * Why a client took the host's whole floor instead of its event stream (see
  * `FloorSyncService.adoptSnapshot`).
  */
-export type FloorAdoption = 'cold-join' | 'handover';
+export type FloorAdoption = 'cold-join' | 'handover' | 'resync';
 
 /**
  * Runtime orchestration of the floor-host protocol (design doc 10 §2–§4):
@@ -246,6 +248,22 @@ export class FloorSyncService {
     private readonly _desync = signal<string | null>(null);
     readonly desync = this._desync.asReadonly();
     onDesync?: (reason: string) => void;
+    /**
+     * A resync in flight (see `resync`): we left a desync and wait for the
+     * host's whole floor. Null otherwise.
+     */
+    private resyncing: {
+        timer: ReturnType<typeof setTimeout>;
+        settle: (healed: boolean) => void;
+        done: Promise<boolean>;
+    } | null = null;
+    /** Why the last desync happened, kept after a resync clears `desync` (the co-op report). */
+    private lastDesyncReason: string | null = null;
+    /**
+     * The scene's turn engine, as the co-op report reads it. Set by the
+     * scene that owns the engine, cleared with the floor.
+     */
+    engineDiagnostics?: () => EngineRoundDiagnostics;
     /** Close an already-open input prompt while ordered replay is pending. */
     onReplayPending?: () => void;
     /**
@@ -267,7 +285,8 @@ export class FloorSyncService {
     /** Presence/drift repair must not overwrite a historical round mid-replay. */
     isCatchingUp(): boolean {
         return this.pendingEffects > 0 || this.pendingWork.length > 0 || this.recovery !== null ||
-            this.handover !== null || this._desync() !== null || this.coldJoinPending();
+            this.handover !== null || this._desync() !== null || this.resyncing !== null ||
+            this.coldJoinPending();
     }
 
     private enqueue(work: () => void): void {
@@ -311,6 +330,8 @@ export class FloorSyncService {
         if (this._desync()) return;
         console.error(`[FloorSync] Multiplayer desync: ${reason}`);
         this._desync.set(reason);
+        this.lastDesyncReason = reason;
+        this.endResync(false);
         this.clearRecovery();
         this.clearHandover();
         this.clearIntentRecovery();
@@ -535,7 +556,8 @@ export class FloorSyncService {
         this.journal.clear();
         // A handover can move the seq DOWN, and a watermark left at the old
         // stream's height would read the host's next events as a gap.
-        this.latestSeenSeq = reason === 'handover' ? snapshot.seq : Math.max(this.latestSeenSeq, snapshot.seq);
+        // A resync left a stream we lost step with, which may have run ahead.
+        this.latestSeenSeq = reason === 'cold-join' ? Math.max(this.latestSeenSeq, snapshot.seq) : snapshot.seq;
         // Verbatim, deliberately: keeping our own locally seeded roster entry
         // would make our state hash disagree with the host's from the first
         // comparison, and the repair for THAT is another snapshot.
@@ -592,10 +614,111 @@ export class FloorSyncService {
         // cold-join settling reads the bodies this makes agree.
         this.syncFloorEnemies();
         this.onFloorAdopted?.(snapshot, reason);
+        if (reason === 'resync') this.endResync(true);
         this.refreshRoundSignals();
         // A handover renumbered what we held for the new host; a cold join
         // held everything it queued before this floor existed (`submitIntent`).
         this.sweepIntentOutbox();
+    }
+
+    /**
+     * Leave a desync by taking the host's whole floor (owner playtest
+     * 2026-10-06): the heal a cold join already uses, run on demand.
+     *
+     * A desync used to be the end of the floor. Everything stopped being
+     * applied, the turn engine was halted, input stayed closed, and the
+     * player saw one log line, if they read the log. A reload and a
+     * reconnect fixed it every time, because a reload IS a cold join: the
+     * snapshot replaces a stream that can no longer be trusted.
+     *
+     * - Off the host, everything the failed stream left in flight (queued
+     *   work, a world tick still playing out) is dropped, live events are
+     *   ignored, and the next snapshot from the host is adopted whatever its
+     *   seq (`adoptSnapshot`, reason `resync`). The engine is re-anchored on
+     *   its round through `onRoundRebased`. Input stays closed until then.
+     * - ON the host there is nobody to adopt from: our state is the floor.
+     *   The same in-flight work is dropped, our own engine is re-anchored on
+     *   our round, and a state hash goes out so a teammate who disagrees
+     *   pulls the snapshot.
+     *
+     * Resolves true once healed, false when it could not be: no floor, the
+     * floor stopped, or the snapshot never came (`floorResyncTimeoutMs`,
+     * which also desyncs again). The scene decides what a false means.
+     */
+    resync(): Promise<boolean> {
+        if (!this.state) return Promise.resolve(false);
+        if (this.resyncing) return this.resyncing.done;
+        mplog('resync', `resync after desync: ${this._desync() ?? 'engine out of step'}`);
+        // In-flight effects of the old stream complete into a generation
+        // that is gone, so they can neither release nor fail the new one.
+        this.floorGeneration++;
+        this.pendingEffects = 0;
+        this.pendingWork = [];
+        this.worldTickPending = false;
+        this.pendingWorldReports = [];
+        this.clearRecovery();
+        this.clearHandover();
+        this._desync.set(null);
+        if (this.host) {
+            this.onRoundRebased?.(this.state.round);
+            this.refreshRoundSignals();
+            this.broadcastOrCheckHash();
+            return Promise.resolve(true);
+        }
+        let settle!: (healed: boolean) => void;
+        const done = new Promise<boolean>(resolve => { settle = resolve; });
+        const timer = setTimeout(
+            () => this.failDesync('The host’s floor did not arrive in time to resync'),
+            BALANCE.floorResyncTimeoutMs,
+        );
+        this.resyncing = { timer, settle, done };
+        this.refreshRoundSignals();
+        this.requestSnapshot(this.state.floor);
+        return done;
+    }
+
+    /** Settle a resync in flight, if there is one. */
+    private endResync(healed: boolean): void {
+        const resync = this.resyncing;
+        if (!resync) return;
+        clearTimeout(resync.timer);
+        this.resyncing = null;
+        resync.settle(healed);
+    }
+
+    /**
+     * The game half of the co-op connection report (owner playtest
+     * 2026-10-06): the owner's report carried only transport facts, while
+     * the fault was in game state. Null off a floor.
+     */
+    roundDiagnostics(): FloorRoundDiagnostics | null {
+        const state = this.state;
+        if (!state) return null;
+        const me = state.peers[this.session.selfId];
+        return {
+            floor: state.floor,
+            hostId: this.currentHostId(),
+            hosting: this.host !== null,
+            seq: state.seq,
+            round: state.round,
+            engine: this.engineDiagnostics?.() ?? null,
+            desync: this._desync(),
+            lastDesync: this.lastDesyncReason,
+            resyncing: this.resyncing !== null,
+            recovering: this.recovery !== null,
+            handover: this.handover !== null,
+            turn: {
+                open: this._myTurn(),
+                engaged: engagedPeers(state).has(this.session.selfId),
+                spent: me?.spent ?? 0,
+                allowance: me?.allowance ?? 0,
+                pendingSpends: this.pendingSpends.length,
+                catchingUp: this.isCatchingUp(),
+                pendingEffects: this.pendingEffects,
+                pendingWork: this.pendingWork.length,
+                waitingOn: roundLaggards(state),
+            },
+        };
     }
 
     /** Host only: the co-op turn timeout, on the earliest turn clock. */
@@ -1243,8 +1366,9 @@ export class FloorSyncService {
             if (event.floor !== this.state?.floor) return;
             // Mid-handover the rightful host's stream is not ours to apply
             // yet — its seqs count a floor we have not taken. The snapshot we
-            // are waiting for covers everything it has sent so far.
-            if (this.handover) return;
+            // are waiting for covers everything it has sent so far. A resync
+            // waits on that same snapshot, for the same reason.
+            if (this.handover || this.resyncing) return;
             this.latestSeenSeq = Math.max(this.latestSeenSeq, event.seq);
             // The journal will supply these, including anything arriving while
             // a page's scene effects are still running. No unbounded live buffer.
@@ -1297,6 +1421,13 @@ export class FloorSyncService {
                 this.enqueue(() => {
                     if (this.handover?.hostId !== fromPeerId || snapshot.floor !== this.state?.floor) return;
                     this.adoptSnapshot(snapshot, fromPeerId, 'handover');
+                });
+                return;
+            }
+            if (this.resyncing) {
+                this.enqueue(() => {
+                    if (!this.resyncing || snapshot.floor !== this.state?.floor) return;
+                    this.adoptSnapshot(snapshot, fromPeerId, 'resync');
                 });
                 return;
             }
@@ -1365,7 +1496,7 @@ export class FloorSyncService {
         this.sweepTimer = setInterval(() => {
             // A snapshot request is one unacknowledged message, and the host
             // we are waiting on may not have built the floor when it landed.
-            if (this.handover && this.state) this.requestSnapshot(this.state.floor);
+            if ((this.handover || this.resyncing) && this.state) this.requestSnapshot(this.state.floor);
             // …and the scene stops calling `reevaluateHost` while we catch up.
             if (this.coldJoinPending()) this.followColdJoinElection(true);
             this.sweepIntentOutbox();
@@ -1453,6 +1584,9 @@ export class FloorSyncService {
         this.worldTickPending = false;
         this.pendingWorldReports = [];
         this._desync.set(null);
+        this.lastDesyncReason = null;
+        this.endResync(false);
+        this.engineDiagnostics = undefined;
         this.ownItems.clear();
         this.ownThrows.clear();
         this.ownThrowKills.clear();
