@@ -2714,6 +2714,7 @@ export class TurnEngine implements TurnEngineContext {
             sheet: combatSheetOf(adapter, {
                 moveLinks: this.getMoveLinks(),
                 charging: action.chargedRelease ? moveName : undefined,
+                movePp: this.ppTracker.getMoveSlotsForEntity(adapter.id),
             }),
             hitDelayMs,
             animMs: Math.round(adapter.getAttackAnimMs?.() ?? 0),
@@ -4480,6 +4481,16 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Trump Card's PP read. A teammate's mirror has no tracker here: its
+     * owner's PP arrives on the strike's sheet (`RemotePeerEntity.movePp`).
+     */
+    movePpFraction(entity: DungeonEntity, moveName: string): number | undefined {
+        if (entity.isRemotePeer) return (entity as RemotePeerEntity).movePpFraction?.(moveName);
+        const slot = this.ppTracker.getMoveSlotsForEntity(entity.id)?.find(s => s.name === moveName);
+        return slot && slot.maxPp > 0 ? slot.currentPp / slot.maxPp : undefined;
+    }
+
+    /**
      * Bad Dreams: every sleeper within reach of a holder bleeds each world
      * tick. Run over the WHOLE floor rather than the party, because the
      * holder is as likely to be the Darkrai you are fighting as the one you
@@ -5102,6 +5113,7 @@ export class TurnEngine implements TurnEngineContext {
         if (self.boosts && Object.keys(self.boosts).length > 0) {
             CombatResolver.applyStatStageDeltas(adapter, self.boosts, []);
         }
+        if (self.stockpile !== undefined) adapter.stats.stockpile = self.stockpile;
         this.store.syncEntities(this.snapshotEntities());
     }
 

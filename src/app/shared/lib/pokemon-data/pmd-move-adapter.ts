@@ -1,6 +1,7 @@
 import type { Move, TypeName } from '@pkmn/data';
 
 import type { PMDMove, PMDMoveRange, PMDMoveTarget, PMDAnimationType } from './pmd-types';
+import { assertMovePower } from './pmd-move-power';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { getCanonMoveRange } from './pmd-canon-ranges';
@@ -183,7 +184,7 @@ function adaptMove(move: Move): PMDMove {
     // fallback follows the resolved type, not the dex one.
     const type = (override?.isTypeless ? 'Normal' : move.type) as TypeName;
 
-    return {
+    const adapted: PMDMove = {
         id: move.id,
         name: move.name,
         type,
@@ -215,6 +216,8 @@ function adaptMove(move: Move): PMDMove {
         isLinked: false,
         isSealable: true,
     };
+    assertMovePower(adapted);
+    return adapted;
 }
 
 /**

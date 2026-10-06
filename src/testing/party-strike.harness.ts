@@ -112,6 +112,10 @@ export function partyStrikeWorld(sheet: CombatSheet = SHEET, runCap?: number): P
         ): boolean {
             return statusEngine.apply(target, status, (k, p) => this.addMessage(k, p), source, data);
         },
+        // The engine's read (`TurnEngine.movePpFraction`): a mirror's PP is
+        // what its owner's sheet said.
+        movePpFraction: (entity: DungeonEntity, moveName: string) =>
+            entity === mirror ? mirror.movePpFraction(moveName) : undefined,
         notifyEntityDamaged(this: TurnEngineContext, target: DungeonEntity, moveType?: string): void {
             statusEngine.onDamaged(target, (k, p) => this.addMessage(k, p), moveType);
         },
