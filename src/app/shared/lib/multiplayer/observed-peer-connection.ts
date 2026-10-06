@@ -244,6 +244,7 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): C
         if (pairing) return;
         pairing = true;
         snapshot.pairing = true;
+        snapshot.pairingStartedAt = Date.now();
         if (heldGather !== null) report('ice-gather', heldGather);
         heldGather = null;
     };

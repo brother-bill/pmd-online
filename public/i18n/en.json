@@ -3951,7 +3951,7 @@
                     "join-created": "Party created on this device.",
                     "joined": "Joined an existing party.",
                     "join-method-unavailable": "How this party was joined is unavailable.",
-                    "first-peer": "First peer connected after joining: {{ms}} ms",
+                    "first-peer": "First peer connected {{ms}} ms after pairing began",
                     "first-peer-unavailable": "First-peer timing unavailable (no peer has connected yet, or timing was not recorded).",
                     "relays-heading": "Signaling relays",
                     "relays-unavailable": "No signaling relay state is available.",
@@ -3967,8 +3967,8 @@
                     "peer": "Current teammate: {{name}} ({{species}})",
                     "member-unknown": "Unnamed teammate",
                     "species-unknown": "species unavailable",
-                    "peer-join": "Connected after joining: {{ms}} ms",
-                    "peer-join-unavailable": "Connection time after joining is unavailable for this teammate.",
+                    "peer-join": "Connected {{ms}} ms after pairing began",
+                    "peer-join-unavailable": "Connection time is unavailable for this teammate.",
                     "route-line": "ICE route: {{route}} ({{local}} → {{remote}})",
                     "route-unavailable": "ICE route unavailable (the browser did not report a selected candidate pair).",
                     "route": {
@@ -4005,7 +4005,35 @@
                         "tls": "TLS"
                     },
                     "unavailable": "unavailable",
-                    "proxy-note": "Jitter is the variation in measured game-ping round trips; the loss proxy compares ICE consent checks sent and answered. Data-channel stats do not expose direct jitter or packet loss."
+                    "proxy-note": "Jitter is the variation in measured game-ping round trips; the loss proxy compares ICE consent checks sent and answered. Data-channel stats do not expose direct jitter or packet loss.",
+                    "game": {
+                        "heading": "Floor game state",
+                        "none": "Not on a co-op floor.",
+                        "floor": "Floor {{floor}}, round {{round}}, event seq {{seq}}",
+                        "host": "Floor host: {{host}}",
+                        "host-none": "Floor host: none elected",
+                        "desync": "Desync: {{reason}}",
+                        "desync-none": "Desync: none",
+                        "last-desync": "Last desync on this floor (resynced since): {{reason}}",
+                        "catching-up": "Resync in progress: {{resync}}; history recovery: {{recovery}}; host handover: {{handover}}",
+                        "engine": "Turn engine: {{state}}; last processed round {{last}}; playing round {{active}}; queued rounds {{queued}}",
+                        "engine-none": "Turn engine: not wired to this floor",
+                        "engine-state": {
+                            "idle": "not started",
+                            "running": "running",
+                            "halted": "halted"
+                        },
+                        "engine-gap": "Turn engine out of round step: {{reason}}",
+                        "turn": "My turn gate: {{gate}}; engaged: {{engaged}}; actions {{spent}} of {{allowance}}; unacknowledged actions {{pending}}; scene effects pending {{effects}}; queued events {{work}}; waiting on {{waiting}}",
+                        "gate-open": "open",
+                        "gate-closed": "closed",
+                        "yes": "yes",
+                        "no": "no",
+                        "nobody": "nobody",
+                        "none-value": "none",
+                        "events-heading": "Recent multiplayer events (last {{count}})",
+                        "events-none": "No multiplayer events recorded."
+                    }
                 },
                 "conn": {
                     "self": "This device",
@@ -4123,6 +4151,12 @@
             "join": {
                 "waiting": "Party room {{code}} is open. Waiting for another player to connect…",
                 "connected": "Connected to party {{code}}: another player is linked."
+            },
+            "desync": {
+                "title": "The floor went out of sync",
+                "body": "Your game and your party’s stopped agreeing about this floor, and it could not be repaired automatically. Rejoin reloads the game and reconnects you to your party, on the floor they are on.",
+                "rejoin": "Rejoin",
+                "not-now": "Not now"
             }
         },
         "settings": {
@@ -6900,7 +6934,9 @@
             "mp": {
                 "recovering": "Multiplayer floor paused — recovering host event history…",
                 "recovered": "Multiplayer history recovered — resuming floor.",
-                "desync": "Multiplayer desync — floor paused: {{reason}}"
+                "desync": "Multiplayer desync — floor paused: {{reason}}",
+                "resynced": "Multiplayer floor resynced from the host — resuming.",
+                "rejoin-hint": "This floor is still out of sync. Reload the page to rejoin your party."
             },
             "rescue": {
                 "sos-failed": "The SOS couldn't be sent — the collapse stands.",

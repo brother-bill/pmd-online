@@ -262,6 +262,19 @@ export interface TurnPacingReport {
     boundMs: number;
 }
 
+/** Where a turn engine's world-round ledger stands (`TurnEngine.roundDiagnostics`). */
+export interface EngineRoundDiagnostics {
+    /** `idle`: built, not yet running (floor reveal, cinematic). */
+    state: 'idle' | 'running' | 'halted';
+    lastProcessedRound: number;
+    /** The round whose world tick is playing out now, if any. */
+    activeRound: number | null;
+    /** Completed rounds queued behind it. */
+    pendingRounds: number[];
+    /** Why the engine stopped taking rounds (`suspendRounds`), or null. */
+    roundGap: string | null;
+}
+
 /**
  * Which half of the world phase a tick runs (see processWorldPhase).
  * 'all' is solo/classic; a party splits the personal and shared clocks.
@@ -526,6 +539,12 @@ export class TurnEngine implements TurnEngineContext {
     private activeExternalTick: (typeof this.pendingExternalTicks)[number] | undefined;
     private lastProcessedRound = 0;
     private halted = false;
+    /**
+     * Why this engine stopped taking world rounds — a round arrived that was
+     * not the next one — or null while it is in step. Input stays closed
+     * until `rebaseExternalRound` puts it back in step (the floor's resync).
+     */
+    private roundGap: string | null = null;
 
     /**
      * A non-move action entered at the SPEED sub-round prompt (doubled
@@ -579,6 +598,9 @@ export class TurnEngine implements TurnEngineContext {
      */
     requestExternalTick(round: number, engaged = this.isSelfEngaged()): Promise<void> {
         if (this.halted) return Promise.reject(new Error('Turn engine has halted'));
+        if (this.roundGap !== null) {
+            return Promise.reject(new Error(`Turn engine is out of round step: ${this.roundGap}`));
+        }
         if (round <= this.lastProcessedRound) return Promise.resolve();
         const existing = this.pendingExternalTicks.find(tick => tick.round === round)
             ?? (this.activeExternalTick?.round === round ? this.activeExternalTick : undefined);
@@ -588,7 +610,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!Number.isSafeInteger(round) || round !== previous + 1) {
             const error = new Error(`World round gap: expected ${previous + 1}, received ${round}`);
             console.error('[TurnEngine] Multiplayer desync:', error.message);
-            this.halt();
+            this.suspendRounds(error.message);
             return Promise.reject(error);
         }
         let resolve!: () => void;
@@ -606,9 +628,10 @@ export class TurnEngine implements TurnEngineContext {
      * that built the floor after us — doc 51 §3 B) at `round`, and the next
      * completed round is `round + 1`.
      *
-     * `requestExternalTick` treats any other next round as a desync and
-     * halts the engine, which locks input for the rest of the floor. Before
-     * this, nothing re-anchored `lastProcessedRound` on an adoption, so:
+     * `requestExternalTick` treats any other next round as a desync (it
+     * halted the engine then, locking input for the rest of the floor; it
+     * suspends rounds now, until this is called). Before this, nothing
+     * re-anchored `lastProcessedRound` on an adoption, so:
      *
      *  - a cold join onto a floor already past round 0 halted on the host's
      *    first `roundAdvanced` ("expected 1, received R+1");
@@ -627,7 +650,50 @@ export class TurnEngine implements TurnEngineContext {
     rebaseExternalRound(round: number): void {
         if (this.halted || !Number.isSafeInteger(round) || round < 0) return;
         for (const tick of this.pendingExternalTicks.splice(0)) tick.resolve();
+        // A resync can land while a round of the old stream is still being
+        // played out. It finishes, but it no longer owns the ledger: its
+        // completion must not write its round over the one set here.
+        this.activeExternalTick?.resolve();
+        this.activeExternalTick = undefined;
         this.lastProcessedRound = round;
+        if (this.roundGap !== null) {
+            this.roundGap = null;
+            this.wakeTurnGate?.();
+        }
+    }
+
+    /**
+     * A round arrived that was not the next one (owner playtest 2026-10-06).
+     *
+     * This used to `halt()`, and a halted engine locks input for good: the
+     * player stood frozen with nothing on screen to say why, and the only
+     * way back was a reload. Now the engine only stops TAKING rounds — the
+     * queued ones belong to a stream it has lost step with and are refused,
+     * an open prompt is closed, and the loop parks on the turn gate — while
+     * the floor resyncs. `rebaseExternalRound` puts it back in step.
+     */
+    private suspendRounds(reason: string): void {
+        this.roundGap = reason;
+        const error = new Error(`World rounds suspended: ${reason}`);
+        for (const tick of this.pendingExternalTicks.splice(0)) tick.reject(error);
+        this.playerAdapter.tickIdleWait?.();
+        this.wakeTurnGate?.();
+    }
+
+    /** Has this engine stopped for good (`halt`)? A halted engine never runs again. */
+    isHalted(): boolean {
+        return this.halted;
+    }
+
+    /** Where this engine's world-round ledger stands, for the co-op report. */
+    roundDiagnostics(): EngineRoundDiagnostics {
+        return {
+            state: this.halted ? 'halted' : this.running ? 'running' : 'idle',
+            lastProcessedRound: this.lastProcessedRound,
+            activeRound: this.activeExternalTick?.round ?? null,
+            pendingRounds: this.pendingExternalTicks.map(tick => tick.round),
+            roundGap: this.roundGap,
+        };
     }
 
     /** Keep-4 move prompt (doc 03 §5) — the scene supplies the dialog. */
@@ -1075,9 +1141,10 @@ export class TurnEngine implements TurnEngineContext {
                 playerAction = { type: 'wait' };
                 idlingOutOfPlay = true;
                 await this.delayMs(STATUS_SKIP_DELAY_MS);
-            } else if (this.externalTurnGate && !this.externalTurnGate()) {
+            } else if (this.roundGap !== null || (this.externalTurnGate && !this.externalTurnGate())) {
                 // MP round lockstep: allowance spent, or a replay holds input
-                // — sleep until the gate opens or a world round arrives
+                // — sleep until the gate opens or a world round arrives. Out
+                // of round step (`suspendRounds`), until the floor resyncs.
                 await this.waitForTurnGate();
                 continue;
             } else if (

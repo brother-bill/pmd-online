@@ -3066,7 +3066,7 @@
                     "join-created": "Equipo creado en este dispositivo.",
                     "joined": "Se unió a un equipo existente.",
                     "join-method-unavailable": "No se sabe cómo se unió a este equipo.",
-                    "first-peer": "Primer compañero conectado tras unirse: {{ms}} ms",
+                    "first-peer": "Primer compañero conectado {{ms}} ms después de empezar el emparejamiento",
                     "first-peer-unavailable": "Tiempo hasta el primer compañero no disponible (todavía no se ha conectado nadie o no se registró el tiempo).",
                     "relays-heading": "Relés de señalización",
                     "relays-unavailable": "No hay estados de relés de señalización disponibles.",
@@ -3082,8 +3082,8 @@
                     "peer": "Compañero actual: {{name}} ({{species}})",
                     "member-unknown": "Compañero sin nombre",
                     "species-unknown": "especie no disponible",
-                    "peer-join": "Conectado tras unirse: {{ms}} ms",
-                    "peer-join-unavailable": "El tiempo de conexión tras unirse no está disponible para este compañero.",
+                    "peer-join": "Conectado {{ms}} ms después de empezar el emparejamiento",
+                    "peer-join-unavailable": "El tiempo de conexión no está disponible para este compañero.",
                     "route-line": "Ruta ICE: {{route}} ({{local}} → {{remote}})",
                     "route-unavailable": "Ruta ICE no disponible (el navegador no informó de un par de candidatos seleccionado).",
                     "route": {
@@ -3120,7 +3120,35 @@
                         "tls": "TLS"
                     },
                     "unavailable": "no disponible",
-                    "proxy-note": "La fluctuación es la variación de las idas y vueltas medidas del ping del juego; el proxy de pérdida compara las comprobaciones de consentimiento ICE enviadas y respondidas. Las estadísticas del canal de datos no exponen la fluctuación ni la pérdida de paquetes directamente."
+                    "proxy-note": "La fluctuación es la variación de las idas y vueltas medidas del ping del juego; el proxy de pérdida compara las comprobaciones de consentimiento ICE enviadas y respondidas. Las estadísticas del canal de datos no exponen la fluctuación ni la pérdida de paquetes directamente.",
+                    "game": {
+                        "heading": "Estado de juego del piso",
+                        "none": "No estás en un piso cooperativo.",
+                        "floor": "Piso {{floor}}, ronda {{round}}, secuencia de eventos {{seq}}",
+                        "host": "Anfitrión del piso: {{host}}",
+                        "host-none": "Anfitrión del piso: ninguno elegido",
+                        "desync": "Desincronización: {{reason}}",
+                        "desync-none": "Desincronización: ninguna",
+                        "last-desync": "Última desincronización en este piso (ya resincronizada): {{reason}}",
+                        "catching-up": "Resincronización en curso: {{resync}}; recuperación de historial: {{recovery}}; traspaso de anfitrión: {{handover}}",
+                        "engine": "Motor de turnos: {{state}}; última ronda procesada {{last}}; ronda en curso {{active}}; rondas en cola {{queued}}",
+                        "engine-none": "Motor de turnos: no conectado a este piso",
+                        "engine-state": {
+                            "idle": "sin iniciar",
+                            "running": "en marcha",
+                            "halted": "detenido"
+                        },
+                        "engine-gap": "Motor de turnos fuera de ronda: {{reason}}",
+                        "turn": "Mi turno: {{gate}}; en combate: {{engaged}}; acciones {{spent}} de {{allowance}}; acciones sin confirmar {{pending}}; efectos de escena pendientes {{effects}}; eventos en cola {{work}}; esperando a {{waiting}}",
+                        "gate-open": "abierto",
+                        "gate-closed": "cerrado",
+                        "yes": "sí",
+                        "no": "no",
+                        "nobody": "nadie",
+                        "none-value": "ninguna",
+                        "events-heading": "Eventos multijugador recientes (últimos {{count}})",
+                        "events-none": "No hay eventos multijugador registrados."
+                    }
                 },
                 "conn": {
                     "self": "Este dispositivo",
@@ -3238,6 +3266,12 @@
             "join": {
                 "waiting": "La sala del equipo {{code}} está abierta. Esperando a que se conecte otro jugador…",
                 "connected": "Conectado al equipo {{code}}: otro jugador está enlazado."
+            },
+            "desync": {
+                "title": "El piso se desincronizó",
+                "body": "Tu partida y la de tu grupo dejaron de coincidir en este piso, y no se pudo reparar automáticamente. Volver a unirse recarga el juego y te reconecta con tu grupo, en el piso donde estén.",
+                "rejoin": "Volver a unirse",
+                "not-now": "Ahora no"
             }
         },
         "settings": {
@@ -6898,7 +6932,9 @@
             "mp": {
                 "recovering": "Piso multijugador en pausa: recuperando el historial de eventos del anfitrión…",
                 "recovered": "Historial multijugador recuperado: se reanuda el piso.",
-                "desync": "Desincronización multijugador; piso en pausa: {{reason}}"
+                "desync": "Desincronización multijugador; piso en pausa: {{reason}}",
+                "resynced": "Piso multijugador resincronizado desde el anfitrión: se reanuda.",
+                "rejoin-hint": "Este piso sigue desincronizado. Recarga la página para volver con tu grupo."
             },
             "rescue": {
                 "sos-failed": "No se pudo enviar el SOS: el derrumbe sigue en pie.",
