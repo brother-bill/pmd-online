@@ -2303,6 +2303,14 @@ export const BALANCE = {
     /** Exterior (yard) slots per tier — `outdoors` furniture only. */
     homeExteriorSlotsByTier: [4, 4, 8, 8, 12],
     /**
+     * Home storage limit per tier, in STACKS (doc 57): campsite, cabin,
+     * house, extension, yard. Furniture, materials and tools count here, a
+     * stack of up to 99 as one and a non-stackable piece as one; everything
+     * else counts toward Kangaskhan's `storageCap`. No home yet reads the
+     * campsite's number (`homeStorageCap`).
+     */
+    homeStorageStacksByTier: [500, 500, 1000, 2000, 2000],
+    /**
      * How far the yard reaches from the door, in CELLS (doc 33 §3, W5a).
      *
      * The yard used to be a fixed 8×4 rectangle painted on `plot.json`; on
