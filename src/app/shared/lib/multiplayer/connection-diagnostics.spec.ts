@@ -1,5 +1,6 @@
 import {
     UNKNOWN_LINK,
+    connectTimeMs,
     pingSpread,
     relaySocketState,
     summarizeLinkStats,
@@ -145,5 +146,24 @@ describe('relaySocketState', () => {
         expect([0, 1, 2, 3].map(relaySocketState)).toEqual(['connecting', 'open', 'closing', 'closed']);
         expect(relaySocketState(undefined)).toBe('closed');
         expect(relaySocketState(9)).toBe('closed');
+    });
+});
+
+describe('connectTimeMs', () => {
+    it('measures a later arrival from its own pairing start, not from our join (owner playtest 2026-10-06)', () => {
+        // We joined an empty room; the teammate arrived nine minutes later
+        // and paired in 5.7 s. The report used to print 541901 ms.
+        const joinedAt = 1_000_000;
+        const pairingStartedAt = joinedAt + 536_201;
+        expect(connectTimeMs(pairingStartedAt + 5_700, joinedAt, pairingStartedAt)).toBe(5_700);
+    });
+
+    it('measures from our join for a peer already pairing when we joined', () => {
+        expect(connectTimeMs(1_430, 1_000, 900)).toBe(430);
+    });
+
+    it('falls back to our join without a pairing start, and never goes negative', () => {
+        expect(connectTimeMs(1_430, 1_000, null)).toBe(430);
+        expect(connectTimeMs(900, 1_000, null)).toBe(0);
     });
 });

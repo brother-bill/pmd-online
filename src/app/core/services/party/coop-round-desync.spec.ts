@@ -8,7 +8,7 @@ import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid'
 import { createEntityStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
 import type { EntityAction, EntityStatus } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import type { FloorSyncService } from './floor-sync.service';
-import { FakeNet, dungeonPresence } from '../../../../testing/floor-sync-net.harness';
+import { FakeNet, type LinkedSession, dungeonPresence } from '../../../../testing/floor-sync-net.harness';
 
 /**
  * Owner playtest 2026-10-06: two players, healthy network, the screens went
@@ -34,6 +34,7 @@ const FIGHT = { enemyId: 'enemy-0', pos: { x: 7, y: 5 }, dir: 'down', species: '
 
 interface CoopClient {
     id: string;
+    session: LinkedSession;
     sync: FloorSyncService;
     engine: TurnEngine;
     player: { statuses: EntityStatus[]; stats: ReturnType<typeof createEntityStats> };
@@ -44,6 +45,12 @@ interface CoopClient {
     committed: EntityAction[];
     /** Unhandled tick rejections, the way the scene's `.catch` rethrows them. */
     tickErrors: unknown[];
+    /** Every desync reason this client's FloorSync raised, in order. */
+    desyncs: string[];
+    /** What each automatic resync settled with. */
+    resyncs: boolean[];
+    /** Has the scene opened the Rejoin dialog (one at a time, `desyncRejoinOpen`)? */
+    rejoinOffered: () => boolean;
     stop: () => Promise<void>;
 }
 
@@ -139,11 +146,30 @@ function coopClient(
         });
     sync.onRoundRebased = round => engine.rebaseExternalRound(round);
     engine.rebaseExternalRound(sync.round());
-    sync.onDesync = () => engine.halt();
+    sync.engineDiagnostics = () => engine.roundDiagnostics();
+    // `DungeonScene.recoverFromDesync`: the prompt closes, the first desync
+    // on a floor resyncs, anything after that offers the rejoin.
+    const desyncs: string[] = [];
+    const resyncs: boolean[] = [];
+    let rejoinOffered = false;
+    sync.onDesync = reason => {
+        desyncs.push(reason);
+        player.tickIdleWait();
+        if (engine.isHalted()) return;
+        if (desyncs.length > 1) {
+            rejoinOffered = true;
+            return;
+        }
+        void sync.resync().then(healed => {
+            resyncs.push(healed);
+            if (!healed) rejoinOffered = true;
+        });
+    };
 
     const run = engine.run();
     return {
-        id, sync, engine, player, committed, tickErrors,
+        id, session, sync, engine, player, committed, tickErrors, desyncs, resyncs,
+        rejoinOffered: () => rejoinOffered,
         ticks: () => turns,
         prompting: () => prompt !== undefined,
         stop: async () => {
@@ -296,5 +322,132 @@ describe('co-op rounds while the host carries a turn-skipping status (owner play
         await settle(12);
         expect(host.player.statuses).toEqual([]);
         expectInLockstep(host, guest);
+    });
+});
+
+describe('a co-op desync is never a silent freeze (owner playtest 2026-10-06)', () => {
+    let net: FakeNet;
+    let clients: CoopClient[];
+    /** Both clients wait at every prompt until the floor reaches this round. */
+    let target: number;
+    const policy: Policy = now => (now < target ? { type: 'wait' } : null);
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        net = new FakeNet();
+        clients = [];
+    });
+
+    afterEach(async () => {
+        for (const client of clients) await client.stop();
+        vi.useRealTimers();
+    });
+
+    async function settle(passes = 6): Promise<void> {
+        for (let pass = 0; pass < passes; pass++) {
+            net.flush();
+            await vi.advanceTimersByTimeAsync(BALANCE.turnGateWakeBoundMs + 400);
+        }
+        net.flush();
+    }
+
+    /** Play to round 3, both clients at their prompts. */
+    async function pairAtRound3() {
+        target = 3;
+        const host = coopClient(net, HOST, GUEST, policy);
+        const guest = coopClient(net, GUEST, HOST, policy);
+        clients.push(host, guest);
+        await settle();
+        expect(host.sync.round()).toBe(3);
+        expect(guest.sync.round()).toBe(3);
+        return { host, guest };
+    }
+
+    /** Let both clients play on to `round`. */
+    async function playTo(round: number, ...players: CoopClient[]): Promise<void> {
+        target = round;
+        for (const client of players) client.engine['playerAdapter'].tickIdleWait();
+        await settle(14);
+    }
+
+    it('a guest engine one round behind its floor resyncs from the host and plays on', async () => {
+        const { host, guest } = await pairAtRound3();
+        // The suspect from the playtest: the engine's ledger one round off
+        // the floor's. The next roundAdvanced (4) reads as "expected 3".
+        guest.engine.rebaseExternalRound(2);
+        await playTo(6, host, guest);
+
+        expect(guest.desyncs).toHaveLength(1);
+        expect(guest.desyncs[0]).toContain('World round gap: expected 3, received 4');
+        expect(guest.resyncs).toEqual([true]);
+        expect(guest.rejoinOffered()).toBe(false);
+        expect(guest.sync.desync()).toBeNull();
+        expect(guest.engine.roundDiagnostics().roundGap).toBeNull();
+        expect(host.sync.round()).toBe(6);
+        expect(guest.sync.round()).toBe(6);
+        expect(host.desyncs).toEqual([]);
+        // The game half of the co-op report says what happened.
+        expect(guest.sync.roundDiagnostics()).toMatchObject({
+            hostId: HOST,
+            hosting: false,
+            round: 6,
+            desync: null,
+            lastDesync: expect.stringContaining('World round gap'),
+            resyncing: false,
+            engine: { state: 'running', lastProcessedRound: 6, roundGap: null },
+        });
+    });
+
+    it('a HOST engine one round behind its own floor re-anchors and keeps the floor moving', async () => {
+        const { host, guest } = await pairAtRound3();
+        host.engine.rebaseExternalRound(2);
+        await playTo(6, host, guest);
+
+        expect(host.desyncs).toHaveLength(1);
+        expect(host.desyncs[0]).toContain('World round gap');
+        expect(host.resyncs).toEqual([true]);
+        expect(host.rejoinOffered()).toBe(false);
+        expect(host.sync.desync()).toBeNull();
+        expect(host.sync.round()).toBe(6);
+        expect(guest.sync.round()).toBe(6);
+        expect(guest.desyncs).toEqual([]);
+        expect(host.sync.roundDiagnostics()).toMatchObject({
+            hostId: HOST,
+            hosting: true,
+            engine: { lastProcessedRound: 6, roundGap: null },
+        });
+    });
+
+    it('a resync the host never answers times out into the Rejoin offer', async () => {
+        const { host, guest } = await pairAtRound3();
+        host.session.onSnapshotRequest = undefined;
+        guest.sync['failDesync']('forged for the spec');
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(guest.sync.desync()).toBeNull();
+        expect(guest.sync.roundDiagnostics()?.resyncing).toBe(true);
+        expect(guest.sync.myTurn()).toBe(false);
+
+        await vi.advanceTimersByTimeAsync(BALANCE.floorResyncTimeoutMs);
+        net.flush();
+        expect(guest.resyncs).toEqual([false]);
+        expect(guest.sync.desync()).toContain('did not arrive in time');
+        expect(guest.rejoinOffered()).toBe(true);
+        expect(guest.sync.myTurn()).toBe(false);
+    });
+
+    it('a second desync on the same floor offers the rejoin instead of resyncing again', async () => {
+        const { host, guest } = await pairAtRound3();
+        guest.engine.rebaseExternalRound(2);
+        await playTo(5, host, guest);
+        expect(guest.resyncs).toEqual([true]);
+
+        guest.engine.rebaseExternalRound(3);
+        await playTo(7, host, guest);
+        expect(guest.desyncs).toHaveLength(2);
+        expect(guest.resyncs).toEqual([true]);
+        expect(guest.rejoinOffered()).toBe(true);
+        expect(guest.sync.roundDiagnostics()?.desync).toContain('World round gap');
     });
 });

@@ -444,11 +444,6 @@ export class MpEventLogService {
     }
 
     /**
-     * Trystero named the peer behind `connection` (its `onPeerJoin`, through
-     * `room.getPeers()`). Its entries so far were logged under a counter
-     * (`pc3`); they, and its route, move to the peer's alias now.
-     */
-    /**
      * When pairing on `connection` began (`ObservedConnectionDiagnostics.
      * pairingStartedAt`), or null for a connection this log is not watching.
      */
@@ -456,6 +451,11 @@ export class MpEventLogService {
         return this.watched.get(connection)?.snapshot.pairingStartedAt ?? null;
     }
 
+    /**
+     * Trystero named the peer behind `connection` (its `onPeerJoin`, through
+     * `room.getPeers()`). Its entries so far were logged under a counter
+     * (`pc3`); they, and its route, move to the peer's alias now.
+     */
     bindPeerConnection(peerId: string, connection: object): void {
         const observed = this.watched.get(connection);
         if (observed) observed.snapshot.peer = this.aliases.alias(peerId);
