@@ -1,4 +1,5 @@
-import type { HouseDef, HouseId } from '../../../shared/config/house-registry';
+import type { HouseDef, HouseId, StarterTentId } from '../../../shared/config/house-registry';
+import { STARTER_HOME_THEMES } from '../../../shared/config/starter-home.config';
 import type { TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
 import type { LightingProfile, LightingSprite, LightingTarget, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
 import type { DistrictDescriptor } from '../district/district-descriptor';
@@ -39,6 +40,17 @@ interface StructureLighting {
     readonly doorPool: boolean;
 }
 
+/**
+ * The sixteen starter tents (ticket #1583, part 4) are the tent in a starter's
+ * colours: the same 80² canvas, so the tent's answer holds for each — no
+ * window, no lit doorway. Their art is not cut yet; whoever lands a sheet
+ * with a real opening in it adds that row's seeds here.
+ */
+const STARTER_TENT: StructureLighting = { width: 80, height: 80, openings: [], doorPool: false };
+const STARTER_TENT_LIGHTING = Object.fromEntries(
+    STARTER_HOME_THEMES.map(theme => [`tent_${theme}`, STARTER_TENT]),
+) as Record<StarterTentId, StructureLighting>;
+
 export const HOUSE_LIGHTING: Readonly<Record<HouseId, StructureLighting>> = {
     // The tent's bright fabric is not a dark window/door. No invented emission.
     tent: { width: 80, height: 80, openings: [], doorPool: false },
@@ -55,6 +67,7 @@ export const HOUSE_LIGHTING: Readonly<Record<HouseId, StructureLighting>> = {
     // opt out of openings rather than guess coordinates on unseen artwork.
     dome: { width: 112, height: 112, openings: [], doorPool: false },
     hut: { width: 128, height: 144, openings: [], doorPool: false },
+    ...STARTER_TENT_LIGHTING,
 };
 
 /** The caller passes the actual houseForTier selection and the actual sprite.

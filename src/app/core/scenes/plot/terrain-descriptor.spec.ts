@@ -18,6 +18,7 @@ import {
 } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { HOUSES, houseForTier, sanitizeHouseId } from '../../../shared/config/house-registry';
+import { STARTER_HOME_THEMES } from '../../../shared/config/starter-home.config';
 import { Scenes } from '../../../shared/enums/scenes';
 import { HUB_DESCRIPTOR } from '../hub-world/square-stations';
 
@@ -199,10 +200,12 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
             expect(house.art.h).toBeGreaterThan(0);
         }
         // The two the operator still has to crop are marked, so the picker
-        // can hide a promise instead of offering it.
+        // can hide a promise instead of offering it — and so are the sixteen
+        // starter tents, whose art is not cut yet either (#1583, part 4).
         expect(HOUSES.filter(house => house.awaitingArt).map(house => house.id)).toEqual([
             'dome',
             'hut',
+            ...STARTER_HOME_THEMES.map(theme => `tent_${theme}`),
         ]);
     });
 });

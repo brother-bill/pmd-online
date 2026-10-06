@@ -34,6 +34,7 @@ import {
 } from './shared/config/restaurant-quests.config';
 import { RHYTHM_LANES, type RhythmGrade } from './shared/config/rhythm.config';
 import { RPS_LINE_SUFFIXES, RPS_OPPONENTS } from './shared/config/rps-opponents';
+import { STARTER_HOME_THEMES } from './shared/config/starter-home.config';
 import type { BazaarServiceKind } from './shared/config/secret-bazaar.config';
 import type { SwatchSection } from './shared/config/swatch-registry';
 import { TOWN_FEATURES } from './shared/config/town-features';
@@ -341,6 +342,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     ),
     // Room ids are positional (`index === 0 ? 'main' : 'ext'`) plus the yard.
     'story.home.room.*': one(['main', 'ext', EXTERIOR_ID]),
+    // house-registry's starter tents, one per starter line.
+    'story.home.house.tent_*.name': one(STARTER_HOME_THEMES),
     'story.home.garden.species.*': one(FLOWER_SPECIES),
     'story.home.garden.colour.*': one(FLOWER_COLOURS),
     'story.home.garden.stage.*': one(
