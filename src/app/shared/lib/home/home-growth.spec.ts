@@ -66,7 +66,8 @@ describe('purchased floor growth', () => {
         const room = growHomeRooms(2, [cabin])[0] as unknown as RoomLayout;
         expect(unreachableCells(room)).toEqual([]);
         expect(roomDoor(room)).toEqual({ x: 5, y: 7 });
-        expect(roomMap(room)).toMatchObject({ width: 12, height: 8 });
+        // Eight rows of room, plus the wall face's row above row 0 (#1583).
+        expect(roomMap(room)).toMatchObject({ width: 12, height: 8 + 1 });
         expect(roomColliders(room)).toHaveLength(roomBlocked(room).size);
         expect(safeRoomCell(room, { x: 11, y: 7 })).toEqual({ x: 11, y: 7 });
         const chair = { instanceId: 'new', furnitureId: 'chair_wood', x: 11, y: 7, rot: 0, layer: 'object' } as const;

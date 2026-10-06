@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { roomColliders, roomMap, safeRoomCell, tentRoom, atRoomDoor, roomDescriptor } from './room-map';
-import { CELL_PX } from '../../../shared/lib/home/furniture-draw';
+import {
+    ROOM_ORIGIN,
+    roomCameraBounds,
+    roomColliders,
+    roomMap,
+    roomWalkBounds,
+    safeRoomCell,
+    tentRoom,
+    atRoomDoor,
+    roomDescriptor,
+} from './room-map';
+import { CELL_PX, WALL_FACE_PX, cellToWorld, worldToCell } from '../../../shared/lib/home/furniture-draw';
 import { roomBlocked, roomDoor } from '../../../shared/lib/home/placement';
 import type { RoomLayout, PlacedItem } from '../../../shared/lib/home/placement';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
@@ -20,9 +30,11 @@ describe('saved bases become walkable rooms', () => {
         const map = roomMap(saved);
         const descriptor = roomDescriptor(saved);
         expect(map.width * map.tilewidth).toBe(saved.w * CELL_PX);
-        expect(map.height * map.tileheight).toBe(saved.h * CELL_PX);
+        // The room's rows, plus the wall face's row above row 0 (#1583).
+        expect(map.height * map.tileheight).toBe(saved.h * CELL_PX + ROOM_ORIGIN.y);
         expect(descriptor.key).toBe(Scenes.HomeRoom);
-        expect(descriptor.spawnDefault).toEqual({ x: 88, y: 120 });
+        // The door cell (5, 7), one row further down than before the shift.
+        expect(descriptor.spawnDefault).toEqual({ x: 88, y: 136 });
         roomColliders(saved);
         expect(saved).toEqual(before);
     });
@@ -34,7 +46,8 @@ describe('saved bases become walkable rooms', () => {
         for (const collider of colliders) {
             expect(collider.kind).toBe('rect');
             if (collider.kind !== 'rect') continue;
-            expect(blocked.has(`${collider.x / CELL_PX},${collider.y / CELL_PX}`)).toBe(true);
+            const cell = worldToCell(ROOM_ORIGIN, collider.x, collider.y);
+            expect(blocked.has(`${cell.x},${cell.y}`)).toBe(true);
             expect(collider.w).toBe(CELL_PX);
         }
         expect(blocked.has('3,2')).toBe(true);
@@ -68,5 +81,43 @@ describe('saved bases become walkable rooms', () => {
         expect(safeRoomCell(room, { x: 1, y: 1 })).toEqual({ x: 1, y: 1 });
         room.placed.push(placed('chair_wood', 1, 1));
         expect(tentRoom().placed).toEqual([]);
+    });
+
+    it('shifts the whole room one row down, so the wall face is inside the camera (#1583)', () => {
+        // The face is row 0 plus the row above it, and the camera's bounds
+        // start at y 0: cell (0,0) has to sit one row down for the top half
+        // of the wall to be on screen at all.
+        expect(ROOM_ORIGIN).toEqual({ x: 0, y: WALL_FACE_PX - CELL_PX });
+        expect(ROOM_ORIGIN.y).toBe(CELL_PX);
+
+        // Colliders: the wall row's cells are at world y 16, not 0.
+        const wallRow = roomColliders(saved).filter(c => c.kind === 'rect' && c.y === ROOM_ORIGIN.y);
+        expect(wallRow).toHaveLength(saved.w);
+
+        // Spawn: the middle of the door cell, through the same origin.
+        const door = roomDoor(saved);
+        const doorWorld = cellToWorld(ROOM_ORIGIN, door.x, door.y);
+        expect(roomDescriptor(saved).spawnDefault).toEqual({
+            x: doorWorld.x + CELL_PX / 2,
+            y: doorWorld.y + CELL_PX / 2,
+        });
+
+        // Physics: every floor row and nothing above it — not row 0, not the face.
+        expect(roomWalkBounds(saved)).toEqual({
+            x: 0,
+            y: ROOM_ORIGIN.y + CELL_PX,
+            width: saved.w * CELL_PX,
+            height: (saved.h - 1) * CELL_PX,
+        });
+        const walk = roomWalkBounds(saved);
+        expect(walk.y + walk.height).toBe(doorWorld.y + CELL_PX);
+
+        // Camera: the whole face, from world y 0 to the bottom of the room —
+        // exactly the map, so the district base and the room agree.
+        const camera = roomCameraBounds(saved);
+        const map = roomMap(saved);
+        expect(camera).toEqual({ width: map.width * CELL_PX, height: map.height * CELL_PX });
+        expect(cellToWorld(ROOM_ORIGIN, 0, 1).y - WALL_FACE_PX).toBe(0);
+        expect(camera.height).toBe(doorWorld.y + CELL_PX);
     });
 });
