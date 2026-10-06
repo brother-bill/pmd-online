@@ -6591,7 +6591,7 @@
                 "throw-bounced": "{{item}} rebotó en {{name}}...",
                 "throw-caught": "¡{{name}} atrapó {{item}}!",
                 "throw-passed": "¡{{item}} voló hasta {{name}}!",
-                "catch-bag-full": "¡La bolsa está llena! {{item}} cayó al suelo.",
+                "catch-bag-full": "¡La bolsa está llena ({{used}}/{{max}})! {{item}} cayó al suelo.",
                 "heal-hp": "¡{{name}} se comió {{item}}! Recuperó {{amount}} PS.",
                 "heal-belly": "¡{{name}} se comió {{item}}! Su barriga se llenó en {{amount}}.",
                 "pp-all": "¡{{name}} se bebió {{item}}! ¡Recuperó todos los PP!",
@@ -6826,7 +6826,7 @@
                 "link-no-box": "Necesitas {{item}} para enlazar movimientos."
             },
             "bag": {
-                "full-stepped-over": "¡Tu bolsa está llena! Pasaste por encima de {{item}}.",
+                "full-stepped-over": "¡Tu bolsa está llena ({{used}}/{{max}})! Pasaste por encima de {{item}}.",
                 "swapped": "¡Cambiaste {{dropped}} por {{item}}!",
                 "sticky": "¡{{item}} está pegado a tu bolsa!"
             },

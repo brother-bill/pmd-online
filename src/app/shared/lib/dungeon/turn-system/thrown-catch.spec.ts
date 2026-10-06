@@ -262,6 +262,8 @@ function catcher(bagRoom: boolean) {
         currentWeather: () => null,
         inventory: () => [...bag].map(([itemKey, count]) => ({ itemKey, count })),
         looseCount: (key: string) => bag.get(key) ?? 0,
+        inventorySlots: () => bag.size,
+        bagCap: () => 16,
         removeFromInventory: vi.fn(),
         allyTactic: () => 'normal' as const,
         addMessage: vi.fn(),

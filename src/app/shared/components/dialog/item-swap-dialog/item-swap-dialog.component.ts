@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 
 export interface ItemSwapData {
@@ -15,6 +16,13 @@ export interface ItemSwapData {
      * offering them would be offering a button that does nothing.
      */
     bag: { index: number; itemKey: string; name: string; count: number }[];
+    /**
+     * Bag slots in use and the bag's cap — `capacity.bag`, the same count
+     * the menus show. Slots, not rows: sticky stacks are left out of `bag`
+     * but still take room, so `bag.length` would undercount.
+     */
+    used: number;
+    max: number;
 }
 
 /**
@@ -28,20 +36,25 @@ export interface ItemSwapData {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame label="Bag is full">
-            <h2 class="title" pmdDialogHeader>Bag full!</h2>
-            <p class="body">
-                You stepped on a <strong>{{ data.newItemName }}</strong> but your bag has no
-                room. Swap something for it?
+        <app-pmd-dialog-frame [label]="t('dungeon.swap.label')">
+            <h2 class="title" pmdDialogHeader>{{ t('dungeon.swap.title') }}</h2>
+            <!-- The glyphs are for the eye; the sentence is what is read -->
+            <p class="capacity" pmdDialogHeader>
+                <span aria-hidden="true">{{ t('capacity.bag', fill) }}</span>
+                <span class="sr-only">{{ t('capacity.aria.bag', fill) }}</span>
             </p>
+            <p class="body">{{ t('dungeon.swap.body', { item: data.newItemName }) }}</p>
             <div class="items">
                 @for (row of data.bag; track row.index) {
                 <button
                     type="button"
                     class="pmd-button action"
-                    [attr.aria-label]="'Swap ' + row.name + ' for ' + data.newItemName"
+                    [attr.aria-label]="
+                        t('dungeon.swap.ariaLabel', { name: row.name, item: data.newItemName })
+                    "
                     (click)="dialogRef.close(row.index)">
-                    Swap {{ row.name }} @if (row.count > 1) { ×{{ row.count }} }
+                    {{ t('dungeon.swap.swap', { name: row.name }) }}
+                    @if (row.count > 1) { ×{{ row.count }} }
                 </button>
                 }
             </div>
@@ -50,7 +63,7 @@ export interface ItemSwapData {
                 type="button"
                 class="pmd-button action skip"
                 (click)="dialogRef.close(null)">
-                Leave the {{ data.newItemName }}
+                {{ t('dungeon.swap.leave', { item: data.newItemName }) }}
             </button>
         </app-pmd-dialog-frame>
     `,
@@ -62,8 +75,25 @@ export interface ItemSwapData {
             }
 
             .title {
-                margin: 0 0 8px;
+                margin: 0 0 4px;
                 font-size: calc(16px * var(--ui-font-scale, 1));
+            }
+
+            .capacity {
+                margin: 0 0 8px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.5;
+                color: var(--pmd-gold-bright);
+                white-space: nowrap;
+            }
+
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip: rect(0 0 0 0);
+                white-space: nowrap;
             }
 
             .body {
@@ -95,4 +125,11 @@ export interface ItemSwapData {
 export class ItemSwapDialogComponent {
     protected readonly dialogRef = inject<DialogRef<number | null>>(DialogRef);
     protected readonly data = inject<ItemSwapData>(DIALOG_DATA);
+    private readonly trans = inject(TranslationService);
+
+    protected readonly fill = { used: this.data.used, max: this.data.max };
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        return String(this.trans.instant(key, params));
+    }
 }
