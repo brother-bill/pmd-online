@@ -266,6 +266,42 @@ describe('host-authoritative combat: events (doc 55 §4.2)', () => {
         expect('fainted' in hit!).toBe(false);
     });
 
+    // Doc 55 ticket 8's follow-up: a thrown Lum Berry's cure and a thrown
+    // Doom Seed's level ride the hit, so every copy of the enemy agrees.
+    const THROWN: Extract<FloorEventBody, { kind: 'itemUsed' }> = {
+        kind: 'itemUsed', peerId: 'bbb-peer', seq: 46, itemKey: 'lum_berry', action: 'throw',
+        hits: [{ targetEnemyId: 'enemy-3', damage: 0, cured: ['sleep', 'poison'], levelAfter: 6, hpAfter: 30 }],
+        log: [{ key: 'dungeon.log.item.level-down', params: { name: 'Rattata', item: 'Doom Seed', level: 6 } }],
+    };
+    const thrownHit = (over: Record<string, unknown>) => ({ ...THROWN, hits: [{ ...THROWN.hits![0], ...over }] });
+
+    it('carries a hit’s cured statuses and level, and leaves an older host’s hit without them', () => {
+        expect(event(THROWN)).toEqual({ seq: 7, floor: 2, body: THROWN });
+        const legacy = event({ ...THROWN, hits: [{ targetEnemyId: 'enemy-3', damage: 0, hpAfter: 30 }] });
+        const hit = legacy?.body.kind === 'itemUsed' ? legacy.body.hits?.[0] : undefined;
+        expect(hit).toBeDefined();
+        expect('cured' in hit!).toBe(false);
+        expect('levelAfter' in hit!).toBe(false);
+    });
+
+    it('drops a hit field it does not know — how an older client reads a newer host’s hit', () => {
+        const body = event(thrownHit({ fromTheFuture: ['x'] }))?.body;
+        const hit = body?.kind === 'itemUsed' ? body.hits?.[0] : undefined;
+        expect(hit).toEqual(THROWN.hits![0]);
+    });
+
+    it.each([
+        ['a cured field that is not a list', thrownHit({ cured: 'sleep' })],
+        ['a cured status that is not a label', thrownHit({ cured: [7] })],
+        ['a cured list past its bound', thrownHit({ cured: Array.from({ length: 200 }, () => 'sleep') })],
+        ['a level of 0', thrownHit({ levelAfter: 0 })],
+        ['a level past the wire’s bound', thrownHit({ levelAfter: 201 })],
+        ['a fractional level', thrownHit({ levelAfter: 6.5 })],
+        ['a level that is not a number', thrownHit({ levelAfter: '6' })],
+    ])('refuses a thrown hit with %s', (_why, body) => {
+        expect(event(body)).toBeNull();
+    });
+
     const resolved = (over: Record<string, unknown>) => ({ ...STRIKE_RESOLVED, ...over });
     const swing = STRIKE_RESOLVED.kind === 'strikeResolved' ? STRIKE_RESOLVED.strikes[0] : undefined;
 

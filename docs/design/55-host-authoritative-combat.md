@@ -497,11 +497,23 @@ As built (ticket 8, throws and hand-offs):
 - **Thrown damage is item damage.** It is `throwable.damage` × Power
   Pitcher, not a level formula, so the sheet moves it through its IQ skills
   (and its held item and Pierce Hurler through the flight), not its level.
+- **Cures and levels.** A hit also carries `cured` (the statuses it took
+  off: a thrown Lum Berry, or one a new status superseded) and `levelAfter`
+  (the level it left the body at: a thrown Doom Seed), measured by
+  `hitFrom` like the rest. Off the host, `landStrikeHit` hands both to
+  `TurnEngine.applyReplicatedEnemyChange` on arrival. That runs before the
+  HP clamp, because a level up moves max HP, and it is silent, since the
+  event's log carries the lines. The status row a cure changed is redrawn
+  at the landing (`StatusEngine.cure(…, { redraw: false })`). Neither field
+  goes into `FloorSimState`: `EnemyLiveState.level` is the spawn level on
+  purpose, and the floor never tracked enemy statuses.
 - **Still the thrower's:** an older peer's sheet-less throw keeps
-  `peerThrew` + `damageEnemy`/`defeatEnemy`. Not carried to observers: a
-  thrown cure (Lum at an enemy) and a Doom Seed's level change on an enemy
-  (no `ReplicatedHit` field says so). An older observer on a new host draws
-  a throw's `itemUsed` without its flight.
+  `peerThrew` + `damageEnemy`/`defeatEnemy`. An older observer on a new
+  host draws a throw's `itemUsed` without its flight, and without a cure or
+  a level change (its parser drops fields it does not know). A STRIKE that
+  cures its target (a fire move thawing it, Wake-Up Slap) does not carry
+  `cured` yet: `replicatedHitsFromResults` builds its hits from the
+  `CombatResult`, which has no field for it.
 
 ### §4.9 Remote movement smoothing (ticket 10)
 

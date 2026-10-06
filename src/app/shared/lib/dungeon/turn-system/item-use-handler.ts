@@ -151,6 +151,7 @@ function isHostResolvedTarget(target: DungeonEntity): boolean {
 /** One body as a thrown item found it — what its hit is measured against. */
 interface BodyState {
     hp: number;
+    level: number;
     statuses: Set<string>;
     stages: Record<string, number>;
     position: GridPosition;
@@ -159,6 +160,7 @@ interface BodyState {
 function bodyState(body: DungeonEntity): BodyState {
     return {
         hp: body.stats.hp,
+        level: body.stats.level,
         statuses: new Set((body.statuses ?? []).map(status => status.type)),
         stages: { ...(body.stats.statStages as unknown as Record<string, number>) },
         position: { ...body.position },
@@ -170,8 +172,13 @@ function hitFrom(body: DungeonEntity, before: BodyState, damage: number, fainted
     const hit: ReplicatedHit = body.id.startsWith('escort-')
         ? { targetEscortId: body.id, damage }
         : { targetEnemyId: body.id, damage };
-    const status = (body.statuses ?? []).map(entry => entry.type).filter(type => !before.statuses.has(type));
+    const after = new Set<string>((body.statuses ?? []).map(entry => entry.type));
+    const status = [...after].filter(type => !before.statuses.has(type));
     if (status.length > 0) hit.status = status;
+    // A thrown cure, or a status the new one superseded: gone on every copy.
+    const cured = [...before.statuses].filter(type => !after.has(type));
+    if (cured.length > 0) hit.cured = cured;
+    if (body.stats.level !== before.level) hit.levelAfter = body.stats.level;
     const stages = body.stats.statStages as unknown as Record<string, number>;
     const boosts: Record<string, number> = {};
     for (const [key, stage] of Object.entries(before.stages)) {

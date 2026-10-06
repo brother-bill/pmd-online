@@ -1038,6 +1038,18 @@ export interface ReplicatedHit {
     status?: string[];
     /** Host-applied PMD stat-stage deltas (post-clamp), by stage key. */
     boosts?: Record<string, number>;
+    /**
+     * Statuses this hit took OFF the target (StatusType names): a thrown cure
+     * (a Lum Berry at an enemy), or one a new status superseded. Removed
+     * before `status` is applied. An older client ignores it.
+     */
+    cured?: string[];
+    /**
+     * The target's level once this hit landed, when the hit changed it (a
+     * thrown Doom Seed). Enemy damage and the defeat award read the level,
+     * so every copy takes it. An older client ignores it.
+     */
+    levelAfter?: number;
     /** HP restored on the target (Absorb-style or self-heal moves). */
     heal?: number;
     /**
