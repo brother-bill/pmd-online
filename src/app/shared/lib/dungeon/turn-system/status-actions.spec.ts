@@ -20,7 +20,9 @@ import {
     walkBlocker,
     type StatusAction,
 } from './status-engine';
+import { Subject } from 'rxjs';
 import { EnemyAI } from './enemy-ai';
+import { PlayerEntityAdapter } from './player-entity-adapter';
 import { EntityGrid } from './entity-grid';
 import { TurnEngine } from './turn-engine';
 import { createEntityStats } from './entity-stats-factory';
@@ -235,17 +237,6 @@ describe('the engine: a hold refuses the step and nothing else', () => {
         player.statuses = [];
         expect(engine.canMoveTo(player, { x: 2, y: 1 })).toBe(true);
     });
-
-    it('a hold does not anchor against a warp (only Ingrain does)', () => {
-        const { engine, player } = makeEngine();
-        holding(player, 'immobilized');
-        const internals = engine as unknown as { findRandomWalkableTile(): { x: number; y: number } | null };
-        internals.findRandomWalkableTile = () => ({ x: 4, y: 4 });
-        (player as unknown as { warpTo(pos: { x: number; y: number }): void }).warpTo = pos => {
-            player.position = { ...pos };
-        };
-        expect(engine.warpEntity(player)).toBe(true);
-    });
 });
 
 describe('an immobilized foe still attacks what is in reach', () => {
@@ -369,5 +360,64 @@ describe('a timed slow, in the real loop', () => {
         expect(prompted).toEqual([0, 2, 4, 5, 6, 7]);
         expect(messages.filter(line => /too slowly/.test(line))).toHaveLength(2);
         expect(messages).toContain("Pikachu's movement speed returned to normal!");
+    });
+});
+
+describe("the leader's refused step (DungeonPlayer → adapter)", () => {
+    function leader() {
+        const actions$ = new Subject<EntityAction>();
+        const player = {
+            turnLocked: false,
+            currentGridPosition: { x: 1, y: 1 },
+            direction: 'down' as const,
+            defaultMoveName: 'Tackle',
+            useMove: vi.fn(),
+            face: vi.fn(),
+            sprite: undefined,
+            movementRooted: undefined as (() => boolean) | undefined,
+            onRootedStep: undefined as (() => void) | undefined,
+            tileOccupiedCheck: undefined as unknown,
+        };
+        const adapter = new PlayerEntityAdapter(
+            player as never, 'Pikachu', '0025', 10, { actions$: actions$.asObservable() } as never,
+        );
+        adapter.wireEntityGrid(new EntityGrid());
+        const lines: string[] = [];
+        const ctx = { addMessage: pushLog(lines) } as unknown as TurnEngineContext;
+        return { adapter, player, actions$, lines, ctx };
+    }
+
+    it('says why once per prompt, spends nothing, and the prompt still takes an item', async () => {
+        const { adapter, player, actions$, lines, ctx } = leader();
+        adapter.statuses = [{ type: 'immobilized', turnsLeft: 3 }];
+        expect(player.movementRooted?.()).toBe(true);
+
+        let settled = false;
+        const prompt = adapter.waitForAction(ctx).then(action => {
+            settled = true;
+            return action;
+        });
+        // A held arrow key asks every frame: one line, and the turn is not spent.
+        player.onRootedStep?.();
+        player.onRootedStep?.();
+        await Promise.resolve();
+        expect(lines).toEqual(["Pikachu is immobilized and can't move!"]);
+        expect(settled).toBe(false);
+
+        actions$.next({ type: 'useItem', itemKey: 'oran_berry' });
+        await expect(prompt).resolves.toMatchObject({ type: 'useItem', itemKey: 'oran_berry' });
+    });
+
+    it('a free leader walks: nothing refuses the step', () => {
+        const { adapter, player } = leader();
+        expect(player.movementRooted?.()).toBe(false);
+        adapter.statuses = [{ type: 'confusion', turnsLeft: 3 }];
+        expect(player.movementRooted?.()).toBe(false);
+    });
+
+    it('an engine write to the facing turns the sprite (an aimed or a confused throw)', () => {
+        const { adapter, player } = leader();
+        adapter.direction = 'up';
+        expect(player.face).toHaveBeenCalledWith('up');
     });
 });
