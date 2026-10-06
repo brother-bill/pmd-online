@@ -540,6 +540,22 @@ As built (ticket 8, throws and hand-offs):
   cures its target (a fire move thawing it, Wake-Up Slap) does not carry
   `cured` yet: `replicatedHitsFromResults` builds its hits from the
   `CombatResult`, which has no field for it.
+- **Expiry is the host's too** (ticket #1567). Only the host's engine ticks
+  an enemy's statuses (a puppet's tick would drift host-owned HP), so
+  before this a sleep or a hold ran out on the host and stayed on every
+  other copy, badge and all. Now `StatusEngine.onRemoved` lets the host's
+  `TurnEngine` note whatever comes off an enemy: the counter reaching zero,
+  a wake or thaw on a hit, Hydration, Shed Skin, a cringe spent. At round
+  end, before `onRoundCompleted`, `onEnemyStatusesEnded` sends the ones the
+  enemy still lacks, as `enemyEffectSet {byPeerId: host, ended}`. Every
+  other client's `endReplicatedEnemyStatuses` cures them, printing the
+  status's own expiry line. A strike's missing `cured` (above) is covered
+  by the same message, but a round late rather than at the landing, and
+  the strike's own log has already printed the wake, so it prints twice
+  there. `ended` is
+  a field and not a new kind, so an older parser drops it instead of
+  leaving a hole in the seq. Statuses the HOST alone ADDS still do not
+  travel: Yawn's sleep, Bad Dreams' nightmare.
 
 ### §4.9 Remote movement smoothing (ticket 10)
 

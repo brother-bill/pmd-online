@@ -6,7 +6,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
 import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
 import { createEntityStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
-import type { EntityAction, EntityStatus } from '../../../shared/lib/dungeon/turn-system/entity-types';
+import type { DungeonEntity, EntityAction, EntityStatus } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import type { FloorSyncService } from './floor-sync.service';
 import { FakeNet, type LinkedSession, dungeonPresence } from '../../../../testing/floor-sync-net.harness';
 
@@ -51,7 +51,25 @@ interface CoopClient {
     resyncs: boolean[];
     /** Has the scene opened the Rejoin dialog (one at a time, `desyncRejoinOpen`)? */
     rejoinOffered: () => boolean;
+    /** This client's copy of the FIGHT enemy, when the client was built with one. */
+    enemy: DungeonEntity | undefined;
+    /** The combat log, as the engine wrote it. */
+    log: ReturnType<typeof vi.fn>;
     stop: () => Promise<void>;
+}
+
+/** This client's copy of the FIGHT enemy: a body the host's AI can drive, rooted by the tileless board. */
+function enemyCopy(fight: typeof FIGHT): DungeonEntity {
+    return {
+        id: fight.enemyId, speciesName: fight.species, pokemonId: '0019',
+        position: { ...fight.pos }, direction: 'down',
+        stats: createEntityStats(fight.species, fight.level), moves: ['Tackle'],
+        isPlayer: false, isAlly: false, statuses: [] as EntityStatus[],
+        waitForAction: () => Promise.resolve({ type: 'wait' as const }),
+        executeAction: () => Promise.resolve(),
+        updateStatusIndicator: vi.fn(),
+        destroy: vi.fn(),
+    } as unknown as DungeonEntity;
 }
 
 /** What a client's prompt answers with, given the round it is in; null leaves it open. */
@@ -67,6 +85,7 @@ function coopClient(
     partner: string,
     policy: Policy,
     floor: { spawns: typeof SPAWNS; fight: typeof FIGHT } = { spawns: SPAWNS, fight: FIGHT },
+    opts: { enemy?: boolean } = {},
 ): CoopClient {
     const { session, sync } = net.client(id);
     session.presence = [dungeonPresence(partner, 1)];
@@ -116,12 +135,18 @@ function coopClient(
             prompt = undefined;
         },
     };
+    const grid = new EntityGrid();
     const engine = new TurnEngine(
-        store as never, new EntityGrid(), { getTileAt: () => null } as never,
+        store as never, grid, { getTileAt: () => null } as never,
         player as never,
         { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [] } as never,
     );
     vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
+    const enemy = opts.enemy ? enemyCopy(floor.fight) : undefined;
+    if (enemy) {
+        grid.add(enemy);
+        engine.setEnemies([enemy]);
+    }
 
     // ── DungeonScene's wiring (dungeon.scene.ts, the `session.isActive()` block) ──
     const committed: EntityAction[] = [];
@@ -146,6 +171,11 @@ function coopClient(
         });
     sync.onRoundRebased = round => engine.rebaseExternalRound(round);
     engine.rebaseExternalRound(sync.round());
+    sync.onEnemyEffect = e => {
+        engine.applyReplicatedEnemyEffect(e.enemyId, e.status ?? [], e.boosts ?? {});
+        if (e.ended) engine.endReplicatedEnemyStatuses(e.enemyId, e.ended);
+    };
+    engine.onEnemyStatusesEnded = (enemyId, statuses) => sync.hostEndEnemyStatuses(enemyId, statuses);
     sync.engineDiagnostics = () => engine.roundDiagnostics();
     // `DungeonScene.recoverFromDesync`: the prompt closes, the first desync
     // on a floor resyncs, anything after that offers the rejoin.
@@ -168,7 +198,8 @@ function coopClient(
 
     const run = engine.run();
     return {
-        id, session, sync, engine, player, committed, tickErrors, desyncs, resyncs,
+        id, session, sync, engine, player, committed, tickErrors, desyncs, resyncs, enemy,
+        log: store.addMessage,
         rejoinOffered: () => rejoinOffered,
         ticks: () => turns,
         prompting: () => prompt !== undefined,
@@ -449,5 +480,137 @@ describe('a co-op desync is never a silent freeze (owner playtest 2026-10-06)', 
         expect(guest.resyncs).toEqual([true]);
         expect(guest.rejoinOffered()).toBe(true);
         expect(guest.sync.roundDiagnostics()?.desync).toContain('World round gap');
+    });
+});
+
+/**
+ * Reported on PR #670 (ticket #1567): on a non-host screen an enemy's
+ * status was applied but never ran out. Only the floor host ticks enemy
+ * statuses (a puppet's tick would drift host-owned HP), so the sleep, the
+ * hold, the paralysis stayed on the guest's copy — badge and all — long
+ * after the host's had worn off. The host now sends what came off at its
+ * round end (`enemyEffectSet.ended`), and the guest drops exactly that.
+ */
+describe('co-op: an enemy status wears off on every screen, not just the host\'s', () => {
+    let net: FakeNet;
+    let clients: CoopClient[];
+    let target: number;
+    const policy: Policy = now => (now < target ? { type: 'wait' } : null);
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        net = new FakeNet();
+        clients = [];
+    });
+
+    afterEach(async () => {
+        for (const client of clients) await client.stop();
+        vi.useRealTimers();
+    });
+
+    async function settle(passes = 6): Promise<void> {
+        for (let pass = 0; pass < passes; pass++) {
+            net.flush();
+            await vi.advanceTimersByTimeAsync(BALANCE.turnGateWakeBoundMs + 400);
+        }
+        net.flush();
+    }
+
+    /** Host and guest at round 1, each with its own copy of the enemy. */
+    async function pairWithEnemy() {
+        target = 1;
+        const floor = { spawns: SPAWNS, fight: FIGHT };
+        const host = coopClient(net, HOST, GUEST, policy, floor, { enemy: true });
+        const guest = coopClient(net, GUEST, HOST, policy, floor, { enemy: true });
+        clients.push(host, guest);
+        await settle();
+        expect(host.sync.isHosting()).toBe(true);
+        expect(host.sync.round()).toBe(1);
+        return { host, guest };
+    }
+
+    async function playTo(round: number, ...players: CoopClient[]): Promise<void> {
+        target = round;
+        for (const client of players) client.engine['playerAdapter'].tickIdleWait();
+        await settle(14);
+    }
+
+    /** Lay the same status on both copies, the way a replicated Hypnosis does. */
+    function inflict(host: CoopClient, guest: CoopClient, status: EntityStatus): void {
+        host.enemy!.statuses = [{ ...status }];
+        guest.enemy!.statuses = [{ ...status }];
+    }
+
+    const types = (client: CoopClient) => (client.enemy!.statuses ?? []).map(s => s.type);
+    const logged = (client: CoopClient, key: string) =>
+        client.log.mock.calls.filter(call => JSON.stringify(call).includes(key)).length;
+
+    it('a sleep that runs out on the host is gone from the guest\'s copy too', async () => {
+        const { host, guest } = await pairWithEnemy();
+        inflict(host, guest, { type: 'sleep', turnsLeft: 3 });
+
+        // Two ticks in: still asleep everywhere, and the guest never counted.
+        await playTo(3, host, guest);
+        expect(types(host)).toEqual(['sleep']);
+        expect(types(guest)).toEqual(['sleep']);
+        expect(guest.enemy!.statuses![0].turnsLeft).toBe(3);
+
+        await playTo(6, host, guest);
+        expect(types(host)).toEqual([]);
+        expect(types(guest)).toEqual([]);
+        // The host sent it once, as its own report; the guest said so once.
+        const ended = host.session.sent.filter(
+            event => event.body.kind === 'enemyEffectSet' && event.body.ended,
+        );
+        expect(ended.map(event => event.body)).toEqual([
+            { kind: 'enemyEffectSet', enemyId: FIGHT.enemyId, byPeerId: HOST, ended: ['sleep'] },
+        ]);
+        expect(logged(guest, 'dungeon.log.status.sleep.expired')).toBe(1);
+        expect(logged(host, 'dungeon.log.status.sleep.expired')).toBe(1);
+        expect(guest.enemy!.updateStatusIndicator).toHaveBeenLastCalledWith([]);
+        expect(host.sync.desync()).toBeNull();
+        expect(guest.sync.desync()).toBeNull();
+    });
+
+    it('a hold and a paralysis end on the guest the round they end on the host', async () => {
+        const { host, guest } = await pairWithEnemy();
+        host.enemy!.statuses = [
+            { type: 'immobilized', turnsLeft: 2 },
+            { type: 'paralysis', turnsLeft: 4 },
+        ];
+        guest.enemy!.statuses = host.enemy!.statuses.map(s => ({ ...s }));
+
+        await playTo(3, host, guest);
+        expect(types(host)).toEqual(['paralysis']);
+        expect(types(guest)).toEqual(['paralysis']);
+
+        await playTo(5, host, guest);
+        expect(types(host)).toEqual([]);
+        expect(types(guest)).toEqual([]);
+    });
+
+    it('a status that came off and went back on within the round is not sent', async () => {
+        const { host, guest } = await pairWithEnemy();
+        inflict(host, guest, { type: 'sleep', turnsLeft: 9 });
+        // Woken by a hit and put straight back to sleep before the round ends.
+        host.engine.statusEngine.cure(host.enemy!, 'sleep');
+        host.enemy!.statuses!.push({ type: 'sleep', turnsLeft: 9 });
+
+        await playTo(2, host, guest);
+        expect(types(host)).toEqual(['sleep']);
+        expect(types(guest)).toEqual(['sleep']);
+        expect(host.session.sent.some(e => e.body.kind === 'enemyEffectSet')).toBe(false);
+    });
+
+    it('the guest never reports an expiry of its own', async () => {
+        const { host, guest } = await pairWithEnemy();
+        inflict(host, guest, { type: 'sleep', turnsLeft: 2 });
+        // A cure on the guest's copy (a puppet) is not the host's to hear about.
+        guest.engine.statusEngine.cure(guest.enemy!, 'sleep');
+
+        await playTo(4, host, guest);
+        expect(guest.session.sent.some(e => e.body.kind === 'enemyEffectSet')).toBe(false);
+        expect(guest.session.intentsSent.some(e => e.intent.kind === 'enemyEffect')).toBe(false);
+        expect(types(host)).toEqual([]);
     });
 });
