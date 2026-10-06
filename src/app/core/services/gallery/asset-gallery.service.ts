@@ -18,6 +18,7 @@ import type {
 import {
     furniturePlaceholderRows,
     homeStyleSheetRows,
+    starterTentSheetRows,
     missingSheetRows,
     placeholderGalleryRows,
 } from '../../../shared/lib/gallery/placeholder-art';
@@ -28,6 +29,7 @@ import type {
 import { FURNITURE_REGISTRY } from '../../../shared/config/furniture-registry';
 import { SWATCH_LIST } from '../../../shared/config/swatch-registry';
 import { SHADOW_SHEET } from '../../../shared/lib/home/furniture-draw';
+import { starterTentSheets } from '../../../shared/config/house-registry';
 import { homeStyleSheets } from '../../../shared/config/home-style.config';
 
 /** One "show me this" request, as the scene's preview stage receives it. */
@@ -166,6 +168,8 @@ export class AssetGalleryService {
         );
         // The structures' default interior skins (ticket #1583).
         sheetRows.push(...homeStyleSheetRows(homeStyleSheets()));
+        // …and the starter tents on the plot (ticket #1583, part 4).
+        sheetRows.push(...starterTentSheetRows(starterTentSheets()));
         sheetRows.push({
             id: SHADOW_SHEET,
             label: 'Prop drop shadow',
