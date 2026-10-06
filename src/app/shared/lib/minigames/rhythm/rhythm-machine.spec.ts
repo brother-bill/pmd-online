@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { RHYTHM, type RhythmLane } from '../../../config/rhythm.config';
 import { parseBeatmap, type Beatmap } from './beatmap';
-import { RhythmMachine } from './rhythm-machine';
+import { RhythmMachine, type RhythmEvent } from './rhythm-machine';
 
 const W = RHYTHM.windows;
 
@@ -53,6 +53,28 @@ describe('RhythmMachine — judgement', () => {
         // And the note is still there to be hit.
         machine.tick(10_000);
         expect(machine.press('up', 10_000).judgement).toBe('perfect');
+    });
+
+    it('names the judged note by its chart index — on a hit, a late miss and a sweep — but never on a stray', () => {
+        const machine = new RhythmMachine(
+            chart([
+                [1, 'up'],
+                [1, 'down'],
+                [2, 'up'],
+                [3, 'left'],
+            ]),
+        );
+        // Index order is the chart's (time, then lane order): `down` at 1s is index 0 or 1, never `up`'s.
+        const down = machine.press('down', 1000);
+        expect(down).toMatchObject({ kind: 'hit' });
+        expect(machine.beatmap.notes[down.note!]).toMatchObject({ timeMs: 1000, lane: 'down' });
+        expect(machine.press('up', 2000 + W.good + 1)).toMatchObject({ kind: 'miss', note: 2 });
+        expect(machine.press('right', 2000).note).toBeUndefined();
+        const swept = machine.tick(3000 + W.miss + 1);
+        expect(swept.map(e => [e.kind, e.note])).toEqual([
+            ['miss', machine.beatmap.notes.findIndex(n => n.timeMs === 1000 && n.lane === 'up')],
+            ['miss', 3],
+        ]);
     });
 
     it('judges the RIGHT lane only — a press in the wrong lane is a stray', () => {
@@ -276,5 +298,30 @@ describe('RhythmMachine — determinism', () => {
         };
         expect(run()).toEqual(run());
         expect(run().tally.miss).toBeGreaterThan(0);
+    });
+
+    it('the same press log names the same notes — the hit relay is as deterministic as the score', () => {
+        const song = chart(
+            Array.from({ length: 24 }, (_, i): [number, RhythmLane] => [
+                1 + i * 0.4,
+                (['up', 'down', 'left', 'right'] as const)[i % 4]!,
+            ]),
+        );
+        const run = () => {
+            const machine = new RhythmMachine(song);
+            const events: RhythmEvent[] = [];
+            for (let i = 0; i < 24; i += 2) {
+                const at = 1000 + i * 400 + ((i * 29) % 50) - 25;
+                events.push(...machine.tick(at), machine.press((['up', 'down', 'left', 'right'] as const)[i % 4]!, at));
+            }
+            events.push(...machine.tick(999_999));
+            return events;
+        };
+        const events = run();
+        expect(events).toEqual(run());
+        // Every judged note once — hits from the presses, misses from the sweep.
+        const judged = events.filter(e => e.kind !== 'stray').map(e => e.note!);
+        expect(new Set(judged).size).toBe(judged.length);
+        expect([...judged].sort((a, b) => a - b)).toEqual(Array.from({ length: 24 }, (_, i) => i));
     });
 });
