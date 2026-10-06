@@ -115,8 +115,11 @@ function sheet(extra: Partial<CombatSheet> = {}): CombatSheet {
  * One host-side resolution of a throw from (2,5) facing right at a Wingull
  * on (4,5): a fresh board each time, so two calls are two separate hosts.
  */
-function resolveOnHost(itemKey: string, thrown: CombatSheet, seq = SEQ, hp = 30) {
+function resolveOnHost(
+    itemKey: string, thrown: CombatSheet, seq = SEQ, hp = 30, prepare?: (target: DungeonEntity) => void,
+) {
     const target = enemy('enemy-1', 4, 5, hp);
+    prepare?.(target);
     const board = new HostBoard([target]);
     const handler = new ItemUseHandler(store(), undefined, new StatusEngine());
     const mirror = new RemotePeerEntity('thrower', 'Groudon', 5, { x: 2, y: 5 });
@@ -180,6 +183,34 @@ describe('host-resolved throws: the resolution (doc 55 ticket 8)', () => {
         const other = resolveOnHost('warp_seed', sheet(), SEQ + 1).resolution.hits[0];
         expect(other.displacement).toBeDefined();
         expect(once.board.announced).not.toHaveBeenCalled();
+    });
+
+    it('says which statuses a thrown cure took off the enemy', () => {
+        const { resolution, target } = resolveOnHost('lum_berry', sheet(), SEQ, 30, body => {
+            body.statuses = [{ type: 'sleep', turnsLeft: 3 }, { type: 'poison', turnsLeft: -1 }];
+        });
+        expect(target.statuses).toEqual([]);
+        expect(resolution.hits).toEqual([{ targetEnemyId: 'enemy-1', damage: 0, cured: ['sleep', 'poison'], hpAfter: 30 }]);
+    });
+
+    it('names only what a narrow cure took off, and nothing for a cure that found nothing', () => {
+        const pecha = resolveOnHost('pecha_berry', sheet(), SEQ, 30, body => {
+            body.statuses = [{ type: 'sleep', turnsLeft: 3 }, { type: 'poison', turnsLeft: -1 }];
+        });
+        expect(pecha.resolution.hits[0].cured).toEqual(['poison']);
+        expect(pecha.target.statuses?.map(status => status.type)).toEqual(['sleep']);
+        const clean = resolveOnHost('lum_berry', sheet()).resolution.hits[0];
+        expect('cured' in clean).toBe(false);
+    });
+
+    it('carries the level a thrown Doom Seed left the enemy at', () => {
+        const { resolution, target } = resolveOnHost('doom_seed', sheet());
+        expect(target.stats.level).toBe(6);
+        expect(resolution.hits).toEqual([{ targetEnemyId: 'enemy-1', damage: 0, levelAfter: 6, hpAfter: 30 }]);
+        expect(resolution.log.map(line => line.key)).toContain('dungeon.log.item.level-down');
+        // A level that did not move sends nothing.
+        const floor = resolveOnHost('doom_seed', sheet(), SEQ, 30, body => (body.stats.level = 1)).resolution;
+        expect('levelAfter' in floor.hits[0]).toBe(false);
     });
 
     it('lands a throw that met nothing on the host’s board where it comes to rest, and hits nobody', () => {
@@ -252,6 +283,26 @@ describe('host-resolved throws: the host orders one outcome', () => {
         for (const event of events) expect(parseFloorEvent(event)).not.toBeNull();
         // The intent the thrower sends parses back with its sheet.
         expect(parseFloorIntent(throwIntent())).toMatchObject({ kind: 'throwItem', sheet: sheet() });
+    });
+
+    it('orders a cure and a level drop on the hit, and every client parses them back', () => {
+        for (const itemKey of ['lum_berry', 'doom_seed']) {
+            const { resolution } = resolveOnHost(itemKey, sheet(), SEQ, 30, body => {
+                body.statuses = [{ type: 'paralysis', turnsLeft: 4 }];
+            });
+            const events = new FloorHost(1).throwItem(
+                { ...floor(), combat: 'host' }, 'thrower', SEQ, throwIntent({ itemKey }),
+                () => ({ direction: 'right', at: { x: 2, y: 5 }, ...resolution }),
+            );
+            const used = parseFloorEvent(JSON.parse(JSON.stringify(events[0])))!.body;
+            expect(used.kind).toBe('itemUsed');
+            const [hit] = used.kind === 'itemUsed' ? used.hits ?? [] : [];
+            expect(hit, itemKey).toEqual(
+                itemKey === 'lum_berry'
+                    ? { targetEnemyId: 'enemy-1', damage: 0, cured: ['paralysis'], hpAfter: 30 }
+                    : { targetEnemyId: 'enemy-1', damage: 0, levelAfter: 6, hpAfter: 30 },
+            );
+        }
     });
 
     it('refuses before resolving a thrower with no body on this floor', () => {

@@ -938,6 +938,8 @@ function replicatedHits(value: unknown): ReplicatedHit[] | null {
         const eff = optional(entry['eff'], num);
         const status = optional(entry['status'], statuses);
         const stages = optional(entry['boosts'], boosts);
+        const cured = optional(entry['cured'], statuses);
+        const levelAfter = optional(entry['levelAfter'], cueLevel);
         const heal = optional(entry['heal'], amount);
         const hpAfter = optional(entry['hpAfter'], v => int(v, 0, Number.MAX_SAFE_INTEGER));
         const fainted = optional(entry['fainted'], flag);
@@ -947,13 +949,15 @@ function replicatedHits(value: unknown): ReplicatedHit[] | null {
         if (bad(targetPeerId) || bad(targetEnemyId) || bad(targetEscortId) || bad(miss) || bad(crit)) return null;
         if (
             bad(eff) || bad(status) || bad(stages) || bad(heal) || bad(hpAfter) || bad(fainted) ||
-            bad(flight) || bad(displacementResult)
+            bad(flight) || bad(displacementResult) || bad(cured) || bad(levelAfter)
         ) return null;
         // Absent stays absent: an `enemyActed` hit from an older host has
-        // neither field, and must read back exactly as it was sent.
-        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted'> = {};
+        // none of these fields, and must read back exactly as it was sent.
+        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter'> = {};
         if (hpAfter !== undefined) outcome.hpAfter = hpAfter;
         if (fainted !== undefined) outcome.fainted = fainted;
+        if (cured !== undefined) outcome.cured = cured;
+        if (levelAfter !== undefined) outcome.levelAfter = levelAfter;
         return {
             targetPeerId: targetPeerId ?? undefined,
             targetEnemyId: targetEnemyId ?? undefined,

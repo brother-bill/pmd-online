@@ -7,8 +7,11 @@ import { ItemUseHandler, type HostThrowRequest, type HostThrowSettlement } from 
 import { resolvePartyThrow } from '../../../shared/lib/dungeon/turn-system/party-strike-resolver';
 import { RemotePeerEntity } from '../../../shared/lib/dungeon/turn-system/remote-peer-entity';
 import { StatusEngine } from '../../../shared/lib/dungeon/turn-system/status-engine';
+import { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
 import { toLogLine, type LogLine, type LogParams } from '../../../shared/lib/dungeon/turn-system/log-line';
-import type { DungeonEntity, GridPosition, TurnEngineContext } from '../../../shared/lib/dungeon/turn-system/entity-types';
+import type {
+    DungeonEntity, EntityStatus, GridPosition, TurnEngineContext,
+} from '../../../shared/lib/dungeon/turn-system/entity-types';
 import type { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 import { randInt } from '../../../shared/lib/dungeon/rng';
 import { ITEM_THROW_LAUNCH_MS } from '../../../shared/lib/dungeon/item-throw-animation';
@@ -61,10 +64,11 @@ const SEQ = 5;
 const ENEMY_AT = { x: 4, y: 5 };
 
 /** A host board with one Wingull on (4,5), and a warp that draws from the stream. */
-function hostBoard(hp: number) {
+function hostBoard(hp: number, statuses: EntityStatus[] = []) {
     const lines: LogLine[] = [];
     const wingull = {
         id: 'enemy-1', speciesName: 'Wingull', position: { ...ENEMY_AT }, direction: 'left',
+        statuses: statuses.map(status => ({ ...status })),
         stats: {
             hp, maxHp: 30, level: 7, atk: 10, def: 10, spAtk: 10, spDef: 10, speed: 10, types: ['Water'],
             statStages: { atk: 10, def: 10, spAtk: 10, spDef: 10, speed: 10, accuracy: 10, evasion: 10 },
@@ -87,8 +91,8 @@ function hostBoard(hp: number) {
 }
 
 /** The floor host's one ordered outcome for THROWER's throw of `itemKey`. */
-function orderedThrow(itemKey: string, hp = 30) {
-    const { board, wingull } = hostBoard(hp);
+function orderedThrow(itemKey: string, hp = 30, statuses: EntityStatus[] = []) {
+    const { board, wingull } = hostBoard(hp, statuses);
     const handler = new ItemUseHandler({} as DungeonTurnStore, undefined, new StatusEngine());
     const mirror = new RemotePeerEntity(THROWER, 'Groudon', 5, { x: 2, y: 5 });
     mirror.direction = 'right';
@@ -111,6 +115,7 @@ interface Seen {
     flights: string[];
     warps: string[];
     drops: string[];
+    rows: string[];
     /** Every log line, as the store would hold it. */
     logged: LogLine[];
 }
@@ -121,17 +126,24 @@ interface Seen {
  * `TurnEngine.setReplicatedEnemyHp` does. Every number, line, flight and
  * warp is stamped with the screen's clock.
  */
-function screen(selfId: string, opts: { hosting?: boolean; enemyAt?: GridPosition; enemyHp?: number } = {}) {
+function screen(
+    selfId: string,
+    opts: { hosting?: boolean; enemyAt?: GridPosition; enemyHp?: number; enemyStatuses?: EntityStatus[]; enemyLevel?: number } = {},
+) {
     const clock = new SceneClock();
-    const seen: Seen = { numbers: [], lines: [], flights: [], warps: [], drops: [], logged: [] };
+    const seen: Seen = { numbers: [], lines: [], flights: [], warps: [], drops: [], rows: [], logged: [] };
     const face = vi.fn();
     const stamp = (what: string) => `${clock.now} ${what}`;
     const enemy = {
         id: 'enemy-1',
         speciesName: 'Wingull',
         position: { ...(opts.enemyAt ?? ENEMY_AT) },
-        stats: { hp: opts.enemyHp ?? 30, maxHp: 30 },
+        stats: { hp: opts.enemyHp ?? 30, maxHp: 30, level: opts.enemyLevel ?? 7 },
+        statuses: (opts.enemyStatuses ?? []).map(status => ({ ...status })),
         playDamageFlash: vi.fn(() => Promise.resolve()),
+        /** The status row, as drawn: each redraw stamped with what it showed. */
+        updateStatusIndicator: vi.fn((statuses: EntityStatus[]) =>
+            seen.rows.push(stamp(statuses.map(status => status.type).join(',')))),
         warpTo: vi.fn((pos: GridPosition) => {
             enemy.position = { ...pos };
             seen.warps.push(stamp(`${pos.x},${pos.y}`));
@@ -149,6 +161,12 @@ function screen(selfId: string, opts: { hosting?: boolean; enemyAt?: GridPositio
             }
         }),
         applyReplicatedEnemyEffect: vi.fn(),
+        // The real write, on this screen's one enemy.
+        enemies: [enemy],
+        statusEngine: new StatusEngine(),
+        store: { syncEntities: vi.fn() },
+        snapshotEntities: () => [],
+        applyReplicatedEnemyChange: vi.fn(TurnEngine.prototype.applyReplicatedEnemyChange),
         displaceReplicatedEnemy: vi.fn((id: string, to: GridPosition) => {
             enemy.position = { ...to };
             return enemy;
@@ -328,6 +346,67 @@ describe('a host-resolved throw on every screen (doc 55 ticket 8)', () => {
         call(thrower.scene, 'loseOwnThrow', SEQ, 'allowance');
         await Promise.resolve();
         expect(sent.settledWith()).toBe('refused');
+    });
+});
+
+describe('a host-resolved cure and level drop on every screen (doc 55 ticket 8)', () => {
+    const typesOf = (body: { statuses?: EntityStatus[] }) => (body.statuses ?? []).map(status => status.type);
+    const ASLEEP: EntityStatus[] = [{ type: 'sleep', turnsLeft: 3 }, { type: 'poison', turnsLeft: -1 }];
+
+    it('takes a thrown Lum Berry’s cure off the enemy on thrower, host and observer, shown at the landing', () => {
+        const { used, hostEnemy } = orderedThrow('lum_berry', 30, ASLEEP);
+        expect(used.hits![0].cured).toEqual(['sleep', 'poison']);
+        const landing = used.impactMs!;
+        const thrower = screen(THROWER, { enemyStatuses: ASLEEP });
+        // The host's own copy is the body its board cured.
+        const host = screen(HOST, { hosting: true, enemyStatuses: hostEnemy.statuses });
+        const observer = screen(OBSERVER, { enemyStatuses: ASLEEP });
+        throwFrom(thrower, 'lum_berry');
+        for (const s of [thrower, host, observer]) draw(s, used);
+
+        // Applied on arrival, so the ordered events behind it find it…
+        for (const s of [thrower, observer]) expect(typesOf(s.enemy)).toEqual([]);
+        expect(host.turnEngine.applyReplicatedEnemyChange).not.toHaveBeenCalled();
+        // …and the row shows it with the throw's landing, as the log does.
+        for (const s of [thrower, observer]) {
+            expect(s.seen.rows).toEqual([]);
+            s.clock.advanceTo(landing);
+            expect(s.seen.rows).toEqual([`${landing} `]);
+        }
+        host.clock.advanceTo(landing);
+        for (const s of [thrower, host, observer]) {
+            expect(typesOf(s.enemy)).toEqual(typesOf(hostEnemy));
+            expect(s.seen.lines).toContain(`${landing} dungeon.log.item.threw`);
+        }
+    });
+
+    it('drops the enemy’s level to the host’s on thrower, host and observer', () => {
+        const { used, hostEnemy } = orderedThrow('doom_seed');
+        expect(hostEnemy.stats.level).toBe(6);
+        expect(used.hits![0].levelAfter).toBe(6);
+        const thrower = screen(THROWER);
+        const host = screen(HOST, { hosting: true, enemyLevel: hostEnemy.stats.level });
+        const observer = screen(OBSERVER);
+        throwFrom(thrower, 'doom_seed');
+        for (const s of [thrower, host, observer]) draw(s, used);
+        for (const s of [thrower, host, observer]) {
+            s.clock.advanceTo(used.impactMs!);
+            expect(s.enemy.stats.level).toBe(hostEnemy.stats.level);
+            expect(s.seen.lines).toContain(`${used.impactMs!} dungeon.log.item.level-down`);
+            // A level drop deals nothing: no number on any screen.
+            expect(s.seen.numbers).toEqual([]);
+        }
+    });
+
+    it('leaves the enemy as it was under an older host, whose hit carries neither', () => {
+        const { used } = orderedThrow('lum_berry', 30, ASLEEP);
+        const { cured: _cured, ...legacyHit } = used.hits![0];
+        const observer = screen(OBSERVER, { enemyStatuses: ASLEEP });
+        draw(observer, { ...used, hits: [legacyHit] });
+        observer.clock.advanceTo(used.impactMs!);
+        expect(typesOf(observer.enemy)).toEqual(['sleep', 'poison']);
+        expect(observer.enemy.stats.level).toBe(7);
+        expect(observer.seen.rows).toEqual([]);
     });
 });
 
