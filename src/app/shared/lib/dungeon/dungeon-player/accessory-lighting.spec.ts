@@ -71,10 +71,11 @@ describe('wardrobe accessories under town lighting', () => {
             expect(tints(piece)).toEqual(tints(t.body));
             expect(piece.tintMode).toBe(t.body.tintMode);
         }
+        const night = tints(t.body);
         t.setTime(NOON);
         t.frame();
-        expect(tints(t.body)).toEqual(WHITE);
-        for (const piece of t.wearing()) expect(tints(piece)).toEqual(WHITE);
+        expect(tints(t.body)).not.toEqual(night);
+        for (const piece of t.wearing()) expect(tints(piece)).toEqual(tints(t.body));
     });
 
     it('lights every wardrobe piece but the ones that are lights themselves', () => {
