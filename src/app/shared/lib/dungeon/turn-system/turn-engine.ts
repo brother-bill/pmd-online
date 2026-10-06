@@ -723,6 +723,14 @@ export class TurnEngine implements TurnEngineContext {
      */
     onFullBagPrompt?: (itemKey: string) => Promise<number | null>;
 
+    /**
+     * The bag's fill for a "bag is full" line: SLOTS, one per stack, which
+     * is what `bagCap` limits — the same `capacity.bag` count the menus show.
+     */
+    private bagFill(): { used: number; max: number } {
+        return { used: this.store.inventorySlots(), max: this.store.bagCap() };
+    }
+
     /** Swap/leave resolution for a full-bag step-over (doc 06 §3.1). */
     private async handleFullBag(
         itemKey: string,
@@ -736,7 +744,7 @@ export class TurnEngine implements TurnEngineContext {
         // enforcement point for "a sticky item can't be dropped"
         const slot = index === null ? null : this.store.removeInventorySlot(index);
         if (!slot) {
-            this.addMessage('dungeon.log.bag.full-stepped-over', { item: itemName });
+            this.addMessage('dungeon.log.bag.full-stepped-over', { item: itemName, ...this.bagFill() });
             return;
         }
         // Trade the tile's item for the dropped stack (classic PMD swap).
@@ -745,7 +753,7 @@ export class TurnEngine implements TurnEngineContext {
         // rather than pocketing part of a pile the tile no longer has.
         if (!this.store.addToInventory(itemKey, count)) {
             this.store.addToInventory(slot.itemKey, slot.count);
-            this.addMessage('dungeon.log.bag.full-stepped-over', { item: itemName });
+            this.addMessage('dungeon.log.bag.full-stepped-over', { item: itemName, ...this.bagFill() });
             return;
         }
         this.dungeonState.pickUpItem(pos.x, pos.y);
@@ -5309,7 +5317,7 @@ export class TurnEngine implements TurnEngineContext {
         }
         const name = getItemDef(itemKey)?.name ?? itemKey;
         if (!this.store.addToInventory(itemKey, count)) {
-            this.addMessage('dungeon.log.item.catch-bag-full', { item: name });
+            this.addMessage('dungeon.log.item.catch-bag-full', { item: name, ...this.bagFill() });
             return false;
         }
         this.dungeonState.pickUpItem(at.x, at.y);

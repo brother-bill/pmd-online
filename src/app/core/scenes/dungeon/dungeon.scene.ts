@@ -3461,6 +3461,8 @@ export class DungeonScene extends BaseScene {
                 data: {
                     newItemName: ITEM_CONFIGS[itemKey]?.name ?? itemKey,
                     bag,
+                    used: this.dungeonTurnStore.inventorySlots(),
+                    max: this.dungeonTurnStore.bagCap(),
                 },
                 // The role lives on the CDK container, not the frame
                 role: 'alertdialog',

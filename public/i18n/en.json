@@ -6641,7 +6641,7 @@
                 "throw-bounced": "The {{item}} bounced off {{name}}...",
                 "throw-caught": "{{name}} caught the {{item}}!",
                 "throw-passed": "The {{item}} flew to {{name}}!",
-                "catch-bag-full": "The bag is full! The {{item}} fell to the ground.",
+                "catch-bag-full": "The bag is full ({{used}}/{{max}})! The {{item}} fell to the ground.",
                 "heal-hp": "{{name}} ate the {{item}}! Restored {{amount}} HP.",
                 "heal-belly": "{{name}} ate the {{item}}! Belly restored by {{amount}}.",
                 "pp-all": "{{name}} drank the {{item}}! All PP restored!",
@@ -6876,7 +6876,7 @@
                 "link-no-box": "You need a {{item}} to link moves together."
             },
             "bag": {
-                "full-stepped-over": "Your bag is full! You stepped over the {{item}}.",
+                "full-stepped-over": "Your bag is full ({{used}}/{{max}})! You stepped over the {{item}}.",
                 "swapped": "Swapped the {{dropped}} for the {{item}}!",
                 "sticky": "The {{item}} is stuck to your bag!"
             },
