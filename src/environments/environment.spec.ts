@@ -21,12 +21,26 @@ describe('environments', () => {
     it('only a shipped build may report to the error tracker', () => {
         // A developer's broken local save, or the suite's deliberate ones,
         // must never land in the tracker next to players' real failures.
-        expect(dev.sentryLoaderUrl).toBe('');
-        expect(e2e.sentryLoaderUrl).toBe('');
-        // …and the shipped one does: the pmd-online project's Loader Script.
-        expect(prod.sentryLoaderUrl).toMatch(
-            /^https:\/\/js\.sentry-cdn\.com\/[0-9a-f]{32}\.min\.js$/,
+        expect(dev.sentryDsn).toBe('');
+        expect(e2e.sentryDsn).toBe('');
+        // …and the shipped one does: the pmd-online project's public DSN.
+        expect(prod.sentryDsn).toMatch(
+            /^https:\/\/[0-9a-f]{32}@o\d+\.ingest\.us\.sentry\.io\/\d+$/,
         );
+    });
+
+    it('the shipped build reports through its own origin, never a third-party host', () => {
+        // js.sentry-cdn.com and *.ingest.sentry.io are on every common
+        // ad-block list: with either in the path, a player with a blocker can
+        // send no crash and no issue report (owner playtest 2026-10-06). The
+        // SDK is bundled (`sentry-sdk.ts`), and uploads go to a same-origin
+        // path under the API proxy — a path, not a URL.
+        expect(prod.sentryTunnel).toBe('/api/pmd/issues');
+        expect(prod.sentryTunnel.startsWith(`${prod.apiBaseUrl}/`)).toBe(true);
+        expect(prod).not.toHaveProperty('sentryLoaderUrl');
+        for (const env of [dev, e2e, prod]) {
+            expect(Object.values(env).join(' ')).not.toContain('sentry-cdn.com');
+        }
     });
 
     it('only the shipped build opens Zosma (doc 50 §7.3)', () => {

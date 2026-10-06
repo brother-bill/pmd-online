@@ -26,12 +26,20 @@ export const environment = {
      */
     debugHooks: false,
     /**
-     * Sentry's Loader Script for this app (`https://js.sentry-cdn.com/<public
-     * key>.min.js`); empty = reports go to the console only. Loaded on the
-     * first report, never at boot — see `CrashReportService`. Dev and e2e stay
-     * empty (`environment.spec.ts`).
+     * The Sentry project's public DSN; empty = reports go to the console only
+     * and the SDK chunk is never fetched. Loaded on the first report, never at
+     * boot — see `CrashReportService`. Dev and e2e stay empty
+     * (`environment.spec.ts`).
      */
-    sentryLoaderUrl: '',
+    sentryDsn: '',
+    /**
+     * A same-origin path the SDK posts reports to instead of Sentry's ingest
+     * host (Sentry's `tunnel` option); the server behind it forwards each
+     * envelope to the one project `sentryDsn` names. Empty = straight to
+     * Sentry, which every common ad-block list blocks. Only read when
+     * `sentryDsn` is set.
+     */
+    sentryTunnel: '',
     /**
      * The Zosma world relay (doc 50 §7.3), e.g. `wss://world.pmd-online.com`;
      * its directory (`GET /worlds`) is the same host over https. Empty means
