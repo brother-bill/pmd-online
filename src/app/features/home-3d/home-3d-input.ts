@@ -248,11 +248,12 @@ export class Home3dControls {
     }
 }
 
-/** What `bindHome3dInput` asks the view before a key reaches the camera. */
-export interface Home3dKeyGate {
-    /** May this key be the camera's? False for an editor binding, typed text, a prompt over the view. */
-    (event: KeyboardEvent): boolean;
-}
+/**
+ * What `bindHome3dInput` asks the view before a key reaches the camera: may
+ * this key be the camera's? False for an editor binding, typed text, or a
+ * prompt raised over the view.
+ */
+export type Home3dKeyGate = (event: KeyboardEvent) => boolean;
 
 /** The actions whose keys the camera must never take, whatever they are bound to. */
 export const HOME_3D_EDITOR_KEYS: readonly InputAction[] = [
