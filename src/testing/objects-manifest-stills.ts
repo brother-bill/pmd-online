@@ -15,6 +15,9 @@
 export const STILLS_READ_AS_STRIPS: ReadonlySet<string> = new Set([
     // 2026-10-04 collection: the one sheet in the batch that is exactly 2:1.
     'Fireplace.None',
+    // 2026-10-06 upload: the cozy sofa's front-on redraw (doc 56's new-art
+    // list), 48×24. No row names it yet.
+    'Sofa_Cozy_Front.None',
 ]);
 
 interface SheetGeometry {
