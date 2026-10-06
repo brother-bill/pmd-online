@@ -6550,6 +6550,9 @@
                 "unleashed": "{{name}} unleashed {{move}}!",
                 "destroyed": "{{name}} was destroyed!",
                 "speed-rose": "{{name}}'s movement speed rose!",
+                "speed-normal": "{{name}}'s movement speed returned to normal!",
+                "speed-boost-faded": "{{name}}'s extra speed wore off!",
+                "speed-slow-faded": "{{name}} is no longer slowed down!",
                 "mega-evolved": "{{name}} mega-evolved into {{forme}}!"
             },
             "stat": {
