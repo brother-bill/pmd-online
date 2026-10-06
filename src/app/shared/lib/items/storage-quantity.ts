@@ -2,7 +2,8 @@ import { rowSlotsUsed, stackCapFor, type SlotRow } from './item-stacking';
 
 /**
  * The arithmetic behind Kangaskhan's quantity picker and the whole-bag
- * deposit (owner playtest 2026-09-27). Pure, so the clamp the dialog shows
+ * deposit (owner playtest 2026-09-27; the whole-bag plan is `planPoolDeposit`
+ * in `storage-pools.ts` since doc 57). Pure, so the clamp the dialog shows
  * and the move the save service makes are the same numbers.
  */
 
@@ -46,41 +47,4 @@ export function stepQty(qty: number, delta: number, max: number): number {
 export function clampQty(qty: number, max: number): number {
     if (max <= 0) return 0;
     return Math.max(1, Math.min(max, Math.floor(qty)));
-}
-
-/** What a whole-bag deposit will move, and what it has to leave behind. */
-export interface BagDepositPlan {
-    moves: { itemId: string; qty: number }[];
-    /** Loose copies the vault had no room for. */
-    leftover: number;
-    /** Stuck copies, which never leave the bag (doc 30 §1.4). */
-    sticky: number;
-}
-
-/**
- * Plan "deposit whole bag": every loose copy, in bag order, until the vault
- * is full. A pile the cap cuts through moves as far as it fits — the point
- * is to unpack, and leaving a whole pile behind because its last copy did
- * not fit would unpack less. Stuck copies stay put, the same rule
- * `removeFromBag` enforces for a single deposit.
- */
-export function planBagDeposit(
-    bag: readonly { itemId: string; qty: number; stickyQty?: number }[],
-    room: number,
-): BagDepositPlan {
-    const moves: { itemId: string; qty: number }[] = [];
-    let left = Math.max(0, room);
-    let leftover = 0;
-    let sticky = 0;
-    for (const row of bag) {
-        const stuck = Math.min(Math.max(0, row.stickyQty ?? 0), row.qty);
-        sticky += stuck;
-        const loose = row.qty - stuck;
-        if (loose <= 0) continue;
-        const qty = Math.min(loose, left);
-        if (qty > 0) moves.push({ itemId: row.itemId, qty });
-        left -= qty;
-        leftover += loose - qty;
-    }
-    return { moves, leftover, sticky };
 }

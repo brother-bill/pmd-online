@@ -1,0 +1,269 @@
+import { TestBed } from '@angular/core/testing';
+import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { SaveService } from './save.service';
+import { DatabaseService } from '../database/database.service';
+import { FakeCollection, fakeDatabaseService } from '../database/database.testing';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
+import { rankForRp } from '../../../shared/lib/dungeon/progression';
+
+/**
+ * The two storage limits as the save service keeps them (doc 57, ticket
+ * #1580 part 2): every deposit and grant is charged `storageCost` against
+ * the item's OWN limit, and the balancer settles each limit on its own.
+ *
+ * The rule under every case here: nothing a player owns is lost. A row's
+ * `qty + lockedQty` is the same after every step, which `totals` checks.
+ */
+describe('storage limits in the save (doc 57)', () => {
+    /** Rank 1: Kangaskhan's limit is 64. */
+    const KANGASKHAN = rankForRp(0).storageCap;
+    const HOME_BY_TIER = BALANCE.homeStorageStacksByTier;
+    const STACK = BALANCE.itemStackCap;
+    /** A piece of furniture: not stackable, so every piece is one stack. */
+    const CHAIR = Object.values(ITEM_REGISTRY).find(d => d.category === 'furniture' && !d.stackable)!.id;
+
+    const PROFILE = { id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '' };
+
+    function harness(seed: Parameters<typeof fakeDatabaseService>[0] = {}) {
+        const db = fakeDatabaseService({ profile: [PROFILE], ...seed });
+        // `importBlob` reaches for the progress row and the opaque extras
+        // (home, town records), which the shared double does not carry.
+        const collections = { ...db.collections, pmdProgress: new FakeCollection('id', []) };
+        const service = {
+            ...db.service,
+            collections: async () => collections,
+            optionalCollection: async (name: string) =>
+                (collections as Record<string, unknown>)[name] ?? null,
+        };
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            providers: [SaveService, { provide: DatabaseService, useValue: service }],
+        });
+        return { save: TestBed.inject(SaveService), db };
+    }
+
+    /** `qty + lockedQty` per item: what the player owns in storage. */
+    async function totals(save: SaveService): Promise<Record<string, number>> {
+        const out: Record<string, number> = {};
+        for (const row of await save.getStorage()) out[row.itemId] = row.qty + row.lockedQty;
+        return out;
+    }
+
+    it("charges 22 Gravelerocks as ONE against Kangaskhan's limit", async () => {
+        const { save } = harness({
+            bag: [
+                { itemId: 'gravelerock', qty: 22 + 77 },
+                { itemId: 'oran_berry', qty: 1 },
+            ],
+            storage: [{ itemId: 'reviver_seed', qty: KANGASKHAN - 1 }],
+        });
+
+        expect(await save.depositToStorage('gravelerock', 22)).toBe(true);
+        expect((await save.getStorageUsage()).kangaskhan).toEqual({ used: KANGASKHAN, cap: KANGASKHAN, locked: 0 });
+
+        // At the limit, the pile's partial stack still has room for 77 more…
+        expect(await save.depositToStorage('gravelerock', 77)).toBe(true);
+        expect((await save.getStorageUsage()).kangaskhan.used).toBe(KANGASKHAN);
+        // …and a berry, which counts per copy, has none.
+        expect(await save.depositToStorage('oran_berry', 1)).toBe(false);
+        expect(await save.getBag()).toEqual([{ itemId: 'oran_berry', qty: 1, stickyQty: 0 }]);
+    });
+
+    it("moves furniture and materials off Kangaskhan's limit, counted in stacks at home", async () => {
+        const { save } = harness({
+            storage: [
+                { itemId: 'oran_berry', qty: KANGASKHAN },
+                { itemId: 'wood', qty: STACK + 51 },
+                { itemId: CHAIR, qty: 3 },
+            ],
+        });
+
+        expect(await save.getStorageUsage()).toEqual({
+            kangaskhan: { used: KANGASKHAN, cap: KANGASKHAN, locked: 0 },
+            // 150 Wood is two stacks; three chairs are three
+            home: { used: 2 + 3, cap: HOME_BY_TIER[0], locked: 0 },
+        });
+        // A full Kangaskhan turns a berry away and takes a whole stack of wood.
+        expect(await save.storeGranted('oran_berry', 1)).toBe(false);
+        expect(await save.storeGranted('wood', STACK)).toBe(true);
+        expect(await save.storeGranted(CHAIR, 1)).toBe(true);
+        expect((await save.getStorageUsage()).home.used).toBe(3 + 4);
+    });
+
+    describe('the home limit follows the tier', () => {
+        it('reads the campsite number, 500, with no home at all', async () => {
+            const { save } = harness();
+            expect(HOME_BY_TIER[0]).toBe(500);
+            expect((await save.getStorageCaps()).home).toBe(500);
+        });
+
+        it('reads the campsite number for a home row with no tier, or tier -1', async () => {
+            expect((await harness({ home: [{ id: 'main' }] }).save.getStorageCaps()).home).toBe(500);
+            expect((await harness({ home: [{ id: 'main', tier: -1 }] }).save.getStorageCaps()).home).toBe(500);
+        });
+
+        it('grows with every tier the home is at', async () => {
+            for (const [tier, cap] of HOME_BY_TIER.entries()) {
+                const { save } = harness({ home: [{ id: 'main', tier }] });
+                expect((await save.getStorageCaps()).home, `tier ${tier}`).toBe(cap);
+            }
+        });
+
+        it("leaves Kangaskhan's limit to the rank", async () => {
+            const { save } = harness({ home: [{ id: 'main', tier: 4 }] });
+            expect((await save.getStorageCaps()).kangaskhan).toBe(KANGASKHAN);
+        });
+    });
+
+    describe('balancing an old save', () => {
+        it("moves each limit's overflow down into lockedQty, by itemId, and keeps every total", async () => {
+            const { save } = harness({
+                storage: [
+                    { itemId: 'oran_berry', qty: 50 },
+                    { itemId: 'reviver_seed', qty: 30, lockedQty: 2 },
+                    { itemId: 'gravelerock', qty: 120 },
+                    { itemId: CHAIR, qty: HOME_BY_TIER[0] + 5 },
+                ],
+            });
+            const before = await totals(save);
+
+            await save.normalizeStorageOverflow();
+
+            expect(await totals(save)).toEqual(before);
+            const usage = await save.getStorageUsage();
+            expect(usage.kangaskhan.used).toBe(KANGASKHAN);
+            expect(usage.home.used).toBe(HOME_BY_TIER[0]);
+            const rows = Object.fromEntries((await save.getStorage()).map(r => [r.itemId, r]));
+            // 2 + 50 + 30 = 82 against 64: the 18 come off in itemId order —
+            // the Gravelerocks' two stacks, then 16 berries.
+            expect(rows['gravelerock']).toEqual({ itemId: 'gravelerock', qty: 0, lockedQty: 120 });
+            expect(rows['oran_berry']).toEqual({ itemId: 'oran_berry', qty: 34, lockedQty: 16 });
+            expect(rows['reviver_seed']).toEqual({ itemId: 'reviver_seed', qty: 30, lockedQty: 2 });
+            // The chairs are home storage's, and only home storage's overflow.
+            expect(rows[CHAIR]).toEqual({ itemId: CHAIR, qty: HOME_BY_TIER[0], lockedQty: 5 });
+        });
+
+        it('locks the fewest copies of a stacked pile: what makes a whole stack', async () => {
+            // 500 full stacks of Wood and 51 over: 501 stacks against 500
+            const wood = HOME_BY_TIER[0] * STACK + 51;
+            const { save } = harness({ storage: [{ itemId: 'wood', qty: wood }] });
+            await save.normalizeStorageOverflow();
+            expect(await save.getStorage()).toEqual([
+                { itemId: 'wood', qty: wood - 51, lockedQty: 51 },
+            ]);
+        });
+
+        it('moves locked copies back up once the new rule frees the room', async () => {
+            // Before doc 57 the chairs and the Gravelerocks took 60 of
+            // Kangaskhan's 64 and the berries waited over the limit. Now the chairs count
+            // at home and the stones are one stack, so the berries come up.
+            const { save } = harness({
+                storage: [
+                    { itemId: CHAIR, qty: 30 },
+                    { itemId: 'gravelerock', qty: 30 },
+                    { itemId: 'oran_berry', qty: 0, lockedQty: 40 },
+                ],
+            });
+            const before = await totals(save);
+
+            await save.normalizeStorageOverflow();
+
+            expect(await totals(save)).toEqual(before);
+            const rows = Object.fromEntries((await save.getStorage()).map(r => [r.itemId, r]));
+            expect(rows['oran_berry']).toEqual({ itemId: 'oran_berry', qty: 40, lockedQty: 0 });
+            expect(await save.getStorageUsage()).toEqual({
+                kangaskhan: { used: 1 + 40, cap: KANGASKHAN, locked: 0 },
+                home: { used: 30, cap: HOME_BY_TIER[0], locked: 0 },
+            });
+        });
+
+        it('promotes only as far as the limit, and a second run changes nothing', async () => {
+            const { save } = harness({
+                storage: [
+                    { itemId: 'oran_berry', qty: KANGASKHAN - 10, lockedQty: 25 },
+                    { itemId: 'wood', qty: 0, lockedQty: 7 },
+                ],
+            });
+            await save.normalizeStorageOverflow();
+            const once = await save.getStorage();
+            expect(once.find(r => r.itemId === 'oran_berry')).toEqual({
+                itemId: 'oran_berry',
+                qty: KANGASKHAN,
+                lockedQty: 15,
+            });
+            // A full Kangaskhan does not hold back the home limit.
+            expect(once.find(r => r.itemId === 'wood')).toEqual({ itemId: 'wood', qty: 7, lockedQty: 0 });
+
+            await save.normalizeStorageOverflow();
+            expect(await save.getStorage()).toEqual(once);
+        });
+    });
+
+    describe('depositing the whole bag', () => {
+        it('fills each limit on its own: a full Kangaskhan still takes the wood home', async () => {
+            const { save } = harness({
+                bag: [
+                    { itemId: 'oran_berry', qty: 5 },
+                    { itemId: 'wood', qty: 40 },
+                    { itemId: 'gravelerock', qty: 22 },
+                ],
+                storage: [{ itemId: 'reviver_seed', qty: KANGASKHAN - 1 }],
+            });
+            const result = await save.depositBagToStorage();
+            expect(result).toEqual({
+                moves: [
+                    { itemId: 'oran_berry', qty: 1 },
+                    { itemId: 'wood', qty: 40 },
+                ],
+                leftover: { kangaskhan: 4 + 22, home: 0 },
+                sticky: 0,
+            });
+            expect(await save.getBag()).toEqual([
+                { itemId: 'oran_berry', qty: 4, stickyQty: 0 },
+                { itemId: 'gravelerock', qty: 22, stickyQty: 0 },
+            ]);
+        });
+    });
+
+    it('banks run loot against its own limit, the rest in the locked bin', async () => {
+        const { save } = harness({ storage: [{ itemId: 'reviver_seed', qty: KANGASKHAN - 2 }] });
+        await save.bankToStorage('oran_berry', 5);
+        await save.bankToStorage('wood', 300);
+        const rows = Object.fromEntries((await save.getStorage()).map(r => [r.itemId, r]));
+        expect(rows['oran_berry']).toEqual({ itemId: 'oran_berry', qty: 2, lockedQty: 3 });
+        expect(rows['wood']).toEqual({ itemId: 'wood', qty: 300, lockedQty: 0 });
+    });
+
+    describe('importBlob', () => {
+        function blob(storage: PmdSaveBlob['storage'], home?: unknown): PmdSaveBlob {
+            return {
+                profile: { ...PROFILE, quizCompleted: true },
+                roster: [],
+                bag: [],
+                storage,
+                progress: { highestUnlockedIndex: 1, clearedIds: [], updatedAt: '' },
+                missions: [],
+                ...(home === undefined ? {} : { home }),
+                savedAt: '2026-10-06T00:00:00.000Z',
+            } as unknown as PmdSaveBlob;
+        }
+
+        it('rebalances a restored snapshot that is over a limit', async () => {
+            const { save } = harness();
+            await save.importBlob(blob([{ itemId: 'oran_berry', qty: KANGASKHAN + 16 }]));
+            expect(await save.getStorage()).toEqual([
+                { itemId: 'oran_berry', qty: KANGASKHAN, lockedQty: 16 },
+            ]);
+        });
+
+        it("holds home storage to the RESTORED home's tier", async () => {
+            const { save } = harness({ home: [{ id: 'main', tier: 0 }] });
+            const big = HOME_BY_TIER[2];
+            await save.importBlob(
+                blob([{ itemId: CHAIR, qty: big - 100, lockedQty: 100 }], { id: 'main', tier: 2 }),
+            );
+            expect(await save.getStorage()).toEqual([{ itemId: CHAIR, qty: big, lockedQty: 0 }]);
+        });
+    });
+});

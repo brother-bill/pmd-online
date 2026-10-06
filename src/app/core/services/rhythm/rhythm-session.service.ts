@@ -640,7 +640,9 @@ export class RhythmSessionService {
             peerId: from,
             self: false,
             name: this.transport.displayName(from),
-            status: message.status,
+            // Wire v2's lobby `waiting` has no row status until the lobby lands
+            // here; until then it shows as `ready`, the nearest pre-start row.
+            status: message.status === 'waiting' ? 'ready' : message.status,
             score: message.score,
             combo: message.combo,
             maxCombo: message.maxCombo,

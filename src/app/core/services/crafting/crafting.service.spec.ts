@@ -12,6 +12,8 @@ import { WardrobeOwnershipService } from '../wardrobe/wardrobe-ownership.service
 import { CraftingService } from './crafting.service';
 import { starterCraftRecipeIds, type CraftRecipeDef } from '../../../shared/config/craft-recipes.config';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { FURNITURE_REGISTRY } from '../../../shared/config/furniture-registry';
 
 /**
  * Doc 53 §3.4 and its ticket: refusals write nothing, the spend is the
@@ -235,8 +237,14 @@ describe('CraftingService.craft — spend and deliver', () => {
         const tier = rankForRp(0);
         const h = setup({
             bag: Array.from({ length: tier.bagSlots }, (_, i) => ({ itemId: `filler_${i}`, qty: 1 })),
-            // Full again once the three inputs leave.
-            storage: [...HAMMER_STOCK, { itemId: 'pebble', qty: tier.storageCap }],
+            // Both limits full again once the three inputs leave: a hammer
+            // is a tool, which counts toward home storage (doc 57), and 500
+            // pieces of furniture are 500 stacks.
+            storage: [
+                ...HAMMER_STOCK,
+                { itemId: 'pebble', qty: tier.storageCap },
+                { itemId: Object.keys(FURNITURE_REGISTRY)[0], qty: BALANCE.homeStorageStacksByTier[0] },
+            ],
         });
         expect(await h.crafting.craft('hammer', { interactive: true })).toMatchObject({ ok: true, delivery: 'owed' });
         expect(ledgerOf(h.collections)[0]).toMatchObject({ status: 'queued', itemId: 'hammer' });

@@ -10,6 +10,8 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
 import { rankForRp } from '../../../lib/dungeon/progression';
+import { BALANCE } from '../../../config/balance.config';
+import { ITEM_REGISTRY } from '../../../config/item-registry';
 
 /**
  * The make-room panel, rendered against the REAL en.json — so a dropped
@@ -51,7 +53,10 @@ const ONE: MakeRoomData = {
     incoming: [{ key: 'g1', itemId: 'reviver_seed', qty: 1, source: 'mission' }],
 };
 
-function render(data: MakeRoomData = ONE, opts: { freeBagSlots?: number } = {}) {
+function render(
+    data: MakeRoomData = ONE,
+    opts: { freeBagSlots?: number; storage?: { itemId: string; qty: number }[] } = {},
+) {
     const fake = fakeDatabaseService({
         profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '' }],
         // Every stack slot taken by default, and the first stack four deep so
@@ -63,7 +68,7 @@ function render(data: MakeRoomData = ONE, opts: { freeBagSlots?: number } = {}) 
             itemId: i === 0 ? 'oran_berry' : `filler_${i}`,
             qty: i === 0 ? 4 : 1,
         })),
-        storage: [{ itemId: 'stone', qty: TIER1.storageCap }],
+        storage: opts.storage ?? [{ itemId: 'stone', qty: TIER1.storageCap }],
     });
     const closed: unknown[] = [];
 
@@ -204,5 +209,98 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         expect(fixture.nativeElement.querySelector('.body')!.textContent).toContain(
             lookup('story.grant.from.dig'),
         );
+    });
+
+    describe('the two storage limits (doc 57)', () => {
+        /** A piece of furniture: home storage's, one stack a piece. */
+        const CHAIR = Object.values(ITEM_REGISTRY).find(d => d.category === 'furniture' && !d.stackable)!;
+        const HOME = BALANCE.homeStorageStacksByTier[0];
+
+        function counters(fixture: { nativeElement: HTMLElement }): string[] {
+            return [...fixture.nativeElement.querySelectorAll('.storage-counters [aria-hidden="true"]')].map(
+                (el: Element) => el.textContent!.trim(),
+            );
+        }
+
+        function storageNames(fixture: { nativeElement: HTMLElement }): string[] {
+            const lists = fixture.nativeElement.querySelectorAll('ul.rows');
+            return [...lists[lists.length - 1].querySelectorAll('.name')].map((el: Element) => el.textContent!.trim());
+        }
+
+        it("shows only Kangaskhan's counter and rows for a berry with nowhere to go", async () => {
+            const { fixture } = render(ONE, {
+                storage: [
+                    { itemId: 'stone', qty: TIER1.storageCap },
+                    { itemId: CHAIR.id, qty: 3 },
+                ],
+            });
+            await flush(fixture);
+
+            expect(counters(fixture)).toEqual([
+                transStub.instant('capacity.kangaskhan', { used: TIER1.storageCap, max: TIER1.storageCap }),
+            ]);
+            expect(fixture.nativeElement.querySelector('.storage-counters .sr-only')!.textContent).toBe(
+                transStub.instant('capacity.aria.kangaskhan', { used: TIER1.storageCap, max: TIER1.storageCap }),
+            );
+            // Throwing a chair away would free no room for a berry.
+            expect(storageNames(fixture)).toEqual(['stone']);
+        });
+
+        it("lands a chair in home storage while Kangaskhan's limit is full", async () => {
+            const { fixture } = render({
+                incoming: [{ key: 'c', itemId: CHAIR.id, qty: 1, source: 'fishing' }],
+            });
+            await flush(fixture);
+
+            expect(fixture.nativeElement.querySelector('.fitness')!.textContent!.trim()).toBe(
+                lookup('story.grant.rowFits'),
+            );
+            expect(counters(fixture)).toEqual([transStub.instant('capacity.home', { used: 0, max: HOME })]);
+        });
+
+        it('shows both counters when the arrival needs both limits', async () => {
+            const { fixture } = render({
+                incoming: [
+                    { key: 'a', itemId: 'reviver_seed', qty: 1, source: 'loot' },
+                    { key: 'c', itemId: CHAIR.id, qty: 1, source: 'loot' },
+                ],
+            });
+            await flush(fixture);
+
+            expect(counters(fixture)).toEqual([
+                transStub.instant('capacity.kangaskhan', { used: TIER1.storageCap, max: TIER1.storageCap }),
+                transStub.instant('capacity.home', { used: 0, max: HOME }),
+            ]);
+        });
+
+        it('throws away a whole stack from a pile counted by stack — what frees the room', async () => {
+            // 150 Wood (two stacks) and 498 chairs fill the home's 500.
+            const { fixture, collections } = render(
+                { incoming: [{ key: 'c', itemId: CHAIR.id, qty: 1, source: 'loot' }] },
+                {
+                    storage: [
+                        { itemId: 'wood', qty: BALANCE.itemStackCap + 51 },
+                        { itemId: CHAIR.id, qty: HOME - 2 },
+                    ],
+                },
+            );
+            await flush(fixture);
+            expect(fixture.nativeElement.querySelector('.fitness')!.textContent!.trim()).toBe(
+                lookup('story.grant.rowHomeless'),
+            );
+
+            // One stack short: 51 Wood frees it, one Wood would free nothing.
+            byText(fixture, transStub.instant('story.grant.throwAway', { n: 51 }))!.click();
+            await flush(fixture);
+            byText(fixture, lookup('story.grant.confirmYes'))!.click();
+            await flush(fixture);
+
+            expect(collections.pmdStorage.rows).toContainEqual(
+                expect.objectContaining({ itemId: 'wood', qty: BALANCE.itemStackCap }),
+            );
+            expect(fixture.nativeElement.querySelector('.state')!.textContent).toContain(
+                lookup('story.grant.roomForAll'),
+            );
+        });
     });
 });

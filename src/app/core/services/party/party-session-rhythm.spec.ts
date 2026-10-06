@@ -3,7 +3,7 @@ import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { RHYTHM_ACTIONS, type RhythmMessage } from '../../../shared/lib/multiplayer/rhythm-protocol';
+import { RHYTHM_ACTIONS, RHYTHM_VERSION, type RhythmMessage } from '../../../shared/lib/multiplayer/rhythm-protocol';
 
 interface Action {
     send: ReturnType<typeof vi.fn>;
@@ -49,8 +49,8 @@ function partyBus(): FakeRoom[] {
     return rooms;
 }
 
-const hello: RhythmMessage = { version: 1, kind: 'hello' };
-const clock: RhythmMessage = { version: 1, kind: 'clock-request', runId: 'run', requestId: 'request' };
+const hello: RhythmMessage = { version: RHYTHM_VERSION, kind: 'hello' };
+const clock: RhythmMessage = { version: RHYTHM_VERSION, kind: 'clock-request', runId: 'run', requestId: 'request' };
 const channel = (room: FakeRoom): Action => room.actions.get(RHYTHM_ACTIONS.message)!;
 
 describe('Stadium party transport', () => {
@@ -91,7 +91,7 @@ describe('Stadium party transport', () => {
         expect(channel(rooms[0]).send).toHaveBeenLastCalledWith(clock, { target: rooms[1].peerId });
         channel(rooms[1]).onMessage?.({ ...hello, playerId: 'forged' }, { peerId: 'actual' });
         expect(receiver.onRhythmMessage).toHaveBeenLastCalledWith(hello, 'actual');
-        for (const malformed of [null, {}, { ...hello, version: 2 }, { ...clock, requestId: [] }]) {
+        for (const malformed of [null, {}, { ...hello, version: 1 }, { ...clock, requestId: [] }]) {
             channel(rooms[1]).onMessage?.(malformed, { peerId: 'actual' });
         }
         expect(receiver.onRhythmMessage).toHaveBeenCalledTimes(3);

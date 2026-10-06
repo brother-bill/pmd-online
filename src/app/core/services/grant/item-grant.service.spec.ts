@@ -9,6 +9,7 @@ import { ItemGrantService } from './item-grant.service';
 import { fakeDatabaseService } from '../database/database.testing';
 import type { PmdPendingGrant } from '../database/database.service';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 
 /**
  * The full-bag / full-storage dead end (owner playtest, 2026-09-12) and the
@@ -134,7 +135,7 @@ describe('ItemGrantService — a grant that fits', () => {
         // Under the cap, so NOT in the withdraw-only locked bin — the bin is
         // for run loot the player carried out, and a grant parked there is
         // unreachable without the bag space that was missing to begin with.
-        expect(await h.save.getStorageUsage()).toMatchObject({ locked: 0 });
+        expect(await h.save.getStorageUsage()).toMatchObject({ kangaskhan: { locked: 0 }, home: { locked: 0 } });
     });
 
     it('counts SLOTS, not rows — a bag with fewer rows than slots is still full', async () => {
@@ -169,7 +170,7 @@ describe('ItemGrantService — a grant that fits', () => {
         await expect(h.grants.grant({ id: 'g', itemId: 'reviver_seed' })).resolves.toBe('pending');
 
         expect(bagOf(h)).toHaveLength(TIER1.bagSlots);
-        expect(await h.save.getStorageUsage()).toMatchObject({
+        expect((await h.save.getStorageUsage()).kangaskhan).toMatchObject({
             used: TIER1.storageCap,
             locked: 0,
         });
@@ -393,6 +394,40 @@ describe('ItemGrantService — exactly once', () => {
 });
 
 describe('ItemGrantService — drain', () => {
+    it('rebalances storage first: an old save gets its room back before anything owed lands', async () => {
+        // Before doc 57 the chairs filled Kangaskhan's limit and the berries
+        // waited in the locked bin. Hub entry drains, so this is the
+        // migration: the chairs count at home now, the berries move up into
+        // the room they leave, and only then is the owed seed placed — into
+        // a Kangaskhan that is full again, so it stays owed.
+        const chair = Object.values(ITEM_REGISTRY).find(d => d.category === 'furniture' && !d.stackable)!.id;
+        const h = setup({
+            bag: fill(TIER1.bagSlots, 'filler'),
+            storage: [
+                { itemId: chair, qty: TIER1.storageCap - 4 },
+                { itemId: 'stone', qty: 4 },
+                { itemId: 'oran_berry', qty: 0, lockedQty: TIER1.storageCap - 4 },
+            ],
+            pendingGrants: [
+                { id: 'a', itemId: 'reviver_seed', qty: 1, status: 'queued', createdAt: '2026-09-12T00:00:00.000Z' },
+            ],
+        });
+
+        expect(await h.grants.drain()).toEqual([]);
+
+        expect(await h.save.getStorage()).toContainEqual({
+            itemId: 'oran_berry',
+            qty: TIER1.storageCap - 4,
+            lockedQty: 0,
+        });
+        expect((await h.save.getStorageUsage()).kangaskhan).toEqual({
+            used: TIER1.storageCap,
+            cap: TIER1.storageCap,
+            locked: 0,
+        });
+        expect(await h.grants.owedCount()).toBe(1);
+    });
+
     it('delivers everything owed, oldest first', async () => {
         const h = setup({
             pendingGrants: [
@@ -478,7 +513,7 @@ describe('SaveService.returnLootToBag — a haul coming home', () => {
         // The whole point of the change: the surplus is NOT cap-exempt in
         // the withdraw-only locked bin, which is what let players stockpile
         // dozens of items with no repercussion (owner, 2026-09-12).
-        expect(await h.save.getStorageUsage()).toMatchObject({ locked: 0 });
+        expect(await h.save.getStorageUsage()).toMatchObject({ kangaskhan: { locked: 0 }, home: { locked: 0 } });
         expect(ledger(h)).toMatchObject([
             { id: 'loot:tiny_woods:99:joy_ribbon', status: 'queued', source: 'loot' },
         ]);

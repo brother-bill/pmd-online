@@ -36,6 +36,7 @@ import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
 import { describeMove } from '../../../lib/pokemon-data';
 import { rankForRp } from '../../../lib/dungeon/progression';
+import { rowSlotsUsed, type SlotRow } from '../../../lib/items/item-stacking';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
@@ -259,7 +260,14 @@ type MainRow = (typeof MAIN_ROWS)[number];
                 {{ t('story.controls.open') }}
             </button>
             } @case ('items') {
-            <div class="menu-title">Bag</div>
+            <div class="menu-title">
+                Bag
+                <!-- Slots, not rows: 120 Oran Berries are two (doc 57 §3) -->
+                <span class="capacity">
+                    <span aria-hidden="true">{{ t('capacity.bag', bagCapacity()) }}</span>
+                    <span class="sr-only">{{ t('capacity.aria.bag', bagCapacity()) }}</span>
+                </span>
+            </div>
             } @case ('moves') {
             <div class="menu-title">Moves</div>
             } }
@@ -427,7 +435,15 @@ export class HubMenuComponent {
     /** The badge the rank line draws, from the one ladder (doc 04 §Badges). */
     protected readonly rank = signal<RankBadgeView | null>(null);
     protected readonly rankName = signal('');
-    protected readonly bag = signal<{ itemId: string; qty: number }[]>([]);
+    /** Saved rows, sticky counts kept: a stuck pile never shares a slot. */
+    protected readonly bag = signal<SlotRow[]>([]);
+    /** The rank's slot cap, read with the bag on open. */
+    protected readonly bagCap = signal(0);
+    /** The Bag title's counter params — slots used, not rows. */
+    protected readonly bagCapacity = computed(() => ({
+        used: rowSlotsUsed(this.bag()),
+        max: this.bagCap(),
+    }));
     protected readonly moves = signal<string[]>([]);
     /**
      * The leader's roster row, kept whole rather than shredded into `moves`:
@@ -656,6 +672,7 @@ export class HubMenuComponent {
             this.rank.set(rankBadgeView(rank.tier));
             this.rankName.set(`${rank.name} Rank`);
             this.bag.set(bag);
+            this.bagCap.set(rank.bagSlots);
             this.moves.set(leader?.moves ?? []);
             this.leader.set(leader);
         } catch {

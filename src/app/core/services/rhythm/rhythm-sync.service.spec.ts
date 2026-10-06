@@ -4,6 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { RHYTHM, RHYTHM_LANES } from '../../../shared/config/rhythm.config';
 import type { RhythmMachine } from '../../../shared/lib/minigames/rhythm/rhythm-machine';
+import { RHYTHM_VERSION } from '../../../shared/lib/multiplayer/rhythm-protocol';
 import {
     FakeRhythmRoom,
     FakeSyncedMusic,
@@ -149,7 +150,7 @@ describe('RhythmService: the shared run', () => {
 
         // A forged scoreboard row claiming a fortune: cosmetic, and only that.
         room.inject('peer-x', 'peer-b', {
-            version: 1,
+            version: RHYTHM_VERSION,
             kind: 'participant',
             runId: b.rhythm.activeRun()!.runId,
             seq: 1,
