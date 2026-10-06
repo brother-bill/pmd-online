@@ -3202,7 +3202,8 @@
                     "pick-up": "Pick up",
                     "undo": "Undo",
                     "done": "Done",
-                    "decorate": "Decorate"
+                    "decorate": "Decorate",
+                    "view-3d": "3D view"
                 },
                 "hint": {
                     "touch": "Tap a square to move the cursor, then use the buttons below."
@@ -3234,6 +3235,10 @@
                     "back": "Back",
                     "put-back": "Put back",
                     "close": "Close"
+                },
+                "view-3d-off": {
+                    "save-data": "The 3D view is off because this browser asked to save data.",
+                    "no-webgl": "The 3D view needs WebGL 2, which this device does not offer."
                 }
             },
             "deed": {
@@ -3524,6 +3529,20 @@
                 "tent_phanpy": {
                     "name": "Phanpy Tent"
                 }
+            },
+            "view3d": {
+                "title": "Your home in 3D",
+                "intro": "Look around your room. Decorating happens in the 2D view.",
+                "to-2d": "2D view",
+                "loading": "Building the room.",
+                "load-failed": "The 3D view could not load. The 2D view still works.",
+                "interrupted": "The 3D view stopped because the graphics device was reset.",
+                "recentre": "Recentre camera",
+                "controls": "Look around: drag, the arrow keys or a stick. Zoom: Q and E, the mouse wheel, a pinch or the triggers. R recentres.",
+                "description": "{{room}} in three dimensions, {{w}} by {{h}} squares. Furniture: {{pieces}}. Residents: {{residents}}.",
+                "several": "{{item}} ({{count}})",
+                "none": "none",
+                "no-room": "There is no room to show in 3D."
             }
         },
         "fishing": {
@@ -6199,7 +6218,8 @@
                 "fishingStrike": "Strike",
                 "fishingLeave": "Leave the lake",
                 "issueReport": "Send a report",
-                "sprint": "Sprint (hold)"
+                "sprint": "Sprint (hold)",
+                "homeView3d": "Switch between the 2D and 3D view"
             },
             "key": {
                 "arrowUp": "Up Arrow",

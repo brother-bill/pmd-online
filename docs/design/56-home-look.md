@@ -222,3 +222,35 @@ is never seen edge-on.
   **2D is the default**.
 - **Nothing is reachable only in 3D.** Every verb, station and piece works
   in 2D. The 3D view is a way of looking at the home, not a second home.
+
+**Built so far (2026-10-06, ticket #1583 step 2): the view, without editing,
+behind `BALANCE.home3dEnabled` (off).** Step 3 adds placing in 3D.
+
+- **The toggle** is a native button in the home editor, "3D view", with
+  `aria-pressed` and its own bindable action `home.view-3d` (V / L3). The 3D
+  view's bar mirrors it with "2D view", and Escape, B and V lead back too.
+  The choice is stored in `localStorage` `pmd:home-renderer`
+  (`HomeRendererPreferenceService`), never in the save or on the wire. An
+  editor opened by a player who left it in 3D opens in 3D. On a device that
+  fails the gate (`core/services/home/home-3d-capability.ts`: save-data, or no
+  WebGL 2) the button is disabled and the reason is shown beside it. With the
+  flag off, neither the button nor its Controls row exists.
+- **The surface** is `Home3dOverlayService`, a `FullViewHost`. Its overlay's
+  `@defer` is the only import of `features/home-3d/`, which
+  `home-3d-chunk.spec.ts` holds under 155 KB gzip. The lifecycle is the
+  café's: Phaser's loop is parked, and on the way out everything is disposed,
+  the context is force-lost, and the loop is woken.
+- **The room** is the 2D room in world units (`home-3d-layout.ts`, three-free).
+  The floor is one plane, repeated per cell, using the room's swatch or the
+  style default. The back wall is a box extruded behind the two-cell face.
+  The side walls are low and the front is open. Standing pieces are cards
+  that turn about Y only, anchored at `propDrawBox`'s feet. Rugs and floor
+  pieces are floor decals, wall pieces are face decals, and surface items
+  stand on their host's top. Residents are `PmdBillboard`s.
+- **The camera** keeps to ±0.7 rad azimuth and 0.6–1.1 rad polar
+  (`home-3d.config.ts`; `PmdOrbitCamera` gained optional azimuth limits).
+  Reduced motion snaps it. Density is capped at 2×, or 1× in Light, through
+  the shared `ThreeQualitySettingService`.
+- **Accessibility:** the canvas is focusable, `role="img"`, and named by a
+  description of the room that does not change with the camera. It has a
+  two-tone focus ring.

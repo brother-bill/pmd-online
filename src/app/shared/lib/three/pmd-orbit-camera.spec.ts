@@ -100,6 +100,29 @@ describe('PmdOrbitCamera — an injected orbit config', () => {
         });
     });
 
+    it('keeps a bounded azimuth inside its arc, whatever drives it', () => {
+        const arc: OrbitConfig = { ...CUSTOM, startAzimuth: 0, minAzimuth: -0.7, maxAzimuth: 0.7 };
+        const drag = camera(arc);
+        drag.pointerDown(1, 0, 0);
+        drag.pointerMove(1, -10_000, 0);
+        expect(drag.step(0).az).toBe(0.7);
+        drag.pointerMove(1, 10_000, 0);
+        expect(drag.step(0).az).toBe(-0.7);
+
+        const keys = camera(arc);
+        keys.keyDown('ArrowLeft');
+        expect(keys.step(60).az).toBe(0.7);
+        keys.keyUp('ArrowLeft');
+        keys.recentre();
+        expect(keys.step(0).az).toBe(0);
+    });
+
+    it('leaves an unbounded azimuth free to go round', () => {
+        const cam = camera(CUSTOM);
+        cam.keyDown('ArrowLeft');
+        expect(cam.step(10).az).toBeCloseTo(CUSTOM.startAzimuth + 10 * CUSTOM.keyRadPerSec, 12);
+    });
+
     it('the café still orbits on the lake numbers it shipped with', () => {
         expect(CAFE_3D.orbit).toBe(FISHING_3D.orbit);
     });

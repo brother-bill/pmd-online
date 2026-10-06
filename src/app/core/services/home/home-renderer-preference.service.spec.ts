@@ -1,0 +1,63 @@
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from './home-renderer-preference.service';
+
+function freshService(): HomeRendererPreferenceService {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    return TestBed.inject(HomeRendererPreferenceService);
+}
+
+/**
+ * The home editor's 2D/3D choice is the DEVICE's (ticket #1583): it lives in
+ * localStorage under `pmd:home-renderer`, defaults to 2D, and is nobody's
+ * save data — the save and the wire never see it.
+ */
+describe('HomeRendererPreferenceService (ticket #1583)', () => {
+    beforeEach(() => localStorage.removeItem(HOME_RENDERER_STORAGE_KEY));
+    afterEach(() => localStorage.removeItem(HOME_RENDERER_STORAGE_KEY));
+
+    it('is stored under pmd:home-renderer', () => {
+        expect(HOME_RENDERER_STORAGE_KEY).toBe('pmd:home-renderer');
+    });
+
+    it('defaults to 2D', () => {
+        expect(freshService().renderer()).toBe('2d');
+    });
+
+    it('survives a reload after switching to 3D', () => {
+        freshService().setRenderer('3d');
+
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
+        expect(freshService().renderer()).toBe('3d');
+    });
+
+    it('persists switching back to 2D', () => {
+        const service = freshService();
+        service.setRenderer('3d');
+        service.setRenderer('2d');
+
+        expect(freshService().renderer()).toBe('2d');
+    });
+
+    it('ignores an unknown stored renderer', () => {
+        localStorage.setItem(HOME_RENDERER_STORAGE_KEY, 'vr');
+
+        expect(freshService().renderer()).toBe('2d');
+    });
+
+    it('still answers when storage refuses it, for this session', () => {
+        const service = freshService();
+        const setItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = () => {
+            throw new Error('QuotaExceededError');
+        };
+        try {
+            service.setRenderer('3d');
+        } finally {
+            Storage.prototype.setItem = setItem;
+        }
+        expect(service.renderer()).toBe('3d');
+    });
+});
