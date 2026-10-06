@@ -296,7 +296,8 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
         it('a one-finger tap places the piece in hand where it lands', async () => {
             const ui = await setup();
             ui.take();
-            const target = { x: 3, y: 4 };
+            // Clear of the door's approach, which a table would block.
+            const target = { x: 2, y: 2 };
             ui.canvas.dispatchEvent(pointer('pointerdown', { type: 'touch', ...at(target) }));
             ui.canvas.dispatchEvent(pointer('pointerup', { type: 'touch', ...at(target) }));
             await expect.poll(() => ui.store.room()!.placed.length).toBe(1);
