@@ -8,6 +8,7 @@ import {
     artSize,
     castsShadow,
     cellToWorld,
+    feetOffset,
     propDepth,
     propDrawBox,
     shadowBox,
@@ -65,6 +66,16 @@ describe('artSize (doc 31 §2.3)', () => {
             expect(artSize(statue, rot)).toEqual({ w: 32, h: 32 });
         }
     });
+
+    it('draws the turned view at its own box when the row declares artRot (doc 56 §1.1)', () => {
+        // A 2×1 bench turned a quarter stands on 1×2 cells. One 32×16 box
+        // for both would stick out a cell sideways; `artRot` is rot 1's own.
+        const bench = { ...getFurnitureDef('bench')!, art: { w: 32, h: 20 }, artRot: { w: 16, h: 36 } };
+        expect(artSize(bench, 0)).toEqual({ w: 32, h: 20 });
+        expect(artSize(bench, 1)).toEqual({ w: 16, h: 36 });
+        expect(artSize(bench, 2)).toEqual({ w: 32, h: 20 });
+        expect(artSize(bench, 3)).toEqual({ w: 16, h: 36 });
+    });
 });
 
 describe('propDrawBox — the feet land on the footprint (doc 31 §2.3)', () => {
@@ -121,15 +132,98 @@ describe('propDrawBox — the feet land on the footprint (doc 31 §2.3)', () => 
         expect(propDrawBox(stool, { x: 1, y: 2, rot: 0 }, ORIGIN).y).toBe(ORIGIN.y + 3 * CELL_PX);
     });
 
-    it('mirrors the 2- and 4-rotation art, and never the 1-rotation art', () => {
-        const pot = getFurnitureDef('pot')!; // rotations: 2
+    it('mirrors a turned SQUARE piece at rot 1 and 2', () => {
+        const pot = getFurnitureDef('pot')!; // 1×1, rotations: 2
         expect(propDrawBox(pot, { x: 0, y: 0, rot: 0 }, ORIGIN).flipX).toBe(false);
         expect(propDrawBox(pot, { x: 0, y: 0, rot: 1 }, ORIGIN).flipX).toBe(true);
+        const square = { ...getFurnitureDef('bed')!, footprint: { w: 2, h: 2 } }; // rotations: 4
+        expect([0, 1, 2, 3].map(rot => propDrawBox(square, { x: 0, y: 0, rot: rot as PlacedItem['rot'] }, ORIGIN).flipX))
+            .toEqual([false, true, true, false]);
+    });
+
+    it('never mirrors a non-square footprint, at any rotation (doc 56 §1.1)', () => {
+        // A mirrored 2×1 bench at rot 1 is the rot-0 picture on 1×2 cells —
+        // the "sticks out sideways" the projection audit's rule (e) names.
+        for (const id of ['bench', 'stove', 'bed', 'rug_long']) {
+            const def = getFurnitureDef(id)!;
+            expect(def.footprint.w, id).not.toBe(def.footprint.h);
+            for (const rot of [0, 1, 2, 3] as const) {
+                expect(propDrawBox(def, { x: 0, y: 0, rot }, ORIGIN).flipX, `${id} rot ${rot}`).toBe(false);
+            }
+        }
+    });
+
+    it('draws the rotatedTexture at rot 1 and 3, and the base sheet otherwise', () => {
+        const bench = getFurnitureDef('bench')!;
+        expect(propDrawBox(bench, { x: 0, y: 0, rot: 1 }, ORIGIN).sheet).toBe(bench.baseTexture);
+        const turned = { ...bench, artRot: { w: 16, h: 36 }, rotatedTexture: 'Bench_Wood_Side.None' };
+        expect(propDrawBox(turned, { x: 0, y: 0, rot: 0 }, ORIGIN).sheet).toBe(bench.baseTexture);
+        expect(propDrawBox(turned, { x: 0, y: 0, rot: 1 }, ORIGIN).sheet).toBe('Bench_Wood_Side.None');
+        // …stood on the TURNED cells: 1 wide, 2 deep, from (3, 2).
+        const box = propDrawBox(turned, { x: 3, y: 2, rot: 1 }, ORIGIN);
+        expect({ x: box.x, y: box.y, w: box.w, h: box.h }).toEqual({
+            x: ORIGIN.x + 3.5 * CELL_PX,
+            y: ORIGIN.y + 4 * CELL_PX,
+            w: 16,
+            h: 36,
+        });
     });
 
     it('is the inverse of the cell round trip it shares an origin with', () => {
         const cell = worldToCell(ORIGIN, ORIGIN.x + 2.5 * CELL_PX, ORIGIN.y + 3.5 * CELL_PX);
         expect(cell).toEqual({ x: 2, y: 3 });
+    });
+});
+
+describe('feet — the PNG\'s empty rows below the contact line (doc 56 §1.2)', () => {
+    it('drops the sprite by `feet`, so the drawn feet meet the footprint\'s bottom edge', () => {
+        // The chest's 40² frame draws at 16² with 8 clear source rows under
+        // it: 3 display px of air the audit's `fix-anchor` took away.
+        const chest = getFurnitureDef('chest')!;
+        expect(chest.feet).toBe(3);
+        const box = propDrawBox(chest, { x: 2, y: 3, rot: 0 }, ORIGIN);
+        const contact = ORIGIN.y + 4 * CELL_PX;
+        expect(box.feet).toBe(3);
+        expect(box.y).toBe(contact + 3);
+        // Same row, same depth: dropping the picture does not move the piece.
+        expect(box.bottomRow).toBe(3);
+    });
+
+    it('is zero for a row that declares none', () => {
+        const stool = getFurnitureDef('stump_chair_indoors')!;
+        expect(stool.feet).toBeUndefined();
+        const box = propDrawBox(stool, { x: 1, y: 2, rot: 0 }, ORIGIN);
+        expect(box.feet).toBe(0);
+        expect(box.y).toBe(ORIGIN.y + 3 * CELL_PX);
+    });
+
+    it('keeps the shadow on the contact line, not under the dropped sprite', () => {
+        const chest = getFurnitureDef('chest')!;
+        const stool = getFurnitureDef('stump_chair_indoors')!;
+        // Two pieces on the same row stand on the same floor, whatever
+        // padding their PNGs carry.
+        expect(shadowBox(chest, at('chest', 2, 3), ORIGIN).y).toBe(shadowBox(stool, at('stump_chair_indoors', 2, 3), ORIGIN).y);
+        expect(shadowBox(chest, at('chest', 2, 3), ORIGIN).y).toBe(ORIGIN.y + 4 * CELL_PX - 2);
+    });
+
+    it('uses the turned view\'s own feet at rot 1 and 3', () => {
+        const turned = {
+            ...getFurnitureDef('bench')!,
+            feet: 2,
+            artRot: { w: 16, h: 36, feet: 5 },
+            rotatedTexture: 'Bench_Wood_Side.None',
+        };
+        expect([0, 1, 2, 3].map(rot => feetOffset(turned, rot))).toEqual([2, 5, 2, 5]);
+        expect(propDrawBox(turned, { x: 0, y: 0, rot: 1 }, ORIGIN).y).toBe(ORIGIN.y + 2 * CELL_PX + 5);
+        // An artRot with no feet of its own drops nothing: it is another PNG.
+        expect(feetOffset({ ...turned, artRot: { w: 16, h: 36 } }, 1)).toBe(0);
+    });
+
+    it('never moves a wall piece, which hangs and has no feet', () => {
+        const painting = { ...getFurnitureDef('painting_large')!, feet: 4 };
+        expect(feetOffset(painting, 0)).toBe(0);
+        expect(propDrawBox(painting, { x: 1, y: 0, rot: 0 }, ORIGIN))
+            .toEqual(propDrawBox(getFurnitureDef('painting_large')!, { x: 1, y: 0, rot: 0 }, ORIGIN));
     });
 });
 

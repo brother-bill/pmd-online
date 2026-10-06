@@ -47,7 +47,7 @@ export interface YardSetOptions {
         overrides?: Phaser.Types.GameObjects.Text.TextStyle,
     ) => Phaser.GameObjects.Text;
     nameOf: (def: FurnitureDef) => string;
-    propKey: (def: FurnitureDef) => string;
+    propKey: (def: FurnitureDef, rot?: number) => string;
     animatedProp?: (def: FurnitureDef) => AnimatedPropHandle | null;
     reducedMotion?: boolean;
     shadow?: ShadowArt | null;
