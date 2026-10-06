@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { HomeService } from './home.service';
+import { StoryStateService } from '../story/story-state.service';
 import {
     DEFAULT_TERRAIN,
     TERRAINS,
@@ -12,8 +13,9 @@ import type { TerrainDef, TerrainId } from '../../../shared/config/terrain-regis
 import {
     houseForTier,
     sanitizeHouseId,
+    starterTentFor,
 } from '../../../shared/config/house-registry';
-import type { HouseDef, HouseId } from '../../../shared/config/house-registry';
+import type { HouseDef, HouseId, StarterTentId } from '../../../shared/config/house-registry';
 
 /**
  * Which ground the base stands on (design doc 33 §3, W5a).
@@ -38,6 +40,7 @@ export class HomeTerrainService {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly homes = inject(HomeService);
+    private readonly story = inject(StoryStateService);
 
     /**
      * The picked terrain, or the default until the save has been read.
@@ -52,17 +55,43 @@ export class HomeTerrainService {
     private readonly _house = signal<HouseId>('house');
     readonly house = this._house.asReadonly();
 
+    /**
+     * The hero's starter tent (ticket #1583, part 4), or undefined for a hero
+     * on no starter line — and until the save has been read, so a cold first
+     * frame is the plain tent rather than a guess.
+     */
+    private readonly _heroTent = signal<StarterTentId | undefined>(undefined);
+    readonly heroTent = this._heroTent.asReadonly();
+
     /** Has the player actually been asked yet? Drives the deed's question. */
     private readonly _chosen = signal(false);
     readonly chosen = this._chosen.asReadonly();
 
     /** Re-read `pmdHome`. Cheap, and every caller may await it. */
     async load(): Promise<TerrainId> {
-        const home = await this.save.getHome();
+        const [home, heroTent] = await Promise.all([this.save.getHome(), this.readHeroTent()]);
         this._terrain.set(sanitizeTerrainId(home.terrain));
         this._house.set(sanitizeHouseId(home.house));
+        this._heroTent.set(heroTent);
         this._chosen.set(typeof home.terrain === 'string' && !!home.terrain);
         return this._terrain();
+    }
+
+    /**
+     * The ORIGINAL hero — the quiz starter's roster entry, followed through
+     * evolution — not whoever leads the party today: the tent is the body the
+     * player woke up in, and a leader swap does not move house. Re-read on
+     * every `load()`, so an evolution shows the next time the plot opens.
+     *
+     * A cast that cannot be read yet (pre-quiz, a solo roster) or at all is
+     * the plain tent, never a failed load: the camp still has to stand.
+     */
+    private async readHeroTent(): Promise<StarterTentId | undefined> {
+        try {
+            return starterTentFor((await this.story.cast())?.original.hero.species);
+        } catch {
+            return undefined;
+        }
     }
 
     /** The descriptor-carrying row, resolved with the default. */
@@ -107,9 +136,12 @@ export class HomeTerrainService {
         return house;
     }
 
-    /** What actually stands on the plot at this tier (tier 0 is a tent). */
+    /**
+     * What actually stands on the plot at this tier: at tier 0 the hero's
+     * starter tent (or the plain one), the picked structure from the deed on.
+     */
     structureFor(tier: number): HouseDef {
-        return houseForTier(this._house(), tier);
+        return houseForTier(this._house(), tier, this._heroTent());
     }
 
     // ─── the camp's own flower beds (doc 33 §2) ───

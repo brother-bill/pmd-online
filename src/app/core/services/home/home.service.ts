@@ -13,7 +13,7 @@ import {
 import type { HomeSnapshot, HomeVisibility } from '../../../shared/lib/home/home-snapshot';
 import { EXTERIOR_ID, exteriorSize, roomsForTier } from '../../../shared/lib/home/placement';
 import { sanitizeTerrainId } from '../../../shared/config/terrain-registry';
-import { sanitizeHouseId } from '../../../shared/config/house-registry';
+import { houseForTier, sanitizeHouseId } from '../../../shared/config/house-registry';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -144,8 +144,14 @@ export class HomeService {
             // The ground and the structure ride the snapshot (doc 33 §3, W5a):
             // a visitor walks into the camp the owner picked, not into
             // whichever one this client happens to be standing on.
+            //
+            // The structure is the one STANDING, resolved for the tier, not the
+            // raw pick — so a tent-family id (ticket #1583, part 4) is what a
+            // visitor's `houseForTier` reads back as a themed tent at tier 0.
+            // No hero is passed: tier 0 returned above, and from the deed on
+            // a starter tent is the plain house whoever the hero is.
             terrain: sanitizeTerrainId(home.terrain),
-            house: sanitizeHouseId(home.house),
+            house: houseForTier(sanitizeHouseId(home.house), tier).id,
             rooms,
             residents: residents.map(entry => ({
                 species: entry.species,

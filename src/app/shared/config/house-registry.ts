@@ -27,9 +27,19 @@
  * the eaves hang over, which is how a real house sits in a real garden.
  */
 import type { HomeStyleId } from './home-style.config';
+import { STARTER_HOME_THEMES, starterHomeTheme } from './starter-home.config';
+import type { StarterHomeTheme } from './starter-home.config';
 
-/** Which structure is on the plot. Stored on `pmdHome.house`. */
-export type HouseId = 'tent' | 'house' | 'dome' | 'hut';
+/** A tier-0 tent themed on the hero's starter line (`starter-home.config.ts`). */
+export type StarterTentId = `tent_${StarterHomeTheme}`;
+
+/**
+ * Which structure is on the plot. Stored on `pmdHome.house`, and carried by
+ * the home snapshot as the structure actually standing (so a starter tent's
+ * id rides the wire, and an older build clamps it to the plain house, which
+ * `houseForTier` turns back into a tent at tier 0).
+ */
+export type HouseId = 'tent' | 'house' | 'dome' | 'hut' | StarterTentId;
 
 export interface HouseDef {
     id: HouseId;
@@ -60,19 +70,43 @@ export interface HouseDef {
     awaitingArt?: boolean;
 }
 
+const TENT: HouseDef = {
+    id: 'tent',
+    sheet: 'Tent.Flip',
+    // The dump's 80² frame, drawn at its own size: a tent is small, and
+    // this is the one structure a tier-0 campsite is allowed.
+    art: { w: 80, h: 80 },
+    // Canvas over three cells with a porch cell in front of it.
+    footprint: { w: 3, h: 2 },
+    minTier: 0,
+    style: 'tent',
+    nameKey: 'story.home.house.tent.name',
+};
+
+/**
+ * One starter's tent (ticket #1583, part 4): the plain tent's size, ground
+ * and interior with its own canvas. The art is not cut yet, so every row is
+ * a promise — `drawableHouse` draws the plain tent until its sheet is on the
+ * live manifest, and the day it lands the row lights up with no code change.
+ */
+function starterTent(theme: StarterHomeTheme): HouseDef {
+    const species = `${theme[0].toUpperCase()}${theme.slice(1)}`;
+    return {
+        ...TENT,
+        id: `tent_${theme}`,
+        sheet: `Tent_${species}.None`,
+        art: { ...TENT.art },
+        footprint: { ...TENT.footprint },
+        nameKey: `story.home.house.tent_${theme}.name`,
+        awaitingArt: true,
+    };
+}
+
+const STARTER_TENTS: readonly HouseDef[] = STARTER_HOME_THEMES.map(starterTent);
+const STARTER_TENT_IDS: ReadonlySet<HouseId> = new Set(STARTER_TENTS.map(house => house.id));
+
 export const HOUSES: readonly HouseDef[] = [
-    {
-        id: 'tent',
-        sheet: 'Tent.Flip',
-        // The dump's 80² frame, drawn at its own size: a tent is small, and
-        // this is the one structure a tier-0 campsite is allowed.
-        art: { w: 80, h: 80 },
-        // Canvas over three cells with a porch cell in front of it.
-        footprint: { w: 3, h: 2 },
-        minTier: 0,
-        style: 'tent',
-        nameKey: 'story.home.house.tent.name',
-    },
+    TENT,
     {
         id: 'house',
         sheet: 'House_Normal.None',
@@ -105,6 +139,8 @@ export const HOUSES: readonly HouseDef[] = [
         nameKey: 'story.home.house.hut.name',
         awaitingArt: true,
     },
+    // ─── the sixteen starter tents (tier 0 only, never picked) ───
+    ...STARTER_TENTS,
 ] as const;
 
 export const DEFAULT_HOUSE: HouseId = 'house';
@@ -122,18 +158,56 @@ export function sanitizeHouseId(value: unknown): HouseId {
     return typeof value === 'string' && getHouse(value) ? (value as HouseId) : DEFAULT_HOUSE;
 }
 
+/** The plain tent or one of the starter tents — what tier 0 may stand up. */
+export function isTentFamily(id: string | undefined): boolean {
+    return id === 'tent' || STARTER_TENT_IDS.has(id as HouseId);
+}
+
+/**
+ * The starter tent for a hero of this species, or undefined for a species
+ * on no starter line (which stands the plain tent).
+ */
+export function starterTentFor(species: string | undefined): StarterTentId | undefined {
+    const theme = starterHomeTheme(species);
+    return theme ? `tent_${theme}` : undefined;
+}
+
+/** Every starter tent's `objects/` key — the placeholder ledger's rows. */
+export function starterTentSheets(): string[] {
+    return STARTER_TENTS.map(house => house.sheet);
+}
+
 /**
  * What actually stands on the plot at this tier.
  *
- * Tier 0 is a tent whatever the save says — the campsite is a campsite — and
- * a structure the player has not reached the tier for degrades to the plain
- * house rather than refusing to draw. Both directions are clamps, not
- * refusals: a save that arrives from a later build naming `hut` at tier 1 is
- * a save we can still draw a house for.
+ * Tier 0 is a tent whatever the save says — the campsite is a campsite. It is
+ * the plain tent unless a tent-family id is PASSED (`tent`, the hero's
+ * starter tent, at home) or STORED (`house`, a host's snapshot naming the
+ * tent they stand in). Above tier 0 a tent of either kind is the plain house,
+ * and a structure the player has not reached the tier for degrades to it too
+ * rather than refusing to draw. Every direction is a clamp, not a refusal: a
+ * save that arrives from a later build naming `hut` at tier 1 is a save we
+ * can still draw a house for.
  */
-export function houseForTier(house: HouseId, tier: number): HouseDef {
-    if (tier <= 0) return getHouse('tent')!;
+export function houseForTier(house: HouseId, tier: number, tent?: HouseId): HouseDef {
+    if (tier <= 0) {
+        const themed = [tent, house].find(id => isTentFamily(id));
+        return getHouse(themed) ?? TENT;
+    }
     const def = getHouse(house) ?? getHouse(DEFAULT_HOUSE)!;
-    if (def.id === 'tent' || def.minTier > tier) return getHouse(DEFAULT_HOUSE)!;
+    if (isTentFamily(def.id) || def.minTier > tier) return getHouse(DEFAULT_HOUSE)!;
     return def;
+}
+
+/**
+ * The structure to DRAW, given what the live `objects/` manifest carries.
+ *
+ * A starter tent whose sheet has not landed is the plain tent: the same size
+ * and the same ground, so nothing about the yard moves when the art arrives.
+ * The other awaiting rows (the dome, the hut) keep their own fallback in the
+ * scene, which is no structure drawn at all.
+ */
+export function drawableHouse(house: HouseDef, exists: (sheet: string) => boolean): HouseDef {
+    if (house.id === 'tent' || !isTentFamily(house.id) || exists(house.sheet)) return house;
+    return TENT;
 }
