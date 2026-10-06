@@ -24,10 +24,13 @@
  * the one is steered toward the other without seeking every frame.
  */
 import { RHYTHM_LANES } from '../../../config/rhythm.config';
-import type {
-    RhythmAuthority,
-    RhythmRejection,
-    RhythmRunIdentity,
+import {
+    RHYTHM_HIT_CODES,
+    RHYTHM_LIMITS,
+    type RhythmAuthority,
+    type RhythmJudgement,
+    type RhythmRejection,
+    type RhythmRunIdentity,
 } from '../../multiplayer/rhythm-protocol';
 import { electHost } from '../../multiplayer/host-election';
 import type { Beatmap } from './beatmap';
@@ -220,6 +223,86 @@ export function endIsBinding(
 /** Per-sender sequence gate: only a strictly increasing seq is applied. */
 export function isNextSequence(last: number | undefined, seq: number): boolean {
     return last === undefined || seq > last;
+}
+
+// ─── the lobby ───
+
+/** Only the lobby's coordinator starts it; anybody else's start is a request nobody sends. */
+export function mayStartLobby(selfId: string, authority: RhythmAuthority): boolean {
+    return authority.coordinatorId === selfId;
+}
+
+/**
+ * Does the lobby start on its own? Only with company (a lobby of one is a
+ * player who has not pressed Start yet) and only with nobody still waiting.
+ */
+export function lobbyAllReady(members: readonly { ready: boolean }[]): boolean {
+    return members.length >= 2 && members.every(member => member.ready);
+}
+
+/** Is there a seat for one more, `seated` already counting the coordinator? */
+export function hasSeat(seated: number, capacity: number): boolean {
+    return seated < capacity;
+}
+
+/**
+ * Must a joiner ask the coordinator for a seat before taking part? Not while
+ * the room holds fewer other peers than the run has seats: the run's dancers
+ * are a subset of those peers, so it cannot be full — even with several
+ * joiners racing for the last seats, each of whom counts the others as peers.
+ */
+export function mustAskForSeat(peersInRoom: number, capacity: number): boolean {
+    return peersInRoom >= capacity;
+}
+
+// ─── per-note hits ───
+
+/** One judged note: its index in the chart's gameplay notes, and how it went. */
+export interface RhythmHit {
+    note: number;
+    judgement: RhythmJudgement;
+}
+
+const JUDGEMENT_OF_CODE = new Map<string, RhythmJudgement>(
+    (Object.entries(RHYTHM_HIT_CODES) as [RhythmJudgement, string][]).map(([judgement, code]) => [code, judgement]),
+);
+
+/**
+ * `participant.hits` for a batch: `<index base36><code>`, space separated.
+ * A batch longer than `maxChars` keeps its NEWEST hits — the oldest are the
+ * ones a receiver's pips have least use for. Notes outside the wire's index
+ * bound are dropped. Undefined when nothing is left to send.
+ */
+export function encodeHits(hits: readonly RhythmHit[], maxChars: number): string | undefined {
+    const tokens: string[] = [];
+    let chars = -1;
+    for (let i = hits.length - 1; i >= 0; i--) {
+        const hit = hits[i]!;
+        if (!Number.isInteger(hit.note) || hit.note < 0 || hit.note > RHYTHM_LIMITS.count) continue;
+        const token = `${hit.note.toString(36)}${RHYTHM_HIT_CODES[hit.judgement]}`;
+        if (chars + 1 + token.length > maxChars) break;
+        chars += 1 + token.length;
+        tokens.push(token);
+    }
+    return tokens.length ? tokens.reverse().join(' ') : undefined;
+}
+
+/** The hits in an already-parsed `participant.hits`, in order; empty for none. */
+export function decodeHits(encoded: string | undefined): RhythmHit[] {
+    if (!encoded) return [];
+    const out: RhythmHit[] = [];
+    for (const token of encoded.split(' ')) {
+        const judgement = JUDGEMENT_OF_CODE.get(token.slice(-1));
+        const note = parseInt(token.slice(0, -1), 36);
+        if (judgement && Number.isInteger(note)) out.push({ note, judgement });
+    }
+    return out;
+}
+
+/** `ring` with `hits` appended, keeping the last `keep`. */
+export function appendHits(ring: readonly RhythmHit[], hits: readonly RhythmHit[], keep: number): RhythmHit[] {
+    const next = [...ring, ...hits];
+    return next.length > keep ? next.slice(next.length - keep) : next;
 }
 
 // ─── joining and alignment ───
