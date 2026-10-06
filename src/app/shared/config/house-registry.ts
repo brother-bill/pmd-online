@@ -85,9 +85,10 @@ const TENT: HouseDef = {
 
 /**
  * One starter's tent (ticket #1583, part 4): the plain tent's size, ground
- * and interior with its own canvas. The art is not cut yet, so every row is
- * a promise — `drawableHouse` draws the plain tent until its sheet is on the
- * live manifest, and the day it lands the row lights up with no code change.
+ * and interior with its own canvas. The sheets landed on 2026-10-06 at 120²
+ * source px, drawn at the plain tent's 80² so the yard does not move.
+ * `drawableHouse` still draws the plain tent for a sheet the live manifest
+ * does not list, so a CDN that loses one degrades instead of going blank.
  */
 function starterTent(theme: StarterHomeTheme): HouseDef {
     const species = `${theme[0].toUpperCase()}${theme.slice(1)}`;
@@ -98,7 +99,6 @@ function starterTent(theme: StarterHomeTheme): HouseDef {
         art: { ...TENT.art },
         footprint: { ...TENT.footprint },
         nameKey: `story.home.house.tent_${theme}.name`,
-        awaitingArt: true,
     };
 }
 
