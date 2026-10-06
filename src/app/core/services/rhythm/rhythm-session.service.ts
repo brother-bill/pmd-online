@@ -9,6 +9,7 @@ import {
     type RhythmMessage,
     type RhythmRejection,
     type RhythmRunIdentity,
+    type RhythmTimeBase,
 } from '../../../shared/lib/multiplayer/rhythm-protocol';
 import {
     anchorAt,
@@ -27,6 +28,7 @@ import {
     type RhythmChartIdentity,
     type RhythmTimeline,
 } from '../../../shared/lib/minigames/rhythm/rhythm-sync';
+import { RHYTHM_SERVER_TIME } from './rhythm-server-time';
 import { RHYTHM_CLOCK, RHYTHM_TRANSPORT, type RhythmTransport } from './rhythm-transport';
 
 /**
@@ -101,6 +103,7 @@ interface KnownRun {
     run: RhythmRunIdentity;
     authority: RhythmAuthority;
     anchor: RhythmAnchor;
+    timeBase: RhythmTimeBase;
     heardAtMs: number;
 }
 
@@ -110,8 +113,17 @@ interface Participation {
     /** Null until the first clock estimate (a participant mid-join). */
     timeline: RhythmTimeline | null;
     coordinator: boolean;
-    /** The coordinator's latest anchor, in ITS clock (unused while we coordinate). */
+    /** The coordinator's latest anchor, in ITS run clock (unused while we coordinate). */
     anchor: RhythmAnchor | null;
+    /** Which clock `anchor` is in. */
+    anchorBase: RhythmTimeBase;
+    /**
+     * `ServerClock` minus our monotonic clock, FROZEN when we created or
+     * joined the run, so a re-sync mid-song cannot step the timeline. Null
+     * when the server's time was not trusted then: the run is on our own
+     * clock (as coordinator) or on clock samples (as participant).
+     */
+    serverMinusMonoMs: number | null;
     heardAtMs: number;
     samples: ClockSample[];
     offsetMs: number | null;
@@ -161,8 +173,13 @@ const ENDED_KEPT = 32;
  *   proposers — the peers explicitly taking part — before any count-in is
  *   committed. An ESTABLISHED run answers a proposal with its state, so a
  *   newcomer joins it instead of restarting it, whatever their id.
- * - The coordinator publishes `(its time, song position)` anchors; everybody
- *   else projects them through an NTP-style offset onto their own clock.
+ * - The coordinator publishes `(its run time, song position)` anchors. Its
+ *   run time is `ServerClock` (frozen for the run) when that was trusted as
+ *   the run began, and says so (`timeBase: 'server'`); a participant whose
+ *   own server time is trusted maps such an anchor straight onto its clock,
+ *   with no clock samples. Otherwise (either side offline, or a `local`
+ *   anchor) the participant samples the coordinator's run clock and
+ *   projects through an NTP-style offset, as before the server base.
  * - A departed coordinator is replaced by `electHost` over the remaining
  *   active participants, with the same run id, the same timeline and a new
  *   generation. Nobody's machine restarts.
@@ -173,6 +190,7 @@ const ENDED_KEPT = 32;
 export class RhythmSessionService {
     private readonly transport: RhythmTransport = inject(RHYTHM_TRANSPORT);
     private readonly clock = inject(RHYTHM_CLOCK);
+    private readonly serverTime = inject(RHYTHM_SERVER_TIME);
     private readonly cfg = BALANCE.stadiumSync;
 
     private detach: (() => void) | null = null;
@@ -227,6 +245,8 @@ export class RhythmSessionService {
         });
         this._status.set('idle');
         this.scheduleWatchdog();
+        // Before anybody presses play, so a run can start on the server's clock.
+        void this.serverTime.ensureSynced();
         if (this.transport.active()) this.transport.send({ version: RHYTHM_VERSION, kind: 'hello' });
     }
 
@@ -361,25 +381,28 @@ export class RhythmSessionService {
 
         const p = this.participate(known.run, known.authority, null, false);
         p.anchor = known.anchor;
+        p.anchorBase = known.timeBase;
         p.heardAtMs = known.heardAtMs;
-        this._status.set('clock');
-        this.sampleClock(this.cfg.clockSamples);
-        const ready = await this.waitFor(
-            () => this.p !== p || this.usableSamples(p) >= this.cfg.clockMinSamples,
-            this.cfg.clockTimeoutMs,
-        );
-        if (token !== this.enterToken || this.p !== p) {
-            if (this.p === p) this.leaveRun();
-            return { kind: 'cancelled' };
+        // Both on the server's clock: the anchor maps straight on, no samples.
+        if (!this.direct(p)) {
+            this._status.set('clock');
+            this.sampleClock(this.cfg.clockSamples);
+            await this.waitFor(
+                () => this.p !== p || this.usableSamples(p) >= this.cfg.clockMinSamples,
+                this.cfg.clockTimeoutMs,
+            );
+            if (token !== this.enterToken || this.p !== p) {
+                if (this.p === p) this.leaveRun();
+                return { kind: 'cancelled' };
+            }
         }
-        void ready;
         this.refreshTimeline(p);
         if (!p.timeline) {
             this.leaveRun();
             return { kind: 'refused', reason: 'clock' };
         }
         this._status.set('participating');
-        this.scheduleResample();
+        if (!this.direct(p)) this.scheduleResample();
         this.sendProgress(true);
         this.publish();
         return { kind: 'joined', run: known.run, role: 'participant' };
@@ -411,6 +434,8 @@ export class RhythmSessionService {
             timeline,
             coordinator,
             anchor: null,
+            anchorBase: 'local',
+            serverMinusMonoMs: this.serverTime.trusted() ? this.serverTime.nowMs() - this.clock.now() : null,
             heardAtMs: this.clock.now(),
             samples: [],
             offsetMs: coordinator ? 0 : null,
@@ -565,13 +590,16 @@ export class RhythmSessionService {
             coordinatorTimeMs: message.coordinatorTimeMs,
             songPositionMs: message.songPositionMs,
         };
+        const timeBase = message.timeBase ?? 'local';
         const now = this.clock.now();
-        this.runs.set(run.runId, { run, authority, anchor, heardAtMs: now });
+        this.runs.set(run.runId, { run, authority, anchor, timeBase, heardAtMs: now });
         if (!p) return;
 
         const coordinatorChanged = p.authority.coordinatorId !== authority.coordinatorId;
+        const baseChanged = p.anchorBase !== timeBase;
         p.authority = authority;
         p.anchor = anchor;
+        p.anchorBase = timeBase;
         p.heardAtMs = now;
         if (p.coordinator) {
             // Out-elected (a split generation, or a newer one): step down.
@@ -582,12 +610,19 @@ export class RhythmSessionService {
             this.heartbeat = null;
             this._status.set('participating');
         }
-        if (coordinatorChanged) {
+        if (coordinatorChanged || baseChanged) {
             p.samples = [];
             p.offsetMs = null;
             p.pendingClock.clear();
-            this.sampleClock(this.cfg.clockSamples);
-            this.scheduleResample();
+            if (this.direct(p)) {
+                // A new coordinator on the server's clock: nothing to sample.
+                this.clearTimer(this.resample);
+                this.resample = null;
+                this.refreshTimeline(p);
+            } else {
+                this.sampleClock(this.cfg.clockSamples);
+                this.scheduleResample();
+            }
         } else {
             this.refreshTimeline(p);
         }
@@ -597,7 +632,8 @@ export class RhythmSessionService {
     private onClockRequest(runId: string, requestId: string, from: string): void {
         const p = this.p;
         if (!p || !p.coordinator || p.left || p.ended || p.run.runId !== runId) return;
-        const received = this.clock.now();
+        // In the run's time base, the one our anchors are in.
+        const received = this.runNow(p);
         this.transport.send(
             {
                 version: RHYTHM_VERSION,
@@ -605,7 +641,7 @@ export class RhythmSessionService {
                 runId,
                 requestId,
                 coordinatorReceiveMs: received,
-                coordinatorSendMs: this.clock.now(),
+                coordinatorSendMs: this.runNow(p),
             },
             from,
         );
@@ -745,8 +781,9 @@ export class RhythmSessionService {
                 run: p.run,
                 authority: p.authority,
                 phase: anchor.songPositionMs < 0 ? 'count-in' : 'playing',
-                coordinatorTimeMs: anchor.coordinatorTimeMs,
+                coordinatorTimeMs: anchor.coordinatorTimeMs + (p.serverMinusMonoMs ?? 0),
                 songPositionMs: anchor.songPositionMs,
+                timeBase: p.serverMinusMonoMs === null ? 'local' : 'server',
             },
             target,
         );
@@ -822,7 +859,7 @@ export class RhythmSessionService {
             const timer = this.clock.setTimeout(() => {
                 this.clockTimers.delete(timer);
                 const p = this.p;
-                if (!p || p.coordinator || p.left || p.ended) return;
+                if (!p || p.coordinator || p.left || p.ended || this.direct(p)) return;
                 const requestId = this.clock.id();
                 p.pendingClock.set(requestId, this.clock.now());
                 this.transport.send(
@@ -839,7 +876,7 @@ export class RhythmSessionService {
         this.resample = this.clock.setTimeout(() => {
             this.resample = null;
             const p = this.p;
-            if (!p || p.coordinator || p.left || p.ended) return;
+            if (!p || p.coordinator || p.left || p.ended || this.direct(p)) return;
             // Requests nobody answered are not coming back.
             p.pendingClock.clear();
             this.sampleClock(1);
@@ -858,9 +895,27 @@ export class RhythmSessionService {
         );
     }
 
-    /** Re-project the coordinator's anchor through the current offset estimate. */
+    /**
+     * The coordinator's anchor is in server time and so is our frozen offset:
+     * it maps straight onto our clock, and clock samples are not needed.
+     */
+    private direct(p: Participation): boolean {
+        return p.anchorBase === 'server' && p.serverMinusMonoMs !== null;
+    }
+
+    /** Our run clock: the frozen server time when we have it, our monotonic clock otherwise. */
+    private runNow(p: Participation): number {
+        return this.clock.now() + (p.serverMinusMonoMs ?? 0);
+    }
+
+    /** Re-project the coordinator's anchor through the frozen server offset, or the current estimate. */
     private refreshTimeline(p: Participation): void {
         if (p.coordinator || !p.anchor) return;
+        if (p.serverMinusMonoMs !== null && p.anchorBase === 'server') {
+            p.offsetMs = p.serverMinusMonoMs;
+            p.timeline = timelineFromAnchor(p.anchor, p.serverMinusMonoMs);
+            return;
+        }
         const estimate = estimateClock(p.samples, {
             nowMs: this.clock.now(),
             maxRttMs: this.cfg.clockMaxRttMs,
