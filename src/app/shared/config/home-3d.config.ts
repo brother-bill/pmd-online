@@ -1,0 +1,90 @@
+/**
+ * The home's 3D view (ticket #1583, step 2): presentation only. Whether the
+ * toggle exists at all is `BALANCE.home3dEnabled`; the room's rules, its
+ * save and the editor never read anything here.
+ *
+ * Every length is world units. One placement cell is `cellWorld`, and a
+ * 2D world pixel is `cellWorld / CELL_PX` of it, so `propDrawBox`'s art
+ * sizes and feet carry straight over.
+ */
+export type Home3dQuality = 'full' | 'light';
+
+/** ~40 degrees either side of straight on: past that, a card's edge shows. */
+const FRONT_ARC = 0.7;
+
+export const HOME_3D = {
+    cellWorld: 0.5,
+    /**
+     * One sprite texel, for the residents' billboards: a cell is 16 texels,
+     * as it is 16 px in the 2D room.
+     */
+    worldPerTexel: 0.5 / 16,
+    /** The back wall's extrusion behind its face. */
+    wallThickness: 0.12,
+    /** The side walls: low, so the camera's front arc never looks over a cliff. */
+    sideWallHeight: 0.28,
+    sideWallThickness: 0.08,
+    cameraFovDeg: 40,
+    cameraNear: 0.05,
+    cameraFar: 60,
+    /**
+     * The orbit. The arc is the front one because card art is 3/4 art and
+     * has no back, and the polar band keeps the camera between "nearly top
+     * down" (the 2D view's own angle) and "eye level with the shelves".
+     * `startDistance` is a floor: the view pulls back to fit the room
+     * (`fitPerWorldUnit` times its larger side), within min/max. Typed
+     * against `OrbitConfig` where the view hands it to the camera; this file
+     * stays out of `shared/lib/three`, which only the lazy chunks import.
+     */
+    orbit: {
+        startAzimuth: 0,
+        minAzimuth: -FRONT_ARC,
+        maxAzimuth: FRONT_ARC,
+        startPolar: 0.85,
+        minPolar: 0.6,
+        maxPolar: 1.1,
+        startDistance: 5,
+        minDistance: 2.5,
+        maxDistance: 14,
+        dragRadPerPx: 0.005,
+        stickRadPerSec: 1.6,
+        keyRadPerSec: 1.2,
+        stickDeadzone: 0.15,
+        zoomPerWheelPx: 0.001,
+        zoomPerSec: 6,
+        damping: 10,
+    },
+    fitPerWorldUnit: 1.15,
+    /** The orbit's pivot, above the floor's centre. */
+    pivotRise: 0.35,
+    /** Floor decals sit just over the floor, rugs over floor pieces. */
+    floorLift: { floor: 0.002, rug: 0.004, shadow: 0.006 },
+    /** Wall decals sit just proud of the wall face. */
+    wallDecalOffset: 0.004,
+    /**
+     * Where a surface item stands on its host, as a fraction of the host's
+     * art height. The host is a card, so it has no top to measure; this is
+     * the height at which a 3/4 picture's tabletop usually reads.
+     */
+    surfaceTopFraction: 0.55,
+    /** A surface item stands this far in front of its host's card. */
+    surfaceNudge: 0.02,
+    /** A standing piece's contact shadow. */
+    shadowAlpha: 0.25,
+    /** Colours where the art has not arrived (or never will). */
+    fallback: { floor: 0xd9b06a, wall: 0x6b5a48, background: 0x0a0c14 },
+    maxDevicePixelRatio: 2,
+    light: {
+        /** Pixel art gains little from density above one on a phone. */
+        maxDevicePixelRatio: 1,
+        /** The contact shadows are the first thing Auto removes. */
+        showShadows: false,
+    },
+    autoQuality: {
+        warmupMs: 1_000,
+        sampleMs: 2_000,
+        minFps: 30,
+    },
+    /** The chunk's budget: three, the shared lib and this view. */
+    maxGzipBytes: 155 * 1024,
+} as const;

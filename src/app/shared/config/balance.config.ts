@@ -2201,6 +2201,15 @@ export const BALANCE = {
      * Off removes the walk-up entirely; the established 2D café is unchanged.
      */
     cafe3dEnabled: true,
+    /**
+     * The home editor's 2D/3D toggle (ticket #1583, step 2): a view-only
+     * three.js picture of the room being decorated. Off removes the toggle
+     * entirely; on still needs the device to pass the capability gate
+     * (`core/services/home/home-3d-capability.ts`). The view's own numbers
+     * live in `home-3d.config.ts`. `__pmdTestApi.home3dOverlay.enable()`
+     * turns it on for one page without touching this.
+     */
+    home3dEnabled: false,
     /** Wait between the cast landing and the bite, min..max ms (seeded draw). */
     fishWaitMinMs: 1_800,
     fishWaitMaxMs: 6_500,

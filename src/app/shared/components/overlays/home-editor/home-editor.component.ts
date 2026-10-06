@@ -8,6 +8,7 @@ import {
     effect,
     inject,
     signal,
+    untracked,
     afterNextRender,
     viewChild,
 } from '@angular/core';
@@ -16,6 +17,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadService, LibGamepadInputDevice } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HomeEditorStore } from '../../../../core/services/home/home-editor.store';
+import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../../../core/services/home/home-3d-capability';
+import { Home3dOverlayService } from '../../../../core/services/home/home-3d-overlay.service';
+import { HomeRendererPreferenceService } from '../../../../core/services/home/home-renderer-preference.service';
 import type { CatalogueRow } from '../../../../core/services/home/home-editor.store';
 import { getFurnitureDef } from '../../../config/furniture-registry';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -37,6 +41,12 @@ import { HomeResidentsDialogComponent } from '../../dialog/home-residents-dialog
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 type Pane = 'cursor' | 'palette' | 'swatches';
+
+/** Why the 3D view is off, in words — literal keys, so `i18n-keys.spec.ts` sees each. */
+const VIEW_3D_BLOCK_KEYS: Readonly<Record<Home3dDeviceBlock, string>> = {
+    'save-data': 'story.home.editor.view-3d-off.save-data',
+    'no-webgl': 'story.home.editor.view-3d-off.no-webgl',
+};
 
 /** One line of the footer legend: the player's glyph and what it does here. */
 interface LegendEntry {
@@ -392,7 +402,30 @@ const REPEATING_ACTIONS: ReadonlySet<InputAction> = new Set([
                         <button type="button" class="pmd-button action done" [disabled]="store.saving()" (click)="done()">
                             {{ t('story.home.editor.action.done') }}
                         </button>
+                        <!-- The 2D/3D toggle (ticket #1583). Absent unless
+                             the feature is on; disabled, with the reason in
+                             words beside it, on a device that cannot draw
+                             it. Pressed means "the 3D view is up", which
+                             covers this panel, so a player sees it off and
+                             the 3D view's "2D view" is its other half. -->
+                        @if (view3d(); as view) {
+                        <button
+                            type="button"
+                            class="pmd-button action view-3d"
+                            [attr.aria-pressed]="home3d.isOpen()"
+                            [disabled]="view.block !== null"
+                            [attr.aria-describedby]="view.block ? 'home-editor-view-3d-reason' : null"
+                            (click)="toggle3d()">
+                            @if (view3dGlyph()) {
+                            <span class="glyph" aria-hidden="true">{{ view3dGlyph() }}</span>
+                            }
+                            {{ t('story.home.editor.action.view-3d') }}
+                        </button>
+                        }
                     </div>
+                    @if (view3d()?.block; as block) {
+                    <p id="home-editor-view-3d-reason" class="view-reason">{{ t(VIEW_3D_BLOCK_KEYS[block]) }}</p>
+                    }
                     @if (store.rooms().length > 1) {
                     <div class="rooms" role="group" [attr.aria-label]="t('story.home.editor.rooms')">
                         @for (room of store.rooms(); track room.id; let i = $index) {
@@ -980,6 +1013,17 @@ const REPEATING_ACTIONS: ReadonlySet<InputAction> = new Set([
                 background: rgba(128, 216, 255, 0.25);
             }
 
+            /* Why the 3D view is off on this device. Not a .hint: those go
+               on a short box, and a disabled control with no visible reason
+               is a dead button (doc 22 §10). */
+            .view-reason {
+                margin: 0;
+                flex: 0 0 auto;
+                color: #ffd59a;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+            }
+
             .touch-dpad {
                 position: absolute;
                 left: 20px;
@@ -1030,6 +1074,10 @@ export class HomeEditorComponent {
     private readonly assets = inject(AssetService);
     protected readonly inputDevice = inject(InputDeviceService);
     protected readonly actions = INPUT_ACTIONS;
+    protected readonly home3d = inject(Home3dOverlayService);
+    private readonly rendererPreference = inject(HomeRendererPreferenceService);
+    private readonly home3dDevice = inject(HOME_3D_DEVICE);
+    protected readonly VIEW_3D_BLOCK_KEYS = VIEW_3D_BLOCK_KEYS;
     private readonly destroyRef = inject(DestroyRef);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -1204,10 +1252,26 @@ export class HomeEditorComponent {
                   : 'story.home.editor.legend.close',
         });
         entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_DONE), key: 'story.home.editor.action.done' });
+        if (this.view3d()?.block === null) {
+            entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_VIEW_3D), key: 'story.home.editor.action.view-3d' });
+        }
         return entries
             .filter(entry => entry.glyph !== '')
             .map(entry => ({ glyph: entry.glyph, label: this.t(entry.key) }));
     });
+
+    /**
+     * The 2D/3D toggle, while the editor is open and the feature is on:
+     * `block` is why this device cannot have it, or null. Recomputed only
+     * when the editor opens (or the switch flips), because the device check
+     * makes a trial WebGL context.
+     */
+    protected readonly view3d = computed<{ readonly block: Home3dDeviceBlock | null } | null>(() => {
+        if (!this.store.open() || !this.home3d.enabled()) return null;
+        return { block: untracked(() => this.home3dDevice()) };
+    });
+
+    protected readonly view3dGlyph = computed(() => this.inputDevice.binding(INPUT_ACTIONS.HOME_VIEW_3D));
 
     protected readonly roomName = computed(() => {
         const room = this.store.room();
@@ -1258,6 +1322,25 @@ export class HomeEditorComponent {
 
         this.destroyRef.onDestroy(() => {
             for (const action of [...HOME_EDITOR_ACTIONS, INPUT_ACTIONS.HOME_RESIDENTS]) this.gamepad.unregisterAction(action);
+        });
+
+        // The remembered view (ticket #1583): an editor opened by a player
+        // who last left it in 3D opens in 3D, on a device that can.
+        effect(() => {
+            const view = this.view3d();
+            untracked(() => {
+                if (view && view.block === null && this.rendererPreference.renderer() === '3d' && !this.home3d.isOpen()) {
+                    void this.home3d.open();
+                }
+            });
+        });
+        // …and the 3D view never outlives the editor it is a view of (the
+        // player walked out, a reset closed the editor under it).
+        effect(() => {
+            if (this.store.open()) return;
+            untracked(() => {
+                if (this.home3d.isOpen()) void this.home3d.close();
+            });
         });
     }
 
@@ -1366,6 +1449,8 @@ export class HomeEditorComponent {
             case INPUT_ACTIONS.HOME_DONE:
                 this.done();
                 return true;
+            case INPUT_ACTIONS.HOME_VIEW_3D:
+                return this.toggle3d();
             case INPUT_ACTIONS.HOME_EDITOR:
                 // Open and close are the same key: pressing it again leaves.
                 // From the pad it is the room walk instead (the same button,
@@ -1398,6 +1483,18 @@ export class HomeEditorComponent {
 
     protected done(): void {
         this.store.close();
+    }
+
+    /**
+     * Switch to the 3D view (the button, V, L3). False when it is not on
+     * offer — the feature is off, or this device cannot draw it — so the
+     * key is left alone rather than swallowed.
+     */
+    protected toggle3d(): boolean {
+        const view = this.view3d();
+        if (!view || view.block !== null) return false;
+        void this.home3d.show3d();
+        return true;
     }
 
     /**

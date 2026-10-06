@@ -41,6 +41,11 @@ export const INPUT_ACTIONS = {
     HOME_ROOM_NEXT: 'home.room-next',
     HOME_UNDO: 'home.undo',
     HOME_DONE: 'home.done',
+    /**
+     * Editor: switch the room between the 2D editor and its 3D view, and
+     * back (ticket #1583). Live only while `BALANCE.home3dEnabled` is.
+     */
+    HOME_VIEW_3D: 'home.view-3d',
     /** Plot: open/close the editor (the overlay owns this, see §5.5). */
     HOME_EDITOR: 'home.editor',
     /** Plot: Chansey's resident form. */
@@ -119,6 +124,10 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.HOME_ROOM_NEXT]: { keys: ['h'], buttons: [LibGamepadButton.Y] },
     [INPUT_ACTIONS.HOME_UNDO]: { keys: ['Backspace'], buttons: [LibGamepadButton.SELECT] },
     [INPUT_ACTIONS.HOME_DONE]: { keys: [], buttons: [LibGamepadButton.START] },
+    // V for View. L3 because every face button, both shoulder pairs, SELECT
+    // and START already mean something in the editor, and the 3D view keeps
+    // R3 for its camera's recentre. A finger has the button itself.
+    [INPUT_ACTIONS.HOME_VIEW_3D]: { keys: ['v'], buttons: [LibGamepadButton.L3] },
     [INPUT_ACTIONS.HOME_EDITOR]: { keys: ['f'], buttons: [LibGamepadButton.Y] },
     [INPUT_ACTIONS.HOME_RESIDENTS]: { keys: ['g'], buttons: [LibGamepadButton.A] },
     [INPUT_ACTIONS.HOME_INTERACT]: { keys: ['e', ' '], buttons: [LibGamepadButton.X] },
@@ -183,6 +192,7 @@ export const HOME_EDITOR_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.HOME_UNDO,
     INPUT_ACTIONS.HOME_DONE,
     INPUT_ACTIONS.HOME_EDITOR,
+    INPUT_ACTIONS.HOME_VIEW_3D,
 ];
 
 /**

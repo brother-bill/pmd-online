@@ -1,6 +1,7 @@
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { LibGamepadService, LibGamepadButton, LibSoundFxService } from '@singularity/ngx-ui';
@@ -15,6 +16,9 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { AssetService } from '../../../../core/services/asset.service';
 import { HomeEditorComponent } from './home-editor.component';
 import { getFurnitureDef } from '../../../config/furniture-registry';
+import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../../../core/services/home/home-3d-capability';
+import { Home3dOverlayService } from '../../../../core/services/home/home-3d-overlay.service';
+import { HOME_RENDERER_STORAGE_KEY } from '../../../../core/services/home/home-renderer-preference.service';
 
 /**
  * The editor's palette used to have exactly ONE route into
@@ -210,6 +214,8 @@ interface SetupOptions {
     open?: boolean;
     /** The house's tier; 3 is the first with a second room. */
     tier?: number;
+    /** Extra providers — the 3D toggle's device gate, say. */
+    providers?: Provider[];
 }
 
 async function setup(stocked: { itemId: string; qty: number }[] = [], options: SetupOptions = {}) {
@@ -230,6 +236,7 @@ async function setup(stocked: { itemId: string; qty: number }[] = [], options: S
             { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
             { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
+            ...(options.providers ?? []),
         ],
     });
 
@@ -1413,5 +1420,134 @@ describe('HomeEditorComponent — a refusal reaches the screen, not only the rea
 
         const line = (ui.fixture.nativeElement as HTMLElement).querySelector('.announce')!;
         expect(line.textContent).toContain('story.home.editor.placed');
+    });
+});
+
+/**
+ * The 2D/3D toggle (ticket #1583, step 2): a native button in the editor
+ * with `aria-pressed`, a translated name and its own bindable action (V /
+ * L3), behind `BALANCE.home3dEnabled` and the device gate. The choice is the
+ * DEVICE's — localStorage, never the save — and the 3D view's own chrome is
+ * `home-3d-overlay.component.spec.ts`'s.
+ */
+describe('HomeEditorComponent — the 2D/3D toggle', () => {
+    async function setup3d(opts: { enabled?: boolean; block?: Home3dDeviceBlock | null; stored?: '2d' | '3d' } = {}) {
+        if (opts.stored) localStorage.setItem(HOME_RENDERER_STORAGE_KEY, opts.stored);
+        const device = vi.fn(() => opts.block ?? null);
+        const ui = await setup([], {
+            open: false,
+            providers: [{ provide: HOME_3D_DEVICE, useValue: device }],
+        });
+        const home3d = TestBed.inject(Home3dOverlayService);
+        home3d.setForced(opts.enabled ?? true);
+        await ui.store.openEditor();
+        ui.fixture.detectChanges();
+        const root: HTMLElement = ui.fixture.nativeElement;
+        const button = () => root.querySelector<HTMLButtonElement>('.view-3d');
+        return { ...ui, home3d, device, root, button };
+    }
+
+    afterEach(() => localStorage.removeItem(HOME_RENDERER_STORAGE_KEY));
+
+    it('does not exist while the feature is off', async () => {
+        const ui = await setup3d({ enabled: false });
+        expect(ui.button()).toBeNull();
+        const event = ui.press('v');
+        expect(event.defaultPrevented).toBe(false);
+        expect(ui.home3d.isOpen()).toBe(false);
+        expect(legendOf(ui.root).some(entry => entry.includes('story.home.editor.action.view-3d'))).toBe(false);
+    });
+
+    it('is a native, named toggle button that is not pressed in the 2D editor', async () => {
+        const ui = await setup3d();
+        const button = ui.button()!;
+        expect(button.tagName).toBe('BUTTON');
+        expect(button.type).toBe('button');
+        expect(button.getAttribute('aria-pressed')).toBe('false');
+        expect(button.disabled).toBe(false);
+        expect(button.textContent).toContain('story.home.editor.action.view-3d');
+        // The binding is in the legend beside every other verb.
+        expect(legendOf(ui.root)).toContain('V story.home.editor.action.view-3d');
+    });
+
+    it('switches to 3D by click, remembering the choice on this device and not in the save', async () => {
+        const ui = await setup3d();
+        const saved = JSON.stringify(ui.save.home);
+        ui.button()!.click();
+        ui.fixture.detectChanges();
+        expect(ui.home3d.isOpen()).toBe(true);
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
+        expect(ui.button()!.getAttribute('aria-pressed')).toBe('true');
+        expect(JSON.stringify(ui.save.home)).toBe(saved);
+    });
+
+    it('switches to 3D by its key and by its pad button — the same action, remappable', async () => {
+        const keyed = await setup3d();
+        const event = keyed.press('v');
+        expect(event.defaultPrevented).toBe(true);
+        expect(keyed.home3d.isOpen()).toBe(true);
+        await keyed.home3d.show2d();
+        TestBed.resetTestingModule();
+
+        const padded = await setup3d();
+        padded.pad.press(LibGamepadButton.L3);
+        expect(padded.home3d.isOpen()).toBe(true);
+        await padded.home3d.show2d();
+        TestBed.resetTestingModule();
+
+        const remapped = await setup3d();
+        remapped.bindings.setBinding(INPUT_ACTIONS.HOME_VIEW_3D, { keys: ['k'] });
+        expect(remapped.press('v').defaultPrevented).toBe(false);
+        remapped.press('k');
+        expect(remapped.home3d.isOpen()).toBe(true);
+    });
+
+    it('is disabled with the reason in words beside it when the device cannot draw 3D', async () => {
+        const ui = await setup3d({ block: 'no-webgl' });
+        const button = ui.button()!;
+        expect(button.disabled).toBe(true);
+        const reason = ui.root.querySelector(`#${button.getAttribute('aria-describedby')}`);
+        expect(reason?.textContent?.trim()).toBe('story.home.editor.view-3d-off.no-webgl');
+        // The key is left alone rather than swallowed by a switch that cannot happen.
+        expect(ui.press('v').defaultPrevented).toBe(false);
+        expect(ui.home3d.isOpen()).toBe(false);
+        expect(legendOf(ui.root).some(entry => entry.includes('view-3d'))).toBe(false);
+    });
+
+    it('says so when the browser asked to save data', async () => {
+        const ui = await setup3d({ block: 'save-data' });
+        expect(ui.root.querySelector('.view-reason')?.textContent?.trim()).toBe('story.home.editor.view-3d-off.save-data');
+    });
+
+    it('asks the device once per editor visit, not per change detection', async () => {
+        const ui = await setup3d();
+        ui.fixture.detectChanges();
+        ui.press('ArrowDown');
+        ui.fixture.detectChanges();
+        expect(ui.device).toHaveBeenCalledOnce();
+    });
+
+    it('reopens in 3D for a player who left it in 3D — on a device that can', async () => {
+        const remembered = await setup3d({ stored: '3d' });
+        expect(remembered.home3d.isOpen()).toBe(true);
+        await remembered.home3d.show2d();
+        TestBed.resetTestingModule();
+
+        const blocked = await setup3d({ stored: '3d', block: 'no-webgl' });
+        expect(blocked.home3d.isOpen()).toBe(false);
+        TestBed.resetTestingModule();
+        localStorage.removeItem(HOME_RENDERER_STORAGE_KEY);
+
+        const fresh = await setup3d();
+        expect(fresh.home3d.isOpen()).toBe(false);
+    });
+
+    it('takes the 3D view down with the editor it is a view of', async () => {
+        const ui = await setup3d();
+        ui.button()!.click();
+        expect(ui.home3d.isOpen()).toBe(true);
+        ui.store.setInsideHouse(false);
+        ui.fixture.detectChanges();
+        expect(ui.home3d.isOpen()).toBe(false);
     });
 });

@@ -7,10 +7,12 @@ import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { Home3dOverlayService } from '../../../../core/services/home/home-3d-overlay.service';
 import {
     DEFAULT_INPUT_BINDINGS,
     HELD_ACTIONS,
     INPUT_ACTION_GROUPS,
+    INPUT_ACTIONS,
     eventToken,
     findBindingConflict,
     heldKeyToken,
@@ -294,14 +296,24 @@ export class ControlsDialogComponent {
 
     protected readonly groupLabelKeys = GROUP_LABEL_KEYS;
 
+    private readonly home3d = inject(Home3dOverlayService);
+
+    /**
+     * An action whose feature is switched off is not listed: a row for a
+     * control that does nothing anywhere is a puzzle, not a setting. Today
+     * that is only the home's 2D/3D toggle (`BALANCE.home3dEnabled`).
+     */
+    private readonly offered = (action: InputAction): boolean =>
+        action !== INPUT_ACTIONS.HOME_VIEW_3D || this.home3d.enabled();
+
     protected readonly sections: readonly ControlsSection[] = INPUT_ACTION_GROUPS.map(
         (group, index) => {
             const earlier = INPUT_ACTION_GROUPS.slice(0, index);
             const listed = (action: InputAction) => earlier.some(g => g.actions.includes(action));
             return {
                 id: group.id,
-                actions: group.actions.filter(action => !listed(action)),
-                shared: group.actions.filter(listed),
+                actions: group.actions.filter(action => this.offered(action) && !listed(action)),
+                shared: group.actions.filter(action => this.offered(action) && listed(action)),
             };
         },
     );
