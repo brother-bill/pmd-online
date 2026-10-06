@@ -992,7 +992,9 @@ function applyHitsHp(state: FloorSimState, hits: readonly ReplicatedHit[]): Floo
             enemies = {
                 ...(enemies ?? {}),
                 [enemyId]: {
-                    pos: prev?.pos ?? { x: -1, y: -1 },
+                    // A hit that moved its target (a thrown Warp Seed, doc 55
+                    // ticket 8) moves the shared copy with it.
+                    pos: hit.displacement ? { ...hit.displacement.to } : prev?.pos ?? { x: -1, y: -1 },
                     dir: prev?.dir ?? 'down',
                     hp: hit.hpAfter,
                     ...enemyIdentity(prev),

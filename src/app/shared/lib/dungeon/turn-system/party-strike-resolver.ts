@@ -16,7 +16,7 @@ import { logLine, type LogLine } from './log-line';
 import type { RemotePeerEntity } from './remote-peer-entity';
 import { replicatedHitsFromResults } from './replicated-hits';
 import { StatusEngine } from './status-engine';
-import type { ItemUseHandler, ItemResolution } from './item-use-handler';
+import type { HostThrowResolution, ItemUseHandler, ItemResolution } from './item-use-handler';
 
 /** The slice of a `strike` intent the resolver reads (doc 55 §4.2). */
 export interface PartyStrikeIntent {
@@ -390,4 +390,38 @@ export function resolvePartyItem(
     return withSeededRng(partyStrikeSeed(seed.floorSeed, mirror.peerId, seed.seq), () =>
         handler.resolveHostUse(itemKey, mirror, ctx, resolve),
     );
+}
+
+/** A thrown item as the floor host resolved it, with the lines it printed. */
+export interface PartyThrowResolution extends HostThrowResolution {
+    log: LogLine[];
+}
+
+/**
+ * FLOOR HOST: a thrown item (doc 55 ticket 8), on the action's private
+ * stream like a strike, through the host's engine seen the way a strike
+ * sees it: every line into the outcome's log, the resolver's own draws
+ * dropped, and a warped enemy NOT announced as a step of its own — the
+ * displacement rides the throw's hit, so it lands with the throw on every
+ * screen instead of ahead of its flight. Stand the mirror on its ordered tile
+ * facing the way it threw, with its sheet folded on, before calling.
+ */
+export function resolvePartyThrow(
+    handler: ItemUseHandler,
+    ctx: TurnEngineContext,
+    mirror: RemotePeerEntity,
+    itemKey: string,
+    seed: PartyStrikeSeed,
+): PartyThrowResolution {
+    const log: LogLine[] = [];
+    const context = capturingContext(ctx, () => ({
+        addMessage: (key, params) => log.push(typeof key === 'string' ? logLine(key, params) : key),
+        captureCombatEvent: () => undefined,
+        // `TurnEngine.warpEntity` announces a warped enemy through this hook.
+        ...({ onEnemyActed: undefined } as Partial<TurnEngineContext>),
+    }));
+    const resolution = withSeededRng(partyStrikeSeed(seed.floorSeed, mirror.peerId, seed.seq), () =>
+        handler.resolveHostThrow(itemKey, mirror, context),
+    );
+    return { ...resolution, log };
 }
