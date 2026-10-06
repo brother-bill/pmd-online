@@ -324,8 +324,14 @@ export class PmdTabStripComponent<K extends string = string> {
      * Who the strip answers to: a CDK dialog (the default — only the dialog
      * the pad is driving) or an overlay that owns input while it is up (any
      * time no dialog is open over it). See "Outside a dialog" above.
+     *
+     * `surface` is an overlay mounted INSIDE a full-view surface — the home
+     * editor docked in the 3D view (ticket #1583). It behaves as an overlay
+     * (Up/Down handed back, focus re-homed by the host), but answers while
+     * the surface is the thing being driven, as a dialog's strip does: the
+     * surface's own modal hold keeps "is a dialog open" true the whole time.
      */
-    readonly owner = input<'dialog' | 'overlay'>('dialog');
+    readonly owner = input<'dialog' | 'overlay' | 'surface'>('dialog');
 
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly documentRef = inject(DOCUMENT);
@@ -433,7 +439,7 @@ export class PmdTabStripComponent<K extends string = string> {
             case 'ArrowDown':
                 // An overlay steers its own lists with these; left unhandled
                 // they bubble to it, which is the whole of "handed back".
-                if (this.owner() === 'overlay') return;
+                if (this.owner() !== 'dialog') return;
                 this.dialogs.walkFocus(event.key === 'ArrowDown' ? 1 : -1);
                 break;
             default:
@@ -494,7 +500,7 @@ export class PmdTabStripComponent<K extends string = string> {
         // After the next render, never now: the panel to focus into does not
         // exist yet — this press is what builds it.
         // An overlay re-homes focus itself (see "Outside a dialog").
-        if (!keepInStrip && this.owner() === 'overlay') return;
+        if (!keepInStrip && this.owner() !== 'dialog') return;
         afterNextRender(() => (keepInStrip ? this.focusSelectedTab() : this.focusPanel(key)), {
             injector: this.injector,
         });

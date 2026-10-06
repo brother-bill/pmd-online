@@ -123,6 +123,40 @@ describe('PmdOrbitCamera — an injected orbit config', () => {
         expect(cam.step(10).az).toBeCloseTo(CUSTOM.startAzimuth + 10 * CUSTOM.keyRadPerSec, 12);
     });
 
+    it('turns and zooms on a view\'s own commands, inside the same clamps', () => {
+        const arc: OrbitConfig = { ...CUSTOM, startAzimuth: 0, minAzimuth: -0.7, maxAzimuth: 0.7 };
+        const cam = camera(arc);
+        cam.turn(-0.3, 0);
+        expect(cam.step(0).az).toBeCloseTo(0.3, 12);
+        cam.turn(-5, 5);
+        const pose = cam.step(0);
+        expect(pose.az).toBe(0.7);
+        expect(pose.polar).toBe(arc.minPolar);
+        cam.zoom(-100);
+        expect(cam.step(0).dist).toBe(arc.minDistance);
+        cam.zoom(100);
+        expect(cam.step(0).dist).toBe(arc.maxDistance);
+    });
+
+    it('leaves the left stick and the triggers alone when the config says they are not the camera\'s', () => {
+        const axes = [1, 0, 0, 0];
+        const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
+        buttons[LibGamepadButton.LT] = { pressed: true, touched: true, value: 1 };
+        const pad = { axes, buttons } as unknown as Gamepad;
+        const free = camera(CUSTOM);
+        const moved = free.step(1, pad);
+        expect(moved.az).not.toBe(CUSTOM.startAzimuth);
+        expect(moved.dist).not.toBe(CUSTOM.startDistance);
+
+        const held = camera({ ...CUSTOM, leftStickOrbits: false, triggersZoom: false });
+        const still = held.step(1, pad);
+        expect(still.az).toBe(CUSTOM.startAzimuth);
+        expect(still.dist).toBe(CUSTOM.startDistance);
+        // The right stick still orbits.
+        const right = held.step(1, { axes: [0, 0, 1, 0], buttons } as unknown as Gamepad);
+        expect(right.az).not.toBe(CUSTOM.startAzimuth);
+    });
+
     it('the café still orbits on the lake numbers it shipped with', () => {
         expect(CAFE_3D.orbit).toBe(FISHING_3D.orbit);
     });

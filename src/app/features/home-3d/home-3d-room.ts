@@ -31,6 +31,79 @@ interface CardVisual {
     readonly mesh: THREE.Mesh;
 }
 
+/** One placed piece as drawn: its mesh, and its contact shadow if it has one. */
+interface PieceVisual {
+    readonly piece: Home3dPiece;
+    readonly mesh: THREE.Mesh;
+    readonly shadow: THREE.Mesh | null;
+}
+
+/** How a piece's mesh is drawn: the room's, opaque, or the cursor's ghost. */
+export interface Home3dPieceLook {
+    /** Below 1: see-through, and never hiding what is behind it from the depth test. */
+    readonly opacity?: number;
+}
+
+/**
+ * One piece's mesh — a card, a floor decal or a wall decal, positioned —
+ * shared by the room and the cursor's ghost so the two cannot draw a piece
+ * differently. Invisible until its picture is in (a flash of tint reads as
+ * a bug), its tint if the picture never comes.
+ */
+export function home3dPieceMesh(
+    piece: Home3dPiece,
+    art: Home3dImageArt | null,
+    textures: Home3dTextureSource,
+    alive: () => boolean,
+    look: Home3dPieceLook = {},
+): THREE.Mesh {
+    const ghost = (look.opacity ?? 1) < 1;
+    const material = new THREE.MeshBasicMaterial({
+        color: art ? 0xffffff : piece.tint,
+        alphaTest: 0.5,
+        side: THREE.DoubleSide,
+        transparent: ghost,
+        opacity: look.opacity ?? 1,
+        depthWrite: !ghost,
+    });
+    const geometry = new THREE.PlaneGeometry(piece.w, piece.h);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = `home-3d-${piece.kind}:${piece.instanceId}`;
+    mesh.userData['furnitureId'] = piece.furnitureId;
+    if (piece.flipX) mesh.scale.x = -1;
+
+    if (piece.kind === 'card') {
+        // Pivot on the bottom-centre, so the card turns about its feet.
+        geometry.translate(0, piece.h / 2, 0);
+    } else if (piece.kind === 'floor') {
+        // Flat, the art's top reaching back (-z), as it reads from above in 2D.
+        geometry.rotateX(-Math.PI / 2);
+    }
+    mesh.position.set(piece.x, piece.y, piece.z);
+
+    if (!art) return mesh;
+    mesh.visible = false;
+    void textures.load(art).then(
+        texture => {
+            if (!alive()) return;
+            material.map = texture;
+            material.needsUpdate = true;
+            mesh.visible = true;
+        },
+        () => {
+            if (!alive()) return;
+            material.color.set(piece.tint);
+            mesh.visible = true;
+        },
+    );
+    return mesh;
+}
+
+/** A piece's identity as drawn: the same instance moved or re-hosted is a new picture. */
+function pieceKey(piece: Home3dPiece): string {
+    return `${piece.instanceId}@${piece.x},${piece.y},${piece.z}`;
+}
+
 /**
  * The home's room as three.js objects (ticket #1583, step 2), with no
  * renderer: the scene owns the renderer and the loop, this owns what they
@@ -53,15 +126,16 @@ export class Home3dRoom {
     readonly group = new THREE.Group();
     private readonly cards: CardVisual[] = [];
     private readonly shadows = new THREE.Group();
+    /** Every drawn piece, by `pieceKey`, in placement order. */
+    private readonly pieces = new Map<string, PieceVisual>();
     /** Repeating copies of shared textures: the registry owns the originals, this owns these. */
     private readonly repeats: THREE.Texture[] = [];
-    private readonly counted: Home3dRoomCounts;
     private disposed = false;
 
     constructor(
         readonly shell: Home3dShell,
         pieces: readonly Home3dPiece[],
-        art: Home3dRoomArt,
+        private readonly art: Home3dRoomArt,
         private readonly textures: Home3dTextureSource,
     ) {
         this.group.name = 'home-3d-room';
@@ -69,25 +143,51 @@ export class Home3dRoom {
         this.group.add(this.shadows);
         this.buildFloor(art.floor);
         this.buildWalls(art.wall, art.trim);
+        this.sync(pieces);
+    }
+
+    counts(): Home3dRoomCounts {
         let cards = 0;
         let floorDecals = 0;
         let wallDecals = 0;
-        for (const piece of pieces) {
-            this.addPiece(piece, art.furniture(piece));
+        for (const { piece } of this.pieces.values()) {
             if (piece.kind === 'card') cards++;
             else if (piece.kind === 'floor') floorDecals++;
             else wallDecals++;
         }
-        this.counted = { furniture: pieces.length, cards, floorDecals, wallDecals };
-    }
-
-    counts(): Home3dRoomCounts {
-        return this.counted;
+        return { furniture: this.pieces.size, cards, floorDecals, wallDecals };
     }
 
     /** The standing pieces' meshes, in placement order. */
     cardMeshes(): THREE.Mesh[] {
         return this.cards.map(card => card.mesh);
+    }
+
+    /** The instance ids drawn, in placement order — the e2e probe's view of the room. */
+    instanceIds(): string[] {
+        return [...this.pieces.values()].map(({ piece }) => piece.instanceId);
+    }
+
+    /**
+     * Draw exactly `pieces` (step 3: the room changes while the view is up).
+     * A piece already drawn where it stands is kept, texture and all; a
+     * piece gone is freed; a new one is built. The shell — floor, walls —
+     * is the scene's to rebuild when the room itself changes.
+     */
+    sync(pieces: readonly Home3dPiece[]): void {
+        if (this.disposed) return;
+        const wanted = new Map(pieces.map(piece => [pieceKey(piece), piece]));
+        for (const [key, visual] of this.pieces) {
+            if (wanted.has(key)) continue;
+            disposeObject(visual.mesh);
+            if (visual.shadow) disposeObject(visual.shadow);
+            this.pieces.delete(key);
+            const card = this.cards.findIndex(entry => entry.mesh === visual.mesh);
+            if (card >= 0) this.cards.splice(card, 1);
+        }
+        for (const [key, piece] of wanted) {
+            if (!this.pieces.has(key)) this.pieces.set(key, this.addPiece(piece, this.art.furniture(piece)));
+        }
     }
 
     /** Turn every card to the camera, about the vertical axis only. */
@@ -106,6 +206,7 @@ export class Home3dRoom {
         for (const texture of this.repeats) texture.dispose();
         this.repeats.length = 0;
         this.cards.length = 0;
+        this.pieces.clear();
     }
 
     private buildFloor(surface: Home3dSurfaceArt): void {
@@ -169,52 +270,18 @@ export class Home3dRoom {
         );
     }
 
-    private addPiece(piece: Home3dPiece, art: Home3dImageArt | null): void {
-        const material = new THREE.MeshBasicMaterial({
-            color: art ? 0xffffff : piece.tint,
-            alphaTest: 0.5,
-            side: THREE.DoubleSide,
-        });
-        const geometry = new THREE.PlaneGeometry(piece.w, piece.h);
-        const mesh = new THREE.Mesh(geometry, material);
-        mesh.name = `home-3d-${piece.kind}:${piece.instanceId}`;
-        mesh.userData['furnitureId'] = piece.furnitureId;
-        if (piece.flipX) mesh.scale.x = -1;
-
+    private addPiece(piece: Home3dPiece, art: Home3dImageArt | null): PieceVisual {
+        const mesh = home3dPieceMesh(piece, art, this.textures, () => !this.disposed && mesh.parent !== null);
+        let shadow: THREE.Mesh | null = null;
         if (piece.kind === 'card') {
-            // Pivot on the bottom-centre, so the card turns about its feet.
-            geometry.translate(0, piece.h / 2, 0);
-            mesh.position.set(piece.x, piece.y, piece.z);
             this.cards.push({ piece, mesh });
-            if (piece.shadow) this.addShadow(piece.shadow);
-        } else if (piece.kind === 'floor') {
-            // Flat, the art's top reaching back (-z), as it reads from above in 2D.
-            geometry.rotateX(-Math.PI / 2);
-            mesh.position.set(piece.x, piece.y, piece.z);
-        } else {
-            mesh.position.set(piece.x, piece.y, piece.z);
+            if (piece.shadow) shadow = this.addShadow(piece.shadow);
         }
         this.group.add(mesh);
-
-        if (!art) return;
-        // Invisible until the picture is in: a flash of tint reads as a bug.
-        mesh.visible = false;
-        void this.textures.load(art).then(
-            texture => {
-                if (this.disposed) return;
-                material.map = texture;
-                material.needsUpdate = true;
-                mesh.visible = true;
-            },
-            () => {
-                if (this.disposed) return;
-                material.color.set(piece.tint);
-                mesh.visible = true;
-            },
-        );
+        return { piece, mesh, shadow };
     }
 
-    private addShadow(shadow: NonNullable<Home3dCard['shadow']>): void {
+    private addShadow(shadow: NonNullable<Home3dCard['shadow']>): THREE.Mesh {
         const blob = new THREE.Mesh(
             new THREE.CircleGeometry(0.5, 16),
             new THREE.MeshBasicMaterial({
@@ -228,5 +295,6 @@ export class Home3dRoom {
         blob.scale.set(shadow.w, shadow.d, 1);
         blob.position.set(shadow.x, HOME_3D.floorLift.shadow, shadow.z);
         this.shadows.add(blob);
+        return blob;
     }
 }
