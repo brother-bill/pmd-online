@@ -406,6 +406,26 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             expect(ui.store.room()!.placed).toHaveLength(0);
         });
 
+        it('the docked legend lists the camera beside the editor: its keys, then the pad\'s stick and buttons', async () => {
+            const ui = await setup();
+            const legend = () => {
+                ui.fixture.detectChanges();
+                return Array.from(ui.root.querySelectorAll('.legend-entry')).map(entry => entry.textContent!.replace(/\s+/g, ' ').trim());
+            };
+            TestBed.inject(InputDeviceService).use('keyboard');
+            expect(legend()).toEqual(expect.arrayContaining([
+                'Z/X story.home.editor.legend.orbit',
+                '-/= story.home.editor.legend.zoom',
+                'C story.home.editor.legend.recentre',
+            ]));
+            TestBed.inject(InputDeviceService).use('gamepad');
+            expect(legend()).toEqual(expect.arrayContaining([
+                'RS story.home.editor.legend.orbit',
+                'LT/RT story.home.editor.legend.zoom',
+                'R3 story.home.editor.legend.recentre',
+            ]));
+        });
+
         it('the touch d-pad stays, and moves the cursor', async () => {
             const ui = await setup();
             TestBed.inject(InputDeviceService).use('touch');
