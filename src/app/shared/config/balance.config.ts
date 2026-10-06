@@ -2353,6 +2353,37 @@ export const BALANCE = {
      * The tent has no editable interior grid.
      */
     homeRoomsByTier: [[], [[8, 6]], [[12, 8]], [[12, 8], [8, 6]], [[12, 8], [8, 6]]],
+    /**
+     * The interior's lighting pass and trim (ticket #1583) — what turns a
+     * flat brown box into a room. Read by `interior-set.ts` and, for the
+     * ambient tint, by the plot scene's light overlay.
+     *
+     *  - `wallShadow`: the contact shadow the back wall casts on floor row 1,
+     *    drawn as two stacked bands (the full `px` at `alpha`, then the top
+     *    half again) so it darkens toward the wall instead of ending in a line.
+     *  - `sidePx` / `lipPx`: the thin side-wall strips down the room's edges
+     *    and the front lip along its bottom, which has a gap at the door.
+     *  - `door`: the threshold, lit from outside — a soft wash over the door
+     *    cell and a brighter sill where the lip is missing. It replaced a
+     *    dark `0x3a2c20` square that read as a hole in the floor.
+     *  - `styles`: per structure (`HomeStyleId`), the ambient tint laid over
+     *    the room when no swatch or rug declares a `light` of its own (a
+     *    room-effects light REPLACES it, never stacks on it), and the trim
+     *    colour of the strips and the lip. Alphas stay under LIGHT_TINT's,
+     *    for the same WCAG 1.4.3 reason given there: the tint covers labels.
+     */
+    homeInterior: {
+        wallShadow: { px: 6, alpha: 0.22 },
+        sidePx: 3,
+        lipPx: 3,
+        door: { colour: 0xffe6b0, alpha: 0.28, sillAlpha: 0.55 },
+        styles: {
+            tent: { ambient: { colour: 0xffd9a0, alpha: 0.1 }, trim: 0x8a6a3e },
+            house: { ambient: { colour: 0xffc98a, alpha: 0.08 }, trim: 0x5b3b21 },
+            dome: { ambient: { colour: 0xc6d0ea, alpha: 0.08 }, trim: 0x5c5a60 },
+            hut: { ambient: { colour: 0xd6e6a8, alpha: 0.08 }, trim: 0x4e3a22 },
+        },
+    },
     // ─── Home visiting (doc 22 §6, T2c) ───
     /**
      * Party-layer snapshot budget in bytes (doc 22 §6.1: "≤ 12 KB … no
