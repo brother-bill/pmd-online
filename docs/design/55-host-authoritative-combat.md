@@ -425,6 +425,13 @@ retry mechanism.** The gaps that matter once outcomes are host-only:
 
 ### §4.7 Level and stat parity (tickets 4–6)
 
+- **Only a dungeon recommended for Lv 70+ has a cap to share (owner,
+  2026-10-06; doc 02 §3.1).** Below `BALANCE.firstClearCapMinRecommendedLevel`
+  `firstClearLevelCap` returns null whatever the records say, so an uncleared
+  member, a silent one (§5.1) and a late joiner (§5.2) cap nobody there. The
+  exchange below still runs and may still send `hostFirstClear`; it is
+  harmless, because every client derives the cap from the same function.
+  Everything else in this section is about the dungeons that cap.
 - **The run has one cap.** The starter collects every connected member's
   `cleared` through the existing mission-plan exchange
   (`collectMissionOffers`, `party-session.service.ts:2370-2394`). It sends

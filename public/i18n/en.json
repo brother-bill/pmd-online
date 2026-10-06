@@ -192,7 +192,7 @@
                 "affects": "Entering at Lv {{level}}: {{names}}",
                 "member": "{{species}} (Lv {{level}})",
                 "affects_none": "Nobody in your party is above it.",
-                "terms": "Moves are kept, and EXP still counts toward each Pokémon's real level. Clear it once and the cap lifts.",
+                "terms": "Only dungeons recommended for Lv {{min}}+ cap a first clear. Moves are kept, and EXP still counts toward each Pokémon's real level. Clear it once and the cap lifts.",
                 "party_self": "You have not cleared it yet, so everyone entering with you is capped to Lv {{level}}, even teammates who have cleared it.",
                 "party_any": "If anyone entering has not cleared it yet, everyone is capped to Lv {{level}}, you included.",
                 "rule_party": "First clear: party capped to Lv {{level}} if anyone entering has not cleared it",

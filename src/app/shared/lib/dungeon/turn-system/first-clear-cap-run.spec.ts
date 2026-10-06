@@ -9,6 +9,7 @@ vi.mock('phaser', async () =>
 );
 
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
+import { BALANCE } from '../../../config/balance.config';
 import { DUNGEON_REGISTRY, recommendedLevel } from '../../../config/dungeon-registry';
 import { DEFAULT_ALLY_TACTIC } from './ally-tactics';
 import { EntityGrid } from './entity-grid';
@@ -35,6 +36,16 @@ const REAL_LEVEL = 30;
 const CAP = 20;
 const QUARRY = { speciesName: 'Rattata', level: 20 };
 const DUNGEON_20 = DUNGEON_REGISTRY.find(def => recommendedLevel(def.index) === CAP)!;
+
+/**
+ * The party path needs a dungeon that caps at all: only one recommended for
+ * `BALANCE.firstClearCapMinRecommendedLevel` (70) or higher does (owner,
+ * 2026-10-06). The boundary one, so "exactly 70 caps" is exercised here too.
+ */
+const RUN_CAP = BALANCE.firstClearCapMinRecommendedLevel;
+const PARTY_LEVEL = RUN_CAP + 10;
+const CAPPING = DUNGEON_REGISTRY.find(def => recommendedLevel(def.index) === RUN_CAP)!;
+const PARTY_MEMBER = { level: PARTY_LEVEL, xp: xpForLevel(PARTY_LEVEL) } satisfies Partial<PmdRosterEntry>;
 
 function rosterEntry(overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry {
     return {
@@ -280,22 +291,26 @@ function combatView(stats: EntityStats) {
 describe('a party whose host HAS cleared it: each client caps its own team from its own record', () => {
     it('the newcomer is capped and the veteran is not, in the same dungeon', () => {
         const newcomer = bodyStats(
-            firstClearLevelCap(DUNGEON_20, { kind: 'expedition', cleared: false }),
+            firstClearLevelCap(CAPPING, { kind: 'expedition', cleared: false }),
+            PARTY_MEMBER,
         );
         const veteran = bodyStats(
-            firstClearLevelCap(DUNGEON_20, { kind: 'expedition', cleared: true }),
+            firstClearLevelCap(CAPPING, { kind: 'expedition', cleared: true }),
+            PARTY_MEMBER,
         );
 
-        expect(newcomer.level).toBe(CAP);
-        expect(veteran.level).toBe(REAL_LEVEL);
+        expect(newcomer.level).toBe(RUN_CAP);
+        expect(veteran.level).toBe(PARTY_LEVEL);
         expect(veteran.levelCap).toBeUndefined();
     });
 
     it('is the same answer with the host\'s word spelled out as "cleared"', () => {
-        for (const cleared of [false, true]) {
-            expect(
-                firstClearLevelCap(DUNGEON_20, { kind: 'expedition', cleared, hostFirstClear: false }),
-            ).toBe(firstClearLevelCap(DUNGEON_20, { kind: 'expedition', cleared }));
+        for (const def of [CAPPING, DUNGEON_20]) {
+            for (const cleared of [false, true]) {
+                expect(
+                    firstClearLevelCap(def, { kind: 'expedition', cleared, hostFirstClear: false }),
+                ).toBe(firstClearLevelCap(def, { kind: 'expedition', cleared }));
+            }
         }
     });
 
@@ -335,47 +350,50 @@ describe('a party whose host has NOT cleared it: everyone enters capped', () => 
     function memberBody(raw: unknown, ownRecord: { cleared: boolean }, overrides: Partial<PmdRosterEntry> = {}) {
         const start = parseRunStart(raw);
         expect(start).not.toBeNull();
+        const def = DUNGEON_REGISTRY.find(d => d.id === start!.dungeonId)!;
         return bodyStats(
-            firstClearLevelCap(DUNGEON_20, {
+            firstClearLevelCap(def, {
                 kind: 'expedition',
                 cleared: ownRecord.cleared,
                 hostFirstClear: start!.hostFirstClear === true,
             }),
-            overrides,
+            { ...PARTY_MEMBER, ...overrides },
         );
     }
 
-    const HOST_FIRST = { dungeonId: DUNGEON_20.id, runSeed: 7, hostFirstClear: true };
-    const HOST_CLEARED = { dungeonId: DUNGEON_20.id, runSeed: 7 };
+    const HOST_FIRST = { dungeonId: CAPPING.id, runSeed: 7, hostFirstClear: true };
+    const HOST_CLEARED = { dungeonId: CAPPING.id, runSeed: 7 };
 
     it('caps a member who HAS cleared it, at the same cap the host enters at', () => {
         const host = memberBody(HOST_FIRST, { cleared: false });
         const veteran = memberBody(HOST_FIRST, { cleared: true });
 
-        expect(host.level).toBe(CAP);
-        expect(veteran.level).toBe(CAP);
-        expect(veteran.levelCap).toBe(CAP);
-        // The rebuild is a native Lv 20 body's, not the real one scaled down.
-        expect(combatView(veteran)).toEqual(combatView(bodyStats(null, { level: CAP, xp: xpForLevel(CAP) })));
+        expect(host.level).toBe(RUN_CAP);
+        expect(veteran.level).toBe(RUN_CAP);
+        expect(veteran.levelCap).toBe(RUN_CAP);
+        // The rebuild is a native body's at the cap, not the real one scaled down.
+        expect(combatView(veteran)).toEqual(
+            combatView(bodyStats(null, { level: RUN_CAP, xp: xpForLevel(RUN_CAP) })),
+        );
     });
 
     it('banks the veteran\'s real XP, so the save keeps the real level', async () => {
         const veteran = memberBody(HOST_FIRST, { cleared: true });
-        expect(veteran.xp).toBeGreaterThanOrEqual(xpForLevel(REAL_LEVEL));
+        expect(veteran.xp).toBeGreaterThanOrEqual(xpForLevel(PARTY_LEVEL));
         // What persistence writes back is the real level, never the cap.
-        expect(bankedLevel(veteran)).toBe(REAL_LEVEL);
+        expect(bankedLevel(veteran)).toBe(PARTY_LEVEL);
 
         const { engine } = makeEngine(veteran);
         const before = veteran.xp ?? 0;
-        await engine.awardSharedExperience(QUARRY, 1);
+        await engine.awardSharedExperience({ speciesName: 'Rattata', level: RUN_CAP }, 1);
         expect(veteran.xp ?? 0).toBeGreaterThan(before);
-        expect(veteran.level).toBe(CAP);
-        expect(bankedLevel(veteran)).toBeGreaterThanOrEqual(REAL_LEVEL);
+        expect(veteran.level).toBe(RUN_CAP);
+        expect(bankedLevel(veteran)).toBeGreaterThanOrEqual(PARTY_LEVEL);
     });
 
     it('leaves a member already under the cap exactly as saved', () => {
         const saved = rosterEntry({ level: 12, xp: xpForLevel(12) });
-        const cap = firstClearLevelCap(DUNGEON_20, {
+        const cap = firstClearLevelCap(CAPPING, {
             kind: 'expedition',
             cleared: true,
             hostFirstClear: true,
@@ -386,8 +404,8 @@ describe('a party whose host has NOT cleared it: everyone enters capped', () => 
     });
 
     it('changes nothing when the host has cleared it: the veteran is uncapped again', () => {
-        expect(memberBody(HOST_CLEARED, { cleared: true }).level).toBe(REAL_LEVEL);
-        expect(memberBody(HOST_CLEARED, { cleared: false }).level).toBe(CAP);
+        expect(memberBody(HOST_CLEARED, { cleared: true }).level).toBe(PARTY_LEVEL);
+        expect(memberBody(HOST_CLEARED, { cleared: false }).level).toBe(RUN_CAP);
     });
 
     it('a host on an older build sends no field, which reads as each member\'s own record', () => {
@@ -401,9 +419,41 @@ describe('a party whose host has NOT cleared it: everyone enters capped', () => 
     it('the pit and a raid never take it, whatever the host says', () => {
         for (const kind of ['pit', 'raid', 'dojo'] as const) {
             expect(
-                firstClearLevelCap(DUNGEON_20, { kind, cleared: true, hostFirstClear: true }),
+                firstClearLevelCap(CAPPING, { kind, cleared: true, hostFirstClear: true }),
                 kind,
             ).toBeNull();
         }
+    });
+
+    /**
+     * Below the threshold the exchange may still run and the run start may
+     * still carry `hostFirstClear`, but nobody is capped (owner, 2026-10-06).
+     */
+    describe('in a dungeon recommended below Lv 70', () => {
+        const LOW_FIRST = { dungeonId: DUNGEON_20.id, runSeed: 7, hostFirstClear: true };
+        const LOW_CLEARED = { dungeonId: DUNGEON_20.id, runSeed: 7 };
+
+        it('an uncleared member caps nobody: the host, the veteran and the newcomer enter at their own level', () => {
+            for (const cleared of [false, true]) {
+                const body = memberBody(LOW_FIRST, { cleared });
+                expect(body.level, `cleared=${cleared}`).toBe(PARTY_LEVEL);
+                expect(body.levelCap, `cleared=${cleared}`).toBeUndefined();
+            }
+        });
+
+        it('a late joiner who has not cleared it enters uncapped', () => {
+            const lateJoiner = memberBody(LOW_CLEARED, { cleared: false });
+            expect(lateJoiner.level).toBe(PARTY_LEVEL);
+            expect(lateJoiner.levelCap).toBeUndefined();
+        });
+
+        it('the host mirrors every member at full strength', () => {
+            const newcomer = memberBody(LOW_FIRST, { cleared: false });
+            const mirror = new RemotePeerEntity('ddd-newcomer', 'Pikachu', PARTY_LEVEL, { x: 3, y: 3 });
+
+            applyPeerPresenceToMirror(mirror, presenceOf(newcomer));
+
+            expect(combatView(mirror.stats)).toEqual(combatView(bodyStats(null, PARTY_MEMBER)));
+        });
     });
 });

@@ -12,6 +12,14 @@ import { levelForXp, xpForLevel } from './xp-engine';
  * (`BALANCE.starterLevel`). Once the dungeon is cleared the cap is gone for
  * good.
  *
+ * Only a dungeon recommended for `BALANCE.firstClearCapMinRecommendedLevel`
+ * (70) or higher caps at all (owner, 2026-10-06, from player feedback: a cap
+ * on every dungeon was too restrictive). Below it there is no cap — solo, in
+ * a party with an uncleared member, or for a late joiner — and the gate shows
+ * no cap line. That rule lives in `firstClearLevelCap` and nowhere else; the
+ * gate's preview, the party exchange, remote-peer sheets and persistence all
+ * read the cap from it.
+ *
  * It is the dojo's level sync (`dojo/level-sync.ts`) pointed at a real
  * expedition, and it reuses that module's row, so the gate's preview and
  * the party that walks in are the same computation:
@@ -63,12 +71,16 @@ export type CapRunKind = 'expedition' | 'pit' | 'raid' | 'dojo';
 /**
  * The first-clear cap for a run, or null for none.
  *
- * - An expedition into a dungeon this save has not cleared, or one some
+ * - A dungeon recommended below `BALANCE.firstClearCapMinRecommendedLevel`:
+ *   null, whatever anyone's record says — `hostFirstClear` included, so the
+ *   party exchange may still run for it and caps nobody.
+ * - An expedition into a capping dungeon this save has not cleared, or one some
  *   member of the party has not (`hostFirstClear`) whatever this save says:
  *   the dungeon's `recommendedLevel` — the one source, the same number the
  *   gate states —
- *   floored at `BALANCE.starterLevel`, so the early dungeons recommended
- *   below it (Tiny Woods, Lv 3) never pull a new save's starters down.
+ *   floored at `BALANCE.starterLevel` (moot while the threshold sits far
+ *   above it, kept so a lowered threshold never pulls a new save's starters
+ *   down to an early dungeon's Lv 3).
  * - Cleared, and every member of the run (if any) has cleared it too: null.
  *   A solo run never comes back under the cap; a party run only under some
  *   member's first.
@@ -88,8 +100,10 @@ export function firstClearLevelCap(
     },
 ): number | null {
     if (!def || opts.kind !== 'expedition') return null;
+    const recommended = recommendedLevel(def.index);
+    if (recommended < BALANCE.firstClearCapMinRecommendedLevel) return null;
     if (opts.cleared && !opts.hostFirstClear) return null;
-    return Math.max(recommendedLevel(def.index), BALANCE.starterLevel);
+    return Math.max(recommended, BALANCE.starterLevel);
 }
 
 /**
