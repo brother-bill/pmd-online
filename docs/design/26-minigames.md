@@ -1395,8 +1395,8 @@ unchanged: it is "Dance now", for when nobody else is there.
   coordinator stays at ~3.8/s, inside the relay's 6/s.
 
 **`RhythmService` in the lobby (ticket 6).** The run orchestrator follows the
-session's lobby; nothing calls it yet (ticket 7 points the star at it), so the
-club still calls `start()`. Spec: `rhythm-lobby-run.spec.ts`.
+session's lobby; the star reaches it through the choices below (ticket 7).
+Spec: `rhythm-lobby-run.spec.ts`.
 
 - `openLobby(chartId)` loads and clips the chart, fingerprints it and starts
   `prepareSynced` BEFORE asking the session, so the count-in waits on nothing.
@@ -1411,6 +1411,52 @@ club still calls `start()`. Spec: `rhythm-lobby-run.spec.ts`.
 - `RhythmEvent.note` (the chart index, on a hit or a miss) is what `judge()`
   forwards as `{ note, judgement }` through `session.report` in a synced run.
   The payout is unchanged: our own machine, once per `runId`.
+
+**The lobby panel and the star's choices (ticket 7, 2026-10-06).** Specs:
+`rhythm-lobby-panel.spec.ts` (the panel per mode, the live region, the pad),
+`club-lobby.spec.ts` (the star's choice), and the `roomRun` / `choose` blocks
+of `rhythm-lobby.spec.ts` / `rhythm-lobby-run.spec.ts`.
+
+- **The star.** `ClubScene.startRun` asks `starEntry(peersHere().length)`.
+  Alone on the floor (muted strangers do not count) it is the old immediate
+  `start()`, still advertised and joinable late. With company it is
+  `RhythmService.choose()`: phase `choose`, nothing loaded and nothing sent
+  until a choice. The choices are ONE of "Open a dance lobby" (nothing
+  advertised), "Join <host>'s lobby" (a lobby advertised) or "Join the song"
+  (a run playing), then "Dance alone" and Leave. "Open" is not offered beside
+  an advertised lobby, because `openLobby()` would join that lobby anyway (one
+  discoverable run per club).
+- **What the floor knows** is `RhythmSessionService.roomRun`: `selectRun()`'s
+  run as `lobby` or `playing`, its host by the party's name, and a lobby's
+  member count as this client has heard it. A lobby member answers a
+  newcomer's first hello with a targeted participant update, so somebody who
+  walks in after the lobby filled still counts it right. No wire change.
+- **`RhythmLobbyPanelComponent`** is display-only and owns its own styles
+  (the overlay's 12 kB budget). The overlay hands it a `RhythmLobbyView` and
+  answers its `RhythmLobbyAction`s. Its modes: `choose`, `open` (members with
+  "Ready" / "Not ready" and "Host" as text, Ready as `aria-pressed`, Start
+  for the host only, the all-ready countdown), `started` ("The song started —
+  join now?"), `full` and `incompatible` (Dance alone first), and `closed`
+  (the lobby ended idle).
+- **Input.** The overlay's `.panel` wrapper is the `claimInput` element with
+  `guardConfirm`, because the panel opens under the press that asked for it.
+  Every control is a real button. Escape and Ⓑ are `close()`, which leaves the
+  lobby. Focus goes to the first control when the panel appears (always the
+  player's own doing) and never moves for anybody else's.
+- **The live region** (the overlay's one polite region) says: opened or joined
+  once per lobby; "<name> joined / is ready / left", several at once as one
+  count per kind; "Starting in 3" once; "The song started without you"; the
+  refusals. The members who answer a fresh join inside
+  `lobbyArrivalQuietMs` are listed, not announced as arrivals. The countdown's
+  ticks (`lobbyCountdownTickMs`) redraw the number and are never announced,
+  and under reduced motion it does not pulse.
+- **The floor notice** is a second small polite region outside the overlay's
+  active block: "<name> opened a dance lobby — talk to the star to join", once
+  per lobby while we are on the floor. The star's canvas nameplate shows the
+  same news with the count (`starLobbyLine`), which is decorative.
+- `syncNotice` has `refused-full` now. A full lobby is the panel's `full`
+  mode. A solo run after a full `enter()` says "That dance was full" rather
+  than the incompatible-chart line every refusal used to get.
 
 ### What is still deferred, and why it is cheap
 

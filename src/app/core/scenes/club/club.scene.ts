@@ -64,6 +64,8 @@ import {
     sortClubActor,
     spotlightAngleDeg,
     spotlightCone,
+    starEntry,
+    starLobbyLine,
     stoolSpots,
     resolveClubVisit,
     wardrobePresence,
@@ -411,6 +413,10 @@ export class ClubScene extends BaseScene {
     private cones: Phaser.GameObjects.Graphics[] = [];
     private dancers: PMDAnimationDriver[] = [];
     private star: PMDAnimationDriver | null = null;
+    /** Under the star's nameplate: a lobby somebody else has open, and its count. */
+    private starLobbyLabel: Phaser.GameObjects.Text | null = null;
+    /** The text it was last given, so it re-rasterises only on a change. */
+    private starLobbyText = '';
     private reflections: Reflection[] = [];
 
     /** The RGB floor: the tile geometry, the quads drawing it, the palette. */
@@ -589,6 +595,7 @@ export class ClubScene extends BaseScene {
         }
 
         this.updatePrompts();
+        this.updateStarLobby();
 
         // PMD dance animations are short and not all of them loop; re-issuing
         // the play call is cheaper than inspecting each manifest's repeat.
@@ -1060,6 +1067,13 @@ export class ClubScene extends BaseScene {
             this.star = star.driver;
             this.playDance(star.driver, danceRow);
             this.nameplate(STAGE_CX, FLOOR_Y - 210, 'story.rhythm.club.star');
+            this.starLobbyLabel = addWorldText(this, 1, STAGE_CX, FLOOR_Y - 182, '', 18, {
+                color: '#ffd76a',
+                align: 'center',
+            })
+                .setOrigin(0.5)
+                .setDepth(DEPTH.text)
+                .setVisible(false);
         }
 
         // The DJ, up on the booth.
@@ -1906,6 +1920,27 @@ export class ClubScene extends BaseScene {
             .setVisible(true);
     }
 
+    /**
+     * The star's nameplate mentions a lobby somebody else has open, with its
+     * count (`starLobbyLine`). Canvas, so decorative: the overlay's floor
+     * notice says the same thing to a screen reader.
+     */
+    private updateStarLobby(): void {
+        const label = this.starLobbyLabel;
+        if (!label) return;
+        const line = starLobbyLine(this.rhythm.roomRun(), this.session.selfId);
+        const text = line
+            ? this.trans.instant('story.rhythm.lobby.nameplate', {
+                  name: line.name ?? this.trans.instant('story.rhythm.party.unnamed'),
+                  count: line.count,
+                  capacity: line.capacity,
+              })
+            : '';
+        if (text === this.starLobbyText) return;
+        this.starLobbyText = text;
+        label.setText(text).setVisible(text !== '');
+    }
+
     private async activate(): Promise<void> {
         if (!this.canInteract()) return;
         await this.nearestTarget?.act();
@@ -2027,9 +2062,17 @@ export class ClubScene extends BaseScene {
      * THE ENTRY POINT the star dancer's conversation lands on. Public so a
      * dialog, a test hook or a station handler can start a run without
      * reaching into the scene's internals.
+     *
+     * Alone on the floor it is today's immediate start; with anybody else
+     * here (muted strangers excluded, as everywhere) it is the star's
+     * choices — see `starEntry`.
      */
     async startRun(): Promise<void> {
         if (!this.scene.isActive() || this.rhythm.active()) return;
+        if (starEntry(this.peersHere().length) === 'choose') {
+            this.rhythm.choose(this.chartId);
+            return;
+        }
         await this.rhythm.start(this.chartId);
     }
 

@@ -45,16 +45,19 @@ import {
     type RhythmActiveRun,
     type RhythmLobby,
     type RhythmParticipantRow,
+    type RhythmRoomRun,
 } from './rhythm-session.service';
 import { RHYTHM_CLOCK } from './rhythm-transport';
 
 /**
  * Overlay-facing phase. `leadIn` is the count-in before the music starts.
+ * `choose`: the star's choices, offered when there is company on the floor
+ * (`choose()`) — nothing is loaded or sent until one is picked.
  * `lobby`: in a session lobby (`openLobby`), or just turned away from one —
  * `lobby` and `syncStatus` say which. Nothing is judged and the club's music
- * is left alone.
+ * is left alone in either.
  */
-export type RhythmPhase = 'idle' | 'loading' | 'lobby' | 'leadIn' | 'playing' | 'results' | 'error';
+export type RhythmPhase = 'idle' | 'choose' | 'loading' | 'lobby' | 'leadIn' | 'playing' | 'results' | 'error';
 
 /** Why a synchronized run would not have us. */
 export type RhythmRefusal = RhythmRejection | 'clock' | 'too-late';
@@ -183,6 +186,7 @@ export class RhythmService {
     private readonly _result = signal<RhythmResult | null>(null);
     private readonly _message = signal('');
     private readonly _syncStatus = signal<RhythmSyncStatus>({ kind: 'off' });
+    private readonly _chartId = signal(DEFAULT_CHART_ID);
 
     readonly phase = this._phase.asReadonly();
     readonly chart = this._chart.asReadonly();
@@ -209,6 +213,10 @@ export class RhythmService {
     readonly participants: () => readonly RhythmParticipantRow[] = this.session.participants;
     /** The lobby we opened or joined (`RhythmSessionService.lobby`). */
     readonly lobby: () => RhythmLobby | null = this.session.lobby;
+    /** The run the room advertises (`RhythmSessionService.roomRun`), for the star's choices. */
+    readonly roomRun: () => RhythmRoomRun | null = this.session.roomRun;
+    /** The chart the last run, lobby or choice was for — what the next one from the overlay is for. */
+    readonly chartId = this._chartId.asReadonly();
     /** Each peer's last judged notes in the shared run (`RhythmSessionService.peerHits`). Cosmetic. */
     readonly peerHits: () => ReadonlyMap<string, readonly RhythmHit[]> = this.session.peerHits;
     /**
@@ -242,12 +250,28 @@ export class RhythmService {
     }
 
     /**
+     * Offer the star's choices (doc 26 §10.6): the club calls this instead of
+     * `start()` when somebody else is on the floor, and the overlay's lobby
+     * panel offers a lobby, a song already playing, or a dance alone. Nothing
+     * is loaded and nothing goes on the wire until one is picked; `close()`
+     * is the way back out, like every other phase.
+     */
+    choose(chartId: string = DEFAULT_CHART_ID): void {
+        const phase = this._phase();
+        if (phase !== 'idle' && phase !== 'results') return;
+        // From the results: they are dismissed, exactly as Leave would.
+        if (phase === 'results') this.close();
+        this._chartId.set(chartId);
+        this._phase.set('choose');
+    }
+
+    /**
      * Start a run. Safe to call while one is already running (no-op), which
      * matters because the club's `[E]` prompt and a pad button can both fire
      * on the same frame.
      */
     async start(chartId: string = DEFAULT_CHART_ID): Promise<void> {
-        const token = this.begin();
+        const token = this.begin(chartId);
         if (token === null) return;
         const chart = await this.loadRunChart(chartId, token);
         if (!chart) return;
@@ -270,7 +294,7 @@ export class RhythmService {
      * `lobby` with `syncStatus` saying which (`refused`, `lobby-started`).
      */
     async openLobby(chartId: string = DEFAULT_CHART_ID): Promise<void> {
-        const token = this.begin();
+        const token = this.begin(chartId);
         if (token === null) return;
         const chart = await this.loadRunChart(chartId, token);
         if (!chart) return;
@@ -333,7 +357,7 @@ export class RhythmService {
      * it the way out of a full lobby, or of not wanting one.
      */
     async danceAlone(chartId: string = DEFAULT_CHART_ID): Promise<void> {
-        const token = this.begin();
+        const token = this.begin(chartId);
         if (token === null) return;
         const chart = await this.loadRunChart(chartId, token);
         if (!chart) return;
@@ -345,9 +369,10 @@ export class RhythmService {
      * when one is already under way (the club's `[E]` prompt and a pad button
      * can both fire on the same frame). From a lobby, the lobby is left first.
      */
-    private begin(): number | null {
+    private begin(chartId: string): number | null {
         const phase = this._phase();
-        if (phase !== 'idle' && phase !== 'results' && phase !== 'lobby') return null;
+        if (phase !== 'idle' && phase !== 'results' && phase !== 'lobby' && phase !== 'choose') return null;
+        this._chartId.set(chartId);
         const token = ++this.runToken;
         this.lobbyEntry = null;
         if (phase === 'lobby') this.session.leaveLobby();
