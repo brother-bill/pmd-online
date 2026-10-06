@@ -7,8 +7,11 @@ and the counting library are BUILT** (`shared/lib/items/storage-pools.ts`,
 to work:** `SaveService` charges every deposit, grant and banked haul to the
 item's own limit and balances each limit on its own (§5), the grant planner
 routes per limit, and the make-room panel and the storage dialog's pickers
-follow. The storage dialog's header still shows only Kangaskhan's numbers
-until part 3. Line numbers were read at `4719f192` and drift._
+follow. **Part 3 shows them:** Kangaskhan's bag tab counts `capacity.bag`,
+her storage tab counts the limits the filter shows (both under
+"Everything", home under "Base & garden", Kangaskhan's under the rest), each
+with its own locked note, and the run results name the limit overspill went
+to. Line numbers were read at `4719f192` and drift._
 
 ---
 

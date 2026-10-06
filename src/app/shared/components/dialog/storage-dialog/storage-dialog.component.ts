@@ -32,7 +32,7 @@ import type {
 import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.service';
 import { ITEM_CONFIGS, ItemCategory } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
-import { slotsForQty } from '../../../lib/items/item-stacking';
+import { rowSlotsUsed, slotsForQty } from '../../../lib/items/item-stacking';
 import { hasItemIcon } from '../../../lib/items/item-icon';
 import { ItemIconComponent } from '../../item-icon/item-icon.component';
 import {
@@ -43,9 +43,13 @@ import {
 } from '../../../lib/items/storage-quantity';
 import { BALANCE } from '../../../config/balance.config';
 import {
+    BASE_CATEGORIES,
+    STORAGE_POOLS,
     planPoolDeposit,
     storageRoomFor,
     type StorageCaps,
+    type StoragePool,
+    type StorageUsage,
 } from '../../../lib/items/storage-pools';
 
 /**
@@ -71,21 +75,44 @@ const HELD_CATEGORIES = new Set<ItemCategory>([
 ]);
 
 /**
- * "Base & garden": what you keep at home. Crafting stock and tools join the
- * furniture there (doc 53 §1.3), or they would fall through to "Dungeon items"
- * — the one place none of them is any use.
+ * "Base & garden" is `BASE_CATEGORIES`, the home storage limit's own set
+ * (doc 57), so the filter that shows a row and the limit that counts it can
+ * never disagree.
  */
-const BASE_CATEGORIES = new Set<ItemCategory>([
-    ItemCategory.Furniture,
-    ItemCategory.Material,
-    ItemCategory.Tool,
-]);
-
 function kindOf(itemId: string): Exclude<StorageKind, 'all'> {
     const category = ITEM_CONFIGS[itemId]?.category;
     if (category && BASE_CATEGORIES.has(category)) return 'base';
     if (category && HELD_CATEGORIES.has(category)) return 'held';
     return 'dungeon';
+}
+
+/**
+ * Which storage limits the vault header counts under each filter: the home
+ * limit is exactly "Base & garden", every other kind is Kangaskhan's, and
+ * "Everything" is both.
+ */
+const POOLS_BY_KIND: Readonly<Record<StorageKind, readonly StoragePool[]>> = {
+    all: STORAGE_POOLS,
+    dungeon: ['kangaskhan'],
+    held: ['kangaskhan'],
+    base: ['home'],
+};
+
+/** Each limit's counter keys: the short form shown, and the sentence read out. */
+const COUNTER_KEYS: Readonly<Record<StoragePool, { label: string; aria: string }>> = {
+    kangaskhan: { label: 'capacity.kangaskhan', aria: 'capacity.aria.kangaskhan' },
+    home: { label: 'capacity.home', aria: 'capacity.aria.home' },
+};
+
+/** One limit's counter in the vault header: what is shown, and what is read out. */
+interface StorageCounter {
+    pool: StoragePool;
+    label: string;
+    aria: string;
+    /** Waiting copies over this limit; 0 shows no note. */
+    locked: number;
+    lockedNote: string;
+    lockedAria: string;
 }
 
 /** A bag or vault cell: what it is, how much of it, and what is stuck. */
@@ -101,10 +128,12 @@ interface StorageCell {
 }
 
 /**
- * Kangaskhan Storage (doc 08 §4): move items bag ⇄ storage. Storage
- * capacity reads from the team rank tier (doc 04); the bag's slot cap
- * applies on withdraw. Over-cap deliveries (run loot banked past the cap)
- * sit in a locked bin — withdraw-only until space frees up.
+ * Kangaskhan Storage (doc 08 §4): move items bag ⇄ storage. Storage has two
+ * limits over the same rows (doc 57): Kangaskhan's, from the team rank tier
+ * (doc 04), and home storage, from the house tier, for "Base & garden"
+ * items. The bag's slot cap applies on withdraw. Each tab counts the limits
+ * it is held to. Over-cap deliveries (run loot banked past a limit) sit in a
+ * locked bin — withdraw-only until space frees up.
  *
  * Pokémon management deliberately lives ONLY in the Chansey team dialog —
  * this used to duplicate the roster list (removed 2026-07-21). The Pokémon
@@ -238,11 +267,32 @@ interface StorageCell {
                 @if (tab === 'travel') {
                 <app-travelling-pokemon-pane />
                 } @else {
-                @if (tab === 'vault') {
+                <!-- The limits this side is held to (doc 57). Each counter
+                     shows its numbers and is READ as a sentence: the short
+                     form is aria-hidden and the long one is screen-reader
+                     only, so neither is announced twice. -->
+                @if (tab === 'bag') {
                 <h3 class="section">
-                    {{ t('story.storage.vault') }} <span class="usage">{{ used() }}/{{ cap() }}</span>
-                    @if (lockedCount() > 0) {
-                    <span class="usage locked-note">· 🔒 {{ lockedCount() }} over cap</span>
+                    <span class="usage">
+                        <span aria-hidden="true">{{ t('capacity.bag', bagFill()) }}</span>
+                        <span class="sr-only">{{ t('capacity.aria.bag', bagFill()) }}</span>
+                    </span>
+                </h3>
+                } @else {
+                <!-- Only the limits the filter is showing: home storage is
+                     exactly "Base & garden", the other kinds are Kangaskhan's,
+                     and "Everything" counts both. -->
+                <h3 class="section">
+                    {{ t('story.storage.vault') }}
+                    @for (counter of storageCounters(); track counter.pool) {
+                    <span class="usage counter" [attr.data-pool]="counter.pool">
+                        <span aria-hidden="true">{{ counter.label }}</span>
+                        <span class="sr-only">{{ counter.aria }}</span>
+                        @if (counter.locked > 0) {
+                        <span class="locked-note" aria-hidden="true">· {{ counter.lockedNote }}</span>
+                        <span class="sr-only">{{ counter.lockedAria }}</span>
+                        }
+                    </span>
                     }
                 </h3>
                 }
@@ -660,6 +710,22 @@ interface StorageCell {
                 color: var(--pmd-gold-bright);
             }
 
+            /* Two limits side by side in one header line. */
+            .counter + .counter {
+                margin-left: 8px;
+            }
+
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                padding: 0;
+                margin: -1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+            }
+
             .section {
                 margin: 4px 0 2px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
@@ -986,11 +1052,16 @@ export class StorageDialogComponent {
         { itemId: string; name: string; qty: number; stacks: number }[]
     >([]);
     protected readonly locked = signal<{ itemId: string; name: string; lockedQty: number }[]>([]);
-    /** Kangaskhan's limit, what the header counts (home storage's joins it in ticket 3). */
-    protected readonly used = signal(0);
-    protected readonly cap = signal(0);
+    /** Both limits' use, cap and waiting copies (doc 57), as the vault header counts them. */
+    private readonly usage = signal<StorageUsage>({
+        kangaskhan: { used: 0, cap: 0, locked: 0 },
+        home: { used: 0, cap: 0, locked: 0 },
+    });
     /** Both limits (doc 57): a deposit is held to its own item's. */
-    private readonly caps = signal<StorageCaps>({ kangaskhan: 0, home: 0 });
+    private readonly caps = computed<StorageCaps>(() => ({
+        kangaskhan: this.usage().kangaskhan.cap,
+        home: this.usage().home.cap,
+    }));
     protected readonly notice = signal('');
     /** The bag's slot cap, which bounds how many a withdrawal can pick. */
     private readonly bagCap = signal(0);
@@ -1060,9 +1131,28 @@ export class StorageDialogComponent {
         return kind === 'all' ? all : all.filter(cell => kindOf(cell.itemId) === kind);
     });
 
-    protected readonly lockedCount = computed(() =>
-        this.locked().reduce((sum, row) => sum + row.lockedQty, 0),
-    );
+    /** The bag's slots in use against its cap, the `capacity.bag` numbers. */
+    protected readonly bagFill = computed(() => ({
+        used: rowSlotsUsed(this.bag()),
+        max: this.bagCap(),
+    }));
+
+    /** The vault header's counters: the limits the filter shows, in counter order. */
+    protected readonly storageCounters = computed<StorageCounter[]>(() => {
+        const usage = this.usage();
+        return POOLS_BY_KIND[this.kind()].map(pool => {
+            const { used, cap, locked } = usage[pool];
+            const params = { used, max: cap };
+            return {
+                pool,
+                label: this.t(COUNTER_KEYS[pool].label, params),
+                aria: this.t(COUNTER_KEYS[pool].aria, params),
+                locked,
+                lockedNote: this.t('story.storage.lockedNote', { n: locked }),
+                lockedAria: this.t('capacity.locked', { n: locked }),
+            };
+        });
+    });
 
     /**
      * The cursor's name and description. Written by `(focus)` as well as by
@@ -1625,10 +1715,7 @@ export class StorageDialogComponent {
                     lockedQty: s.lockedQty,
                 })),
         );
-        const usage = await this.save.getStorageUsage();
-        this.used.set(usage.kangaskhan.used);
-        this.cap.set(usage.kangaskhan.cap);
-        this.caps.set({ kangaskhan: usage.kangaskhan.cap, home: usage.home.cap });
+        this.usage.set(await this.save.getStorageUsage());
         this.bagCap.set(await this.save.getBagCap());
     }
 }
