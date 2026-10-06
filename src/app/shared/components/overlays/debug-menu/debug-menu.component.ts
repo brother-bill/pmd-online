@@ -26,6 +26,7 @@ import { FURNITURE_REGISTRY } from '../../../config/furniture-registry';
 import { SWATCH_LIST } from '../../../config/swatch-registry';
 import { HOME_TIERS, PLOT_GRANT_BEAT } from '../../../config/home.config';
 import { RANK_TIERS } from '../../../config/rank.config';
+import { poolUsage } from '../../../lib/items/storage-pools';
 import { DebugAssetMapComponent } from './debug-asset-map.component';
 import { DebugAssetGalleryComponent } from './debug-asset-gallery.component';
 import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
@@ -642,18 +643,21 @@ export class DebugMenuComponent {
      * bug fixed on 2026-09-20; handing it back through a debug button would
      * be reintroducing it under a friendlier name.
      *
-     * Room is made BEFORE granting, not apologised for after: the furniture
-     * catalogue is 97 rows and a Normal-rank storeroom holds 64
-     * (rank.config), so a fresh save would refuse a third of it. The cap IS
-     * the rank, so the rank goes up — and the status line says it did,
-     * because a button that silently promotes your team is worse than one
-     * that refuses. Nothing is deleted to make room, and any refusal that
-     * still happens is COUNTED and reported rather than swallowed.
+     * Room is made BEFORE granting, not apologised for after. Each id counts
+     * toward its own limit (doc 57): furniture is home storage's, whose
+     * campsite number already holds the 97-row catalogue, but anything that
+     * counts toward Kangaskhan's limit is held to the rank (64 at Normal,
+     * rank.config). That cap IS the rank, so when the ids would overflow it
+     * the rank goes up — and the status line says it did, because a button
+     * that silently promotes your team is worse than one that refuses.
+     * Nothing is deleted to make room, and any refusal that still happens is
+     * COUNTED and reported rather than swallowed.
      */
     private async grantEach(itemIds: readonly string[], label: string): Promise<string> {
-        const { used, cap } = await this.save.getStorageUsage();
+        const [storage, caps] = await Promise.all([this.save.getStorage(), this.save.getStorageCaps()]);
+        const wanted = [...storage, ...itemIds.map(itemId => ({ itemId, qty: 1 }))];
         let note = '';
-        if (used + itemIds.length > cap) {
+        if (poolUsage(wanted, 'kangaskhan') > caps.kangaskhan) {
             await this.maxRank();
             note = `, rank → ${this.topRank.name} for room`;
         }

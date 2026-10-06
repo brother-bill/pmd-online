@@ -64,12 +64,15 @@ describe('StorageDialogComponent', () => {
                         normalizeStorageOverflow: async () => undefined,
                         getBag: async () => BAG,
                         getStorage: async () => STORED,
-                        getStorageUsage: async () => ({ used: 47, cap: 200 }),
+                        getStorageUsage: async () => ({
+                            kangaskhan: { used: 47, cap: 200, locked: 4 },
+                            home: { used: 0, cap: 500, locked: 0 },
+                        }),
                         getBagCap: async () => 40,
                         depositToStorage: async () => true,
                         depositBagToStorage: async () => ({
                             moves: [{ itemId: 'oran-berry', qty: 12 }],
-                            leftover: 0,
+                            leftover: { kangaskhan: 0, home: 0 },
                             sticky: 3,
                         }),
                         withdrawFromStorage: async () => true,
@@ -457,11 +460,14 @@ describe('StorageDialogComponent', () => {
 
     it('warns up front when the bag will not all fit, and says how many did not', async () => {
         const save = TestBed.inject(SaveService);
-        // 12 loose berries, 5 free places in the vault
-        vi.spyOn(save, 'getStorageUsage').mockResolvedValue({ used: 195, cap: 200, locked: 0 });
+        // 12 loose berries, 5 free places in the vault (47 stored)
+        vi.spyOn(save, 'getStorageUsage').mockResolvedValue({
+            kangaskhan: { used: 47, cap: 52, locked: 4 },
+            home: { used: 0, cap: 500, locked: 0 },
+        });
         vi.spyOn(save, 'depositBagToStorage').mockResolvedValue({
             moves: [{ itemId: 'oran-berry', qty: 5 }],
-            leftover: 7,
+            leftover: { kangaskhan: 7, home: 0 },
             sticky: 3,
         });
         const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);

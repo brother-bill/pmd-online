@@ -66,6 +66,9 @@ export function makeDb() {
         pmdMissions: new FakeCollection('id'),
         pmdProgress: new FakeCollection('id'),
         pmdTownRecords: new FakeCollection('id'),
+        // Home storage's limit follows the home tier (doc 57), so every
+        // storage write reads this row.
+        pmdHome: new FakeCollection('id'),
     };
     return {
         collections,

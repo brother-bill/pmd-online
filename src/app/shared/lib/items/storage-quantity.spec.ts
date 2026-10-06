@@ -1,4 +1,4 @@
-import { bagRoomFor, clampQty, pickerMax, planBagDeposit, stepQty } from './storage-quantity';
+import { bagRoomFor, clampQty, pickerMax, stepQty } from './storage-quantity';
 import { rowsFit } from './item-stacking';
 import { BALANCE } from '../../config/balance.config';
 
@@ -86,47 +86,6 @@ describe('storage quantity (picker + whole-bag deposit)', () => {
             expect(clampQty(9, 4)).toBe(4);
             expect(clampQty(0, 4)).toBe(1);
             expect(clampQty(3, 0)).toBe(0);
-        });
-    });
-
-    describe('planBagDeposit', () => {
-        it('moves every loose copy when it all fits, and leaves stuck copies', () => {
-            const plan = planBagDeposit(
-                [
-                    { itemId: 'oran_berry', qty: 12, stickyQty: 2 },
-                    { itemId: 'apple', qty: 3, stickyQty: 3 },
-                    { itemId: 'power_band', qty: 1 },
-                ],
-                100,
-            );
-            expect(plan.moves).toEqual([
-                { itemId: 'oran_berry', qty: 10 },
-                { itemId: 'power_band', qty: 1 },
-            ]);
-            expect(plan.leftover).toBe(0);
-            expect(plan.sticky).toBe(5);
-        });
-
-        it('stops at the cap, cutting through a pile, and counts what did not fit', () => {
-            const plan = planBagDeposit(
-                [
-                    { itemId: 'oran_berry', qty: 12 },
-                    { itemId: 'escape_orb', qty: 5 },
-                    { itemId: 'power_band', qty: 1 },
-                ],
-                15,
-            );
-            expect(plan.moves).toEqual([
-                { itemId: 'oran_berry', qty: 12 },
-                { itemId: 'escape_orb', qty: 3 },
-            ]);
-            expect(plan.leftover).toBe(3);
-        });
-
-        it('moves nothing into a full vault', () => {
-            const plan = planBagDeposit([{ itemId: 'oran_berry', qty: 12 }], 0);
-            expect(plan.moves).toEqual([]);
-            expect(plan.leftover).toBe(12);
         });
     });
 });

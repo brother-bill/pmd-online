@@ -47,7 +47,17 @@ import {
 } from '../../../shared/lib/pokemon-data';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { rowsFit } from '../../../shared/lib/items/item-stacking';
-import { planBagDeposit, type BagDepositPlan } from '../../../shared/lib/items/storage-quantity';
+import {
+    balanceStorage,
+    homeStorageCap,
+    planPoolDeposit,
+    storagePoolFor,
+    storageRoomFor,
+    storageUsage,
+    type PoolDepositPlan,
+    type StorageCaps,
+    type StorageUsage,
+} from '../../../shared/lib/items/storage-pools';
 import { rankForRp, tiersCrossed } from '../../../shared/lib/dungeon/progression';
 import type { RankTier } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
@@ -1518,7 +1528,7 @@ export class SaveService {
         });
     }
 
-    // ─── Kangaskhan storage (doc 08 §4 / doc 09 §1) ───
+    // ─── Kangaskhan storage and home storage (doc 08 §4 / doc 09 §1 / doc 57) ───
 
     async getStorage(): Promise<{ itemId: string; qty: number; lockedQty: number }[]> {
         const collections = await this.db.collections();
@@ -1526,24 +1536,38 @@ export class SaveService {
         return docs.map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0 }));
     }
 
-    /** Total stored item count vs. the rank tier's storage cap (doc 04). */
-    async getStorageUsage(): Promise<{ used: number; cap: number; locked: number }> {
-        const [storage, profile] = await Promise.all([this.getStorage(), this.getProfile()]);
+    /**
+     * Both storage limits (doc 57 §1): Kangaskhan's is the rank tier's
+     * `storageCap` (doc 04), home storage's follows the home tier, read off
+     * `pmdHome` 'main' the way `growHome` reads it.
+     */
+    async getStorageCaps(): Promise<StorageCaps> {
+        const [profile, home] = await Promise.all([this.getProfile(), this.readHome()]);
         return {
-            used: storage.reduce((sum, s) => sum + s.qty, 0),
-            cap: rankForRp(profile.rankPoints).storageCap,
-            locked: storage.reduce((sum, s) => sum + s.lockedQty, 0),
+            kangaskhan: rankForRp(profile.rankPoints).storageCap,
+            home: homeStorageCap(home.tier),
         };
     }
 
+    /** Each limit's use vs. its cap, and the copies waiting over it. */
+    async getStorageUsage(): Promise<StorageUsage> {
+        const [storage, caps] = await Promise.all([this.getStorage(), this.getStorageCaps()]);
+        return storageUsage(storage, caps);
+    }
+
     /**
-     * Rebalance the locked-overflow bin against the cap (2026-07-21).
-     * Ran on storage-dialog open, after withdraws, and after banking:
-     * - used > cap (pre-v1 saves banked straight past the cap): demote the
-     *   excess into lockedQty so usable storage honors the rank cap again.
-     * - used < cap while locked items wait: promote them into the free
-     *   space — freeing room "unlocks" deliveries without extra ceremony.
-     * Deterministic order (itemId) so repeated runs settle identically.
+     * Rebalance the locked-overflow bin against the limits (2026-07-21,
+     * per limit since doc 57). Runs on storage-dialog open, from the home
+     * editor, at the top of every grant drain (so entering the hub settles a
+     * returning save) and at the end of `importBlob`:
+     * - a limit over its cap (pre-v1 saves banked straight past the cap, and
+     *   an old save filled Kangaskhan with furniture): demote the excess into
+     *   lockedQty so usable storage honors the limit again.
+     * - a limit with room while its locked items wait: promote them into the
+     *   free space — freeing room "unlocks" deliveries without extra ceremony.
+     * Each limit is balanced on its own, by itemId order (`balanceStorage`),
+     * so repeated runs settle identically, and only `qty`/`lockedQty` move:
+     * nothing is removed.
      *
      * It cannot produce an over-cap STACK (doc 30 §1.4), and not by being
      * careful: a storage row is a bin holding a count, and the 99-item stack
@@ -1555,52 +1579,54 @@ export class SaveService {
      */
     async normalizeStorageOverflow(): Promise<void> {
         const collections = await this.db.collections();
-        const docs = (await collections.pmdStorage.find().exec()).sort((a, b) =>
-            a.itemId.localeCompare(b.itemId),
+        const [docs, caps] = await Promise.all([
+            collections.pmdStorage.find().exec(),
+            this.getStorageCaps(),
+        ]);
+        const balanced = balanceStorage(
+            docs.map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0 })),
+            caps,
         );
-        const profile = await this.getProfile();
-        const cap = rankForRp(profile.rankPoints).storageCap;
-        const used = docs.reduce((sum, d) => sum + d.qty, 0);
-
-        if (used > cap) {
-            let excess = used - cap;
-            for (const doc of docs) {
-                if (excess <= 0) break;
-                const demote = Math.min(doc.qty, excess);
-                if (demote <= 0) continue;
-                excess -= demote;
-                await doc.incrementalPatch({
-                    qty: doc.qty - demote,
-                    lockedQty: (doc.lockedQty ?? 0) + demote,
-                });
-            }
-        } else if (used < cap) {
-            let free = cap - used;
-            for (const doc of docs) {
-                if (free <= 0) break;
-                const locked = doc.lockedQty ?? 0;
-                const promote = Math.min(locked, free);
-                if (promote <= 0) continue;
-                free -= promote;
-                await doc.incrementalPatch({
-                    qty: doc.qty + promote,
-                    lockedQty: locked - promote,
-                });
-            }
-        }
-
-        // Sweep fully-empty rows left behind by locked-side withdrawals
-        const after = await collections.pmdStorage.find().exec();
-        for (const doc of after) {
-            if (doc.qty <= 0 && (doc.lockedQty ?? 0) <= 0) {
+        for (const [i, doc] of docs.entries()) {
+            const { qty, lockedQty } = balanced[i];
+            if (qty <= 0 && lockedQty <= 0) {
+                // Sweep fully-empty rows left behind by locked-side withdrawals
                 await doc.remove();
+            } else if (qty !== doc.qty || lockedQty !== (doc.lockedQty ?? 0)) {
+                await doc.incrementalPatch({ qty, lockedQty });
             }
         }
     }
 
     /**
-     * Move items bag → storage; false when the storage cap would overflow,
-     * when the bag hasn't got them, or when the copies are STUCK.
+     * The largest qty of an item its own limit has room for right now
+     * (`storageRoomFor`) — what a deposit or a grant is checked against.
+     */
+    private async storageRoom(itemId: string): Promise<number> {
+        const [storage, caps] = await Promise.all([this.getStorage(), this.getStorageCaps()]);
+        return storageRoomFor(storage, itemId, caps);
+    }
+
+    /** Add usable copies to an item's storage row, creating it if absent. */
+    private async creditStorage(itemId: string, qty: number, lockedQty = 0): Promise<void> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdStorage.findOne(itemId).exec();
+        if (existing) {
+            await existing.incrementalPatch({
+                qty: existing.qty + qty,
+                lockedQty: (existing.lockedQty ?? 0) + lockedQty,
+            });
+        } else if (lockedQty > 0) {
+            await collections.pmdStorage.insert({ itemId, qty, lockedQty });
+        } else {
+            await collections.pmdStorage.insert({ itemId, qty });
+        }
+    }
+
+    /**
+     * Move items bag → storage; false when the item's own limit has no room
+     * for them (`storageCost`, doc 57 — 22 Gravelerocks are one), when the
+     * bag hasn't got them, or when the copies are STUCK.
      *
      * Sticky items refuse here for the same reason they refuse everywhere
      * else (doc 30 §1.4): handing the bag to Kangaskhan is exactly the kind
@@ -1609,46 +1635,38 @@ export class SaveService {
      * so nothing here needs to re-derive it.
      */
     async depositToStorage(itemId: string, qty = 1): Promise<boolean> {
-        const { used, cap } = await this.getStorageUsage();
-        if (used + qty > cap) return false;
+        if (qty > (await this.storageRoom(itemId))) return false;
         if (!(await this.removeFromBag(itemId, qty))) return false;
-        const collections = await this.db.collections();
-        const existing = await collections.pmdStorage.findOne(itemId).exec();
-        if (existing) {
-            await existing.incrementalPatch({ qty: existing.qty + qty });
-        } else {
-            await collections.pmdStorage.insert({ itemId, qty });
-        }
+        await this.creditStorage(itemId, qty);
         return true;
     }
 
     /**
      * "Deposit whole bag" (owner playtest 2026-09-27): every loose copy in
-     * the bag goes to storage in ONE action, up to the rank cap. The plan is
-     * `planBagDeposit`'s — bag order, a pile the cap cuts through moves as
-     * far as it fits, stuck copies stay. Only the usable side of a storage
-     * row grows: the locked over-cap bin is deliveries waiting for room,
-     * and a deposit is not one of those.
+     * the bag goes to storage in ONE action, each into its own limit. The
+     * plan is `planPoolDeposit`'s — bag order, a pile a limit cuts through
+     * moves as far as it fits, a full home does not stop the berries, stuck
+     * copies stay. Only the usable side of a storage row grows: the locked
+     * over-cap bin is deliveries waiting for room, and a deposit is not one
+     * of those.
      *
      * Returns the plan so the counter can say what did not fit.
      */
-    async depositBagToStorage(): Promise<BagDepositPlan> {
-        const [bag, { used, cap }] = await Promise.all([this.getBag(), this.getStorageUsage()]);
-        const plan = planBagDeposit(bag, cap - used);
-        const collections = await this.db.collections();
-        const moves: BagDepositPlan['moves'] = [];
-        let leftover = plan.leftover;
+    async depositBagToStorage(): Promise<PoolDepositPlan> {
+        const [bag, storage, caps] = await Promise.all([
+            this.getBag(),
+            this.getStorage(),
+            this.getStorageCaps(),
+        ]);
+        const plan = planPoolDeposit(bag, storage, caps);
+        const moves: PoolDepositPlan['moves'] = [];
+        const leftover = { ...plan.leftover };
         for (const move of plan.moves) {
             if (!(await this.removeFromBag(move.itemId, move.qty))) {
-                leftover += move.qty;
+                leftover[storagePoolFor(move.itemId)] += move.qty;
                 continue;
             }
-            const existing = await collections.pmdStorage.findOne(move.itemId).exec();
-            if (existing) {
-                await existing.incrementalPatch({ qty: existing.qty + move.qty });
-            } else {
-                await collections.pmdStorage.insert({ itemId: move.itemId, qty: move.qty });
-            }
+            await this.creditStorage(move.itemId, move.qty);
             moves.push(move);
         }
         return { moves, leftover, sticky: plan.sticky };
@@ -1663,28 +1681,17 @@ export class SaveService {
      * depositToStorage's cap check.
      *
      * v1 (2026-07-21): the cap-exempt part lands in the LOCKED bin — what
-     * fits under the rank cap stores normally, the rest waits as a
+     * fits under the item's own limit stores normally, the rest waits as a
      * withdraw-only delivery instead of inflating usable storage.
      */
     async bankToStorage(itemId: string, qty = 1): Promise<void> {
         if (qty <= 0) return;
-        const { used, cap } = await this.getStorageUsage();
-        const fits = Math.max(0, Math.min(qty, cap - used));
-        const overflow = qty - fits;
-        const collections = await this.db.collections();
-        const existing = await collections.pmdStorage.findOne(itemId).exec();
-        if (existing) {
-            await existing.incrementalPatch({
-                qty: existing.qty + fits,
-                lockedQty: (existing.lockedQty ?? 0) + overflow,
-            });
-        } else {
-            await collections.pmdStorage.insert({ itemId, qty: fits, lockedQty: overflow });
-        }
+        const fits = Math.max(0, Math.min(qty, await this.storageRoom(itemId)));
+        await this.creditStorage(itemId, fits, qty - fits);
     }
 
     /**
-     * Deliver a granted item straight into storage, UNDER the rank cap —
+     * Deliver a granted item straight into storage, UNDER its own limit —
      * false (and no write) when it would not fit, which is the signal
      * ItemGrantService turns into the make-room step.
      *
@@ -1697,15 +1704,8 @@ export class SaveService {
      */
     async storeGranted(itemId: string, qty = 1): Promise<boolean> {
         if (qty <= 0) return true;
-        const { used, cap } = await this.getStorageUsage();
-        if (used + qty > cap) return false;
-        const collections = await this.db.collections();
-        const existing = await collections.pmdStorage.findOne(itemId).exec();
-        if (existing) {
-            await existing.incrementalPatch({ qty: existing.qty + qty });
-        } else {
-            await collections.pmdStorage.insert({ itemId, qty });
-        }
+        if (qty > (await this.storageRoom(itemId))) return false;
+        await this.creditStorage(itemId, qty);
         return true;
     }
 
@@ -2277,6 +2277,11 @@ export class SaveService {
                 updatedAt: new Date().toISOString(),
             });
         }
+
+        // Last, once the restored home is in: a snapshot can be over a limit
+        // (taken before doc 57, or at a higher rank or home tier), and its
+        // rows are balanced like any other save's.
+        await this.normalizeStorageOverflow();
     }
 
     /**

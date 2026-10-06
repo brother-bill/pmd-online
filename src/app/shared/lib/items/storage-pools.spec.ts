@@ -1,6 +1,8 @@
 import { BALANCE } from '../../config/balance.config';
 import { ITEM_REGISTRY } from '../../config/item-registry';
 import {
+    balanceStorage,
+    copiesFreeing,
     countsByStack,
     homeStorageCap,
     planPoolDeposit,
@@ -8,6 +10,7 @@ import {
     storageCost,
     storagePoolFor,
     storageRoomFor,
+    storageUsage,
 } from './storage-pools';
 
 /**
@@ -197,6 +200,84 @@ describe('storage pools (doc 57)', () => {
                 { kangaskhan: 64, home: 500 },
             );
             expect(plan).toEqual({ moves: [], leftover: { kangaskhan: 0, home: 0 }, sticky: 3 });
+        });
+    });
+
+    describe('storageUsage', () => {
+        it('counts each limit in its own unit, and the waiting copies apart', () => {
+            const rows = [
+                { itemId: 'oran_berry', qty: 10, lockedQty: 5 },
+                { itemId: 'gravelerock', qty: 120 },
+                { itemId: 'wood', qty: 150, lockedQty: 40 },
+            ];
+            expect(storageUsage(rows, { kangaskhan: 64, home: 500 })).toEqual({
+                kangaskhan: { used: 10 + 2, cap: 64, locked: 5 },
+                home: { used: 2, cap: 500, locked: 40 },
+            });
+        });
+    });
+
+    describe('copiesFreeing', () => {
+        it('frees a unit per copy for an item counted per copy', () => {
+            expect(copiesFreeing('oran_berry', 10, 3)).toBe(3);
+            expect(copiesFreeing('oran_berry', 2, 3)).toBe(2);
+        });
+
+        it('frees down to a whole number of stacks for a pile counted by stack', () => {
+            expect(copiesFreeing('wood', CAP + 51, 1)).toBe(51);
+            expect(copiesFreeing('wood', CAP + 51, 2)).toBe(CAP + 51);
+            expect(copiesFreeing('wood', CAP, 1)).toBe(CAP);
+            expect(copiesFreeing(FURNITURE, 4, 1)).toBe(1);
+        });
+
+        it('frees nothing for nothing', () => {
+            expect(copiesFreeing('wood', 0, 1)).toBe(0);
+            expect(copiesFreeing('wood', 50, 0)).toBe(0);
+        });
+    });
+
+    describe('balanceStorage', () => {
+        const caps = { kangaskhan: 10, home: 2 };
+        const owned = (rows: { itemId: string; qty: number; lockedQty?: number }[]) =>
+            Object.fromEntries(rows.map(r => [r.itemId, r.qty + (r.lockedQty ?? 0)]));
+
+        it('locks each limit\'s overflow by itemId and keeps every total', () => {
+            const rows = [
+                { itemId: 'reviver_seed', qty: 6 },
+                { itemId: 'oran_berry', qty: 8 },
+                { itemId: 'wood', qty: 2 * CAP + 1 },
+            ];
+            const out = balanceStorage(rows, caps);
+            // 14 against 10: oran_berry sorts first, so it gives up the 4
+            expect(out).toEqual([
+                { itemId: 'reviver_seed', qty: 6, lockedQty: 0 },
+                { itemId: 'oran_berry', qty: 4, lockedQty: 4 },
+                { itemId: 'wood', qty: 2 * CAP, lockedQty: 1 },
+            ]);
+            expect(owned(out)).toEqual(owned(rows));
+        });
+
+        it('promotes waiting copies into each limit\'s room, partial stacks first-come', () => {
+            const rows = [
+                { itemId: 'oran_berry', qty: 4, lockedQty: 20 },
+                { itemId: 'wood', qty: 50, lockedQty: CAP * 3 },
+            ];
+            const out = balanceStorage(rows, caps);
+            expect(out).toEqual([
+                { itemId: 'oran_berry', qty: 10, lockedQty: 14 },
+                { itemId: 'wood', qty: 2 * CAP, lockedQty: CAP * 3 + 50 - 2 * CAP },
+            ]);
+            expect(owned(out)).toEqual(owned(rows));
+        });
+
+        it('settles: a second run changes nothing', () => {
+            const rows = [
+                { itemId: 'gravelerock', qty: 300, lockedQty: 7 },
+                { itemId: 'oran_berry', qty: 9, lockedQty: 3 },
+                { itemId: FURNITURE, qty: 5 },
+            ];
+            const once = balanceStorage(rows, caps);
+            expect(balanceStorage(once, caps)).toEqual(once);
         });
     });
 });
