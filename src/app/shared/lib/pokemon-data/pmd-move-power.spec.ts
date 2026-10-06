@@ -40,7 +40,7 @@ describe('zero-power damaging move audit', () => {
     });
 
     it.each(zeroPowerMoves.filter(id => PMD_MOVE_OVERRIDES[id]?.damageRule === 'resolver'))(
-        '%s cannot silently enter the formula while its turn effect is missing', id => {
+        '%s belongs to the turn system, never the zero-power formula', id => {
             const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
             try {
                 expect(() => calculatePMDDamage('Geodude', 'Squirtle', id)).toThrow(/turn-system effect/);

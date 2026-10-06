@@ -70,8 +70,9 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     sonicboom: { damageRule: 'mainline' },
     finalgambit: { damageRule: 'mainline' },
 
-    // Explicitly unresolved turn effects, NOT substitute attack powers.
-    // The damage entry point rejects these until the resolver handles them.
+    // Turn-system effects, NOT substitute attack powers. Counter/Mirror Coat
+    // already have a resolver interception; the other effects still need one.
+    // The damage entry point rejects accidental calls into the power formula.
     // Beat Up summons allies; Fling throws an entity; Counter/Mirror Coat/Bide
     // install reactive statuses in EoS (docs/faq/movelist.txt).
     beatup: { damageRule: 'resolver' },
