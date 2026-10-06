@@ -1481,6 +1481,37 @@ fed by `peerHits` and `participants`; spec `rhythm-peer-lanes.spec.ts`.
   `.stage-top` strip, so a party costs the highway one strip's height (capped
   at 42%), never the receptors, Leave or the results.
 
+**The results' standings, and Again (2026-10-06).** `RhythmStandingsComponent`,
+fed by `participants` for the run `RhythmService.resultRunId` names; specs
+`rhythm-standings.spec.ts`, `rhythm-results-input.spec.ts`.
+
+- A shared run's results panel adds a table under the payout: place, name
+  (ours is "You", in gold), score, notes (`judged/accountable`), best combo
+  and state, plus "came in at m:ss" under a late joiner's name. It is drawn
+  only when the result is from a shared run and somebody else has a row: a
+  solo result never shows the previous run's dancers, which the session keeps.
+- Ranked by score, ties sharing a place (1, 2, 2, 4), the peer id ordering a
+  tie. A dancer still going reads "Still dancing" and the table follows their
+  score live, so rows can move. Nothing in it is focusable: focus stays on
+  Again. Final rows use the board's words (Finished, Left, Dropped).
+- When we walked out or dropped, the session no longer has our row, so the
+  overlay rebuilds it from our own result and snapshot.
+- The column says "Notes", not accuracy. A participant update carries
+  `judged`/`accountable` but no tally, and a finisher has judged every note it
+  was accountable for, so that ratio is coverage and not accuracy. Weighted
+  accuracy for others would need the tally on the wire.
+- One line under it: "Scores are reported by each player's game." The scores
+  are cosmetic, and they come from the other dancers' own clients.
+- The live region says "You placed 2nd of 4." once, when nobody is still
+  dancing. That happens in the same line as the summary when everybody was
+  already done, and on its own when the last final row arrives. No other
+  standings update is announced.
+- Again: with anybody else on the club floor (the club's `peersHere`, passed
+  in through `RhythmService.setFloorCompany`, the same rule the star uses),
+  it calls `openLobby` on the same chart, which joins their lobby if they
+  opened one first. Alone, it starts the song at once as before. The pad claim
+  and the Again → Leave walk are unchanged.
+
 ### What is still deferred, and why it is cheap
 
 The shape that makes the scoreboard a bolt-on is one sentence: **every

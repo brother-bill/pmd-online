@@ -187,6 +187,9 @@ export class RhythmService {
     private readonly _message = signal('');
     private readonly _syncStatus = signal<RhythmSyncStatus>({ kind: 'off' });
     private readonly _chartId = signal(DEFAULT_CHART_ID);
+    private readonly _resultRunId = signal<string | null>(null);
+    /** How many others the club can see on its floor, while a club is up (`setFloorCompany`). */
+    private floorCompanyRead: (() => number) | null = null;
 
     readonly phase = this._phase.asReadonly();
     readonly chart = this._chart.asReadonly();
@@ -195,6 +198,12 @@ export class RhythmService {
     /** Notes on the highway this frame, for the overlay. */
     readonly notes = this._notes.asReadonly();
     readonly result = this._result.asReadonly();
+    /**
+     * The shared run `result` is from, or null for a solo one. The session
+     * keeps a run's rows after we leave it, so this is what tells the
+     * results' standings that the rows on hand are THIS result's dancers.
+     */
+    readonly resultRunId = this._resultRunId.asReadonly();
     /** Live-region line: the last judgement, already translated. */
     readonly message = this._message.asReadonly();
 
@@ -239,6 +248,23 @@ export class RhythmService {
             const lobby = this.session.lobby();
             untracked(() => this.followLobby(lobby));
         });
+    }
+
+    /**
+     * The club says who else is on its floor, by the same rule its star uses
+     * (`starEntry`), so the results' Again can tell a lobby from a solo
+     * restart. Returns the release; the club calls it on shutdown.
+     */
+    setFloorCompany(read: () => number): () => void {
+        this.floorCompanyRead = read;
+        return () => {
+            if (this.floorCompanyRead === read) this.floorCompanyRead = null;
+        };
+    }
+
+    /** Others on the club floor right now; 0 with no club up. */
+    floorCompany(): number {
+        return this.floorCompanyRead?.() ?? 0;
     }
 
     /** The club is on screen: let the party's runs be discovered (no run starts). */
@@ -383,6 +409,7 @@ export class RhythmService {
         this.stopLoop();
         this._phase.set('loading');
         this._result.set(null);
+        this._resultRunId.set(null);
         this._message.set('');
         this._syncStatus.set({ kind: 'off' });
         return token;
@@ -711,6 +738,7 @@ export class RhythmService {
                 // Already paid for a run still going: its results, not a re-entry.
                 const result = this.settledRuns.get(entry.runId) ?? null;
                 this._result.set(result);
+                this._resultRunId.set(result ? entry.runId : null);
                 this._phase.set(result ? 'results' : 'idle');
                 this._syncStatus.set({ kind: 'settled', runId: entry.runId });
                 return;
@@ -1026,6 +1054,7 @@ export class RhythmService {
         }
 
         this._result.set(result);
+        this._resultRunId.set(synced?.runId ?? null);
         this._snapshot.set(machine.snapshot());
         this._notes.set([]);
         this._phase.set('results');

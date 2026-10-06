@@ -403,6 +403,8 @@ export class ClubScene extends BaseScene {
     private releaseHubMenuGate?: () => void;
     /** Gives back `session.onRunStart` — identity-checked, see `claimRunStartSlot`. */
     private releaseRunStart?: () => void;
+    /** Releases `RhythmService.setFloorCompany` — who the results' Again sees here. */
+    private releaseFloorCompany?: () => void;
     /** The room's Follow / Stay prompt (doc 50 §7a.5), made on first use. */
     private runFollow?: TownRunFollow;
 
@@ -520,6 +522,10 @@ export class ClubScene extends BaseScene {
         // Stadium runs in the party become discoverable — listening only. A
         // run starts on the dance action, never on entry (doc 26 §10.6).
         this.rhythm.openDiscovery();
+        // The results' Again reopens a lobby when anybody else is still here:
+        // the star's own rule, read from the same floor.
+        this.releaseFloorCompany?.();
+        this.releaseFloorCompany = this.rhythm.setFloorCompany(() => this.peersHere().length);
 
         this.music.play(CLUB_BGM, { loop: true, fadeInMs: 600 });
 
@@ -620,6 +626,8 @@ export class ClubScene extends BaseScene {
         this.releaseHubMenuGate = undefined;
         this.releaseRunStart?.();
         this.releaseRunStart = undefined;
+        this.releaseFloorCompany?.();
+        this.releaseFloorCompany = undefined;
         this.noticeTimer?.remove();
         this.noticeTimer = null;
         // The bodies go with the room. Our own departure is announced by

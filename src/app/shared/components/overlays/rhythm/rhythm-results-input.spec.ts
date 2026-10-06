@@ -7,6 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import type {
+    RhythmActiveRun,
+    RhythmParticipantRow,
+} from '../../../../core/services/rhythm/rhythm-session.service';
 import { RhythmService } from '../../../../core/services/rhythm/rhythm.service';
 import type { RhythmResult } from '../../../lib/minigames/rhythm/rhythm-scoring';
 import { RhythmOverlayComponent } from './rhythm-overlay.component';
@@ -48,9 +52,36 @@ const RESULT: RhythmResult = {
     noteCount: 12,
 };
 
+const RUN: RhythmActiveRun = {
+    runId: 'run-1',
+    chartId: 'spec-chart',
+    durationMs: 60_000,
+    coordinatorId: 'peer-a',
+    generation: 0,
+    role: 'participant',
+    joinPositionMs: 0,
+    ended: false,
+};
+
+function row(peerId: string, over: Partial<RhythmParticipantRow> = {}): RhythmParticipantRow {
+    return {
+        peerId,
+        self: peerId === 'self-id',
+        name: peerId,
+        status: 'finished',
+        score: 100,
+        combo: 0,
+        maxCombo: 4,
+        judged: 12,
+        accountable: 12,
+        joinPositionMs: 0,
+        ...over,
+    };
+}
+
 /**
  * Enough of `RhythmService` for the overlay to draw: every signal the template
- * reads, and the three commands its buttons call. The real one owns a clock, a
+ * reads, and the commands its buttons call. The real one owns a clock, a
  * chart fetch, the music and a payout — none of which this spec is about, and
  * all of which would make "press Ⓑ" a two-second test.
  */
@@ -67,14 +98,17 @@ function fakeRhythm() {
         phase,
         result,
         close,
-        chart: signal(null),
+        chart: signal<{ id: string } | null>(null),
         notes: signal([]),
         songMs: signal(0),
         snapshot: signal(null),
         message: signal(''),
         syncStatus: signal({ kind: 'off' }),
-        activeRun: signal(null),
-        participants: signal([]),
+        activeRun: signal<RhythmActiveRun | null>(null),
+        resultRunId: signal<string | null>(null),
+        participants: signal<readonly RhythmParticipantRow[]>([]),
+        /** Others on the club floor — what decides Again's lobby. */
+        floorCompany: vi.fn(() => 0),
         peerHits: signal(new Map()),
         isPartyMate: () => true,
         lobby: signal(null),
@@ -84,6 +118,7 @@ function fakeRhythm() {
         active: computed(() => phase() !== 'idle'),
         running: computed(() => phase() === 'leadIn' || phase() === 'playing'),
         start: vi.fn(async () => phase.set('leadIn')),
+        openLobby: vi.fn(async () => undefined),
         quit: vi.fn(async () => undefined),
         press: vi.fn(),
     };
@@ -173,8 +208,15 @@ describe('the Stadium results panel is reachable with a controller', () => {
         restoreVisibility();
         rhythm.phase.set('idle');
         rhythm.result.set(null);
+        rhythm.chart.set(null);
+        rhythm.activeRun.set(null);
+        rhythm.resultRunId.set(null);
+        rhythm.participants.set([]);
+        rhythm.floorCompany.mockReset();
+        rhythm.floorCompany.mockReturnValue(0);
         rhythm.close.mockClear();
         rhythm.start.mockClear();
+        rhythm.openLobby.mockClear();
         TestBed.resetTestingModule();
     });
 
@@ -257,5 +299,63 @@ describe('the Stadium results panel is reachable with a controller', () => {
         // A claim nobody released would swallow every B press in the app.
         padDown(PAD.CANCEL);
         expect(rhythm.close).toHaveBeenCalledTimes(0);
+    });
+
+    describe('Again', () => {
+        it('starts the same song at once with nobody else on the floor', async () => {
+            const fixture = mount();
+            rhythm.chart.set({ id: 'spec-chart' });
+            showResults(fixture);
+
+            padDown(PAD.CONFIRM);
+            await fixture.whenStable();
+            expect(rhythm.start).toHaveBeenCalledWith('spec-chart');
+            expect(rhythm.openLobby).not.toHaveBeenCalled();
+            fixture.destroy();
+        });
+
+        it('reopens the lobby on the same chart when others are still in the club', async () => {
+            rhythm.floorCompany.mockReturnValue(2);
+            const fixture = mount();
+            rhythm.chart.set({ id: 'spec-chart' });
+            showResults(fixture);
+
+            padDown(PAD.CONFIRM);
+            await fixture.whenStable();
+            expect(rhythm.openLobby).toHaveBeenCalledWith('spec-chart');
+            expect(rhythm.start).not.toHaveBeenCalled();
+            fixture.destroy();
+        });
+    });
+
+    it("keeps the walk Again → Leave with a shared run's standings on the panel", () => {
+        const fixture = mount();
+        rhythm.activeRun.set(RUN);
+        rhythm.resultRunId.set('run-1');
+        rhythm.participants.set([
+            row('self-id', { score: 50 }),
+            row('peer-a', { status: 'playing', score: 10 }),
+        ]);
+        showResults(fixture);
+        expect(document.querySelector('.results app-rhythm-standings table')).not.toBeNull();
+
+        const [again, leave] = controls();
+        expect(document.activeElement).toBe(again);
+        // A dancer still going overtakes us: the table reorders, focus does not move.
+        rhythm.participants.set([
+            row('self-id', { score: 50 }),
+            row('peer-a', { status: 'playing', score: 900 }),
+        ]);
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(again);
+
+        // The table adds nothing to the walk: Again, Leave, and round again.
+        padDown(PAD.RIGHT);
+        expect(document.activeElement).toBe(leave);
+        padDown(PAD.RIGHT);
+        expect(document.activeElement).toBe(again);
+        padDown(PAD.CANCEL);
+        expect(rhythm.close).toHaveBeenCalledTimes(1);
+        fixture.destroy();
     });
 });

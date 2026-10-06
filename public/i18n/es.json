@@ -4098,6 +4098,26 @@
                 "startedWithoutYou": "La canción empezó sin ti.",
                 "floorNotice": "{{name}} abrió una sala de baile: habla con la estrella para unirte.",
                 "nameplate": "Sala de {{name}} · {{count}}/{{capacity}}"
+            },
+            "standings": {
+                "title": "Clasificación",
+                "col": {
+                    "rank": "Puesto",
+                    "name": "Bailarín",
+                    "score": "Puntuación",
+                    "notes": "Notas",
+                    "combo": "Mejor combo",
+                    "status": "Estado"
+                },
+                "dancing": "Sigue bailando",
+                "cameIn": "entró en {{time}}",
+                "selfReported": "Las puntuaciones las comunica el juego de cada jugador.",
+                "placed": {
+                    "one": "Quedaste en el puesto {{rank}} de {{count}}.",
+                    "two": "Quedaste en el puesto {{rank}} de {{count}}.",
+                    "few": "Quedaste en el puesto {{rank}} de {{count}}.",
+                    "other": "Quedaste en el puesto {{rank}} de {{count}}."
+                }
             }
         },
         "relearner": {
