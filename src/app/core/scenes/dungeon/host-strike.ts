@@ -120,6 +120,8 @@ interface HeldBody {
     xp: number | undefined;
     statStages: EntityStats['statStages'];
     travelSpeed: number;
+    travelSpeedChanges: EntityStats['travelSpeedChanges'];
+    travelSpeedBase: EntityStats['travelSpeedBase'];
     lastDamageTaken: EntityStats['lastDamageTaken'];
     entity: DungeonEntity;
     statuses: EntityStatus[] | undefined;
@@ -134,6 +136,8 @@ function holdBodies(bodies: readonly DungeonEntity[]): () => void {
         xp: entity.stats.xp,
         statStages: { ...entity.stats.statStages },
         travelSpeed: entity.stats.travelSpeed,
+        travelSpeedChanges: entity.stats.travelSpeedChanges?.map(change => ({ ...change })),
+        travelSpeedBase: entity.stats.travelSpeedBase,
         lastDamageTaken: entity.stats.lastDamageTaken
             ? { ...entity.stats.lastDamageTaken }
             : undefined,
@@ -145,6 +149,8 @@ function holdBodies(bodies: readonly DungeonEntity[]): () => void {
             body.stats.xp = body.xp;
             body.stats.statStages = body.statStages;
             body.stats.travelSpeed = body.travelSpeed;
+            body.stats.travelSpeedChanges = body.travelSpeedChanges;
+            body.stats.travelSpeedBase = body.travelSpeedBase;
             body.stats.lastDamageTaken = body.lastDamageTaken;
             body.entity.statuses = body.statuses;
         }

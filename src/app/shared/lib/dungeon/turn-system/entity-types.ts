@@ -55,7 +55,10 @@ export type StatusType =
     | 'cringe'
     | 'recharging'
     | 'petrified'
-    /** Arena Trap / Shadow Tag / Magnet Pull: briefly can't act (doc 16). */
+    /**
+     * Held in place (Bind, Wrap, Sand Tomb, Spider Web, Arena Trap …): cannot
+     * WALK. Attacks, moves, items and throws all still work (EoS).
+     */
     | 'immobilized'
     /** Protect family: no damage and no move-inflicted status, 1-2 turns. */
     | 'protect'
@@ -107,6 +110,17 @@ export type StatusType =
     | 'sleepless'
     /** Embargo: cannot use or throw items. Held items keep working. */
     | 'embargo';
+
+/**
+ * One timed travel-speed change (`EntityStats.travelSpeedChanges`). Plain
+ * JSON, like `EntityStatus`, because stats survive a quicksave.
+ */
+export interface TravelSpeedChange {
+    /** Signed steps on the level ladder 0.5 / 1 / 2 / 3 / 4 (−1 = one slower). */
+    stages: number;
+    /** The holder's world ticks left before this change wears off. */
+    turnsLeft: number;
+}
 
 export interface EntityStatus {
     type: StatusType;
@@ -325,6 +339,19 @@ export interface EntityStats {
     statStages: PMDStatStages;
     /** PMD travel speed: 0.5=half, 1=normal, 2=double, 3=triple, 4=quad */
     travelSpeed: number;
+    /**
+     * The timed speed changes still running on this body, one counter each
+     * (EoS). `travelSpeed` stays the value everything reads. These two
+     * fields only say how to work it out again when a counter ends. Absent
+     * when nothing timed is running. Written only through `travel-speed.ts`.
+     */
+    travelSpeedChanges?: TravelSpeedChange[];
+    /**
+     * The level with every timed change taken away: the permanent sources
+     * (Time Tripper, Unburden, a shopkeeper). Set while `travelSpeedChanges`
+     * is non-empty, absent otherwise.
+     */
+    travelSpeedBase?: number;
     /** Mid two-turn move (Solar Beam, Dig…): fires automatically next turn. */
     charging?: { moveName: string; direction: Direction8 };
     /** Most recent damage received this floor, by move category — the
@@ -625,6 +652,13 @@ export interface TurnEngineContext {
     spendExtraPp?(entity: DungeonEntity, moveName: string, amount: number): void;
     /** Teleport an entity to a random walkable tile (warp seeds/orbs/traps). */
     warpEntity?(entity: DungeonEntity): boolean;
+    /**
+     * Confusion on a throw: the direction a confused thrower's item really
+     * flies, or null for a straight throw. Rolled by the THROWER's engine
+     * before the flight is worked out, so a co-op floor host is sent the
+     * direction it flew and never rolls it again. Absent = never confused.
+     */
+    confusedThrowDirection?(entity: DungeonEntity): Direction8 | null;
     /** Consume a Reviver Seed to cancel a player-side faint (doc 06 §3.4). */
     tryReviverIntercept?(target: DungeonEntity): boolean;
     /**

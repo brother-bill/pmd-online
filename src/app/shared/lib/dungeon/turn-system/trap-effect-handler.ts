@@ -11,6 +11,7 @@ import type { PPTracker } from './pp-tracker';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { logLine, type LogLine } from './log-line';
 import type { StatusEngine } from './status-engine';
+import { resetTravelSpeed } from './travel-speed';
 
 /** Item a Grimy Trap turns whatever it grabbed into. */
 const GRIMY_FOOD_ITEM = 'grimy_food';
@@ -307,7 +308,7 @@ export class TrapEffectHandler {
      */
     wonderTile(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
         entity.stats.statStages = { ...DEFAULT_PMD_STAT_STAGES };
-        entity.stats.travelSpeed = 1;
+        resetTravelSpeed(entity.stats);
         context.addMessage('dungeon.log.trap.wonder-tile', { name: entity.speciesName });
         context.addMessage('dungeon.log.trap.stats-nullified', { name: entity.speciesName });
         this.statusEngine.clearWonderTileCurable(entity, (key, params) =>

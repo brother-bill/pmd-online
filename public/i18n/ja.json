@@ -6514,6 +6514,9 @@
                 "unleashed": "{{name}}は {{move}}を はなった！",
                 "destroyed": "{{name}}は こわれた！",
                 "speed-rose": "{{name}}の いどうそくどが あがった！",
+                "speed-normal": "{{name}}の いどうそくどが もとに もどった！",
+                "speed-boost-faded": "{{name}}の すばやさの こうかが きれた！",
+                "speed-slow-faded": "{{name}}の おそくなった こうかが きれた！",
                 "mega-evolved": "{{name}}は {{forme}}に メガシンカした！"
             },
             "stat": {

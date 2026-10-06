@@ -1106,6 +1106,25 @@ export const BALANCE = {
     /** Chance confusion redirects the chosen action. */
     confusionRedirectChance: 0.5,
     /**
+     * How long one travel-speed change lasts, in the holder's own world
+     * ticks (owner playtest 2026-10-06: one String Shot used to halve the
+     * player's turns for the rest of the floor). EoS gives every speed up and
+     * every speed down its OWN counter. When one runs out, the level is
+     * worked out again from what is still running, so two slows that landed
+     * at different times wear off at different times (`travel-speed.ts`).
+     *
+     * Timed: every move's speed boost or drop (Agility, String Shot, Scary
+     * Face …), the Slow Trap, the Quick Seed, the All-Mach Orb and Double
+     * Team's speed-up. Permanent: Time Tripper, Speed Boost, Steadfast,
+     * Unburden and the shopkeeper's own speed.
+     *
+     * A fixed count rather than a roll: a roll would draw on the seeded
+     * stream the combat golden pins. Both numbers are a guess, not EoS data.
+     * Tune them here.
+     */
+    travelSpeedBoostTurns: 10,
+    travelSpeedSlowTurns: 10,
+    /**
      * Multiplier on every point of status-tick damage an ALLY takes — its
      * poison and burn DoT, a Leech Seed's drain, a Bind's squeeze, a Curse's
      * bleed. `1` is PMD parity and the default: until 2026-09-21 allies never

@@ -70,15 +70,17 @@ export class DungeonPlayer {
     public onTurnActionComplete?: (action: EntityAction) => void;
     public tileOccupiedCheck?: (x: number, y: number) => boolean;
     /**
-     * Ingrain (doc 30 §1.1, G4c), wired by the adapter alongside
-     * `tileOccupiedCheck`. The leader's step animates straight off the
-     * keypress — the engine's `canMoveTo` never sees it — so the root has to
-     * be asked here, and it reads exactly like walking into a wall: the
-     * sprite does not commit and no turn is spent. Only the leader's own
-     * Ingrain can ever set it (the move targets its user), so this can never
-     * strand a player in a root they did not choose.
+     * Ingrain (doc 30 §1.1, G4c) or a hold (immobilized), wired by the
+     * adapter alongside `tileOccupiedCheck` (`walkBlocker`). The leader's
+     * step animates straight off the keypress — the engine's `canMoveTo`
+     * never sees it — so the block has to be asked here, and it reads like
+     * walking into a wall: the sprite turns but does not commit, and no turn
+     * is spent. A hold lasts a few turns and never stops an attack, an item
+     * or a wait, so it cannot strand the player.
      */
     public movementRooted?: () => boolean;
+    /** A step `movementRooted` just refused: the adapter prints why. */
+    public onRootedStep?: () => void;
     public onTurnActionDecided?: (action: EntityAction) => void;
     /** Set by the adapter so the player can resolve move-specific animations on basic attack. */
     public defaultMoveName?: string;
@@ -298,6 +300,7 @@ export class DungeonPlayer {
                 // re-roll — otherwise the player just taps again until the
                 // roll lets them go where they meant to.
                 if (redirect) this.spendTurnHolding();
+                else if (this.movementRooted?.()) this.onRootedStep?.();
                 return null;
             }),
             filter((val): val is { x: number; y: number } => val !== null),
@@ -1076,7 +1079,7 @@ export class DungeonPlayer {
      * taking diagonal corner-block logic into account and special type 0 / type 1 rules.
      */
     private canMoveToWithDiagonalChecks(sx: number, sy: number, dx: number, dy: number): boolean {
-        // Rooted by its own Ingrain: no direction is walkable (see the hook).
+        // Held or rooted: no direction is walkable (see the hook).
         if (this.movementRooted?.()) return false;
 
         const nx = sx + dx;
