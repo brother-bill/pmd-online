@@ -9,6 +9,7 @@ import type { PresenceLocation } from './party-session.service';
 import { MpEventLogService } from './mp-event-log.service';
 import { RELAY_RECONNECT } from './relay-reconnect';
 import { forgetParty, recallParty, rememberParty } from './remembered-party';
+import { TurnCredentialsService } from './turn-credentials.service';
 
 const SELF = 'aaa-self';
 const FRIEND = 'bbb-friend';
@@ -129,6 +130,7 @@ describe('PartyRejoinService', () => {
                 { provide: RELAY_RECONNECT, useValue: relayLock },
                 { provide: RELAY_SOCKETS, useValue: () => relaySockets },
                 { provide: MpEventLogService, useValue: eventLog },
+                { provide: TurnCredentialsService, useValue: { prefetch: vi.fn() } },
             ],
         });
         session = TestBed.inject(PartySessionService) as unknown as FakeSession;
@@ -894,5 +896,50 @@ describe('PartyRejoinService', () => {
             TestBed.resetTestingModule();
             expect(relayLock.held).toBe(false);
         });
+    });
+});
+
+/**
+ * Trystero builds its pooled offers at `joinRoom`, so a TURN set that lands
+ * after the join's bound never reaches them (#1406 audit §3.4). The service
+ * is built at boot, long before the hub entry that rejoins, and fetches the
+ * set in that gap.
+ */
+describe('PartyRejoinService — the TURN set is fetched before the rejoin', () => {
+    let prefetch: ReturnType<typeof vi.fn>;
+    let session: FakeSession;
+
+    function build(): PartyRejoinService {
+        prefetch = vi.fn();
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: PartySessionService, useClass: FakeSession },
+                { provide: RELAY_RECONNECT, useValue: new FakeRelayLock() },
+                { provide: RELAY_SOCKETS, useValue: () => ({}) },
+                {
+                    provide: MpEventLogService,
+                    useValue: { system: vi.fn(), rejoin: vi.fn(), page: vi.fn(), relaySockets: vi.fn() },
+                },
+                { provide: TurnCredentialsService, useValue: { prefetch } },
+            ],
+        });
+        session = TestBed.inject(PartySessionService) as unknown as FakeSession;
+        return TestBed.inject(PartyRejoinService);
+    }
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('asks for it the moment it is built with a remembered party, before any join', () => {
+        rememberParty('QK7PW3');
+        const rejoin = build();
+        expect(prefetch).toHaveBeenCalledTimes(1);
+        expect(session.joined).toEqual([]);
+        rejoin.attemptRejoin();
+        expect(session.joined).toEqual(['QK7PW3']);
+    });
+
+    it('asks for nothing when no party is remembered', () => {
+        build();
+        expect(prefetch).not.toHaveBeenCalled();
     });
 });
