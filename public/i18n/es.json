@@ -305,7 +305,7 @@
             },
             "announce": {
                 "bag": "Fabricaste {{qty}} {{item}}.",
-                "storage": "Fabricaste {{qty}} {{item}}. Tu bolsa está llena, así que fue al almacén.",
+                "storage": "Fabricaste {{qty}} {{item}}. Fue al almacén.",
                 "owed": "Fabricaste {{qty}} {{item}}. Aún no hay sitio; te esperará cuando vuelvas al pueblo.",
                 "declined": "Fabricaste {{qty}} {{item}} y lo dejaste atrás.",
                 "wardrobe": "Fabricaste {{item}}. Ya está en tu vestuario."
@@ -2678,11 +2678,11 @@
                 "berryStored": "¡Has pescado: {{item}}! La bolsa está llena, así que va al Almacén de Kangaskhan.",
                 "furniture": {
                     "hauled": "Sacas del agua: {{item}}. Empapado, pero entero. Whiscash lo seca y va a tu bolsa.",
-                    "stored": "Sacas del agua: {{item}}. Empapado, pero entero. Tu bolsa está llena, así que Whiscash lo seca y lo envía al Almacén de Kangaskhan."
+                    "stored": "Sacas del agua: {{item}}. Empapado, pero entero. Whiscash lo seca y lo envía al Almacén de Kangaskhan."
                 },
                 "furnitureDup": "Más restos que ya tienes: Whiscash te los cambia por {{n}} Poké.",
                 "material": "¡Restos para el taller! Has pescado: {{item}} ×{{n}}. Va a la bolsa.",
-                "materialStored": "¡Restos para el taller! Has pescado: {{item}} ×{{n}}. La bolsa está llena, así que va al Almacén de Kangaskhan.",
+                "materialStored": "¡Restos para el taller! Has pescado: {{item}} ×{{n}}. Va al Almacén de Kangaskhan.",
                 "lines": "Un enredo de sedal viejo: ¡uno de los de Whiscash! ({{n}}/{{total}} encontrados)",
                 "held": "Has pescado: {{item}}, pero tu bolsa y el almacén están llenos. Whiscash te lo guarda. Haz sitio y será tuyo."
             },
