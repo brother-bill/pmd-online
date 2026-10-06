@@ -40,6 +40,9 @@ import type { FishTier } from '../../shared/config/fishing.config';
 import { UI_SFX_VOLUME, type UiSfxKey } from '../../shared/config/ui-sfx.config';
 import { activeGamepad, padButtonPressed } from '../../shared/lib/input/gamepad-poll';
 import { getPMDSpriteInfo } from '../../shared/lib/pokemon-data';
+import { bindOrbitInput } from '../../shared/lib/three/orbit-input';
+import { PhaserLoopPark } from '../../shared/lib/three/phaser-park';
+import { ThreeAutoQuality } from '../../shared/lib/three/three-auto-quality';
 import {
     LAKE_ACTION_KEYS,
     LAKE_PHASE_SCENE_KEYS,
@@ -51,7 +54,7 @@ import {
 } from './lake-reel';
 import { lakeCanvasDevicePixels } from './lake-canvas-size';
 import { lakeLightingPhase, lakeNightTarget, lakeTwilightAt } from './lake-time';
-import { LakeQualitySettingService, autoLakeQuality } from './lake-quality-setting.service';
+import { LakeQualitySettingService } from './lake-quality-setting.service';
 import { LakesideCamera } from './lakeside-camera';
 import { LakesideScene } from './lakeside-scene';
 
@@ -98,21 +101,12 @@ const LOG_LINES_SHOWN = 3;
 /** Pad rumble lengths for the bite and catch. */
 const RUMBLE_MS = { bite: 200, catch: 80 } as const;
 
-/** Wheel `deltaMode` → pixels: DOM_DELTA_LINE is ~16px, DOM_DELTA_PAGE a canvas. */
-const WHEEL_LINE_PX = 16;
-
 const SCENE_KEYS = {
     day: 'story.fishing.ui.lake.scene.day',
     dawn: 'story.fishing.ui.lake.scene.dawn',
     dusk: 'story.fishing.ui.lake.scene.dusk',
     night: 'story.fishing.ui.lake.scene.night',
 } as const;
-
-/** The slice of Phaser's `TimeStep` the lake parks. */
-interface ParkableLoop {
-    sleep(): void;
-    wake(): void;
-}
 
 /**
  * Whiscash Pond's lake (doc 44, F3D-1): the scene on its own three.js
@@ -609,7 +603,7 @@ export class LakesideViewComponent {
         if (!picked) return hint;
         return `${hint} ${this.t('story.fishing.ui.lake.quality.autoPicked', { mode: this.t(QUALITY_LABEL_KEYS[picked]) })}`;
     });
-    private autoMeasuring = false;
+    private readonly autoQuality = new ThreeAutoQuality(this.lakeQuality, FISHING_3D.autoQuality);
     protected readonly interrupted = signal(false);
 
     /** The orbit controls are presentation only; the rod is not player-steered. */
@@ -651,7 +645,7 @@ export class LakesideViewComponent {
     });
 
     private scene: LakesideScene | null = null;
-    private parkedLoop: ParkableLoop | null = null;
+    private readonly phaser = new PhaserLoopPark();
     private readonly previousStrikeButtons = new Set<number>();
     /**
      * False until the pad has been read once: an A still down from the walk
@@ -683,7 +677,7 @@ export class LakesideViewComponent {
         // player who had pinned a choice from the start going back to Auto).
         effect(() => {
             if (this.lakeQuality.mode() === 'auto' && this.lakeQuality.autoPicked() === null) {
-                untracked(() => this.measureAuto());
+                untracked(() => this.autoQuality.measure(() => this.scene));
             }
         });
 
@@ -720,14 +714,14 @@ export class LakesideViewComponent {
                 return;
             }
             this.scene.setQuality(this.quality());
-            this.parkPhaser();
+            this.phaser.park(this.scenes.getCurrentScene()?.game);
             this.fit(canvas);
             if (typeof ResizeObserver !== 'undefined') {
                 observer = new ResizeObserver(entries => this.fit(canvas, entries[0]));
                 observer.observe(canvas);
             }
             this.scene.start();
-            this.measureAuto();
+            this.autoQuality.measure(() => this.scene);
             // No cast here (owner playtest 2026-09-27): the lake opens at
             // rest, with Cast focused, and the player throws the line.
             void this.showLeader();
@@ -753,9 +747,10 @@ export class LakesideViewComponent {
             this.releaseControlsClaim?.();
             this.releaseControlsClaim = null;
             observer?.disconnect();
+            this.autoQuality.cancel();
             this.scene?.dispose();
             this.scene = null;
-            this.wakePhaser();
+            this.phaser.wake();
         });
     }
 
@@ -1029,86 +1024,39 @@ export class LakesideViewComponent {
 
     /** Forward the canvas's pointers and keys to the camera; returns the unbind. */
     private bindInput(canvas: HTMLCanvasElement): () => void {
-        const camera = this.camera;
-        const win = canvas.ownerDocument.defaultView ?? window;
-
-        const down = (event: PointerEvent): void => {
-            // A mouse orbits on the primary button only; touch and pen always.
-            if (event.pointerType === 'mouse' && event.button !== 0) return;
-            try {
-                canvas.setPointerCapture(event.pointerId);
-            } catch {
-                // Not every environment can capture (jsdom); the drag still works on the canvas.
-            }
-            camera.pointerDown(event.pointerId, event.clientX, event.clientY);
-        };
-        const move = (event: PointerEvent): void => camera.pointerMove(event.pointerId, event.clientX, event.clientY);
-        const up = (event: PointerEvent): void => camera.pointerUp(event.pointerId);
-        const wheel = (event: WheelEvent): void => {
-            // Ours, not the page's scroll: the lake is sized to the overlay.
-            event.preventDefault();
-            const scale =
-                event.deltaMode === 1 ? WHEEL_LINE_PX : event.deltaMode === 2 ? canvas.clientHeight || 1 : 1;
-            camera.wheel(event.deltaY * scale);
-        };
         const action = this.actionButton().nativeElement;
         const host = this.host.nativeElement;
-        const keydown = (event: KeyboardEvent): void => {
-            // Escape shuts the controls help first, from anywhere in the
-            // view — stopped here, on the window's capture phase, so the
-            // pond overlay's own Escape (on the document) never sees it.
-            if (event.key === 'Escape' && this.controlsOpen() && host.contains(event.target as Node)) {
-                event.preventDefault();
-                event.stopPropagation();
-                this.closeControls();
-                return;
-            }
-            // The scene's configured strike works while focus is on either
-            // the canvas or its action button. Other camera keys stay local.
-            if ((event.target !== canvas && event.target !== action) || event.isComposing) return;
-            if (event.ctrlKey || event.metaKey || event.altKey) return;
-            const strike =
-                this.bindings.actionFor(event, [INPUT_ACTIONS.FISHING_STRIKE]) === INPUT_ACTIONS.FISHING_STRIKE;
-            const canvasActivation = event.target === canvas && event.key === 'Enter';
-            if (strike || canvasActivation) {
-                event.preventDefault();
-                event.stopPropagation();
-                if (!event.repeat) this.act();
-                return;
-            }
-            if (!camera.keyDown(event.key)) return;
-            // Stopped here, on the window's capture phase, so the overlay's
-            // focus walk (arrows, WASD) does not hear it.
-            // InputDeviceService's own window-capture listener was added
-            // first, so the help line still flips to the keyboard's.
-            event.preventDefault();
-            event.stopPropagation();
-        };
-        const keyup = (event: KeyboardEvent): void => camera.keyUp(event.key);
-        const release = (): void => camera.releaseKeys();
-
-        canvas.addEventListener('pointerdown', down);
-        canvas.addEventListener('pointermove', move);
-        canvas.addEventListener('pointerup', up);
-        canvas.addEventListener('pointercancel', up);
-        canvas.addEventListener('lostpointercapture', up);
-        canvas.addEventListener('wheel', wheel, { passive: false });
-        canvas.addEventListener('blur', release);
-        win.addEventListener('keydown', keydown, true);
-        win.addEventListener('keyup', keyup, true);
-        win.addEventListener('blur', release);
-        return () => {
-            canvas.removeEventListener('pointerdown', down);
-            canvas.removeEventListener('pointermove', move);
-            canvas.removeEventListener('pointerup', up);
-            canvas.removeEventListener('pointercancel', up);
-            canvas.removeEventListener('lostpointercapture', up);
-            canvas.removeEventListener('wheel', wheel);
-            canvas.removeEventListener('blur', release);
-            win.removeEventListener('keydown', keydown, true);
-            win.removeEventListener('keyup', keyup, true);
-            win.removeEventListener('blur', release);
-        };
+        return bindOrbitInput(canvas, this.camera, {
+            keydown: event => {
+                // Escape shuts the controls help first, from anywhere in the
+                // view — stopped here, on the window's capture phase, so the
+                // pond overlay's own Escape (on the document) never sees it.
+                if (event.key === 'Escape' && this.controlsOpen() && host.contains(event.target as Node)) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.closeControls();
+                    return 'done';
+                }
+                // The scene's configured strike works while focus is on either
+                // the canvas or its action button. Other camera keys stay local.
+                if ((event.target !== canvas && event.target !== action) || event.isComposing) return 'done';
+                if (event.ctrlKey || event.metaKey || event.altKey) return 'done';
+                const strike =
+                    this.bindings.actionFor(event, [INPUT_ACTIONS.FISHING_STRIKE]) === INPUT_ACTIONS.FISHING_STRIKE;
+                const canvasActivation = event.target === canvas && event.key === 'Enter';
+                if (strike || canvasActivation) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!event.repeat) this.act();
+                    return 'done';
+                }
+                // A camera key is stopped on the window's capture phase, so
+                // the overlay's focus walk (arrows, WASD) does not hear it.
+                // InputDeviceService's own window-capture listener was added
+                // first, so the help line still flips to the keyboard's.
+                return 'camera';
+            },
+        });
     }
 
     /**
@@ -1132,29 +1080,6 @@ export class LakesideViewComponent {
         };
     }
 
-    /**
-     * Auto's measurement (D9): let the lake settle, bench its first seconds
-     * at Full, and keep the verdict for the session — once, whichever lake
-     * or visit gets there first. Nothing while a choice is pinned.
-     */
-    private measureAuto(): void {
-        if (!this.scene || this.autoMeasuring) return;
-        if (this.lakeQuality.mode() !== 'auto' || this.lakeQuality.autoPicked() !== null) return;
-        this.autoMeasuring = true;
-        const { warmupMs, sampleMs } = FISHING_3D.autoQuality;
-        setTimeout(() => {
-            const scene = this.scene;
-            if (!scene) {
-                this.autoMeasuring = false;
-                return;
-            }
-            void scene.bench(sampleMs).then(bench => {
-                this.autoMeasuring = false;
-                if (bench && this.lakeQuality.mode() === 'auto') this.lakeQuality.recordAuto(autoLakeQuality(bench));
-            });
-        }, warmupMs);
-    }
-
     /** The leader on the jetty; the partner stays home (doc 44 §1.2). */
     private async showLeader(): Promise<void> {
         try {
@@ -1168,11 +1093,12 @@ export class LakesideViewComponent {
 
     private interrupt(): void {
         if (this.fishing.active()) void this.fishing.leave();
+        this.autoQuality.cancel();
         this.scene?.dispose();
         this.scene = null;
         this.interrupted.set(true);
         // Nothing of ours is drawing any more; the square may as well.
-        this.wakePhaser();
+        this.phaser.wake();
     }
 
     private fit(canvas: HTMLCanvasElement, entry?: ResizeObserverEntry): void {
@@ -1183,17 +1109,5 @@ export class LakesideViewComponent {
             entry?.devicePixelContentBoxSize?.[0],
         );
         this.scene?.resize(size.width, size.height, dpr);
-    }
-
-    private parkPhaser(): void {
-        const loop = (this.scenes.getCurrentScene()?.game as { loop?: ParkableLoop } | undefined)?.loop;
-        if (!loop) return;
-        loop.sleep();
-        this.parkedLoop = loop;
-    }
-
-    private wakePhaser(): void {
-        this.parkedLoop?.wake();
-        this.parkedLoop = null;
     }
 }
