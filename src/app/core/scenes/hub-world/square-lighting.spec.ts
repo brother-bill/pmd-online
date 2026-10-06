@@ -9,8 +9,11 @@ import { lightingCache } from '../../../shared/lib/lighting/lighting-textures';
 import type { TownLightingService } from '../../services/town-lighting/town-lighting.service';
 import { DistrictLighting } from '../district/district-lighting';
 import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS, addPaintingFrame } from '../district/district-plumbing';
-import { SQUARE_LIGHTING, SQUARE_WINDOW_SEEDS, SquareGuildLight, squareLightingLayers } from './square-lighting';
-import { HUB_DESCRIPTOR, SQUARE_RIVER } from './square-stations';
+import {
+    OPEN_AIR_SQUARE_STATIONS, SQUARE_BUILDINGS, SQUARE_LIGHTING, SQUARE_WINDOW_SEEDS, SquareGuildLight, squareLightingLayers,
+} from './square-lighting';
+import { HUB_DESCRIPTOR, SQUARE_RIVER, SQUARE_STATIONS } from './square-stations';
+import { castShadowVector, softShadowPixels } from '../../../shared/lib/lighting/soft-shadow';
 import { HubWorldScene } from './hub-world.scene';
 import { newYorkTime } from '../../../../testing/civil-time';
 
@@ -96,6 +99,64 @@ describe('square lighting art fixtures', () => {
     });
 });
 
+/** Every building on the square lights at night: a new one cannot ship dark. */
+describe('square buildings at night', () => {
+    it('gives every counter keeper a building or an explicit open-air place', () => {
+        const claimed = new Map<string, string>();
+        for (const building of SQUARE_BUILDINGS) for (const station of building.stations) {
+            expect(claimed.has(station), `${station} claimed twice`).toBe(false);
+            claimed.set(station, building.id);
+        }
+        for (const station of OPEN_AIR_SQUARE_STATIONS) {
+            expect(claimed.has(station), `${station} is open-air AND in a building`).toBe(false);
+        }
+        for (const station of SQUARE_STATIONS) {
+            expect(claimed.has(station.key) || OPEN_AIR_SQUARE_STATIONS.includes(station.key),
+                `square station '${station.key}' has no building in SQUARE_BUILDINGS and is not listed as open-air`).toBe(true);
+        }
+    });
+
+    it('lights every door with a pool on its step, and its openings unless it has none painted', () => {
+        expect(new Set(SQUARE_BUILDINGS.map(b => b.id)).size).toBe(SQUARE_BUILDINGS.length);
+        for (const building of SQUARE_BUILDINGS) {
+            const { door, pool } = building;
+            expect(Math.hypot(pool.x - door.x, pool.y - door.y), `${building.id}: pool off its door`).toBeLessThanOrEqual(32);
+            expect(pool.depth).toBe(DISTRICT_LIGHTING_DEPTHS.groundLight);
+            expect(SQUARE_LIGHTING.pools).toContain(pool);
+            if (building.windows.length === 0) {
+                expect(building.noOpenings, `${building.id} has no lit openings and does not say why`).toBeTruthy();
+            }
+            for (const seed of building.windows) expect(SQUARE_WINDOW_SEEDS).toContain(seed);
+            if (building.footprint) {
+                expect(SQUARE_LIGHTING.buildingShadows).toContain(building.footprint);
+                // The door is at the foot of the building the footprint traces.
+                const ys = building.footprint.points.map(p => p.y), xs = building.footprint.points.map(p => p.x);
+                expect(door.x).toBeGreaterThan(Math.min(...xs)); expect(door.x).toBeLessThan(Math.max(...xs));
+                expect(Math.abs(Math.max(...ys) - door.y), `${building.id}: footprint does not reach its door`).toBeLessThanOrEqual(16);
+            }
+        }
+        expect(SQUARE_LIGHTING.pools).toHaveLength(SQUARE_BUILDINGS.length);
+    });
+
+    it('casts every sun shadow beside its building, never over it', () => {
+        // The bug: a trapezoid authored ON the lower wall, filled and swept, so
+        // every house wore a flat grey octagon. A footprint is now the house's
+        // own silhouette, and the bake leaves it clear.
+        for (const building of SQUARE_BUILDINGS.filter(b => b.footprint)) {
+            const points = building.footprint!.points;
+            expect(points.length, building.id).toBeGreaterThanOrEqual(8);
+            const left = Math.min(...points.map(p => p.x)), top = Math.min(...points.map(p => p.y));
+            const width = Math.max(...points.map(p => p.x)) - left + 30, height = Math.max(...points.map(p => p.y)) - top + 30;
+            const local = points.map(p => ({ x: p.x - left + 10, y: p.y - top + 10 }));
+            const pixels = softShadowPixels(width, height, local, castShadowVector({ x: 32, y: 12 }, 1), { cutFootprint: true });
+            const centre = { x: Math.round(local.reduce((sum, p) => sum + p.x, 0) / local.length),
+                y: Math.round(local.reduce((sum, p) => sum + p.y, 0) / local.length) };
+            expect(pixels[(centre.y * width + centre.x) * 4 + 3], building.id).toBe(0);
+            expect(pixels.some((value, i) => i % 4 === 3 && value > 0), building.id).toBe(true);
+        }
+    });
+});
+
 describe('square local-day integration', () => {
     it('grades morning, afternoon, partial dusk and night; no lamps before the shared dusk threshold', async () => {
         const h = harness(600);
@@ -103,16 +164,17 @@ describe('square local-day integration', () => {
         const overheads = Array.from({ length: 4 }, () => new LightingSpriteFixture().setDepth(60));
         h.lighting.register({ sprite: actor.asSprite(), kind: 'actor' });
         await h.lighting.ready();
-        const pools = h.draws.slice();
+        const pools = h.draws.filter(draw => draw.depth === DISTRICT_LIGHTING_DEPTHS.groundLight);
+        const shadows = h.draws.filter(draw => draw.depth === DISTRICT_LIGHTING_DEPTHS.groundShadow);
         expect(pools).toHaveLength(SQUARE_LIGHTING.pools!.length);
+        expect(shadows).toHaveLength(SQUARE_LIGHTING.buildingShadows!.length);
+        expect(shadows.every(shadow => !shadow.visible)).toBe(true);
         expect(actor.tintTopLeft).toBe(0xffffff);
         expect(pools.every(pool => pool.alpha === 0)).toBe(true);
-        h.polygons.mockClear();
         h.at(960);
         expect(actor.tintTopLeft).toBe(lightingAtMinute(960).tint);
-        expect(h.polygons).toHaveBeenCalled();
-        const shadow = SQUARE_LIGHTING.buildingShadows![0];
-        expect(h.polygons.mock.calls[0][0]).toEqual(shadow.points.map(p => ({ x: p.x + 32, y: p.y + 12 })));
+        expect(h.polygons).not.toHaveBeenCalled();
+        expect(shadows.every(shadow => shadow.visible && shadow.alpha === 1)).toBe(true);
         for (let minute = 600; minute <= 1140; minute++) {
             const frame = lightingAtMinute(minute);
             if (frame.duskMix > BALANCE.lighting.emissionThreshold) break;
@@ -122,8 +184,10 @@ describe('square local-day integration', () => {
         h.at(1050);
         expect(lightingAtMinute(1050).duskMix).toBe(0.5);
         expect(pools.every(pool => pool.alpha > 0 && pool.alpha < 1)).toBe(true);
+        expect(shadows.every(shadow => shadow.visible && Math.abs(shadow.alpha - Math.SQRT1_2) < 1e-9)).toBe(true);
         h.at(1260);
         expect(pools.every(pool => pool.alpha === 1)).toBe(true);
+        expect(shadows.every(shadow => !shadow.visible)).toBe(true);
         expect(actor.depth).toBe(23);
         expect(overheads.every(text => text.tintTopLeft === 0xffffff && text.depth === 60)).toBe(true);
         h.close();

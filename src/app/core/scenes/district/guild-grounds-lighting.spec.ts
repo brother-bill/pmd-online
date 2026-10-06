@@ -48,7 +48,27 @@ describe('Guild Grounds authored lighting', () => {
         expect(RESTAURANT_FACADE_LIGHTING.pool.x).toBe(0);
         expect(CLUB_MARQUEE_LIGHTING.baseY).toBe(0);
         expect(CLUB_MARQUEE_LIGHTING.heads.map(p => p.x)).toEqual([-26, 0, 26]);
-        expect(GUILD_GROUNDS_LIGHTING.pools).toHaveLength(1);
+        // The static pools are the painting's own doors (tree house, Voltorb's
+        // dome, Kecleon's stall); the club and the café light themselves.
+        expect(GUILD_GROUNDS_LIGHTING.pools).toHaveLength(3);
+        const stations = (MAP.layers.find(layer => layer.name === 'Stations') as unknown as
+            { objects: { name: string; x: number; y: number }[] }).objects;
+        for (const anchor of ['stadium', 'stadium-door', 'restaurant', 'restaurant-door']) {
+            const marker = stations.find(object => object.name === anchor)!;
+            for (const pool of GUILD_GROUNDS_LIGHTING.pools!) {
+                expect(Math.hypot(pool.x - marker.x, pool.y - marker.y), anchor).toBeGreaterThan(64);
+            }
+        }
+    });
+
+    it("lights Voltorb's dome, which shipped dark, and casts every shadow beside its building", () => {
+        const dome = { left: 537, right: 639, top: 420, bottom: 492 };
+        const lit = GUILD_GROUNDS_OPENINGS.filter(seed =>
+            seed.x > dome.left && seed.x < dome.right && seed.y > dome.top && seed.y < dome.bottom);
+        expect(lit.length).toBeGreaterThanOrEqual(1);
+        expect(GUILD_GROUNDS_LIGHTING.pools!.some(pool =>
+            pool.x > dome.left && pool.x < dome.right && pool.y >= dome.bottom - 4 && pool.y <= dome.bottom + 12)).toBe(true);
+        for (const shadow of GUILD_GROUNDS_LIGHTING.buildingShadows!) expect(shadow.points.length).toBeGreaterThanOrEqual(8);
     });
 
     it('keeps business alpha, source occlusion and depth, and releases pending work on re-entry', async () => {

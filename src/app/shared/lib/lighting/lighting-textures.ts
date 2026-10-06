@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../config/balance.config';
 import { duskPixels } from './dusk-pixels';
-import type { DerivedResource, TextureLease, WindowSeed } from './lighting.types';
+import type { DerivedResource, Point, TextureLease, WindowSeed } from './lighting.types';
+import { softShadowMargin, softShadowPixels } from './soft-shadow';
 import { windowMask } from './window-mask';
 
 interface CacheEntry<T> {
@@ -218,6 +219,51 @@ export function acquireGlowTexture(manager: Phaser.Textures.TextureManager, make
             }
             ctx.putImageData(data, 0, 0);
             return install(manager, [canvas]);
+        } catch (error) { free([canvas]); throw error; }
+    });
+}
+
+/** A cast shadow that can be redrawn in place when the sun's vector moves. */
+export interface ShadowTexture extends BakedTexture {
+    /** The vector the pixels currently show; null before the first draw. */
+    readonly vector: Point | null;
+    /** Re-bake into the same canvas and re-upload it. A no-op for the same vector. */
+    draw(vector: Point): void;
+}
+
+/**
+ * One canvas per footprint (`key`), sized once for the longest vector it can
+ * ever be asked for in any direction, so a redraw never reallocates and the
+ * cache's reservation is the whole cost. `x`/`y` place the canvas in the
+ * footprint's own space: world pixels for a building, the sprite's feet for
+ * an actor (every actor of one size shares one key and one redraw).
+ */
+export function acquireShadowTexture(
+    manager: Phaser.Textures.TextureManager, key: object | string, footprint: readonly Point[], height: number,
+    cutFootprint: boolean, makeCanvas = lightingCanvas,
+): TextureLease<ShadowTexture> {
+    if (footprint.length < 3) return { ready: Promise.resolve(null), release: () => {} };
+    const margin = softShadowMargin(height);
+    const left = Math.floor(Math.min(...footprint.map(p => p.x))) - margin;
+    const top = Math.floor(Math.min(...footprint.map(p => p.y))) - margin;
+    const width = Math.ceil(Math.max(...footprint.map(p => p.x))) + margin - left;
+    const tall = Math.ceil(Math.max(...footprint.map(p => p.y))) + margin - top;
+    const local = footprint.map(p => ({ x: p.x - left, y: p.y - top }));
+    return lightingCache(manager).acquire(key, width * tall * BALANCE.lighting.retainedBytesPerPixel, () => {
+        const canvas = makeCanvas(width, tall);
+        try {
+            const ctx = context(canvas);
+            const resource = install(manager, [canvas], left, top);
+            let vector: Point | null = null;
+            return { ...resource, get vector() { return vector; }, draw(next: Point) {
+                if (vector && vector.x === next.x && vector.y === next.y) return;
+                vector = { x: next.x, y: next.y };
+                const data = ctx.createImageData(width, tall);
+                data.data.set(softShadowPixels(width, tall, local, next, { cutFootprint }));
+                ctx.putImageData(data, 0, 0);
+                // Re-upload the canvas; a texture without a GPU copy has nothing to refresh.
+                (resource.texture.source[0] as { update?: () => void } | undefined)?.update?.();
+            } };
         } catch (error) { free([canvas]); throw error; }
     });
 }

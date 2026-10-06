@@ -87,6 +87,8 @@ function fakeRhythm() {
         roomRun: signal<RhythmRoomRun | null>(null),
         chartId: signal('stadium-rave'),
         result: signal(null),
+        resultRunId: signal(null),
+        floorCompany: () => 0,
         activeRun: signal(null),
         participants: signal([]),
         peerHits: signal(new Map()),

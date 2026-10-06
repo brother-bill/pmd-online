@@ -60,6 +60,14 @@ import {
 import { RhythmPartyPanelComponent, type PartyRowView } from './rhythm-party-panel.component';
 import { RhythmPeerLanesComponent } from './rhythm-peer-lanes.component';
 import { RhythmResultTallyComponent } from './rhythm-result-tally.component';
+import {
+    RhythmStandingsComponent,
+    ownPlacing,
+    placedKey,
+    rankStandings,
+    standingState,
+    type RhythmStandingView,
+} from './rhythm-standings.component';
 
 /** One judgement, frozen for the pop animation. A new `id` restarts it. */
 interface JudgementFlash {
@@ -145,6 +153,14 @@ export function lateJoinTime(joinPositionMs: number): string | null {
     if (seconds < 1) return null;
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
+
+/** The standings' status words: the board's for a final row, "Still dancing" before it. */
+const STANDING_STATUS_KEY: Readonly<Record<RhythmStandingView['state'], string>> = {
+    dancing: 'story.rhythm.standings.dancing',
+    finished: 'story.rhythm.party.status.finished',
+    failed: 'story.rhythm.party.status.failed',
+    left: 'story.rhythm.party.status.left',
+};
 
 /** A row that will not score any more because its dancer walked or dropped. */
 function rowGone(status: RhythmRowStatus): boolean {
@@ -363,6 +379,12 @@ function rowGone(status: RhythmRowStatus): boolean {
  * live region (`announceLobby`), plus a second, small polite region outside
  * the active block for the floor notice (`announceFloor`).
  *
+ * The results' standings are a sixth: `RhythmStandingsComponent`, under the
+ * payout of a shared run's results. The overlay builds its rows
+ * (`standingRows`) and says the final placing once, in `announcePhase`.
+ * Again reads `RhythmService.floorCompany`: with others on the floor it
+ * reopens the lobby, and alone it restarts the song.
+ *
  * The pad: the joining, error and lobby panels CLAIM it the way the results
  * panel does (below), with `guardConfirm` because they appear under the press
  * that started the run. The in-song "Start the music" is not claimed — mid-song
@@ -379,6 +401,7 @@ function rowGone(status: RhythmRowStatus): boolean {
         RhythmPartyPanelComponent,
         RhythmPeerLanesComponent,
         RhythmResultTallyComponent,
+        RhythmStandingsComponent,
     ],
     template: `
         @if (rhythm.active()) {
@@ -716,6 +739,12 @@ function rowGone(status: RhythmRowStatus): boolean {
                                 t('story.rhythm.ui.payout', { money: run.money })
                             }}</span>
                         </p>
+
+                        <!-- A shared run's standings, live until every final
+                             row is in. Nothing in it takes focus. -->
+                        @if (standings().length > 0) {
+                            <app-rhythm-standings [rows]="standings()" />
+                        }
 
                         <div class="controls">
                             <!-- The walk's starting point, focused as the
@@ -1754,6 +1783,51 @@ export class RhythmOverlayComponent {
         () => this.partyRows().length > 0 || this.partyNote() !== null,
     );
 
+    /**
+     * The dancers of the shared run these results are from, or none: a solo
+     * result, a run we are no longer looking at, or nobody but us. The
+     * session drops our own row when we walk out or drop, so that row is
+     * rebuilt here from our own machine — the same source it always had.
+     */
+    private readonly standingRows = computed<readonly RhythmParticipantRow[]>(() => {
+        if (this.rhythm.phase() !== 'results') return [];
+        const runId = this.rhythm.resultRunId();
+        const run = this.rhythm.activeRun();
+        const result = this.result();
+        if (runId === null || !result || run?.runId !== runId) return [];
+        const rows = this.rhythm.participants();
+        if (!rows.some(row => !row.self)) return [];
+        if (rows.some(row => row.self)) return rows;
+        const snapshot = this.snapshot();
+        const own: RhythmParticipantRow = {
+            peerId: '',
+            self: true,
+            name: null,
+            status: this.notice() === 'failed' ? 'failed' : 'left',
+            score: result.score,
+            combo: snapshot?.combo ?? 0,
+            maxCombo: result.maxCombo,
+            judged: snapshot?.judged ?? 0,
+            accountable: snapshot?.accountable ?? result.noteCount,
+            joinPositionMs: run.joinPositionMs ?? 0,
+        };
+        return [own, ...rows];
+    });
+
+    /** The results' standings, best first — see `RhythmStandingsComponent`. */
+    protected readonly standings = computed(() =>
+        rankStandings(this.standingRows()).map(({ row, rank }) => this.standingView(row, rank)),
+    );
+
+    /**
+     * "You placed 2nd of 4.", once every dancer's final row is in, else null.
+     * A string, so a score changing under it never re-runs its effect.
+     */
+    private readonly placing = computed(() => {
+        const placing = ownPlacing(this.standingRows());
+        return placing ? this.t(placedKey(placing.rank), { rank: placing.rank, count: placing.of }) : null;
+    });
+
     /** What the lobby panel is showing (`lobbyMode`), or null for no panel. */
     private readonly lobbyModeNow = computed(() =>
         lobbyMode(this.rhythm.phase(), this.notice(), this.rhythm.lobby()),
@@ -1860,7 +1934,8 @@ export class RhythmOverlayComponent {
             const phase = this.rhythm.phase();
             const run = this.rhythm.result();
             const notice = this.notice();
-            untracked(() => this.announcePhase(phase, run, notice));
+            const placing = this.placing();
+            untracked(() => this.announcePhase(phase, run, notice, placing));
         });
 
         // The lobby's own lines: opened or joined, members arriving, readying
@@ -1928,6 +2003,8 @@ export class RhythmOverlayComponent {
     private lastNotice: RhythmSyncNotice = 'off';
     /** The music stalled or was refused since we last said it was fine. */
     private musicWasTroubled = false;
+    /** The result whose final placing has been said — once each. */
+    private placedFor: RhythmResult | null = null;
 
     /** What `announceLobby` last saw: the mode, the lobby, its members, its all-ready. */
     private lobbyModeSeen: RhythmLobbyMode | null = null;
@@ -1943,7 +2020,12 @@ export class RhythmOverlayComponent {
     private peerRunId: string | null = null;
     private readonly peerStatus = new Map<string, RhythmRowStatus>();
 
-    private announcePhase(phase: RhythmPhase, run: RhythmResult | null, notice: RhythmSyncNotice): void {
+    private announcePhase(
+        phase: RhythmPhase,
+        run: RhythmResult | null,
+        notice: RhythmSyncNotice,
+        placing: string | null,
+    ): void {
         const phaseChanged = phase !== this.lastPhase || run !== this.lastResult;
         const noticeChanged = notice !== this.lastNotice;
         this.lastPhase = phase;
@@ -1951,6 +2033,7 @@ export class RhythmOverlayComponent {
         this.lastNotice = notice;
         if (phase === 'idle') {
             this.musicWasTroubled = false;
+            this.placedFor = null;
             this._announcement.set('');
             this._judgement.set([]);
             return;
@@ -1976,6 +2059,13 @@ export class RhythmOverlayComponent {
                     }),
                 );
             }
+        }
+        // The final placing, once: with the summary when everybody was
+        // already done, or on its own when the last dancer's row comes in.
+        // Never the standings' every update — those are not announced at all.
+        if (phase === 'results' && run && placing && this.placedFor !== run) {
+            this.placedFor = run;
+            parts.push(placing);
         }
         if (parts.length > 0) this._announcement.set(parts.join(' '));
     }
@@ -2209,6 +2299,23 @@ export class RhythmOverlayComponent {
         }
     }
 
+    private standingView(row: RhythmParticipantRow, rank: number): RhythmStandingView {
+        const state = standingState(row.status);
+        const time = lateJoinTime(row.joinPositionMs);
+        return {
+            peerId: row.peerId,
+            self: row.self,
+            state,
+            rank,
+            name: row.self ? this.t('story.rhythm.party.you') : this.peerName(row),
+            statusText: this.t(STANDING_STATUS_KEY[state]),
+            score: row.score,
+            notes: `${row.judged}/${row.accountable}`,
+            maxCombo: row.maxCombo,
+            cameIn: time ? this.t('story.rhythm.standings.cameIn', { time }) : null,
+        };
+    }
+
     private rowView(row: RhythmParticipantRow): PartyRowView {
         const name = row.self ? this.t('story.rhythm.party.you') : this.peerName(row);
         const statusText = this.t(ROW_STATUS_KEY[row.status]);
@@ -2305,9 +2412,16 @@ export class RhythmOverlayComponent {
         return Math.max(0, Math.ceil(-this.rhythm.songMs() / 1000));
     }
 
+    /**
+     * The results' Again. With anybody else still in the club it reopens the
+     * lobby on the same chart (`openLobby` joins theirs if they opened one
+     * first) rather than starting a song they are not in; alone, the same
+     * song at once, as it always was.
+     */
     protected async again(): Promise<void> {
         const chartId = this.rhythm.chart()?.id;
-        await this.rhythm.start(chartId);
+        if (this.rhythm.floorCompany() > 0) await this.rhythm.openLobby(chartId);
+        else await this.rhythm.start(chartId);
     }
 
     /**

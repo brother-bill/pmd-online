@@ -1,9 +1,11 @@
 import type { LightingFrame } from '../../../shared/lib/lighting/lighting.types';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { lightingEase } from '../../../shared/lib/lighting/lighting-clock';
 import { composeLightingTint } from '../../../shared/lib/lighting/town-lighting';
 import { guildFacadeTint } from './guild-grounds-lighting';
 import type Phaser from 'phaser';
 import type { MapPoint } from './district-map';
-import { WALKER_FEET_DY, districtPropDepth } from './district-plumbing';
+import { DISTRICT_LIGHTING_DEPTHS, WALKER_FEET_DY, districtPropDepth } from './district-plumbing';
 import {
     breathSwell,
     coneTriangle,
@@ -185,6 +187,15 @@ export const CLUB_MARQUEE = {
      * coloured light further out is what a lit doorway looks like anyway.
      */
     thresholdAlpha: 0.16,
+    /**
+     * The doorway itself, lit from inside: the bulb's warm colour over the
+     * near-black way in, from `doorwayGlowFrom` of the way down. It was the
+     * one dark rectangle on the club's front, and "no light comes out of the
+     * Dance Stadium" (owner playtest 2026-10-06) was it. Constant colour, so
+     * it is outside the flash budget like the threshold.
+     */
+    doorwayGlowAlpha: 0.42,
+    doorwayGlowFrom: 0.35,
 
     /**
      * The hue ring (see `rgb-rig.ts` for why this is a rotation).
@@ -288,6 +299,16 @@ export interface MarqueeLayout {
     threshold: { x: number; y: number; w: number; h: number };
     /** The whole rig's bounds, lights included — what the cull tests. */
     bounds: { x: number; y: number; w: number; h: number };
+}
+
+/**
+ * How lit the club is: open as soon as the dusk grade starts, full by
+ * `BALANCE.lighting.club.fullAtDusk` of it — earlier than any window, which
+ * waits for the emission threshold. Lit with no clock (a spec, a host that
+ * passes none), dark by day.
+ */
+export function clubLightStrength(frame?: Pick<LightingFrame, 'duskMix'>): number {
+    return frame ? lightingEase(frame.duskMix / BALANCE.lighting.club.fullAtDusk) : 1;
 }
 
 /**
@@ -412,7 +433,7 @@ export const CLUB_MARQUEE_LIGHTING = marqueeLayout({ x: 0, y: -CLUB_MARQUEE.base
 
 /** What `ClubMarquee` needs of a scene, and nothing more. */
 export interface MarqueeHost {
-    add: Pick<Phaser.GameObjects.GameObjectFactory, 'graphics'>;
+    add: Pick<Phaser.GameObjects.GameObjectFactory, 'graphics'> & Partial<Pick<Phaser.GameObjects.GameObjectFactory, 'image'>>;
     cameras: { main?: { worldView: { x: number; y: number; width: number; height: number } } };
 }
 
@@ -434,6 +455,8 @@ export class ClubMarquee {
     private readonly facade: Phaser.GameObjects.Graphics;
     private readonly lights: Phaser.GameObjects.Graphics;
     private readonly sign?: Phaser.GameObjects.Text;
+    /** The soft warm halos on the threshold and behind the board (the town's glow texture). */
+    private readonly glows: { image: Phaser.GameObjects.Image; alpha: number }[] = [];
     private readonly reducedMotion: boolean;
     /** Reduced motion draws the rig once and then owes the frame nothing. */
     private parked = false;
@@ -452,6 +475,8 @@ export class ClubMarquee {
             addSign?: (at: MapPoint, sizeWorldPx: number) => Phaser.GameObjects.Text | undefined;
             /** The local walker, for the walk-behind fade. */
             walkerAt?: () => MapPoint | null | undefined;
+            /** A loaded radial glow texture (the town lighting's), for the soft halos. */
+            glowTexture?: string;
         },
         private readonly def = CLUB_MARQUEE,
     ) {
@@ -473,6 +498,18 @@ export class ClubMarquee {
             .graphics()
             .setDepth(depth + LIGHT_DEPTH_LIFT)
             .setBlendMode(BLEND_ADD);
+        if (opts.glowTexture && scene.add.image) {
+            const { doorGlow, signGlow } = BALANCE.lighting.club;
+            const { board } = this.layout;
+            // On the ground in front of the door, under every body standing there…
+            this.glows.push({ alpha: doorGlow.alpha, image: scene.add.image(anchor.x, this.layout.baseY + doorGlow.dy, opts.glowTexture, '__BASE')
+                .setDisplaySize(doorGlow.width, doorGlow.height).setDepth(DISTRICT_LIGHTING_DEPTHS.groundLight)
+                .setBlendMode(BLEND_ADD).setAlpha(0) });
+            // …and behind the board, so the sign stands in its own light.
+            this.glows.push({ alpha: signGlow.alpha, image: scene.add.image(anchor.x, board.y + board.h / 2, opts.glowTexture, '__BASE')
+                .setDisplaySize(signGlow.width, signGlow.height).setDepth(depth - LIGHT_DEPTH_LIFT)
+                .setBlendMode(BLEND_ADD).setAlpha(0) });
+        }
         this.drawLights(0);
         this.updateLighting();
     }
@@ -526,8 +563,14 @@ export class ClubMarquee {
         }
         // Preserve the warm static bulbs and business sign by day. Dusk scales
         // the existing rig, including its pools, without adding a second wash
-        // or multiplying by the outdoor controller's decorative modulation.
-        this.lights.setAlpha(this.facadeAlpha * (frame?.emissiveStrength ?? 1));
+        // or multiplying by the outdoor controller's decorative modulation:
+        // the rig already breathes on its own clock.
+        const strength = clubLightStrength(frame);
+        this.lights.setAlpha(this.facadeAlpha * strength);
+        // The halos are lamps like every other in town, so they take the same
+        // breath (1 under reduced motion, a few percent otherwise).
+        const breath = frame?.lightModulation ?? 1;
+        for (const glow of this.glows) glow.image.setAlpha(Math.min(1, glow.alpha * strength * breath * this.facadeAlpha));
     }
 
     destroy(): void {
@@ -535,6 +578,7 @@ export class ClubMarquee {
         this.dead = true;
         this.facade.destroy();
         this.lights.destroy();
+        for (const glow of this.glows) glow.image.destroy();
         this.sign?.destroy();
     }
 
@@ -608,7 +652,12 @@ export class ClubMarquee {
             g.fillStyle(colour, lensAlpha).fillCircle(head.x, head.y, def.lensRadius * 2);
         }
 
-        const { rim, pool, threshold } = this.layout;
+        const { rim, pool, threshold, doorway } = this.layout;
+        // The way in, lit from inside. The bulb's constant warm colour, so it
+        // adds to the cones it lies under without entering the flash budget.
+        const glowTop = doorway.y + doorway.h * def.doorwayGlowFrom;
+        g.fillStyle(def.bulbColour, def.doorwayGlowAlpha)
+            .fillRect(doorway.x, glowTop, doorway.w, doorway.y + doorway.h - glowTop);
         g.fillStyle(
             ringColour(this.ring, def.rimOffset, step),
             (reduced ? def.reducedRimAlpha : def.rimAlpha) + swell,
