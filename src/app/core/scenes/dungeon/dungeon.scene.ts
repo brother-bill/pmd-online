@@ -356,6 +356,7 @@ import { ItemSwapDialogComponent } from '../../../shared/components/dialog/item-
 import type { ItemSwapData } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';
 import { DatabaseService } from '../../services/database/database.service';
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
+import { PAGE_RELOAD } from '../../../shared/components/dialog/save-database-failure-dialog/save-database-failure-dialog.component';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { RegistryService } from '../../services/registry/registry.service';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../services/rescue/rescue.service';
@@ -490,6 +491,15 @@ export class DungeonScene extends BaseScene {
     private readonly floorSync = inject(FloorSyncService);
     private readonly db = inject(DatabaseService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly reloadPage = inject(PAGE_RELOAD);
+    /**
+     * The engine whose floor already spent its one automatic resync
+     * (`recoverFromDesync`): a second desync on the same floor asks the
+     * player instead. Keyed on the engine because one is built per floor.
+     */
+    private desyncResyncedEngine?: TurnEngine;
+    /** The rejoin offer is up (`offerDesyncRejoin`); never two at once. */
+    private desyncRejoinOpen = false;
     private readonly auth = inject(PmdAuthService);
     private readonly rescue = inject(RescueService);
     private readonly rescueCodes = inject(RescueCodeService);
@@ -3892,10 +3902,18 @@ export class DungeonScene extends BaseScene {
                         : 'dungeon.log.mp.recovered',
                 );
             };
+            // A desync is never a silent freeze (owner playtest 2026-10-06).
+            // The engine is NOT halted any more — a halted engine locks input
+            // for good, and only a reload brought it back. FloorSync has
+            // already closed the turn gate; the open prompt closes here, the
+            // floor resyncs once, and the player is asked to rejoin if that
+            // cannot fix it.
             this.floorSync.onDesync = reason => {
-                roundEngine.halt();
+                roundPlayer.tickIdleWait();
                 this.dungeonTurnStore.addMessage('dungeon.log.mp.desync', { reason });
+                void this.recoverFromDesync(roundEngine);
             };
+            this.floorSync.engineDiagnostics = () => roundEngine.roundDiagnostics();
             this.lastEnemyHpSync.clear();
             this.enemyDriftStrikes.clear();
             this.enemyBodyRetryAt.clear();
@@ -3969,8 +3987,76 @@ export class DungeonScene extends BaseScene {
             this.dungeonTurnStore.addMessage('dungeon.log.party.woke-on-new-floor');
         }
 
-        // Fire-and-forget: the turn loop runs until dungeon ends
-        this.turnEngine.run();
+        // Fire-and-forget: the turn loop runs until dungeon ends. A throw
+        // inside it used to be an unhandled rejection: the engine halted,
+        // input stayed locked and nothing said why (owner playtest
+        // 2026-10-06, where the ad-blocked Sentry loader saw nothing either).
+        const engine = this.turnEngine;
+        engine.run().catch(error => {
+            this.crashReports.reportRejection('dungeon/turn-loop')(error);
+            if (this.turnEngine === engine && this.session.isActive()) {
+                this.dungeonTurnStore.addMessage('dungeon.log.mp.desync', { reason: String(error) });
+                this.offerDesyncRejoin();
+            }
+        });
+    }
+
+    /**
+     * The floor desynced (owner playtest 2026-10-06). The first time on a
+     * floor, resync from the host — the cold join's heal, the thing a reload
+     * did when the player had to find that out for themselves. If it
+     * cannot (no answer in time, or a second desync on the same floor),
+     * offer the rejoin.
+     *
+     * A HALTED engine is left alone: it is either a floor being torn down
+     * (the run loop ended for the stairs and a round landed before the next
+     * floor was built), or a turn loop that threw, which `run().catch`
+     * already offered the rejoin for. Neither is fixed by a snapshot.
+     */
+    private async recoverFromDesync(engine: TurnEngine): Promise<void> {
+        if (engine.isHalted() || this.turnEngine !== engine) return;
+        if (this.desyncResyncedEngine === engine) {
+            this.offerDesyncRejoin();
+            return;
+        }
+        this.desyncResyncedEngine = engine;
+        const healed = await this.floorSync.resync();
+        if (this.turnEngine !== engine) return;
+        if (healed) {
+            this.dungeonTurnStore.addMessage('dungeon.log.mp.resynced');
+            return;
+        }
+        this.offerDesyncRejoin();
+    }
+
+    /**
+     * Tell the player the floor went out of sync and offer the one thing
+     * that always fixed it: Rejoin reloads the page, which rejoins the
+     * remembered party and resumes the run on the floor the party is on
+     * (`PartyRejoinService`, the hub's follow). "Not now" leaves the floor
+     * paused and says how to come back to it.
+     */
+    private offerDesyncRejoin(): void {
+        if (this.desyncRejoinOpen) return;
+        this.desyncRejoinOpen = true;
+        void this.dialogService
+            .confirm(
+                {
+                    title: this.trans.instant('story.party.desync.title'),
+                    body: this.trans.instant('story.party.desync.body'),
+                    confirmLabel: this.trans.instant('story.party.desync.rejoin'),
+                    cancelLabel: this.trans.instant('story.party.desync.not-now'),
+                },
+                STORY_DIALOG_BACKDROP,
+            )
+            .then(rejoin => {
+                this.desyncRejoinOpen = false;
+                if (rejoin) {
+                    this.reloadPage();
+                    return;
+                }
+                this.dungeonTurnStore.addMessage('dungeon.log.mp.rejoin-hint');
+            });
     }
 
     /** Re-apply quicksaved party vitals to the freshly spawned entities. */

@@ -4,6 +4,8 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
+import { MpEventLogService } from '../../../../core/services/party/mp-event-log.service';
+import type { FloorRoundDiagnostics } from '../../../lib/multiplayer/connection-diagnostics';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { RegisteredSealComponent } from '../../registered-seal/registered-seal.component';
@@ -17,7 +19,7 @@ import {
     type PartyStatusRow,
     type PeerConnectionView,
 } from '../../../lib/multiplayer/party-status';
-import { formatConnectionReport } from './party-connection-report';
+import { REPORT_RECENT_EVENTS, formatConnectionReport } from './party-connection-report';
 import { PartyDiagnosticsPanelComponent } from './party-diagnostics-panel.component';
 import { openIssueReport } from '../issue-report-dialog/issue-report-dialog.component';
 
@@ -436,6 +438,7 @@ export class PartyStatusDialogComponent {
     private readonly dialogs = inject(DialogService);
     private readonly data = inject<PartyStatusData | null>(DIALOG_DATA, { optional: true });
     private readonly portraits = inject(PortraitLoaderService);
+    private readonly eventLog = inject(MpEventLogService);
     /** Prefix for the row heading ids each `<li>` is labelled by. */
     protected readonly idBase = `party-status-${nextDialogId++}`;
     /** species → portrait URL; a missing one keeps the "?" placeholder. */
@@ -550,7 +553,13 @@ export class PartyStatusDialogComponent {
         this.reportText.set('');
         this.reportStatus.set('preparing');
         try {
-            const diagnostics = await this.session.connectionDiagnostics();
+            const diagnostics = {
+                ...(await this.session.connectionDiagnostics()),
+                // The game half (owner playtest 2026-10-06): the report used
+                // to carry transport facts only, and the fault was game state.
+                game: this.aliasedRoundDiagnostics(),
+                recentEvents: this.eventLog.snapshot().slice(-REPORT_RECENT_EVENTS),
+            };
             const members = this.session.peers().map(({ peerId, name, species }) => ({ peerId, name, species }));
             const report = formatConnectionReport(diagnostics, members, (key, params) => this.t(key, params));
             this.reportText.set(report);
@@ -567,6 +576,18 @@ export class PartyStatusDialogComponent {
         } catch {
             this.reportStatus.set('unavailable');
         }
+    }
+
+    /** The floor's round state with every peer id swapped for its event-log alias. */
+    private aliasedRoundDiagnostics(): FloorRoundDiagnostics | null {
+        const game = this.floorSync.roundDiagnostics();
+        if (!game) return null;
+        const alias = (peerId: string) => this.eventLog.alias(peerId);
+        return {
+            ...game,
+            hostId: game.hostId === null ? null : alias(game.hostId),
+            turn: { ...game.turn, waitingOn: game.turn.waitingOn.map(alias) },
+        };
     }
 
     protected toggleView(): void {

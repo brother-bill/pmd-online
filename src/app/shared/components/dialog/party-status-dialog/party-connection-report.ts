@@ -1,8 +1,10 @@
 import type {
+    FloorRoundDiagnostics,
     PartyConnectionDiagnostics,
     PeerDiagnostics,
     RelaySocketState,
 } from '../../../lib/multiplayer/connection-diagnostics';
+import type { MpLogEntry } from '../../../lib/multiplayer/mp-event-log';
 
 export interface ConnectionReportMember {
     peerId: string;
@@ -233,5 +235,96 @@ export function formatConnectionReport(
     }
 
     lines.push('', t('story.party.status.report.proxy-note'));
+    if (diagnostics.game !== undefined) lines.push('', ...gameLines(diagnostics.game, t));
+    if (diagnostics.recentEvents !== undefined) lines.push('', ...eventLines(diagnostics.recentEvents, t));
     return lines.join('\n');
+}
+
+/** How many event-log entries a report carries (owner playtest 2026-10-06). */
+export const REPORT_RECENT_EVENTS = 30;
+
+/**
+ * The floor's game state (owner playtest 2026-10-06): everything the round
+ * lockstep decides a turn with, so a report of a frozen player says WHICH
+ * half froze. Ids arrive here already as event-log aliases.
+ */
+function gameLines(game: FloorRoundDiagnostics | null, t: ConnectionReportTranslate): string[] {
+    const yesNo = (value: boolean) =>
+        t(value ? 'story.party.status.report.game.yes' : 'story.party.status.report.game.no');
+    const none = () => t('story.party.status.report.game.none-value');
+    const lines = [t('story.party.status.report.game.heading')];
+    if (game === null) return [...lines, t('story.party.status.report.game.none')];
+    lines.push(
+        t('story.party.status.report.game.floor', { floor: game.floor, round: game.round, seq: game.seq }),
+        game.hostId === null
+            ? t('story.party.status.report.game.host-none')
+            : t('story.party.status.report.game.host', { host: game.hostId }),
+        game.desync === null
+            ? t('story.party.status.report.game.desync-none')
+            : t('story.party.status.report.game.desync', { reason: oneLine(game.desync) }),
+    );
+    if (game.lastDesync !== null && game.desync === null) {
+        lines.push(t('story.party.status.report.game.last-desync', { reason: oneLine(game.lastDesync) }));
+    }
+    lines.push(t('story.party.status.report.game.catching-up', {
+        resync: yesNo(game.resyncing),
+        recovery: yesNo(game.recovering),
+        handover: yesNo(game.handover),
+    }));
+    const engine = game.engine;
+    if (engine === null) {
+        lines.push(t('story.party.status.report.game.engine-none'));
+    } else {
+        lines.push(t('story.party.status.report.game.engine', {
+            state: t(`story.party.status.report.game.engine-state.${engine.state}`),
+            last: engine.lastProcessedRound,
+            active: engine.activeRound ?? none(),
+            queued: engine.pendingRounds.length > 0 ? engine.pendingRounds.join(', ') : none(),
+        }));
+        if (engine.roundGap !== null) {
+            lines.push(t('story.party.status.report.game.engine-gap', { reason: oneLine(engine.roundGap) }));
+        }
+    }
+    const turn = game.turn;
+    lines.push(t('story.party.status.report.game.turn', {
+        gate: t(turn.open ? 'story.party.status.report.game.gate-open' : 'story.party.status.report.game.gate-closed'),
+        engaged: yesNo(turn.engaged),
+        spent: turn.spent,
+        allowance: turn.allowance,
+        pending: turn.pendingSpends,
+        effects: turn.pendingEffects,
+        work: turn.pendingWork,
+        waiting: turn.waitingOn.length > 0
+            ? turn.waitingOn.join(', ')
+            : t('story.party.status.report.game.nobody'),
+    }));
+    return lines;
+}
+
+/** The newest event-log entries, one line each, oldest first. */
+function eventLines(events: readonly MpLogEntry[], t: ConnectionReportTranslate): string[] {
+    const recent = events.slice(-REPORT_RECENT_EVENTS);
+    const heading = t('story.party.status.report.game.events-heading', { count: recent.length });
+    if (recent.length === 0) return [heading, t('story.party.status.report.game.events-none')];
+    return [heading, ...recent.map(formatEventLine)];
+}
+
+/** `+12.3s party recv floorEvent #41 p2 — roundAdvanced`: the log's own facts, untranslated. */
+export function formatEventLine(entry: MpLogEntry): string {
+    const at = finiteNonNegative(entry.t);
+    const parts = [
+        at === null ? '+?s' : `+${(at / 1000).toFixed(1)}s`,
+        entry.room,
+        entry.dir,
+        entry.kind,
+    ];
+    if (entry.seq !== undefined) parts.push(`#${entry.seq}`);
+    if (entry.peer !== undefined) parts.push(entry.peer);
+    const line = parts.join(' ');
+    return entry.detail ? `${line} — ${oneLine(entry.detail)}` : line;
+}
+
+/** A reason or detail on one line of the report. */
+function oneLine(text: string): string {
+    return text.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim();
 }

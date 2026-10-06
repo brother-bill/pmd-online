@@ -10,6 +10,9 @@ import {
 } from '../../../../core/services/party/party-session.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
+import { MpEventLogService } from '../../../../core/services/party/mp-event-log.service';
+import type { FloorRoundDiagnostics } from '../../../lib/multiplayer/connection-diagnostics';
+import type { MpLogEntry } from '../../../lib/multiplayer/mp-event-log';
 import { IssueReportDialogComponent } from '../issue-report-dialog/issue-report-dialog.component';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import {
@@ -97,9 +100,17 @@ class FakeSession {
     }
 }
 
-/** Only the floor host signal: null off a floor, as in town. */
+/** The floor host signal and the report's game half: null off a floor, as in town. */
 class FakeFloorSync {
     readonly hostId = signal<string | null>(null);
+    roundDiagnostics: () => FloorRoundDiagnostics | null = () => null;
+}
+
+/** The event log's two reads the dialog makes: the report's recent entries and peer aliases. */
+class FakeEventLog {
+    entries: MpLogEntry[] = [];
+    snapshot = () => [...this.entries];
+    alias = (peerId: string) => `alias:${peerId}`;
 }
 
 function stubClipboard(writeText: (text: string) => Promise<void>): () => void {
@@ -138,6 +149,7 @@ function render(
     floorSync = new FakeFloorSync(),
     data?: PartyStatusData,
     portraits = fakePortraits(),
+    eventLog = new FakeEventLog(),
 ) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -145,6 +157,7 @@ function render(
             ...(data ? [{ provide: DIALOG_DATA, useValue: data }] : []),
             { provide: PartySessionService, useValue: session },
             { provide: FloorSyncService, useValue: floorSync },
+            { provide: MpEventLogService, useValue: eventLog },
             { provide: DialogRef, useValue: { close: vi.fn() } },
             { provide: TranslationService, useValue: transStub },
             { provide: PortraitLoaderService, useValue: portraits },
@@ -363,6 +376,53 @@ describe('party status dialog', () => {
                 'Connection report copied.',
             );
             expect(root.querySelector('textarea')).toBeNull();
+        } finally {
+            restoreClipboard();
+        }
+    });
+
+    it('puts the floor game state and the recent event log in the report, ids as aliases (owner playtest 2026-10-06)', async () => {
+        const session = new FakeSession();
+        const floorSync = new FakeFloorSync();
+        floorSync.roundDiagnostics = () => ({
+            floor: 2,
+            hostId: 'RAW_HOST_ID',
+            hosting: false,
+            seq: 17,
+            round: 9,
+            engine: { state: 'running', lastProcessedRound: 8, activeRound: null, pendingRounds: [], roundGap: null },
+            desync: 'World round gap: expected 9, received 10',
+            lastDesync: 'World round gap: expected 9, received 10',
+            resyncing: true,
+            recovering: false,
+            handover: false,
+            turn: {
+                open: false, engaged: true, spent: 0, allowance: 1, pendingSpends: 0,
+                catchingUp: true, pendingEffects: 0, pendingWork: 0, waitingOn: ['RAW_HOST_ID'],
+            },
+        });
+        const eventLog = new FakeEventLog();
+        eventLog.entries = Array.from({ length: 40 }, (_, i) => ({
+            t: i * 1000, room: 'party' as const, dir: 'recv' as const, kind: `event${i}`, peer: 'p1',
+        }));
+        const writeText = vi.fn(async (_text: string) => undefined);
+        const restoreClipboard = stubClipboard(writeText);
+        try {
+            const { root } = render(session, floorSync, undefined, fakePortraits(), eventLog);
+            root.querySelector<HTMLButtonElement>('.copy-report')!.click();
+            await flushCopyTasks();
+
+            const copied = writeText.mock.calls[0][0];
+            expect(copied).toContain('Floor 2, round 9, event seq 17');
+            expect(copied).toContain('Floor host: alias:RAW_HOST_ID');
+            expect(copied).toContain('waiting on alias:RAW_HOST_ID');
+            expect(copied).not.toMatch(/(?<!alias:)RAW_HOST_ID/);
+            expect(copied).toContain('Desync: World round gap: expected 9, received 10');
+            expect(copied).toContain('Resync in progress: yes');
+            expect(copied).toContain('Recent multiplayer events (last 30)');
+            expect(copied).not.toContain('event9 ');
+            expect(copied).toContain('+10.0s party recv event10 p1');
+            expect(copied).toContain('+39.0s party recv event39 p1');
         } finally {
             restoreClipboard();
         }

@@ -444,6 +444,14 @@ export class MpEventLogService {
     }
 
     /**
+     * When pairing on `connection` began (`ObservedConnectionDiagnostics.
+     * pairingStartedAt`), or null for a connection this log is not watching.
+     */
+    pairingStartedAt(connection: object): number | null {
+        return this.watched.get(connection)?.snapshot.pairingStartedAt ?? null;
+    }
+
+    /**
      * Trystero named the peer behind `connection` (its `onPeerJoin`, through
      * `room.getPeers()`). Its entries so far were logged under a counter
      * (`pc3`); they, and its route, move to the peer's alias now.

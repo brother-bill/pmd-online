@@ -41,6 +41,7 @@ import { PERSONA_LINE_SUFFIXES, YARD_PERSONAS } from './shared/config/yard-perso
 import { ALLY_TACTICS } from './shared/lib/dungeon/turn-system/ally-tactics';
 import type { StatusType } from './shared/lib/dungeon/turn-system/entity-types';
 import type { LeaderSwitchRefusal } from './shared/lib/dungeon/turn-system/leader-switch';
+import type { EngineRoundDiagnostics } from './shared/lib/dungeon/turn-system/turn-engine';
 import { HOME_VISIBILITIES } from './shared/lib/home/home-snapshot';
 import { EXTERIOR_ID, type PlacementReason } from './shared/lib/home/placement';
 import type { StationKind } from './shared/lib/kitchen/kitchen-grid';
@@ -317,6 +318,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.party.status.report.relay-protocol.*': one(['udp', 'tcp', 'tls']),
     'story.party.status.report.relay-state.*': one(['connecting', 'open', 'closing', 'closed']),
     'story.party.status.report.route.*': one(['direct-lan', 'direct-nat', 'relayed']),
+    'story.party.status.report.game.engine-state.*': one(
+        members<EngineRoundDiagnostics['state']>()(['idle', 'running', 'halted']),
+    ),
 
     // ── crafting ──
     'story.crafting.station.*': one(CRAFT_STATIONS),
