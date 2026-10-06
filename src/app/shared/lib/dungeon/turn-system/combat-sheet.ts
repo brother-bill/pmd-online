@@ -13,6 +13,8 @@ export interface CombatSheetExtras {
      * caller names the release here rather than the sheet reading nothing.
      */
     charging?: string;
+    /** The moves' PP after this strike paid (`PPTracker`), slot by slot. */
+    movePp?: readonly { currentPp: number; maxPp: number }[];
 }
 
 /**
@@ -52,5 +54,8 @@ export function combatSheetOf(entity: DungeonEntity, extras: CombatSheetExtras =
     const charging = extras.charging ?? stats.charging?.moveName;
     if (charging) sheet.charging = charging;
     if (stats.lastDamageTaken) sheet.lastDamageTaken = { ...stats.lastDamageTaken };
+    if (stats.iq !== undefined) sheet.iq = stats.iq;
+    if (stats.stockpile) sheet.stockpile = stats.stockpile;
+    if (extras.movePp) sheet.pp = extras.movePp.map(slot => ({ current: slot.currentPp, max: slot.maxPp }));
     return sheet;
 }

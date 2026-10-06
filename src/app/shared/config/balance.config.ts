@@ -1001,6 +1001,13 @@ export const BALANCE = {
     // ─── Combat feel (combat-resolver) ───
     /** Base crit chance before IQ bonuses. */
     critRate: 0.12,
+    /**
+     * The flat [min, max] a damaging move does while its EoS effect is still
+     * unwritten (`damageRule: 'resolver'` in pmd-move-overrides.ts: Present,
+     * Natural Gift, Beat Up…), and the production fallback when the calc
+     * fails. Never the answer for a missing rule: that throws in dev.
+     */
+    unresolvedMoveDamage: [3, 5] as const,
     /** Retain modern mainline 2–5 strike odds; not a Sky balance port. */
     multihitDistribution: [
         { hits: 2, cumulativeChance: 0.35 },

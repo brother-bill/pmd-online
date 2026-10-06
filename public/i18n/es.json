@@ -6527,6 +6527,8 @@
                 "recovered": "¡{{name}} recuperó {{amount}} PS!",
                 "hp-full": "¡Los PS de {{name}} ya están al máximo!",
                 "failed": "...¡pero falló!",
+                "magnitude": "¡Magnitud {{level}}!",
+                "stockpiled": "¡{{name}} reservó {{count}}!",
                 "curse-cost": "¡{{name}} sacrificó sus propios PS para lanzar la maldición! (−{{amount}} PS)",
                 "decoy": "¡{{name}} creó un sustituto!",
                 "shielded": "¡{{name}} protegió a {{target}}!",

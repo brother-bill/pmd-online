@@ -410,6 +410,12 @@ export interface EntityStats {
      * contract, like everything else on stats.
      */
     lastMoveUsed?: string;
+    /**
+     * Stockpile's stocks (0–3), spent whole by Spit Up. Plain data like the
+     * rest of stats; on a shared floor the owner's sheet carries it to the
+     * host and the strike's `self` carries the spent count back.
+     */
+    stockpile?: number;
 }
 
 export interface DungeonEntity {
@@ -650,6 +656,12 @@ export interface TurnEngineContext {
      * past empty is a no-op, not a negative.
      */
     spendExtraPp?(entity: DungeonEntity, moveName: string, amount: number): void;
+    /**
+     * Trump Card: the PP `entity` has left of `moveName` as a fraction of
+     * its max, read after this use paid. Undefined when nothing tracks that
+     * body's PP, which the damage rule reports as missing context.
+     */
+    movePpFraction?(entity: DungeonEntity, moveName: string): number | undefined;
     /** Teleport an entity to a random walkable tile (warp seeds/orbs/traps). */
     warpEntity?(entity: DungeonEntity): boolean;
     /**
