@@ -63,7 +63,8 @@ describe('party connection report formatting', () => {
         );
 
         expect(report).toContain('Joined an existing party.');
-        expect(report).toContain('First peer connected after joining: 430 ms');
+        expect(report).toContain('First peer connected 430 ms after pairing began');
+        expect(report).toContain('Connected 430 ms after pairing began');
         expect(report).toContain('Signaling relay 1: open');
         expect(report).toContain('Current teammate: Ash (Eevee)');
         expect(report).toContain('ICE route: direct through NAT (host → server-reflexive)');

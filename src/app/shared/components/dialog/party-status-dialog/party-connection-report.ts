@@ -249,46 +249,54 @@ export const REPORT_RECENT_EVENTS = 30;
  * half froze. Ids arrive here already as event-log aliases.
  */
 function gameLines(game: FloorRoundDiagnostics | null, t: ConnectionReportTranslate): string[] {
-    const k = (key: string, params?: Record<string, unknown>) =>
-        t(`story.party.status.report.game.${key}`, params);
-    const yesNo = (value: boolean) => k(value ? 'yes' : 'no');
-    const lines = [k('heading')];
-    if (game === null) return [...lines, k('none')];
+    const yesNo = (value: boolean) =>
+        t(value ? 'story.party.status.report.game.yes' : 'story.party.status.report.game.no');
+    const none = () => t('story.party.status.report.game.none-value');
+    const lines = [t('story.party.status.report.game.heading')];
+    if (game === null) return [...lines, t('story.party.status.report.game.none')];
     lines.push(
-        k('floor', { floor: game.floor, round: game.round, seq: game.seq }),
-        game.hostId === null ? k('host-none') : k('host', { host: game.hostId }),
-        game.desync === null ? k('desync-none') : k('desync', { reason: oneLine(game.desync) }),
+        t('story.party.status.report.game.floor', { floor: game.floor, round: game.round, seq: game.seq }),
+        game.hostId === null
+            ? t('story.party.status.report.game.host-none')
+            : t('story.party.status.report.game.host', { host: game.hostId }),
+        game.desync === null
+            ? t('story.party.status.report.game.desync-none')
+            : t('story.party.status.report.game.desync', { reason: oneLine(game.desync) }),
     );
     if (game.lastDesync !== null && game.desync === null) {
-        lines.push(k('last-desync', { reason: oneLine(game.lastDesync) }));
+        lines.push(t('story.party.status.report.game.last-desync', { reason: oneLine(game.lastDesync) }));
     }
-    lines.push(k('catching-up', {
+    lines.push(t('story.party.status.report.game.catching-up', {
         resync: yesNo(game.resyncing),
         recovery: yesNo(game.recovering),
         handover: yesNo(game.handover),
     }));
     const engine = game.engine;
     if (engine === null) {
-        lines.push(k('engine-none'));
+        lines.push(t('story.party.status.report.game.engine-none'));
     } else {
-        lines.push(k('engine', {
-            state: k(`engine-state.${engine.state}`),
+        lines.push(t('story.party.status.report.game.engine', {
+            state: t(`story.party.status.report.game.engine-state.${engine.state}`),
             last: engine.lastProcessedRound,
-            active: engine.activeRound ?? k('none-value'),
-            queued: engine.pendingRounds.length > 0 ? engine.pendingRounds.join(', ') : k('none-value'),
+            active: engine.activeRound ?? none(),
+            queued: engine.pendingRounds.length > 0 ? engine.pendingRounds.join(', ') : none(),
         }));
-        if (engine.roundGap !== null) lines.push(k('engine-gap', { reason: oneLine(engine.roundGap) }));
+        if (engine.roundGap !== null) {
+            lines.push(t('story.party.status.report.game.engine-gap', { reason: oneLine(engine.roundGap) }));
+        }
     }
     const turn = game.turn;
-    lines.push(k('turn', {
-        gate: k(turn.open ? 'gate-open' : 'gate-closed'),
+    lines.push(t('story.party.status.report.game.turn', {
+        gate: t(turn.open ? 'story.party.status.report.game.gate-open' : 'story.party.status.report.game.gate-closed'),
         engaged: yesNo(turn.engaged),
         spent: turn.spent,
         allowance: turn.allowance,
         pending: turn.pendingSpends,
         effects: turn.pendingEffects,
         work: turn.pendingWork,
-        waiting: turn.waitingOn.length > 0 ? turn.waitingOn.join(', ') : k('nobody'),
+        waiting: turn.waitingOn.length > 0
+            ? turn.waitingOn.join(', ')
+            : t('story.party.status.report.game.nobody'),
     }));
     return lines;
 }
