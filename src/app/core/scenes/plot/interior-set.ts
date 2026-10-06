@@ -321,8 +321,12 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
     /**
      * One column of the back wall's face (`WALL_FACE_PX`, ticket #1583).
      *
-     * A style wall sheet IS a column — 24×48 source, drawn at 16×32 — so it
-     * is one sprite. A player's wallpaper (an atlas tile, or a fill strip) is
+     * A style wall sheet IS a column — 24×48 source, drawn at 16×32. The
+     * shipped atlases cut that column into two 24×24 row frames (the
+     * pipeline's "vertical strip inferred"), so it is drawn row by row, each
+     * row frame onto its share of the face; one sprite of frame 0 would be
+     * the top half stretched to the whole face, with no wainscot or hem.
+     * A player's wallpaper (an atlas tile, or a fill strip) is
      * a 16px cell, so it is stacked to the face's height; flat colour is one
      * rectangle either way. The face ends on row 0's bottom edge, which is
      * the wall line the rules and the hung art both use.
@@ -330,6 +334,21 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
     const drawWallColumn = (skin: Skin | null, x: number, wholeColumn: boolean): void => {
         const wallLine = cellToWorld(origin, x, 1);
         const top = { x: wallLine.x, y: wallLine.y - WALL_FACE_PX };
+        if (skin?.kind === 'sheet' && wholeColumn && skin.handle.rowFrames.length > 1) {
+            // A still picture: a row's animation would be a DIRECTION, and
+            // a face has none.
+            const rowH = WALL_FACE_PX / skin.handle.rowFrames.length;
+            for (const [row, frame] of skin.handle.rowFrames.entries()) {
+                objects.push(
+                    scene.add
+                        .sprite(top.x, top.y + row * rowH, skin.handle.texture, frame)
+                        .setOrigin(0)
+                        .setDisplaySize(CELL_PX, rowH)
+                        .setDepth(DEPTH.wallSkin),
+                );
+            }
+            return;
+        }
         if (!skin || (skin.kind === 'sheet' && wholeColumn)) {
             drawTile(skin, top, { w: CELL_PX, h: WALL_FACE_PX }, { x, y: 0 }, true);
             return;

@@ -6639,7 +6639,7 @@
                 "throw-bounced": "{{item}}は {{name}}に はねかえされた…",
                 "throw-caught": "{{name}}は {{item}}を キャッチした！",
                 "throw-passed": "{{item}}が {{name}}の ところへ とんでいった！",
-                "catch-bag-full": "バッグが いっぱいだ！ {{item}}は じめんに おちた。",
+                "catch-bag-full": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{item}}は じめんに おちた。",
                 "heal-hp": "{{name}}は {{item}}を たべた！ HPが {{amount}} かいふくした。",
                 "heal-belly": "{{name}}は {{item}}を たべた！ おなかが {{amount}} ふくれた。",
                 "pp-all": "{{name}}は {{item}}を のんだ！ すべての PPが かいふくした！",
@@ -6874,7 +6874,7 @@
                 "link-no-box": "わざを れんけつするには {{item}}が ひつようだ。"
             },
             "bag": {
-                "full-stepped-over": "バッグが いっぱいだ！ {{item}}の うえを とおりすぎた。",
+                "full-stepped-over": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{item}}の うえを とおりすぎた。",
                 "swapped": "{{dropped}}と {{item}}を とりかえた！",
                 "sticky": "{{item}}が バッグに くっついている！"
             },

@@ -14,14 +14,16 @@ import type { SheetSwatchRef, SwatchRef } from './swatch-registry';
  *
  * The art is two `objects/` sheets per style, `Floor_Home_<Style>.None` and
  * `Wall_Home_<Style>.None`. A wall sheet is one column of the two-cell face,
- * 24×48 source drawn at 16×32 (`WALL_FACE_PX`); a floor sheet is one cell.
- * They are not on the CDN yet, so each ref also carries a still fallback —
- * the existing dungeon atlas tile that reads closest to planks or canvas,
- * picked by eye in the F3 Asset gallery — on exactly the bargain
- * `swatch-registry.ts`'s sheet rows make: the room draws the still tile until
- * the sheet appears in the live manifest, and starts drawing the sheet the
- * day it is uploaded, with no deploy. Until then both keys are rows in doc 31
- * §7's art ledger (`homeStyleSheetRows` in `placeholder-art.ts`).
+ * 24×48 source drawn at 16×32 (`WALL_FACE_PX`), which the sheet pipeline
+ * ships as two 24×24 row frames; a floor sheet is one cell. Each ref also
+ * carries a still fallback — the existing dungeon atlas tile that reads
+ * closest to planks or canvas, picked by eye in the F3 Asset gallery — on
+ * exactly the bargain `swatch-registry.ts`'s sheet rows make: the room draws
+ * the still tile until the sheet appears in the live manifest, and starts
+ * drawing the sheet the day it is uploaded, with no deploy. The tent and
+ * house sheets are on the CDN (2026-10-06); the dome and hut keys are still
+ * rows in doc 31 §7's art ledger (`homeStyleSheetRows` in
+ * `placeholder-art.ts`).
  *
  * The style comes from the structure ON SCREEN (`HouseDef.style`, read off
  * `viewStructure()`), so a visitor sees the host's canvas or planks.

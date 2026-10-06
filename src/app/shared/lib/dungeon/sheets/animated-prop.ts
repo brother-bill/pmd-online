@@ -26,6 +26,14 @@ export interface AnimatedPropHandle {
     texture: string;
     /** Frame 0 of row 0 — what a still prop shows. */
     stillFrame: string;
+    /**
+     * Frame 0 of EVERY row, top to bottom — `[stillFrame]` for a one-row
+     * strip. A style wall (`home-style.config.ts`) is one 24×48 picture, but
+     * the sheet pipeline cuts a single column twice as tall as it is wide
+     * into two 24×24 rows ("vertical strip inferred"), so the column is only
+     * whole when every row is drawn.
+     */
+    rowFrames: readonly string[];
     /** Registered animation key, or null when the atlas has no animation. */
     anim: string | null;
     /** Frames in the strip, from the manifest — never typed in the game. */
@@ -34,11 +42,12 @@ export interface AnimatedPropHandle {
 }
 
 /**
- * The frame name the sheet generator emits for row 0, column 0. Every flat
- * category shares the `<key>_<row:03d>_<col:03d>.png` scheme (doc 30 §3).
+ * The frame name the sheet generator emits for column 0 of a row (row 0 by
+ * default). Every flat category shares the `<key>_<row:03d>_<col:03d>.png`
+ * scheme (doc 30 §3).
  */
-export function stillFrameName(sheetKey: string): string {
-    return `${sheetKey}_000_000.png`;
+export function stillFrameName(sheetKey: string, row = 0): string {
+    return `${sheetKey}_${row.toString().padStart(3, '0')}_000.png`;
 }
 
 /**
@@ -97,6 +106,9 @@ export function sheetStripHandle(
     return {
         texture,
         stillFrame: stillFrameName(sheetKey),
+        rowFrames: Array.from({ length: Math.max(1, sheet.rows) }, (_, row) =>
+            stillFrameName(sheetKey, row),
+        ),
         anim: loader.resolveAnim(
             scene,
             'objects',

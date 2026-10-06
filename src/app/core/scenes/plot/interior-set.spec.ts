@@ -197,6 +197,7 @@ function handle(overrides: Partial<AnimatedPropHandle> = {}): AnimatedPropHandle
     return {
         texture: 'sheet:objects:Sea_Cradle.None',
         stillFrame: 'Sea_Cradle.None_000_000.png',
+        rowFrames: ['Sea_Cradle.None_000_000.png'],
         anim: 'sheet:objects:Sea_Cradle.None:down@6r-1',
         frames: 6,
         spec: { fps: 6, loop: true },
@@ -383,16 +384,28 @@ const HOUSE_ATLASES = {
     frames: [`${HOUSE_WALL_ATLAS}|tileset_0_wall_0`, `${HOUSE_FLOOR_ATLAS}|tileset_0_floor_0`],
 };
 
-/** A loaded style wall sheet: one 24×48 column per frame. */
+/**
+ * A loaded style wall sheet, as the CDN ships it (2026-10-06): one 24×48
+ * column, which the sheet pipeline cuts into two 24×24 ROW frames
+ * ("vertical strip inferred") — `_000_000` is the crown and upper plaster,
+ * `_001_000` the wainscot and baseboard.
+ */
 const houseWallSheet = (ref: SheetSwatchRef): AnimatedPropHandle | null =>
     ref.sheet === HOME_STYLES.house.wall.sheet
         ? handle({
               texture: 'sheet:objects:Wall_Home_House.None',
               stillFrame: 'Wall_Home_House.None_000_000.png',
+              rowFrames: ['Wall_Home_House.None_000_000.png', 'Wall_Home_House.None_001_000.png'],
               anim: 'sheet:objects:Wall_Home_House.None:down@6r-1',
               frames: 1,
           })
         : null;
+
+/** The same column, had the atlas kept it as one 24×48 frame. */
+const houseWallOneFrame = (ref: SheetSwatchRef): AnimatedPropHandle | null => {
+    const sheet = houseWallSheet(ref);
+    return sheet && { ...sheet, rowFrames: [sheet.stillFrame] };
+};
 
 describe('an undecorated room draws its STRUCTURE, not a brown box (#1583)', () => {
     it('skins an unswatched room from the style’s still tiles, with no flat rectangle', () => {
@@ -409,8 +422,30 @@ describe('an undecorated room draws its STRUCTURE, not a brown box (#1583)', () 
         expect([...floor, ...wall].some(a => a.kind === 'rectangle')).toBe(false);
     });
 
-    it('draws a 32 px wall face: one 16×32 column per cell of a style wall sheet', () => {
+    it('draws a 32 px wall face: both row frames of a style wall sheet, top to bottom', () => {
+        // Frame 0 alone, stretched over 32 px, was the crown and plaster at
+        // double height with no wainscot — the column is two frames.
         const { added } = build(room(), { ...HOUSE_ATLASES, swatchSkin: houseWallSheet });
+        const wall = atDepth(added, INTERIOR_DEPTHS.wallSkin);
+        expect(wall).toHaveLength(4 * 2);
+        for (const [i, half] of wall.entries()) {
+            const x = Math.floor(i / 2);
+            const row = i % 2;
+            expect(half.kind).toBe('sprite');
+            expect(half.args).toEqual([
+                'sheet:objects:Wall_Home_House.None',
+                `Wall_Home_House.None_00${row}_000.png`,
+            ]);
+            expect({ w: half.w, h: half.h }).toEqual({ w: CELL_PX, h: WALL_FACE_PX / 2 });
+            expect(half.x).toBe(ORIGIN.x + x * CELL_PX);
+            expect(half.y).toBe(ORIGIN.y + CELL_PX - WALL_FACE_PX + row * (WALL_FACE_PX / 2));
+            // A face is a still picture; a row's animation is a direction.
+            expect(half.played).toBeUndefined();
+        }
+    });
+
+    it('draws a 32 px wall face: one 16×32 column per cell of a one-frame wall sheet', () => {
+        const { added } = build(room(), { ...HOUSE_ATLASES, swatchSkin: houseWallOneFrame });
         const wall = atDepth(added, INTERIOR_DEPTHS.wallSkin);
         expect(wall).toHaveLength(4);
         for (const [x, column] of wall.entries()) {

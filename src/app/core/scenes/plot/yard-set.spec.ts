@@ -328,8 +328,8 @@ describe('placed yard artwork participates in outdoor lighting', () => {
         const set = draw(yard([flower]), {
             gardenDay: () => day,
             glintArt: () => glint ? { texture: 'water-glint', frame: '__BASE' } : null,
-            animatedProp: () => ({ texture: 'flowers', stillFrame: '__BASE', anim: null,
-                frames: 2, spec: { fps: 6, loop: true } }),
+            animatedProp: () => ({ texture: 'flowers', stillFrame: '__BASE', rowFrames: ['__BASE'],
+                anim: null, frames: 2, spec: { fps: 6, loop: true } }),
         });
         const sprite = added.find(({ kind }) => kind === 'sprite')!.art;
         const cue = added.find(({ art }) => art !== sprite)!.art;

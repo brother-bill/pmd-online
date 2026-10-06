@@ -49,7 +49,11 @@ describe('objects/ manifest fixture', () => {
             expect(sheet.frames_per_row, sheet.key).toBe(sheet.width / sheet.frame_width);
             expect(sheet.rows, sheet.key).toBe(sheet.height / sheet.frame_height);
             expect(sheet.rows, sheet.key).toBeGreaterThan(0);
-            expect(sheet.row_directions.length, sheet.key).toBe(sheet.rows);
+            // …except a single column the pipeline cuts into rows ("vertical
+            // strip inferred" — the 24×48 home-style walls, #1583): one
+            // picture, so one direction for all its rows.
+            const columnCut = sheet.notes.includes('vertical strip inferred');
+            expect(sheet.row_directions.length, sheet.key).toBe(columnCut ? 1 : sheet.rows);
         }
     });
 });
@@ -140,7 +144,11 @@ describe('animated furniture rows resolve to a real strip', () => {
             const sheet = SHEETS.get(key);
             expect(sheet, key).toBeDefined();
             expect(sheet!.frames_per_row, `${key} is a still in the manifest now`).toBeGreaterThan(1);
-            expect(all.some(def => def.baseTexture === key && !def.animated), key).toBe(true);
+            // A still prop draws it — or nothing names it yet: a redraw on
+            // doc 56's new-art list, uploaded before its row is re-pointed.
+            // Never a row that animates it.
+            const named = all.filter(def => def.baseTexture === key);
+            expect(named.every(def => !def.animated), key).toBe(true);
         }
     });
 

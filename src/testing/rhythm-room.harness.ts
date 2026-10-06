@@ -6,6 +6,10 @@
  * - `FakeTime` is the one true clock: every client's `RhythmClock.now()` is
  *   `time.now + offsetMs`, so clocks can be skewed by seconds while timers and
  *   message delivery stay deterministic.
+ * - `FakeRhythmServerTime` is each client's `ServerClock`: the true server
+ *   instant on the same fake time, plus that client's own sampling error, and
+ *   its own trust flag. UNTRUSTED by default, so a spec that never touches it
+ *   runs on clock samples exactly as before the server time base.
  * - `FakeRhythmRoom` delivers each message after a per-LINK latency (so the
  *   two legs of a clock exchange can be asymmetric) and through the real
  *   `parseRhythmMessage`, exactly as `PartySessionService` does. It can drop,
@@ -18,6 +22,7 @@ import { EnvironmentInjector, createEnvironmentInjector, type Provider } from '@
 import { TestBed } from '@angular/core/testing';
 
 import { RhythmSessionService } from '../app/core/services/rhythm/rhythm-session.service';
+import { RHYTHM_SERVER_TIME, type RhythmServerTime } from '../app/core/services/rhythm/rhythm-server-time';
 import {
     RHYTHM_CLOCK,
     RHYTHM_TRANSPORT,
@@ -97,10 +102,46 @@ export async function flushMacrotask(): Promise<void> {
     await flushMicrotasks();
 }
 
+/** The true server's epoch ms at `FakeTime.now === 0`. */
+export const SERVER_EPOCH_MS = 1_790_000_000_000;
+
+/**
+ * One client's `ServerClock` on fake time. `errorMs` is how far its last sync
+ * landed from the true server instant (±RTT/2 in life); `resync()` moves it,
+ * which steps `nowMs()` exactly as a real re-sync does.
+ */
+export class FakeRhythmServerTime implements RhythmServerTime {
+    errorMs = 0;
+    isTrusted = false;
+    /** `ensureSynced()` calls, for asserting discovery asks for a sync. */
+    syncRequests = 0;
+
+    constructor(private readonly time: FakeTime) {}
+
+    nowMs(): number {
+        return SERVER_EPOCH_MS + this.time.now + this.errorMs;
+    }
+
+    trusted(): boolean {
+        return this.isTrusted;
+    }
+
+    ensureSynced(): Promise<boolean> {
+        this.syncRequests++;
+        return Promise.resolve(this.isTrusted);
+    }
+
+    /** A re-sync: a new sample, with a new error. */
+    resync(errorMs: number): void {
+        this.errorMs = errorMs;
+    }
+}
+
 export interface RoomClient {
     readonly id: string;
     readonly transport: RhythmTransport;
     readonly clock: RhythmClock;
+    readonly server: FakeRhythmServerTime;
     /** Every message this client put on the wire, in order. */
     readonly sent: { message: RhythmMessage; target?: string }[];
     connected: boolean;
@@ -129,6 +170,7 @@ export class FakeRhythmRoom {
             connected: true,
             handlers: null,
             offsetMs,
+            server: new FakeRhythmServerTime(time),
             clock: {
                 now: () => time.now + client.offsetMs,
                 setTimeout: (fn, ms) => time.schedule(fn, ms),
@@ -345,6 +387,7 @@ export function clientInjector(client: RoomClient, providers: Provider[] = []): 
         [
             { provide: RHYTHM_TRANSPORT, useValue: client.transport },
             { provide: RHYTHM_CLOCK, useValue: client.clock },
+            { provide: RHYTHM_SERVER_TIME, useValue: client.server },
             RhythmSessionService,
             ...providers,
         ],
