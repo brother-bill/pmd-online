@@ -25,6 +25,7 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.HOME_UNDO]: 'story.controls.action.homeUndo',
     [INPUT_ACTIONS.HOME_DONE]: 'story.controls.action.homeDone',
     [INPUT_ACTIONS.HOME_EDITOR]: 'story.controls.action.homeEditor',
+    [INPUT_ACTIONS.HOME_VIEW_3D]: 'story.controls.action.homeView3d',
     [INPUT_ACTIONS.HOME_RESIDENTS]: 'story.controls.action.homeResidents',
     [INPUT_ACTIONS.HOME_INTERACT]: 'story.controls.action.homeInteract',
     [INPUT_ACTIONS.DIALOG_TAB_PREV]: 'story.controls.action.dialogTabPrev',

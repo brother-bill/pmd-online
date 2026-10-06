@@ -1,0 +1,205 @@
+import { describe, expect, it } from 'vitest';
+
+import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../shared/config/furniture-registry';
+import { HOME_3D } from '../../shared/config/home-3d.config';
+import { HOME_STYLES } from '../../shared/config/home-style.config';
+import { CELL_PX, propDrawBox } from '../../shared/lib/home/furniture-draw';
+import type { PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
+import { home3dFurnitureArt, home3dSurfaceArt, type Home3dSheetLookup } from './home-3d-art';
+import {
+    HOME_3D_WORLD_PER_PX,
+    cardYaw,
+    home3dPiece,
+    home3dPieces,
+    home3dResidentSpots,
+    home3dShell,
+    type Home3dCard,
+} from './home-3d-layout';
+
+/**
+ * The 3D room is the 2D room in world units (ticket #1583, step 2): these
+ * pin that every piece stands where `propDrawBox` says it does in 2D, and
+ * that the shell's wall, floor and front are the 2D room's.
+ */
+
+const CELL = HOME_3D.cellWorld;
+
+function firstDef(match: (def: FurnitureDef) => boolean): FurnitureDef {
+    const def = Object.values(FURNITURE_REGISTRY).find(match);
+    if (!def) throw new Error('no registry row matches');
+    return def;
+}
+
+let counter = 0;
+function item(furnitureId: string, x: number, y: number, rot: PlacedItem['rot'] = 0): PlacedItem {
+    const def = getFurnitureDef(furnitureId)!;
+    return { instanceId: `${furnitureId}-${++counter}`, furnitureId, x, y, rot, layer: def.layer };
+}
+
+function room(placed: PlacedItem[], w = 8, h = 6): RoomLayout {
+    return { id: 'main', w, h, placed };
+}
+
+/** World x/z of a 2D room point given in px from the room's corner. */
+function world(room: RoomLayout, px: number, py: number): { x: number; z: number } {
+    return { x: (px / CELL_PX - room.w / 2) * CELL, z: (py / CELL_PX - room.h / 2) * CELL };
+}
+
+describe('home 3D shell', () => {
+    it('stands the wall face on the line between the wall row and the floor, and opens the front', () => {
+        const r = room([], 8, 6);
+        const shell = home3dShell(r);
+        // Row 0 is the wall (`isWallCell`); its bottom edge is the wall line.
+        expect(shell.wallZ).toBeCloseTo(world(r, 0, CELL_PX).z, 12);
+        // The floor is rows 1..h-1, one repeat per cell.
+        expect(shell.floor.d).toBeCloseTo((r.h - 1) * CELL, 12);
+        expect(shell.floor.w).toBeCloseTo(r.w * CELL, 12);
+        expect(shell.floor.cells).toEqual({ w: 8, h: 5 });
+        expect(shell.floor.z - shell.floor.d / 2).toBeCloseTo(shell.wallZ, 12);
+        // The face is the 2D face: two cells.
+        expect(shell.faceHeight).toBeCloseTo(2 * CELL, 12);
+        // The door is on the front row, where the camera stands.
+        expect(shell.door.z).toBeGreaterThan(shell.floor.z);
+        expect(shell.span).toBeCloseTo(8 * CELL, 12);
+    });
+});
+
+describe('home 3D pieces', () => {
+    it('stands an object card on its footprint bottom-centre with propDrawBox art size and feet', () => {
+        const chair = getFurnitureDef('chair_wood')!;
+        const placed = item('chair_wood', 3, 2);
+        const r = room([placed]);
+        const card = home3dPiece(r, placed) as Home3dCard;
+        const box = propDrawBox(chair, placed, { x: 0, y: 0 });
+        expect(card.kind).toBe('card');
+        expect(card.surface).toBe(false);
+        // Bottom-centre: the middle of the footprint's width, its front edge.
+        const feet = world(r, (placed.x + chair.footprint.w / 2) * CELL_PX, (placed.y + chair.footprint.h) * CELL_PX);
+        expect(card.x).toBeCloseTo(feet.x, 12);
+        expect(card.z).toBeCloseTo(feet.z, 12);
+        // The art's own size, never the footprint's.
+        expect(card.w).toBeCloseTo(box.w * HOME_3D_WORLD_PER_PX, 12);
+        expect(card.h).toBeCloseTo(24 * HOME_3D_WORLD_PER_PX, 12);
+        expect(card.y).toBeCloseTo(-box.feet * HOME_3D_WORLD_PER_PX, 12);
+        expect(card.shadow).not.toBeNull();
+    });
+
+    it('drops a card by its feet, so the feet and not the padding meet the floor', () => {
+        const def = firstDef(d => d.layer === 'object' && (d.feet ?? 0) > 0 && !d.artRot);
+        const placed = item(def.id, 1, 2);
+        const card = home3dPiece(room([placed]), placed) as Home3dCard;
+        expect(card.y).toBeCloseTo(-def.feet! * HOME_3D_WORLD_PER_PX, 12);
+        expect(card.y).toBeLessThan(0);
+    });
+
+    it('turns a card about the vertical axis only, towards the camera', () => {
+        expect(cardYaw(0, 0, 0, 5)).toBeCloseTo(0, 12);
+        expect(cardYaw(0, 0, 5, 5)).toBeCloseTo(Math.PI / 4, 12);
+        expect(cardYaw(0, 0, -5, 5)).toBeCloseTo(-Math.PI / 4, 12);
+    });
+
+    it('hangs a wall piece on the face, centred as the 2D room hangs it', () => {
+        const def = firstDef(d => d.layer === 'wall' && !d.placeholder);
+        const placed = item(def.id, 2, 0);
+        const r = room([placed]);
+        const decal = home3dPiece(r, placed)!;
+        const shell = home3dShell(r);
+        expect(decal.kind).toBe('wall');
+        expect(decal.z).toBeGreaterThan(shell.wallZ);
+        expect(decal.z - shell.wallZ).toBeCloseTo(HOME_3D.wallDecalOffset, 12);
+        const box = propDrawBox(def, placed, { x: 0, y: 0 });
+        if (box.h <= 32) expect(decal.y).toBeCloseTo(shell.faceHeight / 2, 12);
+        expect(decal.y - decal.h / 2).toBeGreaterThanOrEqual(-1e-9);
+    });
+
+    it('lays a rug flat inside its footprint, its picture reaching back from the front edge', () => {
+        const def = firstDef(d => d.layer === 'rug');
+        const placed = item(def.id, 1, 1);
+        const r = room([placed]);
+        const decal = home3dPiece(r, placed)!;
+        const box = propDrawBox(def, placed, { x: 0, y: 0 });
+        expect(decal.kind).toBe('floor');
+        expect(decal.y).toBe(HOME_3D.floorLift.rug);
+        expect(decal.z + decal.h / 2).toBeCloseTo(world(r, 0, box.y).z, 12);
+        expect(decal.x).toBeCloseTo(world(r, box.x, 0).x, 12);
+    });
+
+    it('puts floor pieces under rugs', () => {
+        expect(HOME_3D.floorLift.floor).toBeLessThan(HOME_3D.floorLift.rug);
+        const def = firstDef(d => d.layer === 'floor');
+        const placed = item(def.id, 1, 1);
+        expect(home3dPiece(room([placed]), placed)!.y).toBe(HOME_3D.floorLift.floor);
+    });
+
+    it("stands a surface item on its host's top, in front of the host's card", () => {
+        const def = firstDef(d => d.layer === 'surface' && !d.yardOnly);
+        const host = item('table', 2, 2);
+        const vase = item(def.id, 2, 2);
+        const r = room([host, vase]);
+        const hostCard = home3dPiece(r, host) as Home3dCard;
+        const card = home3dPiece(r, vase) as Home3dCard;
+        expect(card.kind).toBe('card');
+        expect(card.surface).toBe(true);
+        expect(card.y).toBeGreaterThan(0);
+        expect(card.y).toBeLessThan(hostCard.h);
+        expect(card.z).toBeCloseTo(hostCard.z + HOME_3D.surfaceNudge, 12);
+        expect(card.shadow).toBeNull();
+    });
+
+    it('skips an id the registry does not know, as the 2D room does', () => {
+        const r = room([
+            item('chair_wood', 1, 2),
+            { instanceId: 'ghost-1', furnitureId: 'not-a-piece', x: 3, y: 3, rot: 0, layer: 'object' },
+        ]);
+        expect(home3dPieces(r).map(piece => piece.furnitureId)).toEqual(['chair_wood']);
+    });
+
+    it('stands residents on their cell centres', () => {
+        const r = room([], 8, 6);
+        expect(home3dResidentSpots(r, [{ species: 'Pikachu', shiny: true, x: 2, y: 3 }])).toEqual([
+            { species: 'Pikachu', shiny: true, x: (2.5 - 4) * CELL, z: (3.5 - 3) * CELL },
+        ]);
+    });
+});
+
+describe('home 3D art', () => {
+    const entry = { image: 'Floor_Home_House.None.png', frame_width: 24, frame_height: 24, rows: 2 };
+    const listed: Home3dSheetLookup = key => (key === HOME_STYLES.house.floor.sheet || key === HOME_STYLES.house.wall.sheet ? entry : undefined);
+    const empty: Home3dSheetLookup = () => undefined;
+
+    it("draws the style's sheet when the live manifest lists it, one cell a repeat", () => {
+        expect(home3dSurfaceArt(HOME_STYLES.house.floor, 'floor', false, listed)).toEqual({
+            art: { kind: 'image', image: 'objects/Floor_Home_House.None.png', region: { x: 0, y: 0, w: 24, h: 24 } },
+            repeatY: 1,
+        });
+    });
+
+    it("stacks the style wall's row frames into one column of the face", () => {
+        const wall = home3dSurfaceArt(HOME_STYLES.house.wall, 'wall', true, listed);
+        expect(wall.art).toMatchObject({ kind: 'image', region: { w: 24, h: 48 } });
+        expect(wall.repeatY).toBe(1);
+    });
+
+    it("falls back to the swatch's still atlas tile, and a wallpaper fill stacks twice up the face", () => {
+        expect(home3dSurfaceArt(HOME_STYLES.house.wall, 'wall', false, empty)).toEqual({
+            art: { kind: 'atlas', base: 'tilesets/DarknightRelic/dungeon-atlas', frame: 'tileset_0_wall_0' },
+            repeatY: 2,
+        });
+        expect(home3dSurfaceArt({ tileset: 'TinyWoods', variant: '1' }, 'floor', false, empty)).toEqual({
+            art: { kind: 'atlas', base: 'tilesets/TinyWoods/dungeon-atlas', frame: 'tileset_1_floor_0' },
+            repeatY: 1,
+        });
+    });
+
+    it("draws a piece from the 2D room's own file, and an animated one from its strip's first frame", () => {
+        expect(home3dFurnitureArt('Chair_Wood.None', false, empty)).toEqual({
+            kind: 'image',
+            image: 'objects/Chair_Wood.None.png',
+            region: null,
+        });
+        expect(home3dFurnitureArt('Flowers_Town_1.Flip', true, empty)).toBeNull();
+        expect(home3dFurnitureArt('Flowers_Town_1.Flip', true, () => ({ image: 'f.png', frame_width: 32, frame_height: 32, rows: 1 })))
+            .toEqual({ kind: 'image', image: 'objects/f.png', region: { x: 0, y: 0, w: 32, h: 32 } });
+        expect(home3dFurnitureArt(null, false, empty)).toBeNull();
+    });
+});

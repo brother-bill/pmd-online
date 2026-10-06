@@ -150,6 +150,12 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
 
     beforeEach(() => {
         vi.useFakeTimers({ now: 1_000_000 });
+        // The session's one "paired" outcome event is SAMPLED with Math.random
+        // (BALANCE.connectivityOutcomeSampleRate). Pin the roll to "sampled
+        // out": these specs count captureDegradation calls for failures, and
+        // an unpinned roll added a second call one run in five (2026-10-06).
+        // mp-event-log-outcomes.spec.ts covers the sampled-in side.
+        vi.spyOn(Math, 'random').mockReturnValue(0.999);
         FakePeerConnection.built = [];
         TestBed.configureTestingModule({
             providers: [
@@ -164,6 +170,7 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
     });
 
     afterEach(() => {
+        vi.restoreAllMocks();
         vi.useRealTimers();
         vi.restoreAllMocks();
         TestBed.resetTestingModule();
