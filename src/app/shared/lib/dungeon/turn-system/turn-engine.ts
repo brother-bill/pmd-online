@@ -1,4 +1,5 @@
 import type { RemotePeerEntity } from './remote-peer-entity';
+import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
 import { resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
 import type { DamageSource, FatalDamage } from './defeat-report';
 import { trapDef, trapDisplayName } from '../../../config/trap-table';
@@ -1075,6 +1076,22 @@ export class TurnEngine implements TurnEngineContext {
         // Confusion has to reach the leader's input layer: its step and swing
         // animate off the keypress, so the roll happens there, not here.
         this.playerAdapter.setConfusionRedirect(this.playerConfusionRedirect);
+        // A buffered pick whose item or target is gone by its prompt is
+        // dropped with a line, not spent on nothing (co-op ticket 2026-10-06).
+        this.playerAdapter.setBufferedActionCheck?.(action =>
+            bufferedActionDropLine(action, {
+                looseCount: itemKey =>
+                    this.store
+                        .inventory()
+                        .filter(item => item.itemKey === itemKey && !item.sticky)
+                        .reduce((sum, item) => sum + item.count, 0),
+                memberStanding: id =>
+                    id === this.playerAdapter.id
+                        ? this.playerAdapter.stats.hp > 0
+                        : this.entityGrid.getAllAllies().some(ally => ally.id === id && ally.stats.hp > 0),
+                leaderIsMega: () => !!this.playerAdapter.megaForme,
+            }),
+        );
 
         // A Seal Trap holds for the floor it was sprung on (EoS) — the stairs
         // are the cure, and this is the one place every floor passes through.
@@ -1927,7 +1944,23 @@ export class TurnEngine implements TurnEngineContext {
         this.activeExternalTick = undefined;
         for (const tick of this.pendingExternalTicks.splice(0)) tick.reject(error);
         this.playerAdapter.tickIdleWait?.();
+        // A buffered pick does not outlive its floor; it is dropped where
+        // the player can read it, never silently (co-op ticket 2026-10-06).
+        const dropped = this.playerAdapter.dropBufferedAction?.();
+        if (dropped && this.store.dungeonActive()) {
+            this.addMessage('dungeon.log.buffer.dropped-halt', { action: bufferedActionLabel(dropped) });
+        }
         this.playerAdapter.lockInput();
+        this.wakeTurnGate?.();
+    }
+
+    /**
+     * Unstuck (co-op ticket 2026-10-06): wake a loop parked on the closed
+     * turn gate so it re-reads the gate now rather than at the next wake.
+     * The loop re-checks every branch on waking, so this can only ever
+     * open a prompt the gate already allows.
+     */
+    nudgeTurnGate(): void {
         this.wakeTurnGate?.();
     }
 

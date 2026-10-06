@@ -1,4 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
+import { refuseE2eInFleetAgentJob } from '../../../config/fleet-e2e-guard.mjs';
+
+// Fleet agent jobs leave e2e to CI; see the guard's header.
+refuseE2eInFleetAgentJob();
 
 /**
  * Playwright E2E configuration for pmd-online

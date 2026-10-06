@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Subject } from 'rxjs';
 import { PlayerEntityAdapter } from './player-entity-adapter';
+import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 import type { EntityAction, TurnEngineContext } from './entity-types';
 
 /**
@@ -15,8 +15,8 @@ import type { EntityAction, TurnEngineContext } from './entity-types';
  */
 
 function makeAdapter() {
-    const actions$ = new Subject<EntityAction>();
-    const actionService = { actions$: actions$.asObservable() };
+    const actionService = new DungeonActionService();
+    const actions$ = { next: (action: EntityAction) => actionService.submitAction(action) };
     const player = {
         turnLocked: false,
         currentGridPosition: { x: 1, y: 1 },
@@ -25,6 +25,7 @@ function makeAdapter() {
         onTurnActionComplete: undefined as (() => void) | undefined,
         defaultMoveName: 'Tackle',
         useMove: vi.fn(),
+        releaseStaleActionLock: vi.fn(() => false),
         sprite: undefined,
     };
     const adapter = new PlayerEntityAdapter(
@@ -32,10 +33,10 @@ function makeAdapter() {
         'Pikachu',
         '0025',
         10,
-        actionService as never,
+        actionService,
     );
-    const ctx = {} as TurnEngineContext;
-    return { adapter, actions$, player, ctx };
+    const ctx = { addMessage: vi.fn() } as unknown as TurnEngineContext;
+    return { adapter, actions$, actionService, player, ctx };
 }
 
 describe('menu actions across an MP world tick', () => {
@@ -119,5 +120,96 @@ describe('menu actions across an MP world tick', () => {
         void adapter.waitForAction(ctx).then(() => (resolved = true));
         await Promise.resolve();
         expect(resolved).toBe(false);
+    });
+});
+
+/**
+ * The buffered action, visible and cancellable (co-op ticket 2026-10-06).
+ * The slot is `DungeonActionService.buffered`; the prompt takes from it and
+ * the HUD cancels from it, each in one synchronous call.
+ */
+describe('the buffered action: cancel, drop, and the locks around it', () => {
+    /** A prompt consumed by a world tick, so the next pick parks. */
+    async function parked(pick: EntityAction) {
+        const made = makeAdapter();
+        const consumed = made.adapter.waitForAction(made.ctx);
+        made.adapter.tickIdleWait();
+        await consumed;
+        made.actions$.next(pick);
+        expect(made.actionService.buffered()).toEqual(pick);
+        return made;
+    }
+
+    async function settles(pending: Promise<unknown>): Promise<boolean> {
+        let done = false;
+        void pending.then(() => (done = true));
+        await Promise.resolve();
+        await Promise.resolve();
+        return done;
+    }
+
+    it('a cancel BEFORE the prompt opens wins: the prompt opens empty and nothing is logged', async () => {
+        const { adapter, actionService, ctx, player } = await parked({ type: 'attack', moveName: 'Tackle' });
+        expect(actionService.cancelBuffered()).toEqual({ type: 'attack', moveName: 'Tackle' });
+        const prompt = adapter.waitForAction(ctx);
+        expect(await settles(prompt)).toBe(false);
+        expect(adapter.promptOpen).toBe(true);
+        expect(player.turnLocked).toBe(false);
+        expect(player.useMove).not.toHaveBeenCalled();
+        expect(ctx.addMessage).not.toHaveBeenCalled();
+    });
+
+    it('the prompt opening FIRST wins: the action runs, and a cancel that frame finds nothing', async () => {
+        const { adapter, actionService, ctx, player } = await parked({ type: 'attack', moveName: 'Tackle' });
+        const prompt = adapter.waitForAction(ctx);
+        // The same frame: the HUD's cancel lands after the prompt took it.
+        expect(actionService.cancelBuffered()).toBeNull();
+        await expect(prompt).resolves.toMatchObject({ type: 'attack', moveName: 'Tackle' });
+        expect(player.useMove).toHaveBeenCalledOnce();
+    });
+
+    it('a pick the engine says is no longer possible is dropped with ITS line, and the prompt opens', async () => {
+        const { adapter, actionService, ctx } = await parked({ type: 'useItem', itemKey: 'apple' });
+        const line = { key: 'dungeon.log.buffer.dropped-item', params: { item: 'Apple' } };
+        adapter.setBufferedActionCheck(action => (action.itemKey === 'apple' ? line : null));
+        const prompt = adapter.waitForAction(ctx);
+        expect(await settles(prompt)).toBe(false);
+        expect(ctx.addMessage).toHaveBeenCalledWith(line);
+        expect(actionService.buffered()).toBeNull();
+        expect(adapter.promptOpen).toBe(true);
+    });
+
+    it('a buffered swing the floor cannot answer is dropped with a line, not swung', async () => {
+        const { adapter, ctx, player } = await parked({ type: 'attack', moveName: 'Tackle' });
+        adapter.setSwingGate(() => 'refuse');
+        const prompt = adapter.waitForAction(ctx);
+        expect(await settles(prompt)).toBe(false);
+        expect(player.useMove).not.toHaveBeenCalled();
+        expect(ctx.addMessage).toHaveBeenCalledWith({ key: 'dungeon.log.buffer.dropped-refused' });
+    });
+
+    it('every prompt frees a stale swing lock before it unlocks input', async () => {
+        const { adapter, ctx, player } = makeAdapter();
+        void adapter.waitForAction(ctx);
+        expect(player.releaseStaleActionLock).toHaveBeenCalledOnce();
+        expect(player.turnLocked).toBe(false);
+    });
+
+    it('releaseInputLocks unlocks an open prompt something else locked, and commits nothing', async () => {
+        const { adapter, ctx, player } = makeAdapter();
+        const prompt = adapter.waitForAction(ctx);
+        // A cutscene outro locks the walker while the engine waits on it.
+        player.turnLocked = true;
+        expect(adapter.releaseInputLocks()).toEqual({ walker: false, turnLock: true });
+        expect(player.turnLocked).toBe(false);
+        expect(adapter.promptOpen).toBe(true);
+        expect(await settles(prompt)).toBe(false);
+    });
+
+    it('dropBufferedAction takes the pick away without running it', async () => {
+        const { adapter, actionService, ctx } = await parked({ type: 'wait' });
+        expect(adapter.dropBufferedAction()).toEqual({ type: 'wait' });
+        expect(actionService.buffered()).toBeNull();
+        expect(await settles(adapter.waitForAction(ctx))).toBe(false);
     });
 });

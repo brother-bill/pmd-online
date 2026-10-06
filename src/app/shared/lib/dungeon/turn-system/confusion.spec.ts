@@ -24,7 +24,7 @@ import { DungeonPlayer } from '../dungeon-player/dungeon-player';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { DIRECTION_OFFSETS } from '../grid-util';
 import { pushLog } from '../../../../../testing/log-text';
-import type { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
+import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 
 function makeEntity(
     over: Partial<DungeonEntity> & Pick<DungeonEntity, 'id' | 'speciesName'>,
@@ -120,6 +120,7 @@ function stubPlayer() {
         useMove(name: string) {
             this.usedMoves.push(name);
         },
+        releaseStaleActionLock: () => false,
     };
 }
 
@@ -129,8 +130,15 @@ function adapterFor(player: ReturnType<typeof stubPlayer>, actions$: Subject<Ent
         'Charmander',
         '0004',
         5,
-        { actions$ } as unknown as DungeonActionService,
+        bridged(actions$),
     );
+}
+
+/** A real action service fed from the spec's Subject (the adapter parks picks in it). */
+function bridged(actions$: Subject<EntityAction>): DungeonActionService {
+    const service = new DungeonActionService();
+    actions$.subscribe(action => service.submitAction(action));
+    return service;
 }
 
 describe('confusion redirects menu-selected moves before they animate', () => {
