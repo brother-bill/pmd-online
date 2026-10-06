@@ -18,15 +18,16 @@ import type { RgbaImage } from '../wardrobe/wardrobe-art';
  *   (b) `shallow`  an object-layer row's art.h is less than footprint.h × 16,
  *                  so its top face is shallower than its footprint;
  *   (c) `feet-gap` the PNG has more than 1 source px of empty space below
- *                  the feet;
+ *                  the feet that the row's `feet` does not already drop;
  *   (d) `angled`   the piece stands on one corner (a base under a quarter of
  *                  the widest row) and both sides are straight diagonals —
  *                  isometric or angled art — or a human judged a side face
  *                  on the contact sheet (`JUDGED_SIDE_FACE`);
- *   (e) `one-box`  a rotatable non-square footprint drawn with one art box —
- *                  `artSize()` in `furniture-draw.ts` draws the same picture
- *                  at every rotation (mirrored at rot 1 and 2), so at rot 1
- *                  the piece sticks out sideways or gets squashed;
+ *   (e) `one-box`  a rotatable non-square footprint with no `rotatedTexture`
+ *                  — one picture for every rotation, so at rot 1 the piece
+ *                  sticks out sideways or gets squashed (an `artRot` alone
+ *                  only chooses which). A row WITH one has its rot-1 view
+ *                  held to (a), (b), (c) and (f) like any other picture;
  *   (f) `aspect`   the drawn aspect differs from the PNG frame's by > 10%.
  *
  * and ONE verdict per row: `ok`, `fix-anchor` (a new `art`, a `feet` offset
@@ -38,9 +39,9 @@ import type { RgbaImage } from '../wardrobe/wardrobe-art';
  * rules without dragging the app's module graph in with them. That is also
  * why `rotatedFootprintOf` and `drawnArtOf` are written out here rather than
  * imported from the registry and `furniture-draw.ts` — and why
- * `projection-audit.spec.ts` holds both equal to those originals for every
- * registry row, so the audit can never judge a picture the game does not
- * draw.
+ * `projection-audit.spec.ts` holds them (and `feetOf`) equal to those
+ * originals for every registry row, so the audit can never judge a picture
+ * the game does not draw.
  */
 
 /** Display px per floor cell — `furniture-draw.ts`'s `CELL_PX`. */
@@ -147,7 +148,18 @@ export const PROJECTION_RULE_LETTERS: Record<ProjectionRule, string> = {
 /** What the audit reads off a furniture row, and nothing more. */
 export type ProjectionRow = Pick<
     FurnitureDef,
-    'id' | 'label' | 'baseTexture' | 'layer' | 'footprint' | 'art' | 'rotations' | 'placeholder' | 'animated'
+    | 'id'
+    | 'label'
+    | 'baseTexture'
+    | 'layer'
+    | 'footprint'
+    | 'art'
+    | 'feet'
+    | 'artRot'
+    | 'rotatedTexture'
+    | 'rotations'
+    | 'placeholder'
+    | 'animated'
 >;
 
 export interface Size {
@@ -171,7 +183,10 @@ export interface Silhouette {
 
 export interface ProjectionFinding {
     rule: ProjectionRule;
-    /** The rotation it shows at — only (e)'s; every other rule holds at all of them. */
+    /**
+     * The rotation it shows at: (e)'s, and any rule broken by a row's own
+     * rot-1 view (`rotatedTexture`). Every other finding holds at all of them.
+     */
     rot?: number;
     detail: string;
 }
@@ -221,11 +236,19 @@ export function rotatedFootprintOf(row: Pick<ProjectionRow, 'footprint'>, rot: n
         : { w: row.footprint.w, h: row.footprint.h };
 }
 
-/** `artSize()` from `furniture-draw.ts`: declared art as is, else the rotated footprint. */
-export function drawnArtOf(row: Pick<ProjectionRow, 'footprint' | 'art'>, rot: number): Size {
+/** `artSize()` from `furniture-draw.ts`: `artRot` at rot 1/3, declared art as is, else the rotated footprint. */
+export function drawnArtOf(row: Pick<ProjectionRow, 'footprint' | 'art' | 'artRot'>, rot: number): Size {
+    if (rot % 2 === 1 && row.artRot) return { w: row.artRot.w, h: row.artRot.h };
     if (row.art) return { w: row.art.w, h: row.art.h };
     const footprint = rotatedFootprintOf(row, rot);
     return { w: footprint.w * PROJECTION_CELL_PX, h: footprint.h * PROJECTION_CELL_PX };
+}
+
+/** `feetOffset()` from `furniture-draw.ts`: the display px a rotation's sprite drops. */
+export function feetOf(row: Pick<ProjectionRow, 'layer' | 'feet' | 'artRot'>, rot: number): number {
+    if (row.layer === 'wall') return 0;
+    if (rot % 2 === 1 && row.artRot) return row.artRot.feet ?? 0;
+    return row.feet ?? 0;
 }
 
 /** `allowedRotations()` from the registry. */
@@ -336,11 +359,82 @@ const STANDING_LAYERS: ReadonlySet<ProjectionRow['layer']> = new Set(['object', 
 
 const fmt = ({ w, h }: Size) => `${w}×${h}`;
 
+/** Rule (a) for one view: the drawn width against the cells it stands on. */
+function widthFinding(footprint: Size, drawn: Size, rot?: number): ProjectionFinding | null {
+    const widthOff = drawn.w - footprint.w * PROJECTION_CELL_PX;
+    if (Math.abs(widthOff) <= WIDTH_TOLERANCE_PX) return null;
+    return {
+        rule: 'width',
+        ...(rot === undefined ? {} : { rot }),
+        detail: `draws ${drawn.w} px wide on ${footprint.w * PROJECTION_CELL_PX} px of footprint (${widthOff > 0 ? '+' : ''}${widthOff})`,
+    };
+}
+
+/** Rule (f) for one view: the drawn aspect against its PNG frame's. */
+function aspectFinding(drawn: Size, frame: Size, rot?: number): ProjectionFinding | null {
+    const off = Math.abs(drawn.w / drawn.h / (frame.w / frame.h) - 1);
+    if (off <= ASPECT_TOLERANCE) return null;
+    return {
+        rule: 'aspect',
+        ...(rot === undefined ? {} : { rot }),
+        detail: `draws ${fmt(drawn)} from a ${fmt(frame)} frame (${Math.round(off * 100)}% off)`,
+    };
+}
+
+/** Rule (b) for one view: a top face shallower than the floor it claims. */
+function shallowFinding(row: ProjectionRow, footprint: Size, drawn: Size, rot?: number): ProjectionFinding | null {
+    if (row.layer !== 'object' || drawn.h >= footprint.h * PROJECTION_CELL_PX) return null;
+    return {
+        rule: 'shallow',
+        ...(rot === undefined ? {} : { rot }),
+        detail: `art is ${drawn.h} px tall on a ${footprint.h}-row footprint (${footprint.h * PROJECTION_CELL_PX} px of top face at least)`,
+    };
+}
+
+/** The `feet` that drops `gap` source px of a frame `frameH` tall drawn `h` tall, to the half px. */
+function feetFor(gap: number, h: number, frameH: number): number {
+    return Math.round(((gap * h) / frameH) * 2) / 2;
+}
+
 /**
- * Audit one row. `silhouette` is its PNG's first frame; without one (no
+ * Rule (c) for one view: what is left of the PNG's empty rows below the feet
+ * once the row's own `feet` has dropped the sprite. A wall piece hangs on
+ * the wall face (doc 56 §1) and has no feet, so its bottom margin is not a
+ * gap. A declared `feet` that is the nearest half display px to the gap is
+ * as close as the field gets, so it passes even where half a px is more
+ * than one source px.
+ */
+function feetFinding(
+    row: ProjectionRow,
+    silhouette: Silhouette,
+    drawn: Size,
+    feet: number,
+    rot?: number,
+): ProjectionFinding | null {
+    const gap = feetGap(silhouette);
+    if (row.layer === 'wall' || gap >= silhouette.h) return null;
+    const left = gap - (feet * silhouette.h) / drawn.h;
+    if (Math.abs(left) <= FEET_GAP_TOLERANCE_SOURCE_PX) return null;
+    if (feet > 0 && feetFor(gap, drawn.h, silhouette.h) === feet) return null;
+    return {
+        rule: 'feet-gap',
+        ...(rot === undefined ? {} : { rot }),
+        detail: feet > 0
+            ? `${gap} empty source px below the feet, ${feet} display px dropped`
+            : `${gap} empty source px below the feet`,
+    };
+}
+
+/**
+ * Audit one row. `silhouette` is its PNG's first frame and `rotated` the
+ * first frame of its `rotatedTexture`, when it has one; without them (no
  * staging copy, a placeholder) only the rules that need no pixels run.
  */
-export function auditRow(row: ProjectionRow, silhouette: Silhouette | null): ProjectionAudit {
+export function auditRow(
+    row: ProjectionRow,
+    silhouette: Silhouette | null,
+    rotated: Silhouette | null = null,
+): ProjectionAudit {
     const art = drawnArtOf(row, 0);
     const frame = silhouette ? { w: silhouette.w, h: silhouette.h } : null;
     const base = {
@@ -358,10 +452,14 @@ export function auditRow(row: ProjectionRow, silhouette: Silhouette | null): Pro
     }
 
     const findings: ProjectionFinding[] = [];
+    const push = (finding: ProjectionFinding | null) => {
+        if (finding) findings.push(finding);
+    };
     const square = row.footprint.w === row.footprint.h;
+    const turns = row.rotations > 1 && !square;
 
     // (e) one picture for every rotation of a non-square footprint.
-    if (row.rotations > 1 && !square) {
+    if (turns && !row.rotatedTexture) {
         const turned = rotatedFootprintOf(row, 1);
         const drawn = drawnArtOf(row, 1);
         findings.push({
@@ -369,14 +467,15 @@ export function auditRow(row: ProjectionRow, silhouette: Silhouette | null): Pro
             rot: 1,
             detail:
                 `rot 1 stands on ${fmt(turned)} cells but draws the rot-0 picture at ${fmt(drawn)}` +
-                (row.art ? ' (sticks out sideways)' : ' (squashed)') +
+                (row.art || row.artRot ? ' (sticks out sideways)' : ' (squashed)') +
                 ' — needs its own rot-1 view',
         });
     }
 
     // (a) and (f) at every rotation. Rot 1 and 3 of a non-square footprint
-    // are (e)'s; every other rotation stands on the same cells with the same
-    // box as one already checked, so it is checked once.
+    // are (e)'s, or the rot-1 view's below; every other rotation stands on
+    // the same cells with the same box as one already checked, so it is
+    // checked once.
     const checked = new Set<string>();
     for (const rot of rotationsOf(row)) {
         const footprint = rotatedFootprintOf(row, rot);
@@ -384,40 +483,18 @@ export function auditRow(row: ProjectionRow, silhouette: Silhouette | null): Pro
         const key = `${fmt(footprint)} ${fmt(drawn)}`;
         if ((rot % 2 === 1 && !square) || checked.has(key)) continue;
         checked.add(key);
-        const widthOff = drawn.w - footprint.w * PROJECTION_CELL_PX;
-        if (Math.abs(widthOff) > WIDTH_TOLERANCE_PX) {
-            findings.push({
-                rule: 'width',
-                detail: `draws ${drawn.w} px wide on ${footprint.w * PROJECTION_CELL_PX} px of footprint (${widthOff > 0 ? '+' : ''}${widthOff})`,
-            });
-        }
-        if (frame) {
-            const off = Math.abs(drawn.w / drawn.h / (frame.w / frame.h) - 1);
-            if (off > ASPECT_TOLERANCE) {
-                findings.push({
-                    rule: 'aspect',
-                    detail: `draws ${fmt(drawn)} from a ${fmt(frame)} frame (${Math.round(off * 100)}% off)`,
-                });
-            }
-        }
+        push(widthFinding(footprint, drawn));
+        if (frame) push(aspectFinding(drawn, frame));
     }
 
     // (b) a top face shallower than the floor it claims.
-    if (row.layer === 'object' && art.h < row.footprint.h * PROJECTION_CELL_PX) {
-        findings.push({
-            rule: 'shallow',
-            detail: `art is ${art.h} px tall on a ${row.footprint.h}-row footprint (${row.footprint.h * PROJECTION_CELL_PX} px of top face at least)`,
-        });
-    }
+    push(shallowFinding(row, row.footprint, art));
 
     let gap = 0;
     if (silhouette) {
-        // (c) the feet. A wall piece hangs on the wall face (doc 56 §1) and
-        // has none, so its bottom margin is not a gap.
+        // (c) the feet.
         gap = feetGap(silhouette);
-        if (row.layer !== 'wall' && gap > FEET_GAP_TOLERANCE_SOURCE_PX && gap < silhouette.h) {
-            findings.push({ rule: 'feet-gap', detail: `${gap} empty source px below the feet` });
-        }
+        push(feetFinding(row, silhouette, art, feetOf(row, 0)));
         // (d) the base profile of a standing piece.
         const profile = STANDING_LAYERS.has(row.layer) ? baseProfile(silhouette) : null;
         if (profile && isAngledBase(profile)) {
@@ -436,7 +513,21 @@ export function auditRow(row: ProjectionRow, silhouette: Silhouette | null): Pro
         findings.push({ rule: 'angled', detail: `side face, judged on the contact sheet: ${judged}` });
     }
 
-    const fix = anchorFix(row, art, frame, gap, findings);
+    // The row's own rot-1 view (`rotatedTexture` + `artRot`): (a), (b), (c)
+    // and (f) on the turned cells and that PNG. It is new art drawn to doc 56
+    // by definition, so a miss here is a redraw, never an anchor fix.
+    if (turns && row.rotatedTexture) {
+        const footprint = rotatedFootprintOf(row, 1);
+        const drawn = drawnArtOf(row, 1);
+        push(widthFinding(footprint, drawn, 1));
+        push(shallowFinding(row, footprint, drawn, 1));
+        if (rotated) {
+            push(aspectFinding(drawn, { w: rotated.w, h: rotated.h }, 1));
+            push(feetFinding(row, rotated, drawn, feetOf(row, 1), 1));
+        }
+    }
+
+    const fix = anchorFix(row, art, frame, gap, findings.filter(f => f.rot === undefined));
     return { ...base, findings, fix: fix.fix, verdict: verdictOf(findings, fix) };
 }
 
@@ -451,6 +542,7 @@ interface FixOutcome {
  * pull on the same two numbers: the width is the footprint's (a), the height
  * follows the frame's aspect (f), and the footprint row count is whatever
  * that height can actually cover (b). Only ever a shrink of the footprint.
+ * Rot 0's view only — the rot-1 view's findings are `verdictOf`'s.
  */
 function anchorFix(
     row: ProjectionRow,
@@ -488,7 +580,7 @@ function anchorFix(
     const fix: AnchorFix = {};
     if (w !== art.w || h !== art.h) fix.art = { w, h };
     if (footprint.w !== row.footprint.w || footprint.h !== row.footprint.h) fix.footprint = footprint;
-    if (has('feet-gap') && frame) fix.feet = Math.round(((gap * h) / frame.h) * 2) / 2;
+    if (has('feet-gap') && frame) fix.feet = feetFor(gap, h, frame.h);
     return { fix: Object.keys(fix).length > 0 ? fix : null, unfixable };
 }
 
@@ -496,13 +588,17 @@ function verdictOf(findings: readonly ProjectionFinding[], outcome: FixOutcome):
     const reasons: string[] = [];
     for (const finding of findings) {
         if (finding.rule === 'angled') reasons.push(`(d) angled: ${finding.detail}`);
-        if (finding.rule === 'one-box') reasons.push(`(e) one art box for every rotation: ${finding.detail}`);
+        else if (finding.rule === 'one-box') reasons.push(`(e) one art box for every rotation: ${finding.detail}`);
+        else if (finding.rot !== undefined) {
+            reasons.push(`(${PROJECTION_RULE_LETTERS[finding.rule]}) rot-${finding.rot} view: ${finding.detail}`);
+        }
     }
     if (outcome.unfixable) reasons.push(outcome.unfixable);
     if (reasons.length > 0) return { kind: 'new-art', reason: reasons.join('; ') };
     if (outcome.fix) return { kind: 'fix-anchor', ...outcome.fix };
     return { kind: 'ok' };
 }
+
 
 // ─── the report ───
 

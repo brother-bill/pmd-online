@@ -15,6 +15,7 @@ import {
     CELL_PX,
     WALL_FACE_PX,
     cellToWorld,
+    drawsRotatedTexture,
     propDepth,
     worldToCell,
     type RoomOrigin,
@@ -528,9 +529,12 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
     };
 }
 
-/** Texture key a prop's `objects/<Name>` art is preloaded under. */
-export function propKey(def: FurnitureDef): string {
-    return `furniture-${def.id}`;
+/**
+ * Texture key a prop's `objects/<Name>` art is preloaded under. A turned
+ * piece with its own `rotatedTexture` has a second key (doc 56 §1.1).
+ */
+export function propKey(def: FurnitureDef, rot = 0): string {
+    return drawsRotatedTexture(def, rot) ? `furniture-${def.id}-rot` : `furniture-${def.id}`;
 }
 
 /** Depth bands, exported so the scene's cursor and residents agree. */

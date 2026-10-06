@@ -2590,6 +2590,54 @@
                 },
                 "hut": {
                     "name": "木のほら家"
+                },
+                "tent_bulbasaur": {
+                    "name": "フシギダネのテント"
+                },
+                "tent_charmander": {
+                    "name": "ヒトカゲのテント"
+                },
+                "tent_squirtle": {
+                    "name": "ゼニガメのテント"
+                },
+                "tent_pikachu": {
+                    "name": "ピカチュウのテント"
+                },
+                "tent_chikorita": {
+                    "name": "チコリータのテント"
+                },
+                "tent_cyndaquil": {
+                    "name": "ヒノアラシのテント"
+                },
+                "tent_totodile": {
+                    "name": "ワニノコのテント"
+                },
+                "tent_treecko": {
+                    "name": "キモリのテント"
+                },
+                "tent_torchic": {
+                    "name": "アチャモのテント"
+                },
+                "tent_mudkip": {
+                    "name": "ミズゴロウのテント"
+                },
+                "tent_turtwig": {
+                    "name": "ナエトルのテント"
+                },
+                "tent_chimchar": {
+                    "name": "ヒコザルのテント"
+                },
+                "tent_piplup": {
+                    "name": "ポッチャマのテント"
+                },
+                "tent_shinx": {
+                    "name": "コリンクのテント"
+                },
+                "tent_riolu": {
+                    "name": "リオルのテント"
+                },
+                "tent_phanpy": {
+                    "name": "ゴマゾウのテント"
                 }
             }
         },

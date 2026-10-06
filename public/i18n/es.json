@@ -2590,6 +2590,54 @@
                 },
                 "hut": {
                     "name": "Cabaña del árbol"
+                },
+                "tent_bulbasaur": {
+                    "name": "Tienda de Bulbasaur"
+                },
+                "tent_charmander": {
+                    "name": "Tienda de Charmander"
+                },
+                "tent_squirtle": {
+                    "name": "Tienda de Squirtle"
+                },
+                "tent_pikachu": {
+                    "name": "Tienda de Pikachu"
+                },
+                "tent_chikorita": {
+                    "name": "Tienda de Chikorita"
+                },
+                "tent_cyndaquil": {
+                    "name": "Tienda de Cyndaquil"
+                },
+                "tent_totodile": {
+                    "name": "Tienda de Totodile"
+                },
+                "tent_treecko": {
+                    "name": "Tienda de Treecko"
+                },
+                "tent_torchic": {
+                    "name": "Tienda de Torchic"
+                },
+                "tent_mudkip": {
+                    "name": "Tienda de Mudkip"
+                },
+                "tent_turtwig": {
+                    "name": "Tienda de Turtwig"
+                },
+                "tent_chimchar": {
+                    "name": "Tienda de Chimchar"
+                },
+                "tent_piplup": {
+                    "name": "Tienda de Piplup"
+                },
+                "tent_shinx": {
+                    "name": "Tienda de Shinx"
+                },
+                "tent_riolu": {
+                    "name": "Tienda de Riolu"
+                },
+                "tent_phanpy": {
+                    "name": "Tienda de Phanpy"
                 }
             }
         },

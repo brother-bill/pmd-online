@@ -61,6 +61,7 @@ import { isFurniturePlaced, ownedCopies } from '../../../lib/home/transfer-recov
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { hasItemIcon } from '../../../lib/items/item-icon';
+import { rowSlotsUsed } from '../../../lib/items/item-stacking';
 import { ItemIconComponent } from '../../item-icon/item-icon.component';
 import {
     ITEM_REGISTRY,
@@ -244,7 +245,17 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
     template: `
         <app-pmd-dialog-frame [label]="title" size="full" scroll="none">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
-            <p class="money" role="status" pmdDialogHeader>💰 {{ money() }} Poké</p>
+            <p class="money" role="status" pmdDialogHeader>
+                💰 {{ money() }} Poké
+                <!-- The WHOLE bag in slots, not this counter's sell list:
+                     whatever shelf you buy from, the bag is what fills -->
+                @if (bagCapacity(); as capacity) {
+                <span class="capacity">
+                    <span aria-hidden="true">{{ t('capacity.bag', capacity) }}</span>
+                    <span class="sr-only">{{ t('capacity.aria.bag', capacity) }}</span>
+                </span>
+                }
+            </p>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
                 class="tabs"
@@ -472,6 +483,25 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                    fallback face — state the box rather than let 'normal'
                    re-round it at every used size (ui-scale.config.ts). */
                 line-height: 1.2;
+                /* The bag counter rides the purse's line, at its far end */
+                display: flex;
+                align-items: baseline;
+                gap: 12px;
+            }
+
+            .capacity {
+                margin-left: auto;
+                white-space: nowrap;
+            }
+
+            /* The counter's spoken form; the used/max glyphs are aria-hidden */
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip: rect(0 0 0 0);
+                white-space: nowrap;
             }
 
             .tabs {
@@ -876,6 +906,12 @@ export class KecleonShopDialogComponent {
     protected readonly stock = signal<ShopStockEntry[]>([]);
     protected readonly bag = signal<BagRow[]>([]);
     protected readonly notice = signal('');
+    /**
+     * Slots the whole bag fills and the rank's cap, for the header counter;
+     * null until the first read. Read with the money in `refresh`, so every
+     * trade and the make-room offer move it.
+     */
+    protected readonly bagCapacity = signal<{ used: number; max: number } | null>(null);
     protected readonly refreshCount = signal(0);
     protected readonly nextRefreshCost = signal(0);
     /**
@@ -1501,8 +1537,11 @@ export class KecleonShopDialogComponent {
         // so a player who made no room is never charged.
         if (!(await this.save.canAddToBag(entry.itemKey, fits))) {
             const madeRoom = await this.grants.offerRoomFor(entry.itemKey, fits, 'shop');
+            // The panel may have moved stacks out even when what is left
+            // still does not fit, so the counter is re-read either way.
+            await this.refresh();
             if (!madeRoom || !(await this.save.canAddToBag(entry.itemKey, fits))) {
-                this.notice.set('Kecleon: “Your bag is stuffed full! Make some room first.”');
+                this.notice.set(this.t('story.shop.bagFull'));
                 return;
             }
         }
@@ -1756,6 +1795,10 @@ export class KecleonShopDialogComponent {
         const profile = await this.save.getProfile();
         this.money.set(profile.money);
         const bag = await this.save.getBag();
+        this.bagCapacity.set({
+            used: rowSlotsUsed(bag),
+            max: rankForRp(profile.rankPoints).bagSlots,
+        });
         this.bag.set(
             bag
                 // Each counter buys back only its own wares (TMs / mega

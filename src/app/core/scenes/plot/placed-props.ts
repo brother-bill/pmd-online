@@ -77,8 +77,12 @@ export interface PlacedPropOptions {
     ) => Phaser.GameObjects.Text;
     /** Piece display name, translated by the scene. */
     nameOf: (def: FurnitureDef) => string;
-    /** Still-prop texture key (`furniture-<id>`), from the scene's preload. */
-    propKey: (def: FurnitureDef) => string;
+    /**
+     * Still-prop texture key (`furniture-<id>`), from the scene's preload —
+     * per rotation, because a turned non-square piece may draw its own
+     * `rotatedTexture` (doc 56 §1.1).
+     */
+    propKey: (def: FurnitureDef, rot?: number) => string;
     /** Depth for the PLACEHOLDER caption above a labelled primitive. */
     labelDepth: number;
     /**
@@ -149,8 +153,10 @@ export function drawPlacedItem(
     const animated = def.animated ? options.animatedProp?.(def) : null;
     if (animated) {
         const scale = look?.scale ?? 1;
+        // The drop below the contact line scales with the picture, so a seed
+        // still touches the floor where a bloom would (`feet`, doc 56 §1.2).
         const sprite = scene.add
-            .sprite(box.x, box.y, animated.texture, animated.stillFrame)
+            .sprite(box.x, box.y - box.feet * (1 - scale), animated.texture, animated.stillFrame)
             .setOrigin(0.5, 1)
             // Scaled about the FEET, because that is where the origin is: a
             // seed shrinks toward the ground it is in rather than toward the
@@ -173,15 +179,15 @@ export function drawPlacedItem(
         return out;
     }
 
-    const key = options.propKey(def);
-    if (def.baseTexture && !def.animated && scene.textures.exists(key)) {
+    const key = options.propKey(def, item.rot);
+    if (box.sheet && !def.animated && scene.textures.exists(key)) {
         const sprite = scene.add
             .image(box.x, box.y, key)
             .setOrigin(0.5, 1)
             .setDisplaySize(box.w, box.h)
             .setDepth(depth);
-        // 2- and 4-rotation props reuse the same art mirrored; a real
-        // directional sheet replaces this when the art lands.
+        // A square piece turned reuses the same art mirrored; a non-square
+        // one never mirrors (`propDrawBox`).
         if (box.flipX) sprite.setFlipX(true);
         // Only the artwork participates: existing shadows and readable
         // placeholder labels stay outside the district lighting pass.
@@ -276,13 +282,13 @@ export function drawPlacedItem(
  */
 function drawWaterMark(
     options: PlacedPropOptions,
-    box: { x: number; y: number; w: number; h: number },
+    box: { x: number; y: number; w: number; h: number; feet: number },
     depth: number,
     bloom: boolean,
 ): Phaser.GameObjects.GameObject[] {
     const { scene } = options;
     const size = Math.min(box.w, CELL_PX) * (bloom ? 1 : BALANCE.flowerDampMarkScale);
-    const y = box.y - size * 0.35;
+    const y = box.y - box.feet - size * 0.35;
     const art = bloom ? options.glintArt : null;
     if (art && scene.textures.exists(art.texture)) {
         return [

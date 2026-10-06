@@ -7,13 +7,14 @@ import {
     rotatedFootprint,
 } from '../../config/furniture-registry';
 import type { RgbaImage } from '../wardrobe/wardrobe-art';
-import { artSize } from './furniture-draw';
+import { artSize, feetOffset } from './furniture-draw';
 import {
     JUDGED_SIDE_FACE,
     auditRow,
     baseProfile,
     drawnArtOf,
     feetGap,
+    feetOf,
     isAngledBase,
     longestDiagonal,
     measureSilhouette,
@@ -66,16 +67,30 @@ function row(overrides: Partial<ProjectionRow>): ProjectionRow {
 const rulesOf = (audit: ReturnType<typeof auditRow>) => audit.findings.map(f => f.rule);
 
 describe('the draw maths the audit restates (doc 56 §1)', () => {
-    it('matches rotatedFootprint, artSize and allowedRotations for every row at every rotation', () => {
+    it('matches rotatedFootprint, artSize, feetOffset and allowedRotations for every row at every rotation', () => {
         // The audit's rules may not import the registry at runtime, so these
-        // three are copies — and a copy that drifts judges a picture the game
+        // four are copies — and a copy that drifts judges a picture the game
         // does not draw.
         for (const def of Object.values(FURNITURE_REGISTRY)) {
             expect(rotationsOf(def), def.id).toEqual(allowedRotations(def));
             for (const rot of allowedRotations(def)) {
                 expect(rotatedFootprintOf(def, rot), def.id).toEqual(rotatedFootprint(def, rot));
                 expect(drawnArtOf(def, rot), def.id).toEqual(artSize(def, rot));
+                expect(feetOf(def, rot), def.id).toEqual(feetOffset(def, rot));
             }
+        }
+    });
+
+    it('matches them on the turned-view fields no registry row uses yet', () => {
+        const turned = {
+            ...getFurnitureDef('bench')!,
+            feet: 2,
+            artRot: { w: 16, h: 36, feet: 5 },
+            rotatedTexture: 'Bench_Wood_Side.None',
+        };
+        for (const rot of [0, 1, 2, 3]) {
+            expect(drawnArtOf(turned, rot), `rot ${rot}`).toEqual(artSize(turned, rot));
+            expect(feetOf(turned, rot), `rot ${rot}`).toEqual(feetOffset(turned, rot));
         }
     });
 });
@@ -166,6 +181,21 @@ describe('(c) empty space below the feet', () => {
     it('does not apply to a wall piece, which hangs on the wall face', () => {
         expect(auditRow(row({ layer: 'wall' }), block(24, 18, 6)).verdict).toEqual({ kind: 'ok' });
     });
+
+    it('passes once the row declares the feet it proposed — the fix applied is ok', () => {
+        expect(auditRow(row({ feet: 2 }), block(24, 21, 3)).verdict).toEqual({ kind: 'ok' });
+        // The chest as shipped: 8 clear rows of a 40 px frame drawn 16 tall
+        // is 3.2 display px, and the half px nearest is as close as it gets.
+        const chest = getFurnitureDef('chest')!;
+        expect(chest.feet).toBe(3);
+        expect(auditRow(chest, block(40, 32, 8)).verdict).toEqual({ kind: 'ok' });
+    });
+
+    it('flags feet that drop the art below the floor, and proposes the right ones', () => {
+        const audit = auditRow(row({ feet: 4 }), block(24, 21, 3));
+        expect(rulesOf(audit)).toEqual(['feet-gap']);
+        expect(audit.verdict).toEqual({ kind: 'fix-anchor', feet: 2 });
+    });
 });
 
 describe('(d) an angled or isometric base', () => {
@@ -222,6 +252,33 @@ describe('(e) one art box for every rotation', () => {
         expect(audit.verdict.kind).toBe('new-art');
     });
 
+    it('is not cleared by artRot alone: the turned view is still the rot-0 picture', () => {
+        const bench = { ...getFurnitureDef('bench')!, artRot: { w: 16, h: 32 } };
+        const audit = auditRow(bench, block(48, 24));
+        expect(rulesOf(audit)).toContain('one-box');
+        expect(audit.verdict.kind).toBe('new-art');
+    });
+
+    it('is cleared by a rotatedTexture, whose rot-1 view is then held to the rules', () => {
+        const turned = {
+            ...getFurnitureDef('bench')!,
+            art: { w: 32, h: 16 },
+            artRot: { w: 16, h: 32 },
+            rotatedTexture: 'Bench_Wood_Side.None',
+        };
+        // A 24×48 drawing of the turned bench, drawn to spec: ok.
+        expect(auditRow(turned, block(48, 24), block(24, 48)).verdict).toEqual({ kind: 'ok' });
+        // …and one with air under its feet is redrawn, never re-anchored.
+        const gappy = auditRow(turned, block(48, 24), block(24, 42, 6));
+        expect(gappy.findings).toContainEqual(expect.objectContaining({ rule: 'feet-gap', rot: 1 }));
+        expect(gappy.verdict).toEqual({ kind: 'new-art', reason: '(c) rot-1 view: 6 empty source px below the feet' });
+        expect(gappy.fix).toBeNull();
+        // A turned box wider than the turned cells is (a), even with no PNG.
+        const wide = auditRow({ ...turned, artRot: { w: 32, h: 32 } }, null);
+        expect(wide.findings).toContainEqual(expect.objectContaining({ rule: 'width', rot: 1 }));
+        expect(wide.verdict.kind).toBe('new-art');
+    });
+
     it('lets a square footprint mirror, and a one-rotation piece never turns', () => {
         expect(rulesOf(auditRow(row({ footprint: { w: 2, h: 2 }, rotations: 4 }), block(48, 48)))).toEqual([]);
         expect(rulesOf(auditRow(row({ footprint: { w: 2, h: 1 } }), block(48, 24)))).toEqual([]);
@@ -230,10 +287,15 @@ describe('(e) one art box for every rotation', () => {
 
 describe('(f) art aspect against the frame', () => {
     it('flags a frame squashed into its footprint and redraws it at the frame aspect', () => {
-        // `house_normal` declares no art: its 112² frame draws 64×48 on 4×3.
-        const audit = auditRow(getFurnitureDef('house_normal')!, block(112, 112));
+        // `house_normal` as it was before #1583 applied the fix: no art, so
+        // its 112² frame drew 64×48 on 4×3.
+        const house = getFurnitureDef('house_normal')!;
+        const audit = auditRow({ ...house, art: undefined }, block(112, 112));
         expect(rulesOf(audit)).toEqual(['aspect']);
         expect(audit.verdict).toEqual({ kind: 'fix-anchor', art: { w: 64, h: 64 } });
+        // …which is the art it ships with now, and that is ok.
+        expect(house.art).toEqual({ w: 64, h: 64 });
+        expect(auditRow(house, block(112, 112)).verdict).toEqual({ kind: 'ok' });
     });
 
     it('allows 10%', () => {
