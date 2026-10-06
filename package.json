@@ -45,6 +45,7 @@
         "sync:sprite-coverage": "node --experimental-strip-types scripts/sync-sprite-coverage.ts",
         "audit:items": "node --experimental-strip-types scripts/audit-item-assets.ts",
         "audit:placeholders": "node --experimental-strip-types scripts/audit-placeholder-art.ts",
+        "audit:furniture-projection": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-furniture-projection.ts",
         "audit:rank-badges": "node --experimental-strip-types scripts/audit-rank-badges.ts",
         "audit:move-vfx": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-move-vfx.ts",
         "generate:recruit-data": "node --experimental-strip-types scripts/generate-recruit-data.ts",
