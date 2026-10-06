@@ -181,7 +181,9 @@ At **tier 0** the plot's tent is chosen by the hero's **evolution line**: it
 draws `objects/Tent_<Species>.None`. If that sheet is not in the live
 manifest, it falls back to the plain tent (`Tent.Flip`, `house-registry.ts`).
 Like every optional sheet (doc 30 §3), the manifest is asked first and a key
-it does not list is never requested.
+it does not list is never requested. **All 16 sheets are on the CDN** since
+2026-10-06 (PixelLab, 120² source drawn at the plain tent's 80²), so the
+rows no longer carry `awaitingArt` and the fallback is only a safety net.
 
 - `<Species>` is the **starter the quiz gave** (one of 16), so evolving does
   not change the tent. That is our call. The brief says "the evolution line",
