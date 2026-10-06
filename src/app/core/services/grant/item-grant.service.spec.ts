@@ -10,6 +10,8 @@ import { fakeDatabaseService } from '../database/database.testing';
 import type { PmdPendingGrant } from '../database/database.service';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
+import { stackCapFor } from '../../../shared/lib/items/item-stacking';
+import { homeStorageCap } from '../../../shared/lib/items/storage-pools';
 
 /**
  * The full-bag / full-storage dead end (owner playtest, 2026-09-12) and the
@@ -174,6 +176,39 @@ describe('ItemGrantService — a grant that fits', () => {
             used: TIER1.storageCap,
             locked: 0,
         });
+    });
+});
+
+describe('ItemGrantService — base items go to storage first (doc 53 §1.5)', () => {
+    /** Home storage with no pmdHome row: the campsite's number of stacks. */
+    const HOME_CAP = homeStorageCap(undefined);
+
+    it('lands a material in home storage while the bag has room', async () => {
+        const h = setup();
+
+        await expect(h.grants.grant({ id: 'haul:w', itemId: 'wood', qty: 12 })).resolves.toBe('storage');
+
+        expect(bagOf(h)).toEqual([]);
+        expect(await h.save.getStorage()).toEqual([{ itemId: 'wood', qty: 12, lockedQty: 0 }]);
+        expect(ledger(h)[0]).toMatchObject({ status: 'settled', outcome: 'storage' });
+    });
+
+    it('falls back to the bag when home storage is full', async () => {
+        const h = setup({ storage: [{ itemId: 'iron_ore', qty: HOME_CAP * stackCapFor('iron_ore') }] });
+        expect((await h.save.getStorageUsage()).home).toMatchObject({ used: HOME_CAP, cap: HOME_CAP });
+
+        await expect(h.grants.grant({ id: 'haul:w', itemId: 'wood', qty: 12 })).resolves.toBe('bag');
+
+        expect(bagOf(h)).toEqual([{ itemId: 'wood', qty: 12 }]);
+    });
+
+    it('still puts a berry in the bag first', async () => {
+        const h = setup();
+
+        await expect(h.grants.grant({ id: 'g', itemId: 'oran_berry', qty: 3 })).resolves.toBe('bag');
+
+        expect(bagOf(h)).toEqual([{ itemId: 'oran_berry', qty: 3 }]);
+        expect(await h.save.getStorage()).toEqual([]);
     });
 });
 

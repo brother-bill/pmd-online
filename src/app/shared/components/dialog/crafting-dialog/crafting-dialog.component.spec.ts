@@ -325,16 +325,16 @@ describe('CraftingDialogComponent', () => {
             expect(document.querySelector('.needs')!.textContent).toContain('2 of 2');
         });
 
-        it('says where the output went when the bag was full', async () => {
+        it('says the output went to storage, with no claim the bag was full', async () => {
             craftRecipe.mockImplementation(
                 async (recipe: CraftRecipeDef): Promise<CraftResult> => ({ ok: true, recipe, delivery: 'storage' }),
             );
             await open();
             craftButton().click();
             await settle();
-            expect(live().textContent?.trim()).toBe(
-                'Crafted 1 Plank. Your bag is full, so it went to storage.',
-            );
+            // A plank is a base item: it goes to storage with room in the
+            // bag (doc 53 §1.5), so the line must not blame a full bag.
+            expect(live().textContent?.trim()).toBe('Crafted 1 Plank. It went to storage.');
         });
 
         it('announces the fresh shortfall when the stock moved under the craft', async () => {
