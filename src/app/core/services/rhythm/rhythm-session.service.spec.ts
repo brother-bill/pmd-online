@@ -2,7 +2,7 @@ import type { EnvironmentInjector } from '@angular/core';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { RhythmChartIdentity } from '../../../shared/lib/minigames/rhythm/rhythm-sync';
-import type { RhythmMessage } from '../../../shared/lib/multiplayer/rhythm-protocol';
+import { RHYTHM_VERSION, type RhythmMessage } from '../../../shared/lib/multiplayer/rhythm-protocol';
 import {
     FakeRhythmRoom,
     FakeTime,
@@ -212,7 +212,7 @@ describe('RhythmSessionService (multi-client)', () => {
 
         function state(runId: string, coordinatorId: string, stateSeq: number, songPositionMs: number): RhythmMessage {
             return {
-                version: 1,
+                version: RHYTHM_VERSION,
                 kind: 'state',
                 run: { runId, ...IDENTITY },
                 authority: { coordinatorId, generation: 0, stateSeq },
@@ -236,7 +236,7 @@ describe('RhythmSessionService (multi-client)', () => {
         it('applies scoreboard rows in sequence only, binds them to the sender, keeps terminal rows final', async () => {
             const { b, runId } = await pair();
             const row = (seq: number, status: 'playing' | 'finished', score: number) => ({
-                version: 1,
+                version: RHYTHM_VERSION,
                 kind: 'participant',
                 runId,
                 seq,
@@ -354,7 +354,7 @@ describe('RhythmSessionService (multi-client)', () => {
 
         // A state from before the end, delivered after it.
         room.inject('peer-a', 'peer-b', {
-            version: 1,
+            version: RHYTHM_VERSION,
             kind: 'state',
             run: { runId: run.runId, ...IDENTITY },
             authority: { coordinatorId: 'peer-a', generation: 0, stateSeq: 9_999 },
