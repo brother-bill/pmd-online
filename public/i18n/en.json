@@ -7027,8 +7027,7 @@
                 "announce-cancelled": "{{action}} cancelled. Your turn is not spent."
             },
             "unstuck": {
-                "hint": "Frees your controls if the game stops answering. Never costs a turn or moves you.",
-                "cooldown": "Unstuck is ready again in {{seconds}}s."
+                "cooldown": "ready in {{seconds}}s"
             }
         }
     },

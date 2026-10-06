@@ -7025,8 +7025,7 @@
                 "announce-cancelled": "{{action}} cancelado. No gastas el turno."
             },
             "unstuck": {
-                "hint": "Libera los controles si el juego deja de responder. Nunca gasta un turno ni te mueve.",
-                "cooldown": "Podrás desatascar de nuevo en {{seconds}} s."
+                "cooldown": "lista en {{seconds}} s"
             }
         }
     },

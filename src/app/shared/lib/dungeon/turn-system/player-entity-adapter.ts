@@ -515,7 +515,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
         // Only the adapter whose buffer is live speaks for the slot — a torn
         // down one must not empty a buffer the next floor's adapter owns.
         if (!this.menuBufferSub) return null;
-        return this.actionService?.cancelBuffered() ?? null;
+        return this.actionService?.clearBuffered() ?? null;
     }
 
     /**

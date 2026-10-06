@@ -22,9 +22,17 @@ import type { EntityAction } from '../../../shared/lib/dungeon/turn-system';
 export class DungeonActionService {
     private readonly pendingAction$ = new Subject<EntityAction>();
     private readonly _buffered = signal<EntityAction | null>(null);
+    private readonly _cancelled = signal<{ action: EntityAction; seq: number } | null>(null);
+    private cancelSeq = 0;
 
     /** The action waiting for the next prompt, or null. */
     readonly buffered = this._buffered.asReadonly();
+    /**
+     * The last action the PLAYER took back (`cancelBuffered`), numbered so
+     * the HUD can tell a fresh cancel from an old one. A clear the game made
+     * itself (`clearBuffered`) is not here: its log line says it.
+     */
+    readonly cancelled = this._cancelled.asReadonly();
 
     submitAction(action: EntityAction): void {
         this.pendingAction$.next(action);
@@ -51,11 +59,22 @@ export class DungeonActionService {
     }
 
     /**
-     * The player took the buffered action back. Returns what was cancelled,
-     * or null when the prompt had already taken it (it runs) or there was
-     * nothing to cancel.
+     * The player took the buffered action back (the HUD's cancel). Returns
+     * what was cancelled, or null when the prompt had already taken it (it
+     * runs) or there was nothing to cancel. Costs nothing and logs nothing:
+     * no turn was spent on it.
      */
     cancelBuffered(): EntityAction | null {
+        const action = this.clearBuffered();
+        if (action) this._cancelled.set({ action, seq: ++this.cancelSeq });
+        return action;
+    }
+
+    /**
+     * The game dropped the buffered action without running it (a floor
+     * change, Unstuck). Returns what was dropped, so the caller can say so.
+     */
+    clearBuffered(): EntityAction | null {
         const action = this._buffered();
         this._buffered.set(null);
         return action;

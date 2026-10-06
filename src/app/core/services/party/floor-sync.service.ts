@@ -703,10 +703,13 @@ export class FloorSyncService {
         this.refreshRoundSignals();
     }
 
-    /** Remember what an Unstuck found, for the co-op report's game half. */
+    /**
+     * Remember what an Unstuck found, for the co-op report's game half. The
+     * event-log entry is the scene's (`MpEventLogService.system`), which
+     * records solo uses too.
+     */
     noteUnstuck(detail: string): void {
         this.lastUnstuck = detail;
-        mplog('unstuck', detail);
     }
 
     /** Settle a resync in flight, if there is one. */
