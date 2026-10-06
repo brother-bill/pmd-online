@@ -448,5 +448,23 @@ describe('CrashReportService', () => {
                 level: 'warning',
             });
         });
+
+        it('sends an outcome at info level under the same dedupe', () => {
+            const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+            vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            const reports = TestBed.inject(CrashReportService);
+            const message = vi.spyOn(reports, 'captureMessage');
+
+            reports.captureDegradation('party/connectivity', 'Party connection paired', { ttfp: '<1s' }, 'info');
+            reports.captureDegradation('party/connectivity', 'Party connection paired', { ttfp: '>30s' }, 'info');
+
+            expect(message).toHaveBeenCalledOnce();
+            expect(message).toHaveBeenCalledWith('Party connection paired', {
+                tags: { ttfp: '<1s', where: 'party/connectivity' },
+                fingerprint: ['party/connectivity', 'Party connection paired'],
+                level: 'info',
+            });
+            expect(info).toHaveBeenCalledWith('[crash-report]', 'Party connection paired', expect.anything());
+        });
     });
 });
