@@ -682,15 +682,17 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             const key = itemKey(raw['itemKey']);
             const spd = optional(raw['spd'], num);
             const sheet = optional(raw['sheet'], parseCombatSheet);
+            const flight = optional(raw['flight'], itemFlight);
             const hitDelayMs = optional(raw['hitDelayMs'], strikeMs);
             const animMs = optional(raw['animMs'], strikeMs);
-            if (!direction || !key || bad(spd) || bad(sheet) || bad(hitDelayMs) || bad(animMs)) return null;
+            if (!direction || !key || bad(spd) || bad(sheet) || bad(flight) || bad(hitDelayMs) || bad(animMs)) return null;
             return {
                 kind: 'throwItem',
                 direction,
                 itemKey: key,
                 spd: spd ?? undefined,
                 ...(sheet !== undefined ? { sheet } : {}),
+                ...(flight !== undefined ? { flight } : {}),
                 ...(hitDelayMs !== undefined ? { hitDelayMs } : {}),
                 ...(animMs !== undefined ? { animMs } : {}),
             };

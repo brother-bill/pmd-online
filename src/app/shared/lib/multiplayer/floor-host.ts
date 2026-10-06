@@ -418,6 +418,11 @@ export class FloorHost {
                         peerId: from,
                         direction: intent.direction,
                         itemKey: intent.itemKey,
+                        // The thrower's own flight and whirl, so every screen
+                        // plays the throw in the thrower's order.
+                        ...(intent.flight ? { flight: intent.flight } : {}),
+                        ...(intent.hitDelayMs !== undefined ? { hitDelayMs: intent.hitDelayMs } : {}),
+                        ...(intent.animMs !== undefined ? { animMs: intent.animMs } : {}),
                     }),
                     // peerThrew doubles as the action spend via a paired wait
                     this.emit({ kind: 'peerWaited', peerId: from, spd: intent.spd }),
