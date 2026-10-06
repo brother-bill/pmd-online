@@ -55,6 +55,9 @@ function render(
         providers: [
             { provide: DungeonTurnStore, useValue: {
                 inventory: signal(inventory),
+                // The Items/Throw titles' counter; its live wiring is the bag spec's
+                inventorySlots: () => inventory.length,
+                bagCap: () => 16,
                 playerEntity: signal(party.leader ?? null),
                 allyEntities: signal(party.allies ?? []),
                 downedTeammates: signal(party.downed ?? []),
