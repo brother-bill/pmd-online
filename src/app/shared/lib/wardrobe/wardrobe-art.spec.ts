@@ -116,6 +116,21 @@ describe('wardrobe art converter — PNG decoding', () => {
         expect([...rgb.data]).toEqual([1, 2, 3, 255]);
     });
 
+    it('unpacks 1/2/4-bit indexed and greyscale rows, the CDN objects/ sheets among them', () => {
+        // Byte 24 is IHDR's bit depth; the decoder does not check CRCs.
+        const packed = (png: Uint8Array, depth: number) => { png[24] = depth; return png; };
+        // Three 4-bit indices (0, 1, 2) in two bytes, then the same row by the Up filter.
+        const indexed = decodePng(packed(encodePng(3, 2, 3, [[0, 0x01, 0x20], [2, 0, 0]], [
+            ['PLTE', [255, 0, 0, 0, 255, 0, 0, 0, 255]],
+            ['tRNS', [0]],
+        ]), 4), inflate);
+        const row = [255, 0, 0, 0, 0, 255, 0, 255, 0, 0, 255, 255];
+        expect([...indexed.data]).toEqual([...row, ...row]);
+        // 2-bit grey 3 of 3 is white, 1 of 3 a third of the way up.
+        const grey = decodePng(packed(encodePng(2, 1, 0, [[0, 0b11010000]]), 2), inflate);
+        expect([...grey.data]).toEqual([255, 255, 255, 255, 85, 85, 85, 255]);
+    });
+
     it('refuses what it does not decode instead of guessing', () => {
         expect(() => decodePng(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]), inflate)).toThrow(/not a PNG/);
         const sixteenBit = encodePng(1, 1, 6, [[0, 0, 0, 0, 0, 0, 0, 0, 0]]);

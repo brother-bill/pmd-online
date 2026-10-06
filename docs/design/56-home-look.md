@@ -1,0 +1,156 @@
+# 56 — How a home looks
+
+**Status 2026-10-06: DECIDED, partly built.** Written for ticket #1583
+(part 1) from the owner's playtest of 2026-10-06. Furniture "does not sit on
+the floor", and the Driftwood Table is angled against the floor plane. This
+doc records the planning decisions for #1583. Part 1 builds only the
+projection audit in §1.3. The rest of #1583's tickets build the other
+sections.
+
+Related: doc 22 (home building), doc 31 (decoration objects, especially §2.3
+feet-anchoring and §3's art spec), doc 33 (the plot and its structures),
+doc 48 (the café's 3D view, which §4 reuses).
+
+## 1. Projection
+
+### 1.1 The rule
+
+Every home piece is drawn in **PMD's fixed 3/4 top-down view**, the view the
+dungeons and the PMDO dump props already use.
+
+- **The floor** is orthographic, seen from straight above, on square cells.
+  A cell is **16 display px**, drawn at **24 px in source** (1.5 source px
+  for each display px).
+- **Upright faces** are front-on, at full height. A cupboard's front is a
+  rectangle, not a parallelogram.
+- **Top faces** show with a depth equal to the footprint's rows × 16. A 2×2
+  table's top is 32 px deep on screen.
+- So **`art.w ≈ footprint.w × 16`** and
+  **`art.h = footprint.h × 16 + standing height`**. The standing height is
+  what rises above the back of the footprint: a table's legs, a shelf's
+  height.
+- **Feet** sit on the bottom edge of the last footprint row (doc 31 §2.3's
+  feet-anchoring). The PNG has **at most 1 source px** of empty space below
+  them.
+- **Not allowed:** an isometric diamond, a vanishing point, or a visible side
+  face. A piece drawn corner-on, or turned to show its side, is new art.
+- **Style** is doc 31 §3's: light from the top-left, the Object palette, and
+  a 1 px `#635A63` outline.
+- **The back wall** is a front-on face **two cells tall**. Row 0 is the
+  placement row, and one more cell hangs above it. Wall items hang
+  **centred on that face**. They have no feet. Today the wall is the single
+  row 0 (`interior-set.ts`, `y === 0`), and wall items stand feet-anchored on
+  its bottom edge. The extra cell and the centring are later #1583 work.
+- **Mirroring** (`flipX` at rot 1 and 2, `furniture-draw.ts`) is allowed only
+  for **square footprints**. A rotatable non-square piece needs its own
+  rot-1 drawing. `artSize()` draws a declared `art` unchanged at every
+  rotation, so with one picture the piece sticks out sideways at rot 1, or is
+  squashed when it declares no `art`.
+
+### 1.2 What a fix may change
+
+A row that breaks the rule gets one of three verdicts:
+
+| Verdict | Meaning | What changes |
+| --- | --- | --- |
+| `ok` | Drawn in the projection | Nothing |
+| `fix-anchor` | The art is right, but it is placed wrong | `art` (display size), `feet` (display px to lower the sprite) and/or `footprint` |
+| `new-art` | No placement makes it right | The PNG is redrawn |
+
+**A footprint may only shrink.** A smaller footprint can never make a saved
+placement overlap anything or leave its room, so it needs no save migration.
+A larger one could, so it is never a fix. A row whose art is wider than its
+footprint therefore gets narrower `art`. If that would draw the frame below
+the 24-to-16 scale, throwing away rows and columns of pixel art, it is
+`new-art` instead. This is the statue case: shrinking it to 16 px is the
+squash doc 31's D2 removed.
+
+### 1.3 The audit
+
+`pnpm run audit:furniture-projection` checks every furniture row at every
+rotation it allows. The rules are in
+`src/app/shared/lib/home/projection-audit.ts`. They are pure and spec'd, and
+they import only types, like `placeholder-art.ts`.
+
+| | Rule | Fires when |
+| --- | --- | --- |
+| (a) | `width` | The drawn width is more than 4 px off `footprint.w × 16` |
+| (b) | `shallow` | An object-layer row's `art.h` is under `footprint.h × 16`, so its top is shallower than its footprint (the Driftwood Table: 2×2, art 32×26) |
+| (c) | `feet-gap` | More than 1 source px of empty space below the feet (not wall items, which hang) |
+| (d) | `angled` | The base is under a quarter of the widest row and both sides are straight diagonals, or a human judged a side face on the contact sheet |
+| (e) | `one-box` | A rotatable non-square footprint is drawn with one art box |
+| (f) | `aspect` | The drawn aspect differs from the PNG frame's by more than 10% |
+
+The script writes **`docs/art/furniture-projection-audit.json`**, which is
+committed. It has one verdict per row, the findings behind it, and the
+anchor fix. A `new-art` row keeps its anchor fix, which is how the piece
+should be drawn until the new art lands. The script also writes a **contact
+sheet** to `node_modules/.cache/projection-contact/`, which is gitignored.
+The sheet shows every piece at every rotation on a 16 px floor grid with its
+footprint outlined, placed by the game's own `propDrawBox`, at 4×
+nearest-neighbour. `new-art` rows come first. Pixels come from the live CDN
+(only keys `objects/manifest.json` lists), or from the operator's staging
+directory with `--from <dir>`. `--only <ids>` limits the sheet to those
+rows.
+
+**Rule (d) has two halves, because one would not do.** The ticket's
+wording, "bottom rows under half the widest and diagonal sides", flags every
+pot, ball and doll: a round thing drawn front-on narrows to its foot as well.
+The silhouette half is calibrated on all 197 standing rows. It needs a base
+under **a quarter** of the widest row, which is one corner or one front leg.
+It also needs both edges to move a steady 1–3 px a row for 5 rows or more,
+averaging at least 1.5 (2:1 isometric is 2). A curve does not do that.
+`furniture-silhouettes.json` pins this against the real outlines of two
+corner-on tables, a vase and a ball. That half cannot see a piece drawn
+nearly front-on with a side face showing, because its outline is a
+rectangle. So **`JUDGED_SIDE_FACE`** lists the 16 pieces a human saw that
+way on the 2026-10-06 sheet, each with what is visible. Only PixelLab pieces
+were judged. The PMDO dump's own props are the style this section
+describes.
+
+**Result on 2026-10-06** (live CDN, 258 rows): 193 `ok`, 16 `fix-anchor`,
+49 `new-art`. Rows per rule: (a) 3, (b) 19, (c) 19, (d) 22, (e) 13, (f) 8.
+The Driftwood Table is `new-art` under (d). Under (b) alone it would be
+`fix-anchor` with footprint 2×1, the cells its 26 px of art actually cover.
+The JSON keeps that fix. The `new-art` rows are the redraw list for #1583's
+art ticket. The audit is a report, not a gate: re-run it after art lands,
+and commit the JSON.
+
+## 2. Home styles
+
+There is **one style per building**: the tent and the house now, and the
+dome and the tree-hut (doc 33 §4) when their art lands. A style gives the
+**default floor and wall** for a room whose owner has not chosen a swatch.
+A chosen swatch always wins. The style also covers what a new room looks
+like before any decorating. **Lighting is done in the game** when the room
+is drawn, so a style's art does not bake in light or shadow.
+
+## 3. Themed exterior
+
+At **tier 0** the plot's tent is chosen by the hero's **evolution line**: it
+draws `objects/Tent_<Species>.None`. If that sheet is not in the live
+manifest, it falls back to the plain tent (`Tent.Flip`, `house-registry.ts`).
+Like every optional sheet (doc 30 §3), the manifest is asked first and a key
+it does not list is never requested.
+
+- `<Species>` is the line's **first stage**, so evolving does not change the
+  tent. That is our call. The brief says "the evolution line", and keying on
+  the current species would swap the tent at every evolution.
+- It shows **on the plot**, for your own home and for homes you visit. A
+  visitor sees the owner's themed tent.
+- **Tiers 1+ are unchanged.** `houseForTier` still picks the structure.
+
+## 4. 3D view
+
+A second renderer for the home, in the café's pattern (doc 48). It uses
+**three.js**, with each furniture piece drawn as an **upright card**
+standing on a 3D floor. The camera is limited to a **front arc**, so a card
+is never seen edge-on.
+
+- **Editing works in both views** through the same `HomeEditorStore`
+  (`core/services/home/home-editor.store.ts`). A placement made in 3D is the
+  same `PlacedItem`, and the same rules check it.
+- **The toggle is device-local**, like `CafeRendererPreferenceService`, and
+  **2D is the default**.
+- **Nothing is reachable only in 3D.** Every verb, station and piece works
+  in 2D. The 3D view is a way of looking at the home, not a second home.

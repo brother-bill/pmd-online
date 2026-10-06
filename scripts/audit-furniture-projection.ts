@@ -1,0 +1,451 @@
+/**
+ * Furniture projection audit (design doc 56 §1, ticket #1583).
+ *
+ * Every furniture row, at every rotation it allows, against doc 56's
+ * projection: PMD's fixed 3/4 top-down, 16 display px floor cells, upright
+ * faces front-on, feet on the bottom edge of the last footprint row. The
+ * rules and the verdict live in `src/app/shared/lib/home/projection-audit.ts`
+ * (pure, spec'd); this script only gathers what they read — the registry
+ * rows, the manifest's frames and each PNG's silhouette — and writes two
+ * things:
+ *
+ *   - `docs/art/furniture-projection-audit.json` (committed): one verdict per
+ *     row, `ok` / `fix-anchor` / `new-art`, with the findings behind it. The
+ *     `new-art` rows are the art list the redraw ticket works from.
+ *   - `node_modules/.cache/projection-contact/projection-contact.png`
+ *     (gitignored): every piece at every rotation on a 16 px floor grid with
+ *     its footprint outlined, placed by the game's own `propDrawBox` and
+ *     blown up 4× nearest-neighbour, `new-art` rows first. The JSON says
+ *     what is wrong; the sheet is how a human checks it said it right.
+ *
+ * WHY THIS IMPORTS APP SOURCE, like `generate-market-items.ts`: the registry
+ * is built by functions, not a literal (`prop()` / `animatedProp()` fill in
+ * the texture and the defaults), so the row set has to EVALUATE. That needs
+ * `scripts/ts-extension-resolver.mjs`; its header says why it lives there.
+ *
+ * WHERE THE PIXELS COME FROM.
+ *   - default: the live CDN. The live `objects/manifest.json` is read first
+ *     and a PNG is fetched only for a key it lists, so a row naming a sheet
+ *     the CDN does not carry is reported (`frame: null`) and never probed.
+ *   - `--from <dir>`: the operator's staging directory, read as
+ *     `<dir>/<Key>.png`. Its own `manifest.json` gives the frames when it has
+ *     one, else the committed `src/testing/fixtures/objects-manifest.json`;
+ *     the same never-probe rule holds against whichever was read, and a
+ *     listed key with no PNG in the directory is judged without pixels
+ *     (`unstaged` in the JSON) — staging usually holds a batch, not all.
+ *
+ * PNG in and out is `node:zlib` (inflate, deflate, crc32) with the decoder
+ * `wardrobe-art.ts` already pins; no image dependency is added.
+ *
+ * A still row is drawn from its WHOLE image (`load.image`, however many
+ * frames the manifest thinks it has — `Fireplace.None` is a 2-frame strip
+ * drawn as one picture today); an `animated` row from its strip's first
+ * frame, which is what `SheetLoaderService` puts on screen.
+ *
+ * It is a report, not a gate: it exits 0 whatever the verdicts are, and 1
+ * only when it could not run (a manifest it could not read, an undecodable
+ * PNG).
+ *
+ * Run: pnpm run audit:furniture-projection [--from <dir>] [--no-sheet] [--only <id,id…>]
+ *      `--only` limits the contact SHEET to those rows (checking one piece
+ *      after a re-export); the JSON always covers every row.
+ * Env: ASSET_BASE_URL (default https://assets.tahatime.com).
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { crc32, deflateSync, inflateSync } from 'node:zlib';
+import { FURNITURE_REGISTRY, allowedRotations } from '../src/app/shared/config/furniture-registry.ts';
+import type { FurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
+import { CELL_PX, propDrawBox } from '../src/app/shared/lib/home/furniture-draw.ts';
+import {
+    PROJECTION_RULE_LETTERS,
+    auditRow,
+    measureSilhouette,
+    rotatedFootprintOf,
+    summarise,
+} from '../src/app/shared/lib/home/projection-audit.ts';
+import type { ProjectionAudit, Silhouette } from '../src/app/shared/lib/home/projection-audit.ts';
+import { decodePng } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
+import type { RgbaImage } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
+import type { PlacedItem } from '../src/app/shared/lib/home/placement.ts';
+
+type Rot = PlacedItem['rot'];
+
+const APP = join(import.meta.dirname, '..');
+const OUT_JSON = join(APP, 'docs/art/furniture-projection-audit.json');
+const SHEET_DIR = join(APP, 'node_modules/.cache/projection-contact');
+const MANIFEST_FIXTURE = join(APP, 'src/testing/fixtures/objects-manifest.json');
+const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
+
+const args = process.argv.slice(2);
+const fromIndex = args.indexOf('--from');
+const FROM = fromIndex >= 0 ? args[fromIndex + 1] : null;
+if (fromIndex >= 0 && !FROM) fail('--from needs a directory');
+const WRITE_SHEET = !args.includes('--no-sheet');
+const onlyIndex = args.indexOf('--only');
+const ONLY = onlyIndex >= 0 ? new Set((args[onlyIndex + 1] ?? '').split(',').filter(Boolean)) : null;
+if (ONLY && ONLY.size === 0) fail('--only needs a comma-separated list of furniture ids');
+
+/** Sheet scale: 4× nearest-neighbour, as the ticket asks. */
+const SCALE = 4;
+
+function fail(message: string): never {
+    console.error(`✗ ${message}`);
+    process.exit(1);
+}
+
+// ─── the manifest ───
+
+interface ManifestSheet {
+    key: string;
+    image: string;
+    width: number;
+    height: number;
+    frame_width: number;
+    frame_height: number;
+}
+
+async function readManifest(): Promise<{ source: string; sheets: Map<string, ManifestSheet> }> {
+    let parsed: { sheets?: ManifestSheet[] };
+    let source: string;
+    if (FROM) {
+        const staged = join(FROM, 'manifest.json');
+        const path = existsSync(staged) ? staged : MANIFEST_FIXTURE;
+        parsed = JSON.parse(readFileSync(path, 'utf-8'));
+        source = existsSync(staged) ? 'staging manifest' : 'committed objects-manifest fixture';
+    } else {
+        const response = await fetch(`${ASSET_BASE}/objects/manifest.json`);
+        if (!response.ok) fail(`objects/manifest.json: HTTP ${response.status}`);
+        parsed = (await response.json()) as { sheets?: ManifestSheet[] };
+        source = 'live CDN manifest';
+    }
+    if (!Array.isArray(parsed.sheets) || parsed.sheets.length === 0) fail(`no sheets in the ${source}`);
+    return { source, sheets: new Map(parsed.sheets.map(sheet => [sheet.key, sheet])) };
+}
+
+/** Null only in `--from` mode, for a listed key the staging directory has no PNG for. */
+async function readPng(sheet: ManifestSheet): Promise<RgbaImage | null> {
+    let bytes: Uint8Array;
+    if (FROM) {
+        const path = join(FROM, sheet.image);
+        if (!existsSync(path)) return null;
+        bytes = new Uint8Array(readFileSync(path));
+    } else {
+        const response = await fetch(`${ASSET_BASE}/objects/${sheet.image}`);
+        if (!response.ok) fail(`objects/${sheet.image}: HTTP ${response.status}`);
+        bytes = new Uint8Array(await response.arrayBuffer());
+    }
+    try {
+        return decodePng(bytes, data => new Uint8Array(inflateSync(data)));
+    } catch (error) {
+        fail(`${sheet.image}: ${(error as Error).message}`);
+    }
+}
+
+/** The part of the PNG the game draws for this row (see the header). */
+function drawnFrame(def: FurnitureDef, sheet: ManifestSheet, image: RgbaImage) {
+    return def.animated
+        ? { x: 0, y: 0, w: Math.min(sheet.frame_width, image.width), h: Math.min(sheet.frame_height, image.height) }
+        : { x: 0, y: 0, w: image.width, h: image.height };
+}
+
+// ─── PNG out ───
+
+function encodePng(image: RgbaImage): Uint8Array {
+    const chunk = (type: string, body: Uint8Array) => {
+        const out = new Uint8Array(12 + body.length);
+        const view = new DataView(out.buffer);
+        view.setUint32(0, body.length);
+        out.set(Buffer.from(type, 'ascii'), 4);
+        out.set(body, 8);
+        view.setUint32(8 + body.length, crc32(out.subarray(4, 8 + body.length)));
+        return out;
+    };
+    const header = new Uint8Array(13);
+    const view = new DataView(header.buffer);
+    view.setUint32(0, image.width);
+    view.setUint32(4, image.height);
+    header.set([8, 6, 0, 0, 0], 8); // 8-bit RGBA, no interlace
+    const stride = image.width * 4;
+    const raw = new Uint8Array(image.height * (stride + 1));
+    for (let y = 0; y < image.height; y++) {
+        raw.set(image.data.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1); // filter 0
+    }
+    const parts = [
+        new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+        chunk('IHDR', header),
+        chunk('IDAT', new Uint8Array(deflateSync(raw, { level: 9 }))),
+        chunk('IEND', new Uint8Array(0)),
+    ];
+    return Buffer.concat(parts);
+}
+
+// ─── the contact sheet ───
+
+type Rgba = readonly [number, number, number, number];
+
+const FLOOR_A: Rgba = [222, 206, 170, 255];
+const FLOOR_B: Rgba = [208, 190, 152, 255];
+const GRID: Rgba = [170, 150, 116, 255];
+const FOOTPRINT_FILL: Rgba = [80, 140, 230, 70];
+const FOOTPRINT_LINE: Rgba = [40, 90, 220, 255];
+const PAPER: Rgba = [248, 246, 240, 255];
+const INK: Rgba = [40, 36, 44, 255];
+const VERDICT_COLOUR: Record<ProjectionAudit['verdict']['kind'], Rgba> = {
+    ok: [70, 160, 90, 255],
+    'fix-anchor': [225, 160, 40, 255],
+    'new-art': [210, 60, 60, 255],
+};
+
+class Canvas {
+    readonly data: Uint8Array;
+    constructor(
+        readonly width: number,
+        readonly height: number,
+    ) {
+        this.data = new Uint8Array(width * height * 4);
+    }
+    blend(x: number, y: number, [r, g, b, a]: Rgba): void {
+        x = Math.floor(x);
+        y = Math.floor(y);
+        if (x < 0 || y < 0 || x >= this.width || y >= this.height || a === 0) return;
+        const at = (y * this.width + x) * 4;
+        const k = a / 255;
+        this.data[at] = Math.round(r * k + this.data[at] * (1 - k));
+        this.data[at + 1] = Math.round(g * k + this.data[at + 1] * (1 - k));
+        this.data[at + 2] = Math.round(b * k + this.data[at + 2] * (1 - k));
+        this.data[at + 3] = Math.max(this.data[at + 3], a);
+    }
+    rect(x: number, y: number, w: number, h: number, colour: Rgba): void {
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.blend(x + i, y + j, colour);
+    }
+    outline(x: number, y: number, w: number, h: number, colour: Rgba): void {
+        this.rect(x, y, w, 1, colour);
+        this.rect(x, y + h - 1, w, 1, colour);
+        this.rect(x, y, 1, h, colour);
+        this.rect(x + w - 1, y, 1, h, colour);
+    }
+}
+
+/**
+ * A 3×5 pixel font for the tile labels — ids, rotations, sizes. Rows top to
+ * bottom, three bits each, most significant bit on the left.
+ */
+const GLYPHS: Record<string, readonly number[]> = {
+    a: [2, 5, 7, 5, 5], b: [6, 5, 6, 5, 6], c: [3, 4, 4, 4, 3], d: [6, 5, 5, 5, 6],
+    e: [7, 4, 6, 4, 7], f: [7, 4, 6, 4, 4], g: [3, 4, 5, 5, 3], h: [5, 5, 7, 5, 5],
+    i: [7, 2, 2, 2, 7], j: [1, 1, 1, 5, 2], k: [5, 5, 6, 5, 5], l: [4, 4, 4, 4, 7],
+    m: [5, 7, 7, 5, 5], n: [6, 5, 5, 5, 5], o: [2, 5, 5, 5, 2], p: [6, 5, 6, 4, 4],
+    q: [2, 5, 5, 6, 3], r: [6, 5, 6, 5, 5], s: [3, 4, 2, 1, 6], t: [7, 2, 2, 2, 2],
+    u: [5, 5, 5, 5, 7], v: [5, 5, 5, 5, 2], w: [5, 5, 7, 7, 5], x: [5, 5, 2, 5, 5],
+    y: [5, 5, 2, 2, 2], z: [7, 1, 2, 4, 7],
+    '0': [7, 5, 5, 5, 7], '1': [2, 6, 2, 2, 7], '2': [6, 1, 2, 4, 7], '3': [6, 1, 2, 1, 6],
+    '4': [5, 5, 7, 1, 1], '5': [7, 4, 6, 1, 6], '6': [3, 4, 7, 5, 7], '7': [7, 1, 2, 2, 2],
+    '8': [7, 5, 7, 5, 7], '9': [7, 5, 7, 1, 6],
+    _: [0, 0, 0, 0, 7], '-': [0, 0, 7, 0, 0], '.': [0, 0, 0, 0, 2], ' ': [0, 0, 0, 0, 0],
+    '×': [0, 5, 2, 5, 0], '/': [1, 1, 2, 4, 4],
+};
+const GLYPH_W = 4;
+
+function text(canvas: Canvas, x: number, y: number, value: string, colour: Rgba): void {
+    for (const [index, char] of [...value.toLowerCase()].entries()) {
+        const rows = GLYPHS[char] ?? GLYPHS['.'];
+        rows.forEach((bits, row) => {
+            for (let col = 0; col < 3; col++) {
+                if (bits & (4 >> col)) canvas.blend(x + index * GLYPH_W + col, y + row, colour);
+            }
+        });
+    }
+}
+
+interface Piece {
+    def: FurnitureDef;
+    audit: ProjectionAudit;
+    image: RgbaImage | null;
+    frame: { x: number; y: number; w: number; h: number } | null;
+}
+
+interface Tile {
+    piece: Piece;
+    rot: Rot;
+    w: number;
+    h: number;
+    /** Where cell (0, 0) of the footprint sits inside the tile. */
+    origin: { x: number; y: number };
+}
+
+const MARGIN = 4;
+const LABEL_H = 14;
+
+function layoutTile(piece: Piece, rot: Rot): Tile {
+    const footprint = rotatedFootprintOf(piece.def, rot);
+    const box = propDrawBox(piece.def, { x: 0, y: 0, rot }, { x: 0, y: 0 });
+    // The union of the footprint and the art, rounded out to whole cells so
+    // the floor grid under it is whole.
+    const left = Math.floor(Math.min(0, box.x - box.w / 2) / CELL_PX) * CELL_PX;
+    const right = Math.ceil(Math.max(footprint.w * CELL_PX, box.x + box.w / 2) / CELL_PX) * CELL_PX;
+    const top = Math.floor(Math.min(0, box.y - box.h) / CELL_PX) * CELL_PX;
+    const bottom = Math.max(footprint.h * CELL_PX, box.y);
+    const label = Math.max(piece.def.id.length, 12) * GLYPH_W;
+    const w = Math.max(right - left, label) + MARGIN * 2;
+    const h = bottom - top + LABEL_H + MARGIN * 2;
+    const gridW = right - left;
+    return { piece, rot, w, h, origin: { x: (w - gridW) / 2 - left, y: LABEL_H + MARGIN - top } };
+}
+
+function drawTile(canvas: Canvas, tile: Tile, x0: number, y0: number): void {
+    const { piece, rot } = tile;
+    const footprint = rotatedFootprintOf(piece.def, rot);
+    const ox = x0 + tile.origin.x;
+    const oy = y0 + tile.origin.y;
+    canvas.rect(x0, y0, tile.w, tile.h, PAPER);
+    canvas.rect(x0, y0, tile.w, 3, VERDICT_COLOUR[piece.audit.verdict.kind]);
+    text(canvas, x0 + 2, y0 + 4, piece.def.id, INK);
+    const size = `${footprint.w}×${footprint.h}${piece.def.rotations > 1 ? ` r${rot}` : ''}`;
+    text(canvas, x0 + 2, y0 + 4 + 6, size, INK);
+
+    // The floor: whole cells from the tile's grid edge, a checker with lines.
+    const gridLeft = ox - Math.ceil((ox - x0 - MARGIN) / CELL_PX) * CELL_PX;
+    const gridTop = oy - Math.ceil((oy - y0 - LABEL_H - MARGIN) / CELL_PX) * CELL_PX;
+    // Clipped to the tile's inside, so a grid never runs into its neighbour.
+    const [innerLeft, innerTop] = [x0 + MARGIN, y0 + LABEL_H + MARGIN];
+    const [innerRight, innerBottom] = [x0 + tile.w - MARGIN, y0 + tile.h - MARGIN];
+    for (let cy = gridTop; cy < innerBottom; cy += CELL_PX) {
+        for (let cx = gridLeft; cx < innerRight; cx += CELL_PX) {
+            const parity = (Math.round((cx - ox) / CELL_PX) + Math.round((cy - oy) / CELL_PX)) & 1;
+            const [left, top] = [Math.max(cx, innerLeft), Math.max(cy, innerTop)];
+            const w = Math.min(cx + CELL_PX, innerRight) - left;
+            const h = Math.min(cy + CELL_PX, innerBottom) - top;
+            if (w <= 0 || h <= 0) continue;
+            canvas.rect(left, top, w, h, parity ? FLOOR_B : FLOOR_A);
+            if (cy >= innerTop) canvas.rect(left, cy, w, 1, GRID);
+            if (cx >= innerLeft) canvas.rect(cx, top, 1, h, GRID);
+        }
+    }
+    canvas.rect(ox, oy, footprint.w * CELL_PX, footprint.h * CELL_PX, FOOTPRINT_FILL);
+
+    // The art, exactly where the game puts it: origin (0.5, 1) at the box's x/y.
+    const box = propDrawBox(piece.def, { x: 0, y: 0, rot }, { x: ox, y: oy });
+    if (piece.image && piece.frame) {
+        const { image, frame } = piece;
+        const left = Math.round(box.x - box.w / 2);
+        const top = Math.round(box.y - box.h);
+        for (let j = 0; j < box.h; j++) {
+            for (let i = 0; i < box.w; i++) {
+                const u = Math.floor(((box.flipX ? box.w - 1 - i : i) + 0.5) * (frame.w / box.w));
+                const v = Math.floor((j + 0.5) * (frame.h / box.h));
+                const at = ((frame.y + v) * image.width + frame.x + u) * 4;
+                const d = image.data;
+                canvas.blend(left + i, top + j, [d[at], d[at + 1], d[at + 2], d[at + 3]]);
+            }
+        }
+    } else {
+        text(canvas, ox + 2, oy + 2, 'no art', INK);
+    }
+    canvas.outline(ox, oy, footprint.w * CELL_PX, footprint.h * CELL_PX, FOOTPRINT_LINE);
+}
+
+const VERDICT_ORDER = { 'new-art': 0, 'fix-anchor': 1, ok: 2 } as const;
+
+function contactSheet(pieces: readonly Piece[]): RgbaImage {
+    const SHEET_W = 640;
+    const ordered = [...pieces].sort(
+        (a, b) => VERDICT_ORDER[a.audit.verdict.kind] - VERDICT_ORDER[b.audit.verdict.kind],
+    );
+    const tiles = ordered.flatMap(piece => allowedRotations(piece.def).map(rot => layoutTile(piece, rot as Rot)));
+    // Shelf packing: left to right, a new shelf when the next tile will not fit.
+    const placed: { tile: Tile; x: number; y: number }[] = [];
+    let [x, y, shelf] = [0, 0, 0];
+    for (const tile of tiles) {
+        if (x > 0 && x + tile.w > SHEET_W) {
+            [x, y, shelf] = [0, y + shelf + 2, 0];
+        }
+        placed.push({ tile, x, y });
+        x += tile.w + 2;
+        shelf = Math.max(shelf, tile.h);
+    }
+    const height = y + shelf;
+    const canvas = new Canvas(SHEET_W, height);
+    canvas.rect(0, 0, SHEET_W, height, [255, 255, 255, 255]);
+    for (const { tile, x: tx, y: ty } of placed) drawTile(canvas, tile, tx, ty);
+
+    // 4× nearest-neighbour.
+    const out = new Uint8Array(SHEET_W * SCALE * height * SCALE * 4);
+    for (let j = 0; j < height * SCALE; j++) {
+        for (let i = 0; i < SHEET_W * SCALE; i++) {
+            const from = (Math.floor(j / SCALE) * SHEET_W + Math.floor(i / SCALE)) * 4;
+            out.set(canvas.data.subarray(from, from + 4), (j * SHEET_W * SCALE + i) * 4);
+        }
+    }
+    return { width: SHEET_W * SCALE, height: height * SCALE, data: out };
+}
+
+// ─── main ───
+
+async function main(): Promise<void> {
+    const { source, sheets } = await readManifest();
+    const defs = Object.values(FURNITURE_REGISTRY);
+    if (defs.length < 200) fail(`only ${defs.length} furniture rows — the registry did not evaluate`);
+
+    const unlisted: string[] = [];
+    const unstaged: string[] = [];
+    const pieces: Piece[] = [];
+    // Eight requests at a time — enough to be quick, few enough to be polite.
+    const queue = [...defs];
+    const work = async () => {
+        for (let def = queue.shift(); def; def = queue.shift()) {
+            const sheet = def.baseTexture ? sheets.get(def.baseTexture) : undefined;
+            if (def.baseTexture && !sheet) unlisted.push(`${def.id} (${def.baseTexture})`);
+            const image = sheet ? await readPng(sheet) : null;
+            if (sheet && !image) unstaged.push(def.id);
+            const frame = sheet && image ? drawnFrame(def, sheet, image) : null;
+            const silhouette: Silhouette | null = image && frame ? measureSilhouette(image, frame) : null;
+            pieces.push({ def, audit: auditRow(def, silhouette), image, frame });
+        }
+    };
+    await Promise.all(Array.from({ length: FROM ? 1 : 8 }, work));
+    // Back into registry order: the fetches finish in any order.
+    const order = new Map(defs.map((def, i) => [def.id, i]));
+    pieces.sort((a, b) => order.get(a.def.id)! - order.get(b.def.id)!);
+
+    const audits = pieces.map(piece => piece.audit);
+    const summary = summarise(audits);
+    const report = {
+        $comment:
+            'Generated by `pnpm run audit:furniture-projection` (scripts/audit-furniture-projection.ts). ' +
+            'Rules and verdicts: design doc 56 §1, src/app/shared/lib/home/projection-audit.ts. Do not edit by hand.',
+        source,
+        rules: Object.fromEntries(
+            Object.entries(PROJECTION_RULE_LETTERS).map(([rule, letter]) => [letter, rule]),
+        ),
+        summary,
+        unlisted,
+        ...(unstaged.length > 0 ? { unstaged } : {}),
+        rows: audits,
+    };
+    // One row per line, so a re-run's diff is one line per piece that moved.
+    const head = JSON.stringify({ ...report, rows: [] }, null, 2).replace(/\n {2}"rows": \[\]\n\}$/, '');
+    const body = audits.map(audit => `    ${JSON.stringify(audit)}`).join(',\n');
+    writeFileSync(OUT_JSON, `${head}\n  "rows": [\n${body}\n  ]\n}\n`);
+
+    console.log(`Furniture projection audit — ${summary.rows} rows, pixels from the ${source}`);
+    console.log(`  ok ${summary.ok}   fix-anchor ${summary.fixAnchor}   new-art ${summary.newArt}`);
+    console.log(
+        `  rows per rule: ${Object.entries(summary.byRule)
+            .map(([rule, n]) => `(${PROJECTION_RULE_LETTERS[rule as keyof typeof PROJECTION_RULE_LETTERS]}) ${rule} ${n}`)
+            .join(', ')}`,
+    );
+    if (unlisted.length > 0) console.log(`  not in the manifest, not probed: ${unlisted.join(', ')}`);
+    if (unstaged.length > 0) console.log(`  listed but not in ${FROM}, judged without pixels: ${unstaged.length} rows`);
+    console.log(`  wrote ${OUT_JSON.slice(APP.length + 1)}`);
+
+    if (WRITE_SHEET) {
+        mkdirSync(SHEET_DIR, { recursive: true });
+        const sheetPath = join(SHEET_DIR, 'projection-contact.png');
+        const sheet = contactSheet(ONLY ? pieces.filter(piece => ONLY.has(piece.def.id)) : pieces);
+        writeFileSync(sheetPath, encodePng(sheet));
+        console.log(`  wrote ${sheetPath.slice(APP.length + 1)} (${sheet.width}×${sheet.height})`);
+    }
+}
+
+await main();
