@@ -39,7 +39,9 @@ import type { GalleryRow } from './asset-gallery';
  *     its live manifest carries, so these never 404 — they silently fall back
  *     (the swatch draws its static atlas twin, the prop gets the ellipse).
  *     The structures' default interior sheets (`home-style.config.ts`,
- *     ticket #1583) are the third family, and fall back the swatch way.
+ *     ticket #1583) are the third family, and fall back the swatch way;
+ *     the starter tents (`house-registry.ts`, part 4) the fourth, which
+ *     draw the plain tent.
  *     Silent is exactly why they belong in a ledger, and a key that LANDS
  *     leaves it with no code change: `Shadow_Blob.None` did on 2026-09-15,
  *     the day after this was written, which is the ledger working.
@@ -258,6 +260,27 @@ export function homeStyleSheetRows(sheets: readonly string[]): SheetLedgerInput[
             category: isWall ? 'wallpaper' : 'floor',
             sheet,
             fallback: 'draws its style still atlas tile',
+        };
+    });
+}
+
+/**
+ * Ledger inputs for the starter tents (ticket #1583, part 4) —
+ * `Tent_<Species>.None`, one per starter line, named in `house-registry.ts`.
+ *
+ * Built from the KEY alone, like `homeStyleSheetRows`, so the audit's scan
+ * and the app's own `starterTentSheets()` produce identical rows. Scene
+ * chrome: the tent is a structure on the plot, and no shop sells one.
+ */
+export function starterTentSheetRows(sheets: readonly string[]): SheetLedgerInput[] {
+    return sheets.map(sheet => {
+        const species = /^Tent_([A-Za-z]+)\.None$/.exec(sheet)?.[1] ?? sheet;
+        return {
+            id: `tent_${species.toLowerCase()}`,
+            label: `${species} starter tent`,
+            category: 'chrome',
+            sheet,
+            fallback: 'draws the plain tent',
         };
     });
 }

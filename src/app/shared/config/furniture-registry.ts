@@ -135,6 +135,27 @@ export interface FurnitureDef extends ObjectConfig {
      * `furniture-registry.spec.ts` holds it to.
      */
     art?: { w: number; h: number };
+    /**
+     * Display px of EMPTY space below the contact line in the PNG (doc 56
+     * §1.2, ticket #1583). The sprite drops by this much, so the drawn feet
+     * land on the footprint's bottom edge instead of floating above it on
+     * the frame's padding. The shadow stays on the contact line. Not for a
+     * wall piece: it hangs, and has no feet. The number comes from the
+     * projection audit's `fix-anchor` verdict, never from a guess.
+     */
+    feet?: number;
+    /**
+     * The rot-1 and rot-3 view of a rotatable NON-square piece (doc 56 §1.1).
+     * A turned bench stands on 1×2 cells, so one picture for every rotation
+     * either sticks out sideways or is squashed. `artRot` is that view's
+     * display box (and its own `feet`, because a rot-1 PNG is a different
+     * PNG). Absent means the rot-0 rule, `art` or the rotated footprint.
+     * This is what a piece gets instead of a lower `rotations`, which would
+     * strand every saved rot-1 placement (`validatePlacement`).
+     */
+    artRot?: { w: number; h: number; feet?: number };
+    /** `objects/` key of the rot-1/rot-3 drawing (a still); it needs `artRot`. */
+    rotatedTexture?: string;
     layer: FurnitureLayer;
     /** How many distinct orientations exist: 1, 2 (h/v) or 4. */
     rotations: 1 | 2 | 4;
@@ -412,6 +433,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // ─── the six real props (doc 22 §8) ───
     prop('chest', 'Chest.None', {
         footprint: { w: 1, h: 1 },
+        feet: 3,
         layer: 'object',
         rotations: 1,
         interact: 'chest',
@@ -424,6 +446,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('sign', 'Sign.None', {
         footprint: { w: 1, h: 1 },
+        feet: 3.5,
         layer: 'object',
         rotations: 1,
         outdoors: true,
@@ -524,6 +547,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     animatedProp('flowers_town_3', 'Flowers_Town_3.Flip', {
         footprint: { w: 1, h: 1 },
+        feet: 5.5,
         layer: 'floor',
         rotations: 1,
         walkable: true,
@@ -580,6 +604,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     animatedProp('flowers_tropical_2', 'Flowers_Tropical_2.Flip', {
         footprint: { w: 2, h: 2 },
+        feet: 8,
         layer: 'floor',
         rotations: 1,
         walkable: true,
@@ -594,6 +619,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     animatedProp('flowers_tropical_3', 'Flowers_Tropical_3.Flip', {
         footprint: { w: 1, h: 1 },
+        feet: 1.5,
         layer: 'floor',
         rotations: 1,
         walkable: true,
@@ -622,6 +648,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     animatedProp('flowers_tropical_5', 'Flowers_Tropical_5.Flip', {
         footprint: { w: 2, h: 2 },
+        feet: 8,
         layer: 'floor',
         rotations: 1,
         walkable: true,
@@ -687,6 +714,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     animatedProp('flowers_tulip_wild', 'Flowers_Town_3.Flip', {
         footprint: { w: 1, h: 1 },
+        feet: 5.5,
         layer: 'floor',
         rotations: 1,
         walkable: true,
@@ -729,6 +757,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     animatedProp('flowers_lily_wild', 'Flowers_Tropical_2.Flip', {
         footprint: { w: 2, h: 2 },
+        feet: 8,
         layer: 'floor',
         rotations: 1,
         walkable: true,
@@ -791,6 +820,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         // is inscribed in — the editor has no round footprints and does not
         // need one, because a rug is walkable and blocks nothing.
         footprint: { w: 3, h: 3 },
+        feet: 8.5,
         layer: 'rug',
         rotations: 1,
         walkable: true,
@@ -914,6 +944,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('logs_small', 'Logs_Small.Flip', {
         footprint: { w: 1, h: 1 },
+        feet: 1.5,
         layer: 'object',
         rotations: 2,
         outdoors: true,
@@ -950,6 +981,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('trunk_small', 'Trunk_Small.None', {
         footprint: { w: 2, h: 2 },
+        feet: 7,
         layer: 'object',
         rotations: 1,
         outdoors: true,
@@ -962,6 +994,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('trunk_large', 'Trunk_Large.None', {
         footprint: { w: 2, h: 2 },
+        feet: 1.5,
         layer: 'object',
         rotations: 1,
         outdoors: true,
@@ -1045,7 +1078,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Stone_Black.None',
     }),
     prop('chest_open', 'Chest_Open.None', {
+        art: { w: 64, h: 64 },
         footprint: { w: 4, h: 3 },
+        feet: 21.5,
         layer: 'object',
         rotations: 1,
         interact: 'chest',
@@ -1070,7 +1105,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Rock_Brown.None',
     }),
     prop('mission_board', 'Mission_Board.None', {
+        art: { w: 64, h: 64 },
         footprint: { w: 4, h: 3 },
+        feet: 16,
         layer: 'object',
         rotations: 1,
         interact: 'read',
@@ -1112,6 +1149,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // thing you stand in the living room, and `outdoors` alone cannot say
     // that — it widens, it does not narrow (see `yardOnly`).
     prop('house_normal', 'House_Normal.None', {
+        art: { w: 64, h: 64 },
         footprint: { w: 4, h: 3 },
         layer: 'object',
         rotations: 1,
@@ -1949,7 +1987,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('hot_spring', 'Hot_Spring.None', {
         art: { w: 32, h: 26 },
-        footprint: { w: 2, h: 2 },
+        footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 1,
         interact: 'sit',

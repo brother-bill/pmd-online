@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { QUIZ_CONFIG } from '../../core/scenes/personality-quiz/game-config';
+import { evolutionTargets } from '../lib/dungeon/progression/evolution';
+import {
+    HOUSES,
+    drawableHouse,
+    getHouse,
+    houseForTier,
+    isTentFamily,
+    sanitizeHouseId,
+    starterTentFor,
+    starterTentSheets,
+} from './house-registry';
+import { STARTER_HOME_FAMILIES, STARTER_HOME_THEMES, starterHomeTheme } from './starter-home.config';
+
+/** Every species `species` can ever become, itself included. */
+function line(species: string): string[] {
+    const out = [species];
+    for (const { toSpecies } of evolutionTargets(species)) out.push(...line(toSpecies));
+    return out;
+}
+
+describe('starter-home.config — one tent per starter line (#1583, part 4)', () => {
+    it('has a theme for every starter the quiz can give, and no other', () => {
+        // Only the first species of each nature's pair is ever handed out.
+        const starters = new Set(
+            Object.values(QUIZ_CONFIG.nature_to_pokemon).map(pair => pair[0]),
+        );
+        expect(starters.size).toBe(16);
+        for (const starter of starters) expect(starterHomeTheme(starter), starter).toBe(starter.toLowerCase());
+        expect(STARTER_HOME_THEMES.map(theme => STARTER_HOME_FAMILIES[theme].find(s => starters.has(s))))
+            .toEqual(STARTER_HOME_THEMES.map(theme => `${theme[0].toUpperCase()}${theme.slice(1)}`));
+    });
+
+    it('lists every stage of each line, from its base, as evolutionTargets() walks it', () => {
+        for (const theme of STARTER_HOME_THEMES) {
+            const family = STARTER_HOME_FAMILIES[theme] as readonly string[];
+            // A wrong name would walk to nothing and pass the next check
+            // vacuously, so every member must be a species the dex knows.
+            for (const species of family.slice(0, -1)) {
+                expect(evolutionTargets(species).length, species).toBeGreaterThan(0);
+            }
+            expect([...new Set(line(family[0]))].sort(), theme).toEqual([...family].sort());
+        }
+    });
+
+    it('puts no species on two lines', () => {
+        const all = STARTER_HOME_THEMES.flatMap(theme => STARTER_HOME_FAMILIES[theme]);
+        expect(new Set(all).size).toBe(all.length);
+    });
+
+    it('follows the hero through evolution, and gives a stranger nothing', () => {
+        expect(starterTentFor('Charizard')).toBe('tent_charmander');
+        expect(starterTentFor('Pichu')).toBe('tent_pikachu');
+        expect(starterTentFor('Lucario')).toBe('tent_riolu');
+        expect(starterTentFor('Eevee')).toBeUndefined();
+        expect(starterTentFor(undefined)).toBeUndefined();
+    });
+});
+
+describe('house-registry — the starter tents', () => {
+    const tent = getHouse('tent')!;
+
+    it('adds one row per theme: the tent\'s size and ground, its own sheet, awaiting art', () => {
+        const rows = HOUSES.filter(house => house.id.startsWith('tent_'));
+        expect(rows.map(row => row.id)).toEqual(STARTER_HOME_THEMES.map(theme => `tent_${theme}`));
+        for (const row of rows) {
+            expect(row.art).toEqual(tent.art);
+            expect(row.footprint).toEqual(tent.footprint);
+            expect(row.style).toBe('tent');
+            expect(row.minTier).toBe(0);
+            expect(row.awaitingArt).toBe(true);
+            expect(row.nameKey).toBe(`story.home.house.${row.id}.name`);
+            // The pmdHome field is z.string().max(32).
+            expect(row.id.length).toBeLessThanOrEqual(32);
+        }
+        expect(getHouse('tent_charmander')!.sheet).toBe('Tent_Charmander.None');
+        expect(starterTentSheets()).toEqual(rows.map(row => row.sheet));
+        expect(isTentFamily('tent')).toBe(true);
+        expect(isTentFamily('tent_piplup')).toBe(true);
+        expect(isTentFamily('house')).toBe(false);
+    });
+
+    it('stands the passed or stored starter tent at tier 0, the plain tent otherwise', () => {
+        // Passed: the hero's line, at home.
+        expect(houseForTier('house', 0, 'tent_charmander').id).toBe('tent_charmander');
+        expect(houseForTier('house', 0, starterTentFor('Charizard')).id).toBe('tent_charmander');
+        // A hero on no line passes nothing: the plain tent.
+        expect(houseForTier('house', 0, starterTentFor('Eevee')).id).toBe('tent');
+        expect(houseForTier('dome', 0).id).toBe('tent');
+        // Stored: a visitor's snapshot naming the tent the host stands in.
+        expect(houseForTier('tent_pikachu', 0).id).toBe('tent_pikachu');
+        // A non-tent never leaks through the tent slot.
+        expect(houseForTier('house', 0, 'hut').id).toBe('tent');
+    });
+
+    it('makes any tent the plain house from the deed on', () => {
+        expect(houseForTier('tent_pikachu', 1).id).toBe('house');
+        expect(houseForTier('house', 1, 'tent_pikachu').id).toBe('house');
+        expect(houseForTier('tent_mudkip', 3).id).toBe('house');
+        expect(houseForTier('dome', 2, 'tent_mudkip').id).toBe('dome');
+    });
+
+    it('survives the wire, and an older build still draws a tent at tier 0', () => {
+        expect(sanitizeHouseId('tent_pikachu')).toBe('tent_pikachu');
+        // What a build without the row does: unknown → house → tent at 0.
+        expect(houseForTier(sanitizeHouseId('tent_nonesuch'), 0).id).toBe('tent');
+    });
+
+    it('draws the plain tent while a starter tent has no art', () => {
+        const themed = getHouse('tent_torchic')!;
+        expect(drawableHouse(themed, () => false)).toBe(tent);
+        expect(drawableHouse(themed, sheet => sheet === themed.sheet)).toBe(themed);
+        // The other promises keep their own fallback (no structure drawn).
+        const dome = getHouse('dome')!;
+        expect(drawableHouse(dome, () => false)).toBe(dome);
+        expect(drawableHouse(tent, () => false)).toBe(tent);
+    });
+});
