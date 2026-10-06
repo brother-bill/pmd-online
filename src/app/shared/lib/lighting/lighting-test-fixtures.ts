@@ -76,6 +76,7 @@ export class LightingSpriteFixture extends TestEventEmitter {
     readonly destroy = vi.fn(() => { this.emit('destroy'); });
     constructor(public texture = textureFixture()) { super(); }
     setFrame(name: string): this { this.frame = { name }; return this; }
+    setName(): this { return this; }
     setPosition(x: number, y: number): this { this.x = x; this.y = y; return this; }
     setOrigin(x: number, y = x): this { this.originX = x; this.originY = y; return this; }
     setScale(x: number, y = x): this { this.scaleX = x; this.scaleY = y; return this; }
