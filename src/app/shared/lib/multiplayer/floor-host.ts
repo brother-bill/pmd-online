@@ -1388,6 +1388,11 @@ export class FloorHost {
         return this.emit({ kind: 'enemyHpSet', enemyId, hp, ...(byPeerId ? { byPeerId } : {}) });
     }
 
+    /** Statuses the host's own copy of an enemy lost this round, for every other copy to drop. */
+    endEnemyStatuses(enemyId: string, statuses: string[], hostId: string): FloorEvent {
+        return this.emit({ kind: 'enemyEffectSet', enemyId, byPeerId: hostId, ended: [...statuses] });
+    }
+
     escortMoved(escortId: string, to: { x: number; y: number }, direction: string): FloorEvent {
         return this.emit({ kind: 'escortMoved', escortId, to, direction });
     }

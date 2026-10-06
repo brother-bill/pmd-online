@@ -516,6 +516,15 @@ export class TurnEngine implements TurnEngineContext {
         boosts: Record<string, number>,
     ) => void;
     /**
+     * MP FLOOR HOST: statuses that came off an enemy on THIS copy during the
+     * round just finished, and that it still does not hold (the counter ran
+     * out, it woke on a hit, Shed Skin, a cringe spent …). Fired once per
+     * enemy at round end, before `onRoundCompleted`. A puppet never ticks
+     * an enemy's statuses (`processSharedWorldPhase`), so without this an
+     * enemy's sleep or hold outlived the host's on every other screen.
+     */
+    onEnemyStatusesEnded?: (enemyId: string, statuses: StatusType[]) => void;
+    /**
      * MP: a trap SPRANG under something of ours (doc 30 §1.2). Fired for
      * every stepper the local sim resolves — the leader, an ally, and (on
      * the host) an enemy — with the effect it actually landed, so peers
@@ -537,6 +546,9 @@ export class TurnEngine implements TurnEngineContext {
     private isPuppet(): boolean {
         return this.puppetEnemyPhase?.() === true;
     }
+
+    /** FLOOR HOST: what came off each enemy since the last round end (`onEnemyStatusesEnded`). */
+    private readonly endedEnemyStatuses = new Map<string, Set<StatusType>>();
 
     /** Completed MP rounds awaiting a world tick while the engine was busy. */
     private readonly pendingExternalTicks: {
@@ -983,6 +995,7 @@ export class TurnEngine implements TurnEngineContext {
         this.tileHandler = new TileInteractionHandler(dungeonState, store);
         this.trapHandler = new TrapEffectHandler(store, this.statusEngine, this.ppTracker);
         this.itemHandler = new ItemUseHandler(store, this.ppTracker, this.statusEngine, dungeonState);
+        this.statusEngine.onRemoved = (entity, type) => this.noteEnemyStatusEnded(entity, type);
         // A throw announced as it starts is on the wire already: the turn's
         // commit must not mirror it a second time.
         this.itemHandler.announceThrow = cue => {
@@ -1047,6 +1060,8 @@ export class TurnEngine implements TurnEngineContext {
 
     setEnemies(enemies: DungeonEntity[]): void {
         this.enemies = enemies;
+        // Ids restart at `enemy-0` on a new floor: nothing ended there yet.
+        this.endedEnemyStatuses.clear();
         // Enemy ids restart at `enemy-0` on every floor, so a tween chain
         // left over from the last one would make the new enemy-0 queue its
         // first step behind a destroyed sprite's animation.
@@ -1684,6 +1699,7 @@ export class TurnEngine implements TurnEngineContext {
             // Classic PMD: attacking pauses natural healing for that turn
             this.playerAttackedThisTurn = playerAction.type === 'attack';
             await this.processWorldPhase(this.activeExternalTick?.scope ?? this.worldScopeForRoundTick());
+            this.reportEndedEnemyStatuses();
             this.onRoundCompleted?.();
             this.store.advanceTurn();
             if (this.activeExternalTick) {
@@ -2171,6 +2187,8 @@ export class TurnEngine implements TurnEngineContext {
 
         // Puppets don't tick enemy statuses — enemy HP is host-authoritative
         // (enemyHpSet) and a local DoT tick would drift it between clamps.
+        // What wears off on the host reaches them at its round end instead
+        // (`onEnemyStatusesEnded` → `endReplicatedEnemyStatuses`).
         // The speed counters are the exception: they draw nothing and touch
         // no HP, and the slow this copy laid when the host's String Shot
         // replicated has to wear off here too, or the badge stays forever.
@@ -5369,6 +5387,51 @@ export class TurnEngine implements TurnEngineContext {
             if (!opts.quiet) for (const msg of messages) this.addMessage(msg);
         }
         this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
+     * MP: the floor host's copy of this enemy lost these statuses
+     * (`onEnemyStatusesEnded`) — ours drops them too, with the line the
+     * host's screen printed when each ran out. One we no longer hold (a
+     * strike's `cured` already took it off) is skipped and says nothing.
+     */
+    endReplicatedEnemyStatuses(enemyId: string, statuses: string[]): void {
+        const enemy = this.enemies.find(e => e.id === enemyId);
+        if (!enemy || enemy.stats.hp <= 0) return;
+        let ended = false;
+        for (const statusName of statuses) {
+            if (this.statusEngine.cure(enemy, statusName as StatusType, (key, params) => this.addMessage(key, params))) {
+                ended = true;
+            }
+        }
+        if (ended) this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /** `StatusEngine.onRemoved`: the floor host remembers what came off an enemy. */
+    private noteEnemyStatusEnded(entity: DungeonEntity, type: StatusType): void {
+        if (!this.onEnemyStatusesEnded || this.isPuppet() || !this.enemies.includes(entity)) return;
+        let ended = this.endedEnemyStatuses.get(entity.id);
+        if (!ended) this.endedEnemyStatuses.set(entity.id, (ended = new Set()));
+        ended.add(type);
+    }
+
+    /**
+     * Round end on the floor host: tell every other copy what came off each
+     * living enemy. Only what the enemy STILL lacks — a sleep that woke on a
+     * hit and was put back by the next one is held, and saying it ended
+     * would wake the other copies out of a sleep the host's is in.
+     */
+    private reportEndedEnemyStatuses(): void {
+        if (this.endedEnemyStatuses.size === 0) return;
+        const ended = [...this.endedEnemyStatuses];
+        this.endedEnemyStatuses.clear();
+        if (this.isPuppet()) return;
+        for (const [enemyId, types] of ended) {
+            const enemy = this.enemies.find(e => e.id === enemyId);
+            if (!enemy || enemy.stats.hp <= 0) continue;
+            const gone = [...types].filter(type => !hasStatus(enemy, type));
+            if (gone.length > 0) this.onEnemyStatusesEnded?.(enemyId, gone);
+        }
     }
 
     /**

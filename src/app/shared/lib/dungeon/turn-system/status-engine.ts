@@ -1167,6 +1167,15 @@ export class StatusEngine {
     constructor(private readonly rng: () => number = gameplayRng) {}
 
     /**
+     * Every status that comes off a body, whatever took it off: the counter
+     * reaching zero, a wake on a hit, a cure, Hydration, Shed Skin, a cringe
+     * spent. Fired after the removal. The co-op floor host listens, because
+     * only its copy of an enemy runs these, and every other copy has to be
+     * told (`TurnEngine.onEnemyStatusesEnded`).
+     */
+    onRemoved?: (entity: DungeonEntity, type: StatusType) => void;
+
+    /**
      * Try to apply a status. Returns true when it stuck.
      * Checks, in order: type immunity, boss block (petrify), held-item
      * immunity, duplicate, one-major-at-a-time. Bosses take timed statuses
@@ -1750,9 +1759,11 @@ export class StatusEngine {
 
     /** Floor transition: clear every status (PMD rule). Stat stages reset separately. */
     clearAll(entity: DungeonEntity): void {
-        if (entity.statuses?.length) {
+        const cleared = entity.statuses ?? [];
+        if (cleared.length) {
             entity.statuses = [];
             entity.updateStatusIndicator?.([]);
+            for (const status of cleared) this.onRemoved?.(entity, status.type);
         }
     }
 
@@ -1764,7 +1775,9 @@ export class StatusEngine {
     }
 
     private remove(entity: DungeonEntity, type: StatusType): void {
-        entity.statuses = (entity.statuses ?? []).filter(s => s.type !== type);
+        const held = entity.statuses ?? [];
+        entity.statuses = held.filter(s => s.type !== type);
+        if (entity.statuses.length !== held.length) this.onRemoved?.(entity, type);
     }
 
     private rollDuration([min, max]: [number, number]): number {

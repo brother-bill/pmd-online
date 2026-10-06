@@ -801,13 +801,21 @@ export type FloorEventBody =
     /** Snapshot the living escorts that survive the upcoming floor rebuild. */
     | { kind: 'escortsCarried' }
     /** Ordered player-inflicted enemy status/stage effects — every client
-     *  except the reporter applies them to its local enemy copy. */
+     *  except the reporter applies them to its local enemy copy.
+     *
+     *  `ended` is the floor host's own report (`byPeerId` is the host):
+     *  statuses its authoritative copy lost during the round — the counter
+     *  ran out, a hit woke it, Shed Skin — which every other copy drops.
+     *  Only the host ticks an enemy's statuses. A field rather than a kind
+     *  of its own, so an older client parses the event and ignores it
+     *  instead of finding a hole in the sequence. */
     | {
           kind: 'enemyEffectSet';
           enemyId: string;
           byPeerId: string;
           status?: string[];
           boosts?: Record<string, number>;
+          ended?: string[];
       }
     /**
      * A peer threw an item that met nothing the host owns — replay it
