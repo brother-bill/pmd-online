@@ -17,9 +17,12 @@ import { ANIMATED_OBJECTS } from '../../../config/animated-objects.config';
 import {
     animatedPropHandle,
     ensureAnimatedProp,
+    ensureSheetStrip,
     playAnimatedProp,
+    sheetStripHandle,
     stillFrameName,
 } from './animated-prop';
+import { HOME_STYLES } from '../../../config/home-style.config';
 import { SheetLoaderService } from './sheet-loader.service';
 
 /**
@@ -120,6 +123,25 @@ describe('animated props (doc 30 §3.2, A6)', () => {
             MANIFEST.sheets.find(s => s.key === TOWN_1)!.frames_per_row,
         );
         expect(handle.spec).toEqual(ANIMATED_OBJECTS[TOWN_1]);
+        expect(handle.rowFrames).toEqual([handle.stillFrame]);
+    });
+
+    it('names every row of a style wall, which the pipeline cuts in two (#1583)', async () => {
+        // The shipped 24×48 walls are listed as two 24×24 rows ("vertical
+        // strip inferred"), so `interior-set.ts` has to draw both to show
+        // the whole column.
+        for (const style of [HOME_STYLES.tent, HOME_STYLES.house]) {
+            const key = style.wall.sheet;
+            const row = MANIFEST.sheets.find(s => s.key === key)!;
+            expect({ rows: row.rows, h: row.frame_height }).toEqual({ rows: 2, h: 24 });
+
+            const spec = { fps: style.wall.fps, loop: true };
+            await ensureSheetStrip(fake.scene, loader, key, spec);
+            expect(sheetStripHandle(fake.scene, loader, key, spec)!.rowFrames).toEqual([
+                stillFrameName(key),
+                `${key}_001_000.png`,
+            ]);
+        }
     });
 
     it('staggers instances by a start delay, so a bed never syncs back up', async () => {
