@@ -53,14 +53,22 @@ import type {
     PartyInviteReplyPayload,
     PartyWhereabouts,
     PeerSelfEffect,
+    PeerDisplacement,
+    PeerItemFlight,
     PeerStrikeSfx,
     PeerStrikeTiming,
     PeerVfxHit,
+    PeerItemAction,
     ReplicatedHit,
     ResolvedStrike,
     RunStartPayload,
 } from './protocol';
-import { PARTY_INVITE_REPLIES, PEER_CUES, STRIKE_REFUSALS } from './protocol';
+import {
+    PARTY_INVITE_REPLIES,
+    PEER_CUES,
+    PEER_ITEM_ACTIONS,
+    STRIKE_REFUSALS,
+} from './protocol';
 import type { DungeonMissionPlan } from '../missions/run-missions';
 import type {
     TableEvent,
@@ -338,6 +346,27 @@ function vfx(value: unknown): PeerVfxHit[] | null {
         };
     });
 }
+
+/** A thrown item's resolved path, kept separate from attack particle VFX. */
+function itemFlight(value: unknown): PeerItemFlight | null {
+    if (!isRecord(value)) return null;
+    const from = tile(value['from']);
+    const to = tile(value['to']);
+    const pierce = flag(value['pierce']);
+    const impactMs = optional(value['impactMs'], strikeMs);
+    if (!from || !to || pierce === null || bad(impactMs)) return null;
+    return { from, to, pierce, ...(impactMs !== undefined ? { impactMs } : {}) };
+}
+
+/** A target's host-ordered movement caused by an item hit. */
+function displacement(value: unknown): PeerDisplacement | null {
+    if (!isRecord(value)) return null;
+    const from = tile(value['from']);
+    const to = tile(value['to']);
+    return from && to ? { from, to } : null;
+}
+
+const itemAction = (value: unknown): PeerItemAction | null => oneOf(value, PEER_ITEM_ACTIONS);
 
 const strikeMs = (value: unknown): number | null => int(value, 0, MAX_STRIKE_MS);
 
@@ -649,11 +678,22 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             };
         }
         case 'throwItem': {
-            const direction = id(raw['direction']);
+            const direction = oneOf(raw['direction'], DIR_ORDER);
             const key = itemKey(raw['itemKey']);
             const spd = optional(raw['spd'], num);
-            if (!direction || !key || bad(spd)) return null;
-            return { kind: 'throwItem', direction, itemKey: key, spd: spd ?? undefined };
+            const sheet = optional(raw['sheet'], parseCombatSheet);
+            const hitDelayMs = optional(raw['hitDelayMs'], strikeMs);
+            const animMs = optional(raw['animMs'], strikeMs);
+            if (!direction || !key || bad(spd) || bad(sheet) || bad(hitDelayMs) || bad(animMs)) return null;
+            return {
+                kind: 'throwItem',
+                direction,
+                itemKey: key,
+                spd: spd ?? undefined,
+                ...(sheet !== undefined ? { sheet } : {}),
+                ...(hitDelayMs !== undefined ? { hitDelayMs } : {}),
+                ...(animMs !== undefined ? { animMs } : {}),
+            };
         }
         case 'reviveTeammate': {
             const targetPeerId = id(raw['targetPeerId']);
@@ -831,13 +871,17 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
         case 'useItem': {
             const key = itemKey(raw['itemKey']);
             const target = optional(raw['target'], v => id(v));
+            const action = optional(raw['action'], itemAction);
+            const direction = optional(raw['direction'], v => oneOf(v, DIR_ORDER));
             const spd = optional(raw['spd'], num);
             const sheet = optional(raw['sheet'], parseCombatSheet);
-            if (!key || bad(target) || bad(spd) || bad(sheet)) return null;
+            if (!key || bad(target) || bad(action) || bad(direction) || bad(spd) || bad(sheet)) return null;
             return {
                 kind: 'useItem',
                 itemKey: key,
                 target: target ?? undefined,
+                action: action ?? undefined,
+                direction: direction ?? undefined,
                 spd: spd ?? undefined,
                 sheet: sheet ?? undefined,
             };
@@ -846,8 +890,17 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             const cue = oneOf(raw['cue'], PEER_CUES);
             const level = optional(raw['level'], cueLevel);
             const forme = optional(raw['forme'], v => id(v));
-            if (!cue || bad(level) || bad(forme)) return null;
-            return { kind: 'peerCue', cue, level: level ?? undefined, forme: forme ?? undefined };
+            const key = optional(raw['itemKey'], itemKey);
+            const targetPeerId = optional(raw['targetPeerId'], v => id(v));
+            if (!cue || bad(level) || bad(forme) || bad(key) || bad(targetPeerId)) return null;
+            return {
+                kind: 'peerCue',
+                cue,
+                level: level ?? undefined,
+                forme: forme ?? undefined,
+                itemKey: key ?? undefined,
+                targetPeerId: targetPeerId ?? undefined,
+            };
         }
         default:
             return null;
@@ -888,9 +941,14 @@ function replicatedHits(value: unknown): ReplicatedHit[] | null {
         const heal = optional(entry['heal'], amount);
         const hpAfter = optional(entry['hpAfter'], v => int(v, 0, Number.MAX_SAFE_INTEGER));
         const fainted = optional(entry['fainted'], flag);
+        const flight = optional(entry['flight'], itemFlight);
+        const displacementResult = optional(entry['displacement'], displacement);
         if (damage === null) return null;
         if (bad(targetPeerId) || bad(targetEnemyId) || bad(targetEscortId) || bad(miss) || bad(crit)) return null;
-        if (bad(eff) || bad(status) || bad(stages) || bad(heal) || bad(hpAfter) || bad(fainted)) return null;
+        if (
+            bad(eff) || bad(status) || bad(stages) || bad(heal) || bad(hpAfter) || bad(fainted) ||
+            bad(flight) || bad(displacementResult)
+        ) return null;
         // Absent stays absent: an `enemyActed` hit from an older host has
         // neither field, and must read back exactly as it was sent.
         const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted'> = {};
@@ -907,6 +965,8 @@ function replicatedHits(value: unknown): ReplicatedHit[] | null {
             status: status ?? undefined,
             boosts: stages ?? undefined,
             heal: heal ?? undefined,
+            flight: flight ?? undefined,
+            displacement: displacementResult ?? undefined,
             ...outcome,
         };
     });
@@ -1052,10 +1112,23 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
         }
         case 'peerThrew': {
             const peerId = id(raw['peerId']);
-            const direction = id(raw['direction']);
+            const direction = oneOf(raw['direction'], DIR_ORDER);
             const key = itemKey(raw['itemKey']);
-            if (!peerId || !direction || !key) return null;
-            return { kind: 'peerThrew', peerId, direction, itemKey: key };
+            const flight = optional(raw['flight'], itemFlight);
+            const hitDelayMs = optional(raw['hitDelayMs'], strikeMs);
+            const animMs = optional(raw['animMs'], strikeMs);
+            const impactMs = optional(raw['impactMs'], strikeMs);
+            if (!peerId || !direction || !key || bad(flight) || bad(hitDelayMs) || bad(animMs) || bad(impactMs)) return null;
+            return {
+                kind: 'peerThrew',
+                peerId,
+                direction,
+                itemKey: key,
+                ...(flight !== undefined ? { flight } : {}),
+                ...(hitDelayMs !== undefined ? { hitDelayMs } : {}),
+                ...(animMs !== undefined ? { animMs } : {}),
+                ...(impactMs !== undefined ? { impactMs } : {}),
+            };
         }
         case 'peerRevived': {
             const peerId = id(raw['peerId']);
@@ -1368,20 +1441,43 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const peerId = id(raw['peerId']);
             const seq = actionSeq(raw['seq']);
             const key = itemKey(raw['itemKey']);
+            const action = optional(raw['action'], itemAction);
+            const direction = optional(raw['direction'], v => oneOf(v, DIR_ORDER));
+            const at = optional(raw['at'], tile);
+            const flight = optional(raw['flight'], itemFlight);
+            const displacementResult = optional(raw['displacement'], displacement);
+            const hitVfx = optional(raw['vfx'], vfx);
             const spd = optional(raw['spd'], num);
             const hits = optional(raw['hits'], replicatedHits);
             const self = optional(raw['self'], selfEffect);
             const log = logLines(raw['log']);
-            if (!peerId || seq === null || !key || !log || bad(spd) || bad(hits) || bad(self)) return null;
+            const hitDelayMs = optional(raw['hitDelayMs'], strikeMs);
+            const animMs = optional(raw['animMs'], strikeMs);
+            const impactMs = optional(raw['impactMs'], strikeMs);
+            if (!peerId || seq === null || !key || !log) return null;
+            if (
+                bad(action) || bad(direction) || bad(at) || bad(flight) || bad(displacementResult) ||
+                bad(hitVfx) || bad(spd) || bad(hits) || bad(self) || bad(hitDelayMs) || bad(animMs) ||
+                bad(impactMs)
+            ) return null;
             return {
                 kind: 'itemUsed',
                 peerId,
                 seq,
                 itemKey: key,
+                action: action ?? undefined,
+                direction: direction ?? undefined,
+                at: at ?? undefined,
+                flight: flight ?? undefined,
+                displacement: displacementResult ?? undefined,
+                vfx: hitVfx ?? undefined,
                 spd: spd ?? undefined,
                 hits: hits ?? undefined,
                 self: self ?? undefined,
                 log,
+                ...(hitDelayMs !== undefined ? { hitDelayMs } : {}),
+                ...(animMs !== undefined ? { animMs } : {}),
+                ...(impactMs !== undefined ? { impactMs } : {}),
             };
         }
         case 'peerCue': {
@@ -1389,8 +1485,18 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const cue = oneOf(raw['cue'], PEER_CUES);
             const level = optional(raw['level'], cueLevel);
             const forme = optional(raw['forme'], v => id(v));
-            if (!peerId || !cue || bad(level) || bad(forme)) return null;
-            return { kind: 'peerCue', peerId, cue, level: level ?? undefined, forme: forme ?? undefined };
+            const key = optional(raw['itemKey'], itemKey);
+            const targetPeerId = optional(raw['targetPeerId'], v => id(v));
+            if (!peerId || !cue || bad(level) || bad(forme) || bad(key) || bad(targetPeerId)) return null;
+            return {
+                kind: 'peerCue',
+                peerId,
+                cue,
+                level: level ?? undefined,
+                forme: forme ?? undefined,
+                itemKey: key ?? undefined,
+                targetPeerId: targetPeerId ?? undefined,
+            };
         }
         case 'stateHash': {
             const hash = int(raw['hash'], 0, 0xffffffff);
