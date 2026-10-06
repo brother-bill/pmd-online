@@ -22,6 +22,12 @@ describe('zero-power damaging move audit', () => {
         for (const id of zeroPowerMoves) expect(() => assertMovePower(getPMDMove(id))).not.toThrow();
     });
 
+    it.each(zeroPowerMoves.filter(id => PMD_MOVE_OVERRIDES[id]?.damageRule === 'mainline'))(
+        '%s has a working explicit calculator rule despite zero dex power', id => {
+            expect(calculatePMDDamage('Geodude', 'Squirtle', id).damage[1]).toBeGreaterThan(1);
+        },
+    );
+
     it('rejects and diagnoses a new damaging zero-power move', () => {
         const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         try {

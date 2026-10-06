@@ -51,7 +51,6 @@ export type PMDMoveData = Pick<PMDMoveOverride, 'pmdPp' | 'pmdAccuracy' | 'pmdDe
 export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // Variable/fixed moves must opt into a rule. EoS values: each move's
     // Bulbapedia "Pokémon Mystery Dungeon series" table; see also docs/faq/movelist.txt.
-    lowkick: { pmdPower: 7, damageRule: 'target-weight' },
     grassknot: { pmdPower: 1, damageRule: 'target-weight' },
     flail: { pmdPower: 2, damageRule: 'user-hp' },
     reversal: { pmdPower: 2, damageRule: 'user-hp' },
@@ -59,10 +58,6 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     crushgrip: { pmdPower: 15, damageRule: 'target-hp' },
     wringout: { pmdPower: 1, damageRule: 'target-hp' },
     trumpcard: { pmdPower: 1, damageRule: 'pp' },
-    spitup: { pmdPower: 20, damageRule: 'stockpile' },
-    magnitude: { damageRule: 'magnitude' },
-    return: { damageRule: 'iq' },
-    frustration: { damageRule: 'iq' },
 
     // No EoS counterpart (introduced after gen 4): keep the existing calc's
     // speed-ratio, weight-ratio and target-HP rules, explicitly, not a fallback.
@@ -72,10 +67,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     hardpress: { damageRule: 'mainline' },
     // Existing fixed-damage implementations in @smogon/calc. These do not
     // enter its base-power formula. EoS parity remains a separate effect task.
-    dragonrage: { damageRule: 'mainline' },
     sonicboom: { damageRule: 'mainline' },
-    nightshade: { damageRule: 'mainline' },
-    seismictoss: { damageRule: 'mainline' },
     finalgambit: { damageRule: 'mainline' },
 
     // Explicitly unresolved turn effects, NOT substitute attack powers.
@@ -83,23 +75,15 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // Beat Up summons allies; Fling throws an entity; Counter/Mirror Coat/Bide
     // install reactive statuses in EoS (docs/faq/movelist.txt).
     beatup: { damageRule: 'resolver' },
-    fling: { damageRule: 'resolver' },
-    counter: { damageRule: 'resolver' },
-    mirrorcoat: { damageRule: 'resolver' },
-    bide: { damageRule: 'resolver' },
     metalburst: { damageRule: 'resolver' },
     comeuppance: { damageRule: 'resolver' },
-    endeavor: { damageRule: 'resolver' },
-    superfang: { damageRule: 'resolver' },
     naturesmadness: { damageRule: 'resolver' },
     ruination: { damageRule: 'resolver' },
     guardianofalola: { damageRule: 'resolver' },
     fissure: { damageRule: 'resolver' },
     guillotine: { damageRule: 'resolver' },
-    horndrill: { damageRule: 'resolver' },
     sheercold: { damageRule: 'resolver' },
     present: { damageRule: 'resolver' }, // random damage OR healing
-    psywave: { damageRule: 'resolver' }, // random fixed damage
     naturalgift: { damageRule: 'resolver' }, // PMD berry type/power table
     hiddenpower: { damageRule: 'resolver' }, // dungeon-specific type/power
     punishment: { damageRule: 'resolver' }, // boost count, ignores boosted Defense
@@ -366,9 +350,9 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     doubleedge: { particleKey: 'Hit_Super_Effective' }, // the recoil slam, as Take Down
     megakick: { particleKey: 'Hit_Super_Effective' }, // one very heavy landing
     hornattack: { particleKey: 'Fury_Attack' }, // the jab streak, per direction
-    horndrill: { particleKey: 'Guillotine' }, // the OHKO family's own art
+    horndrill: { damageRule: 'resolver', particleKey: 'Guillotine' }, // the OHKO family's own art
     hyperfang: { particleKey: 'Fangs_Red' }, // fangs, per direction
-    superfang: { particleKey: 'Fangs_RSE' }, // the GBA-style bite
+    superfang: { damageRule: 'resolver', particleKey: 'Fangs_RSE' }, // the GBA-style bite
     hypervoice: { particleKey: 'Chatter_Waves' }, // sound, not a punch
     screech: { particleKey: 'Metal_Sound_Wave' }, // the harsh wave
     sing: { particleKey: 'Music_Notes.None' }, // the notes, not the Uproar variant too
@@ -420,8 +404,8 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     trick: { particleKey: 'Switcheroo' }, // Switcheroo IS Trick
     roleplay: { particleKey: 'Copycat' }, // copying the other side
     magiccoat: { particleKey: 'Safeguard_Ring' }, // the ring that bounces it back
-    mirrorcoat: { particleKey: 'Metal_Burst.None' }, // the counter-damage burst
-    counter: { particleKey: 'Metal_Burst.None' }, // same move, physical half
+    mirrorcoat: { damageRule: 'resolver', particleKey: 'Metal_Burst.None' }, // the counter-damage burst
+    counter: { damageRule: 'resolver', particleKey: 'Metal_Burst.None' }, // same move, physical half
     hypnosis: { particleKey: 'Sleep_Z' }, // put to sleep
     dreameater: { particleKey: 'Absorb' }, // a drain, psychic or not
     futuresight: { particleKey: 'Miracle_Eye_Eye' }, // an eye that sees it coming
@@ -437,11 +421,11 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     doublekick: { particleKey: 'Close_Combat' }, // the limb flurry
     triplekick: { particleKey: 'Close_Combat' },
     rollingkick: { particleKey: 'Close_Combat' },
-    lowkick: { particleKey: 'Close_Combat' },
+    lowkick: { pmdPower: 7, damageRule: 'target-weight', particleKey: 'Close_Combat' },
     jumpkick: { particleKey: 'Sky_Uppercut' }, // a strike from above
     highjumpkick: { particleKey: 'Sky_Uppercut' },
     submission: { particleKey: 'Superpower' }, // the grapple
-    seismictoss: { particleKey: 'Superpower' }, // the throw — raw force, no element
+    seismictoss: { damageRule: 'mainline', particleKey: 'Superpower' }, // the throw — raw force, no element
     vitalthrow: { particleKey: 'Superpower' },
 
     // ─── Flying: 9 ───
@@ -470,7 +454,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     bonemerang: { particleKey: 'Bonemarang.Flip' }, // the bone itself — it travels
     mudslap: { particleKey: 'Mud_Shot_Ball_Small' }, // a small lob
     sandattack: { particleKey: 'Sand_Tomb_Sand' }, // sand in the face
-    magnitude: { particleKey: 'Earthquake_Ranger' }, // a smaller Earthquake
+    magnitude: { damageRule: 'magnitude', particleKey: 'Earthquake_Ranger' }, // a smaller Earthquake
 
     // ─── Bug: 7 ───
     xscissor: { particleKey: 'X_Scissor' }, // its own art, hyphen aside
@@ -507,7 +491,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     nightmare: { particleKey: 'Curse.None' }, // the curse aura, without its nail
 
     // ─── Dark: 5 ───
-    fling: { particleKey: 'Knock_Off' }, // something thrown at them
+    fling: { damageRule: 'resolver', particleKey: 'Knock_Off' }, // something thrown at them
     snatch: { particleKey: 'Switcheroo' }, // the grab
     pursuit: { particleKey: 'Payback_Hit' }, // the dark counter-hit
     memento: { particleKey: 'Grudge' }, // the self-sacrifice family
@@ -538,32 +522,32 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
 
     // ─── Normal ───
     batonpass: { particleKey: 'Guard_Swap' }, // the swap orb — places change hands
-    bide: { particleKey: 'Metal_Burst_Charge' }, // the storing half of Counter's burst
+    bide: { damageRule: 'resolver', particleKey: 'Metal_Burst_Charge' }, // the storing half of Counter's burst
     conversion: { particleKey: 'Tri_Attack.None' }, // three type colours turning, not its hit
     conversion2: { particleKey: 'Tri_Attack.None' }, // the same type shift
-    endeavor: { particleKey: 'Crush_Grip_Hit' }, // the HP-scaled crush family
-    frustration: { particleKey: 'Taunt_Veins' }, // the anger mark
-    return: { particleKey: 'Giga_Impact_Front' }, // a full-power Normal hit, in pink
+    endeavor: { damageRule: 'resolver', particleKey: 'Crush_Grip_Hit' }, // the HP-scaled crush family
+    frustration: { damageRule: 'iq', particleKey: 'Taunt_Veins' }, // the anger mark
+    return: { damageRule: 'iq', particleKey: 'Giga_Impact_Front' }, // a full-power Normal hit, in pink
     naturepower: { particleKey: 'Natural_Gift' }, // nature's gift, both layers
     rapidspin: { particleKey: 'Gyro_Ball_Hit' }, // a spinning ring, not a punch
     recycle: { particleKey: 'Materialize' }, // the used item made whole again
     slam: { particleKey: 'Punishment_Whip' }, // a tail/vine arc, not elemental green
-    spitup: { particleKey: 'Swallow_Red' }, // Stockpile's store let loose
+    spitup: { pmdPower: 20, damageRule: 'stockpile', particleKey: 'Swallow_Red' }, // Stockpile's store let loose
     splash: { particleKey: 'Water_Sport' }, // a splash, and nothing else
     stomp: { particleKey: 'Rock_Climb_Hit' }, // the dust a heavy foot throws up
 
     // ─── Psychic: four on the one pink wave ───
     confusion: { particleKey: 'Psycho_Shift_Hit' }, // a psychic impact, not Psychic's ring
     extrasensory: { particleKey: 'Miracle_Eye_Glow' }, // the odd sense, as rays
-    psywave: { particleKey: 'Wave_Circle_Purple' }, // the wave — purple, so not Psychic's
+    psywave: { damageRule: 'resolver', particleKey: 'Wave_Circle_Purple' }, // the wave — purple, so not Psychic's
 
     // ─── The tail: one or two per type ───
     dragonbreath: { particleKey: 'Dragon_Pulse_Charge' }, // dragon energy, not the grey ball
-    dragonrage: { particleKey: 'Draco_Meteor_Explosion' }, // the dragon family's blast
+    dragonrage: { damageRule: 'mainline', particleKey: 'Draco_Meteor_Explosion' }, // the dragon family's blast
     bounce: { particleKey: 'Hammer_Arm_Smoke' }, // the landing's dust
     doomdesire: { particleKey: 'Light_Ball_White' }, // the burst of light, as Luster Purge
     mudsport: { particleKey: 'Mud_Bomb_Hit' }, // mud flung everywhere — `Mud.None` is a 2-frame speck
-    nightshade: { particleKey: 'Spite' }, // the frightening mirage
+    nightshade: { damageRule: 'mainline', particleKey: 'Spite' }, // the frightening mirage
     silverwind: { particleKey: 'Gust.None' }, // the white whirlwind, one layer
 };
 
