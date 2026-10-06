@@ -155,10 +155,9 @@ describe('ControlsDialogComponent', () => {
     it('lists every action once, under its surface, with its routes in words', () => {
         h = render();
         const names = [...h.el.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
-        // Every action but the home's 2D/3D toggle, whose feature ships off.
-        const offered = ALL_INPUT_ACTIONS.length - 1;
-        expect(names).toHaveLength(offered);
-        expect(new Set(names).size).toBe(offered);
+        // Every action, the home's 2D/3D toggle among them: it ships on (ticket #1583, step 3).
+        expect(names).toHaveLength(ALL_INPUT_ACTIONS.length);
+        expect(new Set(names).size).toBe(ALL_INPUT_ACTIONS.length);
         const headings = [...h.el.querySelectorAll('.group-title')].map(n => n.textContent?.trim());
         expect(headings).toEqual([
             'Walking',
@@ -412,21 +411,12 @@ describe('ControlsDialogComponent', () => {
     });
 
     it("lists the home's 2D/3D toggle only while its feature is on (ticket #1583)", () => {
-        h = render();
+        h = render([{ provide: Home3dOverlayService, useValue: { enabled: () => false } }]);
         expect(h.el.textContent).not.toContain('Switch between the 2D and 3D view');
         h.fixture.destroy();
         (h.fixture.nativeElement as HTMLElement).remove();
         TestBed.resetTestingModule();
-        h = render([
-            {
-                provide: Home3dOverlayService,
-                useFactory: () => {
-                    const service = new Home3dOverlayService();
-                    service.setForced(true);
-                    return service;
-                },
-            },
-        ]);
+        h = render();
         const row = h.row('Switch between the 2D and 3D view').textContent ?? '';
         expect(row).toContain('Keyboard: V');
         expect(row).toContain('(L3)');

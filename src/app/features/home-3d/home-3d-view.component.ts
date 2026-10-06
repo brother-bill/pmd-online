@@ -21,40 +21,78 @@ import { HomeEditorStore } from '../../core/services/home/home-editor.store';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
-import { getFurnitureDef } from '../../shared/config/furniture-registry';
+import { getFurnitureDef, rotatedFootprint } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { HOME_STYLES, homeStyleTrim, roomSurfaces } from '../../shared/config/home-style.config';
-import { INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
 import { SheetLoaderService } from '../../shared/lib/dungeon/sheets/sheet-loader.service';
-import type { RoomLayout } from '../../shared/lib/home/placement';
-import { activeGamepad, padButtonPressed } from '../../shared/lib/input/gamepad-poll';
-import { bindOrbitInput } from '../../shared/lib/three/orbit-input';
+import type { Cell, PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
+import { activeGamepad } from '../../shared/lib/input/gamepad-poll';
 import { PhaserLoopPark } from '../../shared/lib/three/phaser-park';
 import { PmdOrbitCamera, type OrbitConfig } from '../../shared/lib/three/pmd-orbit-camera';
 import { ThreeAutoQuality } from '../../shared/lib/three/three-auto-quality';
 import { ThreeQualitySettingService, type ThreeQuality } from '../../shared/lib/three/three-quality.service';
 import { home3dFurnitureArt, home3dSurfaceArt, type Home3dSheetLookup } from './home-3d-art';
-import { home3dShell } from './home-3d-layout';
+import type { Home3dCursorState } from './home-3d-cursor';
+import {
+    Home3dControls,
+    bindHome3dInput,
+    home3dCameraKeyGate,
+    home3dHover,
+    home3dTap,
+    home3dTriggersFree,
+    type Home3dCameraButton,
+} from './home-3d-input';
+import { home3dCursorRect, home3dPiece, home3dShell } from './home-3d-layout';
+import type { Home3dRoomArt } from './home-3d-room';
 import { Home3dScene, type Home3dSceneResident } from './home-3d-scene';
 
-/** The camera's keys, for `aria-keyshortcuts` (`LAKE_KEYS`: arrows/WASD orbit, Q/E zoom, R recentres). */
-const CAMERA_KEYS = 'ArrowUp ArrowLeft ArrowDown ArrowRight W A S D Q E R';
+/**
+ * What the canvas answers to, for `aria-keyshortcuts`: the editor's cursor
+ * keys (arrows, W/A/S/D, Enter) and the camera's (`HOME_3D_CAMERA_KEYS`).
+ */
+const KEY_SHORTCUTS = 'ArrowUp ArrowLeft ArrowDown ArrowRight W A S D Enter Z X - = C';
+
+/** One camera button: its command, its glyph and its name's key. */
+interface CameraButton {
+    readonly command: Home3dCameraButton;
+    readonly glyph: string;
+    readonly key: string;
+}
+
+/** Every gesture's button twin (WCAG 2.5.7), in reading order. Literal keys, for `i18n-keys.spec.ts`. */
+const CAMERA_BUTTONS: readonly CameraButton[] = [
+    { command: 'turnLeft', glyph: '⟲', key: 'story.home.view3d.camera.orbit-left' },
+    { command: 'turnRight', glyph: '⟳', key: 'story.home.view3d.camera.orbit-right' },
+    { command: 'raise', glyph: '⌃', key: 'story.home.view3d.camera.raise' },
+    { command: 'lower', glyph: '⌄', key: 'story.home.view3d.camera.lower' },
+    { command: 'zoomIn', glyph: '+', key: 'story.home.view3d.camera.zoom-in' },
+    { command: 'zoomOut', glyph: '−', key: 'story.home.view3d.camera.zoom-out' },
+];
 
 /**
- * The home's 3D view (ticket #1583, step 2): the room being decorated, drawn
- * in three.js, to look at — nothing is placed from here. It lives in the
- * lazy `features/home-3d` chunk; `Home3dOverlayComponent`'s `@defer` is the
- * only import of it.
+ * The home's 3D view (ticket #1583): the room being decorated, drawn in
+ * three.js, and since step 3 edited in it too. It lives in the lazy
+ * `features/home-3d` chunk; `Home3dOverlayComponent`'s `@defer` is the only
+ * import of it.
+ *
+ * `HomeEditorStore` is the one authority, as it is in 2D. This view draws
+ * the store's room, cursor and piece in hand, and turns a pointer into a
+ * cell (`Home3dScene.pick`, a `THREE.Raycaster`) for the same store calls
+ * the 2D scene makes: `previewAt` on hover, `placeAt` on a tap with a piece
+ * in hand, `setCursor` on a tap without. No rule lives here — the verdict,
+ * the refusal and its words are the store's, and the docked editor beside
+ * the room (`Home3dOverlayComponent`) shows and speaks them. Its keys and
+ * pad are the editor's own; this view adds only the camera
+ * (`Home3dControls`), on keys and buttons the editor does not use.
  *
  * The lifecycle is the café's (doc 48): Phaser's loop is parked while the
- * renderer runs, and on the way out — Leave, the 2D button, Escape, B, or a
- * lost context — everything is disposed, the context is force-lost, and
- * exactly the loop that was parked is woken.
+ * renderer runs, and on the way out everything is disposed, the context is
+ * force-lost, and exactly the loop that was parked is woken.
  *
- * Accessibility: the canvas is focusable, an `img` whose name is a
- * description of the ROOM (its size, what is in it, who lives there) that
- * does not change as the camera moves, with the controls as its
- * description and a two-tone focus ring that reads on any picture.
+ * Accessibility: the canvas is focusable, an `img` named by a description
+ * of the room as it stands now (it changes as the room does, never with the
+ * camera), with the controls as its description and a two-tone focus ring.
+ * Every camera gesture has a named button.
  */
 @Component({
     selector: 'app-home-3d-view',
@@ -69,8 +107,18 @@ const CAMERA_KEYS = 'ArrowUp ArrowLeft ArrowDown ArrowRight W A S D Q E R';
                 [attr.aria-keyshortcuts]="keyShortcuts"
                 [attr.aria-label]="description()"
                 aria-describedby="home3d-controls"></canvas>
-            <div class="stage-tools">
-                <button type="button" class="pmd-button" (click)="camera.recentre()">
+            <div class="stage-tools" role="group" [attr.aria-label]="t('story.home.view3d.camera.label')">
+                @for (button of cameraButtons; track button.command) {
+                    <button
+                        type="button"
+                        class="pmd-button camera-button"
+                        [attr.aria-label]="t(button.key)"
+                        [attr.title]="t(button.key)"
+                        (click)="press(button.command)">
+                        <span aria-hidden="true">{{ button.glyph }}</span>
+                    </button>
+                }
+                <button type="button" class="pmd-button recentre" (click)="press('recentre')">
                     {{ t('story.home.view3d.recentre') }}
                 </button>
             </div>
@@ -97,7 +145,8 @@ const CAMERA_KEYS = 'ArrowUp ArrowLeft ArrowDown ArrowRight W A S D Q E R';
            canvas edge, because a canvas paints over its own inset shadow. */
         canvas:focus-visible { outline: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)) solid #fff; outline-offset: calc(-3px * var(--ui-dialog-zoom-inv, 0.3333)); }
         .stage:has(> canvas:focus-visible)::after { content: ''; position: absolute; inset: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)); border: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)) solid #000; pointer-events: none; z-index: 1; }
-        .stage-tools { position: absolute; top: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); right: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); z-index: 3; display: flex; gap: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)); }
+        /* Top LEFT: the docked editor takes the right-hand side. */
+        .stage-tools { position: absolute; top: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); left: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); z-index: 3; display: flex; flex-wrap: wrap; max-width: 45%; gap: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)); }
         .stage-tools .pmd-button { min-width: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(4px * var(--ui-dialog-zoom-inv, 0.3333)) calc(10px * var(--ui-dialog-zoom-inv, 0.3333)); background: #101722; border: 2px solid #fff; line-height: 1.35; }
         .interrupted { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; gap: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); text-align: center; background: #17130f; }
         .interrupted p { margin: 0; line-height: 1.35; }
@@ -122,33 +171,56 @@ export class Home3dViewComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
 
-    protected readonly keyShortcuts = CAMERA_KEYS;
+    protected readonly keyShortcuts = KEY_SHORTCUTS;
+    protected readonly cameraButtons = CAMERA_BUTTONS;
     protected readonly interrupted = signal(false);
 
-    /**
-     * The room as it stood when the view opened, and who was in it. Read
-     * once: the view is a picture of that moment, and the editor under it
-     * cannot change while the full view holds the modal gate.
-     */
-    private readonly room: RoomLayout | undefined = this.editor.room();
+    /** Who was home when the view opened. Read once: they are the room scene's, which is parked. */
     private readonly facts = this.overlay.sceneFacts();
     private readonly residents: readonly Home3dSceneResident[] = this.facts?.residents ?? [];
+    private readonly style = HOME_STYLES[this.facts?.style ?? 'house'];
+    /** The room they are standing in: the residents are not drawn, or named, in another. */
+    private readonly residentsRoomId = this.editor.room()?.id ?? null;
 
-    /** The camera: the front arc, pulled back to fit this room. */
-    readonly camera = new PmdOrbitCamera({ reducedMotion: this.ui.reduceMotion(), orbit: this.orbitFor(this.room) });
+    /** The camera: the front arc, pulled back to fit the room the view opened on. */
+    readonly camera = new PmdOrbitCamera({ reducedMotion: this.ui.reduceMotion(), orbit: this.orbitFor(this.editor.room()) });
 
-    /** The canvas's name: the room, never the camera — it does not change while you look around. */
-    protected readonly description = computed(() => this.describe());
+    /** Keys, buttons and gestures for the camera, and what a pointer means for the editor. */
+    readonly controls = new Home3dControls(this.camera, {
+        hover: (x, y) => this.hover(x, y),
+        tap: (x, y) => this.tap(x, y),
+    });
+
+    /** The canvas's name: the room as it stands, never the camera — it does not change while you look around. */
+    protected readonly description = computed(() => this.describe(this.editor.room()));
+
+    /** The editor's cursor, footprint, verdict and piece in hand, as the 3D cursor draws them. */
+    private readonly cursorState = computed<Home3dCursorState | null>(() => {
+        const room = this.editor.room();
+        if (!room) return null;
+        const cell = this.editor.cursor();
+        const def = this.editor.heldDef();
+        if (!def) return { rect: home3dCursorRect(room, cell, 1, 1), valid: true, ghost: null };
+        const rot = this.editor.rot() as PlacedItem['rot'];
+        const size = rotatedFootprint(def, rot);
+        const candidate: PlacedItem = { instanceId: 'home-3d-ghost', furnitureId: def.id, x: cell.x, y: cell.y, rot, layer: def.layer };
+        const piece = home3dPiece(room, candidate);
+        return {
+            rect: home3dCursorRect(room, cell, size.w, size.h),
+            valid: this.editor.validity()?.ok !== false,
+            ghost: piece ? { piece, art: home3dFurnitureArt(piece.sheet, piece.animated, this.lookup) } : null,
+        };
+    });
 
     private readonly quality = computed<ThreeQuality>(() => {
         const mode = this.qualityService.mode();
         return mode === 'auto' ? (this.qualityService.autoPicked() ?? 'full') : mode;
     });
 
+    private readonly lookup: Home3dSheetLookup = key => this.sheets.get('objects', key);
     private scene: Home3dScene | null = null;
     private readonly phaser = new PhaserLoopPark();
     private readonly autoQuality = new ThreeAutoQuality(this.qualityService, HOME_3D.autoQuality);
-    private padToggleWas = true; // the press that opened the view may still be down
     private destroyed = false;
     private left = false;
 
@@ -171,16 +243,29 @@ export class Home3dViewComponent {
                 untracked(() => this.autoQuality.measure(() => this.scene));
             }
         });
+        // The room follows the editor: a placement, a pick-up, an undo, a
+        // swatch or another room is drawn as soon as the store has it.
+        effect(() => {
+            const room = this.editor.room();
+            untracked(() => {
+                if (room && this.scene) this.scene.showRoom(room, this.artFor(room), this.surfaceKey(room));
+            });
+        });
+        effect(() => {
+            const cursor = this.cursorState();
+            untracked(() => this.scene?.setCursor(cursor));
+        });
 
         afterNextRender(() => {
             const canvas = this.canvas().nativeElement;
-            unbind = bindOrbitInput(canvas, this.camera);
+            unbind = bindHome3dInput(canvas, this.controls, home3dCameraKeyGate(this.bindings, () => this.driving()));
             if (!this.mount(canvas)) return;
             observer = new ResizeObserver(() => this.fit(canvas));
             observer.observe(canvas);
             uninstallProbe = this.installProbe();
             // The surface took focus first so its name was read; the room
-            // is where a keyboard player looks around from.
+            // is where a keyboard player starts from — its keys are the
+            // editor's, and they work from here.
             canvas.focus();
         });
 
@@ -202,6 +287,11 @@ export class Home3dViewComponent {
         this.leave.emit();
     }
 
+    /** A camera button: one step of the gesture it stands for. */
+    protected press(command: Home3dCameraButton): void {
+        this.controls.press(command);
+    }
+
     protected t(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
@@ -209,38 +299,53 @@ export class Home3dViewComponent {
 
     /** Build the renderer and park Phaser. False when there is nothing to draw or no context. */
     private mount(canvas: HTMLCanvasElement): boolean {
-        const room = this.room;
+        const room = this.editor.room();
         if (!room || this.destroyed) {
             this.interrupted.set(true);
             return false;
         }
-        const style = HOME_STYLES[this.facts?.style ?? 'house'];
-        const surfaces = roomSurfaces(room, style);
-        const lookup: Home3dSheetLookup = key => this.sheets.get('objects', key);
         try {
-            this.scene = new Home3dScene(canvas, room, this.residents, {
-                resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
-                camera: { step: dt => this.cameraFrame(dt) },
-                onContextLost: () => this.interrupt(),
-                reducedMotion: this.ui.reduceMotion(),
-                art: {
-                    floor: home3dSurfaceArt(surfaces.floor, 'floor', false, lookup),
-                    wall: home3dSurfaceArt(surfaces.wall, 'wall', surfaces.wallIsFace, lookup),
-                    trim: homeStyleTrim(style.id),
-                    furniture: piece => home3dFurnitureArt(piece.sheet, piece.animated, lookup),
+            this.scene = new Home3dScene(
+                canvas,
+                room,
+                this.residents,
+                {
+                    resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
+                    camera: { step: dt => this.cameraFrame(dt) },
+                    onContextLost: () => this.interrupt(),
+                    reducedMotion: this.ui.reduceMotion(),
+                    art: this.artFor(room),
                 },
-            });
+                this.surfaceKey(room),
+            );
         } catch (error) {
             console.error('[Home3D] renderer could not start', error);
             this.interrupt();
             return false;
         }
         this.scene.setQuality(this.quality());
+        this.scene.setCursor(this.cursorState());
         this.phaser.park(this.scenes.getCurrentScene()?.game);
         this.fit(canvas);
         this.scene.start();
         this.autoQuality.measure(() => this.scene);
         return true;
+    }
+
+    /** What the room is papered with: the room's swatches, else the structure's style. */
+    private artFor(room: RoomLayout): Home3dRoomArt {
+        const surfaces = roomSurfaces(room, this.style);
+        return {
+            floor: home3dSurfaceArt(surfaces.floor, 'floor', false, this.lookup),
+            wall: home3dSurfaceArt(surfaces.wall, 'wall', surfaces.wallIsFace, this.lookup),
+            trim: homeStyleTrim(this.style.id),
+            furniture: piece => home3dFurnitureArt(piece.sheet, piece.animated, this.lookup),
+        };
+    }
+
+    /** Changes exactly when `artFor` would paint the shell differently. */
+    private surfaceKey(room: RoomLayout): string {
+        return JSON.stringify([room.id, room.w, room.h, room.wallpaper ?? null, room.floor ?? null]);
     }
 
     /** A lost context: say so, free what is left, and give the game its loop back. */
@@ -253,16 +358,38 @@ export class Home3dViewComponent {
     }
 
     /**
-     * One camera frame: the pad, when this surface is the one driving it,
-     * and the toggle's own button on it — the "2D view" route for a pad
-     * player, as V is the keyboard's (`Home3dOverlayComponent`).
+     * One camera frame: the pad, when this surface is the one driving it —
+     * the right stick and R3 (the camera's own step), and the triggers while
+     * no list has focus to page — and the held camera keys.
      */
     private cameraFrame(dtSec: number) {
-        const pad = this.dialogs.drivesInput(this.host.nativeElement) ? activeGamepad() : null;
-        const toggle = this.bindings.buttonsFor(INPUT_ACTIONS.HOME_VIEW_3D).some(button => padButtonPressed(pad, button));
-        if (toggle && !this.padToggleWas) this.close();
-        this.padToggleWas = toggle;
+        const pad = this.driving() ? activeGamepad() : null;
+        this.controls.step(dtSec, pad, home3dTriggersFree(this.host.nativeElement.ownerDocument.activeElement));
         return this.camera.step(dtSec, pad);
+    }
+
+    /** Is this surface the thing input is for (no prompt raised over it)? */
+    private driving(): boolean {
+        return this.dialogs.drivesInput(this.host.nativeElement);
+    }
+
+    private canvasRect(): DOMRect | null {
+        return this.scene ? this.canvas().nativeElement.getBoundingClientRect() : null;
+    }
+
+    private cellAt(clientX: number, clientY: number): Cell | null {
+        const rect = this.canvasRect();
+        return rect ? (this.scene?.pick(rect, clientX, clientY) ?? null) : null;
+    }
+
+    /** A mouse or pen over the room (`home3dHover`). */
+    private hover(clientX: number, clientY: number): void {
+        if (this.driving()) home3dHover(this.editor, this.cellAt(clientX, clientY));
+    }
+
+    /** A tap or a click on the room (`home3dTap`): place, or aim. */
+    private tap(clientX: number, clientY: number): void {
+        if (this.driving()) home3dTap(this.editor, this.cellAt(clientX, clientY));
     }
 
     private fit(canvas: HTMLCanvasElement): void {
@@ -279,8 +406,7 @@ export class Home3dViewComponent {
         return { ...orbit, startDistance };
     }
 
-    private describe(): string {
-        const room = this.room;
+    private describe(room: RoomLayout | undefined): string {
         if (!room) return this.t('story.home.view3d.no-room');
         const names = new Map<string, number>();
         for (const item of room.placed) {
@@ -289,7 +415,7 @@ export class Home3dViewComponent {
             const name = this.t(def.nameKey);
             names.set(name, (names.get(name) ?? 0) + 1);
         }
-        const residents = this.residents.map(resident => resident.species);
+        const residents = room.id === this.residentsRoomId ? this.residents.map(resident => resident.species) : [];
         const list = (items: string[]) => (items.length ? items.join(', ') : this.t('story.home.view3d.none'));
         return this.t('story.home.view3d.description', {
             room: this.t(`story.home.room.${room.id}`),
@@ -302,20 +428,29 @@ export class Home3dViewComponent {
         });
     }
 
-    /** `__pmdTestApi.home3d`: what the live renderer drew, for the e2e seam. */
+    /** `__pmdTestApi.home3d`: what the live renderer drew, and where a cell is on screen, for the e2e seam. */
     private installProbe(): () => void {
         const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
         if (!api) return () => undefined;
         const probe = {
-            state: () => ({
-                frames: this.scene?.frameCount() ?? 0,
-                quality: this.scene?.currentQuality ?? this.quality(),
-                interrupted: this.interrupted(),
-                roomId: this.room?.id ?? null,
-                placed: this.room?.placed.length ?? 0,
-                camera: this.scene?.cameraState() ?? null,
-                ...(this.scene?.counts() ?? { furniture: 0, cards: 0, floorDecals: 0, wallDecals: 0, residents: 0, residentsShown: 0 }),
-            }),
+            state: () => {
+                const room = this.editor.room();
+                return {
+                    frames: this.scene?.frameCount() ?? 0,
+                    quality: this.scene?.currentQuality ?? this.quality(),
+                    interrupted: this.interrupted(),
+                    roomId: room?.id ?? null,
+                    placed: room?.placed.length ?? 0,
+                    camera: this.scene?.cameraState() ?? null,
+                    ...(this.scene?.counts() ?? { furniture: 0, cards: 0, floorDecals: 0, wallDecals: 0, residents: 0, residentsShown: 0 }),
+                    ...(this.scene?.drawn() ?? { instanceIds: [], cursorCrossed: false, ghost: false }),
+                };
+            },
+            /** Where cell (x, y)'s centre is on screen, client px — so a spec clicks the room as a player does. */
+            cellToClient: (x: number, y: number) => {
+                const rect = this.canvasRect();
+                return rect && this.scene ? this.scene.cellToClient(rect, { x, y }) : null;
+            },
             bench: (ms = 500) => this.scene?.bench(ms) ?? Promise.resolve(null),
         };
         api['home3d'] = probe;

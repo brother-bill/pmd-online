@@ -3532,17 +3532,26 @@
             },
             "view3d": {
                 "title": "Your home in 3D",
-                "intro": "Look around your room. Decorating happens in the 2D view.",
+                "intro": "Decorate your room in 3D. Everything you place here is in the 2D view too.",
                 "to-2d": "2D view",
                 "loading": "Building the room.",
                 "load-failed": "The 3D view could not load. The 2D view still works.",
                 "interrupted": "The 3D view stopped because the graphics device was reset.",
                 "recentre": "Recentre camera",
-                "controls": "Look around: drag, the arrow keys or a stick. Zoom: Q and E, the mouse wheel, a pinch or the triggers. R recentres.",
+                "controls": "Aim with the arrow keys, W A S D or the d-pad, or point at the room; Enter, A, a click or a tap places. Orbit with Z and X, a right-button drag, two fingers or the right stick. Zoom with minus and equals, the wheel, a pinch or the triggers. C or R3 recentres. Escape or B goes back to 2D.",
                 "description": "{{room}} in three dimensions, {{w}} by {{h}} squares. Furniture: {{pieces}}. Residents: {{residents}}.",
                 "several": "{{item}} ({{count}})",
                 "none": "none",
-                "no-room": "There is no room to show in 3D."
+                "no-room": "There is no room to show in 3D.",
+                "camera": {
+                    "label": "Camera",
+                    "orbit-left": "Orbit the camera left",
+                    "orbit-right": "Orbit the camera right",
+                    "raise": "Raise the camera",
+                    "lower": "Lower the camera",
+                    "zoom-in": "Zoom in",
+                    "zoom-out": "Zoom out"
+                }
             }
         },
         "fishing": {

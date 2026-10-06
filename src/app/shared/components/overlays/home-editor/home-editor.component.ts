@@ -7,6 +7,7 @@ import {
     computed,
     effect,
     inject,
+    input,
     signal,
     untracked,
     afterNextRender,
@@ -78,6 +79,20 @@ const REPEATING_ACTIONS: ReadonlySet<InputAction> = new Set([
 ]);
 
 /**
+ * The walker's keys as the four directions, in the 3D view only (ticket
+ * #1583, step 3: "arrows/WASD keep moving the cursor"). In 2D they are the
+ * walker's, and the editor never took them; in 3D there is no walker, and
+ * the dialog layer's own W/A/S/D mirror stands down for the docked editor
+ * (`DialogInputClaim.selfDriven`), so without this they did nothing.
+ */
+const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
+    w: INPUT_ACTIONS.HOME_UP,
+    a: INPUT_ACTIONS.HOME_LEFT,
+    s: INPUT_ACTIONS.HOME_DOWN,
+    d: INPUT_ACTIONS.HOME_RIGHT,
+};
+
+/**
  * The home placement editor's Angular half (design doc 22 §5.4/§5.5).
  *
  * The CURSOR lives in the Phaser scene, over the real room with the real
@@ -125,6 +140,9 @@ const REPEATING_ACTIONS: ReadonlySet<InputAction> = new Set([
     selector: 'app-home-editor',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '[class.docked]': 'docked()',
+    },
     imports: [
         PmdDialogFrameComponent,
         PmdTabStripComponent,
@@ -135,7 +153,7 @@ const REPEATING_ACTIONS: ReadonlySet<InputAction> = new Set([
     ],
     template: `
         <!-- The single house action row for keyboard, pad and touch. -->
-        @if (store.insideHouse() && !store.open()) {
+        @if (store.insideHouse() && !store.open() && !docked()) {
         <div class="house-dock">
             <button type="button" class="pmd-button dock-button" (click)="openEditor()">
                 {{ inputDevice.binding(actions.HOME_EDITOR) }} {{ t('story.home.editor.action.decorate') }}
@@ -165,7 +183,7 @@ const REPEATING_ACTIONS: ReadonlySet<InputAction> = new Set([
                     <app-pmd-tab-strip
                         #strip="pmdTabStrip"
                         class="tabs"
-                        owner="overlay"
+                        [owner]="docked() ? 'surface' : 'overlay'"
                         [tabs]="tabs()"
                         [selected]="activePane()"
                         [ariaLabel]="t('story.home.editor.title')"
@@ -353,11 +371,14 @@ const REPEATING_ACTIONS: ReadonlySet<InputAction> = new Set([
                          are not looking at. Playtest 2026-09-15: "it just
                          dead clicks a lot". A refusal that says why is the
                          difference between a rule and a bug. -->
+                    <!-- One live region at a time: while the 3D view is up,
+                         the docked copy speaks and this one, under the
+                         surface, is silent, or every line was read twice. -->
                     <p
                         class="announce"
                         [class.bad]="announcementIsRefusal()"
-                        role="status"
-                        aria-live="polite">
+                        [attr.role]="speaks() ? 'status' : null"
+                        [attr.aria-live]="speaks() ? 'polite' : 'off'">
                         {{ announcement() }}
                     </p>
                     <!-- Moved out of the cursor pane: the editor OPENS on the
@@ -485,6 +506,32 @@ const REPEATING_ACTIONS: ReadonlySet<InputAction> = new Set([
     `,
     styles: [
         `
+            /* Docked in the 3D view (ticket #1583, step 3): a DESIGN-SPACE
+               island inside the full view's screen space, so every length
+               below means what it means over the canvas. The surface zooms
+               by --ui-magnification; dividing that by the design font scale
+               leaves --ui-scale, which is the design box's own geometric
+               scale, and the font scale goes back to the design one. The
+               design box is this island, measured as a container (the root
+               below is the size container), not the canvas box. */
+            :host(.docked) {
+                position: absolute;
+                inset: 0;
+                z-index: 2;
+                display: block;
+                pointer-events: none;
+                zoom: calc(1 / var(--ui-design-font-scale, 3));
+                --ui-font-scale: var(--ui-design-font-scale, 3);
+                --ui-box-w: 100cqw;
+                --ui-box-h: 100cqh;
+            }
+
+            /* No chat pill floats over the full view, so the palette may
+               run to the bottom of the island. */
+            :host(.docked) .palette-frame {
+                bottom: 16px;
+            }
+
             .editor-root {
                 position: absolute;
                 inset: 0;
@@ -1078,6 +1125,16 @@ export class HomeEditorComponent {
     private readonly rendererPreference = inject(HomeRendererPreferenceService);
     private readonly home3dDevice = inject(HOME_3D_DEVICE);
     protected readonly VIEW_3D_BLOCK_KEYS = VIEW_3D_BLOCK_KEYS;
+    /**
+     * This copy is docked inside the 3D view's full view (ticket #1583,
+     * step 3) rather than over the canvas. The 2D copy stays mounted under
+     * the surface and stands down (its gate is `hasOpenDialogs`, which the
+     * surface holds); this one answers while the surface is being driven
+     * and no prompt is over it. Back (Escape, B) and the toggle lead to the
+     * 2D editor, still open; the room, the cursor and the hand are the
+     * store's, so nothing is handed over.
+     */
+    readonly docked = input(false);
     private readonly destroyRef = inject(DestroyRef);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -1243,16 +1300,26 @@ export class HomeEditorComponent {
         if (this.store.rooms().length > 1) {
             entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_ROOM_NEXT), key: 'story.home.editor.legend.room' });
         }
-        entries.push({
-            glyph: glyph(INPUT_ACTIONS.HOME_BACK),
-            key: held
-                ? 'story.home.editor.legend.put-back'
-                : pane === 'cursor'
-                  ? 'story.home.editor.legend.back'
-                  : 'story.home.editor.legend.close',
-        });
+        if (this.docked()) {
+            // In 3D, back and the toggle both lead to the 2D editor: one entry.
+            entries.push({
+                glyph: [glyph(INPUT_ACTIONS.HOME_BACK), glyph(INPUT_ACTIONS.HOME_VIEW_3D)]
+                    .filter(part => part !== '')
+                    .join(' / '),
+                key: 'story.home.view3d.to-2d',
+            });
+        } else {
+            entries.push({
+                glyph: glyph(INPUT_ACTIONS.HOME_BACK),
+                key: held
+                    ? 'story.home.editor.legend.put-back'
+                    : pane === 'cursor'
+                      ? 'story.home.editor.legend.back'
+                      : 'story.home.editor.legend.close',
+            });
+        }
         entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_DONE), key: 'story.home.editor.action.done' });
-        if (this.view3d()?.block === null) {
+        if (!this.docked() && this.view3d()?.block === null) {
             entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_VIEW_3D), key: 'story.home.editor.action.view-3d' });
         }
         return entries
@@ -1268,10 +1335,14 @@ export class HomeEditorComponent {
      */
     protected readonly view3d = computed<{ readonly block: Home3dDeviceBlock | null } | null>(() => {
         if (!this.store.open() || !this.home3d.enabled()) return null;
+        // Docked, the view is already up: there is nothing to ask the device.
+        if (this.docked()) return { block: null };
         return { block: untracked(() => this.home3dDevice()) };
     });
 
     protected readonly view3dGlyph = computed(() => this.inputDevice.binding(INPUT_ACTIONS.HOME_VIEW_3D));
+    /** Is this copy's live region the one that speaks? The 2D copy goes quiet under the 3D view. */
+    protected readonly speaks = computed(() => this.docked() || !this.home3d.isOpen());
 
     protected readonly roomName = computed(() => {
         const room = this.store.room();
@@ -1312,7 +1383,7 @@ export class HomeEditorComponent {
                 this.padHeld.add(event.action);
                 if (repeat && !REPEATING_ACTIONS.has(event.action as InputAction)) return;
                 // A confirm dialog on top owns the pad while it is up
-                if (this.dialogService.hasOpenDialogs()) return;
+                if (!this.inputLive()) return;
                 // Our registrations carry no keyboard keys — the keydown
                 // listener below owns those, because it can also see the
                 // modifiers and the focused element. Belt and braces.
@@ -1321,6 +1392,9 @@ export class HomeEditorComponent {
             });
 
         this.destroyRef.onDestroy(() => {
+            // The registrations are shared by name with the 2D copy, which
+            // outlives a docked one: only the 2D copy takes them down.
+            if (this.docked()) return;
             for (const action of [...HOME_EDITOR_ACTIONS, INPUT_ACTIONS.HOME_RESIDENTS]) this.gamepad.unregisterAction(action);
         });
 
@@ -1329,6 +1403,7 @@ export class HomeEditorComponent {
         effect(() => {
             const view = this.view3d();
             untracked(() => {
+                if (this.docked()) return;
                 if (view && view.block === null && this.rendererPreference.renderer() === '3d' && !this.home3d.isOpen()) {
                     void this.home3d.open();
                 }
@@ -1370,8 +1445,11 @@ export class HomeEditorComponent {
      */
     @HostListener('document:keydown', ['$event'])
     onKeydown(event: KeyboardEvent): void {
-        if (this.dialogService.hasOpenDialogs()) return;
-        const action = this.bindings.actionFor(event, HOME_EDITOR_ACTIONS);
+        if (!this.inputLive()) return;
+        // Docked, the surface's own Escape and toggle key run first and
+        // say so; the same press must not go back to 2D twice.
+        if (this.docked() && event.defaultPrevented) return;
+        const action = this.bindings.actionFor(event, HOME_EDITOR_ACTIONS) ?? this.walkerDirection(event);
         if (action === null) return;
         // Enter belongs to whatever the player has TABBED to — a focused
         // footer button must not both activate itself and fire the overlay's
@@ -1389,6 +1467,24 @@ export class HomeEditorComponent {
         }
         if (!this.dispatch(action, 'key')) return;
         event.preventDefault();
+    }
+
+    /**
+     * Is this copy the one input is for? Over the canvas: whenever nothing
+     * modal is up. Docked in the 3D view: whenever the surface is the thing
+     * being driven — its own modal hold is up the whole time, so that
+     * cannot be the question, but a prompt raised over it still wins.
+     */
+    private inputLive(): boolean {
+        return this.docked()
+            ? this.dialogService.drivesInput(this.host.nativeElement)
+            : !this.dialogService.hasOpenDialogs();
+    }
+
+    /** W/A/S/D as the directions — docked only, and never over a binding (`WALKER_DIRECTIONS`). */
+    private walkerDirection(event: KeyboardEvent): InputAction | null {
+        if (!this.docked() || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return null;
+        return WALKER_DIRECTIONS[event.key.toLowerCase()] ?? null;
     }
 
     private ownsConfirm(event: KeyboardEvent): boolean {
@@ -1493,7 +1589,8 @@ export class HomeEditorComponent {
     protected toggle3d(): boolean {
         const view = this.view3d();
         if (!view || view.block !== null) return false;
-        void this.home3d.show3d();
+        // Docked, this button is the pressed half: it leads back to 2D.
+        void (this.docked() ? this.home3d.show2d() : this.home3d.show3d());
         return true;
     }
 
@@ -1506,6 +1603,12 @@ export class HomeEditorComponent {
      * placing it somewhere.
      */
     protected back(): void {
+        // In 3D, back is the way to the 2D editor — which stays open, with
+        // the piece still in hand (ticket #1583, step 3).
+        if (this.docked()) {
+            void this.home3d.show2d();
+            return;
+        }
         const held = this.store.heldFurnitureId();
         if (held) this.store.cancelHeld();
         if (this.activePane() === 'cursor') this.showPane('palette', held);

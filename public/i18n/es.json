@@ -2647,17 +2647,26 @@
             },
             "view3d": {
                 "title": "Tu casa en 3D",
-                "intro": "Mira tu habitación desde todos los lados. La decoración se hace en la vista 2D.",
+                "intro": "Decora tu habitación en 3D. Todo lo que coloques aquí también está en la vista 2D.",
                 "to-2d": "Vista 2D",
                 "loading": "Construyendo la habitación.",
                 "load-failed": "No se pudo cargar la vista 3D. La vista 2D sigue funcionando.",
                 "interrupted": "La vista 3D se detuvo porque se reinició el dispositivo gráfico.",
                 "recentre": "Centrar la cámara",
-                "controls": "Mirar: arrastra, usa las flechas o un stick. Zoom: Q y E, la rueda del ratón, pellizcar o los gatillos. R centra la cámara.",
+                "controls": "Apunta con las flechas, W A S D o la cruceta, o señala la habitación; Intro, A, un clic o un toque coloca. Gira la cámara con Z y X, arrastrando con el botón derecho, con dos dedos o con el stick derecho. Zoom con menos e igual, la rueda, pellizcando o con los gatillos. C o R3 centra la cámara. Esc o B vuelve a 2D.",
                 "description": "{{room}} en tres dimensiones, {{w}} por {{h}} casillas. Muebles: {{pieces}}. Residentes: {{residents}}.",
                 "several": "{{item}} ({{count}})",
                 "none": "ninguno",
-                "no-room": "No hay ninguna habitación que mostrar en 3D."
+                "no-room": "No hay ninguna habitación que mostrar en 3D.",
+                "camera": {
+                    "label": "Cámara",
+                    "orbit-left": "Girar la cámara a la izquierda",
+                    "orbit-right": "Girar la cámara a la derecha",
+                    "raise": "Subir la cámara",
+                    "lower": "Bajar la cámara",
+                    "zoom-in": "Acercar",
+                    "zoom-out": "Alejar"
+                }
             }
         },
         "fishing": {

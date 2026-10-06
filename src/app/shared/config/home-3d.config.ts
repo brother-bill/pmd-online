@@ -12,6 +12,29 @@ export type Home3dQuality = 'full' | 'light';
 /** ~40 degrees either side of straight on: past that, a card's edge shows. */
 const FRONT_ARC = 0.7;
 
+/** What a camera key does in the 3D view (ticket #1583, step 3). */
+export type Home3dCameraKey = 'turnLeft' | 'turnRight' | 'zoomIn' | 'zoomOut' | 'recentre';
+
+/**
+ * The 3D view's camera keys, by `KeyboardEvent.key` (lower-cased).
+ *
+ * Not the lake's (`LAKE_KEYS`): there the arrows and W/A/S/D orbit, and
+ * here they move the editor's cursor. Not Q/E/R either, which the brief
+ * asked for: Q/E are the editor's pane tabs (`DIALOG_TAB_*`) and R turns
+ * the piece in hand (`HOME_ROTATE`). Whatever the player has bound to an
+ * editor action wins over this table anyway (`Home3dViewComponent`), so a
+ * remap can never make one key do two things.
+ */
+export const HOME_3D_CAMERA_KEYS: Readonly<Record<string, Home3dCameraKey>> = {
+    z: 'turnLeft',
+    x: 'turnRight',
+    '=': 'zoomIn',
+    '+': 'zoomIn',
+    '-': 'zoomOut',
+    _: 'zoomOut',
+    c: 'recentre',
+};
+
 export const HOME_3D = {
     cellWorld: 0.5,
     /**
@@ -53,6 +76,31 @@ export const HOME_3D = {
         zoomPerWheelPx: 0.001,
         zoomPerSec: 6,
         damping: 10,
+        // The left stick and the d-pad are the editor's; the triggers zoom
+        // only while they are not turning a list's page (the view does it).
+        leftStickOrbits: false,
+        triggersZoom: false,
+    },
+    /**
+     * Input (step 3). A press that moves less than `tapSlopPx` CSS px is a
+     * tap; more is a drag. One camera button press turns `buttonTurnRad`
+     * or zooms by `buttonZoom` world units.
+     */
+    input: {
+        tapSlopPx: 8,
+        buttonTurnRad: 0.25,
+        buttonZoom: 1,
+    },
+    /**
+     * The cursor (WCAG 2.4.11, 1.4.11): a floor outline 2 CSS px wide in
+     * white, inside a 2 px black band, so it holds against a light floor
+     * and a dark one alike — and a refused cell crosses it out, so the
+     * verdict is never colour alone. `ghostOpacity` is the held piece's card.
+     */
+    cursor: {
+        linePx: 2,
+        lift: 0.01,
+        ghostOpacity: 0.6,
     },
     fitPerWorldUnit: 1.15,
     /** The orbit's pivot, above the floor's centre. */

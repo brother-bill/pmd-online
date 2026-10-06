@@ -7,18 +7,27 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import { Home3dViewComponent } from '../../../../features/home-3d/home-3d-view.component';
 import { FullViewComponent } from '../full-view/full-view.component';
+import { HomeEditorComponent } from '../home-editor/home-editor.component';
 
 /**
- * The home in 3D, full view (ticket #1583, step 2) — the 3D half of the home
+ * The home in 3D, full view (ticket #1583) — the 3D half of the home
  * editor's 2D/3D toggle. The same chrome as the pond's lake and the 3D café
  * (`FullViewComponent`: the pane's zoom, the modal gate that stands the
- * editor and the walker down, the pad claim, the focus trap and its return,
- * Escape and B), opened through `Home3dOverlayService`.
+ * walker and the 2D editor down, the pad claim, the focus trap and its
+ * return, Escape), opened through `Home3dOverlayService`.
  *
- * Its one control is the mirror of the editor's "3D view" button: "2D
- * view", which writes the preference back to 2D and takes the surface down.
+ * Step 3 edits here. The editor itself is DOCKED inside the surface, as the
+ * café's planner is: no scrim, the room live beside it, and inside the
+ * focus trap, which would otherwise make it unreachable. It is the same
+ * `HomeEditorComponent` over the same `HomeEditorStore`, so every verb,
+ * key and button is the 2D editor's; the 2D copy under the surface stands
+ * down while this one is up. The surface's claim is `selfDriven`: the
+ * docked editor reads its own d-pad, A and B, as it does over the canvas.
+ *
+ * "2D view" writes the preference back to 2D and takes the surface down.
  * Escape, the pad's B and the toggle's own binding (V / L3 by default) do
- * the same — every route out lands in the 2D editor, where the editing is.
+ * the same — every route out lands in the 2D editor, still open, with the
+ * same piece in hand.
  *
  * The view is behind `@defer`, the only import of `features/home-3d`, so
  * three.js is fetched when a player first switches and never before.
@@ -27,12 +36,12 @@ import { FullViewComponent } from '../full-view/full-view.component';
     selector: 'app-home-3d-overlay',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FullViewComponent, Home3dViewComponent],
+    imports: [FullViewComponent, Home3dViewComponent, HomeEditorComponent],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
     },
     template: `
-        <app-full-view class="home3d" labelledBy="home3d-title" (dismiss)="to2d()">
+        <app-full-view class="home3d" labelledBy="home3d-title" [selfDriven]="true" (dismiss)="to2d()">
             <div class="bar">
                 <div class="bar-info">
                     <h2 id="home3d-title" class="title">{{ t('story.home.view3d.title') }}</h2>
@@ -55,6 +64,9 @@ import { FullViewComponent } from '../full-view/full-view.component';
                 } @error {
                     <p class="room-status" role="alert">{{ t('story.home.view3d.load-failed') }}</p>
                 }
+                <!-- The editor, docked over the room with no scrim (the
+                     café planner's way), so the room stays live beside it. -->
+                <app-home-editor [docked]="true" />
             </div>
         </app-full-view>
     `,
