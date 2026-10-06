@@ -70,16 +70,22 @@ const GRACE = BALANCE.confirmGraceMs;
 const OPENED = 80_000;
 const TINY_WOODS = DUNGEON_REGISTRY[0];
 /**
- * A dungeon that caps a first clear: only one recommended for
- * `BALANCE.firstClearCapMinRecommendedLevel` (70) or higher does (owner,
- * 2026-10-06). The boundary one — exactly Lv 70 — so the gate is shown
- * capping at the threshold itself.
+ * Only a dungeon recommended for `BALANCE.firstClearCapMinRecommendedLevel`
+ * (70) or higher caps a first clear (owner, 2026-10-06). The gate's list is
+ * windowed, so each dungeon here is one its region's scoped gate (as the
+ * world map opens it) shows on the first page: the first of the Sunless Span
+ * (Chasm Cave, Lv 72), which caps, and the one just under the threshold
+ * (Murky Cave, Lv 69), which does not. The exact-70 boundary is pinned in
+ * `progression/first-clear-cap.spec.ts`.
  */
 const CAP_MIN = BALANCE.firstClearCapMinRecommendedLevel;
-const CAPPING = DUNGEON_REGISTRY.find(def => dungeonLevel(def.index) === CAP_MIN)!;
+const CAPPING = DUNGEON_REGISTRY.find(def => placementFor(def.id)?.regionId === 'the-sunless-span')!;
 const CAPPING_ROW = new RegExp(CAPPING.displayName, 'i');
-const UNLOCKED = new Set([TINY_WOODS.id, CAPPING.id]);
-const ARRIVED = new Set(['the-hometown-wilds', placementFor(CAPPING.id)!.regionId]);
+const CAPPING_SCOPE = { regionId: placementFor(CAPPING.id)!.regionId };
+const JUST_UNDER = DUNGEON_REGISTRY.find(def => dungeonLevel(def.index) === CAP_MIN - 1)!;
+const JUST_UNDER_ROW = new RegExp(JUST_UNDER.displayName, 'i');
+const JUST_UNDER_SCOPE = { regionId: placementFor(JUST_UNDER.id)!.regionId };
+const UNLOCKED = new Set([TINY_WOODS.id, CAPPING.id, JUST_UNDER.id]);
 
 describe('the dungeon gate: info first, then an explicit confirm', () => {
     const buttons = new Subject<{ action: string; type: 'down' | 'up' }>();
@@ -119,7 +125,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                     provide: ProgressService,
                     useValue: {
                         isUnlocked: (id: string) => UNLOCKED.has(id),
-                        isRegionArrived: (id: string) => ARRIVED.has(id),
+                        isRegionArrived: (id: string) => id === 'the-hometown-wilds',
                         isCleared: () => cleared,
                     },
                 },
@@ -297,18 +303,19 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
         const rules = () => [...pane().querySelectorAll('.rules li')].map(li => li.textContent?.trim());
         const partyRows = () => [...pane().querySelectorAll('.rows .row')].map(li => li.textContent ?? '');
         const terms = () => fill('dungeon_select.info.first_clear.terms', { min: CAP_MIN });
-        const cap = CAP_MIN;
+        const cap = dungeonLevel(CAPPING.index);
 
-        it('found the boundary dungeon, recommended for exactly Lv 70, and can reach it', () => {
+        it('found a dungeon that caps and one just under the threshold', () => {
             expect(CAP_MIN).toBe(70);
-            expect(CAPPING).toBeDefined();
-            expect(placementFor(CAPPING.id)).toBeDefined();
+            expect(cap).toBeGreaterThanOrEqual(CAP_MIN);
+            expect(cap).toBeLessThan(80);
+            expect(dungeonLevel(JUST_UNDER.index)).toBe(CAP_MIN - 1);
         });
 
         it('before the first clear, states the cap and who it touches, in words', async () => {
             cleared = false;
             partyLevel = 80;
-            await open();
+            await open(CAPPING_SCOPE);
             row(CAPPING_ROW).click();
             await settle();
 
@@ -324,7 +331,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                 terms(),
             ]);
             expect(rules()[0]).toBe(`First clear: party capped to Lv ${cap}`);
-            expect(rules()[2]).toContain('Only dungeons recommended for Lv 70+ cap a first clear.');
+            expect(rules()[2]).toContain(`Only dungeons recommended for Lv ${CAP_MIN}+ cap a first clear.`);
             // The party list says it per member: Piplup capped, Turtwig (Lv 2) not
             const [piplup, turtwig] = partyRows();
             expect(piplup).toContain(
@@ -337,7 +344,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
         it('says so when nobody in the party is over the cap', async () => {
             cleared = false;
             partyLevel = 1;
-            await open();
+            await open(CAPPING_SCOPE);
             row(CAPPING_ROW).click();
             await settle();
 
@@ -346,7 +353,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
 
         it('once cleared, says nothing about a cap', async () => {
             partyLevel = 80;
-            await open();
+            await open(CAPPING_SCOPE);
             row(CAPPING_ROW).click();
             await settle();
 
@@ -357,15 +364,21 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
         it('a dungeon recommended below Lv 70 shows no cap line at all, even before the first clear', async () => {
             cleared = false;
             partyLevel = 80;
-            expect(dungeonLevel(TINY_WOODS.index)).toBeLessThan(CAP_MIN);
-            await open();
-            row(/tiny woods/i).click();
-            await settle();
+            for (const [scope, pattern] of [
+                [{}, /tiny woods/i],
+                [JUST_UNDER_SCOPE, JUST_UNDER_ROW],
+            ] as const) {
+                const { ref } = await open(scope);
+                row(pattern).click();
+                await settle();
 
-            expect(pane().querySelector('.rules')).toBeNull();
-            expect(info()!.textContent).not.toContain('capped');
-            const [piplup] = partyRows();
-            expect(piplup).toContain(fill('dungeon_select.info.member_level', { level: 80 }));
+                expect(pane().querySelector('.rules'), String(pattern)).toBeNull();
+                expect(info()!.textContent, String(pattern)).not.toContain('capped');
+                const [piplup] = partyRows();
+                expect(piplup).toContain(fill('dungeon_select.info.member_level', { level: 80 }));
+                ref.close();
+                await settle();
+            }
         });
 
         /**
@@ -384,7 +397,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                 cleared = false;
                 partyLevel = 80;
                 peers = [VETERAN, ROOKIE];
-                await open();
+                await open(CAPPING_SCOPE);
                 row(CAPPING_ROW).click();
                 await settle();
 
@@ -413,7 +426,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
             it('once you have cleared it, says a teammate’s first clear may still cap the party', async () => {
                 partyLevel = 80;
                 peers = [VETERAN];
-                await open();
+                await open(CAPPING_SCOPE);
                 row(CAPPING_ROW).click();
                 await settle();
 
@@ -441,8 +454,8 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                 cleared = false;
                 partyLevel = 80;
                 peers = [VETERAN, ROOKIE];
-                await open();
-                row(/tiny woods/i).click();
+                await open(JUST_UNDER_SCOPE);
+                row(JUST_UNDER_ROW).click();
                 await settle();
 
                 expect(pane().querySelector('.rules')).toBeNull();
