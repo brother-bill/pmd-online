@@ -29,7 +29,7 @@ function centre(col: number, row: number) {
 }
 
 /** The camera at the view's own start pose (and two more), aimed at the room. */
-function camera(az = HOME_3D.orbit.startAzimuth, polar = HOME_3D.orbit.startPolar): THREE.PerspectiveCamera {
+function camera(az: number = HOME_3D.orbit.startAzimuth, polar: number = HOME_3D.orbit.startPolar): THREE.PerspectiveCamera {
     const cam = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, 16 / 9, HOME_3D.cameraNear, HOME_3D.cameraFar);
     const pivot = new THREE.Vector3(shell.centre.x, shell.centre.y, shell.centre.z);
     const dist = Math.max(HOME_3D.orbit.startDistance, shell.span * HOME_3D.fitPerWorldUnit);
