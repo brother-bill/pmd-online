@@ -1,4 +1,7 @@
+import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
+import { homeStyleTrim, roomSurfaces } from '../../../shared/config/home-style.config';
+import type { HomeStyleDef } from '../../../shared/config/home-style.config';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
 import { atlasSwatch, isSheetSwatch } from '../../../shared/config/swatch-registry';
@@ -10,6 +13,7 @@ import {
 } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import {
     CELL_PX,
+    WALL_FACE_PX,
     cellToWorld,
     propDepth,
     worldToCell,
@@ -35,6 +39,19 @@ import { drawPlacedItem, type ShadowArt } from './placed-props';
  * `loadSwatchAtlases()` pulls the ≤ 2 a room names before the set is built
  * and redraws when one lands, the same lifecycle `loadSwatchSheets()` has for
  * the animated half. This file only ever asks whether the art is there.
+ *
+ * A room with no swatch of its own is not flat colour any more (ticket
+ * #1583): it draws its STRUCTURE's default wall and floor
+ * (`home-style.config.ts`) through exactly the same three-step preference,
+ * so flat colour is now only what a room looks like while its art is still
+ * on the wire.
+ *
+ * The back wall is a two-cell FACE (`WALL_FACE_PX`): row 0, which the rules
+ * own, plus the row above it, which is only picture. A style wall sheet is
+ * one 16×32 column of it; anything else stacks its 16px tile twice. Thin
+ * side-wall strips, a front lip with a gap at the door, a contact shadow at
+ * the wall's foot and a lit threshold make the box read as a room; the
+ * scene adds the style's ambient tint (`applyRoomLight`).
  *
  * The final form (a Tiled room template re-skinned through the 47-rule
  * autotiler) is doc 22 §3.3's "Final"; it changes THIS FILE only, because
@@ -69,9 +86,15 @@ export const INTERIOR_DEPTH = 0;
  */
 const DEPTH = {
     floorSkin: INTERIOR_DEPTH + 1,
+    /** The lit door cell: over the floor's tile, under everything on it. */
+    threshold: INTERIOR_DEPTH + 1.5,
     wallSkin: INTERIOR_DEPTH + 2,
     floorLayer: INTERIOR_DEPTH + 3,
     rug: INTERIOR_DEPTH + 4,
+    /** The wall's contact shadow — light falls on a rug as well. */
+    shadow: INTERIOR_DEPTH + 4.4,
+    /** Side-wall strips and the front lip, under the residents' feet. */
+    trim: INTERIOR_DEPTH + 4.5,
     wall: INTERIOR_DEPTH + 5,
     object: INTERIOR_DEPTH + 6,
     /** Shares the object band; `residentDepth()` is how the scene reads it. */
@@ -105,7 +128,17 @@ const ROW_TIE_BREAK = 0.005;
 export interface InteriorSetOptions {
     scene: Phaser.Scene;
     room: RoomLayout;
-    /** Room origin in world pixels (top-left of cell 0,0). */
+    /**
+     * The structure's interior skin (ticket #1583): the wall and floor drawn
+     * wherever the room has no swatch, and the colour of its trim. Required,
+     * so no caller can forget it and quietly bring the flat brown box back.
+     */
+    style: HomeStyleDef;
+    /**
+     * Room origin in world pixels (top-left of cell 0,0). The wall face
+     * reaches `WALL_FACE_PX - CELL_PX` above it, so the caller leaves that
+     * much room (`ROOM_ORIGIN`).
+     */
     originX: number;
     originY: number;
     /** Show the PLACEHOLDER labels (?debug only, fleet acceptance rule). */
@@ -240,22 +273,27 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
     };
 
     /**
-     * One cell of wall or floor. A sheet skin is a SPRITE per cell, phased by
-     * `cellPhase` — never a random offset: the room is redrawn from scratch
-     * on every editor commit, and a visitor draws the same wall from the
-     * snapshot's cells.
+     * One tile of wall or floor, at a world position and size. A sheet skin
+     * is a SPRITE per tile, phased by `cellPhase` — never a random offset:
+     * the room is redrawn from scratch on every editor commit, and a visitor
+     * draws the same wall from the snapshot's cells.
      */
-    const drawCell = (skin: Skin | null, x: number, y: number, isWall: boolean): void => {
-        const world = cellToWorld(origin, x, y);
+    const drawTile = (
+        skin: Skin | null,
+        world: { x: number; y: number },
+        size: { w: number; h: number },
+        cell: { x: number; y: number },
+        isWall: boolean,
+    ): void => {
         const depth = isWall ? DEPTH.wallSkin : DEPTH.floorSkin;
         if (skin?.kind === 'sheet') {
             const sprite = scene.add
                 .sprite(world.x, world.y, skin.handle.texture, skin.handle.stillFrame)
                 .setOrigin(0)
-                .setDisplaySize(CELL_PX, CELL_PX)
+                .setDisplaySize(size.w, size.h)
                 .setDepth(depth);
             playAnimatedProp(sprite, skin.handle, {
-                phase: cellPhase(x, y),
+                phase: cellPhase(cell.x, cell.y),
                 reducedMotion: options.reducedMotion,
             });
             objects.push(sprite);
@@ -266,24 +304,142 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
                 scene.add
                     .image(world.x, world.y, skin.key, skin.frame)
                     .setOrigin(0)
-                    .setDisplaySize(CELL_PX, CELL_PX)
+                    .setDisplaySize(size.w, size.h)
                     .setDepth(depth),
             );
             return;
         }
         objects.push(
             scene.add
-                .rectangle(world.x, world.y, CELL_PX, CELL_PX, isWall ? 0x6b5a48 : 0xd9b06a)
+                .rectangle(world.x, world.y, size.w, size.h, isWall ? 0x6b5a48 : 0xd9b06a)
                 .setOrigin(0)
                 .setDepth(depth),
         );
     };
 
+    /**
+     * One column of the back wall's face (`WALL_FACE_PX`, ticket #1583).
+     *
+     * A style wall sheet IS a column — 24×48 source, drawn at 16×32 — so it
+     * is one sprite. A player's wallpaper (an atlas tile, or a fill strip) is
+     * a 16px cell, so it is stacked to the face's height; flat colour is one
+     * rectangle either way. The face ends on row 0's bottom edge, which is
+     * the wall line the rules and the hung art both use.
+     */
+    const drawWallColumn = (skin: Skin | null, x: number, wholeColumn: boolean): void => {
+        const wallLine = cellToWorld(origin, x, 1);
+        const top = { x: wallLine.x, y: wallLine.y - WALL_FACE_PX };
+        if (!skin || (skin.kind === 'sheet' && wholeColumn)) {
+            drawTile(skin, top, { w: CELL_PX, h: WALL_FACE_PX }, { x, y: 0 }, true);
+            return;
+        }
+        for (let row = 0; row < WALL_FACE_PX / CELL_PX; row++) {
+            drawTile(
+                skin,
+                { x: top.x, y: top.y + row * CELL_PX },
+                { w: CELL_PX, h: CELL_PX },
+                // The phase of the row ABOVE the room is -1's, so the two
+                // halves of a column never pulse in lockstep either.
+                { x, y: row - (WALL_FACE_PX / CELL_PX - 1) },
+                true,
+            );
+        }
+    };
+
+    /**
+     * Trim and light (ticket #1583) — the four things that turn a skinned
+     * box into a room. Every number is `BALANCE.homeInterior`'s.
+     *
+     *  - the CONTACT SHADOW the wall casts on floor row 1, two stacked bands
+     *    so it darkens toward the wall rather than ending in a hard line;
+     *  - the SIDE-WALL strips down both edges of the floor;
+     *  - the FRONT LIP along the bottom edge, broken at the door;
+     *  - the THRESHOLD, lit from outside: a soft wash over the door cell and
+     *    a brighter sill in the lip's gap, where the dark `0x3a2c20` square
+     *    used to read as a hole in the floor.
+     *
+     * Depths: the shadow sits over the floor and the rugs (light falls on a
+     * rug too), the trim over that, and all of it under the wall art, the
+     * furniture and the residents, which stand in front of the room's edges.
+     */
+    const drawTrimAndLight = (): void => {
+        const tuning = BALANCE.homeInterior;
+        const trim = homeStyleTrim(options.style.id);
+        const width = room.w * CELL_PX;
+        const floorTop = cellToWorld(origin, 0, 1);
+        const floorBottom = cellToWorld(origin, 0, room.h).y;
+
+        const shadow = tuning.wallShadow;
+        for (const px of [shadow.px, Math.ceil(shadow.px / 2)]) {
+            objects.push(
+                scene.add
+                    .rectangle(floorTop.x, floorTop.y, width, px, 0x000000, shadow.alpha)
+                    .setOrigin(0)
+                    .setDepth(DEPTH.shadow),
+            );
+        }
+
+        const floorHeight = floorBottom - floorTop.y;
+        for (const x of [floorTop.x, floorTop.x + width - tuning.sidePx]) {
+            objects.push(
+                scene.add
+                    .rectangle(x, floorTop.y, tuning.sidePx, floorHeight, trim)
+                    .setOrigin(0)
+                    .setDepth(DEPTH.trim),
+            );
+        }
+
+        // The doorway, drawn where the rules say it is (never stored, so the
+        // picture and the validator can never disagree)
+        const door = roomDoor(room);
+        const doorWorld = cellToWorld(origin, door.x, door.y);
+        const lipY = floorBottom - tuning.lipPx;
+        const segments = [
+            { from: floorTop.x, to: doorWorld.x },
+            { from: doorWorld.x + CELL_PX, to: floorTop.x + width },
+        ];
+        for (const { from, to } of segments) {
+            if (to <= from) continue;
+            objects.push(
+                scene.add
+                    .rectangle(from, lipY, to - from, tuning.lipPx, trim)
+                    .setOrigin(0)
+                    .setDepth(DEPTH.trim),
+            );
+        }
+        objects.push(
+            scene.add
+                .rectangle(
+                    doorWorld.x,
+                    doorWorld.y,
+                    CELL_PX,
+                    CELL_PX,
+                    tuning.door.colour,
+                    tuning.door.alpha,
+                )
+                .setOrigin(0)
+                .setDepth(DEPTH.threshold),
+            scene.add
+                .rectangle(
+                    doorWorld.x,
+                    lipY,
+                    CELL_PX,
+                    tuning.lipPx,
+                    tuning.door.colour,
+                    tuning.door.sillAlpha,
+                )
+                .setOrigin(0)
+                .setDepth(DEPTH.threshold),
+        );
+    };
+
     const draw = () => {
         const width = room.w * CELL_PX;
-        const height = room.h * CELL_PX;
+        // The face reaches above row 0; the void has to cover it too.
+        const faceAbove = WALL_FACE_PX - CELL_PX;
+        const height = room.h * CELL_PX + faceAbove;
         const centreX = options.originX + width / 2;
-        const centreY = options.originY + height / 2;
+        const centreY = options.originY - faceAbove + height / 2;
 
         // The void beyond the walls, so the exterior never shows through
         objects.push(
@@ -292,29 +448,28 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
                 .setDepth(INTERIOR_DEPTH),
         );
 
-        // Floor and back wall, skinned from the chosen swatches when their
-        // art is loaded and flat-coloured when it is not. Resolved ONCE per
-        // draw, not per cell: a 12×8 room is 96 cells and the answer is the
-        // same for every one of them.
-        const floorSkin = skinFor(room.floor, 'floor');
-        const wallSkin = skinFor(room.wallpaper, 'wall');
-        for (let y = 0; y < room.h; y++) {
+        // Floor and back wall, skinned from the room's swatches — or, where
+        // it has none, its structure's (`roomSurfaces`) — when their art is
+        // loaded, and flat-coloured when it is not. Resolved ONCE per draw,
+        // not per cell: a 12×8 room is 96 cells and the answer is the same
+        // for every one of them.
+        const surfaces = roomSurfaces(room, options.style);
+        const floorSkin = skinFor(surfaces.floor, 'floor');
+        const wallSkin = skinFor(surfaces.wall, 'wall');
+        for (let x = 0; x < room.w; x++) drawWallColumn(wallSkin, x, surfaces.wallIsFace);
+        for (let y = 1; y < room.h; y++) {
             for (let x = 0; x < room.w; x++) {
-                const isWall = y === 0;
-                drawCell(isWall ? wallSkin : floorSkin, x, y, isWall);
+                drawTile(
+                    floorSkin,
+                    cellToWorld(origin, x, y),
+                    { w: CELL_PX, h: CELL_PX },
+                    { x, y },
+                    false,
+                );
             }
         }
 
-        // The doorway, drawn where the rules say it is (never stored, so the
-        // picture and the validator can never disagree)
-        const door = roomDoor(room);
-        const doorWorld = cellToWorld(origin, door.x, door.y);
-        objects.push(
-            scene.add
-                .rectangle(doorWorld.x, doorWorld.y, CELL_PX, CELL_PX, 0x3a2c20)
-                .setOrigin(0)
-                .setDepth(DEPTH.floorSkin + 0.5),
-        );
+        drawTrimAndLight();
 
         for (const item of room.placed) drawPiece(item);
     };
