@@ -40,7 +40,9 @@
  * A still row is drawn from its WHOLE image (`load.image`, however many
  * frames the manifest thinks it has — `Fireplace.None` is a 2-frame strip
  * drawn as one picture today); an `animated` row from its strip's first
- * frame, which is what `SheetLoaderService` puts on screen.
+ * frame, which is what `SheetLoaderService` puts on screen. A row with a
+ * `rotatedTexture` has that PNG read by the same rules, judged as its rot-1
+ * view and drawn on the sheet at rot 1 and 3.
  *
  * It is a report, not a gate: it exits 0 whatever the verdicts are, and 1
  * only when it could not run (a manifest it could not read, an undecodable
@@ -258,11 +260,17 @@ function text(canvas: Canvas, x: number, y: number, value: string, colour: Rgba)
     }
 }
 
+interface Art {
+    image: RgbaImage;
+    frame: { x: number; y: number; w: number; h: number };
+}
+
 interface Piece {
     def: FurnitureDef;
     audit: ProjectionAudit;
-    image: RgbaImage | null;
-    frame: { x: number; y: number; w: number; h: number } | null;
+    art: Art | null;
+    /** The `rotatedTexture` drawing, which rot 1 and 3 draw instead. */
+    rotated: Art | null;
 }
 
 interface Tile {
@@ -326,8 +334,9 @@ function drawTile(canvas: Canvas, tile: Tile, x0: number, y0: number): void {
 
     // The art, exactly where the game puts it: origin (0.5, 1) at the box's x/y.
     const box = propDrawBox(piece.def, { x: 0, y: 0, rot }, { x: ox, y: oy });
-    if (piece.image && piece.frame) {
-        const { image, frame } = piece;
+    const art = box.sheet === piece.def.baseTexture ? piece.art : piece.rotated;
+    if (art) {
+        const { image, frame } = art;
         const left = Math.round(box.x - box.w / 2);
         const top = Math.round(box.y - box.h);
         for (let j = 0; j < box.h; j++) {
@@ -394,13 +403,17 @@ async function main(): Promise<void> {
     const queue = [...defs];
     const work = async () => {
         for (let def = queue.shift(); def; def = queue.shift()) {
-            const sheet = def.baseTexture ? sheets.get(def.baseTexture) : undefined;
-            if (def.baseTexture && !sheet) unlisted.push(`${def.id} (${def.baseTexture})`);
-            const image = sheet ? await readPng(sheet) : null;
-            if (sheet && !image) unstaged.push(def.id);
-            const frame = sheet && image ? drawnFrame(def, sheet, image) : null;
-            const silhouette: Silhouette | null = image && frame ? measureSilhouette(image, frame) : null;
-            pieces.push({ def, audit: auditRow(def, silhouette), image, frame });
+            const read = async (key: string | undefined): Promise<Art | null> => {
+                const sheet = key ? sheets.get(key) : undefined;
+                if (key && !sheet) unlisted.push(`${def.id} (${key})`);
+                const image = sheet ? await readPng(sheet) : null;
+                if (sheet && !image) unstaged.push(def.id);
+                return sheet && image ? { image, frame: drawnFrame(def, sheet, image) } : null;
+            };
+            const art = await read(def.baseTexture);
+            const rotated = await read(def.rotatedTexture);
+            const silhouette = (of: Art | null): Silhouette | null => of && measureSilhouette(of.image, of.frame);
+            pieces.push({ def, audit: auditRow(def, silhouette(art), silhouette(rotated)), art, rotated });
         }
     };
     await Promise.all(Array.from({ length: FROM ? 1 : 8 }, work));

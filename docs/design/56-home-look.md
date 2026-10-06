@@ -1,7 +1,8 @@
 # 56 — How a home looks
 
 **Status 2026-10-06: DECIDED, partly built.** Written for ticket #1583
-(part 1) from the owner's playtest of 2026-10-06. Furniture "does not sit on
+(part 1) from the owner's playtest of 2026-10-06. Part 3 applied the audit
+(§1.3, "Applied"). Furniture "does not sit on
 the floor", and the Driftwood Table is angled against the floor plane. This
 doc records the planning decisions for #1583. Part 1 builds only the
 projection audit in §1.3. The rest of #1583's tickets build the other
@@ -42,10 +43,14 @@ dungeons and the PMDO dump props already use.
   row 0 (`interior-set.ts`, `y === 0`), and wall items stand feet-anchored on
   its bottom edge. The extra cell and the centring are later #1583 work.
 - **Mirroring** (`flipX` at rot 1 and 2, `furniture-draw.ts`) is allowed only
-  for **square footprints**. A rotatable non-square piece needs its own
-  rot-1 drawing. `artSize()` draws a declared `art` unchanged at every
-  rotation, so with one picture the piece sticks out sideways at rot 1, or is
-  squashed when it declares no `art`.
+  for **square footprints**, and since #1583 part 3 `propDrawBox` mirrors
+  nothing else. A rotatable non-square piece needs its own rot-1 drawing:
+  `rotatedTexture` (the `objects/` key drawn at rot 1 and 3) and `artRot`
+  (that view's display box, with its own `feet`). Until a row has them,
+  `artSize()` draws one picture at every rotation, so the piece sticks out
+  sideways at rot 1, or is squashed when it declares no `art`. `rotations`
+  is never lowered to hide that: `validatePlacement` refuses
+  `rot >= rotations`, so every saved rot-1 placement would turn invalid.
 
 ### 1.2 What a fix may change
 
@@ -54,7 +59,7 @@ A row that breaks the rule gets one of three verdicts:
 | Verdict | Meaning | What changes |
 | --- | --- | --- |
 | `ok` | Drawn in the projection | Nothing |
-| `fix-anchor` | The art is right, but it is placed wrong | `art` (display size), `feet` (display px to lower the sprite) and/or `footprint` |
+| `fix-anchor` | The art is right, but it is placed wrong | `art` (display size), `feet` (display px to lower the sprite; the shadow stays on the contact line) and/or `footprint` |
 | `new-art` | No placement makes it right | The PNG is redrawn |
 
 **A footprint may only shrink.** A smaller footprint can never make a saved
@@ -115,6 +120,24 @@ The Driftwood Table is `new-art` under (d). Under (b) alone it would be
 The JSON keeps that fix. The `new-art` rows are the redraw list for #1583's
 art ticket. The audit is a report, not a gate: re-run it after art lands,
 and commit the JSON.
+
+**Applied 2026-10-06** (#1583 part 3). Every `fix-anchor` verdict is now on
+its registry row: twelve `feet`, three `art` boxes (the open chest, the
+mission board and the little house, each 64×64) and one shrink (the hot
+spring, 2×2 → 2×1). The re-run reads **209 `ok`, 0 `fix-anchor`, 49
+`new-art`**, and only those 16 rows moved. `furniture-registry.spec.ts` now
+fails on a `fix-anchor` left in the committed JSON, and on a JSON that no
+longer describes the registry (ids, footprint, rotations, art, sheet). The
+audit knows the new fields: (c) measures what `feet` leaves, (e) clears only
+for a `rotatedTexture`, and that rot-1 view is held to (a), (b), (c) and (f).
+A miss there is `new-art`, because the rot-1 drawing is new art.
+
+The **Driftwood Table keeps 2×2** for now. (b) would allow 2×1, but the
+table has `rotations: 2`. A 2×1 footprint is not square, so at rot 1 it
+stands on 1×2 cells and still draws its 32 px picture, a cell wider than
+the cells it now claims, over cells the shrink just freed. That adds an
+(e) finding to a row that is already `new-art`. Its redraw (the art ticket)
+is the fix, and that ticket can take the footprint to 2×1 as it lands.
 
 ## 2. Home styles
 

@@ -28,8 +28,9 @@ import type { PlacedItem } from './placement';
  *  2. **Feet-anchoring.** The sprite's origin is bottom-centre, planted on
  *     the bottom row of the footprint. Art may overhang UPWARD (that is what
  *     makes a tall thing read as tall) and never sideways (doc 31 §3's spec
- *     for a new sheet). A wall item's footprint is the wall row, so the same
- *     rule puts its bottom on the wall line with no special case.
+ *     for a new sheet). A PNG with empty rows under its feet declares
+ *     `feet` (doc 56 §1.2), and the sprite drops by that much so the feet,
+ *     not the padding, meet the floor. Wall items hang instead (below).
  *
  *  3. **Depth by the BOTTOM cell.** Doc 31 §2.3 says "depth by the
  *     footprint's bottom cell so a tall bookshelf sorts with the residents
@@ -78,8 +79,21 @@ export interface PropDrawBox {
     h: number;
     /** Footprint row the piece stands on — the depth key. */
     bottomRow: number;
-    /** 2- and 4-rotation props reuse one sheet mirrored (interim, doc 22 §8). */
+    /**
+     * How far `y` sits below the contact line, in display px — the PNG's
+     * empty space under the feet (`FurnitureDef.feet`). The piece TOUCHES the
+     * floor at `y - feet`, which is where its shadow and any mark at its feet
+     * go.
+     */
+    feet: number;
+    /**
+     * Mirrored at rot 1 and 2 — a SQUARE footprint only (doc 56 §1.1). A
+     * mirrored square stands on the same cells; a non-square piece turned a
+     * quarter does not, so it never mirrors and gets `artRot` instead.
+     */
     flipX: boolean;
+    /** The `objects/` key this rotation draws: `rotatedTexture` at rot 1/3 when declared. */
+    sheet: string;
 }
 
 /** Room origin in world pixels (top-left of cell 0,0). */
@@ -91,15 +105,33 @@ export interface RoomOrigin {
 /**
  * The display size of a piece's art.
  *
- * A declared `art` is used AS IS at every rotation: rotating a 2-rotation
- * prop mirrors one sheet (there are no directional furniture sheets yet), so
- * the picture's size does not change with `rot`. An undeclared one follows
- * the rotated footprint, which is exactly what the pre-D2 renderer drew.
+ * At rot 1 and 3 a declared `artRot` wins: that is the turned view's own box
+ * (doc 56 §1.1, ticket #1583). Otherwise a declared `art` is used AS IS at
+ * every rotation — a square piece mirrors one sheet, so the picture's size
+ * does not change with `rot`. An undeclared one follows the rotated
+ * footprint, which is exactly what the pre-D2 renderer drew.
  */
 export function artSize(def: FurnitureDef, rot: number): ArtSize {
+    if (rot % 2 === 1 && def.artRot) return { w: def.artRot.w, h: def.artRot.h };
     if (def.art) return { w: def.art.w, h: def.art.h };
     const footprint = rotatedFootprint(def, rot);
     return { w: footprint.w * CELL_PX, h: footprint.h * CELL_PX };
+}
+
+/** True when this rotation draws the turned view's own PNG (`rotatedTexture`). */
+export function drawsRotatedTexture(def: FurnitureDef, rot: number): boolean {
+    return rot % 2 === 1 && !!def.rotatedTexture;
+}
+
+/**
+ * Display px the sprite drops below the contact line at this rotation
+ * (`FurnitureDef.feet`, or `artRot.feet` for the turned view). Zero for a
+ * wall piece, which hangs.
+ */
+export function feetOffset(def: FurnitureDef, rot: number): number {
+    if (def.layer === 'wall') return 0;
+    if (rot % 2 === 1 && def.artRot) return def.artRot.feet ?? 0;
+    return def.feet ?? 0;
 }
 
 /** Where a room cell sits in world pixels. */
@@ -121,6 +153,7 @@ export function worldToCell(origin: RoomOrigin, worldX: number, worldY: number):
  * The sprite stands with its bottom edge on the bottom of its LAST footprint
  * row and its centre on the middle of the footprint's width, so the art grows
  * upward out of the cells it occupies rather than being squeezed into them.
+ * A declared `feet` lowers it by the PNG's empty rows below the feet.
  *
  * Wall pieces are the one exception: they HANG, centred on the
  * `WALL_FACE_PX` face rather than standing on the wall line, because a
@@ -134,17 +167,21 @@ export function propDrawBox(
 ): PropDrawBox {
     const footprint = rotatedFootprint(def, item.rot);
     const art = artSize(def, item.rot);
+    const feet = feetOffset(def, item.rot);
     const bottomRow = item.y + footprint.h - 1;
     const wallLine = origin.y + (bottomRow + 1) * CELL_PX;
+    const square = def.footprint.w === def.footprint.h;
     return {
         x: origin.x + (item.x + footprint.w / 2) * CELL_PX,
         y: def.layer === 'wall'
             ? Math.min(wallLine, wallLine - WALL_FACE_PX / 2 + art.h / 2)
-            : wallLine,
+            : wallLine + feet,
         w: art.w,
         h: art.h,
         bottomRow,
-        flipX: item.rot === 1 || item.rot === 2,
+        feet,
+        flipX: square && (item.rot === 1 || item.rot === 2),
+        sheet: drawsRotatedTexture(def, item.rot) ? def.rotatedTexture! : def.baseTexture,
     };
 }
 
@@ -172,9 +209,11 @@ export function shadowBox(
     const footprint = rotatedFootprint(def, item.rot);
     return {
         x: box.x,
-        // Two pixels up from the cell edge, so the blob reads as being under
-        // the piece rather than under the piece behind it.
-        y: box.y - 2,
+        // On the contact line, not the sprite's bottom: `feet` lowers the
+        // picture onto the floor, and the floor has not moved. Two pixels up
+        // from the cell edge, so the blob reads as being under the piece
+        // rather than under the piece behind it.
+        y: box.y - box.feet - 2,
         w: footprint.w * CELL_PX * 0.75,
         h: CELL_PX * 0.375,
     };
