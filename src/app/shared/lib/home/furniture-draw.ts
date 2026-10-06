@@ -43,6 +43,18 @@ import type { PlacedItem } from './placement';
 export const CELL_PX = 16;
 
 /**
+ * How tall the back wall DRAWS, in world px (ticket #1583).
+ *
+ * The wall is still one row of cells to the rules — row 0, where wall pieces
+ * hang and nobody walks (`isWallCell`) — but a 16px strip read as a skirting
+ * board, not a wall. So the picture is two cells tall: row 0 plus the row
+ * above it, which is why the room scene's origin sits one row down
+ * (`ROOM_ORIGIN` in `room-map.ts`). A style wall sheet is 24×48 source drawn
+ * at 16×32, i.e. exactly one column of this face.
+ */
+export const WALL_FACE_PX = 2 * CELL_PX;
+
+/**
  * How much one cell of "further down the room" is worth in depth.
  *
  * A hundredth: room heights are ≤ 12 cells (BALANCE.homeRoomsByTier), so a
@@ -109,6 +121,11 @@ export function worldToCell(origin: RoomOrigin, worldX: number, worldY: number):
  * The sprite stands with its bottom edge on the bottom of its LAST footprint
  * row and its centre on the middle of the footprint's width, so the art grows
  * upward out of the cells it occupies rather than being squeezed into them.
+ *
+ * Wall pieces are the one exception: they HANG, centred on the
+ * `WALL_FACE_PX` face rather than standing on the wall line, because a
+ * painting with its frame on the skirting board is a painting on the floor.
+ * Art taller than the face still never hangs below the wall line.
  */
 export function propDrawBox(
     def: FurnitureDef,
@@ -118,9 +135,12 @@ export function propDrawBox(
     const footprint = rotatedFootprint(def, item.rot);
     const art = artSize(def, item.rot);
     const bottomRow = item.y + footprint.h - 1;
+    const wallLine = origin.y + (bottomRow + 1) * CELL_PX;
     return {
         x: origin.x + (item.x + footprint.w / 2) * CELL_PX,
-        y: origin.y + (bottomRow + 1) * CELL_PX,
+        y: def.layer === 'wall'
+            ? Math.min(wallLine, wallLine - WALL_FACE_PX / 2 + art.h / 2)
+            : wallLine,
         w: art.w,
         h: art.h,
         bottomRow,

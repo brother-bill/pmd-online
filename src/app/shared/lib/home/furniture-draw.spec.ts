@@ -4,6 +4,7 @@ import type { FurnitureDef } from '../../config/furniture-registry';
 import {
     CELL_PX,
     ROW_DEPTH_STEP,
+    WALL_FACE_PX,
     artSize,
     castsShadow,
     cellToWorld,
@@ -91,14 +92,33 @@ describe('propDrawBox — the feet land on the footprint (doc 31 §2.3)', () => 
         expect(box.bottomRow).toBe(3);
     });
 
-    it('puts a wall items bottom on the wall line with no special case', () => {
-        // Wall pieces may only be placed on row 0 (`isWallCell`), so the
-        // general rule already lands them on the boundary between the wall
-        // row and the floor — which is what doc 31 §2.3 asks for.
+    it('hangs a wall item centred on the two-cell wall face (#1583)', () => {
+        // Wall pieces may only be placed on row 0 (`isWallCell`), and the
+        // face that row draws is `WALL_FACE_PX` tall: row 0 plus the row
+        // above it. A painting stood feet-first on the wall line sat on the
+        // skirting board; it hangs in the middle of the face instead.
         const painting = getFurnitureDef('painting_large')!;
         const box = propDrawBox(painting, { x: 1, y: 0, rot: 0 }, ORIGIN);
-        expect(box.y).toBe(ORIGIN.y + CELL_PX);
+        const faceBottom = ORIGIN.y + CELL_PX;
+        const faceTop = faceBottom - WALL_FACE_PX;
+        expect(WALL_FACE_PX).toBe(32);
+        // Origin (0.5, 1): the picture spans [y - h, y], centred on the face.
+        expect(box.y - box.h / 2).toBe((faceTop + faceBottom) / 2);
+        expect(box.y).toBeLessThanOrEqual(faceBottom);
+        expect(box.y - box.h).toBeGreaterThanOrEqual(faceTop);
         expect(box.bottomRow).toBe(0);
+    });
+
+    it('never hangs art taller than the face below the wall line', () => {
+        const tall = { ...getFurnitureDef('painting_large')!, art: { w: 16, h: 48 } };
+        const box = propDrawBox(tall, { x: 1, y: 0, rot: 0 }, ORIGIN);
+        expect(box.y).toBe(ORIGIN.y + CELL_PX);
+    });
+
+    it('stands everything that is not wall art on its own cell, as before', () => {
+        const stool = getFurnitureDef('stump_chair_indoors')!;
+        expect(stool.layer).not.toBe('wall');
+        expect(propDrawBox(stool, { x: 1, y: 2, rot: 0 }, ORIGIN).y).toBe(ORIGIN.y + 3 * CELL_PX);
     });
 
     it('mirrors the 2- and 4-rotation art, and never the 1-rotation art', () => {

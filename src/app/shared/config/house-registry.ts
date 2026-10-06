@@ -26,6 +26,7 @@
  * ground — so the yard loses the cells the walls occupy and keeps the ones
  * the eaves hang over, which is how a real house sits in a real garden.
  */
+import type { HomeStyleId } from './home-style.config';
 
 /** Which structure is on the plot. Stored on `pmdHome.house`. */
 export type HouseId = 'tent' | 'house' | 'dome' | 'hut';
@@ -44,6 +45,12 @@ export interface HouseDef {
     footprint: { w: number; h: number };
     /** Lowest home tier that may stand this up (doc 22 §1.1's ladder). */
     minTier: number;
+    /**
+     * The interior skin a room in this structure draws when it has no
+     * swatch of its own (`home-style.config.ts`, ticket #1583). Read off the
+     * structure ON SCREEN, so a visitor sees the host's canvas or planks.
+     */
+    style: HomeStyleId;
     nameKey: string;
     /**
      * True when the art is not on the CDN yet and the row is therefore a
@@ -63,6 +70,7 @@ export const HOUSES: readonly HouseDef[] = [
         // Canvas over three cells with a porch cell in front of it.
         footprint: { w: 3, h: 2 },
         minTier: 0,
+        style: 'tent',
         nameKey: 'story.home.house.tent.name',
     },
     {
@@ -72,6 +80,7 @@ export const HOUSES: readonly HouseDef[] = [
         // 112² of art, of which the lower 48px is wall and the rest is roof.
         footprint: { w: 5, h: 3 },
         minTier: 1,
+        style: 'house',
         nameKey: 'story.home.house.house.name',
     },
     // ─── the two the operator still has to cut (doc 33 §4) ───
@@ -81,6 +90,7 @@ export const HOUSES: readonly HouseDef[] = [
         art: { w: 112, h: 112 },
         footprint: { w: 5, h: 3 },
         minTier: 2,
+        style: 'dome',
         nameKey: 'story.home.house.dome.name',
         awaitingArt: true,
     },
@@ -91,6 +101,7 @@ export const HOUSES: readonly HouseDef[] = [
         // A tree hut is almost all canopy; the trunk is what you walk around.
         footprint: { w: 5, h: 3 },
         minTier: 3,
+        style: 'hut',
         nameKey: 'story.home.house.hut.name',
         awaitingArt: true,
     },
