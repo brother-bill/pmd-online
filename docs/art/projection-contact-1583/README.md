@@ -11,3 +11,14 @@ and the command regenerates it.
 
 - `before.png`: as shipped by part 2.
 - `after.png`: feet, art boxes and the hot spring's 2×1 applied.
+
+## The front-on redraws (#1583, art ticket)
+
+The same command with `--only` set to the 31 redrawn rows
+(`docs/art/front-redraw-2026-10-06.json`), before and after the registry
+was pointed at their new keys.
+
+- `redraw-before.png`: the old art, with 31 rows marked `new-art`.
+- `redraw-after.png`: the redraws, all 31 `ok`. The driftwood table and the
+  camping tent stay 2×2 on their deeper pictures (`Table_Driftwood_Deep`,
+  `Tent_Camping_Tall`) and mirror at rot 1.

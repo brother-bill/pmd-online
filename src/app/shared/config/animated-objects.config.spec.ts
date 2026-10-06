@@ -8,6 +8,7 @@ import {
 import { ANIMATED_OBJECTS } from './animated-objects.config';
 import { FURNITURE_REGISTRY, furnitureAnimation } from './furniture-registry';
 import { artSize } from '../lib/home/furniture-draw';
+import { isFrontRedraw } from '../../../testing/front-redraw';
 
 /**
  * The animated `objects/` strips, held against the shipped manifest
@@ -281,7 +282,10 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
             expect(realFramesPerRow(sheet), id).toBe(1);
             expect(sheet.rows, id).toBe(1);
             const frame = realFrameSize(sheet);
-            expect(artSize(def, 0), id).toEqual({ w: frame.w * 2 / 3, h: frame.h * 2 / 3 });
+            // The 2026-10-06 front-on redraws are not padded to a multiple
+            // of 3, so their art is 2/3 to the nearest px.
+            const scale = (px: number) => (isFrontRedraw(def.baseTexture) ? Math.round((px * 2) / 3) : (px * 2) / 3);
+            expect(artSize(def, 0), id).toEqual({ w: scale(frame.w), h: scale(frame.h) });
         }
     });
 

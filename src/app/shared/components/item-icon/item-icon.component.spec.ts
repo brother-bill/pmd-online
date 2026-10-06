@@ -42,7 +42,7 @@ describe('ItemIconComponent', () => {
 
     it("draws a furniture piece's own art, falls back to its item sprite, then gives up", async () => {
         const { fixture, img, fail } = await render('bookshelf');
-        expect(img()!.getAttribute('src')).toBe('https://cdn.test/objects/Bookshelf_Small.None.png');
+        expect(img()!.getAttribute('src')).toBe('https://cdn.test/objects/Bookshelf_Small_Front.None.png');
         expect(img()!.classList.contains('still')).toBe(true);
 
         await fail();
