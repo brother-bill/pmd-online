@@ -1458,6 +1458,29 @@ of `rhythm-lobby.spec.ts` / `rhythm-lobby-run.spec.ts`.
   mode. A solo run after a full `enter()` says "That dance was full" rather
   than the incompatible-chart line every refusal used to get.
 
+**The others' preview lanes (2026-10-06).** `RhythmPeerLanesComponent`,
+fed by `peerHits` and `participants`; spec `rhythm-peer-lanes.spec.ts`.
+
+- Up to `peerLanesShown` (3) other dancers get a strip: name, score and
+  combo, and the four lanes with their recent judgements as pips. Party mates
+  come first (`RhythmService.isPartyMate`: still in the party room), then
+  join order (`joinPositionMs`, then the order the session heard them). It
+  never reorders on a score. The board still lists everybody.
+- A pip sits at its NOTE's chart time on our song clock, in the window
+  [now − `peerLaneWindowMs`, now]. It falls from the lane glyph the way a
+  note falls past the hit line, so the hit relay's ~0.5–0.8 s delay places it
+  correctly instead of late. Under reduced motion nothing slides: each lane
+  shows its latest hit on the now edge until it ages out.
+- Not colour-only: perfect is a diamond, great a dot, good a ring, a miss a
+  cross. A lane is its position and its `LANE_GLYPH`. The strip is
+  `aria-hidden` and announces nothing, because the board's rows already carry a
+  sentence per dancer, and the player's own feedback and live region are
+  unchanged.
+- Placement: on a wide box it is the stage's right gutter, mirroring the
+  board's left one. On a narrow box it sits beside the board in the overlay's
+  `.stage-top` strip, so a party costs the highway one strip's height (capped
+  at 42%), never the receptors, Leave or the results.
+
 ### What is still deferred, and why it is cheap
 
 The shape that makes the scoreboard a bolt-on is one sentence: **every

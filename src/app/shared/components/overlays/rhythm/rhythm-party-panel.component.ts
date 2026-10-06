@@ -32,14 +32,14 @@ export type RhythmPartyPlacement = 'joining' | 'stage';
  * component for the overlay's style budget (angular.json `anyComponentStyle`,
  * 12 kB), not because it is reused.
  *
- * The host is `display: contents`, so `section.party` is still a direct flex
- * item of `.rhythm` or `.stage` and lays out exactly as it did when the
- * overlay stamped it from an `ng-template`. The rules that used to read the
- * parent (`.rhythm > .party`, `.stage > .party`) read `placement` instead,
- * and the wide layout's container query still resolves against the
- * overlay's `rh-box`: a host with no box cannot be a container, and nothing
- * between it and `.rhythm` is one. The `--rh-*` tokens are the overlay's,
- * inherited.
+ * The host is `display: contents`, so `section.party` is a direct flex item
+ * of `.rhythm` (joining) or of the stage's `.stage-top` strip, which it
+ * shares with `RhythmPeerLanesComponent` on a narrow box. The rules that
+ * used to read the parent (`.rhythm > .party`, `.stage > .party`) read
+ * `placement` instead, and the wide layout's container query still resolves
+ * against the overlay's `rh-box`: a host with no box cannot be a container,
+ * and nothing between it and `.rhythm` is one (`.stage-top` is no box at all
+ * there). The `--rh-*` tokens are the overlay's, inherited.
  */
 @Component({
     selector: 'app-rhythm-party-panel',
@@ -87,23 +87,21 @@ export type RhythmPartyPlacement = 'joining' | 'stage';
                 white-space: nowrap;
             }
 
-            /* Narrow by default: a strip across the top of the stage, as
-               wide as the towers + highway under it (width 0 + min-width
-               100% keeps a long row of names from widening the stage), with
-               the dancers side by side. The wide layout is the container
-               query below. Every colour here is trim: a row's status is a
-               WORD, and the player's own row says "You". */
+            /* Narrow by default: in the stage, an item of the overlay's
+               .stage-top strip across the top of the stage (as wide as the
+               towers + highway under it, its height capped there so the
+               highway keeps the larger share), sharing it with the others'
+               preview lanes, with the dancers side by side. Past the cap
+               the list scrolls. The wide layout is the container query
+               below. Every colour here is trim: a row's status is a WORD,
+               and the player's own row says "You". */
             .party {
                 box-sizing: border-box;
-                flex: 0 1 auto;
+                flex: 1 1 0;
                 display: flex;
                 flex-direction: column;
                 gap: 4px;
-                width: 0;
-                min-width: 100%;
-                /* The highway keeps the larger share, whatever the party
-                   size: past this the list scrolls instead. */
-                max-height: 42%;
+                min-width: 0;
                 min-height: 0;
                 padding: 5px 10px;
                 background: var(--rh-panel-bg);

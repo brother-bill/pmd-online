@@ -75,6 +75,8 @@ function fakeRhythm() {
         syncStatus: signal({ kind: 'off' }),
         activeRun: signal(null),
         participants: signal([]),
+        peerHits: signal(new Map()),
+        isPartyMate: () => true,
         lobby: signal(null),
         roomRun: signal(null),
         chartId: signal('stadium-rave'),
