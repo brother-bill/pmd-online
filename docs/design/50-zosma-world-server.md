@@ -266,6 +266,16 @@ its acceptance bar is p95 relay latency under 50 ms and RSS under 150 MB with
     (§7a.2). The server drops a targeted-only action sent without `to`, or
     with a `to` that is not in the sender's world, and counts a strike. So an
     invite's party code can never be broadcast, even by a modified client.
+  - Phase 1, added for the Stadium: `rhythm` (msg, **room-scoped**, not
+    targeted). The name is the party's `RHYTHM_ACTIONS.message`, so it means
+    the same on both transports. The Stadium is the public `club` room, which
+    is the authorisation for carrying it. A message goes to the sender's
+    room, or with `to` to one peer **in that room**: that is how clock replies
+    and a targeted hello travel. The relay still simulates nothing: Stadium
+    payloads are opaque to it and parsed by the client
+    (`rhythm-protocol.ts`). **Deploy order:** an older relay strikes the
+    unknown action (20 strikes a minute is `bye{abuse}`), so the relay that
+    allows `rhythm` ships before any client that sends it on the world.
   - **The presence projection (#1114).** The world carries a *town*
     record, never the party one. `WORLD_PRESENCE_KEYS` (contract) is: `name,
     species, badge, rankTier, accessories, location, x, y, dir, mv,
@@ -760,6 +770,10 @@ The client already knows its own pseudonym (`PlayerAliasService`,
   - `pInvite`: one per 5 s, burst 3 (#1114). `pInviteRe`: 1/s, burst 3. A
     targeted-only action with no `to`, or with a `to` outside the sender's
     world, is dropped with a strike.
+  - `rhythm`: 6/s, burst 20 (the Stadium). Its coordinator is the busiest
+    sender, about 3–4/s steady (the state heartbeat at 1/s, its own score
+    update every 500 ms, hello answers), and a join costs about 10 at once
+    (5 clock replies, the state, a row update).
 - **Strikes:** an unknown action, a malformed frame or an over-budget send
   each counts one. 20 in a minute ends the connection with `bye{abuse}`.
 - **`WORLD_BANNED_USER_IDS`** (config store) is checked on `hello` and on
