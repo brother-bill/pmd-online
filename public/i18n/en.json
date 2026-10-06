@@ -5002,6 +5002,26 @@
                 "startedWithoutYou": "The song started without you.",
                 "floorNotice": "{{name}} opened a dance lobby — talk to the star to join.",
                 "nameplate": "{{name}}'s lobby · {{count}}/{{capacity}}"
+            },
+            "standings": {
+                "title": "Standings",
+                "col": {
+                    "rank": "Place",
+                    "name": "Dancer",
+                    "score": "Score",
+                    "notes": "Notes",
+                    "combo": "Best combo",
+                    "status": "Status"
+                },
+                "dancing": "Still dancing",
+                "cameIn": "came in at {{time}}",
+                "selfReported": "Scores are reported by each player's game.",
+                "placed": {
+                    "one": "You placed {{rank}}st of {{count}}.",
+                    "two": "You placed {{rank}}nd of {{count}}.",
+                    "few": "You placed {{rank}}rd of {{count}}.",
+                    "other": "You placed {{rank}}th of {{count}}."
+                }
             }
         },
         "relearner": {

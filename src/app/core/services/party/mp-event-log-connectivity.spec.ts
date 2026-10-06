@@ -172,6 +172,7 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
     afterEach(() => {
         vi.restoreAllMocks();
         vi.useRealTimers();
+        vi.restoreAllMocks();
         TestBed.resetTestingModule();
     });
 
@@ -267,6 +268,10 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
         });
 
         it('carries no URL, address, peer id or share code', async () => {
+            // The connected peer below is this attempt's first, which draws
+            // the session's sampled "paired" event (mp-event-log-outcomes.spec
+            // owns that). Sampled out here, so the one capture is the warning.
+            vi.spyOn(Math, 'random').mockReturnValue(1);
             log.beginAttempt('join');
             log.turnCredentials('ok ttl=3600');
             openSockets(1);

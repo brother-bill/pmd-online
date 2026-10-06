@@ -4117,6 +4117,26 @@
                 "startedWithoutYou": "あなたを待たずに曲が始まりました。",
                 "floorNotice": "{{name}}がダンスロビーを開きました。スターに話しかけると参加できます。",
                 "nameplate": "{{name}}のロビー · {{count}}/{{capacity}}"
+            },
+            "standings": {
+                "title": "順位表",
+                "col": {
+                    "rank": "順位",
+                    "name": "ダンサー",
+                    "score": "スコア",
+                    "notes": "ノーツ",
+                    "combo": "最大コンボ",
+                    "status": "状態"
+                },
+                "dancing": "ダンス中",
+                "cameIn": "{{time}}から参加",
+                "selfReported": "スコアは各プレイヤーのゲームが報告したものです。",
+                "placed": {
+                    "one": "{{count}}人中{{rank}}位でした。",
+                    "two": "{{count}}人中{{rank}}位でした。",
+                    "few": "{{count}}人中{{rank}}位でした。",
+                    "other": "{{count}}人中{{rank}}位でした。"
+                }
             }
         },
         "relearner": {
