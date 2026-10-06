@@ -3901,6 +3901,7 @@ export class DungeonScene extends BaseScene {
             this.faintingEnemies.clear();
             this.strikeFaints.clear();
             this.dropOwnStrikes();
+            this.dropOwnThrows();
             this.peerMirrors.clear(); // fresh grid per floor build
             // Stair vote (doc 10 §3): teammates' proposals/readiness land here
             this.session.onStairsVote = (payload, fromPeerId) =>
@@ -7484,9 +7485,13 @@ export class DungeonScene extends BaseScene {
         const pending = [...this.ownStrikes.values()];
         this.ownStrikes.clear();
         for (const strike of pending) strike.settle(false);
-        const throws = [...this.ownThrows.values()];
+    }
+
+    /** …and under our unanswered throws (doc 55 ticket 8). */
+    private dropOwnThrows(): void {
+        const pending = [...this.ownThrows.values()];
         this.ownThrows.clear();
-        for (const settle of throws) settle('lost');
+        for (const settle of pending) settle('lost');
     }
 
     /**
