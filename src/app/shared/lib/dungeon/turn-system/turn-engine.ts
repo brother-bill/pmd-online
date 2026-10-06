@@ -140,7 +140,7 @@ import { isDamagingWeather, weatherChipImmune } from './weather-rules';
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RangeResolver } from './range-resolver';
 import { combatSheetOf } from './combat-sheet';
-import { raiseTimedTravelSpeedTo, raiseTravelSpeedBase, resetTravelSpeed, tickTravelSpeedChanges, travelSpeedRestoredKey } from './travel-speed';
+import { raiseTimedTravelSpeedTo, raiseTravelSpeedBase, resetTravelSpeed } from './travel-speed';
 import { predictStrikeVfx } from './predicted-strike';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
