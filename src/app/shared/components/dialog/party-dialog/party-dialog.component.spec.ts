@@ -7,6 +7,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { DojoSessionService } from '../../../../core/services/party/dojo-session.service';
+import { TurnCredentialsService } from '../../../../core/services/party/turn-credentials.service';
 import { WorldDirectoryService } from '../../../../core/services/world/world-directory.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { PartyDialogComponent } from './party-dialog.component';
@@ -87,12 +88,14 @@ async function setup(opts: { confirm?: boolean } = {}) {
     const trades = new FakeTrades();
     const confirm = vi.fn(async () => opts.confirm ?? false);
     const close = vi.fn();
+    const prefetch = vi.fn();
     await TestBed.configureTestingModule({
         imports: [PartyDialogComponent],
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: TradePromptService, useValue: trades },
             { provide: DojoSessionService, useValue: { listen: vi.fn(), refreshTickets: vi.fn() } },
+            { provide: TurnCredentialsService, useValue: { prefetch } },
             // The Zosma row's services; with no world configured it renders nothing.
             { provide: WorldDirectoryService, useValue: { load: async () => null } },
             { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
@@ -126,7 +129,7 @@ async function setup(opts: { confirm?: boolean } = {}) {
         Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(
             b => (b.textContent ?? '').trim() === name,
         );
-    return { fixture, root, session, trades, confirm, close, button };
+    return { fixture, root, session, trades, confirm, close, prefetch, button };
 }
 
 afterEach(() => TestBed.resetTestingModule());
@@ -154,6 +157,20 @@ describe('PartyDialogComponent — Create a party', () => {
         const ui = await setup();
         ui.button('Close')!.click();
         expect(ui.close).toHaveBeenCalledTimes(1);
+    });
+});
+
+/**
+ * Create and Join are both a join, and Trystero builds its pooled offers at
+ * `joinRoom`: a TURN set that lands after the join's bound never reaches
+ * them (#1406 audit §3.4). So the fetch starts when the dialog opens.
+ */
+describe('PartyDialogComponent — the TURN set', () => {
+    it('is asked for the moment the dialog opens, before any button is pressed', async () => {
+        const ui = await setup();
+        expect(ui.prefetch).toHaveBeenCalledTimes(1);
+        expect(ui.session.connectionAttemptsRecorded()).toBe(0);
+        expect(ui.session.isActive()).toBe(false);
     });
 });
 

@@ -6,6 +6,7 @@ import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { MpEventLogService } from './mp-event-log.service';
 import { PartySessionService, RELAY_SOCKETS } from './party-session.service';
 import { RELAY_RECONNECT } from './relay-reconnect';
+import { TurnCredentialsService } from './turn-credentials.service';
 import type { RememberedParty } from './remembered-party';
 import { forgetParty, recallParty, restoreParty } from './remembered-party';
 import { recallWorld } from './remembered-world';
@@ -89,6 +90,7 @@ export class PartyRejoinService {
      * the relay sockets around them (doc 52 §4).
      */
     private readonly eventLog = inject(MpEventLogService);
+    private readonly turnCredentials = inject(TurnCredentialsService);
 
     private readonly _status = signal<RejoinStatus>('idle');
     private readonly _code = signal<string | null>(null);
@@ -150,6 +152,10 @@ export class PartyRejoinService {
         this.session.onWhereRequest = peerId => this.answerWhereabouts(peerId);
         this.session.onWhereabouts = (payload, peerId) => this.receiveWhereabouts(payload, peerId);
         this.watchPageLifecycle();
+        // Built at boot, so a remembered party is known well before the hub
+        // entry that rejoins it: the TURN set is fetched in that gap, and the
+        // join's pooled offers are built with a relay (#1406 audit §3.4).
+        if (recallParty()) this.turnCredentials.prefetch();
 
         // Refused as full. Checked before anything else here: the session has
         // already left, which the check below would otherwise read as a

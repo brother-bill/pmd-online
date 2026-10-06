@@ -17,6 +17,7 @@ import { CrashReportService } from '../crash-report/crash-report.service';
 import { DialogService } from '../dialog/dialog.service';
 import { injectActivityBusy } from './activity-busy';
 import { PartySessionService } from './party-session.service';
+import { TurnCredentialsService } from './turn-credentials.service';
 
 /**
  * Where an invite we sent stands, as its roster row reads it (doc 50 §7a.2):
@@ -56,6 +57,7 @@ export class PartyInviteService {
     private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly turnCredentials = inject(TurnCredentialsService);
     /** The shared test (`activity-busy.ts`); an invite does not count a cutscene (doc 54 §11.5). */
     private readonly isBusy = injectActivityBusy();
     private readonly injector = inject(Injector);
@@ -166,6 +168,9 @@ export class PartyInviteService {
         const open = this.prompts.get(from);
         this.prompts.delete(from);
         open?.close();
+        // Accept is a join: fetch its TURN set while the player reads the
+        // prompt, so the room opens with a relay (#1406 audit §3.4).
+        this.turnCredentials.prefetch();
         const ref = this.dialogs.open<PartyInviteDialogComponent, PartyInviteDialogData, PartyInviteAnswer>(
             PartyInviteDialogComponent,
             {

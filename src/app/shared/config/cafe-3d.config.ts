@@ -1,3 +1,5 @@
+import { FISHING_3D } from './fishing-3d.config';
+
 /** Café 3D presentation only. Kitchen rules remain in `BALANCE.restaurant`. */
 export type Cafe3dQuality = 'full' | 'light';
 
@@ -9,6 +11,11 @@ export const CAFE_3D = {
     cameraFar: 80,
     worldPerTexel: 1 / 38,
     maxDevicePixelRatio: 2,
+    /**
+     * The café's orbit (`PmdOrbitCamera`): the lake's, as it has been since
+     * the café shipped. Its own numbers go here when it wants them.
+     */
+    orbit: FISHING_3D.orbit,
     light: {
         /** Pixel art gains little from density above one on a phone. */
         maxDevicePixelRatio: 1,

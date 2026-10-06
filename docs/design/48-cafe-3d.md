@@ -171,7 +171,16 @@ geometry/material/texture and sprite registry, forces context loss, and wakes
 the exact Phaser loop it parked. This is the lake lifecycle, including
 context-loss handling. `PmdOrbitCamera`, `PmdBillboard`, `PmdSpriteSheets` and
 the shared texture registry live under `shared/lib/three/`; the café does not
-copy them.
+copy them. Nor does it copy the view plumbing the lake shares with it (#1583,
+step 1): `PhaserLoopPark` (park / wake), `bindOrbitInput` (pointers, wheel and
+keys to the camera, the view's own keys first), `ThreeAutoQuality` (Auto's
+one bench per session), `disposeObject`, `placeOrbitCamera` /
+`orbitPosition`, and the room's grid mapping, `grid-world.ts`
+(`cellCentre` / `gridToWorld` and the inverse `worldToGrid` / `worldToCell`).
+`PmdOrbitCamera` takes its numbers as an `OrbitConfig`: the café passes
+`CAFE_3D.orbit`, which is the lake's `FISHING_3D.orbit` until it wants its
+own. The device half of a view's gate is `threeViewAvailable(enabled)`
+(`three-view-capability.ts`, import-free because the main chunk reads it).
 
 ## Performance budget
 

@@ -35,10 +35,10 @@ interface CachedSet {
  * for its whole life. While somebody watches, a set is re-fetched at
  * `turnCredentialsRefreshFraction` of its TTL and handed to them.
  *
- * Every fetch, the join's and each refresh's, ends in one `turn-creds` entry
- * in the multiplayer event log (doc 52 §4): `ok ttl=3600`, `unconfigured`,
- * `signed-out`, `timeout` or `error`. A set served from the cache is no
- * fetch and logs nothing.
+ * Every fetch, the join's, a prefetch's and each refresh's, ends in one
+ * `turn-creds` entry in the multiplayer event log (doc 52 §4): `ok
+ * ttl=3600`, `unconfigured`, `signed-out`, `timeout` or `error`. A set served
+ * from the cache is no fetch and logs nothing.
  */
 @Injectable({ providedIn: 'root' })
 export class TurnCredentialsService {
@@ -61,8 +61,8 @@ export class TurnCredentialsService {
      * passed with no answer.
      */
     async current(): Promise<TurnCredentials | null> {
-        const now = Date.now();
-        if (this.cached && now < this.cached.refreshAt) return this.cached.credentials;
+        const fresh = this.fresh();
+        if (fresh) return fresh;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const bound = new Promise<null>(resolve => {
             timer = setTimeout(() => resolve(null), BALANCE.turnCredentialsTimeoutMs);
@@ -72,6 +72,45 @@ export class TurnCredentialsService {
         } finally {
             clearTimeout(timer);
         }
+    }
+
+    /**
+     * A join is coming (the Play Together dialog opened, a Zosma invite is
+     * on screen, a remembered party is about to be rejoined): start the
+     * fetch now, so the `current()` that join makes finds the set cached
+     * instead of waiting on it. Trystero builds its pooled offers at
+     * `joinRoom`, so a set that lands after that bound never reaches them
+     * (#1406 audit §3.4: ICE failed 4/4 when the late side's pooled offer
+     * was the one used).
+     *
+     * Does nothing while a cached set is short of its refresh point, and
+     * nothing at all while signed out — no request and no `signed-out`
+     * entry, which the join's own `current()` still logs exactly as before.
+     * Shares the in-flight request with any `current()` or refresh, never
+     * rejects, and never arms the refresh timer: that stays `watch()`'s.
+     */
+    prefetch(): void {
+        void this.prefetchOnce();
+    }
+
+    private async prefetchOnce(): Promise<void> {
+        if (this.fresh()) return;
+        try {
+            // Waits for the restored session's check, so a revoked one asks
+            // api-time for nothing; every later join finds it long resolved.
+            await this.auth.sessionReady;
+            if (!(await this.auth.getValidAccessToken())) return;
+        } catch {
+            return;
+        }
+        // A join that raced the wait above may have fetched already.
+        if (this.fresh()) return;
+        await this.fetchShared();
+    }
+
+    /** A cached set short of its refresh point: hand it out, fetch nothing. */
+    private fresh(): TurnCredentials | null {
+        return this.cached && Date.now() < this.cached.refreshAt ? this.cached.credentials : null;
     }
 
     /**

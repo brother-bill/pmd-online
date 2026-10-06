@@ -1,0 +1,106 @@
+import { LibGamepadButton } from '@singularity/ngx-ui';
+import { describe, expect, it } from 'vitest';
+
+import { CAFE_3D } from '../../config/cafe-3d.config';
+import { FISHING_3D } from '../../config/fishing-3d.config';
+import { PmdOrbitCamera, type OrbitConfig } from './pmd-orbit-camera';
+
+/**
+ * The orbit's numbers are the view's, handed in: a camera built with one
+ * config never reads another's. `lakeside-camera.spec.ts` covers the input
+ * model itself on the lake's config; this pins only the injection.
+ */
+const CUSTOM: OrbitConfig = {
+    startAzimuth: -1,
+    startPolar: 0.9,
+    startDistance: 5,
+    minDistance: 2,
+    maxDistance: 6,
+    minPolar: 0.5,
+    maxPolar: 1.1,
+    dragRadPerPx: 0.01,
+    stickRadPerSec: 3,
+    keyRadPerSec: 1,
+    stickDeadzone: 0.4,
+    zoomPerWheelPx: 0.002,
+    zoomPerSec: 4,
+    damping: 6,
+};
+
+function camera(orbit: OrbitConfig, reducedMotion = true): PmdOrbitCamera {
+    return new PmdOrbitCamera({ reducedMotion, orbit });
+}
+
+function trigger(index: number, value: number): Gamepad {
+    const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === index && value > 0.5, touched: false, value: i === index ? value : 0 }));
+    return { id: 'spec-pad', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons } as unknown as Gamepad;
+}
+
+describe('PmdOrbitCamera — an injected orbit config', () => {
+    it('starts, and recentres, at the config it was given', () => {
+        const cam = camera(CUSTOM);
+        expect(cam.step(0)).toEqual({ az: -1, polar: 0.9, dist: 5 });
+        cam.keyDown('ArrowLeft');
+        cam.step(1);
+        cam.keyUp('ArrowLeft');
+        cam.recentre();
+        expect(cam.step(0)).toEqual({ az: -1, polar: 0.9, dist: 5 });
+    });
+
+    it('clamps distance and polar to the given limits', () => {
+        const cam = camera(CUSTOM);
+        cam.wheel(100_000);
+        expect(cam.step(0).dist).toBe(CUSTOM.maxDistance);
+        cam.wheel(-100_000);
+        expect(cam.step(0).dist).toBe(CUSTOM.minDistance);
+        cam.pointerDown(1, 0, 0);
+        cam.pointerMove(1, 0, -10_000);
+        expect(cam.step(0).polar).toBe(CUSTOM.maxPolar);
+        cam.pointerMove(1, 0, 10_000);
+        expect(cam.step(0).polar).toBe(CUSTOM.minPolar);
+    });
+
+    it('turns at the given rates', () => {
+        const drag = camera(CUSTOM);
+        drag.pointerDown(1, 0, 0);
+        drag.pointerMove(1, 20, 0);
+        expect(drag.step(0).az).toBeCloseTo(CUSTOM.startAzimuth - 20 * CUSTOM.dragRadPerPx, 12);
+
+        const keys = camera(CUSTOM);
+        keys.keyDown('d');
+        expect(keys.step(0.5).az).toBeCloseTo(CUSTOM.startAzimuth - 0.5 * CUSTOM.keyRadPerSec, 12);
+
+        const zoom = camera(CUSTOM);
+        zoom.keyDown('q');
+        expect(zoom.step(0.25).dist).toBeCloseTo(CUSTOM.startDistance + 0.25 * CUSTOM.zoomPerSec, 12);
+    });
+
+    it('reads the trigger deadzone from the config', () => {
+        // 0.3 of travel is past the lake's 0.15 deadzone but inside this one's 0.4.
+        const pad = trigger(LibGamepadButton.LT, 0.3);
+        expect(camera(CUSTOM).step(0.5, pad).dist).toBe(CUSTOM.startDistance);
+        expect(camera(FISHING_3D.orbit).step(0.5, pad).dist).toBeGreaterThan(FISHING_3D.orbit.startDistance);
+    });
+
+    it('eases at the given damping when motion is not reduced', () => {
+        const cam = camera(CUSTOM, false);
+        cam.goal.dist = CUSTOM.startDistance + 1;
+        const k = 1 - Math.exp(-CUSTOM.damping * 0.1);
+        expect(cam.step(0.1).dist).toBeCloseTo(CUSTOM.startDistance + k, 12);
+    });
+
+    it('two cameras on two configs do not share a pose', () => {
+        const lake = camera(FISHING_3D.orbit);
+        const other = camera(CUSTOM);
+        other.wheel(500);
+        expect(lake.step(0)).toEqual({
+            az: FISHING_3D.orbit.startAzimuth,
+            polar: FISHING_3D.orbit.startPolar,
+            dist: FISHING_3D.orbit.startDistance,
+        });
+    });
+
+    it('the café still orbits on the lake numbers it shipped with', () => {
+        expect(CAFE_3D.orbit).toBe(FISHING_3D.orbit);
+    });
+});
