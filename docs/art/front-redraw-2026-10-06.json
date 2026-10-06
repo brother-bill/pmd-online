@@ -1,0 +1,458 @@
+{
+ "_doc": "Front-on redraws of doc 56's new-art list (ticket #1583), uploaded to the CDN 2026-10-06 by the operator under NEW keys (<old>_Front.None), so the old key still serves until a row points here. art = sourcePx * 2/3 to the nearest px. `footprint` is listed only where it shrank, never grew (doc 56 §1.2). Not redrawn, still open: kotatsu, the three statues, and every row flagged only by rule (e).",
+ "pieces": [
+  {
+   "id": "driftwood_table",
+   "replaces": "Table_Driftwood.None",
+   "asset": "Table_Driftwood_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 28
+   },
+   "art": {
+    "w": 32,
+    "h": 19
+   },
+   "footprint": {
+    "from": {
+     "w": 2,
+     "h": 2
+    },
+    "to": {
+     "w": 2,
+     "h": 1
+    }
+   }
+  },
+  {
+   "id": "chess_table",
+   "replaces": "Table_Chess.None",
+   "asset": "Table_Chess_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 42
+   },
+   "art": {
+    "w": 32,
+    "h": 28
+   },
+   "footprint": {
+    "from": {
+     "w": 2,
+     "h": 2
+    },
+    "to": {
+     "w": 2,
+     "h": 1
+    }
+   }
+  },
+  {
+   "id": "card_table",
+   "replaces": "Table_Cards.None",
+   "asset": "Table_Cards_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 37
+   },
+   "art": {
+    "w": 32,
+    "h": 25
+   },
+   "footprint": {
+    "from": {
+     "w": 2,
+     "h": 2
+    },
+    "to": {
+     "w": 2,
+     "h": 1
+    }
+   }
+  },
+  {
+   "id": "gummi_table",
+   "replaces": "Table_Gummi.None",
+   "asset": "Table_Gummi_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 44
+   },
+   "art": {
+    "w": 32,
+    "h": 29
+   },
+   "footprint": {
+    "from": {
+     "w": 2,
+     "h": 2
+    },
+    "to": {
+     "w": 2,
+     "h": 1
+    }
+   }
+  },
+  {
+   "id": "dining_table",
+   "replaces": "Dining_Table.None",
+   "asset": "Dining_Table_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 28
+   },
+   "art": {
+    "w": 32,
+    "h": 19
+   }
+  },
+  {
+   "id": "sofa_cozy",
+   "replaces": "Sofa_Cozy.None",
+   "asset": "Sofa_Cozy_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 24
+   },
+   "art": {
+    "w": 32,
+    "h": 16
+   }
+  },
+  {
+   "id": "dresser",
+   "replaces": "Dresser.None",
+   "asset": "Dresser_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 37
+   },
+   "art": {
+    "w": 32,
+    "h": 25
+   }
+  },
+  {
+   "id": "bed_double",
+   "replaces": "Bed_Double.None",
+   "asset": "Bed_Double_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 68
+   },
+   "art": {
+    "w": 32,
+    "h": 45
+   }
+  },
+  {
+   "id": "bookshelf",
+   "replaces": "Bookshelf_Small.None",
+   "asset": "Bookshelf_Small_Front.None",
+   "sourcePx": {
+    "w": 26,
+    "h": 49
+   },
+   "art": {
+    "w": 17,
+    "h": 33
+   }
+  },
+  {
+   "id": "arcade_cabinet",
+   "replaces": "Arcade_Cabinet.None",
+   "asset": "Arcade_Cabinet_Front.None",
+   "sourcePx": {
+    "w": 24,
+    "h": 51
+   },
+   "art": {
+    "w": 16,
+    "h": 34
+   }
+  },
+  {
+   "id": "cafe_menu_board",
+   "replaces": "Cafe_Menu_Board.None",
+   "asset": "Cafe_Menu_Board_Front.None",
+   "sourcePx": {
+    "w": 24,
+    "h": 40
+   },
+   "art": {
+    "w": 16,
+    "h": 27
+   }
+  },
+  {
+   "id": "cottage_fern",
+   "replaces": "Cottage_Fern.None",
+   "asset": "Cottage_Fern_Front.None",
+   "sourcePx": {
+    "w": 28,
+    "h": 42
+   },
+   "art": {
+    "w": 19,
+    "h": 28
+   }
+  },
+  {
+   "id": "cottage_log_stool",
+   "replaces": "Cottage_Log_Stool.None",
+   "asset": "Cottage_Log_Stool_Front.None",
+   "sourcePx": {
+    "w": 28,
+    "h": 33
+   },
+   "art": {
+    "w": 19,
+    "h": 22
+   }
+  },
+  {
+   "id": "garden_wheelbarrow",
+   "replaces": "Garden_Wheelbarrow.None",
+   "asset": "Garden_Wheelbarrow_Front.None",
+   "sourcePx": {
+    "w": 30,
+    "h": 29
+   },
+   "art": {
+    "w": 20,
+    "h": 19
+   }
+  },
+  {
+   "id": "pokeball_shelf",
+   "replaces": "Pokeball_Shelf.None",
+   "asset": "Pokeball_Shelf_Front.None",
+   "sourcePx": {
+    "w": 28,
+    "h": 35
+   },
+   "art": {
+    "w": 19,
+    "h": 23
+   }
+  },
+  {
+   "id": "tech_radio",
+   "replaces": "Tech_Radio.None",
+   "asset": "Tech_Radio_Front.None",
+   "sourcePx": {
+    "w": 28,
+    "h": 25
+   },
+   "art": {
+    "w": 19,
+    "h": 17
+   }
+  },
+  {
+   "id": "tech_tv",
+   "replaces": "Tech_TV.None",
+   "asset": "Tech_TV_Front.None",
+   "sourcePx": {
+    "w": 26,
+    "h": 33
+   },
+   "art": {
+    "w": 17,
+    "h": 22
+   }
+  },
+  {
+   "id": "toys_ball_pit",
+   "replaces": "Toys_Ball_Pit.None",
+   "asset": "Toys_Ball_Pit_Front.None",
+   "sourcePx": {
+    "w": 30,
+    "h": 29
+   },
+   "art": {
+    "w": 20,
+    "h": 19
+   }
+  },
+  {
+   "id": "toys_train",
+   "replaces": "Toys_Train.None",
+   "asset": "Toys_Train_Front.None",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "id": "kitchen_fridge",
+   "replaces": "Kitchen_Fridge.None",
+   "asset": "Kitchen_Fridge_Front.None",
+   "sourcePx": {
+    "w": 24,
+    "h": 55
+   },
+   "art": {
+    "w": 16,
+    "h": 37
+   }
+  },
+  {
+   "id": "sewing_machine",
+   "replaces": "Craft_Sewing_Machine.None",
+   "asset": "Craft_Sewing_Machine_Front.None",
+   "sourcePx": {
+    "w": 24,
+    "h": 33
+   },
+   "art": {
+    "w": 16,
+    "h": 22
+   }
+  },
+  {
+   "id": "plank_shelf",
+   "replaces": "Crafted_Plank_Shelf.None",
+   "asset": "Crafted_Plank_Shelf_Front.None",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "id": "bathtub",
+   "replaces": "Bathtub.None",
+   "asset": "Bathtub_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 27
+   },
+   "art": {
+    "w": 32,
+    "h": 18
+   }
+  },
+  {
+   "id": "kitchen_counter",
+   "replaces": "Kitchen_Counter.None",
+   "asset": "Kitchen_Counter_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 32
+   },
+   "art": {
+    "w": 32,
+    "h": 21
+   }
+  },
+  {
+   "id": "piano_upright",
+   "replaces": "Piano_Upright.None",
+   "asset": "Piano_Upright_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 42
+   },
+   "art": {
+    "w": 32,
+    "h": 28
+   }
+  },
+  {
+   "id": "wardrobe_closet",
+   "replaces": "Wardrobe_Closet.None",
+   "asset": "Wardrobe_Closet_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 60
+   },
+   "art": {
+    "w": 32,
+    "h": 40
+   }
+  },
+  {
+   "id": "crafting_table",
+   "replaces": "Crafting_Table.None",
+   "asset": "Crafting_Table_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 27
+   },
+   "art": {
+    "w": 32,
+    "h": 18
+   }
+  },
+  {
+   "id": "loom",
+   "replaces": "Loom.None",
+   "asset": "Loom_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 50
+   },
+   "art": {
+    "w": 32,
+    "h": 33
+   }
+  },
+  {
+   "id": "bunk_bed",
+   "replaces": "Bunk_Bed.None",
+   "asset": "Bunk_Bed_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 49
+   },
+   "art": {
+    "w": 32,
+    "h": 33
+   }
+  },
+  {
+   "id": "bed_canopy",
+   "replaces": "Bed_Canopy.None",
+   "asset": "Bed_Canopy_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 83
+   },
+   "art": {
+    "w": 32,
+    "h": 55
+   }
+  },
+  {
+   "id": "tent_camping",
+   "replaces": "Tent.None",
+   "asset": "Tent_Front.None",
+   "sourcePx": {
+    "w": 48,
+    "h": 47
+   },
+   "art": {
+    "w": 32,
+    "h": 31
+   },
+   "footprint": {
+    "from": {
+     "w": 2,
+     "h": 2
+    },
+    "to": {
+     "w": 2,
+     "h": 1
+    }
+   }
+  }
+ ]
+}

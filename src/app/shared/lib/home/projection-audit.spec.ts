@@ -304,25 +304,37 @@ describe('(f) art aspect against the frame', () => {
 });
 
 describe('the Driftwood Table (owner playtest 2026-10-06)', () => {
-    const driftwood = getFurnitureDef('driftwood_table')!;
+    // The row as the owner played it, before its front-on redraw landed.
+    const played: ProjectionRow = {
+        ...getFurnitureDef('driftwood_table')!,
+        baseTexture: 'Table_Driftwood.None',
+        art: { w: 32, h: 26 },
+        footprint: { w: 2, h: 2 },
+    };
 
-    it('is the 2×2 piece with 32×26 art the ticket names', () => {
-        expect(driftwood.footprint).toEqual({ w: 2, h: 2 });
-        expect(driftwood.art).toEqual({ w: 32, h: 26 });
-        expect(driftwood.layer).toBe('object');
-    });
-
-    it('is a fix-anchor by rule (b) alone: a 2×1 footprint is what 26 px of art covers', () => {
-        const audit = auditRow(driftwood, block(48, 39));
+    it('was a fix-anchor by rule (b) alone: a 2×1 footprint is what 26 px of art covers', () => {
+        const audit = auditRow(played, block(48, 39));
         expect(rulesOf(audit)).toEqual(['shallow']);
         expect(audit.verdict).toEqual({ kind: 'fix-anchor', footprint: { w: 2, h: 1 } });
     });
 
-    it('is new art as drawn — corner-on — and keeps the anchor fix for until it lands', () => {
-        const audit = auditRow(driftwood, silhouette(SILHOUETTES.driftwood_table));
+    it('was new art as drawn — corner-on — and kept the anchor fix for until it landed', () => {
+        const audit = auditRow(played, silhouette(SILHOUETTES.driftwood_table));
         expect(rulesOf(audit)).toEqual(['shallow', 'angled']);
         expect(audit.verdict.kind).toBe('new-art');
         expect(audit.fix).toEqual({ footprint: { w: 2, h: 1 } });
+    });
+
+    it('is redrawn front-on at 32×19 on that 2×1, and only its turn is still open', () => {
+        // A 48×28 front-on drawing stands square on its two cells. Its
+        // `rotations: 2` turns it onto 1×2, which needs a rot-1 drawing (e).
+        const driftwood = getFurnitureDef('driftwood_table')!;
+        expect(driftwood.baseTexture).toBe('Table_Driftwood_Front.None');
+        expect(driftwood.footprint).toEqual({ w: 2, h: 1 });
+        expect(driftwood.art).toEqual({ w: 32, h: 19 });
+        const audit = auditRow(driftwood, block(48, 28));
+        expect(rulesOf(audit)).toEqual(['one-box']);
+        expect(rulesOf(auditRow({ ...driftwood, rotations: 1 }, block(48, 28)))).toEqual([]);
     });
 });
 

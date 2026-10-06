@@ -1358,8 +1358,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x6f6bb0,
         itemTexture: 'Band_Pink.None',
     }),
-    prop('bookshelf', 'Bookshelf_Small.None', {
-        art: { w: 16, h: 24 },
+    prop('bookshelf', 'Bookshelf_Small_Front.None', {
+        art: { w: 17, h: 33 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 2,
@@ -1685,9 +1685,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xc9a227,
         itemTexture: 'Gummi_Gold.None',
     }),
-    prop('chess_table', 'Table_Chess.None', {
+    prop('chess_table', 'Table_Chess_Front.None', {
         art: { w: 32, h: 28 },
-        footprint: { w: 2, h: 2 },
+        footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 1,
         table: 'chess',
@@ -1698,9 +1698,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x504a44,
         itemTexture: 'Stone_Black.None',
     }),
-    prop('card_table', 'Table_Cards.None', {
-        art: { w: 32, h: 26 },
-        footprint: { w: 2, h: 2 },
+    prop('card_table', 'Table_Cards_Front.None', {
+        art: { w: 32, h: 25 },
+        footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 1,
         // Concentration is the yard's card game; `cards` named no game at all.
@@ -1712,9 +1712,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x3f6b4f,
         itemTexture: 'Disc_Blue.None',
     }),
-    prop('gummi_table', 'Table_Gummi.None', {
-        art: { w: 32, h: 26 },
-        footprint: { w: 2, h: 2 },
+    prop('gummi_table', 'Table_Gummi_Front.None', {
+        art: { w: 32, h: 29 },
+        footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 1,
         table: 'gummi-drop',
@@ -1749,9 +1749,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x6fa8c8,
         itemTexture: 'Orb_Green.None',
     }),
-    prop('driftwood_table', 'Table_Driftwood.None', {
-        art: { w: 32, h: 26 },
-        footprint: { w: 2, h: 2 },
+    prop('driftwood_table', 'Table_Driftwood_Front.None', {
+        art: { w: 32, h: 19 },
+        footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 2,
         surfaceSlots: 2,
@@ -1828,9 +1828,14 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // `art` does not turn with the footprint; a square piece takes two (a
     // mirror). Small tabletop things are `surface` rows and the desks,
     // counters and dressers they stand on carry `surfaceSlots`.
+    //
+    // A row on a `<Asset>_Front.None` key draws its 2026-10-06 front-on
+    // redraw (doc 56 §1, docs/art/front-redraw-2026-10-06.json) instead:
+    // its `art` is that sheet's 2/3 to the nearest px, and a footprint
+    // there may have shrunk to the cells the new art covers, never grown.
     // large pieces
-    prop('arcade_cabinet', 'Arcade_Cabinet.None', {
-        art: { w: 16, h: 24 },
+    prop('arcade_cabinet', 'Arcade_Cabinet_Front.None', {
+        art: { w: 16, h: 34 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -1841,8 +1846,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x4a5ac8,
         itemTexture: 'Disc_Blue.None',
     }),
-    prop('bathtub', 'Bathtub.None', {
-        art: { w: 32, h: 14 },
+    prop('bathtub', 'Bathtub_Front.None', {
+        art: { w: 32, h: 18 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -1854,8 +1859,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xe8eef2,
         itemTexture: 'Orb_White.None',
     }),
-    prop('bed_double', 'Bed_Double.None', {
-        art: { w: 32, h: 26 },
+    prop('bed_double', 'Bed_Double_Front.None', {
+        art: { w: 32, h: 45 },
         footprint: { w: 2, h: 2 },
         layer: 'object',
         rotations: 2,
@@ -1880,8 +1885,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x7c5230,
         itemTexture: 'Disc_Blue.None',
     }),
-    prop('bunk_bed', 'Bunk_Bed.None', {
-        art: { w: 32, h: 32 },
+    prop('bunk_bed', 'Bunk_Bed_Front.None', {
+        art: { w: 32, h: 33 },
         footprint: { w: 2, h: 2 },
         layer: 'object',
         rotations: 2,
@@ -1919,8 +1924,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x9d7040,
         itemTexture: 'Disc_Blue.None',
     }),
-    prop('dining_table', 'Dining_Table.None', {
-        art: { w: 32, h: 12 },
+    prop('dining_table', 'Dining_Table_Front.None', {
+        art: { w: 32, h: 19 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -1932,8 +1937,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xa9793f,
         itemTexture: 'Rock_Brown.None',
     }),
-    prop('dresser', 'Dresser.None', {
-        art: { w: 32, h: 26 },
+    prop('dresser', 'Dresser_Front.None', {
+        art: { w: 32, h: 25 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -1999,8 +2004,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x7fc0d0,
         itemTexture: 'Orb_Blue.None',
     }),
-    prop('kitchen_counter', 'Kitchen_Counter.None', {
-        art: { w: 32, h: 22 },
+    prop('kitchen_counter', 'Kitchen_Counter_Front.None', {
+        art: { w: 32, h: 21 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -2040,7 +2045,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xd85a5a,
         itemTexture: 'Berry_Oran.None',
     }),
-    prop('piano_upright', 'Piano_Upright.None', {
+    prop('piano_upright', 'Piano_Upright_Front.None', {
         art: { w: 32, h: 28 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
@@ -2066,8 +2071,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xd04a4a,
         itemTexture: 'Bow_Fuschia.None',
     }),
-    prop('sofa_cozy', 'Sofa_Cozy.None', {
-        art: { w: 32, h: 24 },
+    prop('sofa_cozy', 'Sofa_Cozy_Front.None', {
+        art: { w: 32, h: 16 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -2079,9 +2084,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xc04a4a,
         itemTexture: 'Band_Pink.None',
     }),
-    prop('tent_camping', 'Tent.None', {
-        art: { w: 32, h: 26 },
-        footprint: { w: 2, h: 2 },
+    prop('tent_camping', 'Tent_Front.None', {
+        art: { w: 32, h: 31 },
+        footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 2,
         interact: 'sleep',
@@ -2093,8 +2098,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xe0863a,
         itemTexture: 'Scarf_Green.None',
     }),
-    prop('wardrobe_closet', 'Wardrobe_Closet.None', {
-        art: { w: 32, h: 30 },
+    prop('wardrobe_closet', 'Wardrobe_Closet_Front.None', {
+        art: { w: 32, h: 40 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -2245,8 +2250,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x5fa84f,
         itemTexture: 'Seed_Green.None',
     }),
-    prop('cafe_menu_board', 'Cafe_Menu_Board.None', {
-        art: { w: 16, h: 22 },
+    prop('cafe_menu_board', 'Cafe_Menu_Board_Front.None', {
+        art: { w: 16, h: 27 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -2285,8 +2290,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xa07a4a,
         itemTexture: 'Stick_White.None',
     }),
-    prop('cottage_fern', 'Cottage_Fern.None', {
-        art: { w: 16, h: 14 },
+    prop('cottage_fern', 'Cottage_Fern_Front.None', {
+        art: { w: 19, h: 28 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 2,
@@ -2311,8 +2316,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xe0a83a,
         itemTexture: 'Berry_Sitrus.None',
     }),
-    prop('cottage_log_stool', 'Cottage_Log_Stool.None', {
-        art: { w: 16, h: 14 },
+    prop('cottage_log_stool', 'Cottage_Log_Stool_Front.None', {
+        art: { w: 19, h: 22 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -2848,8 +2853,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xf0c83a,
         itemTexture: 'Seed_Yellow.None',
     }),
-    prop('garden_wheelbarrow', 'Garden_Wheelbarrow.None', {
-        art: { w: 16, h: 14 },
+    prop('garden_wheelbarrow', 'Garden_Wheelbarrow_Front.None', {
+        art: { w: 20, h: 19 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 2,
@@ -2984,8 +2989,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xd04040,
         itemTexture: 'Orb_Red.None',
     }),
-    prop('pokeball_shelf', 'Pokeball_Shelf.None', {
-        art: { w: 16, h: 10 },
+    prop('pokeball_shelf', 'Pokeball_Shelf_Front.None', {
+        art: { w: 19, h: 23 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -3125,8 +3130,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x5f9fd0,
         itemTexture: 'Disc_Blue.None',
     }),
-    prop('tech_radio', 'Tech_Radio.None', {
-        art: { w: 16, h: 18 },
+    prop('tech_radio', 'Tech_Radio_Front.None', {
+        art: { w: 19, h: 17 },
         footprint: { w: 1, h: 1 },
         layer: 'surface',
         rotations: 1,
@@ -3149,8 +3154,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x3a3a42,
         itemTexture: 'Stone_Black.None',
     }),
-    prop('tech_tv', 'Tech_TV.None', {
-        art: { w: 16, h: 20 },
+    prop('tech_tv', 'Tech_TV_Front.None', {
+        art: { w: 17, h: 22 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -3162,8 +3167,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Disc_Blue.None',
     }),
     // Toys
-    prop('toys_ball_pit', 'Toys_Ball_Pit.None', {
-        art: { w: 16, h: 12 },
+    prop('toys_ball_pit', 'Toys_Ball_Pit_Front.None', {
+        art: { w: 20, h: 19 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -3224,8 +3229,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xb07a40,
         itemTexture: 'Band_Tan.None',
     }),
-    prop('toys_train', 'Toys_Train.None', {
-        art: { w: 16, h: 12 },
+    prop('toys_train', 'Toys_Train_Front.None', {
+        art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 2,
@@ -3567,8 +3572,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xc8c8d0,
         itemTexture: 'Bottle_Gray.None',
     }),
-    prop('kitchen_fridge', 'Kitchen_Fridge.None', {
-        art: { w: 16, h: 24 },
+    prop('kitchen_fridge', 'Kitchen_Fridge_Front.None', {
+        art: { w: 16, h: 37 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -3606,8 +3611,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x3f8a4f,
         itemTexture: 'Orb_Green.None',
     }),
-    prop('bed_canopy', 'Bed_Canopy.None', {
-        art: { w: 32, h: 32 },
+    prop('bed_canopy', 'Bed_Canopy_Front.None', {
+        art: { w: 32, h: 55 },
         footprint: { w: 2, h: 2 },
         layer: 'object',
         rotations: 2,
@@ -3628,8 +3633,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // the Wares daily roll: every station is a fixed row on the workshop shelf
     // (doc 53 §2.3, `WORKSHOP_STATIONS`), the five a recipe also makes
     // included, so a learned recipe is never stuck for want of its station.
-    prop(CRAFTING_TABLE_ID, 'Crafting_Table.None', {
-        art: { w: 32, h: 28 },
+    prop(CRAFTING_TABLE_ID, 'Crafting_Table_Front.None', {
+        art: { w: 32, h: 18 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -3669,8 +3674,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xb08a5a,
         itemTexture: 'Mat_Wool.None',
     }),
-    prop('loom', 'Loom.None', {
-        art: { w: 32, h: 30 },
+    prop('loom', 'Loom_Front.None', {
+        art: { w: 32, h: 33 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -3682,8 +3687,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xa07848,
         itemTexture: 'Mat_Cloth.None',
     }),
-    prop('sewing_machine', 'Craft_Sewing_Machine.None', {
-        art: { w: 16, h: 14 },
+    prop('sewing_machine', 'Craft_Sewing_Machine_Front.None', {
+        art: { w: 16, h: 22 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -3744,8 +3749,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x9a6a3a,
         itemTexture: 'Mat_Plank.None',
     }),
-    prop('plank_shelf', 'Crafted_Plank_Shelf.None', {
-        art: { w: 16, h: 14 },
+    prop('plank_shelf', 'Crafted_Plank_Shelf_Front.None', {
+        art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,

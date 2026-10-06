@@ -2,7 +2,8 @@
 
 **Status 2026-10-06: DECIDED, partly built.** Written for ticket #1583
 (part 1) from the owner's playtest of 2026-10-06. Part 3 applied the audit
-(§1.3, "Applied"). Furniture "does not sit on
+(§1.3, "Applied"), and the art ticket landed 31 front-on redraws (§1.3,
+"Redrawn"). Furniture "does not sit on
 the floor", and the Driftwood Table is angled against the floor plane. This
 doc records the planning decisions for #1583. Part 1 builds only the
 projection audit in §1.3. The rest of #1583's tickets build the other
@@ -132,12 +133,38 @@ audit knows the new fields: (c) measures what `feet` leaves, (e) clears only
 for a `rotatedTexture`, and that rot-1 view is held to (a), (b), (c) and (f).
 A miss there is `new-art`, because the rot-1 drawing is new art.
 
-The **Driftwood Table keeps 2×2** for now. (b) would allow 2×1, but the
+The **Driftwood Table kept 2×2** in part 3. (b) would allow 2×1, but the
 table has `rotations: 2`. A 2×1 footprint is not square, so at rot 1 it
 stands on 1×2 cells and still draws its 32 px picture, a cell wider than
 the cells it now claims, over cells the shrink just freed. That adds an
 (e) finding to a row that is already `new-art`. Its redraw (the art ticket)
 is the fix, and that ticket can take the footprint to 2×1 as it lands.
+
+**Redrawn 2026-10-06** (#1583, the art ticket). 31 `new-art` pieces were
+redrawn front-on and uploaded under new keys, `<Asset>_Front.None`, so the
+old key still serves a rollback (`docs/art/front-redraw-2026-10-06.json`
+lists them). Each row now draws its new key at 2/3 of the source to the
+nearest px. Four tables and the camping tent shrank from 2×2 to 2×1, the
+cells their shallower art covers. The redrawn ids left `JUDGED_SIDE_FACE`,
+and only `kotatsu` is still there. The re-run reads **238 `ok`,
+0 `fix-anchor`, 20 `new-art`**. 29 of the 31 come out `ok`. The other two
+are the Driftwood Table and the camping tent. Both have `rotations: 2`, so
+at 2×1 they are non-square and fail (e) alone, as the paragraph above
+expected. They need a rot-1 drawing or a code rule for rotation. Their
+art is not the problem.
+
+Still open after the redraw:
+
+- **`kotatsu`**: two redraw attempts came out too shallow or too narrow.
+- **The three statues**, under (a). A 32 px statue on one cell needs a
+  wider footprint or a narrower drawing, and a footprint never grows
+  without a decision (§1.2).
+- **(e) only**: `tent`, `carpet_gust`, `tree_town`, `sign_crossroads`,
+  `tent_plain`, `bed`, `rug_long`, `plant_tall`, `stove`, `bench`,
+  `flowerbed`, `trophy_shelf`, `aquarium`, and now `driftwood_table` and
+  `tent_camping`. Each draws one art box at every rotation. They need a
+  code rule for rotation, not new art.
+- `floor_tiles` is a placeholder with no art.
 
 ## 2. Home styles
 

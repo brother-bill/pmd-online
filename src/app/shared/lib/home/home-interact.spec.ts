@@ -255,11 +255,12 @@ describe('home game tables — the `table:` hook', () => {
 
     for (const [furnitureId, gameId] of PRIZE_TABLES) {
         it(`${furnitureId} opens the ${gameId} lobby, from any side of it`, () => {
-            const table = at(furnitureId, 3, 2); // 2×2 from (3,2)
+            const table = at(furnitureId, 3, 2); // 2×1 from (3,2)
+            expect(getFurnitureDef(furnitureId)!.footprint).toEqual({ w: 2, h: 1 });
             for (const cell of [
                 { x: 3, y: 2 },
-                { x: 4, y: 3 },
-                { x: 4, y: 4 }, // the tile in front: adjacent, like a chair
+                { x: 4, y: 2 },
+                { x: 4, y: 3 }, // the tile in front: adjacent, like a chair
             ]) {
                 const found = resolveHomeInteract(room([table]), cell, OWNER);
                 expect(found?.kind, `${furnitureId} at ${cell.x},${cell.y}`).toBe('verb');

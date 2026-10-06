@@ -25,6 +25,8 @@ import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.jso
 import PROJECTION_AUDIT from '../../../../docs/art/furniture-projection-audit.json';
 import OBJECTS_MANIFEST from '../../../testing/fixtures/objects-manifest.json';
 import { artSize } from '../lib/home/furniture-draw';
+import { JUDGED_SIDE_FACE } from '../lib/home/projection-audit';
+import { FRONT_REDRAWS, landedArt } from '../../../testing/front-redraw';
 
 describe('furniture registry (doc 22 §5.1/§8)', () => {
     const all = Object.values(FURNITURE_REGISTRY);
@@ -222,13 +224,15 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         // Stations with an `ownedBy` belong to the crafting ticket, and the
         // JSON's `tent` was already the original six's, hence `tent_camping`.
         const rowId = (proposed: string) => (proposed === 'tent' ? 'tent_camping' : proposed);
+        // A piece the 2026-10-06 front-on redraw replaced is on that art.
         const ours = NEW_FURNITURE.pieces.filter(piece => !('ownedBy' in piece));
         expect(ours.length).toBe(123);
         for (const piece of ours) {
             const def = getFurnitureDef(rowId(piece.proposedId));
             expect(def, piece.proposedId).toBeDefined();
-            expect(def!.baseTexture, def!.id).toBe(piece.asset);
-            expect(def!.art, def!.id).toEqual(piece.art);
+            const landed = landedArt(piece.asset, piece.art);
+            expect(def!.baseTexture, def!.id).toBe(landed.asset);
+            expect(def!.art, def!.id).toEqual(landed.art);
             expect(def!.source, def!.id).toBe('wares');
             expect(def!.shopWeight, def!.id).toBeGreaterThan(0);
             // The sheet's width IS the footprint's: 24px a cell, drawn at 16.
@@ -253,8 +257,9 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         for (const piece of stations) {
             const def = getFurnitureDef(piece.proposedId);
             expect(def, piece.proposedId).toBeDefined();
-            expect(def!.baseTexture, def!.id).toBe(piece.asset);
-            expect(def!.art, def!.id).toEqual(piece.art);
+            const landed = landedArt(piece.asset, piece.art);
+            expect(def!.baseTexture, def!.id).toBe(landed.asset);
+            expect(def!.art, def!.id).toEqual(landed.art);
             expect(def!.placeholder, def!.id).toBeUndefined();
             expect(def!.footprint.w * 24, def!.id).toBe(piece.sourcePx.w);
             expect(def!.category, def!.id).toBe('workshop');
@@ -281,8 +286,9 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         for (const piece of NEW_FURNITURE_B.pieces) {
             const def = getFurnitureDef(piece.proposedId);
             expect(def, piece.proposedId).toBeDefined();
-            expect(def!.baseTexture, def!.id).toBe(piece.asset);
-            expect(def!.art, def!.id).toEqual(piece.art);
+            const landed = landedArt(piece.asset, piece.art);
+            expect(def!.baseTexture, def!.id).toBe(landed.asset);
+            expect(def!.art, def!.id).toEqual(landed.art);
             expect(def!.source, def!.id).toBe('wares');
             expect(def!.shopWeight, def!.id).toBeGreaterThan(0);
             expect(def!.footprint.w * 24, def!.id).toBe(piece.sourcePx.w);
@@ -293,8 +299,10 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
             expect(def.interact, def.id).toBeUndefined();
         }
         const crafted = new Set(Object.keys(NEW_FURNITURE_B.craftedForDoc53));
+        // The plank shelf's sheet was since redrawn front-on (2026-10-06).
+        const replacedBy = new Map(FRONT_REDRAWS.map(piece => [piece.asset, piece.replaces]));
         expect(crafted.size).toBe(13);
-        const rows = all.filter(def => crafted.has(def.baseTexture));
+        const rows = all.filter(def => crafted.has(def.baseTexture) || crafted.has(replacedBy.get(def.baseTexture) ?? ''));
         expect(rows).toHaveLength(13);
         for (const def of rows) expect(def.source, def.id).toBe('craft');
     });
@@ -365,6 +373,48 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
             expect(def.artRot, `${def.id}: a rotatedTexture needs its artRot box`).toBeDefined();
             expect(def.animated, def.id).toBeUndefined();
             expect(keys.has(def.rotatedTexture), `${def.id} → ${def.rotatedTexture}`).toBe(true);
+        }
+    });
+
+    it('lands the 2026-10-06 front-on redraws: new key, 2/3 of the source, a footprint that only shrank', () => {
+        // docs/art/front-redraw-2026-10-06.json: 31 pieces of the new-art
+        // list redrawn front-on and uploaded under `<old>_Front.None`, so
+        // the old key keeps serving a rollback.
+        const sheets = new Map(OBJECTS_MANIFEST.sheets.map(sheet => [sheet.key, sheet]));
+        expect(FRONT_REDRAWS).toHaveLength(31);
+        for (const piece of FRONT_REDRAWS) {
+            const def = getFurnitureDef(piece.id)!;
+            expect(def, piece.id).toBeDefined();
+            expect(def.baseTexture, piece.id).toBe(piece.asset);
+            expect(all.filter(row => row.baseTexture === piece.replaces).map(row => row.id), piece.replaces).toEqual([]);
+            const sheet = sheets.get(piece.asset);
+            expect({ w: sheet?.width, h: sheet?.height }, piece.asset).toEqual(piece.sourcePx);
+            expect(def.art, piece.id).toEqual(piece.art);
+            expect(piece.art, piece.id).toEqual({
+                w: Math.round((piece.sourcePx.w * 2) / 3),
+                h: Math.round((piece.sourcePx.h * 2) / 3),
+            });
+            const shrunk = piece.footprint;
+            if (shrunk) {
+                expect(def.footprint, piece.id).toEqual(shrunk.to);
+                expect(shrunk.to.w, piece.id).toBeLessThanOrEqual(shrunk.from.w);
+                expect(shrunk.to.h, piece.id).toBeLessThanOrEqual(shrunk.from.h);
+            }
+            // Redrawn front-on, so no longer judged to show a side face.
+            expect(JUDGED_SIDE_FACE[piece.id], piece.id).toBeUndefined();
+        }
+    });
+
+    it('passes every redraw, except the two whose 2×1 shrink left a turn with no rot-1 drawing', () => {
+        // The driftwood table and the camping tent have `rotations: 2`; at
+        // 2×1 they are non-square, so rule (e) wants a `rotatedTexture`
+        // (doc 56 §1.3, "Applied"). That is a rot-1 drawing or a rotation
+        // rule, not this art. Every other finding would be a redraw that
+        // missed the projection.
+        const redrawn = FRONT_REDRAWS.map(piece => audited.get(piece.id)!);
+        expect(redrawn.filter(row => row.verdict.kind !== 'ok').map(row => row.id)).toEqual(['driftwood_table', 'tent_camping']);
+        for (const row of redrawn) {
+            expect(row.findings.map(finding => finding.rule), row.id).toEqual(row.verdict.kind === 'ok' ? [] : ['one-box']);
         }
     });
 });
