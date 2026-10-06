@@ -484,4 +484,66 @@ describe('RhythmSessionService lobby (multi-client)', () => {
             }
         });
     });
+
+    describe('roomRun — what the floor sees advertised (the star\'s choices)', () => {
+        it('is nothing on an empty floor, and nothing once discovery closes', async () => {
+            const a = player('peer-a');
+            await time.advance(500);
+            expect(a.session.roomRun()).toBeNull();
+            const [host] = await lobbyOf('peer-b');
+            await time.advance(CFG.lobbyHeartbeatMs);
+            expect(a.session.roomRun()?.phase).toBe('lobby');
+            a.session.closeDiscovery();
+            expect(a.session.roomRun()).toBeNull();
+            expect(host.session.lobby()?.state).toBe('open');
+        });
+
+        it('names the host of an open lobby, by the party\'s name for it, and counts its members', async () => {
+            const [a, b] = await lobbyOf('peer-a', 'peer-b');
+            const watcher = player('peer-w');
+            await time.advance(CFG.lobbyHeartbeatMs + 100);
+            expect(watcher.session.roomRun()).toEqual({
+                runId: a.session.lobby()!.runId,
+                chartId: IDENTITY.chartId,
+                phase: 'lobby',
+                hostId: 'peer-a',
+                hostName: 'Name peer-a',
+                members: 2,
+                capacity: CFG.maxDancers,
+            });
+            // A third member, heard by a bystander who arrived before it did.
+            const [c] = [player('peer-c')];
+            expect((await open(c)).kind).toBe('lobby');
+            await time.advance(100);
+            expect(watcher.session.roomRun()?.members).toBe(3);
+            // …and one walking out is one fewer.
+            b.session.leaveLobby();
+            await time.advance(100);
+            expect(watcher.session.roomRun()?.members).toBe(2);
+            // The host's own lobby is not "advertised" to the host.
+            expect(a.session.roomRun()).toBeNull();
+        });
+
+        it('counts the members of a lobby that filled up before the bystander walked in', async () => {
+            await lobbyOf('peer-a', 'peer-b', 'peer-c');
+            // The newcomer heard none of their updates: the members answer its hello.
+            const late = player('peer-late');
+            await time.advance(CFG.lobbyHeartbeatMs + 100);
+            expect(late.session.roomRun()?.members).toBe(3);
+        });
+
+        it('turns into a song to join late when the lobby starts, and goes when the run ends', async () => {
+            const [a] = await lobbyOf('peer-a');
+            const watcher = player('peer-w');
+            await time.advance(CFG.lobbyHeartbeatMs + 100);
+            expect(watcher.session.roomRun()?.phase).toBe('lobby');
+            expect(a.session.startLobby()).toBe(true);
+            await time.advance(CFG.stateIntervalMs + 100);
+            expect(watcher.session.roomRun()).toEqual(
+                expect.objectContaining({ phase: 'playing', hostId: 'peer-a', members: 0 }),
+            );
+            await time.advance(CFG.countInMs + IDENTITY.durationMs + CFG.runEndGraceMs + CFG.stateIntervalMs * 2);
+            expect(watcher.session.roomRun()).toBeNull();
+        });
+    });
 });

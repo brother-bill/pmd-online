@@ -356,9 +356,15 @@ function rowGone(status: RhythmRowStatus): boolean {
  *   score or a combo is never announced — the board is not a live region —
  *   and a dancer joining never moves focus.
  *
- * The pad: the joining and error panels CLAIM it the way the results panel
- * does (below), with `guardConfirm` because they appear under the press that
- * started the run. The in-song "Start the music" is not claimed — mid-song
+ * The lobby (doc 26 §10.6, ticket 7) is a fifth piece:
+ * `RhythmLobbyPanelComponent`, in the `choose` and `lobby` phases, inside a
+ * `.panel` wrapper that carries the claim. The overlay keeps the state and the
+ * live region (`announceLobby`), plus a second, small polite region outside
+ * the active block for the floor notice (`announceFloor`).
+ *
+ * The pad: the joining, error and lobby panels CLAIM it the way the results
+ * panel does (below), with `guardConfirm` because they appear under the press
+ * that started the run. The in-song "Start the music" is not claimed — mid-song
  * every face button is a lane and Ⓑ is a lane too — and a pad press is not a
  * gesture a browser accepts for audio anyway.
  */
