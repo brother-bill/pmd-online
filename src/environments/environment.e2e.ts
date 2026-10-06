@@ -29,7 +29,8 @@ export const environment = {
     assetBaseUrl: 'https://assets.tahatime.com',
     debugHooks: true,
     /** Never report from the suite — see `CrashReportService`. */
-    sentryLoaderUrl: '',
+    sentryDsn: '',
+    sentryTunnel: '',
     /** No Zosma relay for the suite; see `environment.ts`. */
     worldUrl: '',
 };

@@ -4,219 +4,254 @@ import { signal } from '@angular/core';
 import {
     CrashReportService,
     SENTRY_DROPPED_INTEGRATIONS,
+    SENTRY_SDK_LOADER,
     sentryInitOptions,
+    type SentrySdk,
 } from './crash-report.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService } from '../build-version/build-version.service';
 
-type LoaderWindow = Window & { Sentry?: unknown; sentryOnLoad?: () => void };
+const DSN = 'https://0123456789abcdef0123456789abcdef@o1.ingest.us.sentry.io/2';
+const TUNNEL = '/api/pmd/issues';
+
+/** A loader the test settles by hand: what the lazy chunk's `import()` would do. */
+function deferredLoader() {
+    let resolve!: (sdk: SentrySdk) => void;
+    let reject!: (error: unknown) => void;
+    const load = vi.fn(
+        () =>
+            new Promise<SentrySdk>((res, rej) => {
+                resolve = res;
+                reject = rej;
+            }),
+    );
+    return { load, resolve: (sdk: SentrySdk) => resolve(sdk), reject: (error: unknown) => reject(error) };
+}
+
+/** The SDK once its chunk has run: a client whose uploads the test answers. */
+function fakeSdk() {
+    let afterSend: ((event: { event_id?: string }, response?: { statusCode?: number }) => void) | null = null;
+    const unsubscribe = vi.fn();
+    const sentry = {
+        init: vi.fn(),
+        addBreadcrumb: vi.fn(),
+        captureException: vi.fn(),
+        captureMessage: vi.fn(),
+        captureFeedback: vi.fn(() => 'evt-1'),
+        getClient: () => ({
+            on: (_hook: string, callback: typeof afterSend) => {
+                afterSend = callback;
+                return unsubscribe;
+            },
+        }),
+    };
+    const answer = (eventId: string, response?: { statusCode?: number }) =>
+        afterSend?.({ event_id: eventId }, response);
+    return { sentry, answer, unsubscribe };
+}
+
+/** Settles every promise callback queued so far (the loader's `then`s). */
+const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
 /**
  * Where no tracker is configured (dev, e2e) a report must cost nothing but a
- * console line — and where one IS, the SDK is fetched on the first report
- * only, initialised errors-only, with the reports made while it loads handed
- * over.
+ * console line — and where one IS, the bundled SDK chunk is fetched on the
+ * first report only, initialised errors-only with the same-origin tunnel, with
+ * the reports made while it loads handed over.
  */
 describe('CrashReportService', () => {
-    const original = environment.sentryLoaderUrl;
+    const original = { dsn: environment.sentryDsn, tunnel: environment.sentryTunnel };
+
+    function withLoader(load: () => Promise<SentrySdk>): CrashReportService {
+        TestBed.configureTestingModule({ providers: [{ provide: SENTRY_SDK_LOADER, useValue: load }] });
+        return TestBed.inject(CrashReportService);
+    }
+
+    function configure(): void {
+        environment.sentryDsn = DSN;
+        environment.sentryTunnel = TUNNEL;
+    }
 
     afterEach(() => {
-        environment.sentryLoaderUrl = original;
-        delete (window as LoaderWindow).Sentry;
-        delete (window as LoaderWindow).sentryOnLoad;
-        document.head.querySelectorAll('script[data-test-sentry]').forEach(s => s.remove());
+        environment.sentryDsn = original.dsn;
+        environment.sentryTunnel = original.tunnel;
         vi.restoreAllMocks();
         TestBed.resetTestingModule();
     });
 
-    it('buffers bounded allow-listed breadcrumbs without loading and replays once before delayed capture', () => {
-        environment.sentryLoaderUrl = 'https://js.sentry-cdn.com/test.min.js';
+    describe('the SDK chunk', () => {
+        it('is the bundled @sentry/browser from the lazy chunk, with every method used here, and adds no script', async () => {
+            // The real loader, not a stub: `import('./sentry-sdk')`. A CDN
+            // script tag (what the Loader Script was) would show up in head.
+            const scripts = document.querySelectorAll('script').length;
+            const sdk = await TestBed.inject(SENTRY_SDK_LOADER)();
+            for (const method of [
+                'init',
+                'addBreadcrumb',
+                'captureException',
+                'captureMessage',
+                'captureFeedback',
+                'getClient',
+            ] as const) {
+                expect(sdk[method], method).toBeTypeOf('function');
+            }
+            expect(document.querySelectorAll('script').length).toBe(scripts);
+        });
+
+        it('with no tracker configured, logs the tags and fetches nothing', () => {
+            const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            const { load } = deferredLoader();
+            const reports = withLoader(load);
+            reports.captureException(new Error('boom'), { tags: { 'save_db.code': 'DM4' } });
+            reports.captureDegradation('sprite-fallback', 'sprite fallback: no-manager');
+            reports.connectivityBreadcrumb({ event: 'attempt-start', attempt: 1 });
+            expect(error).toHaveBeenCalledWith('[crash-report]', { 'save_db.code': 'DM4' }, expect.any(Error));
+            expect(load).not.toHaveBeenCalled();
+        });
+
+        it('is fetched once, on the first report, inited before any capture, and hands over what was queued in order', async () => {
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            configure();
+            const { load, resolve } = deferredLoader();
+            const reports = withLoader(load);
+            const context = { tags: { 'save_db.code': 'DM4', 'save_db.collection': 'pmdTownRecords' } };
+            const failure = new Error('boom');
+            reports.captureException(failure, context);
+            reports.captureMessage('reset', { ...context, level: 'warning' });
+            expect(load).toHaveBeenCalledOnce();
+
+            const { sentry } = fakeSdk();
+            const order: string[] = [];
+            sentry.init.mockImplementation(() => order.push('init'));
+            sentry.captureException.mockImplementation(() => order.push('exception'));
+            sentry.captureMessage.mockImplementation(() => order.push('message'));
+            resolve(sentry);
+            await flush();
+            expect(order).toEqual(['init', 'exception', 'message']);
+            expect(sentry.captureException).toHaveBeenCalledWith(failure, context);
+            expect(sentry.captureMessage).toHaveBeenCalledWith('reset', { ...context, level: 'warning' });
+
+            // Loaded: later reports go straight through (synchronously), and
+            // nothing is fetched or inited again.
+            reports.captureException(failure, context);
+            expect(sentry.captureException).toHaveBeenCalledTimes(2);
+            expect(load).toHaveBeenCalledOnce();
+            expect(sentry.init).toHaveBeenCalledOnce();
+        });
+
+        it('inits with the DSN, the same-origin tunnel and errors-only options, under the build read at load', async () => {
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            configure();
+            const version = signal('dev');
+            TestBed.configureTestingModule({ providers: [{ provide: BuildVersionService, useValue: { version } }] });
+            const { load, resolve } = deferredLoader();
+            const reports = withLoader(load);
+            reports.captureException(new Error('boom'), { tags: { where: 'test' } });
+            // version.json lands while the chunk is on its way.
+            version.set('2026.10.06+abc1234');
+            const { sentry } = fakeSdk();
+            resolve(sentry);
+            await flush();
+            expect(sentry.init).toHaveBeenCalledOnce();
+            expect(sentry.init.mock.calls[0]).toEqual([
+                expect.objectContaining({
+                    dsn: DSN,
+                    tunnel: TUNNEL,
+                    release: '2026.10.06+abc1234',
+                    environment: 'production',
+                    tracesSampleRate: 0,
+                    sendDefaultPii: false,
+                }),
+            ]);
+        });
+
+        it('a chunk that cannot be fetched drops what it held, and the next report fetches again', async () => {
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            configure();
+            const first = deferredLoader();
+            const second = deferredLoader();
+            const reports = withLoader(() => (first.load.mock.calls.length ? second.load() : first.load()));
+            reports.captureException(new Error('offline'), { tags: { where: 'a' } });
+            first.reject(new TypeError('Failed to fetch dynamically imported module'));
+            await flush();
+            expect(warn).toHaveBeenCalledWith('[crash-report] the error tracker could not be loaded', expect.any(TypeError));
+
+            reports.captureException(new Error('online again'), { tags: { where: 'b' } });
+            expect(second.load).toHaveBeenCalledOnce();
+            const { sentry } = fakeSdk();
+            second.resolve(sentry);
+            await flush();
+            expect(sentry.captureException).toHaveBeenCalledOnce();
+            expect(sentry.captureException.mock.calls[0][0]).toMatchObject({ message: 'online again' });
+        });
+    });
+
+    it('buffers bounded allow-listed breadcrumbs without loading and replays them once, before the delayed capture', async () => {
+        configure();
         vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        const reports = TestBed.inject(CrashReportService);
-        const before = document.head.querySelectorAll('script').length;
+        const { load, resolve } = deferredLoader();
+        const reports = withLoader(load);
         for (let i = 1; i <= BALANCE.mpConnectivityBreadcrumbCap + 3; i++) {
             reports.connectivityBreadcrumb({ event: 'attempt-start', attempt: i, roomId: 'SECRET', error: 'private' } as never);
         }
         reports.connectivityBreadcrumb({ event: 'SECRET', attempt: 1 } as never);
-        expect(document.head.querySelectorAll('script').length).toBe(before);
+        expect(load).not.toHaveBeenCalled();
+
         reports.captureDegradation('party/connectivity', 'Party connection failed: pairing');
-        const script = [...document.head.querySelectorAll('script')].find(s => s.src === environment.sentryLoaderUrl)!;
-        script.setAttribute('data-test-sentry', '');
-        let loaded!: () => void;
-        const stub = { onLoad: (callback: () => void) => { loaded = callback; }, captureMessage: vi.fn() };
-        (window as LoaderWindow).Sentry = stub;
-        script.onload?.(new Event('load'));
-        expect(stub.captureMessage).not.toHaveBeenCalled();
+        const { sentry } = fakeSdk();
         const events: string[] = [];
-        const sdk = {
-            addBreadcrumb: vi.fn((crumb: unknown) => { events.push(JSON.stringify(crumb)); }),
-            captureMessage: vi.fn(() => { events.push('capture'); }),
-        };
-        (window as LoaderWindow).Sentry = sdk;
-        loaded();
-        loaded();
-        expect(sdk.addBreadcrumb).toHaveBeenCalledTimes(BALANCE.mpConnectivityBreadcrumbCap);
-        expect(sdk.captureMessage).toHaveBeenCalledTimes(1);
+        sentry.addBreadcrumb.mockImplementation((crumb: unknown) => {
+            events.push(JSON.stringify(crumb));
+        });
+        sentry.captureMessage.mockImplementation(() => {
+            events.push('capture');
+        });
+        resolve(sentry);
+        await flush();
+        expect(sentry.addBreadcrumb).toHaveBeenCalledTimes(BALANCE.mpConnectivityBreadcrumbCap);
+        expect(sentry.captureMessage).toHaveBeenCalledTimes(1);
         expect(events.at(-1)).toBe('capture');
         expect(events.join()).not.toContain('SECRET');
         expect(events.join()).not.toContain('private');
         reports.captureDegradation('party/connectivity', 'Party connection failed: password');
-        expect(sdk.addBreadcrumb).toHaveBeenCalledTimes(BALANCE.mpConnectivityBreadcrumbCap);
-    });
+        expect(sentry.addBreadcrumb).toHaveBeenCalledTimes(BALANCE.mpConnectivityBreadcrumbCap);
 
-    it('records breadcrumbs with no loader configured without fetching a script', () => {
-        environment.sentryLoaderUrl = '';
-        const before = document.head.querySelectorAll('script').length;
-        TestBed.inject(CrashReportService).connectivityBreadcrumb({ event: 'attempt-start', attempt: 1 });
-        expect(document.head.querySelectorAll('script').length).toBe(before);
-    });
-
-    it('with no tracker configured, logs the tags and fetches nothing', () => {
-        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        const reports = TestBed.inject(CrashReportService);
-        const before = document.head.querySelectorAll('script').length;
-        reports.captureException(new Error('boom'), { tags: { 'save_db.code': 'DM4' } });
-        expect(error).toHaveBeenCalledWith(
-            '[crash-report]',
-            { 'save_db.code': 'DM4' },
-            expect.any(Error),
-        );
-        expect(document.head.querySelectorAll('script').length).toBe(before);
-    });
-
-    it('with a tracker configured, loads it on the first report and hands over what was queued', () => {
-        vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        environment.sentryLoaderUrl = 'https://js.sentry-cdn.com/test.min.js';
-        const reports = TestBed.inject(CrashReportService);
-        const context = { tags: { 'save_db.code': 'DM4', 'save_db.collection': 'pmdTownRecords' } };
-        const failure = new Error('boom');
-        reports.captureException(failure, context);
-        reports.captureMessage('reset', { ...context, level: 'warning' });
-
-        const scripts = [...document.head.querySelectorAll('script')].filter(
-            s => s.src === environment.sentryLoaderUrl,
-        );
-        expect(scripts).toHaveLength(1);
-        scripts[0].setAttribute('data-test-sentry', '');
-
-        const sentry = { captureException: vi.fn(), captureMessage: vi.fn() };
-        (window as { Sentry?: unknown }).Sentry = sentry;
-        scripts[0].onload?.(new Event('load'));
-        expect(sentry.captureException).toHaveBeenCalledWith(failure, context);
-        expect(sentry.captureMessage).toHaveBeenCalledWith('reset', {
-            ...context,
-            level: 'warning',
-        });
-
-        // Loaded: later reports go straight through, and no second script.
-        reports.captureException(failure, context);
-        expect(sentry.captureException).toHaveBeenCalledTimes(2);
-    });
-
-    it('defines sentryOnLoad before the loader is added, and it inits errors-only under the build', () => {
-        vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        environment.sentryLoaderUrl = 'https://js.sentry-cdn.com/test.min.js';
-        TestBed.configureTestingModule({
-            providers: [
-                {
-                    provide: BuildVersionService,
-                    useValue: { version: signal('2026.09.29+abc1234') },
-                },
-            ],
-        });
-        const reports = TestBed.inject(CrashReportService);
-        let hookWhenAppended: unknown;
-        const append = document.head.appendChild.bind(document.head);
-        vi.spyOn(document.head, 'appendChild').mockImplementation(node => {
-            hookWhenAppended = (window as LoaderWindow).sentryOnLoad;
-            (node as HTMLElement).setAttribute('data-test-sentry', '');
-            return append(node);
-        });
-        reports.captureException(new Error('boom'), { tags: { where: 'test' } });
-        expect(hookWhenAppended).toBeTypeOf('function');
-
-        // What the loader does once its bundle has run.
-        const init = vi.fn();
-        (window as LoaderWindow).Sentry = {
-            init,
-            captureException: vi.fn(),
-            captureMessage: vi.fn(),
-        };
-        (window as LoaderWindow).sentryOnLoad?.();
-        expect(init).toHaveBeenCalledOnce();
-        expect(init.mock.calls[0][0]).toMatchObject({
-            release: '2026.09.29+abc1234',
-            environment: 'production',
-        });
+        // Once loaded, a breadcrumb goes straight to the SDK.
+        reports.connectivityBreadcrumb({ event: 'peer-connected', attempt: 2 });
+        expect(sentry.addBreadcrumb).toHaveBeenCalledTimes(BALANCE.mpConnectivityBreadcrumbCap + 1);
     });
 
     describe('captureFeedback (the issue report, doc 51 §6)', () => {
         const report = {
             message: 'It froze on B4F',
             tags: { build: 'dev', 'party.size': '2' },
-            attachments: [
-                { filename: 'mp-event-log.json', data: '[]', contentType: 'application/json' },
-            ],
+            attachments: [{ filename: 'mp-event-log.json', data: '[]', contentType: 'application/json' }],
         };
-
-        /** The SDK once its bundle has run: a client whose uploads the test answers. */
-        function loadedSdk() {
-            let afterSend: ((event: { event_id?: string }, response?: { statusCode?: number }) => void) | null =
-                null;
-            const unsubscribe = vi.fn();
-            const sentry = {
-                captureException: vi.fn(),
-                captureMessage: vi.fn(),
-                captureFeedback: vi.fn(() => 'evt-1'),
-                getClient: () => ({
-                    on: (_hook: string, callback: typeof afterSend) => {
-                        afterSend = callback;
-                        return unsubscribe;
-                    },
-                }),
-                onLoad: (callback: () => void) => callback(),
-            };
-            const answer = (eventId: string, response?: { statusCode?: number }) =>
-                afterSend?.({ event_id: eventId }, response);
-            return { sentry, answer, unsubscribe };
-        }
-
-        function loaderScript(): HTMLScriptElement {
-            const script = [...document.head.querySelectorAll('script')].find(
-                s => s.src === environment.sentryLoaderUrl,
-            )!;
-            script.setAttribute('data-test-sentry', '');
-            return script;
-        }
 
         beforeEach(() => {
             vi.spyOn(console, 'info').mockImplementation(() => undefined);
+            vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         });
 
-        it('with no tracker configured, logs the report, fetches nothing and never says sent', async () => {
+        it('with no tracker configured, logs the report, fetches nothing and is unavailable, never sent', async () => {
             const info = vi.mocked(console.info);
-            // Even with an SDK on the page (a browser extension's, say): no call.
-            const { sentry } = loadedSdk();
-            (window as LoaderWindow).Sentry = sentry;
-            const reports = TestBed.inject(CrashReportService);
-            const before = document.head.querySelectorAll('script').length;
-            await expect(reports.captureFeedback(report)).resolves.toBe('unavailable');
-            expect(sentry.captureFeedback).not.toHaveBeenCalled();
-            expect(document.head.querySelectorAll('script').length).toBe(before);
+            const { load } = deferredLoader();
+            await expect(withLoader(load).captureFeedback(report)).resolves.toBe('unavailable');
+            expect(load).not.toHaveBeenCalled();
             expect(info).toHaveBeenCalledWith('[crash-report] feedback', report.tags, report.message, {
                 attachments: ['mp-event-log.json'],
             });
         });
 
-        it('sends the message with the attachments, no name and no email, and is sent only on a 2xx', async () => {
-            environment.sentryLoaderUrl = 'https://js.sentry-cdn.com/test.min.js';
-            const reports = TestBed.inject(CrashReportService);
-            const outcome = reports.captureFeedback(report);
-
-            const { sentry, answer, unsubscribe } = loadedSdk();
-            (window as LoaderWindow).Sentry = sentry;
-            loaderScript().onload?.(new Event('load'));
+        it('sends the message with the attachments, no name and no email, and is sent only on a 2xx for its own event', async () => {
+            configure();
+            const { load, resolve } = deferredLoader();
+            const outcome = withLoader(load).captureFeedback(report);
+            const { sentry, answer, unsubscribe } = fakeSdk();
+            resolve(sentry);
+            await flush();
 
             expect(sentry.captureFeedback).toHaveBeenCalledOnce();
             expect(sentry.captureFeedback).toHaveBeenCalledWith(
@@ -234,51 +269,73 @@ describe('CrashReportService', () => {
             expect(unsubscribe).toHaveBeenCalled();
         });
 
-        it('a failed upload (the transport answers without a 2xx) is blocked, not sent', async () => {
-            environment.sentryLoaderUrl = 'https://js.sentry-cdn.com/test.min.js';
-            const { sentry, answer } = loadedSdk();
-            (window as LoaderWindow).Sentry = sentry;
-            const outcome = TestBed.inject(CrashReportService).captureFeedback(report);
-            answer('evt-1', {});
-            await expect(outcome).resolves.toBe('blocked');
+        // What the tunnel can answer. Its 2xx is Sentry's own, passed back; a
+        // refusal (too big, rate limited, Sentry down) or a network failure
+        // (`{}`, also what the SDK's own rate limiter answers after a 429)
+        // was not delivered, and the dialog must not say it was.
+        it.each([
+            [{ statusCode: 200 }, 'sent'],
+            [{ statusCode: 202 }, 'sent'],
+            [{ statusCode: 400 }, 'blocked'],
+            [{ statusCode: 403 }, 'blocked'],
+            [{ statusCode: 413 }, 'blocked'],
+            [{ statusCode: 429 }, 'blocked'],
+            [{ statusCode: 502 }, 'blocked'],
+            [{}, 'blocked'],
+            [undefined, 'blocked'],
+        ] as const)('an upload answered %j is %s', async (response, expected) => {
+            configure();
+            const { sentry, answer } = fakeSdk();
+            const reports = withLoader(() => Promise.resolve(sentry));
+            const outcome = reports.captureFeedback(report);
+            await flush();
+            answer('evt-1', response);
+            await expect(outcome).resolves.toBe(expected);
         });
 
         it('an SDK without captureFeedback is unavailable, and nothing is sent in its place', async () => {
-            environment.sentryLoaderUrl = 'https://js.sentry-cdn.com/test.min.js';
-            const { sentry } = loadedSdk();
+            configure();
+            const { sentry } = fakeSdk();
             const old = { ...sentry, captureFeedback: undefined };
-            (window as LoaderWindow).Sentry = old;
-            await expect(TestBed.inject(CrashReportService).captureFeedback(report)).resolves.toBe(
-                'unavailable',
-            );
+            await expect(withLoader(() => Promise.resolve(old)).captureFeedback(report)).resolves.toBe('unavailable');
             expect(sentry.captureMessage).not.toHaveBeenCalled();
             expect(sentry.captureException).not.toHaveBeenCalled();
         });
 
-        it('a blocked loader script is blocked', async () => {
-            environment.sentryLoaderUrl = 'https://js.sentry-cdn.com/test.min.js';
-            const outcome = TestBed.inject(CrashReportService).captureFeedback(report);
-            loaderScript().onerror?.(new Event('error'));
+        it('a chunk that cannot be fetched is blocked', async () => {
+            configure();
+            const { load, reject } = deferredLoader();
+            const outcome = withLoader(load).captureFeedback(report);
+            reject(new TypeError('Failed to fetch dynamically imported module'));
             await expect(outcome).resolves.toBe('blocked');
         });
 
-        it('a bundle that never runs ends at the bound as blocked, and a late one sends nothing', async () => {
+        it('a chunk that never arrives ends at the bound as blocked, and a late one sends nothing', async () => {
             vi.useFakeTimers();
             try {
-                environment.sentryLoaderUrl = 'https://js.sentry-cdn.com/test.min.js';
-                const { sentry } = loadedSdk();
-                let onLoad: (() => void) | null = null;
-                (window as LoaderWindow).Sentry = {
-                    ...sentry,
-                    onLoad: (callback: () => void) => {
-                        onLoad = callback;
-                    },
-                };
-                const outcome = TestBed.inject(CrashReportService).captureFeedback(report);
+                configure();
+                const { load, resolve } = deferredLoader();
+                const outcome = withLoader(load).captureFeedback(report);
                 vi.advanceTimersByTime(BALANCE.issueReportSendTimeoutMs);
                 await expect(outcome).resolves.toBe('blocked');
-                (onLoad as (() => void) | null)?.();
+                const { sentry } = fakeSdk();
+                resolve(sentry);
+                await vi.runAllTimersAsync();
                 expect(sentry.captureFeedback).not.toHaveBeenCalled();
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it('an upload that is never answered ends at the bound as blocked', async () => {
+            vi.useFakeTimers();
+            try {
+                configure();
+                const { sentry } = fakeSdk();
+                const outcome = withLoader(() => Promise.resolve(sentry)).captureFeedback(report);
+                await vi.advanceTimersByTimeAsync(BALANCE.issueReportSendTimeoutMs);
+                await expect(outcome).resolves.toBe('blocked');
+                expect(sentry.captureFeedback).toHaveBeenCalledOnce();
             } finally {
                 vi.useRealTimers();
             }
@@ -286,11 +343,15 @@ describe('CrashReportService', () => {
     });
 
     describe('sentryInitOptions', () => {
-        it('is errors only: every sampled feature is an explicit 0, over the loader defaults of 1 / 0.1 / 1', () => {
-            const { integrations, ...options } = sentryInitOptions('2026.09.29+abc1234');
+        const endpoint = { dsn: DSN, tunnel: TUNNEL };
+
+        it('is errors only, through the tunnel: every sampled feature is an explicit 0', () => {
+            const { integrations, ...options } = sentryInitOptions('2026.09.29+abc1234', endpoint);
             // The whole object, so a key added later (a profiler, logs, a user)
             // is a decision this spec makes someone take.
             expect(options).toEqual({
+                dsn: DSN,
+                tunnel: TUNNEL,
                 release: '2026.09.29+abc1234',
                 environment: 'production',
                 tracesSampleRate: 0,
@@ -302,20 +363,20 @@ describe('CrashReportService', () => {
         });
 
         it('sends no release for an unstamped build rather than calling it dev', () => {
-            expect(sentryInitOptions('dev')).not.toHaveProperty('release');
+            expect(sentryInitOptions('dev', endpoint)).not.toHaveProperty('release');
+        });
+
+        it('sends no tunnel key when none is configured (straight to Sentry)', () => {
+            expect(sentryInitOptions('dev', { dsn: DSN, tunnel: '' })).not.toHaveProperty('tunnel');
         });
 
         it("drops the SDK's own capture paths, so the dedupe and session cap are the only gate", () => {
-            const defaults = [
-                'InboundFilters',
-                'GlobalHandlers',
-                'BrowserApiErrors',
-                'Breadcrumbs',
-                'Dedupe',
-            ].map(name => ({ name }));
+            const defaults = ['InboundFilters', 'GlobalHandlers', 'BrowserApiErrors', 'Breadcrumbs', 'Dedupe'].map(
+                name => ({ name }),
+            );
             expect(SENTRY_DROPPED_INTEGRATIONS).toEqual(['GlobalHandlers', 'BrowserApiErrors', 'Breadcrumbs']);
             expect(
-                sentryInitOptions('dev')
+                sentryInitOptions('dev', endpoint)
                     .integrations(defaults)
                     .map(i => i.name),
             ).toEqual(['InboundFilters', 'Dedupe']);
