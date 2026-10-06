@@ -15,10 +15,20 @@ export function rollMagnitude(): number {
     return PMD_VARIABLE_DAMAGE.magnitude[weightedIndex(PMD_VARIABLE_DAMAGE.magnitude.map(row => row.weight))].level;
 }
 
+/** A damaging move reached the formula without its rule or its context. */
+export class MovePowerError extends Error {
+    override readonly name = 'MovePowerError';
+}
+
 export function movePowerError(move: string, detail: string): never {
     const message = `[Combat] ${move}: ${detail}`;
     if (isDevMode()) console.error(message);
-    throw new Error(message);
+    throw new MovePowerError(message);
+}
+
+/** The override's damage rule for a move id, if it has one. */
+export function moveDamageRule(moveId: string): MoveDamageRule | undefined {
+    return PMD_MOVE_OVERRIDES[moveId]?.damageRule;
 }
 
 /** Zero is a sentinel for an explicit special rule, never ordinary power. */

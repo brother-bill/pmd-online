@@ -74,6 +74,8 @@ export class RemotePeerEntity implements DungeonEntity {
     heldItem?: string | null;
     /** The owner's move-link flags (doc 30 §1.6), from its `CombatSheet`. */
     moveLinks: boolean[] = [];
+    /** The owner's PP after paying for the strike, by move (`CombatSheet.pp`). */
+    movePp: Record<string, { current: number; max: number }> = {};
 
     constructor(
         readonly peerId: string,
@@ -92,6 +94,12 @@ export class RemotePeerEntity implements DungeonEntity {
 
     async executeAction(): Promise<void> {
         /* the ghost sprite renders the peer; the mirror never animates */
+    }
+
+    /** Trump Card's read (`TurnEngineContext.movePpFraction`). */
+    movePpFraction(moveName: string): number | undefined {
+        const pp = this.movePp[moveName];
+        return pp && pp.max > 0 ? pp.current / pp.max : undefined;
     }
 
     destroy(): void {
@@ -221,8 +229,9 @@ export interface CombatSheetFold {
  * - `types` are rebuilt from the species, or its mega forme, since Curse and
  *   the type-keyed IQ checks read them and no sheet carries them;
  * - ability, held item, IQ skills, statuses, stages, combat bonuses, gender,
- *   travel speed, HP, the moveset and its links, the charge in progress and
- *   the Counter memory are taken as sent.
+ *   travel speed, HP, the moveset and its links, the charge in progress,
+ *   the Counter memory, IQ, Stockpile's stocks and the moves' PP (slot
+ *   order, as `moves`) are taken as sent.
  *
  * A field the sheet leaves out keeps whatever the mirror holds (the
  * contract's rule), except `statStages`, which is a whole map when present:
@@ -301,6 +310,15 @@ export function applyCombatSheet(
         stats.charging = { moveName: sheet.charging, direction: mirror.direction };
     }
     if (sheet.lastDamageTaken !== undefined) stats.lastDamageTaken = { ...sheet.lastDamageTaken };
+    if (sheet.iq !== undefined) stats.iq = sheet.iq;
+    if (sheet.stockpile !== undefined) stats.stockpile = sheet.stockpile;
+    if (sheet.pp !== undefined) {
+        mirror.movePp = {};
+        sheet.pp.forEach((pp, slot) => {
+            const move = mirror.moves[slot];
+            if (move) mirror.movePp[move] = { ...pp };
+        });
+    }
 
     return { level, sentLevel, cap, clamped };
 }

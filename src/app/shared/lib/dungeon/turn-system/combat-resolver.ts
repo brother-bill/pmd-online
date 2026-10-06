@@ -1,9 +1,14 @@
 import { EventBus, AppEvents, type EventMap } from '../../../events';
 import { areHostile, isEnemy } from './entity-queries';
 import { chebyshev, dirToDelta } from '../grid-util';
+import { isDevMode } from '@angular/core';
 import {
     calculatePMDDamage,
     getPMDMove,
+    moveDamageRule,
+    MovePowerError,
+    PMD_VARIABLE_DAMAGE,
+    rollMagnitude,
     stageToMultiplier,
     pmdGenerations,
 } from '../../pokemon-data';
@@ -262,6 +267,41 @@ const noEffect = (target: DungeonEntity): LogLine =>
  */
 export { statLabel };
 
+/** Stores a stock for Spit Up (`EntityStats.stockpile`). */
+const STOCKPILE_MOVE = 'Stockpile';
+
+/** What one use of a move settled before it reached any target. */
+interface MoveUse {
+    /** Magnitude's level, rolled once on the resolving client. */
+    magnitudeLevel?: number;
+    /** Spit Up's stocks, already taken off the user. */
+    stockpileCount?: number;
+}
+
+/**
+ * The flat interim damage for a move the turn system has no EoS effect for
+ * yet (`damageRule: 'resolver'`), and the production fallback when the calc
+ * fails. `BALANCE.unresolvedMoveDamage` is the range.
+ */
+function placeholderDamage(attacker: DungeonEntity, moveName: string): PMDDamageResult {
+    const [min, max] = BALANCE.unresolvedMoveDamage;
+    return {
+        damage: [min, max],
+        damageRolls: Array.from({ length: 16 }, (_, i) => min + Math.floor((i * (max - min)) / 15)),
+        typeEffectiveness: 1.0,
+        isCritical: false,
+        isSTAB: false,
+        description: `${attacker.speciesName} used ${moveName}`,
+    };
+}
+
+const warnedUnresolved = new Set<string>();
+function warnUnresolvedEffect(moveName: string): void {
+    if (warnedUnresolved.has(moveName)) return;
+    warnedUnresolved.add(moveName);
+    console.warn(`[Combat] ${moveName}: EoS effect not implemented yet; interim placeholder damage`);
+}
+
 /**
  * Resolves attack actions into damage results.
  * Uses RangeResolver for targeting, supports multi-target moves.
@@ -474,6 +514,22 @@ export class CombatResolver {
             return this.resolvePerishSong(attacker, moveData, context);
         }
 
+        // Spit Up with nothing stored fails outright, before it aims (EoS).
+        if (moveData && moveDamageRule(moveData.id) === 'stockpile' && !(attacker.stats.stockpile ?? 0)) {
+            context.addMessage(usedMove(attacker, moveName));
+            context.addMessage('dungeon.log.combat.failed');
+            return [
+                {
+                    hit: false,
+                    damage: 0,
+                    messages: [logLine('dungeon.log.combat.failed')],
+                    targetDefeated: false,
+                    ...moveVfx(moveData),
+                    attackerPosition: { ...attacker.position },
+                },
+            ];
+        }
+
         // Self-targeting moves (Recover, Swords Dance…) never enter range
         // resolution — findTargetsInRange excludes the attacker itself.
         if (moveData && (moveData.range === 'self' || moveData.target === 'self')) {
@@ -548,6 +604,22 @@ export class CombatResolver {
             }
         }
 
+        // Once per USE, never per target (doc 55): this runs where the strike
+        // resolves, which is the floor host on a shared floor, and every
+        // target below reads the same level. Other screens get the level as
+        // this log line and the damage as the strike's hits; they never roll.
+        const use: MoveUse = {};
+        const rule = moveData ? moveDamageRule(moveData.id) : undefined;
+        if (rule === 'magnitude') {
+            use.magnitudeLevel = rollMagnitude();
+            context.addMessage('dungeon.log.combat.magnitude', { level: use.magnitudeLevel });
+        }
+        if (rule === 'stockpile') {
+            // Spit Up spends every stock it fires, hit or miss.
+            use.stockpileCount = attacker.stats.stockpile ?? 0;
+            attacker.stats.stockpile = 0;
+        }
+
         const results: CombatResult[] = [];
         for (const target of targets) {
             results.push(
@@ -558,6 +630,7 @@ export class CombatResolver {
                     context,
                     isRegularAttack,
                     action.accuracyScale,
+                    use,
                 ),
             );
         }
@@ -1213,6 +1286,8 @@ export class CombatResolver {
         typeless = false,
         /** Linked-move accuracy tax (doc 30 §1.6); absent = an ordinary cast. */
         accuracyScale = 1,
+        /** What this use settled once for all its targets (`resolveStrike`). */
+        use: MoveUse = {},
     ): CombatResult {
         const messages: LogLine[] = [];
 
@@ -1358,10 +1433,26 @@ export class CombatResolver {
 
         const dexMove = pmdGenerations.get(9).moves.get(moveName);
 
-        // Calculate damage using the pokemon-data layer
+        // Calculate damage using the pokemon-data layer. A move whose EoS
+        // effect is still the turn system's to write (`'resolver'`) never
+        // reaches the formula: it does the interim placeholder, said out loud.
+        const rule = move ? moveDamageRule(move.id) : undefined;
         let damageResult: PMDDamageResult;
-        try {
+        if (rule === 'resolver') {
+            warnUnresolvedEffect(moveName);
+            damageResult = placeholderDamage(attacker, moveName);
+        } else try {
             damageResult = calculatePMDDamage(attacker.speciesName, target.speciesName, moveName, {
+                // Variable-power context (pmd-move-power.ts). Each field is
+                // read only by the moves whose rule names it.
+                magnitudeLevel: use.magnitudeLevel,
+                stockpileCount: use.stockpileCount,
+                // Dig's charge turn is this engine's "underground".
+                defenderDigging: target.stats.charging?.moveName === 'Dig',
+                attackerHalfSpeed: (attacker.stats.travelSpeed ?? 1) < 1,
+                // A body with no roster IQ (a wild Pokémon, an escort) has 0.
+                attackerIq: attacker.stats.iq ?? 0,
+                movePpFraction: rule === 'pp' ? context.movePpFraction?.(attacker, moveName) : undefined,
                 hitsOverride: dexMove?.multihit ? 1 : undefined,
                 attackerLevel: attacker.stats.level,
                 defenderLevel: target.stats.level,
@@ -1404,15 +1495,12 @@ export class CombatResolver {
                     this.floorCompanionsOf(attacker, context),
                 ),
             });
-        } catch {
-            damageResult = {
-                damage: [3, 5],
-                damageRolls: Array.from({ length: 16 }, (_, i) => 3 + Math.floor((i * 2) / 15)),
-                typeEffectiveness: 1.0,
-                isCritical: false,
-                isSTAB: false,
-                description: `${attacker.speciesName} used ${moveName}`,
-            };
+        } catch (error) {
+            // A missing rule or missing context is a bug, never a quiet 3–5:
+            // it fails in dev and in every spec, and is an error everywhere.
+            console.error(`[Combat] ${attacker.speciesName}'s ${moveName} → ${target.speciesName}: damage calc failed`, error);
+            if (error instanceof MovePowerError && isDevMode()) throw error;
+            damageResult = placeholderDamage(attacker, moveName);
         }
 
         // Exactly one variance draw for this landed strike.
@@ -1958,7 +2046,21 @@ export class CombatResolver {
             }
         }
 
-        if (moveData?.volatileStatus) {
+        // Stockpile (EoS): store one stock, at most three, for Spit Up to
+        // fire. The count is plain data on stats, so it replicates and saves.
+        if (moveName === STOCKPILE_MOVE) {
+            attempted = true;
+            const stocks = target.stats.stockpile ?? 0;
+            if (stocks < PMD_VARIABLE_DAMAGE.maxStockpile) {
+                target.stats.stockpile = stocks + 1;
+                messages.push(logLine('dungeon.log.combat.stockpiled', {
+                    name: target.speciesName,
+                    count: stocks + 1,
+                }));
+            } else {
+                messages.push(logLine('dungeon.log.combat.failed'));
+            }
+        } else if (moveData?.volatileStatus) {
             attempted = true;
             const status = mapDexStatus(String(moveData.volatileStatus));
             if (

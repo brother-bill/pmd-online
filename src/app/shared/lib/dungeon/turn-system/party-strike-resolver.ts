@@ -111,6 +111,7 @@ function resolveOnStream(
     const extraPp: PartyStrikeResolution['extraPp'] = [];
     const stagesBefore = { ...mirror.stats.statStages };
     const speedBefore = mirror.stats.travelSpeed ?? 1;
+    const stocksBefore = mirror.stats.stockpile ?? 0;
     const hp = watchHp(mirror.stats);
 
     const context = capturingContext(ctx, host => ({
@@ -206,6 +207,8 @@ function resolveOnStream(
     if (selfStatus.length > 0) self.status = selfStatus;
     const boosts = stageDeltas(stagesBefore, mirror.stats, speedBefore);
     if (Object.keys(boosts).length > 0) self.boosts = boosts;
+    const stocks = mirror.stats.stockpile ?? 0;
+    if (stocks !== stocksBefore) self.stockpile = stocks;
 
     const defeats = strikes.flatMap(strike =>
         strike.hits.filter(hit => hit.fainted && hit.targetEnemyId).map(hit => hit.targetEnemyId!),

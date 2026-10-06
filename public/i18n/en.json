@@ -6529,6 +6529,8 @@
                 "recovered": "{{name}} recovered {{amount}} HP!",
                 "hp-full": "{{name}}'s HP is already full!",
                 "failed": "...but it failed!",
+                "magnitude": "Magnitude {{level}}!",
+                "stockpiled": "{{name}} stockpiled {{count}}!",
                 "curse-cost": "{{name}} cut its own HP to lay the curse! (−{{amount}} HP)",
                 "decoy": "{{name}} put up a decoy!",
                 "shielded": "{{name}} shielded {{target}}!",

@@ -6527,6 +6527,8 @@
                 "recovered": "{{name}}の HPが {{amount}} かいふくした！",
                 "hp-full": "{{name}}の HPは もう まんタンだ！",
                 "failed": "…しかし うまく きまらなかった！",
+                "magnitude": "マグニチュード {{level}}！",
+                "stockpiled": "{{name}}は {{count}}つ たくわえた！",
                 "curse-cost": "{{name}}は じぶんの HPを けずって のろいを かけた！（−{{amount}} HP）",
                 "decoy": "{{name}}は みがわりを だした！",
                 "shielded": "{{name}}は {{target}}を かばった！",

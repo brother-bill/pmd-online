@@ -307,6 +307,15 @@ export interface CombatSheet {
      * freshest hit this body took, by category. Added by ticket 5.
      */
     lastDamageTaken?: { physical?: number; special?: number };
+    /** IQ points (`EntityStats.iq`): Return and Frustration's damage. */
+    iq?: number;
+    /** Stockpile's stocks (`EntityStats.stockpile`), 0–3: Spit Up's power. */
+    stockpile?: number;
+    /**
+     * Each move's PP after this strike paid for it, in `moves`' slot order:
+     * Trump Card's power. The owner spends PP; the host only reads it.
+     */
+    pp?: { current: number; max: number }[];
 }
 
 /** What the host's resolution did to the ACTOR's own body (recoil, drain, Rest). */
@@ -315,6 +324,8 @@ export interface PeerSelfEffect {
     heal?: number;
     status?: string[];
     boosts?: Record<string, number>;
+    /** Stockpile's count after the strike (Stockpile stores, Spit Up spends). */
+    stockpile?: number;
 }
 
 /** One swing of a resolved action: its particles, its sound, what it hit. */
