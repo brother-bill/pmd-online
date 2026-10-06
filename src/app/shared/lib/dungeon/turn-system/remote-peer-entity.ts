@@ -11,6 +11,7 @@ import { createEntityStats } from './entity-stats-factory';
 import { megaFormeByName } from '../../pokemon-data';
 import { DEFAULT_PMD_STAT_STAGES } from '../../pokemon-data/pmd-types';
 import type { CombatSheet } from '../../multiplayer/protocol';
+import { resetTravelSpeed } from './travel-speed';
 
 /**
  * Sprite-less grid marker mirroring a remote teammate (doc 10 §2): it makes
@@ -290,7 +291,10 @@ export function applyCombatSheet(
     }
     if (sheet.combatBonuses !== undefined) stats.combatBonuses = { ...sheet.combatBonuses };
     if (sheet.gender !== undefined) stats.gender = sheet.gender;
-    if (sheet.travelSpeed !== undefined) stats.travelSpeed = sheet.travelSpeed;
+    // The owner runs the speed counters (`travel-speed.ts`) and the sheet
+    // carries the level they add up to. A counter this mirror laid when the
+    // host resolved a String Shot on it is the owner's to run, not ours.
+    if (sheet.travelSpeed !== undefined) resetTravelSpeed(stats, sheet.travelSpeed);
     if (sheet.moves !== undefined) mirror.moves = [...sheet.moves];
     if (sheet.moveLinks !== undefined) mirror.moveLinks = [...sheet.moveLinks];
     if (sheet.charging !== undefined) {

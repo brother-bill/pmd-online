@@ -2924,6 +2924,8 @@ export class DungeonScene extends BaseScene {
                 // Speed effects (Agility, String Shot, All-Mach Orb) and
                 // mid-charge state are floor-scoped — never carry them up
                 travelSpeed: 1,
+                travelSpeedChanges: undefined,
+                travelSpeedBase: undefined,
                 charging: undefined,
                 lastDamageTaken: undefined,
             };
@@ -6549,7 +6551,15 @@ export class DungeonScene extends BaseScene {
         if (!manager) return false;
 
         const stats = carry
-            ? { ...carry.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES }, travelSpeed: 1, charging: undefined, lastDamageTaken: undefined }
+            ? {
+                  ...carry.stats,
+                  statStages: { ...DEFAULT_PMD_STAT_STAGES },
+                  travelSpeed: 1,
+                  travelSpeedChanges: undefined,
+                  travelSpeedBase: undefined,
+                  charging: undefined,
+                  lastDamageTaken: undefined,
+              }
             : createRosterStats(entry, mega?.megaSpecies);
         // IQ (doc 16) — allies get their own IQ skills too; Brick Tough once.
         stats.iq = entry.iq ?? 0;
@@ -9436,6 +9446,8 @@ export class DungeonScene extends BaseScene {
                       ...localCarry.stats,
                       statStages: { ...DEFAULT_PMD_STAT_STAGES },
                       travelSpeed: 1,
+                      travelSpeedChanges: undefined,
+                      travelSpeedBase: undefined,
                       charging: undefined,
                       lastDamageTaken: undefined,
                   }

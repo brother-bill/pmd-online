@@ -4,6 +4,7 @@ import type { PMDMove } from '../../pokemon-data';
 import { getPMDAbilityMechanic } from '../../pokemon-data';
 import { PMD_NEUTRAL } from '../../pokemon-data/pmd-type-effectiveness';
 import { BALANCE } from '../../../config/balance.config';
+import { raiseTravelSpeedBase } from './travel-speed';
 import type { TypeName } from '@pkmn/data';
 
 /**
@@ -260,11 +261,8 @@ export function abilityBoostsSpeedOnCringe(entity: DungeonEntity): boolean {
  */
 export function applyUnburdenOnItemLoss(entity: DungeonEntity): boolean {
     if (getPMDAbilityMechanic(entity.stats.ability)?.kind !== 'unburdenSpeed') return false;
-    const before = entity.stats.travelSpeed ?? 1;
-    const after = Math.min(4, before + BALANCE.abilities.speedLevelsPerBoost);
-    if (after === before) return false;
-    entity.stats.travelSpeed = after;
-    return true;
+    // Permanent: it lasts as long as the hands stay empty, which is the floor.
+    return raiseTravelSpeedBase(entity.stats, BALANCE.abilities.speedLevelsPerBoost) !== 0;
 }
 
 /** Rain Dish — scalar on the holder's natural-regen INTERVAL (1 = unchanged). */
