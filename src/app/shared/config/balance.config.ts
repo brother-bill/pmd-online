@@ -176,6 +176,13 @@ export const BALANCE = {
     /** A missing/older host must leave a visible pause, not an endless wait. */
     floorEventReplayTimeoutMs: 10000,
     /**
+     * A desynced floor's one automatic resync (owner playtest 2026-10-06):
+     * how long it waits for the host's snapshot before it gives up and asks
+     * the player to rejoin. The request is re-sent every floor sweep (3s),
+     * so this covers a few lost messages, not a host that is gone.
+     */
+    floorResyncTimeoutMs: 10_000,
+    /**
      * How long a floor keeps an expected teammate eligible for host election
      * while they have not arrived yet (doc 51 §3 B). A member standing
      * anywhere in town but the square is still reading the Follow / Stay

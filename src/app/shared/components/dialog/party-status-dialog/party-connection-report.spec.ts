@@ -1,7 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { PartyConnectionDiagnostics } from '../../../lib/multiplayer/connection-diagnostics';
-import { formatConnectionReport } from './party-connection-report';
+import type {
+    FloorRoundDiagnostics,
+    PartyConnectionDiagnostics,
+} from '../../../lib/multiplayer/connection-diagnostics';
+import type { MpLogEntry } from '../../../lib/multiplayer/mp-event-log';
+import { REPORT_RECENT_EVENTS, formatConnectionReport } from './party-connection-report';
 
 const PACK_DIR = ['public/i18n', 'apps/pmd-online/public/i18n']
     .map(path => join(process.cwd(), path))
@@ -59,7 +63,8 @@ describe('party connection report formatting', () => {
         );
 
         expect(report).toContain('Joined an existing party.');
-        expect(report).toContain('First peer connected after joining: 430 ms');
+        expect(report).toContain('First peer connected 430 ms after pairing began');
+        expect(report).toContain('Connected 430 ms after pairing began');
         expect(report).toContain('Signaling relay 1: open');
         expect(report).toContain('Current teammate: Ash (Eevee)');
         expect(report).toContain('ICE route: direct through NAT (host → server-reflexive)');
@@ -124,5 +129,93 @@ describe('party connection report formatting', () => {
         expect(report).toContain('Jitter proxy unavailable');
         expect(report).toContain('Loss proxy unavailable');
         expect(report).toContain('Data-channel stats do not expose direct jitter or packet loss.');
+    });
+
+    describe('the floor game state (owner playtest 2026-10-06)', () => {
+        function game(patch: Partial<FloorRoundDiagnostics> = {}): FloorRoundDiagnostics {
+            return {
+                floor: 3,
+                hostId: 'p1',
+                hosting: false,
+                seq: 41,
+                round: 12,
+                engine: { state: 'running', lastProcessedRound: 11, activeRound: 12, pendingRounds: [], roundGap: null },
+                desync: null,
+                lastDesync: null,
+                resyncing: false,
+                recovering: false,
+                handover: false,
+                turn: {
+                    open: false,
+                    engaged: true,
+                    spent: 1,
+                    allowance: 1,
+                    pendingSpends: 0,
+                    catchingUp: true,
+                    pendingEffects: 1,
+                    pendingWork: 2,
+                    waitingOn: ['p1'],
+                },
+                ...patch,
+            };
+        }
+
+        it('prints the host, both round ledgers, the desync and the turn gate', () => {
+            const report = formatConnectionReport(
+                diagnostics({
+                    game: game({
+                        desync: 'Scene replay failed:\nWorld round gap: expected 12, received 13',
+                        engine: {
+                            state: 'running', lastProcessedRound: 11, activeRound: null,
+                            pendingRounds: [], roundGap: 'World round gap: expected 12, received 13',
+                        },
+                    }),
+                }),
+                [],
+                t,
+            );
+            expect(report).toContain('Floor game state');
+            expect(report).toContain('Floor 3, round 12, event seq 41');
+            expect(report).toContain('Floor host: p1');
+            expect(report).toContain('Desync: Scene replay failed: World round gap: expected 12, received 13');
+            expect(report).toContain('Turn engine: running; last processed round 11; playing round none; queued rounds none');
+            expect(report).toContain('Turn engine out of round step: World round gap: expected 12, received 13');
+            expect(report).toContain(
+                'My turn gate: closed; engaged: yes; actions 1 of 1; unacknowledged actions 0; '
+                + 'scene effects pending 1; queued events 2; waiting on p1',
+            );
+        });
+
+        it('keeps a healed desync, and says when the device is not on a floor', () => {
+            const healed = formatConnectionReport(
+                diagnostics({ game: game({ lastDesync: 'Intent buffer lost p2 #4' }) }),
+                [],
+                t,
+            );
+            expect(healed).toContain('Desync: none');
+            expect(healed).toContain('Last desync on this floor (resynced since): Intent buffer lost p2 #4');
+
+            expect(formatConnectionReport(diagnostics({ game: null }), [], t)).toContain('Not on a co-op floor.');
+            expect(formatConnectionReport(diagnostics(), [], t)).not.toContain('Floor game state');
+        });
+
+        it('carries the newest event-log entries, oldest first, capped', () => {
+            const events: MpLogEntry[] = Array.from({ length: REPORT_RECENT_EVENTS + 5 }, (_, i) => ({
+                t: i * 100,
+                room: 'party',
+                dir: 'recv',
+                kind: 'floorEvent',
+                seq: i,
+                peer: 'p1',
+                detail: i === REPORT_RECENT_EVENTS + 4 ? 'roundAdvanced\n13' : undefined,
+            }));
+            const report = formatConnectionReport(diagnostics({ recentEvents: events }), [], t);
+            expect(report).toContain(`Recent multiplayer events (last ${REPORT_RECENT_EVENTS})`);
+            expect(report).not.toContain('#4 p1');
+            expect(report).toContain('+0.5s party recv floorEvent #5 p1');
+            expect(report).toContain('+3.4s party recv floorEvent #34 p1 — roundAdvanced 13');
+            expect(formatConnectionReport(diagnostics({ recentEvents: [] }), [], t))
+                .toContain('No multiplayer events recorded.');
+        });
     });
 });

@@ -2,7 +2,7 @@ import { RHYTHM_ACTIONS } from '../../../shared/lib/multiplayer/rhythm-protocol'
 import type { RhythmMessage } from '../../../shared/lib/multiplayer/rhythm-protocol';
 import { TRADE_ACTIONS } from '../../../shared/lib/multiplayer/trade-protocol';
 import type { TradeMessage } from '../../../shared/lib/multiplayer/trade-protocol';
-import { joinFailureCategory } from '../../../shared/lib/multiplayer/connection-diagnostics';
+import { connectTimeMs, joinFailureCategory } from '../../../shared/lib/multiplayer/connection-diagnostics';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 import { WORLD_CHAT_KINDS_DEFAULT, WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
@@ -2622,7 +2622,7 @@ export class PartySessionService {
                 pingSpread: pingSpread(this.rttSamples.get(peerId) ?? []),
                 connectedAfterJoinMs:
                     metric?.connected && joinedAt !== null
-                        ? Math.max(0, metric.connectedAt - joinedAt)
+                        ? connectTimeMs(metric.connectedAt, joinedAt, this.eventLog.pairingStartedAt(connection))
                         : null,
             });
         }

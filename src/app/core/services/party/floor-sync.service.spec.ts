@@ -16,14 +16,18 @@ import {
     SWEEP_STRIKES_GONE,
     SWEEP_STRIKES_HUB,
 } from '../../../shared/lib/multiplayer/protocol';
-import type { FloorEvent, FloorHistoryRequest, FloorHistoryPage, GridPos, IntentEnvelope } from '../../../shared/lib/multiplayer/protocol';
+import type { FloorEvent, FloorHistoryPage, GridPos, IntentEnvelope } from '../../../shared/lib/multiplayer/protocol';
 import { FloorSyncService } from './floor-sync.service';
 import type { HostStrikeOutcome } from '../../../shared/lib/multiplayer/floor-host';
-import { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
-import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
-import { createEntityStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
-import type { EntityAction } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import { PartySessionService } from './party-session.service';
+import {
+    FAKE_SELF_ID,
+    FakeNet,
+    FakeSession,
+    dungeonPresence,
+    roundEngine,
+} from '../../../../testing/floor-sync-net.harness';
+import type { FakePresence } from '../../../../testing/floor-sync-net.harness';
 
 /**
  * F2 and F3 (see docs/audit/2026-09-11-p2p-plumbing.md).
@@ -37,67 +41,9 @@ import { PartySessionService } from './party-session.service';
  * wrong peer — and asserts it changes nothing.
  */
 
-const SELF = 'aaa-self';
+const SELF = FAKE_SELF_ID;
 const PEER = 'bbb-peer';
 const VICTIM = 'ccc-victim';
-
-interface FakePresence {
-    peerId: string;
-    floor: number;
-    location: 'dungeon' | 'hub';
-    hp: number;
-    maxHp: number;
-    inCutscene?: number;
-}
-
-/**
- * Stubbed transport. Trystero is the thing under suspicion, so the fake keeps
- * the one property the fix rests on: the sender id is an ARGUMENT the
- * transport supplies, never a field inside the payload.
- */
-class FakeSession {
-    readonly selfId: string = SELF;
-    presence: FakePresence[] = [];
-    /** Everything this client put on the wire, in order. */
-    sent: FloorEvent[] = [];
-    snapshotsSent: { state: FloorSimState; to: string }[] = [];
-    snapshotRequests = 0;
-    historyRequests: { request: FloorHistoryRequest; to: string }[] = [];
-    historyPages: { page: FloorHistoryPage; to: string }[] = [];
-    requestFloorHistory = (request: FloorHistoryRequest, to: string) =>
-        void this.historyRequests.push({ request, to });
-    sendFloorHistoryPage = (page: FloorHistoryPage, to: string) =>
-        void this.historyPages.push({ page, to });
-    onFloorHistoryRequest?: (request: FloorHistoryRequest, from: string) => void;
-    onFloorHistoryPage?: (page: FloorHistoryPage, from: string) => void;
-
-    peers = () => this.presence;
-    peersOnFloor = (floor: number) =>
-        this.presence.filter(p => p.location === 'dungeon' && p.floor === floor);
-    broadcastFloorEvents = (events: FloorEvent[]) => void this.sent.push(...events);
-    /** Intents this client put on the wire (non-host path). */
-    intentsSent: IntentEnvelope[] = [];
-    sendFloorIntent = (envelope: IntentEnvelope) => {
-        this.intentsSent.push(envelope);
-        return true;
-    };
-    requestSnapshot = () => void (this.snapshotRequests += 1);
-    sendSnapshot = (state: FloorSimState, to: string) =>
-        void this.snapshotsSent.push({ state, to });
-
-    onFloorIntent?: (
-        envelope: { from: string; intent: unknown; sentAt: number; seq?: number; floor?: number },
-        from: string,
-    ) => void;
-    onFloorEvent?: (event: FloorEvent, from: string) => void;
-    onSnapshot?: (state: FloorSimState, from: string) => void;
-    onSnapshotRequest?: (from: string) => void;
-    onSparArenaState = vi.fn();
-}
-
-function dungeonPresence(peerId: string, floor: number): FakePresence {
-    return { peerId, floor, location: 'dungeon', hp: 20, maxHp: 20 };
-}
 
 describe('FloorSyncService — who a payload came from (F2/F3)', () => {
     let sync: FloorSyncService;
@@ -2316,86 +2262,6 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
     });
 });
 
-/**
- * Doc 51 §3 B: two clients on one wire. Every send is queued and delivered by
- * `flush()`, deep-copied the way a data channel would, and stamped with the
- * sender's id by the transport — never read from the payload.
- */
-class FakeNet {
-    private readonly sessions = new Map<string, LinkedSession>();
-    private queue: (() => void)[] = [];
-
-    client(selfId: string): { session: LinkedSession; sync: FloorSyncService } {
-        const session = new LinkedSession(selfId, this);
-        this.sessions.set(selfId, session);
-        const injector = Injector.create({
-            providers: [FloorSyncService, { provide: PartySessionService, useValue: session }],
-        });
-        return { session, sync: injector.get(FloorSyncService) };
-    }
-
-    post(to: string | null, from: string, deliver: (session: LinkedSession) => void): void {
-        for (const [peerId, session] of this.sessions) {
-            if (peerId === from || (to !== null && peerId !== to)) continue;
-            this.queue.push(() => deliver(session));
-        }
-    }
-
-    flush(): void {
-        for (let delivered = 0; this.queue.length > 0; delivered++) {
-            if (delivered > 10_000) throw new Error('FakeNet: delivery never settles');
-            this.queue.shift()!();
-        }
-    }
-}
-
-class LinkedSession extends FakeSession {
-    override readonly selfId: string;
-
-    constructor(selfId: string, private readonly net: FakeNet) {
-        super();
-        this.selfId = selfId;
-    }
-
-    override broadcastFloorEvents = (events: FloorEvent[]) => void this.broadcast(events);
-    override sendFloorIntent = (envelope: IntentEnvelope) => {
-        this.intentsSent.push(envelope);
-        this.net.post(null, this.selfId, peer => peer.onFloorIntent?.(structuredClone(envelope), this.selfId));
-        return true;
-    };
-    override requestSnapshot = () => void this.askForSnapshot();
-    override sendSnapshot = (state: FloorSimState, to: string) => void this.snapshotTo(state, to);
-    override requestFloorHistory = (request: FloorHistoryRequest, to: string) => void this.historyRequestTo(request, to);
-    override sendFloorHistoryPage = (page: FloorHistoryPage, to: string) => void this.historyPageTo(page, to);
-
-    private broadcast(events: FloorEvent[]): void {
-        this.sent.push(...events);
-        for (const event of events) {
-            this.net.post(null, this.selfId, peer => peer.onFloorEvent?.(structuredClone(event), this.selfId));
-        }
-    }
-
-    private askForSnapshot(): void {
-        this.snapshotRequests += 1;
-        this.net.post(null, this.selfId, peer => peer.onSnapshotRequest?.(this.selfId));
-    }
-
-    private snapshotTo(state: FloorSimState, to: string): void {
-        this.snapshotsSent.push({ state, to });
-        this.net.post(to, this.selfId, peer => peer.onSnapshot?.(structuredClone(state), this.selfId));
-    }
-
-    private historyRequestTo(request: FloorHistoryRequest, to: string): void {
-        this.historyRequests.push({ request, to });
-        this.net.post(to, this.selfId, peer => peer.onFloorHistoryRequest?.(structuredClone(request), this.selfId));
-    }
-
-    private historyPageTo(page: FloorHistoryPage, to: string): void {
-        this.historyPages.push({ page, to });
-        this.net.post(to, this.selfId, peer => peer.onFloorHistoryPage?.(structuredClone(page), this.selfId));
-    }
-}
-
 describe('FloorSyncService — a floor host that arrives late (doc 51 §3 B)', () => {
     /** The follower: the lowest id, so the rightful host once it arrives. */
     const LOW = 'aaa';
@@ -2611,80 +2477,6 @@ describe('FloorSyncService — a floor host that arrives late (doc 51 §3 B)', (
         expect(launcher.sync.desync()).toBeNull();
     });
 });
-
-/**
- * A real turn engine on the far end of a client's round stream: the run
- * loop, its prompt and its world-round ledger (`requestExternalTick`), with
- * input, animation and rendering faked the way
- * turn-engine-external-ticks.spec.ts fakes them.
- */
-function roundEngine() {
-    let active = true;
-    let turns = 0;
-    let prompts = 0;
-    let prompt: ((action: EntityAction) => void) | undefined;
-    const store = {
-        dungeonActive: () => active,
-        turnNumber: () => turns,
-        advanceTurn: () => void turns++,
-        belly: () => 100,
-        depleteBelly: vi.fn(),
-        currentWeather: () => null,
-        tickWeather: vi.fn(() => null),
-        inventory: () => [],
-        setMaxBelly: vi.fn(),
-        markExplored: vi.fn(),
-        setMinimapPois: vi.fn(),
-        syncEntities: vi.fn(),
-        setPhase: vi.fn(),
-        addMessage: vi.fn(),
-    };
-    const player = {
-        id: 'player', speciesName: 'Pikachu', pokemonId: '0025',
-        position: { x: 1, y: 1 }, direction: 'down' as const,
-        stats: createEntityStats('Pikachu', 10), moves: ['Tackle'],
-        isPlayer: true, isAlly: false, statuses: [],
-        setConfusionRedirect: vi.fn(),
-        waitForAction: () => {
-            prompts++;
-            return new Promise<EntityAction>(resolve => { prompt = resolve; });
-        },
-        executeAction: () => Promise.resolve(),
-        tickIdleWait: () => {
-            if (!prompt) return false;
-            prompt({ type: 'wait', synthetic: true });
-            prompt = undefined;
-            return true;
-        },
-        lockInput: () => {
-            prompt?.({ type: 'wait', synthetic: true });
-            prompt = undefined;
-        },
-    };
-    const engine = new TurnEngine(
-        store as never, new EntityGrid(), { getTileAt: () => null } as never,
-        player as never,
-        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [] } as never,
-    );
-    engine.mpRoundMode = () => true;
-    engine.mpSelfEngaged = () => true;
-    engine.puppetEnemyPhase = () => true;
-    vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
-    const run = engine.run();
-    return {
-        engine,
-        /** World ticks the engine has run. */
-        ticks: () => turns,
-        /** Is the player at an open action prompt right now? */
-        prompting: () => prompt !== undefined,
-        prompts: () => prompts,
-        stop: async () => {
-            active = false;
-            engine.halt();
-            await run;
-        },
-    };
-}
 
 /**
  * The co-op softlock (owner report 2026-09-30): "as host, I saw a pokemon
