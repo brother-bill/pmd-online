@@ -20,6 +20,9 @@ import { cookTicks, dishFor } from '../../shared/lib/kitchen/kitchen-recipes';
 import { chopWork } from '../../shared/lib/kitchen/kitchen-work';
 import { itemTexture } from '../../core/scenes/restaurant/stations/kitchen-item-art';
 import { CUSTOMER_ANIMATIONS, HUB_NPC_ANIMATIONS } from '../../shared/config/sprite-animation-sets';
+import { disposeObject } from '../../shared/lib/three/dispose-object';
+import { cellCentre, gridToWorld, type GroundPoint, type WorldGrid } from '../../shared/lib/three/grid-world';
+import { placeOrbitCamera } from '../../shared/lib/three/orbit-placement';
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets, type PmdSpriteSheet } from '../../shared/lib/three/pmd-sprite-sheets';
@@ -323,15 +326,13 @@ export class Cafe3dScene {
     private buildRoom(state: KitchenState): void {
         const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
         const cell = CAFE_3D.cellWorld;
-        const ox = -(grid.w * cell) / 2;
-        const oz = -(grid.h * cell) / 2;
+        const room = worldGrid(grid);
         this.centre.set(0, 0.2, 0);
         const tiles = roomTiles(grid.w, grid.h, grid.kinds);
         const atlas = `tilesets/${CAFE_3D.paletteTileset}/dungeon-atlas`;
 
         grid.kinds.forEach((kind, c) => {
-            const x = ox + (c % grid.w + 0.5) * cell;
-            const z = oz + (Math.floor(c / grid.w) + 0.5) * cell;
+            const { x, z } = cellCentre(room, c);
             const tile = tiles[c];
             const floorMaterial = new THREE.MeshLambertMaterial({ color: tile.section === 'wall' ? 0x8f7157 : 0xc9ad75 });
             const floor = new THREE.Mesh(new THREE.PlaneGeometry(cell, cell), floorMaterial);
@@ -531,7 +532,7 @@ export class Cafe3dScene {
         const tick = this.options.onFrame(dt);
         this.state = tick.state;
         const pose = this.options.camera.step(dt);
-        this.placeCamera(pose);
+        placeOrbitCamera(this.camera, this.centre, pose);
         this.renderKitchen(tick, previous, nowMs);
         this.renderer.render(this.scene, this.camera);
         this.frames += 1;
@@ -545,17 +546,6 @@ export class Cafe3dScene {
         const resolve = this.benchResolve;
         this.benchResolve = null;
         resolve?.(result);
-    }
-
-    private placeCamera(pose: Readonly<OrbitPose>): void {
-        const sp = Math.sin(pose.polar);
-        this.camera.position.set(
-            this.centre.x + pose.dist * sp * Math.sin(pose.az),
-            this.centre.y + pose.dist * Math.cos(pose.polar),
-            this.centre.z + pose.dist * sp * Math.cos(pose.az),
-        );
-        this.camera.lookAt(this.centre);
-        this.camera.updateMatrixWorld();
     }
 
     /**
@@ -821,7 +811,7 @@ export class Cafe3dScene {
         grid.stations.forEach((station, at) => {
             const cell = state.cells[at];
             if (!cell) return;
-            const stationPosition = cellPosition(grid, station.c);
+            const stationPosition = cellCentre(worldGrid(grid), station.c);
             const contents = cell.holds
                 .map(id => state.items[id])
                 .filter((item): item is KitchenItem => item !== undefined);
@@ -938,7 +928,7 @@ export class Cafe3dScene {
             this.target.visible = false;
             return;
         }
-        const position = cellPosition(grid, targetCell);
+        const position = cellCentre(worldGrid(grid), targetCell);
         this.target.position.set(position.x, 0.012, position.z);
         this.target.visible = true;
     }
@@ -964,7 +954,7 @@ export class Cafe3dScene {
         const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
         for (const cue of cafe3dSoundCues(grid, previous, state)) {
             const position = cue.source.kind === 'cell'
-                ? cellPosition(grid, cue.source.cell)
+                ? cellCentre(worldGrid(grid), cue.source.cell)
                 : worldPosition(grid, cue.source.x, cue.source.y);
             const cameraRight = {
                 x: this.camera.matrixWorld.elements[0],
@@ -1003,7 +993,7 @@ export class Cafe3dScene {
                 visual = makeOrderVisual(texture, this.textures, this.dynamic, signature);
                 this.orders.set(order.id, visual);
             }
-            const position = cellPosition(grid, at);
+            const position = cellCentre(worldGrid(grid), at);
             visual.root.position.set(position.x + (index - 0.5) * 0.16, WORLD_Y.order, position.z);
             visual.root.visible = true;
         }
@@ -1024,11 +1014,15 @@ export class Cafe3dScene {
     };
 }
 
-function worldPosition(grid: KitchenGrid, xUnits: number, yUnits: number): { x: number; z: number } {
-    return {
-        x: (xUnits / BALANCE.restaurant.cellUnits - grid.w / 2) * CAFE_3D.cellWorld,
-        z: (yUnits / BALANCE.restaurant.cellUnits - grid.h / 2) * CAFE_3D.cellWorld,
-    };
+/** The kitchen's grid as the room is drawn: `CAFE_3D.cellWorld` a cell, centred on the origin. */
+function worldGrid(grid: KitchenGrid): WorldGrid {
+    return { w: grid.w, h: grid.h, cellWorld: CAFE_3D.cellWorld };
+}
+
+/** A kitchen position, in the machine's sub-cell units, on the floor. */
+function worldPosition(grid: KitchenGrid, xUnits: number, yUnits: number): GroundPoint {
+    const units = BALANCE.restaurant.cellUnits;
+    return gridToWorld(worldGrid(grid), xUnits / units, yUnits / units);
 }
 
 function makeTargetVisual(): THREE.Group {
@@ -1091,14 +1085,6 @@ function makeCustomerCue(kind: CustomerCueKind, parent: THREE.Object3D): THREE.G
     }
     parent.add(root);
     return root;
-}
-
-function cellPosition(grid: KitchenGrid, cell: number): { x: number; z: number } {
-    return worldPosition(
-        grid,
-        (cell % grid.w + 0.5) * BALANCE.restaurant.cellUnits,
-        (Math.floor(cell / grid.w) + 0.5) * BALANCE.restaurant.cellUnits,
-    );
 }
 
 function cafeAsset(art: CafeObjectArt): TokenAsset {
@@ -1275,16 +1261,6 @@ function makeProgressMarker(status: ProgressStatus, parent: THREE.Object3D): THR
     }
     parent.add(marker);
     return marker;
-}
-
-function disposeObject(object: THREE.Object3D): void {
-    object.removeFromParent();
-    object.traverse(child => {
-        const mesh = child as THREE.Mesh;
-        mesh.geometry?.dispose();
-        const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
-        for (const material of materials) material.dispose();
-    });
 }
 
 function fallbackColour(id: string): number {
