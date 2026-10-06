@@ -23,7 +23,7 @@ export interface CrashReportContext {
     extra?: Record<string, unknown>;
     /** Groups reports that are the same failure, whatever their message says. */
     fingerprint?: string[];
-    level?: 'error' | 'warning';
+    level?: 'error' | 'warning' | 'info';
 }
 
 /** A file a feedback report carries (the SDK's `Attachment`, as far as it is used). */
@@ -232,7 +232,7 @@ export class CrashReportService {
     }
 
     captureMessage(message: string, context: CrashReportContext): void {
-        const log = context.level === 'warning' ? console.warn : console.error;
+        const log = context.level === 'warning' ? console.warn : context.level === 'info' ? console.info : console.error;
         log('[crash-report]', message, context.tags);
         this.withSentry(sentry => sentry.captureMessage(message, context));
     }
@@ -323,8 +323,17 @@ export class CrashReportService {
      * say — worth knowing about but not an error. Sent at `warning` level
      * under the same dedupe and per-session bound as `captureUnhandled`:
      * `message` is the identity, so the same degradation is one report.
+     *
+     * `level: 'info'` is for an OUTCOME rather than a degradation (a party
+     * that paired, `MpEventLogService`), under the same dedupe and the same
+     * per-session bound: one message is still one report.
      */
-    captureDegradation(where: string, message: string, tags: Record<string, string> = {}): void {
+    captureDegradation(
+        where: string,
+        message: string,
+        tags: Record<string, string> = {},
+        level: 'warning' | 'info' = 'warning',
+    ): void {
         const key = `${where}|${message}`;
         if (this.sent.has(key) || this.sent.size >= BALANCE.crashReportMaxDistinctPerSession) {
             console.warn('[crash-report] (not re-sent)', { where }, message);
@@ -334,7 +343,7 @@ export class CrashReportService {
         this.captureMessage(message, {
             tags: { ...tags, where },
             fingerprint: [where, message],
-            level: 'warning',
+            level,
         });
     }
 
