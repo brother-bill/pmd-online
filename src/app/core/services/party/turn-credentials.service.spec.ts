@@ -168,6 +168,95 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
         });
     });
 
+    /**
+     * A join is coming: the fetch starts early, so the join's `current()`
+     * finds a cached set and Trystero's pooled offers are built with a relay
+     * (#1406 audit §3.4).
+     */
+    describe('prefetch', () => {
+        it('then current() is ONE fetch, and current() answers from the cache without waiting', async () => {
+            service.prefetch();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            let settled: TurnCredentials | null | 'pending' = 'pending';
+            void service.current().then(value => (settled = value));
+            // No timer moves: a cached answer is a microtask, not the bound.
+            await Promise.resolve();
+            expect(settled).toEqual(SAMPLE_TURN);
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expect(logged).toEqual([`ok ttl=${SAMPLE_TURN.ttlSeconds}`]);
+        });
+
+        it('shares the request with a current() that overlaps it', async () => {
+            let answer!: (response: Response) => void;
+            fetchMock.mockImplementation(() => new Promise<Response>(resolve => (answer = resolve)));
+            service.prefetch();
+            await vi.advanceTimersByTimeAsync(0);
+            const joined = service.current();
+            answer(json(SAMPLE_TURN));
+            expect(await joined).toEqual(SAMPLE_TURN);
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+        });
+
+        it('asks for nothing while a cached set is short of its refresh point', async () => {
+            await service.current();
+            service.prefetch();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+        });
+
+        it('makes no request, and logs nothing, while signed out', async () => {
+            token = null;
+            service.prefetch();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(fetchMock).not.toHaveBeenCalled();
+            expect(logged).toEqual([]);
+            // The join's own fetch still logs its one entry, as before.
+            expect(await service.current()).toBeNull();
+            expect(logged).toEqual(['signed-out']);
+        });
+
+        it('never rejects, even when the auth service cannot be asked', async () => {
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({
+                providers: [
+                    { provide: PmdAuthService, useValue: {} },
+                    { provide: MpEventLogService, useValue: { turnCredentials: (outcome: string) => logged.push(outcome) } },
+                ],
+            });
+            const bare = TestBed.inject(TurnCredentialsService);
+            expect(() => bare.prefetch()).not.toThrow();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(fetchMock).not.toHaveBeenCalled();
+            expect(logged).toEqual([]);
+        });
+
+        it('that fails leaves current() as it was: a fresh fetch, null on failure, a set on success', async () => {
+            fetchMock.mockImplementation(async () => json({ code: TURN_UNCONFIGURED_CODE }, 503));
+            service.prefetch();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expect(await service.current()).toBeNull();
+            expect(fetchMock).toHaveBeenCalledTimes(2);
+
+            fetchMock.mockImplementation(async () => {
+                throw new TypeError('Failed to fetch');
+            });
+            service.prefetch();
+            await vi.advanceTimersByTimeAsync(0);
+            fetchMock.mockImplementation(async () => json(SAMPLE_TURN));
+            expect(await service.current()).toEqual(SAMPLE_TURN);
+            expect(fetchMock).toHaveBeenCalledTimes(4);
+        });
+
+        it('never arms the refresh timer: with nobody watching, nothing is fetched again', async () => {
+            service.prefetch();
+            await vi.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(SAMPLE_TURN.ttlSeconds * 1000 * 2);
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+        });
+    });
+
     it('serves the cached set until the refresh point, then asks again', async () => {
         await service.current();
         await service.current();
