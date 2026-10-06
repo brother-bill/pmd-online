@@ -142,6 +142,7 @@ describe('party connection report formatting', () => {
                 engine: { state: 'running', lastProcessedRound: 11, activeRound: 12, pendingRounds: [], roundGap: null },
                 desync: null,
                 lastDesync: null,
+                lastUnstuck: null,
                 resyncing: false,
                 recovering: false,
                 handover: false,

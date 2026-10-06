@@ -1565,11 +1565,15 @@ export class DungeonPlayer {
     }
 
     public async playDamageFlash(blinkCount = 3, intervalMs = 60): Promise<void> {
-        // Play Hurt animation if available
+        // Play Hurt animation if available — but never over a swing. Playing
+        // another animation REPLACES the swing without its `animationcomplete`
+        // (Phaser fires none for a replaced animation), and that event is the
+        // only thing that clears `isAttacking`: the leader then took no step
+        // and no Space press again, while every menu still worked (co-op
+        // ticket 2026-10-06). A hit landing mid-swing still blinks.
         const dir = this.currentDirection as Direction8;
-        if (this.animationDriver?.hasAnimation?.('Hurt', dir)) {
-            this.animationDriver.playNamed('Hurt', dir);
-        }
+        const hurt = !this.isAttacking && !!this.animationDriver?.hasAnimation?.('Hurt', dir);
+        if (hurt) this.animationDriver?.playNamed('Hurt', dir);
 
         for (let i = 0; i < blinkCount; i++) {
             this.sprite.setAlpha(0);
@@ -1584,10 +1588,32 @@ export class DungeonPlayer {
             }
         }
 
-        // Return to idle after hurt
-        if (this.animationDriver?.hasAnimation?.('Hurt', dir)) {
-            this.animationDriver.setIdle(dir);
-        }
+        // Return to idle after hurt — unless a swing started during the
+        // blink (a buffered move fires the moment its prompt opens, which is
+        // often while the last round's hits are still flashing): idling now
+        // would replace it, and its lock would never clear.
+        if (hurt && !this.isAttacking) this.animationDriver?.setIdle(dir);
+    }
+
+    /**
+     * The engine has moved on from the last action — it is asking for a new
+     * one, or Unstuck is clearing locks — so a swing lock still held here is
+     * stale IF its animation is no longer the one playing: something
+     * replaced it (an idle, a hurt, a warp landing), and a replaced
+     * animation never fires the completion that clears the lock. A swing
+     * still on screen is left alone; it clears itself when it ends.
+     *
+     * Returns true when it released a lock.
+     */
+    public releaseStaleActionLock(): boolean {
+        if (!this.isAttacking) return false;
+        const anims = this.sprite?.anims;
+        const key = anims?.isPlaying ? anims.currentAnim?.key : undefined;
+        const name = this.currentActionName ?? 'Attack';
+        if (key && (key.includes(`_${name}_`) || key.startsWith(`${name}-`))) return false;
+        this.isAttacking = false;
+        this.currentActionName = null;
+        return true;
     }
 
     public destroy() {
