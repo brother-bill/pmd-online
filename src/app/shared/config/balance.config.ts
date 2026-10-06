@@ -3410,6 +3410,23 @@ export const BALANCE = {
         runEndGraceMs: 2_000,
         /** Run ids this client remembers having been paid for. */
         settledRunsKept: 8,
+        /** Dancers in one run, its coordinator included (the wire's ceiling is `RHYTHM_LIMITS.capacity`). */
+        maxDancers: 8,
+        /** Every member of a lobby (two or more) is ready: its coordinator starts this much later. */
+        lobbyAllReadyDelayMs: 3_000,
+        /** A lobby with no start and no membership change for this long is cancelled. */
+        lobbyIdleMs: 120_000,
+        /** A lobby's coordinator re-advertises it this often; well inside `runStaleMs`. */
+        lobbyHeartbeatMs: 2_000,
+        /** Per peer, the most recent judged notes `peerHits` keeps (and the most one update carries). */
+        peerHitsKept: 32,
+        /**
+         * Clock replies per second a run asks of its coordinator, all followers
+         * together: each follower's re-sample stretches past `clockResampleMs`
+         * once the run is big enough to need it. With 8 dancers that is one
+         * re-sample every ~9 s each, and the coordinator stays under 4 sends/s.
+         */
+        coordinatorClockRepliesPerSec: 0.75,
     },
     /**
      * Player trade over the party room (doc 54 §7). The commit resend reuses
