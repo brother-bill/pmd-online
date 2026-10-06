@@ -12,6 +12,7 @@ import type {
     TurnEngineContext,
 } from './entity-types';
 import type { EntityGrid } from './entity-grid';
+import type { LogLine } from './log-line';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
 import { STATUS_ACTIONS, walkBlocker } from './status-engine';
@@ -42,11 +43,17 @@ export class PlayerEntityAdapter implements DungeonEntity {
      * closes the prompt out from under the player — so a menu pick that
      * landed in that window (eating an Apple while a teammate's fight
      * advanced the round) went to an unsubscribed Subject and was silently
-     * DROPPED. This one never unsubscribes; it parks the action instead.
+     * DROPPED. This one never unsubscribes; it parks the action instead,
+     * in `DungeonActionService.buffered` — where the HUD shows it and the
+     * player can cancel it (co-op ticket 2026-10-06).
      */
     private menuBufferSub?: Subscription;
-    /** A menu action submitted while no prompt was open, awaiting the next one. */
-    private queuedMenuAction: EntityAction | null = null;
+    /**
+     * Engine-owned: is a buffered action still possible when its prompt
+     * opens? A line to drop it with (the item is gone, the target is down),
+     * or null to run it. Unset = always run.
+     */
+    private bufferedActionCheck?: (action: EntityAction) => LogLine | null;
     /** True between a waitForAction call and its resolution. */
     private promptActive = false;
     /** The engine of the open prompt: where a refused step's line goes. */
@@ -193,6 +200,11 @@ export class PlayerEntityAdapter implements DungeonEntity {
         this.player.onRootedStep = () => this.reportRefusedStep();
     }
 
+    /** Wire the engine's check on a buffered action (see `bufferedActionCheck`). */
+    setBufferedActionCheck(check: (action: EntityAction) => LogLine | null): void {
+        this.bufferedActionCheck = check;
+    }
+
     /**
      * Park menu actions that arrive with no prompt open. Subscribed BEFORE
      * the per-prompt handler, so while a prompt IS open this sees the action
@@ -200,10 +212,16 @@ export class PlayerEntityAdapter implements DungeonEntity {
      */
     private ensureMenuBuffer(): void {
         if (this.menuBufferSub || !this.actionService) return;
-        this.menuBufferSub = this.actionService.actions$.subscribe(action => {
+        const service = this.actionService;
+        this.menuBufferSub = service.actions$.subscribe(action => {
             if (this.promptActive) return; // the live prompt owns it
-            this.queuedMenuAction = action;
+            service.park(action);
         });
+    }
+
+    /** Is the leader at an open action prompt right now? */
+    get promptOpen(): boolean {
+        return this.promptActive;
     }
 
     /**
@@ -214,7 +232,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
      * the floor and no amount of waiting brings it back. Once the buffer is
      * up the answer is yes whether or not a prompt happens to be open: a live
      * prompt takes it, and anything else parks it for the next one
-     * (`queuedMenuAction`).
+     * (`DungeonActionService.buffered`).
      *
      * That distinction is invisible from the store. `phase` reads 'player'
      * from the moment `startDungeon()` runs — before the scene has built an
@@ -230,18 +248,43 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return !!this.menuBufferSub;
     }
 
-    /** Consume a parked menu action if one is valid for this prompt. */
+    /**
+     * Consume a parked menu action if one is valid for this prompt, or drop
+     * it with a line when it no longer can be (co-op ticket 2026-10-06): a
+     * buffered action either runs or is dropped where the player can read
+     * why — never spent silently on nothing, never left to fire later.
+     */
     private takeQueuedMenuAction(movementOnly: boolean): EntityAction | null {
-        const queued = this.queuedMenuAction;
-        if (!queued) return null;
         // Speed sub-rounds only grant movement — leave an attack/item parked
         // for the full prompt rather than dropping it again.
-        if (movementOnly && queued.type !== 'move' && queued.type !== 'wait') return null;
-        this.queuedMenuAction = null;
+        const queued = this.actionService?.takeBuffered(
+            action => !movementOnly || action.type === 'move' || action.type === 'wait',
+        );
+        if (!queued) return null;
+        // The floor cannot answer a swing right now (doc 55 §4.4). A live
+        // pick is refused and the prompt stays open; a buffered one is
+        // dropped the same way, rather than swinging at nothing.
+        const dropped =
+            queued.type === 'attack' && this.swingGate?.() === 'refuse'
+                ? { key: 'dungeon.log.buffer.dropped-refused' }
+                : this.bufferedActionCheck?.(queued) ?? null;
+        if (dropped) {
+            this.promptEngine?.addMessage(dropped);
+            return null;
+        }
         return queued;
     }
 
     waitForAction(engine: TurnEngineContext, movementOnly = false): Promise<EntityAction> {
+        // The engine is asking for a NEW action, so nothing of the last one
+        // may still hold input: a swing whose animation another one replaced
+        // never fires its completion, and its lock used to outlive the turn
+        // (co-op ticket 2026-10-06 — the engine's own bound had long moved
+        // on). Dropped before anything below arms the next one.
+        this.player.onTurnActionComplete = undefined;
+        this.animationCompleteResolve?.();
+        this.animationCompleteResolve = undefined;
+        this.player.releaseStaleActionLock();
         // Unlock player input so they can move/attack
         this.player.turnLocked = false;
         this.promptEngine = engine;
@@ -463,6 +506,39 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return this.badges;
     }
 
+    /**
+     * Take the buffered action away without running it: the engine is
+     * halting (a floor change, the run's end), or Unstuck is clearing it.
+     * Returns what was dropped, so the caller can say so.
+     */
+    dropBufferedAction(): EntityAction | null {
+        // Only the adapter whose buffer is live speaks for the slot — a torn
+        // down one must not empty a buffer the next floor's adapter owns.
+        if (!this.menuBufferSub) return null;
+        return this.actionService?.clearBuffered() ?? null;
+    }
+
+    /**
+     * Unstuck, step one (co-op ticket 2026-10-06): free every INPUT lock
+     * that is not the turn engine's to hold. Never resolves a prompt, never
+     * commits anything, so it can neither spend a turn nor skip one.
+     *
+     *  - The walker's swing lock, unless a swing is armed for the engine
+     *    to await (the engine's own animation bound settles that one).
+     *  - `turnLocked`, when the prompt is open: something outside the
+     *    adapter (a cutscene's outro, a scene effect) locked the walker
+     *    while the engine was waiting on it, and only the next prompt
+     *    would have unlocked it.
+     *
+     * Returns what it released.
+     */
+    releaseInputLocks(): { walker: boolean; turnLock: boolean } {
+        const walker = !this.animationCompleteResolve && this.player.releaseStaleActionLock();
+        const turnLock = this.promptActive && this.player.turnLocked;
+        if (turnLock) this.player.turnLocked = false;
+        return { walker, turnLock };
+    }
+
     /** Lock all player input and clear pending action callbacks */
     lockInput(): void {
         this.player.turnLocked = true;
@@ -470,7 +546,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
         this.promptActive = false;
         // A parked pick must not survive an input lock (floor change, run
         // end, cutscene) and fire into the next prompt
-        this.queuedMenuAction = null;
+        this.dropBufferedAction();
         this.menuBufferSub?.unsubscribe();
         this.menuBufferSub = undefined;
         this.actionSub?.unsubscribe();

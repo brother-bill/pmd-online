@@ -253,6 +253,11 @@ export interface FloorRoundDiagnostics {
     desync: string | null;
     /** The last desync's reason this floor, kept after a resync healed it. */
     lastDesync: string | null;
+    /**
+     * What the last Unstuck on this floor found and did (co-op ticket
+     * 2026-10-06), id-free: rounds, gate, buffer, engine state, outcome.
+     */
+    lastUnstuck: string | null;
     resyncing: boolean;
     recovering: boolean;
     handover: boolean;
