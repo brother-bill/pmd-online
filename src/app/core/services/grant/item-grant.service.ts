@@ -135,8 +135,15 @@ export class ItemGrantService {
      * Resolves to what the SILENT pass placed, so a caller that runs it
      * after the player freed a slot (the storage counter) can say what just
      * arrived rather than letting an item appear in the bag unannounced.
+     *
+     * Storage is rebalanced against its two limits FIRST (doc 57 §5). Hub
+     * entry always drains, so this is where a returning save is migrated:
+     * furniture that was filling Kangaskhan's limit moves to home storage,
+     * the locked copies it was crowding out move back up, and only then is
+     * anything owed placed against the room that freed.
      */
     async drain(opts: { interactive?: boolean } = {}): Promise<DeliveredGrant[]> {
+        await this.save.normalizeStorageOverflow();
         const delivered: DeliveredGrant[] = [];
         for (const owed of await this.store.queued()) {
             const placed = await this.grant({

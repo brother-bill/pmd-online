@@ -117,10 +117,17 @@ const PIECE_ID = PIECE.furnitureId!;
 const berry = (itemId = 'pecha_berry'): FishingCatch => ({ kind: 'junk', junk: BERRY, berryItemId: itemId });
 const piece: FishingCatch = { kind: 'junk', junk: PIECE, berryItemId: null };
 
-/** Bag and storeroom both at their cap. */
+/**
+ * Bag and both storage limits at their cap (doc 57): Kangaskhan's with
+ * berries, home storage's — where a furniture piece goes — with 500 full
+ * stacks of Wood.
+ */
 const FULL: Seed = {
     bag: fill(TIER1.bagSlots, 'filler'),
-    storage: [{ itemId: 'oran_berry', qty: TIER1.storageCap }],
+    storage: [
+        { itemId: 'oran_berry', qty: TIER1.storageCap },
+        { itemId: 'wood', qty: BALANCE.homeStorageStacksByTier[0] * BALANCE.itemStackCap },
+    ],
 };
 
 describe('Fishing — every item catch lands somewhere the player can see', () => {
