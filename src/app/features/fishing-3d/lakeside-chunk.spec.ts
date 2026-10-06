@@ -135,6 +135,17 @@ describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
         expect(offenders).toEqual([]);
     });
 
+    it('the one lib file the main chunk reads, the capability gate, imports nothing', () => {
+        // The pond overlay (main) reads `lakeside-capability`, which reads
+        // `three-view-capability` — so that file lands in the main chunk,
+        // and anything it imported would land there with it.
+        const gate = readFileSync(join(THREE_LIB_DIR, 'three-view-capability.ts'), 'utf-8');
+        expect(gate).not.toMatch(/^\s*import\b/m);
+        const lakeGate = readFileSync(join(FEATURE_DIR, 'lakeside-capability.ts'), 'utf-8');
+        const libImports = [...lakeGate.matchAll(/from\s+['"]([^'"]*\/lib\/three\/[^'"]*)['"]/g)].map(m => m[1]);
+        expect(libImports).toEqual(['../../shared/lib/three/three-view-capability']);
+    });
+
     it('the view is imported by the pond overlay alone, which keeps it inside @defer', () => {
         const appDir = join(APP_ROOT, 'src');
         const importers = sourceFiles(appDir)

@@ -78,9 +78,11 @@ import { checkpointEntriesOf, unlocksOfRecord } from '../../core/services/restau
 import type { RestaurantStart } from '../../core/services/restaurant/restaurant-lobby';
 import { runPlaylist } from '../../core/scenes/restaurant/radio/radio-track';
 import { readWorkMode } from '../../core/scenes/restaurant/input/work/work-mode';
+import { bindOrbitInput } from '../../shared/lib/three/orbit-input';
+import { PhaserLoopPark } from '../../shared/lib/three/phaser-park';
 import { PmdOrbitCamera } from '../../shared/lib/three/pmd-orbit-camera';
+import { ThreeAutoQuality } from '../../shared/lib/three/three-auto-quality';
 import {
-    autoThreeQuality,
     THREE_QUALITY_MODES,
     ThreeQualitySettingService,
     type ThreeQuality,
@@ -92,11 +94,6 @@ import type { Cafe3dFrame } from './cafe-3d-interpolation';
 import { cafe3dFacingCell, cafe3dTargetCue } from './cafe-3d-cues';
 import { Cafe3dWorkInput } from './cafe3d-work-input';
 import { ServerClock } from '../../core/services/clock/server-clock.service';
-
-interface ParkableLoop {
-    sleep(): void;
-    wake(): void;
-}
 
 @Component({
     selector: 'app-cafe-3d-view',
@@ -267,7 +264,7 @@ export class Cafe3dViewComponent {
     private readonly injector = inject(Injector);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
 
-    readonly camera = new PmdOrbitCamera({ reducedMotion: this.ui.reduceMotion() });
+    readonly camera = new PmdOrbitCamera({ reducedMotion: this.ui.reduceMotion(), orbit: CAFE_3D.orbit });
     protected readonly night = signal(false);
     protected readonly interrupted = signal(false);
     protected readonly announcement = signal('');
@@ -365,7 +362,8 @@ export class Cafe3dViewComponent {
     private publishedUiState: KitchenState | null = null;
     private readonly kitchen = new Cafe3dSessionAdapter(this.restaurant);
     private readonly workInput = new Cafe3dWorkInput(this.workMode);
-    private parkedLoop: ParkableLoop | null = null;
+    private readonly phaser = new PhaserLoopPark();
+    private readonly autoQuality = new ThreeAutoQuality(this.qualityService, CAFE_3D.autoQuality);
     private lobbyRef: FullViewPanelRef | null = null;
     private dayCardRef: FullViewPanelRef | null = null;
     private detachPlanning: (() => void) | null = null;
@@ -386,8 +384,6 @@ export class Cafe3dViewComponent {
     private ownsSession = false;
     private destroyed = false;
     private left = false;
-    private autoQualityTimer: ReturnType<typeof setTimeout> | null = null;
-    private autoMeasuring = false;
 
     constructor() {
         this.camera.setWrangling(true); // left stick / WASD drive the chef; right stick / drag orbit.
@@ -407,7 +403,7 @@ export class Cafe3dViewComponent {
         });
         effect(() => {
             if (this.qualityService.mode() === 'auto' && this.qualityService.autoPicked() === null) {
-                untracked(() => this.measureAuto());
+                untracked(() => this.autoQuality.measure(() => this.scene));
             }
         });
         // A modal panel (the lobby, the day card, the results, the pause)
@@ -435,8 +431,7 @@ export class Cafe3dViewComponent {
             this.destroyed = true;
             unbind();
             observer?.disconnect();
-            if (this.autoQualityTimer !== null) clearTimeout(this.autoQualityTimer);
-            this.autoQualityTimer = null;
+            this.autoQuality.cancel();
             uninstallProbe();
             this.lobbyRef?.close();
             this.dayCardRef?.close();
@@ -451,7 +446,7 @@ export class Cafe3dViewComponent {
                 this.restaurant.stop();
                 this.ownsSession = false;
             }
-            this.wakePhaser();
+            this.phaser.wake();
         });
     }
 
@@ -895,73 +890,39 @@ export class Cafe3dViewComponent {
     }
 
     private bindInput(canvas: HTMLCanvasElement): () => void {
-        const win = canvas.ownerDocument.defaultView ?? window;
-        const down = (event: PointerEvent) => {
-            if (event.pointerType === 'mouse' && event.button !== 0) return;
-            canvas.setPointerCapture?.(event.pointerId);
-            this.camera.pointerDown(event.pointerId, event.clientX, event.clientY);
-        };
-        const move = (event: PointerEvent) => this.camera.pointerMove(event.pointerId, event.clientX, event.clientY);
-        const up = (event: PointerEvent) => this.camera.pointerUp(event.pointerId);
-        const wheel = (event: WheelEvent) => {
-            event.preventDefault();
-            this.camera.wheel(event.deltaY);
-        };
-        const keydown = (event: KeyboardEvent) => {
-            if (event.target !== canvas || event.repeat || event.isComposing) return;
-            if (event.key === 'Escape') {
-                // The solo pause; anywhere it is not on offer (a party, the
-                // doors shut) Escape falls through to the surface: leave.
-                if (!this.canPause()) return;
-                event.preventDefault();
-                event.stopPropagation();
-                void this.openPause();
-                return;
-            }
-            if (isCafe3dWorkKey(event.key)) {
-                event.preventDefault();
-                event.stopPropagation();
-                this.workInput.press('keyboard');
-                return;
-            }
-            if (isCafe3dInteractKey(event.key)) {
-                event.preventDefault();
-                event.stopPropagation();
-                this.interact();
-                return;
-            }
-            if (!this.camera.keyDown(event.key)) return;
-            event.preventDefault();
-            event.stopPropagation();
-        };
-        const keyup = (event: KeyboardEvent) => {
-            this.camera.keyUp(event.key);
-            if (isCafe3dWorkKey(event.key)) this.workInput.release('keyboard');
-        };
-        const release = () => {
-            this.camera.releaseKeys();
-            this.workInput.releaseAll();
-        };
-        canvas.addEventListener('pointerdown', down);
-        canvas.addEventListener('pointermove', move);
-        canvas.addEventListener('pointerup', up);
-        canvas.addEventListener('pointercancel', up);
-        canvas.addEventListener('wheel', wheel, { passive: false });
-        canvas.addEventListener('blur', release);
-        win.addEventListener('keydown', keydown, true);
-        win.addEventListener('keyup', keyup, true);
-        win.addEventListener('blur', release);
-        return () => {
-            canvas.removeEventListener('pointerdown', down);
-            canvas.removeEventListener('pointermove', move);
-            canvas.removeEventListener('pointerup', up);
-            canvas.removeEventListener('pointercancel', up);
-            canvas.removeEventListener('wheel', wheel);
-            canvas.removeEventListener('blur', release);
-            win.removeEventListener('keydown', keydown, true);
-            win.removeEventListener('keyup', keyup, true);
-            win.removeEventListener('blur', release);
-        };
+        return bindOrbitInput(canvas, this.camera, {
+            // The café has always zoomed by the raw wheel delta.
+            wheelInPixels: false,
+            keydown: event => {
+                if (event.target !== canvas || event.repeat || event.isComposing) return 'done';
+                if (event.key === 'Escape') {
+                    // The solo pause; anywhere it is not on offer (a party, the
+                    // doors shut) Escape falls through to the surface: leave.
+                    if (!this.canPause()) return 'done';
+                    event.preventDefault();
+                    event.stopPropagation();
+                    void this.openPause();
+                    return 'done';
+                }
+                if (isCafe3dWorkKey(event.key)) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.workInput.press('keyboard');
+                    return 'done';
+                }
+                if (isCafe3dInteractKey(event.key)) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.interact();
+                    return 'done';
+                }
+                return 'camera';
+            },
+            keyup: event => {
+                if (isCafe3dWorkKey(event.key)) this.workInput.release('keyboard');
+            },
+            release: () => this.workInput.releaseAll(),
+        });
     }
 
     private installProbe(): () => void {
@@ -997,9 +958,7 @@ export class Cafe3dViewComponent {
     }
 
     private interrupt(): void {
-        if (this.autoQualityTimer !== null) clearTimeout(this.autoQualityTimer);
-        this.autoQualityTimer = null;
-        this.autoMeasuring = false;
+        this.autoQuality.cancel();
         this.scene?.dispose();
         this.scene = null;
         this.interrupted.set(true);
@@ -1009,7 +968,7 @@ export class Cafe3dViewComponent {
             this.restaurant.stop();
             this.ownsSession = false;
         }
-        this.wakePhaser();
+        this.phaser.wake();
     }
 
     private async mount(canvas: HTMLCanvasElement, onMounted: () => void): Promise<void> {
@@ -1043,35 +1002,14 @@ export class Cafe3dViewComponent {
             return;
         }
         this.scene.setQuality(this.quality());
-        this.parkPhaser();
+        this.phaser.park(this.scenes.getCurrentScene()?.game);
         this.fit(canvas);
         onMounted();
         this.scene.start();
-        this.measureAuto();
+        this.autoQuality.measure(() => this.scene);
         // The probe is installed after the session is mounted so it never
         // reports a private pre-session state.
         void this.loadChef();
-    }
-
-    /** Auto measures the Full renderer once per session before stepping down. */
-    private measureAuto(): void {
-        if (!this.scene || this.autoMeasuring || this.qualityService.mode() !== 'auto' || this.qualityService.autoPicked() !== null) return;
-        this.autoMeasuring = true;
-        const { warmupMs, sampleMs } = CAFE_3D.autoQuality;
-        this.autoQualityTimer = setTimeout(() => {
-            this.autoQualityTimer = null;
-            const scene = this.scene;
-            if (!scene || this.destroyed || this.qualityService.mode() !== 'auto' || this.qualityService.autoPicked() !== null) {
-                this.autoMeasuring = false;
-                return;
-            }
-            void scene.bench(sampleMs).then(bench => {
-                this.autoMeasuring = false;
-                if (bench && this.qualityService.mode() === 'auto') {
-                    this.qualityService.recordAuto(autoThreeQuality(bench, CAFE_3D.autoQuality.minFps));
-                }
-            });
-        }, warmupMs);
     }
 
     private async attachSession(): Promise<KitchenState | null> {
@@ -1175,18 +1113,6 @@ export class Cafe3dViewComponent {
         const rect = canvas.getBoundingClientRect();
         const dpr = window.devicePixelRatio || 1;
         this.scene?.resize(Math.round(rect.width * dpr), Math.round(rect.height * dpr), dpr);
-    }
-
-    private parkPhaser(): void {
-        const loop = (this.scenes.getCurrentScene()?.game as { loop?: ParkableLoop } | undefined)?.loop;
-        if (!loop) return;
-        loop.sleep();
-        this.parkedLoop = loop;
-    }
-
-    private wakePhaser(): void {
-        this.parkedLoop?.wake();
-        this.parkedLoop = null;
     }
 
     private playSound(key: string, volume: number, pan: number): void {

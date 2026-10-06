@@ -11,6 +11,7 @@ import type { LakePhase, TacklePose } from './lake-reel';
 import { PmdBillboard, type BillboardView } from '../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
 import { rimBacklight, rimTexelStep } from '../../shared/lib/three/pmd-billboard-math';
+import { orbitPosition } from '../../shared/lib/three/orbit-placement';
 import { type LakeBench, summariseBench } from './lake-bench';
 import { lakePaletteLeg, lakeStarWeight, stepNightBlend, type LakePaletteStop, type LakeTwilight } from './lake-time';
 import type { OrbitPose } from './lakeside-camera';
@@ -713,14 +714,7 @@ export class LakesideScene {
 
     private placeCamera(pose: Readonly<OrbitPose>): void {
         const o = F.orbit;
-        const { az, polar, dist } = pose;
-        const sp = Math.sin(polar);
-        const cam = this.camera.position;
-        cam.set(
-            this.pivot.x + dist * sp * Math.sin(az),
-            this.pivot.y + dist * Math.cos(polar),
-            this.pivot.z + dist * sp * Math.cos(az),
-        );
+        const cam = orbitPosition(pose, this.pivot, this.camera.position);
         cam.y = Math.max(cam.y, o.minCameraY);
         // Aim a little past and above the pivot along the same heading, so
         // the leader sits in the lower third with the lake and sky above —
