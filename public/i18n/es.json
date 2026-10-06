@@ -190,7 +190,7 @@
                 "affects": "Entran con Nv {{level}}: {{names}}",
                 "member": "{{species}} (Nv {{level}})",
                 "affects_none": "Nadie de tu equipo lo supera.",
-                "terms": "Se conservan los movimientos y la EXP sigue contando para el nivel real de cada Pokémon. Supérala una vez y el límite desaparece.",
+                "terms": "Solo las mazmorras recomendadas para Nv {{min}}+ limitan la primera superación. Se conservan los movimientos y la EXP sigue contando para el nivel real de cada Pokémon. Supérala una vez y el límite desaparece.",
                 "party_self": "Aún no has superado esta mazmorra, así que todo el equipo que entre contigo queda limitado a Nv {{level}}, incluso quien ya la haya superado.",
                 "party_any": "Si alguien que entra aún no la ha superado, todo el equipo queda limitado a Nv {{level}}, también tú.",
                 "rule_party": "Primera superación: equipo limitado a Nv {{level}} si alguien que entra no la ha superado",
