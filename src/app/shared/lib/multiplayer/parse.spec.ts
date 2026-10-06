@@ -216,6 +216,11 @@ describe('parse gate — floor intents', () => {
             { kind: 'damageEscort', escortId: 'escort-daily', damage: 3 },
             { kind: 'enemyEffect', enemyId: 'enemy-3', status: ['sleep'], boosts: { atk: -1 } },
             { kind: 'throwItem', direction: 'up', itemKey: 'gravelerock', spd: 1 },
+            {
+                kind: 'throwItem', direction: 'up', itemKey: 'gravelerock', spd: 1,
+                flight: { from: { x: 2, y: 5 }, to: { x: 2, y: 0 }, pierce: false, impactMs: 144 },
+                hitDelayMs: 180, animMs: 180,
+            },
             { kind: 'dropItem', at: { x: 2, y: 8 }, itemKey: 'apple_red' },
             { kind: 'dropItem', at: { x: 2, y: 8 }, itemKey: 'apple_red', catcher: 'peer-b' },
             { kind: 'kecleonTheft', cause: 'unpaid' },
@@ -329,6 +334,13 @@ describe('parse gate — floor intents', () => {
         expect(
             parseFloorIntent({ kind: 'throwItem', direction: 'up', itemKey: '' }),
         ).toBeNull();
+    });
+
+    it('refuses a throw whose flight is not a flight', () => {
+        expect(parseFloorIntent({
+            kind: 'throwItem', direction: 'up', itemKey: 'gravelerock',
+            flight: { from: { x: 2, y: 5 }, to: 'the moon', pierce: false },
+        })).toBeNull();
     });
 
     it('refuses a tile that is not a tile', () => {

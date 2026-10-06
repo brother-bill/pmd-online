@@ -149,6 +149,7 @@ import { TileInteractionHandler } from './tile-interaction-handler';
 import type { DeliveryOffer } from './tile-interaction-handler';
 import { TrapEffectHandler } from './trap-effect-handler';
 import { ItemUseHandler } from './item-use-handler';
+import type { LocalThrowCue } from './item-use-handler';
 import { DecoyEntity } from './decoy-entity';
 import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 
@@ -376,6 +377,12 @@ export class TurnEngine implements TurnEngineContext {
      * `onPlayerStrikeHit`: that one is on the wire from its hit frame.
      */
     onPlayerActionCommitted?: (action: EntityAction) => void;
+    /**
+     * MP: the local player's throw met nothing the floor host owns, and its
+     * whirl is starting. True when it went on the wire — that is the turn's
+     * mirror, so `onPlayerActionCommitted` does not fire for it.
+     */
+    onLocalThrow?: (cue: LocalThrowCue) => boolean;
     /**
      * MP (doc 51 §1): one of the local player's strikes is about to resolve
      * at its hit frame. Everything the resolution reports (damage, statuses,
@@ -967,6 +974,11 @@ export class TurnEngine implements TurnEngineContext {
         this.tileHandler = new TileInteractionHandler(dungeonState, store);
         this.trapHandler = new TrapEffectHandler(store, this.statusEngine, this.ppTracker);
         this.itemHandler = new ItemUseHandler(store, this.ppTracker, this.statusEngine, dungeonState);
+        // A throw announced as it starts is on the wire already: the turn's
+        // commit must not mirror it a second time.
+        this.itemHandler.announceThrow = cue => {
+            if (this.onLocalThrow?.(cue)) this.itemOnWire = true;
+        };
     }
 
     setSpawnerContext(

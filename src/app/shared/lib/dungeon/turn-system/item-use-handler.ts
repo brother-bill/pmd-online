@@ -219,6 +219,20 @@ export interface HostThrowRequest {
 }
 
 /**
+ * A throw that met nothing the floor host owns (the floor, a wall, a catch,
+ * a body), as its whirl starts (`announceThrow`): where it really flies, and
+ * how long the whirl holds it. Its thrower resolves it, so this is the cue
+ * that lets every other screen play it in the thrower's order.
+ */
+export interface LocalThrowCue {
+    itemKey: string;
+    direction: Direction8;
+    flight: PeerItemFlight;
+    /** Swing start → the item leaving the hand (the whirl). */
+    hitDelayMs: number;
+}
+
+/**
  * How a host-resolved throw ended for its thrower: its outcome was drawn,
  * the host refused it, or no answer came in time.
  */
@@ -251,6 +265,8 @@ export class ItemUseHandler {
     sendUse?: (itemKey: string, user: DungeonEntity, resolve: boolean) => void;
     /** Host-combat floors: a throw at a host-owned body goes here (`throwViaHost`). */
     sendThrow?: (request: HostThrowRequest) => HostThrowTicket | null;
+    /** A party floor: a throw resolved here goes on the wire as it starts. */
+    announceThrow?: (cue: LocalThrowCue) => void;
 
     /** Synchronous: the caller holds this action's private RNG stream. */
     resolveHostUse(itemKey: string, user: DungeonEntity, context: TurnEngineContext, resolve = true): ItemResolution {
@@ -506,12 +522,23 @@ export class ItemUseHandler {
             name: entity.speciesName,
             item: itemName,
         });
+        const from = { ...entity.position };
+        const to = body ? { x: body.x, y: body.y } : catcher ? { ...catcher.position } : rest ?? landing;
+        // Before our own flight starts, not after it: the drop it ends in is
+        // reported at the landing, and a teammate who heard of the item first
+        // saw it appear on the floor with no throw (playtest 2026-10-06).
+        this.announceThrow?.({
+            itemKey,
+            direction: entity.direction,
+            flight: { from, to: { ...to }, pierce, impactMs: Math.round(itemThrowFlightMs(from, to)) },
+            hitDelayMs: ITEM_THROW_LAUNCH_MS,
+        });
         // Scene plays the arc/pierce tween along the flight path (doc 06 §3.6)
         const animations: Promise<void>[] = [];
         EventBus.emit(AppEvents.ITEM_THROWN, {
             itemKey,
-            from: { ...entity.position },
-            to: body ? { x: body.x, y: body.y } : catcher ? { ...catcher.position } : rest ?? landing,
+            from,
+            to,
             pierce,
             animate: animation => { animations.push(animation); },
         });
