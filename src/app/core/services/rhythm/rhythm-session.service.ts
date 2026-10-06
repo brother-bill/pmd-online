@@ -131,6 +131,29 @@ export interface RhythmLobby {
     playing: boolean;
 }
 
+/**
+ * The run the room is advertising, as the club floor sees it — for the
+ * star's choices and the floor's lobby notice. Nothing joins through this:
+ * `openLobby()` and `enter()` find the run themselves.
+ *
+ * - `phase`: `lobby` is open for members; `playing` is under way (its
+ *   count-in included), which only a late join (`enter()`) can reach.
+ * - `hostName` is the party's name for the coordinator (never a payload's),
+ *   or null when presence has not named it yet.
+ * - `members` is a lobby's size as THIS client has heard it — the host plus
+ *   every member whose participant update reached us. Cosmetic: it is a
+ *   count on a nameplate, and 0 for a song.
+ */
+export interface RhythmRoomRun {
+    runId: string;
+    chartId: string;
+    phase: 'lobby' | 'playing';
+    hostId: string;
+    hostName: string | null;
+    members: number;
+    capacity: number;
+}
+
 export type RhythmLobbyResult =
     | { kind: 'solo' }
     | { kind: 'cancelled' }
@@ -286,6 +309,12 @@ export class RhythmSessionService {
     /** Per peer, its last `peerHitsKept` judged notes in the current run. */
     private readonly hits = new Map<string, RhythmHit[]>();
     private lobbyRun: LobbyRecord | null = null;
+    /**
+     * Lobby members heard of per advertised run, the run we are in or not:
+     * `roomRun`'s count. A member's participant update adds it (while it is
+     * `waiting` or `ready`), its leave or its departure from the room drops it.
+     */
+    private readonly heard = new Map<string, Set<string>>();
     /** The last membership change in our lobby, for `lobbyIdleMs`. */
     private lobbyChangedAtMs = 0;
     private lobbyStartTimer: unknown = null;
@@ -309,6 +338,7 @@ export class RhythmSessionService {
     private readonly _rows = signal<readonly RhythmParticipantRow[]>([]);
     private readonly _lobby = signal<RhythmLobby | null>(null);
     private readonly _peerHits = signal<ReadonlyMap<string, readonly RhythmHit[]>>(new Map());
+    private readonly _roomRun = signal<RhythmRoomRun | null>(null, { equal: sameRoomRun });
 
     /** What the session is doing on the wire. */
     readonly status = this._status.asReadonly();
@@ -324,6 +354,8 @@ export class RhythmSessionService {
      * its hits, and nothing here is read by scoring.
      */
     readonly peerHits = this._peerHits.asReadonly();
+    /** The run the room advertises right now, or null — see `RhythmRoomRun`. */
+    readonly roomRun = this._roomRun.asReadonly();
     readonly inRun = computed(() => {
         const run = this._activeRun();
         return run !== null && run.role !== 'left';
@@ -360,6 +392,7 @@ export class RhythmSessionService {
         this.clearTimer(this.watchdog);
         this.watchdog = null;
         this.runs.clear();
+        this.heard.clear();
         this.proposals.clear();
         this.greeted.clear();
         this.p = null;
@@ -924,6 +957,7 @@ export class RhythmSessionService {
                 break;
         }
         this.checkWaiters();
+        this.publishRoom();
     }
 
     private onHello(from: string, runId: string | undefined): void {
@@ -934,6 +968,9 @@ export class RhythmSessionService {
             this.broadcastState(from);
             return;
         }
+        // A lobby member tells a newcomer it is in the lobby, so the
+        // newcomer's count of it (`roomRun`) has us in it.
+        if (first && runId === undefined && p?.lobby && !p.left && p.admitted) this.sendProgress(true, from);
         // Answer a newcomer once, so it knows we are here; never answer an answer.
         if (first && runId === undefined) {
             this.transport.send(
@@ -1062,6 +1099,7 @@ export class RhythmSessionService {
     }
 
     private onParticipant(message: Extract<RhythmMessage, { kind: 'participant' }>, from: string): void {
+        this.hearMember(message.runId, from, message.status === 'waiting' || message.status === 'ready');
         if (message.runId !== this.rowsRunId) return;
         const row = this.rows.get(from);
         if (row && !isNextSequence(row.seq, message.seq)) return;
@@ -1131,6 +1169,7 @@ export class RhythmSessionService {
     }
 
     private onLeave(runId: string, seq: number, from: string): void {
+        this.hearMember(runId, from, false);
         if (runId === this.rowsRunId) {
             const row = this.rows.get(from);
             if (row && !isNextSequence(row.seq, seq)) return;
@@ -1178,6 +1217,7 @@ export class RhythmSessionService {
     }
 
     private onPeerLeave(peerId: string): void {
+        for (const members of this.heard.values()) members.delete(peerId);
         this.greeted.delete(peerId);
         this.proposals.delete(peerId);
         const row = this.rows.get(peerId);
@@ -1193,6 +1233,7 @@ export class RhythmSessionService {
             if (known.authority.coordinatorId === peerId && runId !== p?.run.runId) this.runs.delete(runId);
         }
         this.checkWaiters();
+        this.publishRoom();
     }
 
     /** The party room is gone: whatever we are playing finishes alone, on its own clock. */
@@ -1206,6 +1247,7 @@ export class RhythmSessionService {
             this._status.set('alone');
         }
         this.runs.clear();
+        this.heard.clear();
         this.proposals.clear();
         this.greeted.clear();
         this.clearRows(p && !p.left ? p.run.runId : null);
@@ -1526,12 +1568,17 @@ export class RhythmSessionService {
             for (const [peerId, entry] of this.proposals) {
                 if (now - entry.heardAtMs > this.cfg.runStaleMs) this.proposals.delete(peerId);
             }
+            // Members of a run nobody advertises any more count for nothing.
+            for (const runId of this.heard.keys()) {
+                if (!this.runs.has(runId) && runId !== this.p?.run.runId) this.heard.delete(runId);
+            }
             const p = this.p;
             // A coordinator that went silent without leaving (a frozen tab)
             // is treated as gone; if it wakes it will find a newer generation.
             if (p && !p.coordinator && !p.left && !p.ended && now - p.heardAtMs > this.cfg.runStaleMs) {
                 this.handOff(p.authority.coordinatorId);
             }
+            this.publishRoom();
             this.scheduleWatchdog();
         }, this.cfg.stateIntervalMs);
     }
@@ -1557,6 +1604,7 @@ export class RhythmSessionService {
         if (!this.ended.includes(runId)) this.ended.push(runId);
         if (this.ended.length > ENDED_KEPT) this.ended.shift();
         this.runs.delete(runId);
+        this.heard.delete(runId);
     }
 
     private waitFor(test: () => boolean, ms: number): Promise<boolean> {
@@ -1609,6 +1657,7 @@ export class RhythmSessionService {
             });
         }
         this.publishRows();
+        this.publishRoom();
     }
 
     private publishRows(): void {
@@ -1674,6 +1723,58 @@ export class RhythmSessionService {
             playing: lobby.playing && p !== null,
         });
     }
+
+    /** `from` is (or is no longer) a lobby member of `runId`, for `roomRun`'s count. */
+    private hearMember(runId: string, from: string, member: boolean): void {
+        let members = this.heard.get(runId);
+        if (!member) {
+            members?.delete(from);
+            return;
+        }
+        if (!members) this.heard.set(runId, (members = new Set()));
+        members.add(from);
+    }
+
+    /** The run the room advertises: `selectRun`'s, as the floor shows it. */
+    private publishRoom(): void {
+        const known = this.detach ? this.selectRun() : null;
+        if (!known) {
+            this._roomRun.set(null);
+            return;
+        }
+        const hostId = known.authority.coordinatorId;
+        const lobby = known.phase === 'lobby';
+        let members = 0;
+        if (lobby) {
+            members = 1;
+            for (const peerId of this.heard.get(known.run.runId) ?? []) if (peerId !== hostId) members++;
+            // Our own seat, when we hold one, is heard by nobody but the others.
+            const p = this.p;
+            if (p && !p.left && p.run.runId === known.run.runId && hostId !== this.transport.selfId) members++;
+        }
+        this._roomRun.set({
+            runId: known.run.runId,
+            chartId: known.run.chartId,
+            phase: lobby ? 'lobby' : 'playing',
+            hostId,
+            hostName: this.transport.displayName(hostId),
+            members: Math.min(members, known.capacity),
+            capacity: known.capacity,
+        });
+    }
+}
+
+function sameRoomRun(a: RhythmRoomRun | null, b: RhythmRoomRun | null): boolean {
+    if (a === null || b === null) return a === b;
+    return (
+        a.runId === b.runId &&
+        a.chartId === b.chartId &&
+        a.phase === b.phase &&
+        a.hostId === b.hostId &&
+        a.hostName === b.hostName &&
+        a.members === b.members &&
+        a.capacity === b.capacity
+    );
 }
 
 function sameRun(a: RhythmRunIdentity, b: RhythmRunIdentity): boolean {

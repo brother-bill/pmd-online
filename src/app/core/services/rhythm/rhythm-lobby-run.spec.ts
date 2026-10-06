@@ -342,4 +342,59 @@ describe('RhythmService: the session lobby', () => {
         expect(guest.rhythm.phase()).toBe('idle');
         expect(guest.seams.machine).toBeNull();
     });
+
+    describe('the star\'s choices (`choose`)', () => {
+        it('puts the overlay up with nothing loaded and nothing sent, and every choice starts from it', async () => {
+            const d = dancer('peer-a');
+            const fetches = vi.fn(async () => ({ ok: true, json: async () => CHART }));
+            vi.stubGlobal('fetch', fetches);
+            const sent = wireCount(d);
+
+            d.rhythm.choose(CHART.id);
+            expect(d.rhythm.phase()).toBe('choose');
+            expect(d.rhythm.active()).toBe(true);
+            expect(d.rhythm.running()).toBe(false);
+            expect(d.rhythm.holdsMusic()).toBe(false);
+            expect(d.rhythm.chartId()).toBe(CHART.id);
+            await advance(1_000);
+            expect(fetches).not.toHaveBeenCalled();
+            expect(wireCount(d)).toBe(sent);
+
+            // A second choose, or a start fired on the same frame, changes nothing it should not.
+            d.rhythm.choose('another-chart');
+            expect(d.rhythm.chartId()).toBe(CHART.id);
+
+            // Leave is `close()`, as everywhere: back to the floor.
+            d.rhythm.close();
+            expect(d.rhythm.phase()).toBe('idle');
+
+            // And from the choices, Open is the ordinary lobby.
+            d.rhythm.choose(CHART.id);
+            await openLobby(d);
+            expect(d.rhythm.phase()).toBe('lobby');
+            expect(d.rhythm.lobby()?.state).toBe('open');
+        });
+
+        it('dances alone from the choices, and Escape-style quit leaves them', async () => {
+            const d = dancer('peer-a');
+            d.rhythm.choose(CHART.id);
+            await d.rhythm.quit();
+            expect(d.rhythm.phase()).toBe('idle');
+
+            d.rhythm.choose(CHART.id);
+            const sent = wireCount(d);
+            await d.rhythm.danceAlone(CHART.id);
+            expect(d.rhythm.phase()).toBe('leadIn');
+            expect(d.rhythm.syncStatus().kind).toBe('off');
+            await advance(500);
+            expect(wireCount(d)).toBe(sent);
+        });
+
+        it('is not offered over a run in progress', async () => {
+            const d = dancer('peer-a');
+            await d.rhythm.danceAlone(CHART.id);
+            d.rhythm.choose(CHART.id);
+            expect(d.rhythm.phase()).toBe('leadIn');
+        });
+    });
 });
