@@ -160,7 +160,35 @@ export const BALANCE = {
             flickerAmount: 0.015,
             flickerPeriodMs: 170,
         },
-        shadows: { colour: 0x343044, opacity: 0.28, actorWidth: 12, actorHeight: 5 },
+        /**
+         * Sun shadows (owner playtest 2026-10-06: "weird grey sharp octagonal
+         * shadow"). Each one is a baked, feathered texture rather than a flat
+         * polygon: `opacity` at the wall, falling to nothing at the tip by
+         * `falloffPower`, every edge but the contact line feathered over
+         * `penumbraPx`. The clock's vector is capped at `maxLength` world px
+         * (times the footprint's `height`), so a low sun cannot lay a block
+         * across the ground; the bake is redone only when the capped vector
+         * moves a whole pixel. The whole layer fades with the dusk grade and
+         * is gone by night: a scene lit by windows has no sun shadow.
+         */
+        shadows: {
+            colour: 0x343044, opacity: 0.28, actorWidth: 12, actorHeight: 5,
+            maxLength: 12, penumbraPx: 3, falloffPower: 1.5,
+        },
+        /**
+         * The Stadium's rig (doc 32 §7) follows its own, earlier curve: a club
+         * opens its doors as the dusk grade starts, and is at full by
+         * `fullAtDusk` of it, while every window waits for `emissionThreshold`.
+         * `doorGlow` / `signGlow` are the soft warm halos (the shared glow
+         * texture) on its threshold and behind its board: constant colour, so
+         * they never enter the rig's flash budget, and scaled by the same
+         * `lightModulation` breath as every other lamp in town.
+         */
+        club: {
+            fullAtDusk: 0.5,
+            doorGlow: { dy: 6, width: 120, height: 34, alpha: 0.9 },
+            signGlow: { width: 128, height: 44, alpha: 0.55 },
+        },
     },
     /** Defeat review: bounded history, small pages for keyboard/gamepad reading. */
     defeatLogLines: 30,

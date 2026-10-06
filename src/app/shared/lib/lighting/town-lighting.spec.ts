@@ -3,6 +3,7 @@ import { canvasFixture, LightingSpriteFixture, sceneFixture } from './lighting-t
 import { lightingAtMinute } from './lighting-clock';
 import { composeLightingTint, lightingCrossfadeMode, registerOutdoorPokemon, TownLighting } from './town-lighting';
 import { lightingCache } from './lighting-textures';
+import { castShadowVector, softShadowPixels, sunShadowStrength } from './soft-shadow';
 import { BALANCE } from '../../config/balance.config';
 import { newYorkTime } from '../../../../testing/civil-time';
 
@@ -118,15 +119,85 @@ describe('scene-owned outdoor lighting', () => {
         expect(draws.find(draw => draw.depth === 6)?.alpha).toBe(1);
         controller.destroy(); lightingCache(scene.textures).destroy();
     });
-    it('projects only authored building footprints and actor shadows, leaving existing shadows alone', () => {
-        const { scene, polygons } = sceneFixture(), sprite = new LightingSpriteFixture();
-        const controller = new TownLighting(scene, { buildingShadows: [{ depth: 3, height: 1,
-            points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }] }] }, () => newYorkTime(2026, 1, 1, 10));
+    it('casts each authored footprint as one feathered image, capped, faded with dusk and gone at night', async () => {
+        fakeCanvas();
+        const { scene, draws, polygons } = sceneFixture(), sprite = new LightingSpriteFixture();
+        const footprint = { depth: 3, height: 1, points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }] };
+        const controller = new TownLighting(scene, { buildingShadows: [footprint] }, () => newYorkTime(2026, 1, 1, 10));
         controller.register({ kind: 'actor', sprite: sprite.asSprite(), projectedShadow: true });
-        expect(polygons).not.toHaveBeenCalled();
+        await settled();
+        const [building, actor] = draws;
+        expect(building.depth).toBe(3);
+        expect(building.visible).toBe(false); // 10:00, no sun vector yet
         controller.update(lightingAtMinute(960));
-        expect(polygons).toHaveBeenCalledWith([{ x: 32, y: 12 }, { x: 42, y: 12 }, { x: 42, y: 22 }], true);
-        expect(scene.children.moveBelow).toHaveBeenCalled(); expect(sprite.destroy).not.toHaveBeenCalled(); controller.destroy();
+        // No hard polygons any more: the old fill is what drew the grey octagon.
+        expect(polygons).not.toHaveBeenCalled();
+        expect(building.visible).toBe(true);
+        expect(building.alpha).toBe(1);
+        expect(actor.visible).toBe(true);
+        expect(scene.children.moveBelow).toHaveBeenCalledWith(actor, sprite);
+        controller.update(lightingAtMinute(1050)); // half way into the dusk grade
+        expect(building.alpha).toBeCloseTo(1 - lightingAtMinute(1050).duskMix);
+        expect(actor.alpha).toBeCloseTo(1 - lightingAtMinute(1050).duskMix);
+        for (const minute of [1140, 1170, 1260, 1380]) {
+            controller.update(lightingAtMinute(minute));
+            expect(building.visible, `minute ${minute}`).toBe(false);
+            expect(actor.visible, `minute ${minute}`).toBe(false);
+        }
+        controller.suspend(); controller.resume();
+        expect(sprite.destroy).not.toHaveBeenCalled();
+        controller.destroy();
+        expect(building.destroy).toHaveBeenCalled(); expect(actor.destroy).toHaveBeenCalled();
+        lightingCache(scene.textures).destroy();
+    });
+    it('caps the cast at low sun and fades it to nothing through dusk', () => {
+        const peak = lightingAtMinute(960).shadow;
+        expect(Math.hypot(peak.x, peak.y)).toBeGreaterThan(BALANCE.lighting.shadows.maxLength);
+        for (let minute = 0; minute < 1440; minute += 5) {
+            const frame = lightingAtMinute(minute);
+            for (const height of [1, 2]) {
+                const cast = castShadowVector(frame.shadow, height);
+                expect(Math.hypot(cast.x, cast.y), `${minute} x${height}`)
+                    .toBeLessThanOrEqual(BALANCE.lighting.shadows.maxLength * height + 1);
+            }
+            const strength = sunShadowStrength(frame);
+            expect(strength).toBeGreaterThanOrEqual(0); expect(strength).toBeLessThanOrEqual(1);
+            if (frame.duskMix >= 1 || frame.nightStrength >= 1) expect(strength, `minute ${minute}`).toBe(0);
+        }
+        // The shape keeps its direction under the cap, in whole pixels.
+        expect(castShadowVector({ x: 32, y: 12 }, 1)).toEqual({ x: 11, y: 4 });
+        expect(castShadowVector({ x: 8, y: 3 }, 1)).toEqual({ x: 8, y: 3 });
+        expect(castShadowVector({ x: 32, y: 12 }, 2)).toEqual({ x: 22, y: 8 });
+        expect(castShadowVector({ x: 0, y: 0 }, 1)).toEqual({ x: 0, y: 0 });
+        // Monotone through the evening: never darker as the sky darkens.
+        let last = 1;
+        for (let minute = 960; minute <= 1260; minute++) {
+            const strength = sunShadowStrength(lightingAtMinute(minute));
+            expect(strength).toBeLessThanOrEqual(last + 1e-9);
+            last = strength;
+        }
+        expect(sunShadowStrength(lightingAtMinute(960))).toBe(1);
+        expect(sunShadowStrength(lightingAtMinute(21 * 60))).toBe(0);
+        expect(sunShadowStrength(lightingAtMinute(23 * 60))).toBe(0);
+    });
+    it('bakes a soft shadow: darkest at the wall, nothing at the tip, feathered sides, clear footprint', () => {
+        const width = 40, height = 20;
+        const footprint = [{ x: 5, y: 5 }, { x: 15, y: 5 }, { x: 15, y: 15 }, { x: 5, y: 15 }];
+        const pixels = softShadowPixels(width, height, footprint, { x: 12, y: 0 }, { cutFootprint: true });
+        const alpha = (x: number, y: number): number => pixels[(y * width + x) * 4 + 3];
+        const max = Math.round(BALANCE.lighting.shadows.opacity * 255);
+        // Nothing on the building itself.
+        for (let y = 5; y < 15; y++) for (let x = 5; x < 15; x++) expect(alpha(x, y)).toBe(0);
+        // Falls away from the wall along the middle row…
+        const row = Array.from({ length: 14 }, (_, i) => alpha(15 + i, 10));
+        expect(row[0]).toBeGreaterThan(max * 0.6);
+        for (let i = 1; i < row.length; i++) expect(row[i]).toBeLessThanOrEqual(row[i - 1]);
+        expect(row[13]).toBeLessThan(max * 0.1);
+        // …and across it, a penumbra rather than a cut edge.
+        const column = Array.from({ length: 10 }, (_, i) => alpha(18, 10 + i));
+        const steps = column.slice(1).map((value, i) => Math.abs(value - column[i]));
+        expect(Math.max(...steps)).toBeLessThan(max * 0.5);
+        expect(Math.max(...Array.from(pixels.filter((_, i) => i % 4 === 3)))).toBeLessThanOrEqual(max);
     });
     it('never resurrects a departed scene; cancels bakes and survives repeated teardown', async () => {
         const canvas = fakeCanvas(), { scene, draws } = sceneFixture();

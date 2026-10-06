@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../../config/balance.config';
 import { lightingAtTime, mixTint } from './lighting-clock';
-import { acquireDuskTexture, acquireGlowTexture, acquireWindowTexture, lightingCache } from './lighting-textures';
-import type { BakedTexture } from './lighting-textures';
+import { acquireDuskTexture, acquireGlowTexture, acquireShadowTexture, acquireWindowTexture, lightingCache } from './lighting-textures';
+import type { BakedTexture, ShadowTexture } from './lighting-textures';
 import type {
-    CornerTints, LightingFrame, LightingProfile, LightingRegistration, LightingRenderer,
+    BuildingShadow, CornerTints, LightingFrame, LightingProfile, LightingRegistration, LightingRenderer,
     LightingSprite, LightingTarget, Point, TextureLease,
 } from './lighting.types';
+import { castShadowVector, sunShadowStrength } from './soft-shadow';
 
 const controllers = new WeakMap<object, TownLighting>();
 const managerHooks = new WeakSet<object>();
@@ -40,12 +41,14 @@ export function composeLightingTint(base: number, lighting: number): number {
     }
     return result;
 }
-function fillPolygon(graphics: Phaser.GameObjects.Graphics, points: readonly Point[]): void {
-    if (points.length < 3) return;
-    graphics.beginPath().moveTo(points[0].x, points[0].y);
-    for (const point of points.slice(1)) graphics.lineTo(point.x, point.y);
-    graphics.closePath().fillPath();
+/** An actor's feet, as the shadow sees them: the same ellipse the static shadows draw. */
+export function actorShadowFootprint(width: number, height: number, sides = 12): Point[] {
+    return Array.from({ length: sides }, (_, i) => {
+        const angle = (i / sides) * Math.PI * 2;
+        return { x: Math.cos(angle) * width / 2, y: Math.sin(angle) * height / 2 };
+    });
 }
+const actorShadowKey = (width: number, height: number): string => `__outdoor-actor-shadow:${width}x${height}`;
 function tints(sprite: LightingSprite): CornerTints {
     return [sprite.tintTopLeft, sprite.tintTopRight, sprite.tintBottomLeft, sprite.tintBottomRight];
 }
@@ -63,6 +66,11 @@ export function syncLightingDraw(source: LightingSprite, draw: Phaser.GameObject
         .setFlip(source.flipX, source.flipY).setScrollFactor(source.scrollFactorX, source.scrollFactorY)
         .setDepth(source.depth).setVisible(source.visible);
 }
+interface StaticShadow {
+    readonly def: BuildingShadow;
+    image?: Phaser.GameObjects.Image;
+    resource?: ShadowTexture;
+}
 interface TargetState {
     target: LightingTarget;
     base: CornerTints;
@@ -73,7 +81,8 @@ interface TargetState {
     window?: Phaser.GameObjects.Image;
     windowResource?: BakedTexture;
     bloom?: Phaser.GameObjects.Image;
-    shadow?: Phaser.GameObjects.Graphics;
+    shadow?: Phaser.GameObjects.Image;
+    shadowResource?: ShadowTexture;
     dead: boolean;
     surfacePrepared?: boolean;
 }
@@ -84,9 +93,9 @@ interface TargetState {
  */
 export class TownLighting implements LightingRenderer {
     private readonly targets = new Set<TargetState>();
-    private readonly leases: TextureLease<BakedTexture>[] = [];
+    private readonly leases: TextureLease<BakedTexture | ShadowTexture>[] = [];
     private readonly pools: { sprite: Phaser.GameObjects.Image; strength: number }[] = [];
-    private readonly staticShadows: Phaser.GameObjects.Graphics[] = [];
+    private readonly staticShadows: StaticShadow[] = [];
     private dead = false;
     private sleeping = false;
     private frame: LightingFrame;
@@ -119,8 +128,21 @@ export class TownLighting implements LightingRenderer {
         scene.events.once(Phaser.Scenes.Events.DESTROY, this.shutdown);
         scene.game.events.on(Phaser.Core.Events.FOCUS, this.tick);
         scene.game.events.on(Phaser.Core.Events.VISIBLE, this.tick);
-        for (const shadow of profile.buildingShadows ?? []) {
-            this.staticShadows.push(scene.add.graphics().setDepth(shadow.depth));
+        for (const def of profile.buildingShadows ?? []) {
+            // Keyed on the authored footprint, so a revisit reuses the bake.
+            const lease = acquireShadowTexture(scene.textures, def, def.points, def.height, true);
+            const shadow: StaticShadow = { def };
+            this.leases.push(lease);
+            this.staticShadows.push(shadow);
+            void lease.ready.then(resource => {
+                if (!resource || this.dead) return;
+                try {
+                    shadow.image = scene.add.image(resource.x, resource.y, resource.texture.key, '__BASE')
+                        .setOrigin(0).setDepth(def.depth).setVisible(false);
+                    shadow.resource = resource;
+                    this.update(this.frame);
+                } catch { shadow.image?.destroy(); shadow.image = undefined; lease.release(); }
+            });
         }
         if (profile.pools?.length) {
             const lease = acquireGlowTexture(scene.textures);
@@ -156,7 +178,19 @@ export class TownLighting implements LightingRenderer {
         const destroy = (): void => this.remove(state);
         sprite.once(Phaser.GameObjects.Events.DESTROY, destroy);
         state.release.push(() => sprite.off(Phaser.GameObjects.Events.DESTROY, destroy));
-        if (target.projectedShadow) state.shadow = this.scene.add.graphics();
+        if (target.projectedShadow) {
+            const { actorWidth: w, actorHeight: h } = config.shadows;
+            const lease = acquireShadowTexture(this.scene.textures, actorShadowKey(w, h), actorShadowFootprint(w, h), 1, false);
+            state.release.push(() => lease.release());
+            void lease.ready.then(resource => {
+                if (!resource || state.dead || this.dead) { lease.release(); return; }
+                try {
+                    state.shadow = this.scene.add.image(sprite.x, sprite.y, resource.texture.key, '__BASE').setOrigin(0).setVisible(false);
+                    state.shadowResource = resource;
+                } catch { state.shadow?.destroy(); state.shadow = undefined; lease.release(); }
+                if (!this.sleeping) this.renderTarget(state);
+            });
+        }
         if (target.emissive && target.lightDepth !== undefined) {
             this.use(state, acquireGlowTexture(this.scene.textures), resource => {
                 state.bloom = this.scene.add.image(sprite.x, sprite.y, resource.texture.key, '__BASE')
@@ -221,18 +255,14 @@ export class TownLighting implements LightingRenderer {
         for (const state of this.targets) this.renderTarget(state);
         const emission = this.frame.emissiveStrength * this.frame.lightModulation;
         for (const pool of this.pools) pool.sprite.setAlpha(emission * pool.strength);
-        (this.profile.buildingShadows ?? []).forEach((shadow, index) => {
-            const graphics = this.staticShadows[index];
-            graphics.clear();
-            if (shadow.points.length < 3 || (!this.frame.shadow.x && !this.frame.shadow.y)) return;
-            const dx = this.frame.shadow.x * shadow.height, dy = this.frame.shadow.y * shadow.height;
-            graphics.fillStyle(config.shadows.colour, config.shadows.opacity);
-            fillPolygon(graphics, shadow.points.map(point => ({ x: point.x + dx, y: point.y + dy })));
-            for (let i = 0; i < shadow.points.length; i++) {
-                const a = shadow.points[i], b = shadow.points[(i + 1) % shadow.points.length];
-                fillPolygon(graphics, [a, b, { x: b.x + dx, y: b.y + dy }, { x: a.x + dx, y: a.y + dy }]);
-            }
-        });
+        const sun = sunShadowStrength(this.frame);
+        for (const { def, image, resource } of this.staticShadows) {
+            if (!image || !resource) continue;
+            const vector = castShadowVector(this.frame.shadow, def.height);
+            const lit = sun > 0 && (vector.x !== 0 || vector.y !== 0);
+            if (lit) resource.draw(vector);
+            image.setVisible(lit).setAlpha(lit ? sun : 0);
+        }
     }
     private renderTarget(state: TargetState): void {
         const { sprite } = state.target;
@@ -271,21 +301,18 @@ export class TownLighting implements LightingRenderer {
         }
         state.bloom?.setPosition(sprite.x, sprite.y).setVisible(sprite.visible).setAlpha(emission)
             .setScrollFactor(sprite.scrollFactorX, sprite.scrollFactorY);
-        if (state.shadow) {
-            state.shadow.clear().setDepth(sprite.depth).setVisible(sprite.visible)
+        if (state.shadow && state.shadowResource) {
+            // The feet's ellipse cast along the same capped vector as the buildings,
+            // feathered and faded with them; the existing static shadow is untouched.
+            const vector = castShadowVector(frame.shadow, 1);
+            const sun = sunShadowStrength(frame);
+            const lit = sprite.visible && sun > 0 && (vector.x !== 0 || vector.y !== 0);
+            if (lit) state.shadowResource.draw(vector);
+            const sx = Math.abs(sprite.scaleX), sy = Math.abs(sprite.scaleY);
+            state.shadow.setPosition(sprite.x + state.shadowResource.x * sx, sprite.y + state.shadowResource.y * sy)
+                .setScale(sx, sy).setDepth(sprite.depth).setVisible(lit).setAlpha(lit ? sun * sprite.alpha : 0)
                 .setScrollFactor(sprite.scrollFactorX, sprite.scrollFactorY);
-            // Authored footprint projected along the clock vector; existing shadows are untouched.
-            if (frame.shadow.x || frame.shadow.y) {
-                const w = config.shadows.actorWidth * Math.abs(sprite.scaleX);
-                const h = config.shadows.actorHeight * Math.abs(sprite.scaleY);
-                state.shadow.fillStyle(config.shadows.colour, config.shadows.opacity * sprite.alpha);
-                fillPolygon(state.shadow, [
-                    { x: sprite.x - w / 2, y: sprite.y }, { x: sprite.x + w / 2, y: sprite.y },
-                    { x: sprite.x + frame.shadow.x + w / 2, y: sprite.y + frame.shadow.y + h },
-                    { x: sprite.x + frame.shadow.x - w / 2, y: sprite.y + frame.shadow.y + h },
-                ]);
-                this.scene.children.moveBelow(state.shadow, sprite);
-            }
+            if (lit) this.scene.children.moveBelow(state.shadow, sprite);
         }
     }
     private restore(state: TargetState): void {
@@ -297,10 +324,10 @@ export class TownLighting implements LightingRenderer {
         this.sleeping = true;
         for (const state of this.targets) {
             this.restore(state);
-            state.dusk?.setVisible(false); state.window?.setVisible(false); state.bloom?.setVisible(false); state.shadow?.clear();
+            state.dusk?.setVisible(false); state.window?.setVisible(false); state.bloom?.setVisible(false); state.shadow?.setVisible(false);
         }
         for (const pool of this.pools) pool.sprite.setAlpha(0);
-        for (const shadow of this.staticShadows) shadow.clear();
+        for (const shadow of this.staticShadows) shadow.image?.setVisible(false);
     }
     resume(): void { if (!this.dead) { this.sleeping = false; this.tick(); } }
     private remove(state: TargetState): void {
@@ -316,7 +343,7 @@ export class TownLighting implements LightingRenderer {
         this.dead = true;
         for (const state of this.targets) this.remove(state);
         for (const pool of this.pools) pool.sprite.destroy();
-        for (const shadow of this.staticShadows) shadow.destroy();
+        for (const shadow of this.staticShadows) shadow.image?.destroy();
         for (const lease of this.leases) lease.release();
         const events = this.scene.events;
         events.off(Phaser.Scenes.Events.POST_UPDATE, this.tick);

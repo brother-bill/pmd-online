@@ -2,6 +2,7 @@ import { TownLightingService } from '../../services/town-lighting/town-lighting.
 import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { GUILD_GROUNDS_LIGHTING, GUILD_GROUNDS_OPENINGS, GuildOpeningLight } from './guild-grounds-lighting';
 import { districtArtVisit } from './district-lighting';
+import { acquireGlowTexture } from '../../../shared/lib/lighting/lighting-textures';
 import { inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from './district.scene';
@@ -95,7 +96,9 @@ import { ServerClock } from '../../services/clock/server-clock.service';
  */
 export class GuildGroundsScene extends DistrictScene {
     private readonly groundsClock = inject(TownLightingService);
-    private readonly facadeFrame = () => lightingAtTime(this.groundsClock.now(), GUILD_GROUNDS_LIGHTING);
+    /** Through the player's profile, so always-daytime and reduced motion reach the facades too. */
+    private readonly facadeProfile = this.groundsClock.profile(GUILD_GROUNDS_LIGHTING);
+    private readonly facadeFrame = () => lightingAtTime(this.groundsClock.now(), this.facadeProfile);
     private readonly chat = inject(ChatService);
     private readonly db = inject(DatabaseService);
     private readonly townRecords = inject(TownRecordsService);
@@ -222,7 +225,13 @@ export class GuildGroundsScene extends DistrictScene {
             await openings.ready;
             if (!visit() || !this.scene.isActive()) return;
         }
-        this.createClubMarquee();
+        // The town's soft glow, for the Stadium's halos. A 64px canvas bake, so
+        // waiting for it does not leave the club's door dark for a visible frame.
+        const glow = acquireGlowTexture(this.textures);
+        this.events.once('shutdown', () => glow.release());
+        const glowTexture = (await glow.ready)?.texture.key;
+        if (!visit() || !this.scene.isActive()) return;
+        this.createClubMarquee(glowTexture);
         this.createCafeFacade();
 
         // Scenery LAST and un-awaited: the grounds are complete without a
@@ -403,7 +412,7 @@ export class GuildGroundsScene extends DistrictScene {
      * Anchored off the station rather than typed: moving `stadium` in
      * `guild-grounds-stations.ts` moves its doorway with it.
      */
-    private createClubMarquee(): void {
+    private createClubMarquee(glowTexture?: string): void {
         const anchor = this.stationAt('stadium');
         if (!anchor) return;
         this.marquee = new ClubMarquee(this, anchor, {
@@ -420,6 +429,7 @@ export class GuildGroundsScene extends DistrictScene {
             // The arch is walk-through, so the one thing it must not do is
             // swallow the player standing in its mouth.
             walkerAt: () => this.player?.sprite,
+            glowTexture,
         });
         // Same cadence and the same teardown as the walker's own y-sort: one
         // listener, released on shutdown rather than left on a dead scene.

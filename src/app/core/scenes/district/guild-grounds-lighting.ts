@@ -6,22 +6,41 @@ import { composeLightingTint } from '../../../shared/lib/lighting/town-lighting'
 import type { LightingFrame, LightingProfile, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
 import { DISTRICT_LIGHTING_DEPTHS } from './district-plumbing';
 
-/** Inspected north-v3.png, native 912×696. Only the tree-house openings,
- * never stalls, paths, the café or the separately drawn club. */
+/** Inspected north-v3.png, native 912×696: the guild's tree house (the four
+ * openings), and Voltorb's stone dome by the appraisal counter, which shipped
+ * dark until 2026-10-06 (its arched door and the two gaps in its stonework;
+ * the door's flood is bounded above the threshold stone, where the outline
+ * joins the ground's own dark line). Never stalls, paths, or the café and the
+ * Stadium, which are drawn separately and light themselves. */
 export const GUILD_GROUNDS_OPENINGS: readonly WindowSeed[] = [
     { x: 385, y: 75, opening: { x: 380, y: 67, width: 11, height: 17 }, maxPixels: 187 },
     { x: 428, y: 134, opening: { x: 421, y: 126, width: 13, height: 17 }, maxPixels: 221 },
     { x: 456, y: 130, opening: { x: 450, y: 121, width: 12, height: 19 }, maxPixels: 228 },
     { x: 415, y: 162, opening: { x: 403, y: 147, width: 24, height: 26 }, maxPixels: 624 },
+    { x: 588, y: 465, opening: { x: 573, y: 454, width: 30, height: 24 }, maxPixels: 640 },
+    { x: 557, y: 436, opening: { x: 549, y: 424, width: 20, height: 24 }, maxPixels: 120 },
+    { x: 619, y: 439, opening: { x: 612, y: 426, width: 16, height: 22 }, maxPixels: 120 },
 ];
 
+/** Footprints are each building's own silhouette, widest row to where it meets
+ * the ground (see `SquareBuilding.footprint`): the shadow falls beside it. */
 export const GUILD_GROUNDS_LIGHTING: LightingProfile = {
-    pools: [{ x: 416, y: 183, width: 48, height: 18, depth: DISTRICT_LIGHTING_DEPTHS.groundLight }],
+    pools: [
+        // The tree house's door.
+        { x: 416, y: 183, width: 48, height: 18, depth: DISTRICT_LIGHTING_DEPTHS.groundLight },
+        // Voltorb's dome, on the threshold stone in front of its door.
+        { x: 589, y: 493, width: 40, height: 12, depth: DISTRICT_LIGHTING_DEPTHS.groundLight },
+        // Kecleon's stall: an open counter, lamp-lit on its carpet.
+        { x: 248, y: 500, width: 40, height: 16, depth: DISTRICT_LIGHTING_DEPTHS.groundLight },
+    ],
     buildingShadows: [
-        { points: [{ x: 359, y: 153 }, { x: 471, y: 153 }, { x: 461, y: 173 }, { x: 376, y: 173 }],
-            height: 2, depth: DISTRICT_LIGHTING_DEPTHS.groundShadow },
-        { points: [{ x: 545, y: 457 }, { x: 631, y: 457 }, { x: 616, y: 484 }, { x: 557, y: 484 }],
-            height: 1, depth: DISTRICT_LIGHTING_DEPTHS.groundShadow },
+        { points: [{ x: 350, y: 150 }, { x: 479, y: 150 }, { x: 477, y: 160 }, { x: 472, y: 168 }, { x: 463, y: 175 },
+            { x: 376, y: 175 }, { x: 363, y: 168 }, { x: 354, y: 160 }],
+        height: 2, depth: DISTRICT_LIGHTING_DEPTHS.groundShadow },
+        { points: [{ x: 537, y: 450 }, { x: 639, y: 450 }, { x: 637, y: 462 }, { x: 631, y: 470 }, { x: 620, y: 478 },
+            { x: 607, y: 484 }, { x: 607, y: 490 }, { x: 576, y: 490 }, { x: 576, y: 484 }, { x: 557, y: 478 },
+            { x: 546, y: 470 }, { x: 539, y: 462 }],
+        height: 1, depth: DISTRICT_LIGHTING_DEPTHS.groundShadow },
     ],
 };
 
