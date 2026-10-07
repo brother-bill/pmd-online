@@ -424,6 +424,11 @@ export interface PmdRunState {
     money?: number;
     /** ISO week of a parked weekly raid (v5); stale weeks are not resumable. */
     raidWeekKey?: string;
+    /**
+     * Well rested's max-belly bonus the run started with (v10, doc 58 §4.2),
+     * so a resume keeps the bigger belly. Absent on older saves = 0.
+     */
+    restedBellyBonus?: number;
     updatedAt: string;
 }
 
@@ -740,7 +745,9 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // v9 added optional rescueCode (an SOS posted as a shareable
             // code rather than to the board — absent means the run was
             // frozen before codes existed, i.e. a board SOS, which is
-            // exactly what those saves are)
+            // exactly what those saves are);
+            // v10 added optional restedBellyBonus (Well rested, doc 58 §4.2 —
+            // absent means the run was not rested, which those saves were not)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -751,6 +758,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 7: (d: unknown) => d,
                 8: (d: unknown) => d,
                 9: (d: unknown) => d,
+                10: (d: unknown) => d,
             },
         },
     };

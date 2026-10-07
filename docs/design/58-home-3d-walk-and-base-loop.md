@@ -563,6 +563,8 @@ Five features. The first three are cosmetic-plus. The last two are gameplay bene
    - **Which runs.** The next **expedition** you start that game day or the next. That is any run where `capRunKind() === 'expedition'`: registry dungeons, rescues and party runs. Never the Pit, a raid, a dojo bout or a spar.
    - **What it gives.** The run's max belly is raised by `BALANCE.home.restedMaxBellyBonus` (20), the belly starts full at that max, and the log says so.
    - **Limits.** One run per night; nothing carries over.
+   - **When it is spent.** `startRun` arms the take and the run's first floor spends it (`DungeonRunService.takeRestedBellyBonus`). So a run start that never reaches the dungeon spends nothing, and the excluded kinds leave the stamp for the next expedition.
+   - **Resumes.** The bonus is parked with the run (`PmdRunState.restedBellyBonus`, run-state schema v10). A resume, or a rejoin of your own co-op run, keeps the saved bonus and belly. It spends no new stamp.
    - **Why not a full belly.** The owner's example ("start the next run with a full belly") is already true of every run (`startDungeon` sets 100/100), so the bonus is a bigger belly instead.
    - **Party runs.** Belly is per client and no wire carries it, so the bonus is your own belly only.
    - **Goldens.** A run that is not rested gets a bonus of 0, so the combat goldens hold.

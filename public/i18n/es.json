@@ -7134,6 +7134,7 @@
                 "dropped-refused": "Se descartó tu movimiento en cola: el piso se está poniendo al día.",
                 "dropped-halt": "Se canceló {{action}}."
             },
+            "rested": "¡Has descansado bien! Tu barriga aguanta {{bonus}} más en esta expedición.",
             "unstuck": {
                 "released": "Desatascar: tus controles vuelven a responder.",
                 "nothing": "Desatascar: no había nada atascado; te toca.",
