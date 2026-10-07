@@ -116,7 +116,7 @@ export class Home3dCursor {
     /**
      * Lay the lines out for this frame: `worldPerPx` is how many world units
      * one CSS px spans at the cursor, so a line is the same width on screen
-     * near and far. The ghost card turns to the camera.
+     * near and far. The ghost card or turnaround turns to the camera.
      */
     frame(worldPerPx: number, cameraX: number, cameraZ: number): void {
         const state = this.state;
@@ -140,7 +140,7 @@ export class Home3dCursor {
         const cross = !state.valid;
         this.place(this.bars[4], rect.surface, midU, midV, diagonal, line, slope, cross);
         this.place(this.bars[5], rect.surface, midU, midV, diagonal, line, -slope, cross);
-        if (this.ghost && this.ghostPiece?.kind === 'card') {
+        if (this.ghost && this.ghostPiece && ['card', 'turnaround'].includes(this.ghostPiece.kind)) {
             this.ghost.rotation.y = cardYaw(this.ghostPiece.x, this.ghostPiece.z, cameraX, cameraZ);
         }
     }
