@@ -9,7 +9,6 @@ import { BuildVersionService } from '../../../../core/services/build-version/bui
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { openIssueReport } from '../issue-report-dialog/issue-report-dialog.component';
-import { FullViewPanels } from '../../overlays/full-view/full-view-panels';
 import {
     BrobotTransferService,
     linkStartKey,
@@ -399,8 +398,6 @@ export class AudioSettingsDialogComponent {
     protected readonly auth = inject(PmdAuthService);
     private readonly injector = inject(Injector);
     private readonly dialogs = inject(DialogService);
-    /** Present when this dialog is a panel over a full-view surface (the café). */
-    private readonly panels = inject(FullViewPanels, { optional: true });
 
     /** A link start that did not leave the page, and why. */
     protected readonly linkNotice = signal('');
@@ -509,7 +506,7 @@ export class AudioSettingsDialogComponent {
     }
 
     protected openIssueReport(): void {
-        openIssueReport(this.dialogs, this.panels);
+        openIssueReport(this.dialogs);
     }
 
     protected onReduceMotionToggle(event: Event): void {

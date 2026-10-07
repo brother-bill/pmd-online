@@ -3919,6 +3919,9 @@
             },
             "enemy-near": "⚔ enemy near",
             "enemy-near-label": "Enemy in combat range",
+            "syncing": "Syncing…",
+            "syncing-label": "Sync with your party",
+            "reconnecting": "Reconnecting…",
             "floor-host-label": "Floor host",
             "you-host": "You host this floor",
             "mute": "Mute {{name}} in chat",
@@ -5294,54 +5297,6 @@
             }
         },
         "restaurant": {
-            "cafe3d": {
-                "door": "Spinda's Café — 3D door",
-                "title": "Spinda's Café in 3D",
-                "intro": "A playable preview of the same kitchen from a new angle.",
-                "loading": "Setting up the kitchen…",
-                "loadFailed": "The 3D café could not be loaded. Leave the café and try again.",
-                "leave": "Leave café",
-                "recentre": "Recentre camera",
-                "day": "Day lighting",
-                "night": "Night lighting",
-                "move": "Move chef",
-                "moveUp": "Move up",
-                "moveDown": "Move down",
-                "moveLeft": "Move left",
-                "moveRight": "Move right",
-                "interact": "Pick up or put down",
-                "work": "Work",
-                "controls": "Keyboard: arrows or WASD move; Space works; Enter interacts; Q zooms out and E zooms in; R or C recentres; Escape opens the solo pause, or leaves the café in a party. Gamepad: the left stick moves, the right stick orbits, X works, triggers zoom, A interacts, Start opens the solo pause and B leaves the café. Touch: use the direction, Work and Interact buttons; drag or pinch the scene to orbit and zoom.",
-                "interrupted": "The 3D café was interrupted. Return to the Guild Grounds and try again.",
-                "sceneDay": "A bright three-dimensional kitchen with the chef in the centre.",
-                "sceneNight": "A softly lit three-dimensional kitchen at night with the chef in the centre.",
-                "handsEmpty": "The chef's paws are empty.",
-                "holdingIngredient": "The chef is holding an ingredient.",
-                "pickedUp": "Ingredient picked up.",
-                "putDown": "Ingredient put down.",
-                "target": {
-                    "floor": "Target: kitchen floor. Nothing to interact with here.",
-                    "station": "Target: {{station}}. {{action}}.",
-                    "stationAction": "Target: {{station}}. {{verb}} — {{detail}}.",
-                    "stationState": "Target: {{station}}. {{state}}.",
-                    "workInProgress": "Work in progress",
-                    "progress": "({{done}} of {{need}} strokes)",
-                    "stationIdle": "Target: {{station}}. No action is available yet."
-                },
-                "cue": {
-                    "none": "No customer or work cue needs attention.",
-                    "work": "Working at {{station}}.",
-                    "customers": "{{count}} customer(s) need attention."
-                },
-                "quality": {
-                    "label": "Detail",
-                    "auto": "Auto",
-                    "full": "Full",
-                    "light": "Light",
-                    "hint": "Auto measures this device at startup. Full keeps every café detail; Light removes decoration and lowers pixel density.",
-                    "autoPicked": "Auto chose {{mode}} for this session."
-                }
-            },
             "dish": {
                 "apple_slices": "Apple Slices",
                 "oran_stew": "Oran Stew",
@@ -7111,7 +7066,8 @@
                 "recovered": "Multiplayer history recovered — resuming floor.",
                 "desync": "Multiplayer desync — floor paused: {{reason}}",
                 "resynced": "Multiplayer floor resynced from the host — resuming.",
-                "rejoin-hint": "This floor is still out of sync. Reload the page to rejoin your party."
+                "rejoin-hint": "This floor is still out of sync. Reload the page to rejoin your party.",
+                "reconnecting": "Your actions haven't reached the host yet — reconnecting…"
             },
             "rescue": {
                 "sos-failed": "The SOS couldn't be sent — the collapse stands.",

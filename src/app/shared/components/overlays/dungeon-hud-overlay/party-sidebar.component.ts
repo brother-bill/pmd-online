@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    effect,
     inject,
     signal,
     type OnDestroy,
@@ -31,6 +32,7 @@ import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { rankBadgeView } from '../../../config/rank.config';
 import { locationKeyFor } from '../../../config/scene-registry';
 import { BufferedActionIndicatorComponent } from './buffered-action-indicator.component';
+import { BALANCE } from '../../../config/balance.config';
 
 /**
  * Party presence sidebar (doc 10 §2): teammates' name, rank badge, species,
@@ -124,6 +126,21 @@ import { BufferedActionIndicatorComponent } from './buffered-action-indicator.co
                     >
                     }
                 </span>
+                }
+                <!-- Our actions are not acknowledged yet (doc 39 §2.12). It
+                     sits ON the banner's top edge, so it never truncates
+                     the round line or moves the rail; it reports and never
+                     gates the turn or a control. -->
+                @if (syncChip(); as chip) {
+                <span
+                    class="sync-chip"
+                    [class.reconnecting]="chip === 'reconnecting'"
+                    role="status"
+                    aria-live="polite"
+                    [attr.aria-label]="t('story.party.syncing-label')"
+                    ><span aria-hidden="true">{{ chip === 'reconnecting' ? '⚠' : '↻' }}</span>
+                    {{ t(chip === 'reconnecting' ? 'story.party.reconnecting' : 'story.party.syncing') }}</span
+                >
                 }
             </div>
             <!-- The turn clock's slot (doc 10 §3). Who the round is gated on
@@ -340,6 +357,8 @@ import { BufferedActionIndicatorComponent } from './buffered-action-indicator.co
                 box-sizing: content-box;
                 line-height: 1.3;
                 min-height: calc(2 * 1.3 * 11px * var(--ui-font-scale, 1));
+                /* The sync chip's anchor */
+                position: relative;
             }
 
             /* One line, never wrapped: a long list of names is cut short
@@ -352,6 +371,30 @@ import { BufferedActionIndicatorComponent } from './buffered-action-indicator.co
 
             .turn-banner .danger-chip {
                 margin-left: 4px;
+            }
+
+            /* A tab on the banner's top border: out of the flow, so it
+               neither pushes the rail down nor gets cut by the round line's
+               ellipsis. Half of it rides above the banner, in the rail's
+               top margin. */
+            .sync-chip {
+                position: absolute;
+                top: 0;
+                right: 6px;
+                transform: translateY(-50%);
+                background: var(--hud-panel-bg);
+                border: 1px solid var(--pmd-info);
+                border-radius: 4px;
+                padding: 0 4px;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+                white-space: nowrap;
+                color: var(--pmd-info);
+            }
+
+            .sync-chip.reconnecting {
+                border-color: var(--pmd-warn);
+                color: var(--pmd-warn);
             }
 
             .turn-banner.mine {
@@ -636,6 +679,37 @@ export class PartySidebarComponent implements OnDestroy {
 
     ngOnDestroy(): void {
         clearInterval(this.clockTimer);
+    }
+
+    // ─── intent delivery (doc 39 §2.12) ───
+
+    /**
+     * The outbox has been non-empty for a whole `BALANCE.syncChipHoldMs`.
+     * The hold lives here, not in the service, so FloorSync stays testable
+     * without a clock; a drain clears it and the next intent starts afresh.
+     */
+    private readonly outboxHeld = signal(false);
+
+    /**
+     * What the sync chip says, or null to show none: "Reconnecting…" while
+     * delivery has given up and waits on the host's snapshot, "Syncing…"
+     * once an action has gone unacknowledged for longer than an ordinary
+     * round trip. The solo branch never renders it.
+     */
+    protected readonly syncChip = computed((): 'syncing' | 'reconnecting' | null => {
+        if (this.floorSync.intentRecovering()) return 'reconnecting';
+        return this.outboxHeld() ? 'syncing' : null;
+    });
+
+    constructor() {
+        effect(onCleanup => {
+            if (!this.floorSync.outboxPending()) {
+                this.outboxHeld.set(false);
+                return;
+            }
+            const hold = setTimeout(() => this.outboxHeld.set(true), BALANCE.syncChipHoldMs);
+            onCleanup(() => clearTimeout(hold));
+        });
     }
 
     // ─── sparring (doc 25 §6) ───

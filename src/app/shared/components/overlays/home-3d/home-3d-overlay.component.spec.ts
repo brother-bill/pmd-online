@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { Home3dOverlayComponent } from './home-3d-overlay.component';
 import { Home3dOverlayService } from '../../../../core/services/home/home-3d-overlay.service';
 import { HOME_RENDERER_STORAGE_KEY } from '../../../../core/services/home/home-renderer-preference.service';
-import { Cafe3dOverlayService } from '../../../../core/services/restaurant/cafe-3d-overlay.service';
+import { PondOverlayService } from '../../../../core/services/fishing/pond-overlay.service';
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
 import { skipDeferredMetadata } from '../../../../../testing/deferred-metadata';
 
@@ -131,7 +131,7 @@ describe('The home in 3D — full view', () => {
     it('"2D view", B and Escape all go back to 2D through its own host, and remember 2D', async () => {
         const { el, dialogs, home3d } = await render();
         const show2d = vi.spyOn(home3d, 'show2d');
-        const cafeClose = vi.spyOn(TestBed.inject(Cafe3dOverlayService), 'close');
+        const pondClose = vi.spyOn(TestBed.inject(PondOverlayService), 'close');
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
 
         el.querySelector<HTMLButtonElement>('.bar .to-2d')!.click();
@@ -145,7 +145,7 @@ describe('The home in 3D — full view', () => {
             new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
         );
         expect(show2d).toHaveBeenCalledTimes(3);
-        expect(cafeClose).not.toHaveBeenCalled();
+        expect(pondClose).not.toHaveBeenCalled();
     });
 
     it("the toggle's own key comes back to 2D too — but not from a prompt raised over it", async () => {

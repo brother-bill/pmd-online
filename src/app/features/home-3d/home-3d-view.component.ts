@@ -103,7 +103,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
  * pad are the editor's own; this view adds only the camera
  * (`Home3dControls`), on keys and buttons the editor does not use.
  *
- * The lifecycle is the café's (doc 48): Phaser's loop is parked while the
+ * The lifecycle is the lake's (docs 44, 48): Phaser's loop is parked while the
  * renderer runs, and on the way out everything is disposed, the context is
  * force-lost, and exactly the loop that was parked is woken.
  *

@@ -23,12 +23,6 @@ export interface OrbitInputOptions {
     readonly keyup?: (event: KeyboardEvent) => void;
     /** After the camera has dropped every held key (the canvas or the window lost focus). */
     readonly release?: () => void;
-    /**
-     * Scale a line- or page-mode wheel (`deltaMode` 1 / 2, Firefox's
-     * default) to pixels before zooming. Default true — the café passes
-     * false: it zooms by the raw `deltaY`, as it always has.
-     */
-    readonly wheelInPixels?: boolean;
 }
 
 /**
@@ -44,7 +38,6 @@ export function bindOrbitInput(
     options: OrbitInputOptions = {},
 ): () => void {
     const win = canvas.ownerDocument.defaultView ?? window;
-    const wheelInPixels = options.wheelInPixels ?? true;
     const viewKeys = options.keydown ?? ((event: KeyboardEvent) =>
         event.target === canvas && !event.isComposing ? 'camera' : 'done');
 
@@ -63,13 +56,8 @@ export function bindOrbitInput(
     const wheel = (event: WheelEvent): void => {
         // Ours, not the page's scroll: the scene is sized to its overlay.
         event.preventDefault();
-        const scale = !wheelInPixels
-            ? 1
-            : event.deltaMode === 1
-              ? WHEEL_LINE_PX
-              : event.deltaMode === 2
-                ? canvas.clientHeight || 1
-                : 1;
+        // A line- or page-mode wheel (`deltaMode` 1 / 2, Firefox's default) is scaled to pixels.
+        const scale = event.deltaMode === 1 ? WHEEL_LINE_PX : event.deltaMode === 2 ? canvas.clientHeight || 1 : 1;
         camera.wheel(event.deltaY * scale);
     };
     const keydown = (event: KeyboardEvent): void => {

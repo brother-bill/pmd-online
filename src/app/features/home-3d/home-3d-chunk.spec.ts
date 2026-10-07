@@ -7,8 +7,8 @@ import { HOME_3D } from '../../shared/config/home-3d.config';
 
 /**
  * The home's 3D view is a lazy chunk (ticket #1583, step 2), held by a spec
- * rather than by care — the café's (`cafe-3d-chunk.spec.ts`) and the lake's
- * (`lakeside-chunk.spec.ts`) boundary, for a third door:
+ * rather than by care — the lake's (`lakeside-chunk.spec.ts`) boundary, for
+ * a second door:
  *
  * 1. **Its size.** Bundled as the app build does it, with everything the
  *    main chunk already carries marked external, so what is measured is

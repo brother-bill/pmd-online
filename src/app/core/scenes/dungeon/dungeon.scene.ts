@@ -3932,6 +3932,12 @@ export class DungeonScene extends BaseScene {
                         : 'dungeon.log.mp.recovered',
                 );
             };
+            // Delivery gave up on one of our actions (doc 39 §2.12, Q2). The
+            // sidebar's chip says "Reconnecting…" while it lasts; this line
+            // is what is still there to read once it has gone.
+            this.floorSync.onIntentGiveUp = () => {
+                this.dungeonTurnStore.addMessage('dungeon.log.mp.reconnecting');
+            };
             // A desync is never a silent freeze (owner playtest 2026-10-06).
             // The engine is NOT halted any more — a halted engine locks input
             // for good, and only a reload brought it back. FloorSync has

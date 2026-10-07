@@ -53,15 +53,9 @@
 @if (pond.isOpen()) {
     <app-pond-overlay></app-pond-overlay>
 }
-<!-- Spinda's Café in 3D (owner playtest 2026-09-27): the kitchen in full
-     view, in the pond's chrome and for the pond's reason, instead of in a
-     dialog. The three.js view inside it is still behind @defer. -->
-@if (cafe3d.isOpen()) {
-    <app-cafe-3d-overlay></app-cafe-3d-overlay>
-}
 <!-- The home in 3D (ticket #1583): the home editor's 2D/3D toggle, in full
-     view for the café's reason. View only; the three.js view inside it is
-     behind @defer. -->
+     view for the pond's reason. The three.js view inside it is behind
+     @defer. -->
 @if (home3d.isOpen()) {
     <app-home-3d-overlay></app-home-3d-overlay>
 }

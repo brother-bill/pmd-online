@@ -203,7 +203,33 @@ export class FloorSyncService {
     private draining = false;
     private floorGeneration = 0;
     /** One reliable peer→host queue for every floor intent (doc 39). */
-    private intentOutbox: Outbox<FloorIntent> = createOutbox();
+    private outbox: Outbox<FloorIntent> = createOutbox();
+    private get intentOutbox(): Outbox<FloorIntent> {
+        return this.outbox;
+    }
+    /** Every write goes through here, so `outboxPending` cannot drift from the queue. */
+    private set intentOutbox(box: Outbox<FloorIntent>) {
+        this.outbox = box;
+        this._outboxPending.set(box.entries.length > 0);
+    }
+    private readonly _outboxPending = signal(false);
+    /**
+     * At least one of our intents is unacknowledged (doc 39 §2.12, Q1). The
+     * party sidebar's sync chip holds it for a resend interval before it
+     * shows anything, so an ordinary round trip never flickers it. It
+     * reports; it never gates `myTurn()` or a control.
+     */
+    readonly outboxPending = this._outboxPending.asReadonly();
+    private readonly _intentRecovering = signal(false);
+    /**
+     * Delivery gave up on an intent and we are waiting for the host's
+     * snapshot to reconcile it (doc 39 §2.12, Q2): true from the give-up in
+     * `sweepIntentOutbox` until `finishIntentRecovery`, a desync or leaving
+     * the floor. The sidebar's chip reads "Reconnecting…" meanwhile.
+     */
+    readonly intentRecovering = this._intentRecovering.asReadonly();
+    /** Fired once per give-up, for the scene's scrollback line. */
+    onIntentGiveUp?: () => void;
     /** Host-side contiguous receive books and payloads waiting behind a gap. */
     private intentSeen: SeenBook = {};
     private intentAhead: AheadBook = {};
@@ -1176,7 +1202,7 @@ export class FloorSyncService {
         return this.host === null && this.state?.combat === 'host' && !this.isSparringFloor();
     }
 
-    /** Authority named by the applied floor state (shared-cutscene barriers reuse it). */
+    /** Authority named by the applied floor state. */
     currentHostId(): string | null {
         return this.state?.hostId ?? null;
     }
@@ -1621,6 +1647,7 @@ export class FloorSyncService {
         this.journal.clear();
         this.latestSeenSeq = 0;
         this.onRecoveryChanged = undefined;
+        this.onIntentGiveUp = undefined;
         this.pendingWork = [];
         this.pendingEffects = 0;
         this.worldTickPending = false;
@@ -2623,6 +2650,8 @@ export class FloorSyncService {
                 this.intentRecoveryTimer = null;
                 this.failDesync('Host did not reconcile unacknowledged actions');
             }, INTENT_RESEND_INTERVAL_MS * INTENT_RESEND_MAX_TRIES);
+            this._intentRecovering.set(true);
+            this.onIntentGiveUp?.();
             this.requestSnapshot(this.state.floor);
         }
     }
@@ -2630,6 +2659,7 @@ export class FloorSyncService {
     private clearIntentRecovery(): void {
         if (this.intentRecoveryTimer) clearTimeout(this.intentRecoveryTimer);
         this.intentRecoveryTimer = null;
+        this._intentRecovering.set(false);
     }
 
     /** Only an accepted host snapshot starts another bounded delivery cycle. */

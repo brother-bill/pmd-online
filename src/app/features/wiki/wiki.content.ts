@@ -28,6 +28,7 @@ import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-overrides';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { countsByStack } from '../../shared/lib/items/storage-pools';
+import { lostLimit } from '../../shared/lib/kitchen/kitchen-run';
 import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
 import type { WikiSection, WikiTable } from './wiki.models';
 
@@ -675,6 +676,18 @@ function gateText(gate: {
         case 'any': return (gate.of ?? []).map(g => gateText(g as { kind: string })).join(' or ');
         default: return gate.kind;
     }
+}
+
+const CAFE = BALANCE.restaurant;
+
+/** The groove tolerance, in ms rather than machine ticks. */
+function cafeGrooveMs(): number {
+    return Math.round((CAFE.grooveToleranceTicks * 1000) / CAFE.tickHz);
+}
+
+/** An assist table as the lobby labels it: "×1, ×1.5, ×2", with 0 named by `zero`. */
+function cafeAssistList(values: readonly number[], zero = '0'): string {
+    return values.map(value => (value === 0 ? zero : `×${value}`)).join(', ');
 }
 
 /** Player-facing names for the town-feature ids; keyed so a new id fails loudly. */
@@ -1382,6 +1395,38 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Bellossom keeps the Stadium on the Guild Grounds — a rave with a rhythm game in it. The dancing is yours alone, but the floor is shared with your party: you can see each other move, in whatever you happen to be wearing. On a phone there is a Leave control, and the pad\'s START does the same.',
                 `Sparring at the dojo caps the level and nothing else. Money staked on a spar is held in a pool for ${Math.round(BALANCE.casino.sparPoolLifetimeMs / 60000)} minutes and settled when the bout ends.`,
             ], note: 'The Stadium\'s rhythm game is yours alone even though the room is not: your party can watch you dance, but nobody plays the chart with you. That is the current scope, not a bug.' },
+        ],
+    },
+    {
+        id: 'cafe', title: 'Spinda’s Café',
+        summary: 'A cooking game on the Guild Grounds: run Spinda’s kitchen for a ten-day run, on your own or with your party.',
+        sources: [
+            'docs/design/45-restaurant.md',
+            'src/app/shared/config/balance.config.ts',
+            'src/app/shared/lib/kitchen/kitchen-machine.ts',
+            'src/app/shared/lib/kitchen/kitchen-work.ts',
+            'src/app/shared/lib/kitchen/kitchen-run.ts',
+            'src/app/core/scenes/restaurant/restaurant.scene.ts',
+            'src/app/core/services/restaurant/restaurant-session.service.ts',
+        ],
+        topics: [
+            { title: 'The kitchen', paragraphs: [
+                `The café’s double door on the Guild Grounds leads into one kitchen, drawn in 2D like the rest of the town. Cook on your own or with up to ${CAFE.maxChefs} chefs from your party; anyone else in the party can watch.`,
+                `A run is ${CAFE.run.days} days. A day is lost once ${lostLimit(1)} customers have walked out when you cook alone, one more for each extra chef (${lostLimit(CAFE.maxChefs)} with ${CAFE.maxChefs}). With relaxed patience nobody walks out, so no day is lost.`,
+                'There is one café. An experimental 3D door stood beside the main one for a while; it was taken out in October 2026, and the timings on this page are tuned for the 2D kitchen.',
+            ] },
+            { title: 'Timing', bullets: [
+                `Chopping is counted in strokes, one every ${CAFE.strokeSeconds} seconds. Holding the work button chops at exactly that rate. Strokes in a steady rhythm, each gap within ${cafeGrooveMs()} ms of the one before, count as ${CAFE.grooveQuarters / 4} strokes.`,
+                `A finished pot waits ${CAFE.potDoneWindowSeconds} seconds on the stove before it burns, and a pan ${CAFE.panDoneWindowSeconds}. The warning starts when ${Math.round((1 - CAFE.doneWarnFraction) * 100)}% of that time is left.`,
+                `At normal patience, customers wait ${CAFE.patience.queue} seconds in the queue, ${CAFE.patience.order} to order and ${CAFE.patience.food} for their food, plus ${CAFE.patience.foodPerTier} for each step up in the dish they ordered.`,
+            ] },
+            { title: 'Assists', paragraphs: [
+                `The lobby sets three assists for the whole kitchen: customer patience (${cafeAssistList(CAFE.assist.patience, 'relaxed, where nobody walks out')}), kitchen speed (${cafeAssistList(CAFE.assist.speed)}) and burn grace (${cafeAssistList(CAFE.assist.burn, 'off')}). The star thresholds rise with the assists, so a three-star record means the same under any setting.`,
+            ] },
+            { title: 'Playing together', paragraphs: [
+                'Every chef sees the same kitchen. The host keeps the clock and every player applies the same moves in the same order. If the host leaves, the next player carries on with the same run.',
+                `A chef who drops out is held for ${CAFE.leaveGraceMs / 1000} seconds. After that, whatever they were carrying is put down on a counter.`,
+            ] },
         ],
     },
     {

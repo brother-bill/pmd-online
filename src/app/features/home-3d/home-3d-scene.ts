@@ -40,7 +40,7 @@ export interface Home3dBench extends ThreeQualityBench {
 }
 
 /**
- * The home's 3D renderer (ticket #1583) — the café's lifecycle (doc 48):
+ * The home's 3D renderer (ticket #1583) — the lake's lifecycle (docs 44, 48):
  * one `WebGLRenderer` on the view's own canvas, a RAF loop while it is up,
  * and `dispose()` that frees every geometry, material and texture and then
  * `forceContextLoss()`es, so a phone that opens it ten times does not keep
