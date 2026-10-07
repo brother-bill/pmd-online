@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import { FURNITURE_REGISTRY, getFurnitureDef } from '../../shared/config/furniture-registry';
-import type { PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
+import { BALANCE } from '../../shared/config/balance.config';
+import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
+import { yardGroundCut } from '../../shared/lib/home/yard-ground';
 import type { Home3dArt, Home3dImageArt } from './home-3d-art';
 import { Home3dCursor } from './home-3d-cursor';
-import { home3dCursorRect, home3dPiece, home3dPieces, home3dShell, type Home3dPiece } from './home-3d-layout';
-import { Home3dRoom, type Home3dTextureSource } from './home-3d-room';
+import { home3dCursorRect, home3dPiece, home3dPieces, home3dShell, home3dYardShell, type Home3dPiece } from './home-3d-layout';
+import { Home3dRoom, type Home3dTextureSource, type Home3dYardArt } from './home-3d-room';
 
 /**
  * What the home's 3D room is made of (ticket #1583, step 2), built in jsdom
@@ -278,5 +280,94 @@ describe('Home3dCursor — the editor cursor in 3D (WCAG 2.4.11, 1.4.1)', () => 
         parent.add(c.group);
         c.dispose();
         expect(c.group.parent).toBeNull();
+    });
+});
+
+describe('Home3dRoom — the yard is outdoors (owner playtest 2026-10-07)', () => {
+    const YARD: RoomLayout = { id: EXTERIOR_ID, w: 5, h: 5, placed: [item('pot', 1, 1), item('house_normal', 0, 4)] };
+    const CUT = yardGroundCut({ x: 180, y: 156 }, YARD, { w: 504, h: 552 })!;
+    const GROUND: Home3dImageArt = { kind: 'image', image: 'feature/district/forest.png', region: CUT.region };
+    const HOUSE: Home3dImageArt = { kind: 'image', image: 'objects/House.png', region: { x: 0, y: 0, w: 112, h: 112 } };
+    const yardArt = (ground: Home3dImageArt | null = GROUND, house: Home3dImageArt | null = HOUSE): Home3dYardArt => ({
+        shell: home3dYardShell(YARD, ground ? CUT : null, house ? { w: 112, h: 112, door: { x: 40, y: 40 } } : null),
+        ground,
+        house,
+    });
+
+    /** A yard handed every interior surface there is, which it must not draw. */
+    function buildYard(source = textures(), yard: Home3dYardArt | null = yardArt()): Home3dRoom {
+        return new Home3dRoom(home3dShell(YARD), home3dPieces(YARD), {
+            floor: { art: SURFACE, repeatY: 1 },
+            wall: { art: WALL, repeatY: 2 },
+            trim: 0x8a6a3e,
+            furniture: piece => (piece.sheet ? { kind: 'image', image: `objects/${piece.sheet}.png`, region: null } : null),
+            yard,
+        }, source);
+    }
+
+    it('never loads an interior surface: no floor plane, no back wall, no side walls', async () => {
+        const source = textures();
+        const room = buildYard(source);
+        await settle();
+        expect(source.loads).not.toContainEqual(SURFACE);
+        expect(source.loads).not.toContainEqual(WALL);
+        expect(source.loads.some(art => art.kind === 'atlas')).toBe(false);
+        expect(named(room, 'home-3d-floor').filter(mesh => mesh.name === 'home-3d-floor')).toEqual([]);
+        expect(named(room, 'home-3d-back-wall')).toEqual([]);
+        expect(named(room, 'home-3d-side-wall')).toEqual([]);
+    });
+
+    it('stands on a separate ground plane carrying the camp painting, over generic grass', async () => {
+        const source = textures();
+        const room = buildYard(source);
+        await settle();
+        expect(source.loads).toContainEqual(GROUND);
+        const ground = named(room, 'home-3d-yard-ground');
+        expect(ground).toHaveLength(1);
+        const material = ground[0].material as THREE.MeshLambertMaterial;
+        expect(material.map).not.toBeNull();
+        // One picture, never tiled: it IS the ground there.
+        expect(material.map!.repeat.toArray()).toEqual([1, 1]);
+        const grass = named(room, 'home-3d-yard-grass');
+        expect(grass).toHaveLength(1);
+        expect((grass[0].material as THREE.MeshLambertMaterial).color.getHex()).toBe(BALANCE.homeYard.grass);
+        expect(ground[0].position.y).toBeGreaterThan(grass[0].position.y);
+        expect(named(room, 'home-3d-yard-veil')).toHaveLength(4);
+    });
+
+    it('falls back to generic grass alone when there is no painting, or no facts at all', () => {
+        for (const yard of [yardArt(null, null), null]) {
+            const source = textures();
+            const room = buildYard(source, yard);
+            expect(named(room, 'home-3d-yard-grass')).toHaveLength(1);
+            expect(named(room, 'home-3d-yard-ground')).toEqual([]);
+            expect(source.loads.some(art => art === SURFACE || art === WALL)).toBe(false);
+        }
+    });
+
+    it('stands the structure on its door, upright and facing the open front', async () => {
+        const room = buildYard();
+        const facade = named(room, 'home-3d-yard-house')[0];
+        expect(facade.visible).toBe(false);
+        await settle();
+        expect(facade.visible).toBe(true);
+        expect(facade.rotation.toArray().slice(0, 3)).toEqual([0, 0, 0]);
+        facade.geometry.computeBoundingBox();
+        expect(facade.geometry.boundingBox!.min.y).toBeCloseTo(0, 12);
+    });
+
+    it('keeps drawing its pieces, the yard-only one included', () => {
+        const room = buildYard();
+        expect(room.counts().furniture).toBe(2);
+        expect(named(room, 'home-3d-card:').map(mesh => mesh.userData['furnitureId']).sort()).toEqual(['house_normal', 'pot']);
+    });
+
+    it("tints its unlit cards with the town's light, and white takes it off again", () => {
+        const room = buildYard();
+        const pot = named(room, 'home-3d-card:').find(mesh => mesh.userData['furnitureId'] === 'pot')!;
+        room.setLightTint(0x6070a0);
+        expect((pot.material as THREE.MeshBasicMaterial).color.getHex()).toBe(0x6070a0);
+        room.setLightTint(0xffffff);
+        expect((pot.material as THREE.MeshBasicMaterial).color.getHex()).toBe(0xffffff);
     });
 });

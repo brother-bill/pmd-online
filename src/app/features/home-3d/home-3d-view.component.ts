@@ -20,6 +20,7 @@ import { Home3dOverlayService } from '../../core/services/home/home-3d-overlay.s
 import { HomeEditorStore } from '../../core/services/home/home-editor.store';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { SceneService } from '../../core/services/scene/scene.service';
+import { TownLightingService } from '../../core/services/town-lighting/town-lighting.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { getFurnitureDef, rotatedFootprint } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
@@ -28,6 +29,8 @@ import { keyName, padButtonName } from '../../shared/components/dialog/controls-
 import { HOME_STYLES, homeStyleTrim, roomSurfaces } from '../../shared/config/home-style.config';
 import { SheetLoaderService } from '../../shared/lib/dungeon/sheets/sheet-loader.service';
 import type { Cell, PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
+import { isOutdoorRoom } from '../../shared/lib/home/yard-ground';
+import { lightingAtTime } from '../../shared/lib/lighting/lighting-clock';
 import { activeGamepad } from '../../shared/lib/input/gamepad-poll';
 import { PhaserLoopPark } from '../../shared/lib/three/phaser-park';
 import { PmdOrbitCamera, type OrbitConfig } from '../../shared/lib/three/pmd-orbit-camera';
@@ -45,8 +48,8 @@ import {
     home3dTriggersFree,
     type Home3dCameraButton,
 } from './home-3d-input';
-import { home3dCursorRect, home3dPiece, home3dShell } from './home-3d-layout';
-import type { Home3dRoomArt } from './home-3d-room';
+import { home3dCursorRect, home3dPiece, home3dShell, home3dYardShell } from './home-3d-layout';
+import type { Home3dRoomArt, Home3dYardArt } from './home-3d-room';
 import { Home3dScene, type Home3dSceneResident } from './home-3d-scene';
 
 /** The editor's keys the canvas answers to: its four directions and confirm. W/A/S/D are fixed beside them. */
@@ -186,6 +189,7 @@ export class Home3dViewComponent {
     private readonly trans = inject(TranslationService);
     private readonly ui = inject(UiSettingsService);
     private readonly qualityService = inject(ThreeQualitySettingService);
+    private readonly townLighting = inject(TownLightingService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
 
@@ -375,6 +379,9 @@ export class Home3dViewComponent {
                     onContextLost: () => this.interrupt(),
                     reducedMotion: this.ui.reduceMotion(),
                     art: this.artFor(room),
+                    // The town's light, on the town's clock — what the 2D
+                    // plot and the yard pane are lit by.
+                    outdoorLight: () => lightingAtTime(this.townLighting.now(), this.townLighting.profile({})),
                 },
                 this.surfaceKey(room),
             );
@@ -392,19 +399,48 @@ export class Home3dViewComponent {
         return true;
     }
 
-    /** What the room is papered with: the room's swatches, else the structure's style. */
+    /**
+     * What the room is papered with: the room's swatches, else the
+     * structure's style. The YARD has neither (`roomSurfaces` is null for it,
+     * owner playtest 2026-10-07): it stands on its camp, `yardArt`.
+     */
     private artFor(room: RoomLayout): Home3dRoomArt {
+        const furniture = (piece: Parameters<Home3dRoomArt['furniture']>[0]) =>
+            home3dFurnitureArt(piece.sheet, piece.animated, this.lookup);
         const surfaces = roomSurfaces(room, this.style);
+        if (!surfaces) {
+            const none = { art: null, repeatY: 1 };
+            return { floor: none, wall: none, trim: homeStyleTrim(this.style.id), furniture, yard: this.yardArt(room) };
+        }
         return {
-            floor: surfaces ? home3dSurfaceArt(surfaces.floor, 'floor', false, this.lookup) : { art: null, repeatY: 1 },
-            wall: surfaces ? home3dSurfaceArt(surfaces.wall, 'wall', surfaces.wallIsFace, this.lookup) : { art: null, repeatY: 1 },
+            floor: home3dSurfaceArt(surfaces.floor, 'floor', false, this.lookup),
+            wall: home3dSurfaceArt(surfaces.wall, 'wall', surfaces.wallIsFace, this.lookup),
             trim: homeStyleTrim(this.style.id),
-            furniture: piece => home3dFurnitureArt(piece.sheet, piece.animated, this.lookup),
+            furniture,
+        };
+    }
+
+    /**
+     * The yard's camp ground and structure, from the room scene's facts — the
+     * same cut of the same painting, and the same sheet, the 2D yard pane
+     * draws. Without facts (no room scene) it is generic grass and no house.
+     */
+    private yardArt(room: RoomLayout): Home3dYardArt {
+        const facts = this.facts?.yard ?? null;
+        const ground = facts?.ground ?? null;
+        const cut = ground && isOutdoorRoom(room) ? ground.cut : null;
+        const house = facts?.house ?? null;
+        const houseArt = house ? home3dFurnitureArt(house.sheet, true, this.lookup) : null;
+        return {
+            shell: home3dYardShell(room, cut, houseArt ? house : null),
+            ground: ground && cut ? { kind: 'image', image: ground.image, region: cut.region } : null,
+            house: houseArt,
         };
     }
 
     /** Changes exactly when `artFor` would paint the shell differently. */
     private surfaceKey(room: RoomLayout): string {
+        if (isOutdoorRoom(room)) return JSON.stringify([room.id, room.w, room.h]);
         return JSON.stringify([room.id, room.w, room.h, room.wallpaper ?? null, room.floor ?? null]);
     }
 
@@ -502,6 +538,7 @@ export class Home3dViewComponent {
                     roomId: room?.id ?? null,
                     placed: room?.placed.length ?? 0,
                     camera: this.scene?.cameraState() ?? null,
+                    lighting: this.scene?.lighting() ?? null,
                     ...(this.scene?.counts() ?? { furniture: 0, cards: 0, floorDecals: 0, wallDecals: 0, residents: 0, residentsShown: 0 }),
                     ...(this.scene?.drawn() ?? { instanceIds: [], cursorCrossed: false, ghost: false }),
                 };
