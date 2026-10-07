@@ -9,6 +9,7 @@ vi.mock('phaser', async () =>
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Scene } from 'phaser';
 import { TestBed } from '@angular/core/testing';
+import Phaser from 'phaser';
 import { ParticleLoaderService } from './particle-loader.service';
 import type { ParticleManifest, ParticleSheet } from './particle-loader.service';
 
@@ -41,43 +42,34 @@ function loaderWith(keys: string[]): ParticleLoaderService {
 
 /** A scene whose loader queues atlases and settles only when told to. */
 function fakeLoaderScene() {
-    const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+    const events = new Phaser.Events.EventEmitter();
+    const emitter = new Phaser.Events.EventEmitter();
     const queued: string[] = [];
-    const load = {
+    const textures = new Set<string>();
+    const load = Object.assign(emitter, {
+        state: 0,
         atlas: (key: string) => void queued.push(key),
         start: () => undefined,
-        on(event: string, fn: (...args: unknown[]) => void) {
-            if (!listeners.has(event)) listeners.set(event, new Set());
-            listeners.get(event)!.add(fn);
-            return load;
-        },
-        once(event: string, fn: (...args: unknown[]) => void) {
-            const wrapped = (...args: unknown[]) => {
-                listeners.get(event)?.delete(wrapped);
-                fn(...args);
-            };
-            (wrapped as { original?: unknown }).original = fn;
-            return load.on(event, wrapped);
-        },
-        off(event: string, fn: (...args: unknown[]) => void) {
-            for (const listener of [...(listeners.get(event) ?? [])]) {
-                if (listener === fn || (listener as { original?: unknown }).original === fn) {
-                    listeners.get(event)!.delete(listener);
-                }
-            }
-            return load;
-        },
-    };
-    const fire = (event: string, ...args: unknown[]) => {
-        for (const listener of [...(listeners.get(event) ?? [])]) listener(...args);
-    };
-    const scene = { load } as unknown as Scene;
+    });
+    const scene = { load, events, textures: { exists: (key: string) => textures.has(key) } } as unknown as Scene;
     return {
         scene,
         queued,
-        failFile: (key: string) => fire('loaderror', { key }),
-        complete: () => fire('complete'),
-        listenerCount: () => [...listeners.values()].reduce((n, set) => n + set.size, 0),
+        emitter,
+        failFile: (key: string) => { textures.delete(key); emitter.emit('loaderror', { key }); },
+        complete: (available = true) => {
+            if (available) for (const key of queued) textures.add(key);
+            emitter.emit('complete');
+        },
+        shutdown: (event = 'shutdown') => {
+            load.state = 4;
+            queued.length = 0;
+            events.emit(event);
+            emitter.removeAllListeners();
+        },
+        restart: () => { load.state = 0; },
+        listenerCount: () => emitter.listenerCount('loaderror') + emitter.listenerCount('complete') +
+            events.listenerCount('shutdown') + events.listenerCount('destroy'),
     };
 }
 
@@ -121,5 +113,55 @@ describe('particle preload for a teammate’s moveset (doc 51 §2)', () => {
         expect(loader.isMissing('Ember.None')).toBe(false);
         // Every per-key listener is gone once its key settled
         expect(listenerCount()).toBe(0);
+    });
+});
+
+
+describe('particle atlas visit cancellation', () => {
+    beforeEach(() => TestBed.configureTestingModule({}));
+    afterEach(() => { vi.restoreAllMocks(); TestBed.resetTestingModule(); });
+
+    for (const event of ['shutdown', 'destroy']) {
+        it(`settles ${event} without caching a miss and retries after restart`, async () => {
+            const loader = loaderWith(['Ember.None']);
+            const fake = fakeLoaderScene();
+            const once = vi.spyOn(fake.emitter, 'once');
+            const pending = loader.ensureLoadedSafe(fake.scene, 'Ember.None');
+            const lateComplete = once.mock.calls[0][1] as () => void;
+            fake.shutdown(event);
+            // Restart before the promise continuation runs, as Phaser can do.
+            fake.restart();
+            fake.complete();
+            await expect(pending).resolves.toBe(false);
+            expect(loader.isMissing('Ember.None')).toBe(false);
+            expect(fake.listenerCount()).toBe(0);
+            const retry = loader.ensureLoadedSafe(fake.scene, 'Ember.None');
+            lateComplete(); // An already-dispatched callback from the old batch.
+            expect(fake.queued).toEqual(['Ember.None']);
+            fake.complete();
+            await expect(retry).resolves.toBe(true);
+            expect(fake.listenerCount()).toBe(0);
+        });
+    }
+
+    it('rejects stopped loaders without queuing or permanently marking a miss', async () => {
+        const loader = loaderWith(['Ember.None']);
+        const fake = fakeLoaderScene();
+        fake.shutdown();
+        await expect(loader.ensureLoaded(fake.scene, 'Ember.None')).rejects.toThrow('cancelled');
+        await expect(loader.ensureLoadedSafe(fake.scene, 'Ember.None')).resolves.toBe(false);
+        expect(fake.queued).toEqual([]);
+        expect(loader.isMissing('Ember.None')).toBe(false);
+        expect(fake.listenerCount()).toBe(0);
+    });
+
+    it('does not accept a batch completion without this texture', async () => {
+        const loader = loaderWith(['Ember.None']);
+        const fake = fakeLoaderScene();
+        const pending = loader.ensureLoadedSafe(fake.scene, 'Ember.None');
+        fake.complete(false);
+        await expect(pending).resolves.toBe(false);
+        expect(loader.isMissing('Ember.None')).toBe(true);
+        expect(fake.listenerCount()).toBe(0);
     });
 });

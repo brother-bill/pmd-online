@@ -277,15 +277,16 @@ describe('ControlsDialogComponent', () => {
         expect(h.bindings.keysFor(INPUT_ACTIONS.SPRINT)).toEqual(['k']);
     });
 
-    it('refuses V for Sprint because the room uses it to switch between 2D and 3D', () => {
+    it('refuses the home view key for Sprint because the room uses it to switch between 2D and 3D', () => {
         h = render();
         const before = h.bindings.keysFor(INPUT_ACTIONS.SPRINT);
+        const viewKey = h.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
         startCapture(h, 'Sprint (hold)');
-        h.press('v');
+        h.press(viewKey);
         expect(h.bindings.keysFor(INPUT_ACTIONS.SPRINT)).toEqual(before);
-        expect(h.notice()).toContain('V is already Switch between the 2D and 3D view in Home plot');
+        expect(h.notice()).toContain(`${viewKey.toUpperCase()} is already Switch between the 2D and 3D view in Home plot`);
         expect(h.change('Sprint (hold)').textContent?.trim()).toBe('Cancel');
-        expect(findBindingConflict(h.bindings.bindings(), INPUT_ACTIONS.SPRINT, { key: 'v' })).toEqual({
+        expect(findBindingConflict(h.bindings.bindings(), INPUT_ACTIONS.SPRINT, { key: viewKey })).toEqual({
             action: INPUT_ACTIONS.HOME_VIEW_3D,
             group: 'plot',
         });
@@ -317,8 +318,8 @@ describe('ControlsDialogComponent', () => {
         expect(h.notice()).toContain('H is already Next room in Home editor');
         // Still capturing: the next press is the next try.
         expect(h.change('Rotate').textContent?.trim()).toBe('Cancel');
-        h.press('j');
-        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['j']);
+        h.press('k');
+        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['k']);
     });
 
     it('lets a key another SURFACE uses through — the pond is not the editor', () => {
@@ -454,7 +455,7 @@ describe('ControlsDialogComponent', () => {
         TestBed.resetTestingModule();
         h = render();
         const row = h.row('Switch between the 2D and 3D view').textContent ?? '';
-        expect(row).toContain('Keyboard: V');
+        expect(row).toContain(`Keyboard: ${h.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0].toUpperCase()}`);
         expect(row).toContain('(L3)');
         const names = [...h.el.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
         expect(names).toHaveLength(ALL_INPUT_ACTIONS.length);

@@ -261,6 +261,8 @@ type PlotAnchorKey = 'door' | 'sign' | 'pond' | 'wares';
  * home, presence and the ghosts remain the base class's (doc 32 §6 H1).
  */
 export class PlotScene extends DistrictScene {
+    /** Scene activity alone cannot distinguish a restart on the same instance. */
+    private stagingGeneration = 0;
     private readonly editor = inject(HomeEditorStore);
     private readonly home3dWalk = inject(Home3dWalkService);
     private readonly home3d = inject(Home3dOverlayService);
@@ -583,6 +585,7 @@ export class PlotScene extends DistrictScene {
     }
 
     protected override resetVisitState(): void {
+        this.stagingGeneration++;
         this.sheetLoader.initFromCache(this);
         // Hand the queued manifest to the service (the twin of the line
         // above — `preloadManifest` only fetches it; this is what makes
@@ -672,6 +675,7 @@ export class PlotScene extends DistrictScene {
     }
 
     protected override async onDistrictCreate(): Promise<void> {
+        const visit = this.stagingGeneration;
         if (this.roomScene) {
             this.cameras.main.setBackgroundColor('#0a0c14');
             await this.mountRoom();
@@ -684,7 +688,7 @@ export class PlotScene extends DistrictScene {
         // now, because the tier it reads decides how big the yard is and
         // therefore where its grid sits on the camp.
         await this.editor.loadForView();
-        if (!this.scene.isActive()) return;
+        if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
         this.refreshYardGeometry();
 
         if (this.arrivedFrom === 'room') {
@@ -694,6 +698,7 @@ export class PlotScene extends DistrictScene {
         }
         this.createSignpost();
         await this.createStructure();
+        if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
 
         // The furniture stall and the camp's own scenery. Deliberately NOT
         // awaited: a camp is a camp without a shopkeeper's sprite on it, and
@@ -711,6 +716,7 @@ export class PlotScene extends DistrictScene {
      * which is the same bargain every station keeper in town is on.
      */
     private async createWaresKeeper(): Promise<void> {
+        const visit = this.stagingGeneration;
         const at = this.anchors.wares;
         if (!at) return;
         // Native-size PMDO furniture, already loaded by onDistrictPreload.
@@ -735,7 +741,7 @@ export class PlotScene extends DistrictScene {
             const manager = await this.pokemonLoader.loadPokemon(this, info.spriteId, 'Kecleon', {
                 animations: HUB_STATION_ANIMATIONS,
             });
-            if (!manager || !this.scene.isActive()) return;
+            if (!manager || !this.scene.isActive() || visit !== this.stagingGeneration) return;
             const driver = new PMDAnimationDriver(this, manager);
             const sprites = driver.initSprites(at.x, at.y);
             driver.ensureAnimations();
@@ -753,13 +759,16 @@ export class PlotScene extends DistrictScene {
     }
 
     protected override async onDistrictReady(): Promise<void> {
+        const visit = this.stagingGeneration;
         // The yard is the same layout drawn on the ground you are standing on
         // (doc 31 §2.3). Nothing gates it on the house being open: the yard IS
         // the outside. It stages here rather than in `onDistrictCreate` so the
         // walker, the prompt and the exits are already live — the yard's own
         // y-sorting (`updateYardWalkerDepth`) needs the leader to exist.
         await this.loadShadowArt();
+        if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
         await this.loadGlintArt();
+        if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
         // The day roll BEFORE the first draw (doc 31 §2.1): walking onto the
         // plot is how a night passes for a garden, and a yard drawn first and
         // rolled second would show yesterday for a frame. Seeded on the plot
@@ -768,7 +777,7 @@ export class PlotScene extends DistrictScene {
         // Three awaits back — two CDN fetches and a save read — and any of
         // them is long enough to leave the plot in. Everything below builds
         // scene-owned state (a timer, a watcher, the yard's sprites).
-        if (!this.scene.isActive()) return;
+        if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
         // Phaser owns this timer and destroys it on scene shutdown. Watering
         // also resolves the day immediately, so a press at midnight is safe.
         this.time.addEvent({
@@ -785,8 +794,9 @@ export class PlotScene extends DistrictScene {
         // the yard would paint without them and repaint a frame later.
         if (!this.roomScene) {
             await this.seedCampFlowers();
+            if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
             await this.refreshYard();
-            if (!this.scene.isActive()) return;
+            if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
             this.watchYard();
             // The camp's scenery and its water last and un-awaited: the painting
             // already has frame 0 of both composited (the Landing's rule, H3), so
@@ -1084,11 +1094,13 @@ export class PlotScene extends DistrictScene {
      * while visiting — somebody else's camp hands nothing to us.
      */
     private async seedCampFlowers(): Promise<void> {
+        const visit = this.stagingGeneration;
         if (this.visits.readOnly() || this.map.decorations.length === 0) return;
         const room = this.yardRoom();
         if (!room) return;
         try {
             if (await this.terrains.seeded(this.terrain.id)) return;
+            if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
             const blocked = this.editor.blockedGround();
             const taken = new Set(room.placed.map(item => `${item.x},${item.y}`));
             const seeds: PlacedItem[] = seedYardPlacements({
@@ -1102,9 +1114,10 @@ export class PlotScene extends DistrictScene {
             // The day the beds are planted on: the pointer the roll just
             // resolved, asked of the service when the roll has not run.
             const day = this.gardenDay ?? (await this.garden.today());
+            if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
             const planted = seeds.map(seed => plantedFlower(seed, day));
             await this.terrains.markSeeded(this.terrain.id);
-            if (planted.length === 0 || !this.scene.isActive()) return;
+            if (planted.length === 0 || !this.scene.isActive() || visit !== this.stagingGeneration) return;
             await this.editor.applyRooms([{ ...room, placed: [...room.placed, ...planted] }]);
         } catch (error) {
             // A camp that fails to hand over its flowers is a camp with
@@ -1137,10 +1150,11 @@ export class PlotScene extends DistrictScene {
      * translucent ellipse in `placed-props.ts` stands in until it is.
      */
     private async loadShadowArt(): Promise<void> {
+        const visit = this.stagingGeneration;
         if (this.shadowArt || !this.sheetLoader.exists('objects', SHADOW_SHEET)) return;
         // A blob does not animate; 1 fps is "there is one frame, hold it".
         const ok = await this.sheetLoader.ensureLoaded(this, 'objects', SHADOW_SHEET, 1, 0);
-        if (!ok) return;
+        if (!ok || !this.scene.isActive() || visit !== this.stagingGeneration) return;
         this.shadowArt = {
             texture: this.sheetLoader.textureKey('objects', SHADOW_SHEET),
             frame: stillFrameName(SHADOW_SHEET),
@@ -1158,10 +1172,12 @@ export class PlotScene extends DistrictScene {
      * nothing at all and `placed-props.ts` draws its own small disc instead.
      */
     private async loadGlintArt(): Promise<void> {
+        const visit = this.stagingGeneration;
         if (this.glintArt) return;
         const key = this.particles.resolveParticleKey(GLINT_PARTICLE);
         if (!key) return;
         if (!(await this.particles.ensureLoadedSafe(this, key))) return;
+        if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
         if (!this.textures.exists(key)) return;
         const frames = this.textures.get(key).getFrameNames();
         if (frames.length === 0) return;
@@ -1179,13 +1195,15 @@ export class PlotScene extends DistrictScene {
     private async rollGardenDay(
         onRolled?: (report: GardenRollReport) => void,
     ): Promise<void> {
+        const visit = this.stagingGeneration;
         const report = await this.garden.rollToToday();
-        if (!this.scene.isActive()) return;
+        if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
         this.gardenDay = report.dayKey;
         this.lastRoll = report;
         if (report.rolled) {
             this.refreshInterior();
             await this.refreshYard();
+            if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
             onRolled?.(report);
         }
     }
@@ -1345,6 +1363,7 @@ export class PlotScene extends DistrictScene {
 
     /** (Re)draw the yard. Cheap: the yard is 8×4 and slot-capped by tier. */
     private async refreshYard(): Promise<void> {
+        const generation = this.stagingGeneration;
         const visit = districtArtVisit(this);
         if (!this.scene.isActive()) return;
         const pending = this.yardRoom();
@@ -1357,7 +1376,7 @@ export class PlotScene extends DistrictScene {
         // synchronously, so a flower whose sheet has not landed would be a
         // labelled box until something else happened to redraw the yard.
         await this.loadAnimatedProps(pending);
-        if (!this.scene.isActive() || !visit()) return;
+        if (!this.scene.isActive() || !visit() || generation !== this.stagingGeneration) return;
         // Re-read AFTER the await: two commits in quick succession put two
         // calls in flight, and whichever resumes last must not paint the
         // older of the two yards.
@@ -2462,14 +2481,16 @@ export class PlotScene extends DistrictScene {
     }
 
     private async mountRoom(): Promise<void> {
+        const visit = this.stagingGeneration;
         this.suspendOutdoorLighting();
         this.player.inputLocked = true;
         try {
             const saved = this.viewRoom();
             const room = saved ?? tentRoom();
             await this.loadShadowArt();
+            if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
             await this.loadAnimatedProps(room);
-            if (!this.scene.isActive()) return;
+            if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
             this.interiorOpen = true;
             this.interiorEnteredAt = Date.now();
             this.buildHouse(room);
@@ -2492,13 +2513,15 @@ export class PlotScene extends DistrictScene {
             this.applyRoomEffects();
             this.editor.setInsideHouse(!!saved && !this.visits.readOnly());
             await this.spawnResidents(room);
+            if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
             if (saved && !isOutdoorRoom(room)) this.home3dWalk.enterRoom();
         } catch (error) {
+            if (visit !== this.stagingGeneration) throw error;
             this.teardownInterior();
             this.interiorOpen = false;
             throw error;
         } finally {
-            if (this.scene.isActive()) this.player.inputLocked = false;
+            if (this.scene.isActive() && visit === this.stagingGeneration) this.player.inputLocked = false;
         }
     }
 
@@ -3006,6 +3029,7 @@ export class PlotScene extends DistrictScene {
      * from the commit watcher are free.
      */
     private async loadAnimatedProps(room: RoomLayout): Promise<boolean> {
+        const visit = this.stagingGeneration;
         const keys = new Set(
             room.placed
                 .map(item => getFurnitureDef(item.furnitureId))
@@ -3018,14 +3042,17 @@ export class PlotScene extends DistrictScene {
             // Same guard, and the same reason, as `loadSwatchAtlases`'s: a
             // scene that went away while one sheet was in flight must not
             // queue the next into a dead loader.
-            if (!this.scene.isActive()) return loadedAny;
+            if (!this.scene.isActive() || visit !== this.stagingGeneration) return loadedAny;
             loadedAny = (await ensureAnimatedProp(this, this.sheetLoader, key)) || loadedAny;
         }
         // Both halves of the SURFACE, and both ORed in: either one landing
         // is a reason to redraw, and `||` on an already-true flag must not
         // short-circuit the fetch the other half still has to do.
+        if (!this.scene.isActive() || visit !== this.stagingGeneration) return loadedAny;
         const sheets = await this.loadSwatchSheets(room);
+        if (!this.scene.isActive() || visit !== this.stagingGeneration) return sheets || loadedAny;
         const atlases = await this.loadSwatchAtlases(room);
+        if (!this.scene.isActive() || visit !== this.stagingGeneration) return sheets || atlases || loadedAny;
         const yard = isOutdoorRoom(room) && (await this.loadYardArt());
         return sheets || atlases || yard || loadedAny;
     }
@@ -3041,13 +3068,14 @@ export class PlotScene extends DistrictScene {
      * caller redraws, as for an animated prop.
      */
     private async loadYardArt(): Promise<boolean> {
+        const visit = this.stagingGeneration;
         const descriptor = this.viewTerrain().descriptor;
         const house = this.viewStructure();
         const houseKey = this.sheetLoader.textureKey('objects', house.sheet);
         const had = this.textures.exists(belowTextureKey(descriptor)) && this.textures.exists(houseKey);
         try {
             await this.ensureDistrictAssets(descriptor);
-            if (this.scene.isActive() && this.sheetLoader.exists('objects', house.sheet)) {
+            if (this.scene.isActive() && visit === this.stagingGeneration && this.sheetLoader.exists('objects', house.sheet)) {
                 await this.sheetLoader.ensureLoaded(this, 'objects', house.sheet, 1, 0);
             }
         } catch (error) {
@@ -3136,11 +3164,12 @@ export class PlotScene extends DistrictScene {
      * draws its still twin.
      */
     private async loadSwatchSheets(room: RoomLayout): Promise<boolean> {
+        const visit = this.stagingGeneration;
         let loadedAny = false;
         for (const ref of this.surfaceRefs(room)) {
             if (!isSheetSwatch(ref)) continue;
             if (this.sheetLoader.isLoaded('objects', ref.sheet)) continue;
-            if (!this.scene.isActive()) return loadedAny;
+            if (!this.scene.isActive() || visit !== this.stagingGeneration) return loadedAny;
             const ok = await ensureSheetStrip(this, this.sheetLoader, ref.sheet, {
                 fps: ref.fps,
                 loop: true,
@@ -3176,6 +3205,7 @@ export class PlotScene extends DistrictScene {
      *    editor action. A missing atlas just stays flat colour.
      */
     private async loadSwatchAtlases(room: RoomLayout): Promise<boolean> {
+        const visit = this.stagingGeneration;
         let loadedAny = false;
         const asked = new Set<string>();
         for (const ref of this.surfaceRefs(room)) {
@@ -3187,7 +3217,7 @@ export class PlotScene extends DistrictScene {
             // A scene that went away while the wall's atlas was in flight must
             // not queue the floor's into a dead loader; the callers re-read the
             // room after the await for the same reason.
-            if (!this.scene.isActive()) return loadedAny;
+            if (!this.scene.isActive() || visit !== this.stagingGeneration) return loadedAny;
             loadedAny = !!(await this.dungeonLoader.load(this, tileset)) || loadedAny;
         }
         return loadedAny;
@@ -3325,6 +3355,7 @@ export class PlotScene extends DistrictScene {
      * room is still its room.
      */
     private async spawnResidents(room: RoomLayout): Promise<void> {
+        const visit = this.stagingGeneration;
         let residents: { id: string; species: string; shiny: boolean }[];
         const visited = this.visits.snapshot();
         if (visited) {
@@ -3344,7 +3375,7 @@ export class PlotScene extends DistrictScene {
                 return; // a house with nobody in it is still a house
             }
         }
-        if (!this.scene.isActive() || !this.houseOpen) return;
+        if (!this.scene.isActive() || visit !== this.stagingGeneration || !this.houseOpen) return;
 
         const cap = this.residentsService.capacityFor(visited?.tier ?? this.editor.tier());
         const cells = this.residentCells(room, residents.length);
@@ -3354,6 +3385,7 @@ export class PlotScene extends DistrictScene {
             if (!cell) break;
             try {
                 const accessoryIds = visited ? [] : await this.appearance.get(entry.id);
+                if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
                 const spriteInfo = getPMDSpriteInfo(entry.species);
                 const manager = await this.pokemonLoader.loadPokemon(
                     this,
@@ -3368,6 +3400,7 @@ export class PlotScene extends DistrictScene {
                         animations: mood?.animations ?? HUB_NPC_ANIMATIONS,
                     },
                 );
+                if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
                 if (!manager || !this.houseOpen || this.residentSprites.has(entry.id)) continue;
                 const world = cellToWorld(this.houseOrigin, cell.x, cell.y);
                 const driver = new PMDAnimationDriver(this, manager);
@@ -3633,6 +3666,7 @@ export class PlotScene extends DistrictScene {
     // ─── helpers ───
 
     protected override onShutdown(): void {
+        this.stagingGeneration++;
         if (this.roomScene) void this.home3dWalk.leaveRoom();
         this.suspendOutdoorLighting();
         this.structureLoad++;

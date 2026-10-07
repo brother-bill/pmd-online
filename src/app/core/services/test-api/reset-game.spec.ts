@@ -2,9 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
 );
+import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../home/home-renderer-preference.service';
+import { Subject } from 'rxjs';
+import { signal } from '@angular/core';
+import { Home3dWalkService } from '../home/home-3d-walk.service';
+import { FullViewHost } from '../full-view/full-view-host';
 import { TestApiService } from './test-api.service';
+import { BaseScene } from '../../scenes/base/base.scene';
 import { HubWorldScene } from '../../scenes/hub-world/hub-world.scene';
-import { DistrictScene } from '../../scenes/district/district.scene';
 import { Scenes } from '../../../shared/enums/scenes';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
 
@@ -14,7 +19,15 @@ function deferred() {
     return { promise, resolve };
 }
 const testWindow = window as unknown as {
-    __pmdTestApi?: { resetGame(opts?: { starter?: { nature: string; species: string } }): Promise<boolean> };
+    __pmdTestApi?: {
+        resetGame(opts?: { starter?: { nature: string; species: string } }): Promise<boolean>;
+        settleResetLifecycle(): Promise<void>;
+        resetLifecycleState(): { key: string; active: boolean; loading: boolean; pending: readonly string[] }[];
+        homeRendererPreference: {
+            clear(): void;
+            state(): { choice: '2d' | '3d' | null; renderer: '2d' | '3d' };
+        };
+    };
 };
 afterEach(() => {
     delete testWindow.__pmdTestApi;
@@ -47,23 +60,29 @@ function setup() {
     });
     let current: unknown = hub;
     let closeBatch: (() => void) | undefined;
-    const dialogs = { closeAll: vi.fn(() => { closeBatch?.(); closeBatch = undefined; }) };
+    const afterOpened = new Subject<void>();
+    const dialogLayer = { afterOpened, get openDialogs() { return closeBatch ? [{}] : []; } };
+    const dialogs = { hasOpenDialogs: () => closeBatch !== undefined, closeAll: vi.fn(() => { closeBatch?.(); closeBatch = undefined; }) };
     const save = {
         resetSave: vi.fn(async () => { order.push('wipe'); }),
         completeQuiz: vi.fn(async () => {}), setStoryFlag: vi.fn(async () => {}),
     };
+    const homeRenderer = new HomeRendererPreferenceService();
+    vi.spyOn(homeRenderer, 'setRenderer');
     const service = Object.create(TestApiService.prototype) as TestApiService;
     Object.assign(service, {
         scenes: { getCurrentScene: () => current }, dialogs, save,
+        injector: { get: () => dialogLayer },
         db: { clearRunState: vi.fn(async () => {}) },
         run: { clearLastRunLog: vi.fn(), endRun: vi.fn() },
-        homeRenderer: { setRenderer: vi.fn() },
+        homeRenderer,
         progress: { reset: vi.fn(async () => {}) },
         storyState: { resetStory: vi.fn(async () => {}), markBeat: vi.fn(async () => {}) },
         progression: { refresh: vi.fn(async () => {}) }, featureGates: { refresh: vi.fn(async () => {}) },
         gallery: { setOpen: vi.fn() }, homeEditor: { close: vi.fn() },
         pond: { close: vi.fn(async () => { loop.wake(); }) },
         home3dOverlay: { close: vi.fn(async () => {}), setForced: vi.fn() },
+        home3dWalk: { leaveRoom: vi.fn(async () => {}) },
         bindings: { reset: vi.fn() }, serverClock: { unpin: vi.fn() }, chat: { resetSession: vi.fn() },
         session: { unstageWorld: vi.fn() }, emotes: { refresh: vi.fn(async () => {}) },
         lastStarterSpecies: 'Charmander', installEventLogs: vi.fn(async () => {}),
@@ -72,17 +91,35 @@ function setup() {
     const api = testWindow.__pmdTestApi;
     if (!api) throw new Error('Test API was not installed');
     const reset = (species = 'Charmander') => api.resetGame({ starter: { nature: 'Hardy', species } });
-    const batch = () => new Promise<void>(resolve => { order.push('dialog'); closeBatch = resolve; });
+    const batch = () => new Promise<void>(resolve => { order.push('dialog'); closeBatch = resolve; afterOpened.next(); });
     const story = (script: () => Promise<void>) =>
-        (DistrictScene.prototype as unknown as {
+        (HubWorldScene.prototype as unknown as {
             runStoryScene(this: HubWorldScene, script: StoryScript, portraits: number[], body: () => Promise<void>): Promise<void>;
         }).runStoryScene.call(hub, {} as StoryScript, [], script);
-    return { api, reset, hub, scene, loop, order, save, story, batch, setCurrent: (value: unknown) => { current = value; } };
+    return { api, reset, hub, scene, loop, order, save, story, batch, afterOpened, homeRenderer, service, setCurrent: (value: unknown) => { current = value; } };
 }
 
 async function drain() { await vi.runAllTimersAsync(); }
 
 describe('installed resetGame lifecycle', () => {
+    it('keeps ordinary resets in explicit 2D and clears preference only through the fresh-device hook', async () => {
+        const h = setup();
+        await h.reset();
+        expect(h.api.homeRendererPreference.state()).toEqual({ choice: '2d', renderer: '2d' });
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+
+        h.api.homeRendererPreference.clear();
+        expect(h.api.homeRendererPreference.state()).toEqual({ choice: null, renderer: '3d' });
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
+        const reloaded = new HomeRendererPreferenceService();
+        expect(reloaded.choice()).toBeNull();
+        expect(reloaded.renderer()).toBe('3d');
+
+        await h.reset();
+        expect(h.api.homeRendererPreference.state()).toEqual({ choice: '2d', renderer: '2d' });
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+    });
+
     it('settles real story batches and staging before wiping, restoring input', async () => {
         const h = setup();
         const staging = deferred();
@@ -91,10 +128,13 @@ describe('installed resetGame lifecycle', () => {
         const reset = h.reset();
         await vi.advanceTimersByTimeAsync(0);
         expect(h.save.resetSave).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(h.save.resetSave).not.toHaveBeenCalled();
         staging.resolve();
         await drain();
         await playback;
         await expect(reset).resolves.toBe(true);
+        expect(h.homeRenderer.setRenderer).toHaveBeenCalledExactlyOnceWith('2d');
         expect(h.scene['player']).toEqual({ inputLocked: false });
         expect(h.order.lastIndexOf('dialog')).toBeLessThan(h.order.indexOf('wipe'));
     });
@@ -109,6 +149,8 @@ describe('installed resetGame lifecycle', () => {
         expect(h.save.resetSave).not.toHaveBeenCalled();
         expect(h.order).not.toContain('dialog');
         expect(h.scene['player']).toEqual({ inputLocked: true });
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(h.save.resetSave).not.toHaveBeenCalled();
         portrait.resolve();
         await drain(); await playback; await reset;
         expect(h.scene['player']).toEqual({ inputLocked: false });
@@ -131,6 +173,8 @@ describe('installed resetGame lifecycle', () => {
         const reset = h.reset();
         await vi.advanceTimersByTimeAsync(0);
         expect(h.save.resetSave).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(h.save.resetSave).not.toHaveBeenCalled();
         repair.resolve();
         await drain(); await entry; await reset;
         expect(h.scene['maybeAskTeamName']).toHaveBeenCalledTimes(1);
@@ -138,6 +182,153 @@ describe('installed resetGame lifecycle', () => {
         expect(oldWrite).toHaveBeenCalledOnce();
         expect(h.order.indexOf('old-write')).toBeLessThan(h.order.indexOf('wipe'));
         expect(h.scene['player']).toEqual({ inputLocked: false });
+    });
+
+    it('awaits an installed scene visit published at init, delayed CREATE, and its old writes', async () => {
+        const h = setup();
+        const create = deferred();
+        Object.assign(h.scene, {
+            logger: { info: vi.fn() }, sceneService: { setCurrentScene: vi.fn() },
+            events: { on: vi.fn() }, onInit: vi.fn(),
+            onCreate: async () => { await create.promise; h.order.push('old-create-write'); },
+        });
+        BaseScene.prototype.init.call(h.hub);
+        const reset = h.reset();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(h.save.resetSave).not.toHaveBeenCalled();
+        BaseScene.prototype.create.call(h.hub);
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(h.save.resetSave).not.toHaveBeenCalled();
+        create.resolve();
+        await drain(); await reset;
+        expect(h.order.indexOf('old-create-write')).toBeLessThan(h.order.indexOf('wipe'));
+        expect(h.hub.debugLifecyclePending).toBe(false);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(h.afterOpened.observed).toBe(false);
+    });
+
+    it('reports owned entry failure without wiping and removes the dialog drain timer', async () => {
+        const h = setup();
+        // Seed the fixture before its failure path: jsdom dispatches a storage
+        // event on a zero-delay task when real renderer storage changes.
+        // Its task must not be mistaken for a leaked reset dialog timer.
+        h.homeRenderer.setRenderer('2d');
+        await vi.advanceTimersByTimeAsync(0);
+        const failure = new Error('entry staging failed');
+        Object.assign(h.scene, { maybePlayStoryCutscenes: async () => { throw failure; } });
+        const entry = (h.hub as unknown as { runHubEntryFlow(): Promise<void> }).runHubEntryFlow();
+        const entryResult = entry.catch(error => error as unknown);
+        await expect(h.reset()).rejects.toThrow('entry staging failed');
+        expect(await entryResult).toBe(failure);
+        expect(h.save.resetSave).not.toHaveBeenCalled();
+        expect(h.order.at(-1)).toBe('wake');
+        expect(vi.getTimerCount()).toBe(0);
+        expect(h.afterOpened.observed).toBe(false);
+    });
+
+    it('settles a stopped entry without allowing its continuation to enter a later visit', async () => {
+        const h = setup();
+        const repair = deferred();
+        Object.assign(h.scene, {
+            hubVisitId: 1,
+            homeDeeds: { healGrantedPlot: () => repair.promise, recoverInterruptedPurchase: vi.fn(async () => {}) },
+        });
+        const entry = (h.hub as unknown as { runHubEntryFlow(): Promise<void> }).runHubEntryFlow();
+        // The same Phaser scene instance is active again, but owns a new visit.
+        h.scene['hubVisitId'] = 2;
+        const reset = h.reset();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(h.save.resetSave).not.toHaveBeenCalled();
+        repair.resolve();
+        await drain(); await entry; await reset;
+        expect(h.scene['maybePlayStoryCutscenes']).not.toHaveBeenCalled();
+        expect(h.scene['resolveFrozenRun']).not.toHaveBeenCalled();
+        expect(h.save.resetSave).toHaveBeenCalledOnce();
+    });
+
+    it('awaits cold Play entry through the installed settlement hook without another save wipe', async () => {
+        const h = setup();
+        const repair = deferred();
+        Object.assign(h.scene, { homeDeeds: { healGrantedPlot: () => repair.promise, recoverInterruptedPurchase: async () => {} } });
+        const entry = (h.hub as unknown as { runHubEntryFlow(): Promise<void> }).runHubEntryFlow();
+        const ready = h.api.settleResetLifecycle();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(h.afterOpened.observed).toBe(true);
+        repair.resolve();
+        await drain(); await entry; await ready;
+        expect(h.afterOpened.observed).toBe(false);
+        expect(h.save.resetSave).not.toHaveBeenCalled();
+        expect(h.scene['maybeAskTeamName']).toHaveBeenCalledOnce();
+    });
+
+    it('awaits the outgoing registered visit after SceneService has published its successor', async () => {
+        const h = setup();
+        const repair = deferred();
+        Object.assign(h.scene, { homeDeeds: { healGrantedPlot: () => repair.promise, recoverInterruptedPurchase: async () => {} } });
+        const entry = (h.hub as unknown as { runHubEntryFlow(): Promise<void> }).runHubEntryFlow();
+        Object.assign(h.scene, { scene: { key: Scenes.HubWorld, isActive: () => false }, load: { isLoading: () => false } });
+        const successor = { game: { loop: h.loop, scene: { scenes: [h.hub] } } };
+        h.setCurrent(successor);
+        expect(h.api.resetLifecycleState()).toEqual([{
+            key: Scenes.HubWorld, active: false, loading: false, pending: ['hub entry'],
+        }]);
+        const reset = h.reset();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(h.save.resetSave).not.toHaveBeenCalled();
+        repair.resolve();
+        await drain(); await entry; await reset;
+        expect(h.scene['maybePlayStoryCutscenes']).not.toHaveBeenCalled();
+        expect(h.save.resetSave).toHaveBeenCalledOnce();
+        expect(h.afterOpened.observed).toBe(false);
+    });
+
+    it('disposes a full view before awaiting the scene continuation that open() owns', async () => {
+        const h = setup();
+        const view = new FullViewHost();
+        const detach = view.attach();
+        const opened = view.open();
+        Object.assign(h.scene, {
+            logger: { info: vi.fn() },
+            onCreate: async () => { await opened; h.order.push('old-view-write'); },
+        });
+        BaseScene.prototype.create.call(h.hub);
+        Object.assign(h.service, { home3dOverlay: { close: () => view.close(), setForced: vi.fn() } });
+        const reset = h.reset();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(view.isOpen()).toBe(false);
+        expect(h.homeRenderer.setRenderer).toHaveBeenCalledExactlyOnceWith('2d');
+        expect(h.save.resetSave).not.toHaveBeenCalled();
+        expect(h.order).not.toContain('sleep');
+        expect(h.hub.debugLifecycleTasks).toContain('create');
+        detach();
+        await drain(); await reset;
+        expect(h.order.indexOf('old-view-write')).toBeLessThan(h.order.indexOf('wipe'));
+        expect(h.hub.debugLifecyclePending).toBe(false);
+    });
+
+    it('awaits the separate walk-view disposal before settling scene work or parking the loop', async () => {
+        const h = setup();
+        const view = new FullViewHost();
+        const detach = view.attach();
+        const opened = view.open();
+        Object.assign(h.scene, {
+            logger: { info: vi.fn() },
+            onCreate: async () => { await opened; h.order.push('old-walk-write'); },
+        });
+        BaseScene.prototype.create.call(h.hub);
+        const walk = Object.assign(view, { inside: signal(true), interrupted: signal(false) }) as unknown as Home3dWalkService;
+        const leaveRoom = vi.fn(() => Home3dWalkService.prototype.leaveRoom.call(walk));
+        Object.assign(h.service, { home3dWalk: { leaveRoom } });
+        const reset = h.reset();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(leaveRoom).toHaveBeenCalledOnce();
+        expect(view.isOpen()).toBe(false);
+        expect(h.save.resetSave).not.toHaveBeenCalled();
+        expect(h.order).not.toContain('sleep');
+        expect(h.hub.debugLifecycleTasks).toContain('create');
+        detach();
+        await drain(); await reset;
+        expect(h.order.indexOf('old-walk-write')).toBeLessThan(h.order.indexOf('wipe'));
     });
 
     it('awaits floor arrival before rebuilding Articuno and returning', async () => {

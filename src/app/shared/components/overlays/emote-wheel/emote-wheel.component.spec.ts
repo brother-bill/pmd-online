@@ -6,6 +6,9 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { EmoteService } from '../../../../core/services/emote/emote.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../config/input-bindings.config';
+import type { InputAction } from '../../../config/input-bindings.config';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 import { Scenes } from '../../../enums/scenes';
@@ -201,6 +204,44 @@ describe('EmoteWheelComponent — opening (doc 23 §11.2)', () => {
         h.holdV();
         expect(h.box()).toBeNull();
     });
+
+    for (const key of ['j', 'k']) {
+        it(`leaves the ${key.toUpperCase()} home view binding uncaptured and V exclusively opens emotes`, () => {
+            const h = setup({ scene: Scenes.HomeRoom });
+            const bindings = TestBed.inject(InputBindingsService);
+            if (key === 'k') bindings.setBinding(INPUT_ACTIONS.HOME_VIEW_3D, { keys: [key] });
+            // Observe after the wheel's real document CAPTURE listener, where
+            // Phaser's window listener receives the event. No browser/GPU is
+            // needed to prove the binding and chat-capture collision is gone.
+            const received: { action: InputAction | null; captured: boolean }[] = [];
+            const receive = (event: KeyboardEvent) => {
+                received.push({
+                    action: bindings.actionFor(event, PLOT_ACTIONS),
+                    captured: h.emotes.wheelOpen(),
+                });
+            };
+            window.addEventListener('keydown', receive);
+            try {
+                const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+                document.body.dispatchEvent(event);
+                h.fixture.detectChanges();
+                expect(event.defaultPrevented).toBe(false);
+                expect(h.box()).toBeNull();
+                expect(received).toEqual([{ action: INPUT_ACTIONS.HOME_VIEW_3D, captured: false }]);
+
+                h.holdV();
+                expect(h.box()).not.toBeNull();
+                expect(received).toEqual([
+                    { action: INPUT_ACTIONS.HOME_VIEW_3D, captured: false },
+                    { action: null, captured: true },
+                ]);
+                h.releaseV();
+                expect(h.emotes.wheelOpen()).toBe(false);
+            } finally {
+                window.removeEventListener('keydown', receive);
+            }
+        });
+    }
 
     it('never steals V from a text field', () => {
         const h = setup();

@@ -1,3 +1,21 @@
+/** Cold boots use the same preparation as warm resets before pressing Play. */
+export function resetBoot<Page, Options>(
+    open: (page: Page) => Promise<void>,
+    reset: (page: Page, options: Options) => Promise<void>,
+    active: () => boolean,
+): (page: Page, options: Options) => Promise<void> {
+    return async (page, options) => {
+        const check = () => {
+            if (!active()) throw new Error('browser unavailable or fixture cancelled');
+        };
+        check();
+        await open(page);
+        check();
+        await reset(page, options);
+        check();
+    };
+}
+
 /** Browser-neutral ownership; no runner, timers or browser waits live here. */
 export interface FixtureOperations<Context, Page, Options> {
     createContext(): Promise<Context>;

@@ -1,11 +1,11 @@
 import { test as base, expect, devices } from '@playwright/test';
 import type { BrowserContext, Page, TestInfo } from '@playwright/test';
-import { FixtureLifecycle } from './fixture-lifecycle';
+import { FixtureLifecycle, resetBoot } from './fixture-lifecycle';
 import {
     DEFAULT_STARTER,
     HUB_ENTRY_BEATS,
     assetsReachable,
-    bootToHub,
+    openApp,
     waitForHub,
 } from './boot';
 
@@ -149,11 +149,19 @@ async function resetTo(page: Page, opts: ResetOptions = {}): Promise<void> {
     // pit's abandon-by-reload, the persistence pair) leaves the shared page
     // on the main menu, where the way to the square is Play — and only after
     // a starter exists, which the reset above has just re-stamped.
-    const scene = await page.evaluate(() => (window as any).__pmdTestApi.currentScene());
-    if (scene !== 'HubWorldScene') {
-        const play = page.getByRole('option', { name: /^play$/i });
-        if (await play.isVisible().catch(() => false)) await play.click();
+    // A reload can leave no current scene until MainMenu finishes starting.
+    // Wait for either destination before deciding whether Play is needed.
+    const readyScene = await page.waitForFunction(() => {
+        const scene = (window as any).__pmdTestApi.currentScene();
+        return scene === 'HubWorldScene' || scene === 'MainMenuScene' ? scene : null;
+    });
+    const scene = await readyScene.jsonValue();
+    await readyScene.dispose();
+    if (scene === 'MainMenuScene') {
+        await page.getByRole('option', { name: /^play$/i }).click();
     }
+    await waitForHub(page, false);
+    await page.evaluate(() => (window as any).__pmdTestApi.settleResetLifecycle());
     await waitForHub(page, control);
 }
 
@@ -164,7 +172,8 @@ export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame 
             const lifecycle = new FixtureLifecycle({
                 createContext: () => browser.newContext({ viewport: { ...DEFAULT_VIEWPORT } }),
                 newPage: context => context.newPage(),
-                boot: bootToHub,
+                boot: resetBoot(page => openApp(page), resetTo, () => browser.isConnected() &&
+                    game?.testInfo?.status !== 'timedOut' && game?.testInfo?.status !== 'interrupted'),
                 reset: resetTo,
                 close: context => context.close(),
                 state: (context, page) => ({

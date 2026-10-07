@@ -1,5 +1,5 @@
 import type { ItemResolution } from '../../../shared/lib/dungeon/turn-system/item-use-handler';
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import type { Signal } from '@angular/core';
 import { PartySessionService } from './party-session.service';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -175,6 +175,12 @@ export type FloorAdoption = 'cold-join' | 'handover' | 'resync';
 @Injectable({ providedIn: 'root' })
 export class FloorSyncService {
     private readonly session = inject(PartySessionService);
+
+    constructor() {
+        // Scene shutdown normally stops the floor. Injector teardown must
+        // also cancel its timers and invalidate outstanding replay effects.
+        inject(DestroyRef).onDestroy(() => this.stopFloor());
+    }
 
     private bettingPoolId?: string;
     /**
