@@ -2725,6 +2725,7 @@
                     "zoom-in": "Acercar",
                     "zoom-out": "Alejar"
                 },
+                "walk-position": "Líder en la columna {{x}}, fila {{y}}. Indicación actual: {{prompt}}.",
                 "walk-controls": "Camina con las flechas o W, A, S, D. Usa {{interact}} para interactuar y {{view}} para volver a 2D.",
                 "controls-short": "Apunta con {{aim}} o W A S D; {{place}} coloca. {{controls}} muestra todos los controles."
             }
