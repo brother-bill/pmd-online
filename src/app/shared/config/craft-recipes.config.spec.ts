@@ -12,7 +12,8 @@ import {
 } from './craft-recipes.config';
 import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY, getFurnitureDef } from './furniture-registry';
 import { ITEM_REGISTRY, WATERING_CAN_ID, getItemDef } from './item-registry';
-import { WORKSHOP_MATERIALS } from './shop.config';
+import { WORKSHOP_MATERIALS, scrollWareId, scrollWareRecipe } from './shop.config';
+import { spendPlan } from '../lib/crafting/craft-resolver';
 import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.json';
 import { landedArt } from '../../../testing/front-redraw';
 
@@ -52,11 +53,8 @@ describe('craft-recipes.config', () => {
         expect(made.map(recipe => recipe.output.id).sort()).toEqual(tools);
         // Every crafted furniture row has its recipe, and the Crafting Table
         // has none: it is bought (doc 53 §2.3), since nothing is made before one.
-        // The one row allowed to wait is the Reviver crop bed, whose recipe
-        // lands with its art (doc 58 §7, H58-G3) — until then nothing makes it.
-        const awaitingRecipe = new Set(['crop_bed_reviver']);
         const crafted = Object.values(FURNITURE_REGISTRY)
-            .filter(def => def.source === 'craft' && !awaitingRecipe.has(def.id))
+            .filter(def => def.source === 'craft')
             .map(def => def.id)
             .sort();
         const furniture = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'furniture');
@@ -68,6 +66,28 @@ describe('craft-recipes.config', () => {
         expect(CRAFT_RECIPES).toHaveLength(refining.length + made.length + furniture.length + accessories.length);
         // One recipe per piece: never two recipes for it.
         expect(outputs.size).toBe(furniture.length);
+    });
+
+    it('makes one Reviver Seed bed per seed at the table, learned from a workshop scroll', () => {
+        const recipe = getCraftRecipe('crop_bed_reviver')!;
+        expect(recipe).toEqual({
+            id: 'crop_bed_reviver', station: 'table', learn: 'scroll',
+            inputs: [{ itemId: 'plank', qty: 2 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'reviver_seed', qty: 1 }],
+            output: { kind: 'furniture', id: 'crop_bed_reviver', qty: 1 },
+            themeTags: expect.any(Array),
+        });
+        expect(recipe.themeTags!.length).toBeGreaterThan(0);
+        expect(recipe.inputs.reduce((sum, input) => sum + getItemDef(input.itemId)!.sellPrice * input.qty, 0)).toBe(182);
+        expect(getItemDef(recipe.output.id)!.sellPrice).toBe(210);
+        // The landed shelf contract rotates every scroll-learned recipe.
+        expect(scrollWareRecipe(scrollWareId(recipe.id))).toBe(recipe);
+        const materials = [{ itemId: 'plank', qty: 8 }, { itemId: 'plant_fiber', qty: 8 }];
+        expect(spendPlan(recipe, [...materials, { itemId: 'reviver_seed', qty: 3 }], [])).toEqual([
+            { itemId: 'plank', from: 'bag', qty: 2 },
+            { itemId: 'plant_fiber', from: 'bag', qty: 4 },
+            { itemId: 'reviver_seed', from: 'bag', qty: 1 },
+        ]);
+        expect(spendPlan(recipe, materials, [])).toBeNull();
     });
 
     it('makes the thirteen craft-only pieces of doc 53 §10 on their crafted art', () => {

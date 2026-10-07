@@ -806,10 +806,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // and day roll. Yard-only — a Reviver Seed is grown outdoors — and never
     // stocked or dropped: a recipe at the Crafting Table is the one way in
     // (H58-G3), because this is the row that pays a combat item.
-    //
-    // Art: a labelled placeholder until the operator's crop sprite lands
-    // (H58-GA).
-    placeholder('crop_bed_reviver', {
+    prop('crop_bed_reviver', 'Crop_Reviver.None', {
         footprint: { w: 1, h: 1 },
         layer: 'floor',
         rotations: 1,
@@ -818,10 +815,13 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         outdoors: true,
         yardOnly: true,
         category: 'plants',
-        size: 'decor',
+        // The 210-Poké medium resale band covers 182 Poké of inputs; geometry stays 1×1.
+        size: 'medium',
         source: 'craft',
         shopWeight: 0,
         tint: 0x8a6a3a,
+        art: { w: 16, h: 16 },
+        // Measured feet offset is zero: the 24×24 PNG has no empty rows below the silhouette.
         itemTexture: 'Seed_Yellow.None',
     }),
 

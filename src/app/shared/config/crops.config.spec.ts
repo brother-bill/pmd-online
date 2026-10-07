@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CROPS, cropOf } from './crops.config';
 import type { CropId } from './crops.config';
-import { getFurnitureDef } from './furniture-registry';
+import { furniturePrice, getFurnitureDef } from './furniture-registry';
 import { getItemDef } from './item-registry';
 import { flowerSpeciesOf } from './flower-genetics';
 
@@ -39,7 +39,14 @@ describe('CROPS', () => {
         expect(def.source).toBe('craft');
         expect(def.shopWeight).toBe(0);
         expect(def.floorLoot).toBeFalsy();
-        // Art lands with H58-GA; until then it is a labelled primitive.
-        expect(def.placeholder).toBe(true);
+        expect(def.placeholder).toBeUndefined();
+        expect(def.baseTexture).toBe('Crop_Reviver.None');
+        expect(def.art).toEqual({ w: 16, h: 16 });
+        // Live PNG measurement: no empty source rows below the silhouette.
+        expect(def.feet ?? 0).toBe(0);
+        expect(def.rotations).toBe(1);
+        expect(def.walkable).toBe(true);
+        expect(def.itemTexture).toBe('Seed_Yellow.None');
+        expect(furniturePrice(def).sell).toBe(210);
     });
 });
