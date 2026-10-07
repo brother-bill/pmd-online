@@ -1,12 +1,6 @@
 # 58 — The home in 3D: walking, furniture that reads, the home chest, and the base loop
 
-_Provenance: written 2026-10-07 by the fleet planning run of ticket #1652,
-from the owner's request of the same day after trying the 3D editor (#716).
-**Plan only. No code has changed.** Every claim was read in the code at
-`502f50fd`; line numbers drift, so a child re-reads its lines first. The
-decisions here are the planning run's and each is marked **Decided**. The
-two owner questions are in §6 and this doc answers neither; nothing in the
-first slice waits on them._
+_Provenance: written 2026-10-07 by the fleet planning run of ticket #1652, from the owner's request of the same day after trying the 3D editor (#716), and revised the same day for the owner's three decisions (§6). **Plan only.** Every claim was read in the code at `502f50fd`; line numbers drift, so a child re-reads its lines first. The decisions are the planning run's, each marked **Decided**, except the three in §6, which are the owner's._
 
 > **Owner, 2026-10-07:** "items like tables look weird in 3D… like it's
 > isometric. We have many more generations in PixelLab so we should be able
@@ -38,32 +32,17 @@ building, MP-1).
 - **Characters are the lake's `PmdBillboard`**: pixel-snapped,
   eight-direction rows picked from the camera. Paper Mario's flip is a
   subset of that.
-- **The 2D room stays** the simulation, the fallback (no WebGL 2,
-  save-data, a lost context) and a choice the player can always make. The
-  default stays 2D until walking and box furniture have shipped; flipping
-  it is its own ticket (§6 Q1).
-- **Furniture gets a 3D kind** (§2): `card` (today), `box` (built from
-  the art the row already has: top face and front face cut from the
-  sprite), `turnaround` (eight PixelLab views picked by camera angle),
-  and the existing floor and wall decals. A rule assigns every row a kind,
-  and a registry field `view3d` overrides it.
-  - **Box** costs no generations and covers about 44 rows: the tables,
-    counters, shelves, cupboards and chests. Each row's cut is measured
-    from its pixels and confirmed by eye.
-  - **Turnaround** covers the 28 pieces a box cannot draw: beds, seating,
-    the irregular stations and the bath. That is 560 of the 1,515
-    generations left this cycle, plus the Driftwood pilot, which is
-    already generated.
+- **The 2D room stays** the simulation, the fallback (no WebGL 2, save-data, a lost context) and a choice the player can always make. **3D is the default** (owner, 2026-10-07): #1651 flips it for the editor, and walk mode is the default the day it ships (H58-W6).
+- **Furniture gets a 3D kind** (§2): `card` (today), `box` (built from the art the row already has: top face and front face cut from the sprite), `turnaround` (PixelLab views picked by the piece's rotation), and the existing floor and wall decals. A rule assigns every row a kind, and a registry field `view3d` overrides it.
+  - **Box** costs no generations and covers about 44 rows: the tables, counters, shelves, cupboards and chests. Each row's cut is measured from its pixels and confirmed by eye.
+  - **Turnaround** covers the 21 pieces a box cannot draw: beds, seating, the irregular stations and the bath. The walk camera turns only ±20°, so a piece only ever shows the one view for its rotation: 78 views in all, 195–420 of the 1,515 generations left (§2.5), plus the Driftwood pilot, which is already generated.
   - **Models** (Tripo) are parked.
-- **The home chest is a second door onto the same home pool** (§3): the
-  `chest` verb already exists on eight rows and opens the full Kangaskhan
-  dialog. It becomes home-scoped — furniture, materials and tools only. No
-  save change, no contract change. Crafting already spends from storage,
-  so the materials the chest holds are already the ones the bench uses.
-- **The loop's first slice** (§4): themed **furniture sets** that a room
-  completes for a cosmetic room effect and a residents' reaction, plus
-  **recipe discovery** on the dungeon haul (doc 53 planned it, nobody built
-  it). Buffs are listed, not picked (§6 Q2).
+- **Every box and turnaround piece turns four ways, in 3D and in 2D** (§2.6). A save migration is acceptable now (owner, 2026-10-07), so the saved layout is reconciled with the registry on load, and a footprint may grow where its art needs the cells.
+- **The home chest is a second door onto the same home pool** (§3). One pool is the better design for players (§3.2), not merely the cheaper one. The `chest` verb already exists on eight rows and opens the full Kangaskhan dialog; it becomes home-scoped, showing furniture, materials and tools only. Crafting already spends from storage, so the chest holds the materials the bench uses.
+- **The loop's first slice** (§4) has five parts:
+  - themed **furniture sets**, which give a room a cosmetic effect and make residents react;
+  - **recipe discovery** on the dungeon haul;
+  - by the owner's decision, two gameplay benefits: a **Reviver Seed bed** in the yard that grows on the game day under a daily cap, and **Well rested**, where a night in your own bed raises the next expedition's max belly.
 
 ---
 
@@ -252,7 +231,7 @@ card has no top to measure.
 | | (a) turnaround (PixelLab 8-direction) | (b) box from existing art | (c) generated model (Tripo) |
 |---|---|---|---|
 | Cost per piece | 20 generations (measured, Driftwood Table, 2026-10-07) | none (code only) | an operator session per piece, plus retopology and texture work |
-| Coverage this cycle | 1,515 generations ÷ 20 = **75 pieces at most**, which is 29% of 258 rows. Planned: 28 (§2.5) | **every row given a `boxTop`**, about 44 (§2.4) | a handful |
+| Coverage this cycle | 1,515 generations ÷ 20 = **75 pieces at most**, which is 29% of 258 rows. Planned: 21 pieces, 78 views (§2.5) | **every row given a `boxTop`**, about 44 (§2.4) | a handful |
 | Reads at ±40° | yes: a picture of the piece from that angle | yes: real top, front and sides | yes |
 | Pixel style | PixelLab's, close to the 2026-10-04 batches. **Not** doc 56's projection (it shows side faces), so it is 3D-only: 2D keeps the front-on art | the piece's own pixels: top and front at the 2D texel density (24 source px a cell). Sides are a squeezed, shaded copy of the front | smooth-shaded mesh beside pixel sprites, the look doc 44 D2 warned "most likely to look pasted-on" |
 | GPU | 8 views × 68² = one 544×68 strip, about 145 KB RGBA | none beyond the existing sheet | a mesh + texture per piece |
@@ -292,16 +271,15 @@ From the row's own sheet and its `propDrawBox`:
     table's side shows its two legs, and a cupboard's side shows a panel.
     The side away from the light (top-left, doc 31 §3) is shaded 20%
     darker.
-  - There is no back face, because the arc never shows it.
+  - The back face is a flat panel in the front strip's most common opaque colour, shaded 35% darker, inside a 1 px `#635A63` edge. Only a piece turned to rot 2 shows it (§2.6).
   - Every face is alpha-tested like today's card, so a round table top or
     the gap between legs stays transparent.
-- **One mesh, one texture.** A `BufferGeometry` of four quads with UVs into
+- **One mesh, one texture.** A `BufferGeometry` of five quads with UVs into
   the piece's one image, and the shade in vertex colours. One draw call, as
   the card was.
 - **Surface items** stand on the box's real top, at its height, on their
   own cell. `surfaceTopFraction` stays only for card hosts.
-- **Rotation.** Rot 1 and 3 swap width and depth with the footprint, and
-  the faces turn with the box. That fixes (e) for every box row in 3D.
+- **Rotation.** All four (§2.6). Rot 1 and 3 swap width and depth with the footprint, and the faces turn with the box. That fixes (e) for every box row in 3D, and in 2D through the composed views of §2.6.
 - **The ghost** for a held box piece is a box at `ghostOpacity`.
 
 ### 2.4 The rule, and the field — Decided
@@ -320,8 +298,8 @@ export type Furniture3dKind = 'floor-decal' | 'wall-decal' | 'card' | 'box' | 't
 2. **`def.view3d`** wins when set: `'card' | 'box' | 'turnaround'`. It is
    the escape hatch, and the spec refuses `box` without a `boxTop` and
    `turnaround` without a `turnaround` sheet.
-3. **`def.turnaround`** is set (its eight-view sheet is in the live
-   manifest) → `turnaround`.
+3. **`def.turnaround`** is set (its `Turn4_`, `Turn2_` or pilot
+   `Turn8_` sheet is in the live manifest, §2.5) → `turnaround`.
 4. **`def.boxTop`** is set → `box`.
 5. **Everything else** → `card`.
 
@@ -374,92 +352,95 @@ side by side, the cut line, and the stretch factor.
 describes the registry, so `kind3d` is held to the rows the same way.
 
 **Expected kinds once the policy and §2.5 have landed:** 35 floor decals,
-26 wall decals, about 44 boxes, about 29 turnarounds, and about 124 cards.
+26 wall decals, about 44 boxes, about 22 turnarounds (21 and the pilot), and about 131 cards.
 The cards are the 13 surface items and the small or round standing pieces
 (lamps, pots, plants, dolls, statues, stools without a turnaround), which
 read as a picture from any angle in a ±40° arc, as Paper Mario's props do.
 
 ### 2.5 The art list for turnarounds
 
-**Which pieces.** A turnaround goes to a piece that a box cannot draw,
-that the player walks up to, and that reads worst as a card today. In
-practice that means seating and beds (a backrest or a headboard is not a
-top), the irregular stations, and the bath. Ranking, worst first:
-
-- deep footprint (`footprint.h ≥ 2`);
-- rotatable with a non-square footprint (doc 56 (e));
-- an interactive verb;
-- seating;
-- then area.
+**Which pieces.** A turnaround goes to a piece that a box cannot draw, that the player walks up to, and that reads worst as a card today. That means seating and beds (a backrest or a headboard is not a top), the irregular stations, and the bath. They are ranked worst first: deep footprint, rotatable with a non-square footprint (doc 56 (e)), an interactive verb, seating, then area.
 
 Excluded:
-
-- `outdoor` and yard-only rows, since the yard is not walked in 3D;
+- `outdoor` and yard-only rows (the yard is not walked in 3D);
 - plants;
-- 1×1 statues and dolls, which read as figures on a card the way Paper
-  Mario's do;
-- the §2.4 box rows.
+- 1×1 statues and dolls;
+- the §2.4 box rows;
+- **the seven round stools**: they do not turn, so a turnaround would show exactly one view, which is a redraw, not a turnaround. A card reads nearly right for a cylinder.
 
-| # | Row id | Footprint | Rot | 2D art | Why a box cannot draw it |
+**How many views a row shows.** The walk camera's azimuth is ±0.35 rad (±20°). PixelLab's eight views are 45° apart, so the edge between two views is 22.5° from each, and the camera never crosses it.
+- So a piece is always seen in the one view for its rotation: rot 0 → S, rot 1 → E, rot 2 → N, rot 3 → W. Rotations are quarter-turns clockwise, so a quarter-turn brings the piece's east side to face the camera.
+- The diagonal views are never shown. The 3D editor's wider ±40° arc keeps the same view and turns the card rather than switching.
+- So a row needs **one view per rotation**. A piece that looks the same turned half-way round needs two, S and E, drawn mirrored for N and W.
+
+| # | Row id | Footprint | Rotations now → after §2.6 | Views shown | Why a box cannot draw it |
 |---|---|---|---|---|---|
-| 0 | `driftwood_table` | 2×2 | 2 | 32×34 | **pilot, already generated** (20 gens on 2026-10-07). It is also a box candidate, so the pilot gives the owner both looks on one piece. |
-| 1 | `bed` | 2×3 | 4 | 32×36 | headboard; four rotations; doc 56 new-art (e) |
-| 2 | `bunk_bed` | 2×2 | 2 | 32×33 | two tiers and a ladder |
-| 3 | `bench` | 2×1 | 2 | 32×16 | backrest; new-art (e) |
-| 4 | `sofa_cozy` | 2×1 | 1 | 32×16 | backrest and arms |
-| 5 | `bed_double` | 2×2 | 2 | 32×45 | headboard |
-| 6 | `bed_canopy` | 2×2 | 2 | 32×55 | canopy posts |
-| 7 | `patchwork_quilt_bed` | 2×1 | 1 | 32×22 | headboard |
-| 8 | `bathtub` | 2×1 | 1 | 32×18 | clawfoot tub, curved |
-| 9 | `snorlax_beanbag` | 2×1 | 1 | 32×30 | a body, not a box |
-| 10 | `kotatsu` | 2×1 | 1 | 32×20 | quilt skirt. The 2D redraw failed twice (doc 56 §1.3) |
-| 11 | `chair_soft` | 1×1 | 4 | 16×18 | backrest; four rotations |
-| 12 | `chair_wood` | 1×1 | 4 | 16×24 | backrest; four rotations |
-| 13 | `extra_armchair_leather` | 1×1 | 2 | 16×18 | backrest and arms |
-| 14 | `toys_rocking_horse` | 1×1 | 2 | 16×16 | a side-on animal |
-| 15 | `hammock` | 2×1 | 1 | 32×26 | slung cloth between posts |
-| 16 | `spinning_wheel` | 1×1 | 1 | 16×18 | a wheel side-on; a station |
-| 17 | `potters_wheel` | 1×1 | 1 | 16×18 | a station |
-| 18 | `anvil` | 1×1 | 1 | 16×18 | horn profile; a station |
-| 19 | `loom` | 2×1 | 1 | 32×33 | open frame; a station |
-| 20 | `sewing_machine` | 1×1 | 1 | 16×22 | a station |
-| 21 | `bath_toilet` | 1×1 | 1 | 16×22 | curved |
-| 22–28 | `rustic_stool`, `stump_chair`, `stump_chair_indoors`, `pokeball_stool`, `crystal_stool`, `cottage_mushroom_stool`, `cottage_log_stool` | 1×1 | 1 | 16×16–19×22 | round seats. They come last because a card reads nearly right for a cylinder |
+| 0 | `driftwood_table` | 2×2 | 2 → 4 | 4 of its 8 (pilot, already generated) | also a box candidate: the pilot shows the owner both looks |
+| 1 | `bed` | 2×3 | 4 | 4 | headboard |
+| 2 | `bunk_bed` | 2×2 | 2 → 4 | 4 | two tiers and a ladder |
+| 3 | `bench` | 2×1 | 2 → 4 | 4 | backrest |
+| 4 | `sofa_cozy` | 2×1 | 1 → 4 | 4 | backrest and arms |
+| 5 | `bed_double` | 2×2 | 2 → 4 | 4 | headboard |
+| 6 | `bed_canopy` | 2×2 | 2 → 4 | 4 | canopy posts |
+| 7 | `patchwork_quilt_bed` | 2×1 | 1 → 4 | 4 | headboard |
+| 8 | `bathtub` | 2×1 | 1 → 4 | 4 | clawfoot tub, taps at one end |
+| 9 | `snorlax_beanbag` | 2×1 | 1 → 4 | 4 | a body, not a box |
+| 10 | `kotatsu` | 2×1 | 1 → 4 | 2 (S, E; symmetric) | quilt skirt; the 2D redraw failed twice |
+| 11 | `chair_soft` | 1×1 | 4 | 4 | backrest |
+| 12 | `chair_wood` | 1×1 | 4 | 4 | backrest |
+| 13 | `extra_armchair_leather` | 1×1 | 2 → 4 | 4 | backrest and arms |
+| 14 | `toys_rocking_horse` | 1×1 | 2 → 4 | 4 | a side-on animal |
+| 15 | `hammock` | 2×1 | 1 → 4 | 2 (S, E; symmetric) | slung cloth between posts |
+| 16 | `spinning_wheel` | 1×1 | 1 → 4 | 4 | a wheel side-on; a station |
+| 17 | `potters_wheel` | 1×1 | 1 → 4 | 4 | seat on one side; a station |
+| 18 | `anvil` | 1×1 | 1 → 4 | 2 (S, E; symmetric) | horn profile; a station |
+| 19 | `loom` | 2×1 | 1 → 4 | 4 | open frame, bench on one side; a station |
+| 20 | `sewing_machine` | 1×1 | 1 → 4 | 4 | a station |
+| 21 | `bath_toilet` | 1×1 | 1 → 4 | 4 | curved |
 
-**Budget.** Rows 1–28 are 28 × 20 = **560 generations** of the 1,515 left
-this cycle, which resets 2026-11-04. That leaves 955, deliberately unspent
-until the pilot and batch 1 have been seen in the game. If the owner then
-prefers turnarounds to boxes, the box list (§2.4, by footprint area) is
-the next list, and 47 more pieces fit before the reset.
+**Budget.** Batch 1 (rows 1–10) is 38 views; batch 2 (rows 11–21) is 40. That is 78 in all.
+- The measured cost is 20 generations for 8 views, about 2.5 a view.
+- If the tool can draw only the needed cardinal views at that rate, 78 views cost about 195 generations.
+- If only the 8-view run exists, 21 pieces cost 420, and the diagonals are not uploaded.
+- Either way that is at most 420 of the 1,515 left this cycle (resets 2026-11-04). Batch 1 is capped at 200 and batch 2 at 220. Batch 1's first piece measures the real cost.
 
 **The art spec** applies to every batch:
-
-- **Tool:** PixelLab `create-8-direction-object`, with the row's current
-  2D sheet as `reference_image`, and the same view/elevation setting as the
-  Driftwood run. The operator records that setting on the art ticket, so
-  every batch matches.
-- **Canvas.** 68×68 for pieces two cells wide, as measured. 48×48 for 1×1
-  pieces, so a stool does not carry three times the floor's texel density.
-  If the tool will not draw at 48, use the nearest size it allows and
-  record it.
-- **Frames:** eight views in camera-bearing order, with the piece's front
-  facing south: **S, SE, E, NE, N, NW, W, SW**. Each frame is the view
-  from a camera standing there. They are uploaded as one horizontal strip
-  (8 × canvas wide), with the piece centred, a common baseline, and at most
-  1 source px of empty space under the feet in every frame.
-- **Key:** `objects/Turn8_<row id>` (for example `Turn8_driftwood_table`),
-  listed in `objects/manifest.json` with its frame size and count. Doc 56's
-  rollback rule holds: nothing overwrites an existing key.
-- **The 2D sheet is not replaced.** A turnaround shows side faces, which
-  doc 56 forbids in 2D, so it is 3D-only (§5).
+- **Tool:** PixelLab, with the row's current 2D sheet as `reference_image`, at the Driftwood run's view/elevation setting (recorded on #1659).
+- **Canvas:** 68×68 for two-wide pieces, 48×48 for 1×1 pieces (or the nearest size the tool allows, recorded).
+- **Frames:** only the views the row shows, in the order S, E, N, W (4) or S, E (2), with the piece's front facing south. One horizontal strip per piece: centred, a common baseline, at most 1 source px of empty space under the feet.
+- **Key:** `objects/Turn4_<row id>` or `objects/Turn2_<row id>`, listed in `objects/manifest.json` with its frame size and count. The pilot keeps its 8-frame `Turn8_driftwood_table` and uses frames 0, 2, 4 and 6. Nothing overwrites an existing key.
+- **2D:** rot 0 keeps the doc 56 front-on art. Rot 1–3 draw the E, N and W frames (§2.6).
 
 The batches are:
+- **pilot:** row 0, upload only (#1659);
+- **batch 1:** rows 1–10, after the renderer has shipped on the pilot (H58-F3);
+- **batch 2:** rows 11–21, after batch 1 has been seen in the game.
 
-- **pilot:** row 0, already generated, upload only;
-- **batch 1:** rows 1–10 (200 gens), after the renderer has shipped on the
-  pilot;
-- **batch 2:** rows 11–28 (360 gens), after batch 1 has been seen in the
-  game.
+### 2.6 Rotation, footprints and height — Decided
+
+The owner, 2026-10-07: a save migration is acceptable ("we don't have many players yet, so we should opt to make larger improvements").
+
+**Every box and turnaround piece turns four ways.** Every box row and every §2.5 row gets `rotations: 4`. Raising `rotations` needs no migration: the contract and the save already carry `rot` 0–3, and `validatePlacement` only refuses `rot >= rotations`.
+- **3D.** A box turns its faces (§2.3), and shows its back panel at rot 2. A turnaround shows the view for its rotation (§2.5).
+- **2D, box rows.** The rot 1–3 pictures are composed at load from the row's own cut:
+  - the top strip turned 90°, 180° or 270° (exact, because the top face is drawn straight from above), rescaled to keep the art's foreshortening;
+  - over the side strip at rot 1 and 3, or over the back panel at rot 2.
+- **2D, turnaround rows.** A turnaround draws its E, N or W frame at the rotated footprint's width.
+- So doc 56's (e) clears for both kinds. A turned piece showing its side is what turning means; doc 56's no-side-face rule governs the rot-0 drawing.
+- `rotatedTexture` and `artRot` remain for hand-drawn rot-1 art.
+- A box whose turned views read wrong on the contact sheet keeps fewer rotations, listed with the reason. (H58-R1, H58-R2.)
+
+**Footprints may grow.** Doc 56 §1.2 let a footprint only shrink, because a larger one could make a saved placement overlap. Now the editor's load reconciles the saved layout with today's registry (H58-M1):
+- each placement, in save order, is kept if `validatePlacement` accepts it among the placements already kept (door path included);
+- otherwise it goes back to home storage, and the player is told once how many pieces did.
+- This runs on every load, so it covers every later registry change too.
+- The first users are the three statues, 1×1 → 2×1: the cells their 32 px art covers (H58-M2).
+
+**Height is derived, not stored per placement.** "Stored height for the layout" is read here as an elevation saved on each placement (stacking, or hanging a picture higher). It is not built.
+- A box's height already comes from its row (`boxTop`), and surface items stand on the host's real top.
+- So what an elevation would add is stacking. Instead, every box row becomes a surface host (H58-S1: its slots are its footprint cells unless the row says otherwise). That gives a plant on the dresser and a lamp on the counter with no new field.
+- A stored elevation would need a contract widening (`HomePlacementSchema` is a `z.object`, so api-time must redeploy with it), an editor raise/lower verb and a 2D draw offset, all for pieces floating above what holds them.
+- Parked (§5).
 
 ---
 
@@ -506,9 +487,13 @@ Kangaskhan's counter is unchanged and still reaches the same rows. Doc
 fridge are skins on one door, which is honest: a player who puts wood "in
 the fridge" finds it in the chest.
 
-Per-chest contents are parked (§5) with their cost above. They are the
-right answer only if "what is in which chest" ever becomes a decorating
-choice.
+**Why one pool, on the design's merits.** The owner accepts a migration (2026-10-07), so the table's save and contract rows no longer decide this. The design does:
+- **Crafting reads one pool.** The bench spends from storage (§3.1). With per-chest contents, either the bench searches every chest, which makes the chests folders rather than containers, or it reaches only some. Then a player stands at the anvil missing iron that is in the kitchen.
+- **No hunt.** Every chest, wardrobe and fridge opens everything. Animal Crossing's home storage works this way. Stardew Valley's per-chest storage is the one its players most often mod around.
+- **The owner's line is already the pool's line.** Home items stay at home and dungeon items at Kangaskhan, by category (`storagePoolFor`).
+- **Order is a view, not a container.** If players want tidiness, the chest's view can sort and filter by kind (materials, tools, furniture) without changing where anything is.
+
+Per-chest contents stay parked (§5) for the day "what is in which chest" becomes a decorating choice.
 
 ---
 
@@ -536,7 +521,7 @@ choice.
 
 ### 4.2 The first slice — Decided
 
-Two features, both cosmetic-plus, and both inside rules that already exist:
+Five features. The first three are cosmetic-plus. The last two are gameplay benefits, which the owner decided on 2026-10-07 (§6 Q2):
 
 1. **Furniture sets.** A set is 4–6 existing rows that read as one theme.
    The art batches already group them: `docs/art/new-furniture-2026-10-04*.json`'s
@@ -567,6 +552,20 @@ Two features, both cosmetic-plus, and both inside rules that already exist:
    seeded from `hashString(dungeon id + run seed)`, never `gameplayRng`,
    and the results line is "📜 Learned: …". It gives the home loop a reason
    to go out: a set's missing piece is a recipe a biome teaches.
+4. **A Reviver Seed bed.** The owner: "being able to grow Reviver Seeds in a yard". It extends the garden (doc 31 §2.1, `shared/lib/home/garden.ts`); it does not copy it.
+   - **The bed.** `crop_bed_reviver` is a yard-only, floor-layer, 1×1 row, made at the Crafting Table from a scroll recipe. Its crop comes from its row (`CROPS` in `shared/config/crops.config.ts`), the way a flower's species comes from its bed (`FLOWER_SPECIES_ROW`). Placing it plants it as a `seed`.
+   - **No contract change.** It uses the flower state already on the wire (`stage`, `wateredDay`, `birthDay`, with `genes` set to `'000'`).
+   - **Growth.** The day roll grows it one stage per watered day, rain included: seed → sprout → bud → ripe, three watered days. It never breeds, never wilts and never turns to weeds; a dry crop just waits.
+   - **Harvest.** Pressing the water verb on a ripe crop harvests it instead. It pays `BALANCE.homeCrops.reviverYield` (1) Reviver Seed through the grant ledger (`harvest:<instance>:<day>`), and the bed returns to `seed`.
+   - **Daily cap.** `BALANCE.homeCrops.harvestsPerGameDay` (1) applies across the whole plot, on the server game day (`ServerClock`, under #1453's trusted-clock rule), stamped in town records as `home.harvest`. So a yard full of beds still yields one Reviver Seed a day.
+   - **Visitors** are refused (MP-1), as they are for watering.
+5. **Well rested.** A night in your own bed (`recordHomeSleep` advancing the game day) marks you rested.
+   - **Which runs.** The next **expedition** you start that game day or the next. That is any run where `capRunKind() === 'expedition'`: registry dungeons, rescues and party runs. Never the Pit, a raid, a dojo bout or a spar.
+   - **What it gives.** The run's max belly is raised by `BALANCE.home.restedMaxBellyBonus` (20), the belly starts full at that max, and the log says so.
+   - **Limits.** One run per night; nothing carries over.
+   - **Why not a full belly.** The owner's example ("start the next run with a full belly") is already true of every run (`startDungeon` sets 100/100), so the bonus is a bigger belly instead.
+   - **Party runs.** Belly is per client and no wire carries it, so the bonus is your own belly only.
+   - **Goldens.** A run that is not rested gets a bonus of 0, so the combat goldens hold.
 
 **Set membership lives in the sets table, not on the rows:**
 `shared/config/furniture-sets.config.ts` holds, per set, its id, name key,
@@ -581,68 +580,36 @@ members can all be obtained today (Wares, crafted, prize).
 
 ## §5 Parked ideas
 
-- **Generated 3D models (Tripo) for hero pieces.** Only if box + turnaround
-  leave a piece that still reads badly. It needs a style test first,
-  because a smooth mesh beside pixel sprites is doc 44 D2's warning.
-- **Per-chest contents.** §3.2 has the cost: a save collection, a contract
-  widening and an api-time redeploy, and a migration.
-- **Turnarounds in the 2D room for rot 1–3.** PixelLab views show side
-  faces, which doc 56 forbids in 2D. Doc 56 §1.3's "(e) only" rows still
-  need their own front-on rot-1 drawings.
-- **The yard in 3D.** The plot is a district map with terrain and
-  colliders authored in Tiled. Interiors first.
-- **3D as the default renderer.** §6 Q1.
-- **Comfort score.** A per-room number from pieces, sets and light, shown
-  in the editor. Its only purpose would be to gate something, so it waits
-  for §6 Q2.
-- **Trophy display.** First clears grant a surface trophy for the trophy
-  shelf (`trophy_shelf`, three slots). It needs trophy art.
+- **Generated 3D models (Tripo) for hero pieces.** Only if box and turnaround leave a piece that still reads badly. It needs a style test first (doc 44 D2's warning about smooth meshes beside pixel sprites).
+- **Per-chest contents.** Parked on design grounds (§3.2), not cost.
+- **Diagonal turnaround views.** The walk camera never shows them (§2.5); only a free camera would.
+- **A stored elevation per placement (stacking).** §2.6.
+- **The yard in 3D.** The plot is a district map with terrain and colliders authored in Tiled. Interiors first.
+- **More crops.** Max Reviver, Oran Berry, Apple: one `CROPS` row each, once the Reviver bed has been played. The daily cap is per plot, so a new crop shares it unless the owner says otherwise.
+- **Comfort score.** A per-room number from pieces, sets and light. Now that the home may give benefits, it could scale one, but not before §4.2's two have been played.
+- **Set bonuses beyond cosmetics.** For example, a completed bedroom set raising the rested bonus. Same condition as the comfort score.
+- **Trophy display.** First clears grant a surface trophy for `trophy_shelf`. It needs trophy art.
 - **Recipe prize kind on the yard and pond walls.** Doc 53 CR-8, unbuilt.
-- **A "Storage Chest" starter recipe.** A bigger crafted chest as the first
-  thing a new player makes. Under the owner's gating rule it would take the
-  Wares `chest` off the counter if it reused that row, so it needs a new
-  row and art.
-- **Breaking furniture down into materials, and harvesting trees.** Doc 53
-  §2.4's follow-ups.
-- **Visitor guestbook.** A visitor leaves a stamp the host sees. It needs
-  a write to the host's save from a peer, which is MP-1's line, so it needs
-  a design.
-- **Set bonuses beyond cosmetics.** §6 Q2.
+- **A "Storage Chest" starter recipe.** A bigger crafted chest as a new player's first make. It needs a new row and art.
+- **Breaking furniture down into materials, and harvesting trees.** Doc 53 §2.4.
+- **Visitor guestbook.** It needs a peer write into the host's save, which crosses MP-1's line, so it needs a design first.
 
 ---
 
-## §6 Questions for the owner
+## §6 Owner decisions, 2026-10-07
 
-**Q1. When does 3D become the default home renderer?**
+**Q1. When does 3D become the default home renderer? — Now.** #1651 flips the default for the editor. Walk mode is the default the day it ships (H58-W6), with no further gate. 2D stays selectable forever (the room toggle, V / L3, and the stored preference), and it is the only renderer on a device that fails the gate.
 
-- *Recommendation:* once walk mode (§1), the box kind (§2.3) and the first
-  turnaround batch are live, flip the default to 3D on devices that pass
-  the gate. 2D stays selectable forever (the room toggle and the
-  preference), and stays the only renderer on devices that fail the gate.
-- *Alternative:* keep 2D the default and let players opt in.
-- The flip is one ticket (H58-W6), filed blocked on this answer.
+**Q2. May a home give back more than cosmetics? — Yes.** The owner: "being able to grow Reviver Seeds in a yard or some other simple buff".
+- Doc 31's "never a combat or economy stat" rule is amended for exactly two features, both in §4.2: the Reviver Seed bed and Well rested.
+- Both are bounded daily, never apply in spars, the dojo or the Pit, and keep every number in `balance.config.ts`.
+- Room effects stay cosmetic-plus.
+- The options not picked stay unbuilt: visitor tips (money-like), crafting discounts (economy-like) and recruit appeal. Any of them is a new owner decision.
 
-**Q2. May a home ever give back more than cosmetics?**
-
-Room effects are "never a combat or economy stat" (doc 31), and the
-first slice keeps that. The options, so they are written down rather than
-picked:
-
-- (a) **None.** The home is self-expression plus a crafting workshop.
-  This is today's rule.
-- (b) **Well rested.** Sleeping in a finished bedroom (a completed set with
-  a bed) gives the next dungeon run a small non-stat comfort, such as
-  starting with a full belly. It touches the run, so it is a balance
-  decision.
-- (c) **Visitor tips.** A friend's visit pays the host Poké or a
-  material. *Money-like:* it creates an incentive to farm visits.
-- (d) **Crafting discounts.** A completed workshop set makes one input of
-  a recipe free. *Economy-like:* doc 53 §7's invariants would need a third
-  one.
-- (e) **Recruit appeal.** A finished room raises the odds of a
-  resident-flavoured recruit. It touches recruitment.
-- *Recommendation:* (a) for the first slice. If the owner wants a reward,
-  (b) is the only option that is not money-like.
+**Q3. A save migration is acceptable.** The owner: "we don't have many players yet, so we should opt to make larger improvements". What it changed in this plan:
+- footprints may grow, reconciled on load (§2.6);
+- four-way rotation needed no migration at all (§2.6);
+- the chest stays one pool on its design merits (§3.2).
 
 ---
 
@@ -653,28 +620,40 @@ ticket. The walk tickets and the furniture-kind tickets come before any
 art spend. The turnaround renderer is proved on the one sheet that already
 exists (the Driftwood Table) before the operator generates anything more.
 
-| Id | Deliverable | After |
-|---|---|---|
-| H58-C1 | The home chest opens home storage only (§3.2) | — |
-| H58-W1 | `PhaserLoopPark` can keep the loop stepping headless (§1.2) | — |
-| H58-W2 | The room scene publishes `Home3dRoomFrame` (§1.2) | — |
-| H58-F1a | `view3d` / `boxTop` / `turnaround` fields, `furniture3dKind`, and the audit's `kind3d` column (§2.4) | — |
-| H58-A1 | **Art (operator):** upload the Driftwood turnaround pilot (§2.5) | — |
-| H58-L1 | Furniture sets: table, resolver, room effects (§4.2.1) | — |
-| H58-L4 | Recipe discovery on the biome haul (§4.2.3) | — |
-| H58-W3 | Actors move in the 3D view from the frame | W2 |
-| H58-F1b | Box cuts measured and written on the ~44 rows (§2.4) | F1a |
-| H58-F2 | The box renderer (§2.3) | F1a |
-| H58-W4 | Walk mode: in place, headless Phaser, camera, toggle, lifecycle (§1.3–1.5) | W3, W1 |
-| H58-F3 | The turnaround renderer, on the Driftwood pilot | F2, A1 |
-| H58-L2 | Sets in the editor: announcement and Sets panel | L1 |
-| H58-L3 | Residents notice a finished room (§4.2.2) | L1 |
-| H58-W5 | Walk-mode parity: prompt chip, description, reduced motion, draw-call budget (§1.7–1.8) | W4 |
-| H58-A2 | **Art (operator):** turnaround batch 1, rows 1–10 | F3 |
-| H58-F4 | Wire batch 1 | A2 |
-| H58-A3 | **Art (operator):** turnaround batch 2, rows 11–28 | F4 |
-| H58-F5 | Wire batch 2 | A3 |
-| H58-W6 | 3D becomes the default home renderer (**owner, §6 Q1**) | W5, F2, F4 |
+| Id | Ticket | Deliverable | After |
+|---|---|---|---|
+| H58-C1 | #1655 | The home chest opens home storage only (§3.2) | — |
+| H58-W1 | #1656 | `PhaserLoopPark` can keep the loop stepping headless (§1.2) | — |
+| H58-W2 | #1657 | The room scene publishes `Home3dRoomFrame` (§1.2) | — |
+| H58-F1a | #1658 | 3D-kind fields, `furniture3dKind`, the audit's `kind3d` (§2.4) | — |
+| H58-A1 | #1659 | **Art (operator):** upload the Driftwood pilot (§2.5) | — |
+| H58-L1 | #1660 | Furniture sets: table, resolver, room effects (§4.2) | — |
+| H58-L4 | #1661 | Recipe discovery on the biome haul (§4.2) | — |
+| H58-W3 | #1662 | Actors move in the 3D view | W2 |
+| H58-F1b | #1663 | Box cuts measured and written (§2.4) | F1a |
+| H58-F2 | #1664 | The box renderer (§2.3) | F1a |
+| H58-W4 | (#—) | Walk mode (§1.3–1.5) | W3, W1 |
+| H58-F3 | (#—) | The turnaround renderer, view by rotation, on the pilot | F2, A1 |
+| H58-L2 | (#—) | Sets in the editor | L1 |
+| H58-L3 | (#—) | Residents notice a finished room | L1 |
+| H58-W5 | (#—) | Walk-mode parity (§1.7–1.8) | W4 |
+| H58-R1 | (#—) | Box pieces turn four ways in 3D and 2D (§2.6) | F1b, F2 |
+| H58-R2 | (#—) | Turnaround pieces draw turned views in 2D (§2.6) | R1, F3 |
+| H58-A2 | (#—) | **Art (operator):** batch 1, 38 views (§2.5) | F3 |
+| H58-F4 | (#—) | Wire batch 1 | A2, R2 |
+| H58-A3 | (#—) | **Art (operator):** batch 2, 40 views (§2.5) | F4 |
+| H58-F5 | (#—) | Wire batch 2 | A3 |
+| H58-W6 | (#—) | Walk mode is the default when it ships (§6 Q1) | W5, #1651 |
+| H58-D1 | (#—) | This revision | — |
+| H58-M1 | (#—) | Layout reconcile on load (§2.6) | — |
+| H58-M2 | (#—) | The statues take 2×1 (§2.6) | M1 |
+| H58-S1 | (#—) | Every box piece is a surface host (§2.6) | F1b, F2 |
+| H58-G1 | (#—) | Crop beds: rules and the Reviver bed row (§4.2) | — |
+| H58-G2 | (#—) | Tending and harvest with the daily cap (§4.2) | G1 |
+| H58-GA | (#—) | **Art (operator):** the Reviver crop sprite | — |
+| H58-G3 | (#—) | The Reviver bed recipe and its art | GA, G1, L4 |
+| H58-B1 | (#—) | Well rested: a night in your bed marks you rested (§4.2) | — |
+| H58-B2 | (#—) | Well rested raises the next expedition's max belly (§4.2) | B1 |
 
 ## §8 Found here, not in the request
 
@@ -708,3 +687,4 @@ exists (the Driftwood Table) before the operator generates anything more.
    `chest`, `storage_box` and the three blocks all have a standing height
    of 0 by the formula. So the cut cannot be derived from the registry,
    and H58-F1b measures it from the pixels.
+9. **Every run already starts with a full belly** (`startDungeon`, `dungeon-turn.store.ts`). So the owner's example rested bonus would change nothing, and §4.2's Well rested raises the max instead.
