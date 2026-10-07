@@ -200,6 +200,8 @@ export class DialogService {
     private readonly openCount = signal(0);
     /** When the last dialog closed — back-to-back opens are continuations. */
     private lastClosedAt = 0;
+    /** The last pad press the dialog layer acted on (see `handledPadPress`). */
+    private lastHandledPadEvent: object | null = null;
     /** The yes/no prompts' answer gates (`confirm()`), by the ref they guard. */
     private readonly confirmGraces = new WeakMap<DialogRef<unknown>, ConfirmGrace>();
     /** The same gates for the claims that asked for one (`guardConfirm`). */
@@ -275,6 +277,7 @@ export class DialogService {
             const confirmAnswers =
                 event.action === PAD_ACTIONS.CONFIRM ? this.trackPadConfirm(event.type) : true;
             if (event.type !== 'down' || !this.driving() || this.selfDriven()) return;
+            this.lastHandledPadEvent = event;
             switch (event.action) {
                 case PAD_ACTIONS.UP:
                     if (!this.forwardToArrowOwner('ArrowUp')) this.stepVertical(-1);
@@ -590,6 +593,18 @@ export class DialogService {
      * claims the pad — that panel is a sibling overlay, so it contains
      * nothing of the dialog it was opened from.
      */
+    /**
+     * Did the dialog layer already act on this pad press? It subscribes to
+     * the pad before any overlay does, and CDK closes a dialog
+     * synchronously, so when B (or A on a "Done") closes the top dialog, an
+     * overlay under it receives the SAME event with no dialog open any
+     * more. Without this check one B closed the Controls dialog and then
+     * the home editor under it.
+     */
+    handledPadPress(event: object): boolean {
+        return event === this.lastHandledPadEvent;
+    }
+
     drivesInput(element: Element | null): boolean {
         return !!element && (this.topPane()?.contains(element) ?? false);
     }

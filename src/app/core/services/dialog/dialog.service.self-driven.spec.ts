@@ -129,4 +129,30 @@ describe('DialogService — a self-driven claim', () => {
         buttons.next({ action: PAD.CANCEL, type: 'down' });
         expect(cancel).toHaveBeenCalledOnce();
     });
+    /**
+     * `handledPadPress`: the dialog layer subscribes to the pad first and
+     * CDK closes synchronously, so the B that closes a dialog reaches an
+     * overlay under it with nothing open any more. The overlay asks this to
+     * tell "B closed the dialog" from "B, for me" (the home editor's
+     * Controls, owner 2026-10-07).
+     */
+    it('names the pad press it acted on, and only that one', () => {
+        const { cancel } = claim(false);
+        const press = { action: PAD.CANCEL, type: 'down' as const };
+        buttons.next(press);
+        expect(cancel).toHaveBeenCalledOnce();
+        expect(service.handledPadPress(press)).toBe(true);
+        expect(service.handledPadPress({ action: PAD.CANCEL, type: 'down' })).toBe(false);
+    });
+
+    it('does not claim a press it stood down for (a self-driven surface, or nothing up)', () => {
+        const { release } = claim(true);
+        const forSurface = { action: PAD.CANCEL, type: 'down' as const };
+        buttons.next(forSurface);
+        expect(service.handledPadPress(forSurface)).toBe(false);
+        release();
+        const forNobody = { action: PAD.CANCEL, type: 'down' as const };
+        buttons.next(forNobody);
+        expect(service.handledPadPress(forNobody)).toBe(false);
+    });
 });
