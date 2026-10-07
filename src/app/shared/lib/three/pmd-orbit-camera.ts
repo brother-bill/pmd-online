@@ -17,8 +17,8 @@ export interface PullVector {
 
 /**
  * The numbers an orbit is made of — every rate, clamp and start the camera
- * reads. Each view hands in its own (`FISHING_3D.orbit` is the lake's, and
- * the café's today), so a new view tunes its camera without touching the
+ * reads. Each view hands in its own (`FISHING_3D.orbit` is the lake's,
+ * `HOME_3D.orbit` the home's), so a new view tunes its camera without touching the
  * lake's. A config with more keys (the lake's pivot and look-ahead, which
  * its scene reads) fits as it is.
  */
@@ -35,7 +35,7 @@ export interface OrbitConfig {
     /**
      * Radians. A view whose scenery has no back (the home's card art, ticket
      * #1583) keeps the camera in a front arc; absent, it orbits all the way
-     * round, as the lake and the café do.
+     * round, as the lake does.
      */
     readonly minAzimuth?: number;
     readonly maxAzimuth?: number;

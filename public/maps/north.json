@@ -2075,15 +2075,6 @@
      "point": true,
      "rotation": 0,
      "visible": true
-    },
-    {
-     "id": 281,
-     "name": "restaurant-3d",
-     "x": 824.0,
-     "y": 122.0,
-     "point": true,
-     "rotation": 0,
-     "visible": true
     }
    ],
    "visible": true,

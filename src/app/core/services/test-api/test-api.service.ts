@@ -64,7 +64,6 @@ import { ALL_INPUT_ACTIONS } from '../../../shared/config/input-bindings.config'
 import type { InputAction } from '../../../shared/config/input-bindings.config';
 import { FishingService } from '../fishing/fishing.service';
 import { PondOverlayService } from '../fishing/pond-overlay.service';
-import { Cafe3dOverlayService } from '../restaurant/cafe-3d-overlay.service';
 import { Home3dOverlayService } from '../home/home-3d-overlay.service';
 import { FISHING_JUNK } from '../../../shared/config/fishing.config';
 import { RhythmService } from '../rhythm/rhythm.service';
@@ -210,12 +209,9 @@ function sceneObjectKeys(object: unknown): string[] {
 
 /**
  * Town stations e2e can open directly — the same components and data the
- * scene that owns each one opens. The pond and the 3D café are here by name
- * only: each is a full-view overlay rather than a dialog (owner playtests
- * 2026-09-27), so `openHubStation('pond')` puts up `PondOverlayService` and
- * `openHubStation('restaurant-3d')` puts up `Cafe3dOverlayService` instead.
- * The café's door checks (is it open, the renderer preference) are the
- * Guild Grounds' — `openDistrictStation('restaurant-3d')` walks through them.
+ * scene that owns each one opens. The pond is here by name only: it is a
+ * full-view overlay rather than a dialog (owner playtest 2026-09-27), so
+ * `openHubStation('pond')` puts up `PondOverlayService` instead.
  *
  * Deliberately NOT keyed by map. Doc 32 §3 moved `megashop`, `dojo`, `yard`
  * and `rps` onto the Guild Grounds and `pond` and `post` onto the Landing,
@@ -303,7 +299,6 @@ export class TestApiService {
     private readonly actionService = inject(DungeonActionService);
     private readonly fishing = inject(FishingService);
     private readonly pond = inject(PondOverlayService);
-    private readonly cafe3dOverlay = inject(Cafe3dOverlayService);
     private readonly home3dOverlay = inject(Home3dOverlayService);
     private readonly rhythm = inject(RhythmService);
     private readonly chat = inject(ChatService);
@@ -1349,22 +1344,6 @@ export class TestApiService {
                 isOpen: () => this.pond.isOpen(),
             },
             /**
-             * The 3D café's full-view overlay (owner playtest 2026-09-27:
-             * not a dialog). `open()` puts it up with no door checks — it
-             * starts at the lobby panel; `close()` resolves once the view has
-             * gone, stopped its service and woken Phaser. The live renderer's
-             * own probe is `cafe3d` (state, bench, view), installed by the
-             * view once a kitchen is drawn.
-             */
-            cafe3dOverlay: {
-                open: () => {
-                    void this.cafe3dOverlay.open();
-                    return true;
-                },
-                close: () => this.cafe3dOverlay.close(),
-                isOpen: () => this.cafe3dOverlay.isOpen(),
-            },
-            /**
              * The home editor's 3D view (ticket #1583). `enable()` turns the
              * feature on for THIS page — `BALANCE.home3dEnabled` ships off,
              * and the suite has to see the toggle without a build of its
@@ -1600,12 +1579,11 @@ export class TestApiService {
                 // with no hint of which test had caused it.
                 this.gallery.setOpen(false);
                 this.homeEditor.close();
-                // The pond and the café are AWAITED: each 3D view wakes
+                // The pond and the home view are AWAITED: each 3D view wakes
                 // Phaser's loop as it is destroyed, a change detection after
                 // the close, and that wake must land before the park below
                 // rather than after it.
                 await this.pond.close();
-                await this.cafe3dOverlay.close();
                 await this.home3dOverlay.close();
                 this.home3dOverlay.setForced(false);
                 const scene = this.scenes.getCurrentScene() as unknown as {
@@ -1710,13 +1688,9 @@ export class TestApiService {
              * any scene — it is the dialog, not the counter (doc 32 §3 moved
              * four of these onto the Guild Grounds).
              */
-            openHubStation: (station: keyof typeof HUB_STATION_DIALOGS | 'pond' | 'restaurant-3d') => {
+            openHubStation: (station: keyof typeof HUB_STATION_DIALOGS | 'pond') => {
                 if (station === 'pond') {
                     void this.pond.open();
-                    return true;
-                }
-                if (station === 'restaurant-3d') {
-                    void this.cafe3dOverlay.open();
                     return true;
                 }
                 const entry = HUB_STATION_DIALOGS[station];

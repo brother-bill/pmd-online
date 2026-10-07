@@ -9,7 +9,6 @@ import { InputDeviceService } from '../../../../../core/services/input/input-dev
 import { RestaurantPlanningService } from '../../../../../core/services/restaurant/restaurant-planning.service';
 import { INPUT_ACTIONS } from '../../../../config/input-bindings.config';
 import { acceptsTypedText } from '../../../../lib/input/typed-text';
-import { FullViewPanels } from '../../full-view/full-view-panels';
 import { RestaurantPlanningComponent } from './restaurant-planning.component';
 
 /** The pad's "open the planner", namespaced — the home editor's Y, read from the bindings. */
@@ -25,12 +24,6 @@ const PAD_OPEN = 'pmdPlanningOpen';
  * editor's "open the editor" binding (F / Y by default): it is the same
  * interaction model (§15.2), a remap reaches both, and neither Y nor F is a
  * kitchen verb (E / A interact, Space / X work).
- *
- * Inside the 3D café's full view (`FullViewPanels` is provided there) the
- * planner opens as a docked panel over the kitchen instead of a CDK dialog
- * stacked on the surface, and "is something else up" means a panel or a
- * CDK prompt — never the surface's own modal hold, which is up the whole
- * time and would otherwise keep F and Y dead.
  */
 @Component({
     selector: 'app-restaurant-planning-dock',
@@ -77,7 +70,6 @@ export class RestaurantPlanningDockComponent {
     private readonly bindings = inject(InputBindingsService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly gamepad = inject(LibGamepadService);
-    private readonly panels = inject(FullViewPanels, { optional: true });
 
     private ref: { close(): void } | null = null;
     private openedFor: string | null = null;
@@ -139,29 +131,13 @@ export class RestaurantPlanningDockComponent {
         this.openPanel();
     }
 
-    /** A dialog, or a panel over the full view, is up: the hotkeys stand down. */
+    /** A dialog is up: the hotkeys stand down. */
     private somethingElseUp(): boolean {
-        if (!this.panels) return this.dialogs.hasOpenDialogs();
-        return this.panels.stack().length > 0 || this.dialogs.hasOpenPanes();
+        return this.dialogs.hasOpenDialogs();
     }
 
     protected openPanel(): void {
         if (this.ref || !this.planning.active()) return;
-        if (this.panels) {
-            // The same docked, backdrop-free planner, as a panel over the
-            // 3D kitchen: the room stays in view and a chef can walk it.
-            const panel = this.panels.open(RestaurantPlanningComponent, {
-                modal: false,
-                ariaLabel: this.t('story.restaurant.planning.title'),
-            });
-            this.ref = panel;
-            this.open.set(true);
-            panel.closed.subscribe(() => {
-                this.ref = null;
-                this.open.set(false);
-            });
-            return;
-        }
         // Docked on the right with no backdrop: the room stays in view, and
         // a tap on it reaches the layout editor's layer.
         const ref = this.dialogs.open(RestaurantPlanningComponent, {

@@ -11,9 +11,9 @@ const HOME_RENDERERS: readonly HomeRenderer[] = ['2d', '3d'];
  * Which picture of the room the home editor shows on this device (ticket
  * #1583): the 2D room, where the editing happens, or the view-only 3D one.
  *
- * Presentation only, like `CafeRendererPreferenceService`: it lives in
- * localStorage and never enters the save, a home snapshot or a party
- * message, so a visitor never inherits it and a second device starts on 2D.
+ * Presentation only: it lives in localStorage and never enters the save, a
+ * home snapshot or a party message, so a visitor never inherits it and a
+ * second device starts on 2D.
  * 2D is the default and the safe answer to anything unreadable.
  */
 @Injectable({ providedIn: 'root' })

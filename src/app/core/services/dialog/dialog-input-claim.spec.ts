@@ -99,7 +99,7 @@ describe('DialogService.claimInput — a panel that takes the pad', () => {
     });
 
     it('a dialog opened OVER a claim takes B — a prompt raised over a full-view surface', () => {
-        // The pond and the 3D café claim the pad for as long as they are up.
+        // A full-view surface (the pond) claims the pad for as long as it is up.
         // A CDK prompt they raise afterwards is on top of them on screen, and
         // the pad has to follow it there rather than keep walking the surface.
         const surfaceCancel = vi.fn();

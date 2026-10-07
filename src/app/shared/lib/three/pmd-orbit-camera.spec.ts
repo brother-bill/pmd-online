@@ -1,7 +1,6 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { describe, expect, it } from 'vitest';
 
-import { CAFE_3D } from '../../config/cafe-3d.config';
 import { FISHING_3D } from '../../config/fishing-3d.config';
 import { PmdOrbitCamera, type OrbitConfig } from './pmd-orbit-camera';
 
@@ -155,9 +154,5 @@ describe('PmdOrbitCamera — an injected orbit config', () => {
         // The right stick still orbits.
         const right = held.step(1, { axes: [0, 0, 1, 0], buttons } as unknown as Gamepad);
         expect(right.az).not.toBe(CUSTOM.startAzimuth);
-    });
-
-    it('the café still orbits on the lake numbers it shipped with', () => {
-        expect(CAFE_3D.orbit).toBe(FISHING_3D.orbit);
     });
 });
