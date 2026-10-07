@@ -54,9 +54,9 @@ describe('artSize (doc 31 §2.3)', () => {
         expect(artSize(artless(), 1)).toEqual({ w: 1 * CELL_PX, h: 3 * CELL_PX });
     });
 
-    it('uses a declared art size as is — the statues are 32² on one cell', () => {
+    it('uses a declared art size as is — the statues are 32² on two cells', () => {
         const statue = getFurnitureDef('statue_guild')!;
-        expect(statue.footprint).toEqual({ w: 1, h: 1 });
+        expect(statue.footprint).toEqual({ w: 2, h: 1 });
         expect(artSize(statue, 0)).toEqual({ w: 32, h: 32 });
     });
 
@@ -278,15 +278,17 @@ describe('the ground shadow (doc 31 §1)', () => {
     });
 
     it('sizes the blob from the FOOTPRINT, not from the picture', () => {
-        // A statue is 32² of art on a 16px base: the thing it touches the
-        // floor with is one cell wide, and so is its shadow.
+        // The statue occupies two floor cells, so its shadow spans both;
+        // the feet offset lowers the picture without moving its contact line.
         const statue = getFurnitureDef('statue_guild')!;
         const blob = shadowBox(statue, at('statue_guild', 4, 4), ORIGIN);
-        expect(blob.w).toBe(CELL_PX * 0.75);
+        expect(blob.w).toBe(2 * CELL_PX * 0.75);
         expect(blob.h).toBeLessThan(CELL_PX);
         // Under the feet, not under the row behind them.
         const box = propDrawBox(statue, at('statue_guild', 4, 4), ORIGIN);
         expect(blob.x).toBe(box.x);
+        expect(box.feet).toBe(3);
+        expect(blob.y).toBe(box.y - 3 - 2);
         expect(blob.y).toBeLessThan(box.y);
         expect(box.y - blob.y).toBeLessThan(CELL_PX / 2);
     });

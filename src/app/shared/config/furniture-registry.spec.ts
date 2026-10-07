@@ -398,7 +398,7 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
         }
     });
 
-    it('lands the 2026-10-06 front-on redraws: new key, 2/3 of the source, a footprint that only shrank', () => {
+    it('lands the 2026-10-06 front-on redraws: new key, 2/3 of the source, declared footprint changes', () => {
         // docs/art/front-redraw-2026-10-06.json: 31 pieces of the new-art
         // list redrawn front-on and uploaded under new keys, so the old key
         // keeps serving a rollback.
@@ -416,15 +416,27 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
                 w: Math.round((piece.sourcePx.w * 2) / 3),
                 h: Math.round((piece.sourcePx.h * 2) / 3),
             });
-            const shrunk = piece.footprint;
-            if (shrunk) {
-                expect(def.footprint, piece.id).toEqual(shrunk.to);
-                expect(shrunk.to.w, piece.id).toBeLessThanOrEqual(shrunk.from.w);
-                expect(shrunk.to.h, piece.id).toBeLessThanOrEqual(shrunk.from.h);
+            const footprintChange = piece.footprint;
+            if (footprintChange) {
+                expect(def.footprint, piece.id).toEqual(footprintChange.to);
             }
             // Redrawn front-on, so no longer judged to show a side face.
             expect(JUDGED_SIDE_FACE[piece.id], piece.id).toBeUndefined();
         }
+    });
+
+    it.each(['statue_guild', 'statue_dungeon', 'statue_friend'])('gives %s two cells with unchanged art and a clear projection audit', id => {
+        const def = getFurnitureDef(id)!;
+        expect(def.footprint).toEqual({ w: 2, h: 1 });
+        expect(def.art).toEqual({ w: 32, h: 32 });
+        expect(def.rotations).toBe(1);
+        expect(allowedRotations(def)).toEqual([0]);
+        const row = PROJECTION_AUDIT.rows.find(row => row.id === id);
+        expect(row).toBeDefined();
+        expect(row?.footprint).toEqual(def.footprint);
+        expect(row?.art).toEqual(def.art);
+        expect(row?.findings).toEqual([]);
+        expect(row?.verdict).toEqual({ kind: 'ok' });
     });
 
     it('passes the projection audit on every redraw, with four-way box views', () => {

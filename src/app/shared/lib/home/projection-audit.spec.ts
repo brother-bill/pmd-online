@@ -147,10 +147,9 @@ describe('(a) width against the footprint', () => {
         expect(audit.verdict).toEqual({ kind: 'fix-anchor', art: { w: 16, h: 16 } });
     });
 
-    it('asks for new art when narrowing would squash it — the statues', () => {
-        const statue = getFurnitureDef('statue_guild')!;
-        expect(statue.art).toEqual({ w: 32, h: 32 });
-        const audit = auditRow(statue, block(32, 32));
+    it('asks for new art when narrowing a one-cell fixture would squash it', () => {
+        const narrow = row({ footprint: { w: 1, h: 1 }, art: { w: 32, h: 32 }, feet: 0 });
+        const audit = auditRow(narrow, block(32, 32));
         expect(audit.verdict.kind).toBe('new-art');
         expect(audit.verdict.kind === 'new-art' && audit.verdict.reason).toMatch(/^\(a\)/);
     });
