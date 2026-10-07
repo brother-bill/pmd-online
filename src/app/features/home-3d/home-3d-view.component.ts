@@ -176,7 +176,6 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
         .interrupted { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; gap: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); text-align: center; background: #17130f; }
         .interrupted p { margin: 0; line-height: 1.35; }
         .interrupted .pmd-button { min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
-        .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
     `],
 })
 export class Home3dViewComponent {

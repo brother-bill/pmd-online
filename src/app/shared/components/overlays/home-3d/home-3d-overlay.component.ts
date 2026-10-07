@@ -104,17 +104,6 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1.35;
             }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                margin: -1px;
-                padding: 0;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-                border: 0;
-            }
             /* Never under a 44 x 44 CSS px target for touch (2.5.8 asks 24),
                divided by the zoom. */
             .bar-button {

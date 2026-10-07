@@ -405,7 +405,8 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                          button does on THIS pane, read off the player's
                          bindings. It was on screen until 2026-10-07 and is
                          the Controls dialog's job now; a reader keeps the
-                         state-following version, which costs no space. -->
+                         state-following version, which costs no space.
+                         (.sr-only is the global one, ngx-ui's theme.) -->
                     @if (legend().length > 0) {
                     <ul class="legend sr-only" [attr.aria-label]="t('story.home.editor.legend.label')">
                         @for (entry of legend(); track entry.label) {
@@ -979,18 +980,6 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             .controls-hint-text {
                 flex: 1 1 auto;
                 min-width: 0;
-            }
-
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                margin: -1px;
-                padding: 0;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-                border: 0;
             }
 
             /* The editor talking back, visible. Reserves its line whether or
