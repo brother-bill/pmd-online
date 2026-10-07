@@ -26,7 +26,7 @@ import PROJECTION_AUDIT from '../../../../docs/art/furniture-projection-audit.js
 import OBJECTS_MANIFEST from '../../../testing/fixtures/objects-manifest.json';
 import { artSize } from '../lib/home/furniture-draw';
 import { furniture3dKind } from '../lib/home/furniture-3d-kind';
-import { JUDGED_SIDE_FACE } from '../lib/home/projection-audit';
+import { JUDGED_SIDE_FACE, isBoxCandidate } from '../lib/home/projection-audit';
 import { FRONT_REDRAWS, landedArt } from '../../../testing/front-redraw';
 
 describe('furniture registry (doc 22 §5.1/§8)', () => {
@@ -356,6 +356,18 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
             };
             const { footprint, rotations, art, sheet, kind3d } = row;
             expect({ footprint, rotations, art, sheet, kind3d }, `${def.id}: ${RERUN}`).toEqual(drawn);
+            // Doc 58 §2.4: a measured cut for every box candidate, and only for them.
+            expect('boxTopProposed' in row, `${def.id}: ${RERUN}`).toBe(isBoxCandidate(def));
+        }
+    });
+
+    it('writes on each box row the cut the audit measured (doc 58 §2.3)', () => {
+        // `boxTop` is confirmed on the contact sheet, never typed in: a row
+        // whose number differs from the measurement was not cut by the rule.
+        for (const def of all) {
+            if (def.boxTop === undefined) continue;
+            const row = audited.get(def.id)!;
+            expect('boxTopProposed' in row && row.boxTopProposed, `${def.id}: ${RERUN}`).toBe(def.boxTop);
         }
     });
 
