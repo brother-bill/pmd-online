@@ -263,8 +263,13 @@ test('walks with real arrow keys in 3D, collides with a placed table and crafts 
     await standInTheCabin(page);
     const result = await place(page, 'crafting_table', 3, 3);
     expect(result.placed, result.announcement ?? 'Crafting Table placement').toBe(true);
-    // V reaches the room scene's binding. No editor or modal is opened.
-    await page.keyboard.press('v');
+    // Read the room's configured binding, so remaps and future defaults
+    // exercise the same real keyboard path. No editor or modal is opened.
+    const viewKey = await page.evaluate(() =>
+        (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0],
+    );
+    expect(viewKey).toBeTruthy();
+    await page.keyboard.press(viewKey);
     const host = page.locator('app-home-3d-walk-host');
     await expect(host.locator('canvas')).toBeVisible({ timeout: 30_000 });
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d?.state().frames ?? 0)).toBeGreaterThan(1);

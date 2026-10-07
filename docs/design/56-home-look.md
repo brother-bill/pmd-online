@@ -228,8 +228,9 @@ it. `BALANCE.home3dEnabled` is on since step 3. Since 2026-10-07 the editor
 opens in 3D for a player who has never chosen.**
 
 - **The toggle** is a native button in the home editor, "3D view", with
-  `aria-pressed` and its own bindable action `home.view-3d` (V / L3). The 3D
-  view's bar mirrors it with "2D view", and Escape, B and V lead back too.
+  `aria-pressed` and its own bindable action `home.view-3d` (J / L3). The 3D
+  view's bar mirrors it with "2D view", and Escape, B and the configured
+  view key (J by default) lead back too.
   The choice is stored in `localStorage` `pmd:home-renderer`
   (`HomeRendererPreferenceService`), never in the save or on the wire, and
   only when the player presses the toggle. With nothing stored the editor
