@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { DialogService } from './dialog.service';
 import type {
     StoryLine,
+    StorySpeaker,
     StoryTextData,
     StoryTextResult,
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
@@ -146,6 +147,15 @@ export class StorySayService {
         });
         const picks = await firstValueFrom(ref.closed);
         return picks ?? {};
+    }
+
+    /**
+     * The speaker of the line the managed box is showing; null when no box is
+     * open or the line has no speaker (a narrator). Read per frame by the
+     * boss scene's camera, so it is a signal read, never a DOM query.
+     */
+    currentSpeaker(): StorySpeaker | null {
+        return this.box?.speaker() ?? null;
     }
 
     /** Close the box now, if one is open (scene handoffs, cutscene ends). */

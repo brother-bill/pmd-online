@@ -1,0 +1,107 @@
+/**
+ * What a scripted scene's camera has to frame AROUND: the overlays drawn on
+ * top of the canvas, as CSS-px page rects (`cutscene-framing.ts` converts
+ * them to the camera's view px).
+ *
+ * Two sources, used in this order:
+ *
+ * 1. `measureSceneCovers()` — the live DOM: the story box and its floating
+ *    face (`app-story-text-dialog`, `.portrait-frame`), and the dungeon HUD's
+ *    top bar (`app-dungeon-status-panel`, `app-dungeon-minimap`).
+ * 2. `estimateStoryBoxCovers()` — the story box before one has opened, from
+ *    the same numbers its stylesheet is authored in: bottom-pinned
+ *    (styles.scss), `640px` wide clamped to the screen less 64px, the face
+ *    `STORY_PORTRAIT.aboveOffset` above it, all multiplied by the pane's
+ *    `zoom: var(--ui-magnification)`. The height is an assumption
+ *    (`BALANCE.bossSceneCamera.storyBoxDesignPx`, a two-line box); the
+ *    scene replaces it with the measured box as soon as there is one.
+ *
+ * Nothing here changes the HUD or the dialog — it only reads where they are.
+ */
+
+import { BALANCE } from '../../../config/balance.config';
+import { STORY_PORTRAIT } from '../../../components/dialog/story-text-dialog/story-portrait-placement';
+
+/** A page rect, CSS px — `DOMRect`'s shape. */
+export interface CssRect {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+}
+
+/** `.cdk-global-overlay-wrapper`'s gutter (styles.scss), safe-area insets aside. */
+const OVERLAY_GUTTER_PX = 16;
+/** `.cdk-overlay-pane:has(app-story-text-dialog)`'s margin-bottom, authored px. */
+const STORY_PANE_MARGIN_BOTTOM = 12;
+/** `.story-box`'s width, authored px, and the 32px-a-side clamp on it. */
+const STORY_BOX_WIDTH = 640;
+const STORY_BOX_EDGE_CLEARANCE = 64;
+/** `.portrait-frame { right: 8px }`. */
+const STORY_PORTRAIT_RIGHT = 8;
+
+/**
+ * The story box and its face as they will sit on a `viewportWidth` x
+ * `viewportHeight` page at `magnification` (`--ui-magnification`), CSS px.
+ */
+export function estimateStoryBoxCovers(
+    viewportWidth: number,
+    viewportHeight: number,
+    magnification: number,
+    boxDesignHeight: number = BALANCE.bossSceneCamera.storyBoxDesignPx,
+): CssRect[] {
+    const m = magnification;
+    const width = Math.min(STORY_BOX_WIDTH * m, viewportWidth - STORY_BOX_EDGE_CLEARANCE);
+    const height = boxDesignHeight * m;
+    const bottom = viewportHeight - OVERLAY_GUTTER_PX - STORY_PANE_MARGIN_BOTTOM * m;
+    const box: CssRect = {
+        left: (viewportWidth - width) / 2,
+        top: bottom - height,
+        width,
+        height,
+    };
+    const size = STORY_PORTRAIT.size * m;
+    const face: CssRect = {
+        left: box.left + box.width - STORY_PORTRAIT_RIGHT * m - size,
+        top: box.top - STORY_PORTRAIT.aboveOffset * m,
+        width: size,
+        height: size,
+    };
+    return [box, face];
+}
+
+function visibleRect(el: Element): CssRect | null {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
+}
+
+function measureAll(doc: Document, selector: string): CssRect[] {
+    const out: CssRect[] = [];
+    doc.querySelectorAll(selector).forEach(el => {
+        const r = visibleRect(el);
+        if (r) out.push(r);
+    });
+    return out;
+}
+
+/** The open story box(es) and their faces, or [] when none is open. */
+export function measureStoryBoxCovers(doc: Document = document): CssRect[] {
+    return measureAll(doc, 'app-story-text-dialog, app-story-text-dialog .portrait-frame');
+}
+
+/** The dungeon HUD's top bar, element by element (the middle of it is clear). */
+export function measureHudCovers(doc: Document = document): CssRect[] {
+    return measureAll(doc, 'app-dungeon-status-panel, app-dungeon-minimap');
+}
+
+/** The live `--ui-magnification` (published on `:root`), or null before it is. */
+export function liveUiMagnification(doc: Document = document): number | null {
+    const raw = doc.documentElement.style.getPropertyValue('--ui-magnification');
+    const value = Number.parseFloat(raw);
+    return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** The lowest top edge among `rects` — "how far up the box reaches". */
+export function topmost(rects: readonly CssRect[]): number {
+    return rects.reduce((min, r) => Math.min(min, r.top), Infinity);
+}

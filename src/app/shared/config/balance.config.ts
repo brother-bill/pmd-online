@@ -1892,6 +1892,47 @@ export const BALANCE = {
      */
     dungeonCameraLerp: 0.1,
     /**
+     * The boss scene's camera (owner playtest 2026-10-07: "the boss is off
+     * screen — I only see the portrait and the box"). At `dungeonZoom.base`
+     * the 1080-px-tall view is 9 tiles of world; the boss stands 4 rows above
+     * the walk-in target, so a camera on the leader put it at the top edge,
+     * and the story box covers the bottom third. `BossSceneCamera` frames
+     * the boss, its stand-ins and the party in the strip the HUD and the box
+     * leave clear, zooming out down this ladder only as far as it must.
+     *
+     * - `minZoom` is the legibility floor. A 24-px tile at 3x is 72 game px
+     *   — on a 390-px-tall phone canvas that is 26 CSS px, about the size of
+     *   the HUD's own party icons. Below it the scene stops zooming and pans
+     *   to whoever is speaking instead.
+     * - `zoomStep` 0.5: whole and half zooms only. A half zoom draws each
+     *   texel 4 or 5 screen px wide, which FIT's own canvas scale already
+     *   does on every screen that is not exactly 1920x1080; anything finer
+     *   than a half shimmers as the camera moves.
+     * - `marginPx` is world px kept clear round the cast (half a tile).
+     * - `easeInMs` / `easeOutMs`: into the framing as the scene opens, and
+     *   back to the leader and the dungeon's zoom before input opens.
+     *   `adjustMs` is any later re-frame — the box turned out taller than
+     *   the estimate, or the next speaker in the pan fallback.
+     * - `dialogSettleMs`: how long after a batch opens the box is measured —
+     *   past its 140 ms entry animation (styles.scss `pmd-dialog-in`).
+     * - `storyBoxDesignPx`: the box's height before one has been measured, a
+     *   two-line box in the dialog's own design px (16px padding top, 20px
+     *   bottom, 2 x 24px lines, the frame border). Only the first framing of a
+     *   visit uses it; a taller box, once measured, replaces it.
+     *
+     * Reduce motion (Settings, defaulted from the OS) cuts instead of easing.
+     */
+    bossSceneCamera: {
+        minZoom: 3,
+        zoomStep: 0.5,
+        marginPx: 12,
+        easeInMs: 700,
+        easeOutMs: 600,
+        adjustMs: 400,
+        dialogSettleMs: 250,
+        storyBoxDesignPx: 112,
+    },
+    /**
      * Floor on how often a refused zoom may re-print its HUD line, in ms.
      *
      * A wheel notch fires in bursts and a pinch fires every frame, both far
