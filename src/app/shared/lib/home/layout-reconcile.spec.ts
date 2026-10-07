@@ -68,6 +68,52 @@ describe('reconcileRooms', () => {
         expect(result.evicted[0]).toBe(later);
     });
 
+    describe.each(['statue_guild', 'statue_dungeon', 'statue_friend'])('%s saved placements', furnitureId => {
+        const statue = (instanceId: string, x: number): PlacedItem => ({
+            instanceId, furnitureId, x, y: 2, rot: 0, layer: 'object',
+            state: { stage: 'saved-state' },
+        });
+
+        it('fits a valid room with the actual registry definition', () => {
+            expect(registry.getFurnitureDef(furnitureId)?.footprint).toEqual({ w: 2, h: 1 });
+            const original = statue('valid-statue', 6);
+            const rooms = [room([original])];
+            const result = reconcileRooms(rooms, 1);
+            expect(result.rooms).toBe(rooms);
+            expect(result.rooms[0].placed[0]).toBe(original);
+            expect(result.evicted).toEqual([]);
+        });
+
+        it('returns a saved right-edge placement that no longer fits', () => {
+            const original = statue('edge-statue', 7);
+            const result = reconcileRooms([room([original])], 1);
+            expect(result.rooms[0].placed).toEqual([]);
+            expect(result.evicted).toEqual([original]);
+            expect(result.evicted[0]).toBe(original);
+            expect(result.evicted[0].state).toBe(original.state);
+            const again = reconcileRooms(result.rooms, 1);
+            expect(again.rooms).toBe(result.rooms);
+            expect(again.evicted).toEqual([]);
+        });
+
+        it('keeps the first saved placement and returns the later adjacent conflict', () => {
+            const first = statue('first-statue', 1);
+            const later = statue('later-statue', 2);
+            const rooms = [room([first, later])];
+            const result = reconcileRooms(rooms, 1);
+            expect(result.rooms[0].placed).toEqual([first]);
+            expect(result.rooms[0].placed[0]).toBe(first);
+            expect(result.rooms[0].placed[0].state).toBe(first.state);
+            expect(result.evicted).toEqual([later]);
+            expect(result.evicted[0]).toBe(later);
+            expect(result.evicted[0].state).toBe(later.state);
+            expect(rooms[0].placed).toEqual([first, later]);
+            const again = reconcileRooms(result.rooms, 1);
+            expect(again.rooms).toBe(result.rooms);
+            expect(again.evicted).toEqual([]);
+        });
+    });
+
     it('repairs an unsupported rotation to 0 while preserving instance state and metadata', () => {
         stub('piece', { rotations: 1 });
         const state = { genes: 'saved-genes', stage: 'bloom', wateredDay: '2026-10-07', birthDay: '2026-10-01' };

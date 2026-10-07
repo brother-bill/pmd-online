@@ -1312,15 +1312,13 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Orb_Purple.None',
     }),
     // ─── the three statues (doc 31 §1, unwrapped 2026-09-14) ───
-    // 32² art on a 1×1 base — the squash doc 31 §2.3 filed against
-    // `interior-set.ts`, and the first rows to carry D2's fix. One cell is
-    // the right GRID box for a statue either way (you walk past it, you do
-    // not walk around a 2×2 plinth), so the footprint was never the thing to
-    // bend: `art` is, and these three declare the full 32² the sheet draws,
-    // planted on their cell's bottom edge and overhanging one cell upward.
+    // Doc 58 §2.6: footprints may grow now that saved layouts reconcile on
+    // load. These statues occupy the two cells their unchanged 32² art covers;
+    // rejected saved placements return to home storage in save order.
     prop('statue_guild', 'Statue_Guild.None', {
-        footprint: { w: 1, h: 1 },
+        footprint: { w: 2, h: 1 },
         art: { w: 32, h: 32 },
+        feet: 3,
         layer: 'object',
         rotations: 1,
         outdoors: true,
@@ -1332,7 +1330,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Rock_Purple.None',
     }),
     prop('statue_dungeon', 'Statue_Dungeon.None', {
-        footprint: { w: 1, h: 1 },
+        footprint: { w: 2, h: 1 },
         art: { w: 32, h: 32 },
         layer: 'object',
         rotations: 1,
@@ -1345,8 +1343,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Stone_Black.None',
     }),
     prop('statue_friend', 'Statue_Friend.None', {
-        footprint: { w: 1, h: 1 },
+        footprint: { w: 2, h: 1 },
         art: { w: 32, h: 32 },
+        feet: 3,
         layer: 'object',
         rotations: 1,
         outdoors: true,
