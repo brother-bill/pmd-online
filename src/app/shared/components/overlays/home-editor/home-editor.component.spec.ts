@@ -1340,7 +1340,7 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
     it('does not exist while the feature is off', async () => {
         const ui = await setup3d({ enabled: false });
         expect(ui.button()).toBeNull();
-        const event = ui.press('v');
+        const event = ui.press(ui.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0]);
         expect(event.defaultPrevented).toBe(false);
         expect(ui.home3d.isOpen()).toBe(false);
         expect(legendOf(ui.root).some(entry => entry.includes('story.home.editor.action.view-3d'))).toBe(false);
@@ -1355,7 +1355,9 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         expect(button.disabled).toBe(false);
         expect(button.textContent).toContain('story.home.editor.action.view-3d');
         // The binding is in the legend beside every other verb.
-        expect(legendOf(ui.root)).toContain('V story.home.editor.action.view-3d');
+        expect(legendOf(ui.root)).toContain(
+            `${ui.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0].toUpperCase()} story.home.editor.action.view-3d`,
+        );
     });
 
     it('switches to 3D by click, remembering the choice on this device and not in the save', async () => {
@@ -1371,7 +1373,7 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
 
     it('switches to 3D by its key and by its pad button — the same action, remappable', async () => {
         const keyed = await setup3d();
-        const event = keyed.press('v');
+        const event = keyed.press(keyed.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0]);
         expect(event.defaultPrevented).toBe(true);
         expect(keyed.home3d.isOpen()).toBe(true);
         await keyed.home3d.show2d();
@@ -1384,7 +1386,9 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         TestBed.resetTestingModule();
 
         const remapped = await setup3d();
+        const defaultViewKey = remapped.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
         remapped.bindings.setBinding(INPUT_ACTIONS.HOME_VIEW_3D, { keys: ['k'] });
+        expect(remapped.press(defaultViewKey).defaultPrevented).toBe(false);
         expect(remapped.press('v').defaultPrevented).toBe(false);
         remapped.press('k');
         expect(remapped.home3d.isOpen()).toBe(true);
@@ -1397,7 +1401,7 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         const reason = ui.root.querySelector(`#${button.getAttribute('aria-describedby')}`);
         expect(reason?.textContent?.trim()).toBe('story.home.editor.view-3d-off.no-webgl');
         // The key is left alone rather than swallowed by a switch that cannot happen.
-        expect(ui.press('v').defaultPrevented).toBe(false);
+        expect(ui.press(ui.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0]).defaultPrevented).toBe(false);
         expect(ui.home3d.isOpen()).toBe(false);
         expect(legendOf(ui.root).some(entry => entry.includes('view-3d'))).toBe(false);
     });
