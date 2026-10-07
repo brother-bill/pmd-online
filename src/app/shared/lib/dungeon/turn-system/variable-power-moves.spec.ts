@@ -280,11 +280,10 @@ describe('the other rules read the real body', () => {
             } else {
                 gifts.hit++;
                 expect(hit.damage).toBeGreaterThan(0);
-                expect(target.stats.hp).toBe(before - hit.damage);
+                expect(target.stats.hp).toBe(Math.max(0, before - hit.damage));
             }
         }
         expect(gifts.heal).toBeGreaterThan(0);
         expect(gifts.hit).toBeGreaterThan(0);
     });
-});
 });

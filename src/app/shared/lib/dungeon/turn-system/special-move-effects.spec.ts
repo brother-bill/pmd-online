@@ -166,6 +166,9 @@ describe('fixed damage reads the real bodies (EoS parity)', () => {
 });
 
 describe('one-hit KOs', () => {
+    // A low roll: their EoS hit ratio is the lowest in the game.
+    beforeEach(() => setGameplayRng(() => 0.01));
+
     it('Fissure knocks the target out', () => {
         const { user, foe, context } = duel('Diglett', 'Machop');
         const [hit] = use(user, 'Fissure', context);

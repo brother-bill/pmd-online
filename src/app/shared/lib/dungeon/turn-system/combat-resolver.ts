@@ -1,6 +1,6 @@
 import { EventBus, AppEvents, type EventMap } from '../../../events';
 import { areHostile, isEnemy } from './entity-queries';
-import { DIR_ORDER, DIRECTION_OFFSETS, chebyshev, dirToDelta } from '../grid-util';
+import { DIR_ORDER, DIRECTION_OFFSETS, chebyshev, dirToDelta, manhattan } from '../grid-util';
 import { isDevMode } from '@angular/core';
 import {
     calculatePMDDamage,
@@ -2690,8 +2690,10 @@ export class CombatResolver {
             (context.isWalkableFor?.(body, pos) ?? true),
         );
         if (toward) {
-            // A stable sort: ties keep the clockwise order.
-            tiles.sort((a, b) => chebyshev(a, toward) - chebyshev(b, toward));
+            // Nearest by steps, then by the straighter line; a stable sort,
+            // so what is still tied keeps the clockwise order.
+            tiles.sort((a, b) =>
+                chebyshev(a, toward) - chebyshev(b, toward) || manhattan(a, toward) - manhattan(b, toward));
         }
         return tiles[0] ?? null;
     }
