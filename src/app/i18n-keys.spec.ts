@@ -242,6 +242,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
             'encore', 'infatuation', 'ingrain', 'perishSong', 'torment', 'disable',
             'napping', 'nightmare', 'blinker', 'terrified', 'muzzled', 'exposed',
             'invisible', 'magnetRise', 'whiffer', 'sleepless', 'embargo',
+            'counter', 'mirrorCoat', 'metalBurst',
         ]),
     ),
     'story.party.tactics.*.label': one(ALLY_TACTICS),

@@ -1,5 +1,5 @@
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
-import { getPMDMove, calcPMDTypeEffectiveness, pmdGenerations } from '../../pokemon-data';
+import { getPMDMove, calcPMDTypeEffectiveness, moveDamageRule, pmdGenerations } from '../../pokemon-data';
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../config/balance.config';
 import { chance, randInt, weightedIndex } from '../rng';
 import { chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../grid-util';
@@ -26,7 +26,9 @@ import {
 import {
     CURSE_MOVE,
     DECOY_MOVE,
+    BEAT_UP_MOVE,
     DEFENSIVE_STATUS_MOVES,
+    FLING_MOVE,
     INGRAIN_MOVE,
     MOVE_INFLICTED_STATUSES,
     NAPPING_MOVE,
@@ -144,6 +146,16 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
                 : BALANCE.aiScreenScoreUnmatched,
         safeguard: () => BALANCE.aiDefensiveUtilityScore,
         mist: () => BALANCE.aiDefensiveUtilityScore,
+        // The reactive states pay out only on hits of their own kind.
+        counter: s =>
+            hasMoveOfCategory(s.targets, 'Physical')
+                ? BALANCE.aiReactiveScoreMatched
+                : BALANCE.aiReactiveScoreUnmatched,
+        mirrorCoat: s =>
+            hasMoveOfCategory(s.targets, 'Special')
+                ? BALANCE.aiReactiveScoreMatched
+                : BALANCE.aiReactiveScoreUnmatched,
+        metalBurst: () => BALANCE.aiReactiveScoreMatched,
         // A free body between you and the foe — worth most when the foe is
         // already on top of you, still worth something while it closes.
         decoy: s =>
@@ -273,6 +285,16 @@ const SELF_SETUP_MOVES: Record<string, GrantedState> = {
     // — its dex volatile maps, so `grantedStateOf` already names it.
     [NAPPING_MOVE]: 'napping',
 };
+
+/**
+ * The power a move counts as against the enemy BP cap. A one-hit KO's dex
+ * power is 0, which would put Guillotine in a DL-1 Krabby's hands; a knockout
+ * is above every finite cap instead, so wild Pokémon reach for one only where
+ * the cap is gone.
+ */
+function capPower(move: { id: string; basePower: number }): number {
+    return moveDamageRule(move.id) === 'ohko' ? Infinity : move.basePower || 0;
+}
 
 /** `score` when at least one target doesn't already have `state` up, else 0. */
 function scoreIfAnyTargetLacks(
@@ -1002,7 +1024,7 @@ export class EnemyAI {
             if (
                 !entity.isAlly &&
                 !isMoveBpAllowedForEnemy(
-                    move.basePower || 0,
+                    capPower(move),
                     context.getDungeonLevel?.() ?? 1,
                     entity.isBoss,
                 )
@@ -1061,7 +1083,7 @@ export class EnemyAI {
             if (move.category === 'Status' || move.range === 'self') continue;
             if (
                 !entity.isAlly &&
-                !isMoveBpAllowedForEnemy(move.basePower || 0, dungeonLevel, entity.isBoss)
+                !isMoveBpAllowedForEnemy(capPower(move), dungeonLevel, entity.isBoss)
             ) {
                 continue;
             }
@@ -1112,7 +1134,20 @@ export class EnemyAI {
             if (faceDir && context && this.wouldHitOwnSide(entity, moveName, faceDir, context)) {
                 continue;
             }
+            // Counter / Mirror Coat / Metal Burst keep a damaging category
+            // (it is the category they answer), but casting one deals
+            // nothing: they are scored as the self-cast states they are.
+            const reactiveState = move.category !== 'Status' ? DEFENSIVE_STATUS_MOVES[moveName] : undefined;
+            if (reactiveState) {
+                if (!context || !this.setupAlreadyUp(entity, reactiveState, context)) {
+                    statusMoves.push(moveName);
+                }
+                continue;
+            }
             if (move.category === 'Status') {
+                // Beat Up and Fling move bodies around the floor, which no
+                // scorer here models; declined, like Uproar below.
+                if (moveName === BEAT_UP_MOVE || moveName === FLING_MOVE) continue;
                 // Uproar lays Sleepless on the CASTER'S team (doc 30 §1.1), and
                 // the scorer below only ever looks at foes — it would read a
                 // room of unafflicted foes as a reason to keep its own team
@@ -1142,7 +1177,7 @@ export class EnemyAI {
             }
             if (
                 !entity.isAlly &&
-                !isMoveBpAllowedForEnemy(move.basePower || 0, dungeonLevel, entity.isBoss)
+                !isMoveBpAllowedForEnemy(capPower(move), dungeonLevel, entity.isBoss)
             ) {
                 continue;
             }

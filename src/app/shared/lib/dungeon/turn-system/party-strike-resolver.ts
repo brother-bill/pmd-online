@@ -3,7 +3,6 @@ import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { DIRECTION_OFFSETS } from '../grid-util';
 import { chance, mixSeed, withSeededRng } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
-import { getPMDMove } from '../../pokemon-data';
 import type { PeerSelfEffect, ResolvedStrike } from '../../multiplayer/protocol';
 import { chainForMove, linkAccuracyScale } from '../progression/move-links';
 import { abilityDoubleStrikes } from './ability-engine';
@@ -12,6 +11,7 @@ import { strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import { rollConfusedDirection } from './confusion-roll';
 import type { EntityAction, EntityStats, TurnEngineContext } from './entity-types';
 import { iqExtraStrikeChance } from './iq-skills';
+import { strikesOnCast } from './move-support';
 import { logLine, type LogLine } from './log-line';
 import type { RemotePeerEntity } from './remote-peer-entity';
 import { replicatedHitsFromResults } from './replicated-hits';
@@ -274,11 +274,7 @@ function extraSwing(
 /** The regular attack and every non-Status move (`TurnEngine.isDamagingAttack`). */
 function isDamaging(action: EntityAction): boolean {
     if (!action.moveName) return true;
-    try {
-        return getPMDMove(action.moveName)?.category !== 'Status';
-    } catch {
-        return true;
-    }
+    return strikesOnCast(action.moveName);
 }
 
 function toDirection(value: string, fallback: Direction8): Direction8 {

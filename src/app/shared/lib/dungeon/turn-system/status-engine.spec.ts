@@ -362,6 +362,10 @@ describe('StatusEngine', () => {
                 // and the user's own move, so they sit with Protect.
                 'invisible',
                 'magnetRise',
+                // The EoS reactive states, cast by the holder on itself.
+                'counter',
+                'mirrorCoat',
+                'metalBurst',
             ]);
         });
 

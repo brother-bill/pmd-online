@@ -122,7 +122,7 @@ describe('WikiComponent', () => {
         expect(text).toContain('Different from the main Pokémon games:');
         // The generated reference tables reach the page rather than only the module.
         expect(text).toContain('Wonder Tile');
-        expect(text).toContain('One-hit knockout');
+        expect(text).toContain('Team-wide field effect');
         expect(root.querySelectorAll('.note.difference').length).toBeGreaterThan(3);
         fixture.destroy();
     }, RENDER_TIMEOUT_MS);

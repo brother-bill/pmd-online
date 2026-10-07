@@ -1,18 +1,118 @@
 import { isDevMode } from '@angular/core';
+import type { TypeName } from '@pkmn/data';
+import { hashString } from '@singularity/pmd-contracts';
 
-import { weightedIndex } from '../dungeon/rng';
+import { randInt, weightedIndex } from '../dungeon/rng';
+import { pmdGenerations } from './pmd-generations';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
 import type { PMDDamageContext, PMDMove } from './pmd-types';
 
 export type MoveDamageRule =
     | 'user-hp' | 'target-hp' | 'target-weight' | 'half-speed' | 'pp'
-    | 'stockpile' | 'magnitude' | 'iq' | 'punishment' | 'mainline' | 'resolver';
+    | 'stockpile' | 'magnitude' | 'iq' | 'punishment' | 'mainline'
+    | 'fixed' | 'ohko' | 'present' | 'hidden-power' | 'natural-gift'
+    | 'resolver';
 
 /** Call ONCE per use on the floor host, before iterating targets (doc 55).
  * Reuse the returned level for every target. Calculation and peer replay never roll.
  */
 export function rollMagnitude(): number {
     return PMD_VARIABLE_DAMAGE.magnitude[weightedIndex(PMD_VARIABLE_DAMAGE.magnitude.map(row => row.weight))].level;
+}
+
+/**
+ * Present's gift for one use: a power, or `0` for the heal (one seeded draw).
+ * Same contract as `rollMagnitude`: the floor host rolls, every target reads it.
+ */
+export function rollPresent(): number {
+    return PMD_VARIABLE_DAMAGE.present[weightedIndex(PMD_VARIABLE_DAMAGE.present.map(row => row.weight))].power;
+}
+
+/** Psywave's share of the user's level for one use, in percent (one seeded draw). */
+export function rollPsywave(): number {
+    const percents = PMD_VARIABLE_DAMAGE.psywavePercents;
+    return percents[randInt(percents.length)];
+}
+
+/** A variable move's type and power for this use. */
+export interface VariableMoveForm {
+    type: TypeName;
+    power: number;
+}
+
+/**
+ * Hidden Power in a dungeon: a pure function of the dungeon id, so it costs
+ * no draw and every peer on the floor computes the same move. The low bits
+ * pick the type and the rest the power, so two dungeons sharing a type need
+ * not share a power.
+ */
+export function hiddenPowerFor(dungeonId: string): VariableMoveForm {
+    const { hiddenPowerTypes: types, hiddenPowerPower: [min, max] } = PMD_VARIABLE_DAMAGE;
+    const hash = hashString(`hiddenpower:${dungeonId}`) >>> 0;
+    return {
+        type: types[hash % types.length] as TypeName,
+        power: min + (Math.floor(hash / types.length) % (max - min + 1)),
+    };
+}
+
+/**
+ * Natural Gift for the item the user holds (its display NAME, the dex's key):
+ * the gen-4 Berry table, which is the EoS era's. Anything that is not a Berry
+ * with a gift, or no item at all, is the plain Normal hit.
+ */
+export function naturalGiftFor(itemName: string | null | undefined): VariableMoveForm {
+    const gift = itemName ? pmdGenerations.get(4).items.get(itemName)?.naturalGift : undefined;
+    if (gift) return { type: gift.type as TypeName, power: gift.basePower };
+    const { type, power } = PMD_VARIABLE_DAMAGE.naturalGiftNoBerry;
+    return { type, power };
+}
+
+/** The type a variable-type move takes this use, or undefined for every other move. */
+export function variableMoveType(
+    moveId: string,
+    context: Pick<Partial<PMDDamageContext>, 'dungeonId' | 'naturalGiftItem'>,
+): TypeName | undefined {
+    switch (PMD_MOVE_OVERRIDES[moveId]?.damageRule) {
+        case 'hidden-power':
+            return hiddenPowerFor(context.dungeonId ?? '').type;
+        case 'natural-gift':
+            return naturalGiftFor(context.naturalGiftItem).type;
+        default:
+            return undefined;
+    }
+}
+
+/** What one fixed-damage move reads off the two real bodies. */
+interface FixedDamageInput {
+    level: number;
+    attackerHp: number;
+    defenderHp: number;
+    psywavePercent: number;
+}
+
+/**
+ * The fixed-damage family, by move id: EoS's flat numbers and level rules,
+ * and the HP rules read off the real bodies. `0` is a failure the resolver
+ * prints (Endeavor against a foe with less HP than the user); every other
+ * entry is at least 1, which is mainline's floor for halving 1 HP.
+ */
+const FIXED_DAMAGE: Readonly<Record<string, (input: FixedDamageInput) => number>> = {
+    sonicboom: () => PMD_VARIABLE_DAMAGE.sonicBoomDamage,
+    dragonrage: () => PMD_VARIABLE_DAMAGE.dragonRageDamage,
+    seismictoss: ({ level }) => level,
+    nightshade: ({ level }) => level,
+    psywave: ({ level, psywavePercent }) => Math.max(1, Math.floor((level * psywavePercent) / 100)),
+    superfang: ({ defenderHp }) => halveHp(defenderHp),
+    naturesmadness: ({ defenderHp }) => halveHp(defenderHp),
+    ruination: ({ defenderHp }) => halveHp(defenderHp),
+    guardianofalola: ({ defenderHp }) =>
+        Math.max(1, Math.floor(defenderHp * PMD_VARIABLE_DAMAGE.guardianOfAlolaFraction)),
+    endeavor: ({ attackerHp, defenderHp }) => Math.max(0, defenderHp - attackerHp),
+    finalgambit: ({ attackerHp }) => attackerHp,
+};
+
+function halveHp(hp: number): number {
+    return Math.max(1, Math.floor(hp * PMD_VARIABLE_DAMAGE.halveHpFraction));
 }
 
 /** A damaging move reached the formula without its rule or its context. */
@@ -49,7 +149,20 @@ export interface ResolvedMovePower {
     fixedDamage?: number;
     /** Magnitude's fixed damage alone is modified by STAB and type matchup. */
     fixedTypeModifiers?: boolean;
+    /**
+     * The fixed-damage and one-hit-KO families: the number is the effect, so
+     * no type multiplier touches it, but a mainline 0x match-up (Seismic Toss
+     * into a Ghost, Fissure into a Flying-type) is still no effect at all.
+     */
+    fixedImmunityOnly?: boolean;
+    /** The move's type this use, when the rule replaces the dex's. */
+    type?: TypeName;
 }
+
+/** The HP-rule moves that read the defender's real current HP. */
+const FIXED_NEEDS_DEFENDER_HP: ReadonlySet<string> = new Set([
+    'superfang', 'naturesmadness', 'ruination', 'guardianofalola', 'endeavor',
+]);
 
 function required(value: number | undefined, move: string, field: string): number {
     if (value === undefined || !Number.isFinite(value) || value < 0) {
@@ -87,6 +200,41 @@ export function resolveMovePower(
         }
         case 'mainline':
             return { scalar };
+        case 'fixed': {
+            const formula = FIXED_DAMAGE[move.id];
+            if (!formula) return movePowerError(move.name, 'has the fixed rule but no FIXED_DAMAGE entry');
+            return {
+                fixedDamage: formula({
+                    level: required(context.attackerLevel, move.name, 'attackerLevel'),
+                    attackerHp: move.id === 'endeavor' || move.id === 'finalgambit'
+                        ? required(context.attackerHp, move.name, 'attackerHp (the real body)')
+                        : 0,
+                    defenderHp: FIXED_NEEDS_DEFENDER_HP.has(move.id)
+                        ? required(context.defenderHp, move.name, 'defenderHp (the real body)')
+                        : 0,
+                    psywavePercent: move.id === 'psywave'
+                        ? required(context.psywavePercent, move.name, 'psywavePercent (rolled once per use)')
+                        : 0,
+                }),
+                fixedImmunityOnly: true,
+                scalar,
+            };
+        }
+        case 'ohko':
+            return {
+                fixedDamage: Math.max(1, required(context.defenderHp, move.name, 'defenderHp (the real body)')),
+                fixedImmunityOnly: true,
+                scalar,
+            };
+        case 'present': {
+            const power = required(context.presentPower, move.name, 'presentPower (rolled once per use)');
+            if (power <= 0) return movePowerError(move.name, 'the heal gift is the resolver\'s, not the formula\'s');
+            return { power, scalar };
+        }
+        case 'hidden-power':
+            return { ...hiddenPowerFor(context.dungeonId ?? ''), scalar };
+        case 'natural-gift':
+            return { ...naturalGiftFor(context.naturalGiftItem), scalar };
         case 'magnitude': {
             const level = required(context.magnitudeLevel, move.name, 'magnitudeLevel (rolled once per use)');
             const row = config.magnitude.find(row => row.level === level);
