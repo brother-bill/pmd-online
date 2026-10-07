@@ -21,6 +21,8 @@ import type { SwatchDef, SwatchRef } from '../../../shared/config/swatch-registr
 import { isFlowerRow } from '../../../shared/config/flower-genetics';
 import { initialFlowerState, sanitizeFlowerState } from '../../../shared/lib/home/garden';
 import type { FlowerState } from '../../../shared/lib/home/garden';
+import { furnitureSetsIn } from '../../../shared/lib/home/furniture-sets';
+import type { FurnitureSetProgress } from '../../../shared/lib/home/furniture-sets';
 import {
     EXTERIOR_ID,
     exteriorSize,
@@ -81,6 +83,13 @@ export interface EditorAnnouncement {
      * this into `params.item` with the same translator it renders with.
      */
     itemKey?: string;
+    /**
+     * Params whose VALUES are i18n keys — a set's name and what it gives the
+     * room (doc 58 §4.2.1) — resolved by the overlay with the same translator
+     * as `itemKey`, for the same reason: a name resolved here would be
+     * English inside every other language's sentence.
+     */
+    paramKeys?: Record<string, string>;
     /**
      * Whether this is the editor saying NO.
      *
@@ -173,6 +182,16 @@ export class HomeEditorStore {
     private readonly _undo = signal<UndoStep | null>(null);
     readonly canUndo = computed(() => this._undo() !== null);
 
+    /**
+     * Sets already complete, or already announced, this editor session —
+     * `"<room>:<set>"` keys (doc 58 §4.2.1). A completion is said ONCE: a set
+     * the room already had when the editor opened is not news, and neither is
+     * the same set re-completed after an undo or a pick-up broke it. Seeded
+     * on every load, so nothing here is saved; a set is derived from the
+     * placements and so is whether it has been heard.
+     */
+    private announcedSets = new Set<string>();
+
     /** Monotonic instance counter — never Date.now() (doc 22 §4). */
     private instanceCounter = 0;
 
@@ -219,6 +238,14 @@ export class HomeEditorStore {
     readonly slotsTotal = computed(() =>
         slotCap(this._tier(), this.room()?.id === EXTERIOR_ID),
     );
+
+    /**
+     * The active room's furniture sets, every one in table order with its
+     * progress — the Sets pane's rows (doc 58 §4.2.1). Derived from the
+     * placements, like the room's effects, so it can never disagree with
+     * what is on the floor.
+     */
+    readonly sets = computed<FurnitureSetProgress[]>(() => furnitureSetsIn(this.room()));
 
     // ─── lifecycle ───
 
@@ -284,6 +311,7 @@ export class HomeEditorStore {
         this._held.set(null);
         this._undo.set(null);
         this.instanceCounter = this.highestCounter() + 1;
+        this.announcedSets = new Set(this._rooms().flatMap(room => this.completeSetKeys(room)));
         await this.refreshCatalogue();
         return true;
     }
@@ -384,6 +412,44 @@ export class HomeEditorStore {
     }
 
     /**
+     * A Sets row's "yes" (doc 58 §4.2.1): pick up the first piece the set is
+     * still missing from this room that the player owns, in the set's own
+     * order — the panel is the shopping list, and this is the shortcut from
+     * the list to the floor. One route for Enter, pad A and a tap, ending in
+     * `select`, so it is the palette's take and nothing else.
+     *
+     * Says why when there is nothing to take: every member already placed,
+     * or none of the missing ones in the storeroom or the bag.
+     */
+    takeFromSet(setId: string): boolean {
+        if (this.refuseWhileSaving()) return false;
+        const progress = this.sets().find(entry => entry.set.id === setId);
+        if (!progress) return false;
+        const set = { set: progress.set.nameKey };
+        if (progress.missing.length === 0) {
+            this.refuse('story.home.editor.sets.all-placed', undefined, undefined, set);
+            return false;
+        }
+        const owned = this.takeableFrom(progress);
+        if (!owned) {
+            this.refuse('story.home.editor.sets.none-owned', undefined, undefined, set);
+            return false;
+        }
+        this.select(owned);
+        return this._held() === owned;
+    }
+
+    /**
+     * The piece `takeFromSet` would pick up for this row, or undefined when
+     * it would refuse. The row names it before the press ("Place Honey
+     * Pot"), so a piece landing in hand is never a surprise; one rule here
+     * keeps the words and the take from disagreeing.
+     */
+    takeableFrom(progress: FurnitureSetProgress): string | undefined {
+        return progress.missing.find(id => this.ownedCount(id) > 0);
+    }
+
+    /**
      * Put the carried piece back without placing it — the "cancel" half of
      * the editor's back button. Nothing is committed, so this is only the
      * held state plus the words for it (the palette row's `aria-pressed`
@@ -434,8 +500,8 @@ export class HomeEditorStore {
                 this.refuse(refusalKey(result.reason), def.nameKey);
                 return false;
             }
-            const rooms = this._rooms().map(r => r.id === room.id
-                ? { ...r, placed: [...r.placed, candidate] } : r);
+            const placedRoom = { ...room, placed: [...room.placed, candidate] };
+            const rooms = this._rooms().map(r => r.id === room.id ? placedRoom : r);
             this.announce('story.home.editor.saving');
             const patch = this.homePatch(rooms);
             if (!(await this.save.placeHomeItem(def.id, patch))) {
@@ -465,7 +531,9 @@ export class HomeEditorStore {
                 .filter(row => row.owned > 0));
             if (!this.ownedCount(def.id)) this._held.set(null);
             this.sync.markDirty();
-            this.announce('story.home.editor.placed', def.nameKey);
+            if (!this.announceSetCompleted(placedRoom)) {
+                this.announce('story.home.editor.placed', def.nameKey);
+            }
             return true;
         } catch {
             this.refuse('story.home.editor.save-failed', def.nameKey);
@@ -1002,11 +1070,44 @@ export class HomeEditorStore {
         };
     }
 
-    private announce(key: string, itemKey?: string, params?: Record<string, string>): void {
+    /** `"<room>:<set>"` for every set the room completes (see `announcedSets`). */
+    private completeSetKeys(room: RoomLayout): string[] {
+        return furnitureSetsIn(room)
+            .filter(progress => progress.complete)
+            .map(progress => `${room.id}:${progress.set.id}`);
+    }
+
+    /**
+     * Say "Set complete" for a set this placement completed and that has not
+     * been said this session. A piece is in at most one set
+     * (`furniture-sets.config.spec.ts`), so one placement completes at most
+     * one, and the line replaces "placed" rather than queueing behind it —
+     * the live region is one line, and the piece is on the floor either way.
+     */
+    private announceSetCompleted(room: RoomLayout): boolean {
+        const fresh = furnitureSetsIn(room).find(
+            progress => progress.complete && !this.announcedSets.has(`${room.id}:${progress.set.id}`),
+        );
+        if (!fresh) return false;
+        this.announcedSets.add(`${room.id}:${fresh.set.id}`);
+        this.announce('story.home.editor.set-complete', undefined, undefined, {
+            set: fresh.set.nameKey,
+            effect: fresh.set.effectKey,
+        });
+        return true;
+    }
+
+    private announce(
+        key: string,
+        itemKey?: string,
+        params?: Record<string, string>,
+        paramKeys?: Record<string, string>,
+    ): void {
         this._announcement.set({
             key,
             params,
             ...(itemKey ? { itemKey } : {}),
+            ...(paramKeys ? { paramKeys } : {}),
             seq: ++this.announceSeq,
             tone: 'info',
         });
@@ -1018,11 +1119,17 @@ export class HomeEditorStore {
      * Same channel as `announce`, one flag apart — the overlay draws a
      * refusal differently and must not have to recognise one by its key.
      */
-    private refuse(key: string, itemKey?: string, params?: Record<string, string>): void {
+    private refuse(
+        key: string,
+        itemKey?: string,
+        params?: Record<string, string>,
+        paramKeys?: Record<string, string>,
+    ): void {
         this._announcement.set({
             key,
             params,
             ...(itemKey ? { itemKey } : {}),
+            ...(paramKeys ? { paramKeys } : {}),
             seq: ++this.announceSeq,
             tone: 'refusal',
         });

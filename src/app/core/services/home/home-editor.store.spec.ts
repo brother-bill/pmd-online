@@ -929,3 +929,159 @@ describe('HomeEditorStore — the pointer places, and says why when it cannot', 
         ]);
     });
 });
+
+describe('HomeEditorStore — furniture sets (doc 58 §4.2.1)', () => {
+    /** Four Woodland Cottage pieces, which is the set's `minPieces`. */
+    const COTTAGE = ['cottage_acorn_lamp', 'cottage_birdhouse', 'cottage_fern', 'cottage_honey_pot'];
+    const CELLS = [{ x: 2, y: 2 }, { x: 3, y: 2 }, { x: 4, y: 2 }, { x: 5, y: 3 }];
+
+    async function placeEach(store: HomeEditorStore, ids: string[], cells = CELLS) {
+        for (const [i, id] of ids.entries()) {
+            store.select(id);
+            expect(await store.placeAt(cells[i]), id).toBe(true);
+        }
+    }
+
+    const setCompletions = (keys: string[]) => keys.filter(key => key === 'story.home.editor.set-complete');
+
+    it('announces the completing placement, by key, with the set and its effect as keys', async () => {
+        const { store } = setup(s => COTTAGE.forEach(id => stock(s, id)));
+        await store.openEditor();
+        await placeEach(store, COTTAGE.slice(0, 3));
+        expect(store.announcement()?.key).toBe('story.home.editor.placed');
+
+        store.select(COTTAGE[3]);
+        expect(await store.placeAt(CELLS[3])).toBe(true);
+        expect(store.announcement()).toMatchObject({
+            key: 'story.home.editor.set-complete',
+            tone: 'info',
+            paramKeys: { set: 'story.home.sets.cottage', effect: 'story.home.set-effects.cottage' },
+        });
+        expect(store.sets().find(p => p.set.id === 'cottage')?.complete).toBe(true);
+    });
+
+    it('stays quiet through undo, a hand re-place, a pick-up and its undo', async () => {
+        const { store } = setup(s => COTTAGE.forEach(id => stock(s, id)));
+        await store.openEditor();
+        await placeEach(store, COTTAGE);
+        expect(store.announcement()?.key).toBe('story.home.editor.set-complete');
+
+        const heard: string[] = [];
+        const step = async (op: () => Promise<boolean>) => {
+            expect(await op()).toBe(true);
+            heard.push(store.announcement()!.key);
+        };
+        // Undo the completing piece (the set breaks) …
+        await step(() => store.undo());
+        expect(store.sets().find(p => p.set.id === 'cottage')?.complete).toBe(false);
+        // … and put it straight back by hand: the "redo" there is no button for.
+        store.select(COTTAGE[3]);
+        await step(() => store.placeAt(CELLS[3]));
+        // Pick a member up and undo that: the set goes and comes back again.
+        store.setCursor(CELLS[0]);
+        await step(() => store.pickUp());
+        await step(() => store.undo());
+        // And once more by hand, for good measure.
+        await step(() => store.pickUp());
+        store.select(COTTAGE[0]);
+        await step(() => store.placeAt(CELLS[0]));
+
+        expect(store.sets().find(p => p.set.id === 'cottage')?.complete).toBe(true);
+        expect(setCompletions(heard)).toEqual([]);
+        expect(heard).toEqual([
+            'story.home.editor.undone',
+            'story.home.editor.placed',
+            'story.home.editor.picked-up',
+            'story.home.editor.undone',
+            'story.home.editor.picked-up',
+            'story.home.editor.placed',
+        ]);
+    });
+
+    it('never announces a set the room already had when the editor opened', async () => {
+        const { store } = setup(s => {
+            COTTAGE.forEach(id => stock(s, id));
+            stock(s, 'cottage_log_stool');
+        });
+        await store.openEditor();
+        await placeEach(store, COTTAGE);
+        store.close();
+
+        // A new session over the finished room: a fifth member, and the
+        // set broken and mended, are both just placements.
+        expect(await store.openEditor()).toBe(true);
+        store.select('cottage_log_stool');
+        expect(await store.placeAt({ x: 5, y: 4 })).toBe(true);
+        expect(store.announcement()?.key).toBe('story.home.editor.placed');
+        store.setCursor(CELLS[1]);
+        expect(await store.pickUp()).toBe(true);
+        store.setCursor(CELLS[2]);
+        expect(await store.pickUp()).toBe(true);
+        store.select(COTTAGE[1]);
+        expect(await store.placeAt(CELLS[1])).toBe(true);
+        expect(store.announcement()?.key).toBe('story.home.editor.placed');
+    });
+
+    it('lists every set for the active room, with what is placed and what is missing', async () => {
+        const { store } = setup(s => COTTAGE.forEach(id => stock(s, id)));
+        await store.openEditor();
+        expect(store.sets().map(p => p.set.id)).toEqual(['cottage', 'cafe', 'crystal', 'music', 'spooky', 'winter']);
+        await placeEach(store, COTTAGE.slice(0, 2));
+        const cottage = store.sets()[0];
+        expect(cottage.placed).toEqual(COTTAGE.slice(0, 2));
+        expect(cottage.missing).toEqual(['cottage_fern', 'cottage_honey_pot', 'cottage_log_stool', 'cottage_mushroom_stool']);
+        expect(cottage.complete).toBe(false);
+
+        // The yard is its own room with its own progress.
+        store.selectRoom(store.rooms().findIndex(r => r.id === EXTERIOR_ID));
+        expect(store.sets()[0].placed).toEqual([]);
+    });
+
+    it('takes the first missing piece the player owns from a set row', async () => {
+        const { store } = setup(s => {
+            stock(s, 'cottage_acorn_lamp');
+            stock(s, 'cottage_honey_pot');
+        });
+        await store.openEditor();
+        // cottage_birdhouse and cottage_fern come first and are not owned.
+        expect(store.takeFromSet('cottage')).toBe(true);
+        expect(store.heldFurnitureId()).toBe('cottage_acorn_lamp');
+        expect(await store.placeAt(CELLS[0])).toBe(true);
+        expect(store.takeFromSet('cottage')).toBe(true);
+        expect(store.heldFurnitureId()).toBe('cottage_honey_pot');
+    });
+
+    it('says why a set row has nothing to take', async () => {
+        const { store } = setup();
+        await store.openEditor();
+        expect(store.takeFromSet('winter')).toBe(false);
+        expect(store.heldFurnitureId()).toBeNull();
+        expect(store.announcement()).toMatchObject({
+            key: 'story.home.editor.sets.none-owned',
+            tone: 'refusal',
+            paramKeys: { set: 'story.home.sets.winter' },
+        });
+    });
+
+    it('says when every member is already in the room', async () => {
+        const members = ['music_drum', 'music_gramophone', 'music_guitar', 'music_harp', 'music_stand', 'music_violin'];
+        const { store } = setup(s => {
+            s.home = {
+                id: 'main',
+                tier: 1,
+                rooms: [{
+                    id: 'main', w: 8, h: 6,
+                    placed: members.map((id, i) => ({ instanceId: `${id}-${i + 1}`, furnitureId: id, x: 1 + i, y: 2, rot: 0 })),
+                }],
+            };
+        });
+        await store.openEditor();
+        expect(store.sets().find(p => p.set.id === 'music')).toMatchObject({ complete: true, missing: [] });
+        expect(store.takeFromSet('music')).toBe(false);
+        expect(store.announcement()).toMatchObject({
+            key: 'story.home.editor.sets.all-placed',
+            tone: 'refusal',
+            paramKeys: { set: 'story.home.sets.music' },
+        });
+    });
+});

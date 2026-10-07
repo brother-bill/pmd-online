@@ -25,6 +25,10 @@ describe('FURNITURE_SETS (doc 58 §4.2.1)', () => {
         for (const set of FURNITURE_SETS) expect(set.nameKey).toBe(`story.home.sets.${set.id}`);
     });
 
+    it('keys every effect line under story.home.set-effects', () => {
+        for (const set of FURNITURE_SETS) expect(set.effectKey).toBe(`story.home.set-effects.${set.id}`);
+    });
+
     it('resolves every member in the furniture registry', () => {
         for (const set of FURNITURE_SETS) {
             for (const id of set.members) expect(getFurnitureDef(id), `${set.id}: ${id}`).toBeDefined();

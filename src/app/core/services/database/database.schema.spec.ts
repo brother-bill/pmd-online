@@ -17,15 +17,22 @@ describe('pmdRunStateSchema', () => {
         expect(pmdRunStateSchema.required).not.toContain('shopHostile');
     });
 
-    it('carries an offline SOS code at v9, still optional (doc 16 tier 3)', () => {
+    it('carries an offline SOS code since v9, still optional (doc 16 tier 3)', () => {
         // A new top-level property moves the schema hash, and RxDB refuses
         // to open a stored collection whose hash moved without the version
         // moving too — which is why the version is asserted here and not
         // left to a comment. A save written before codes existed simply has
         // no code, which is exactly what it means.
-        expect(pmdRunStateSchema.version).toBe(9);
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(9);
         expect(pmdRunStateSchema.properties.rescueCode).toEqual({ type: ['string', 'null'] });
         expect(pmdRunStateSchema.required).not.toContain('rescueCode');
+    });
+
+    it('carries Well rested’s belly bonus at v10, still optional (doc 58 §4.2)', () => {
+        // A run parked before Well rested existed was not rested: absent = 0.
+        expect(pmdRunStateSchema.version).toBe(10);
+        expect(pmdRunStateSchema.properties.restedBellyBonus).toEqual({ type: 'number' });
+        expect(pmdRunStateSchema.required).not.toContain('restedBellyBonus');
     });
 });
 
