@@ -487,8 +487,10 @@ async function runStadiumDanceScenario(a, b) {
             await c.page.evaluate(() => window.__pmdTestApi.openDistrictStation('stadium'));
             await wait(c, () => window.__pmdTestApi.currentScene() === 'ClubScene', 'club');
         }
-        await wait(c, () => window.__pmdTestApi.worldGhosts().length === 1, 'party mate on floor');
     }
+    // Both must enter before either can see a ghost with the club location.
+    for (const c of [a, b]) await wait(c,
+        () => window.__pmdTestApi.worldGhosts().length === 1, 'party mate on floor');
     console.log('\n  ── Stadium: dancing together ──\n');
     // #598's original party path, before using any lobby API.
     await a.page.evaluate(() => window.__pmdTestApi.rhythmStart());
@@ -520,8 +522,13 @@ async function runStadiumDanceScenario(a, b) {
             !row.self && row.status === 'finished') &&
             !!document.querySelector('app-rhythm-standings tr:not(.self)[data-state="finished"]'), 'peer final standings');
         const remote = (await state(watcher)).participants.find(row => row.peerId === final.peerId);
+        const visible = await watcher.page.evaluate(() => {
+            const row = document.querySelector('app-rhythm-standings tbody tr:not(.self)');
+            return [...(row?.querySelectorAll('td.num') ?? [])].map(cell => Number(cell.textContent.trim()));
+        });
         assert(`${watcher.tag} has ${dancer.tag}’s matching final standings row`,
             remote.score === final.score && remote.judged === final.judged &&
+            visible[1] === final.score && visible[3] === final.maxCombo &&
             (await state(watcher)).resultRunId === runId);
     }
     await close();
@@ -1451,6 +1458,9 @@ async function runCombatScenario(a, b) {
 let reportWatch = () => {};
 
 async function main() {
+    if (STADIUM_DANCE && process.env.FLEET_AGENT_JOB) {
+        throw new Error('--stadium-dance launches browsers: run it outside a fleet container');
+    }
     const launchOptions = {
         headless: HEADLESS,
         args: [

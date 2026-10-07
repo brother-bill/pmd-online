@@ -1661,8 +1661,15 @@ restarting A; a third starts with B unready and checks the Join the song offer
 without forcing B into play. Lane presses use the real service judgement path,
 not injected score/hit packets. Failures exit non-zero. Boot uses the normal
 dev gate or `environment.debugHooks` in a built test app, never `?debug`.
-Fleet jobs write/lint/typecheck the probe but leave browser execution to CI;
-a committed scenario alone is not evidence that it passed in two browsers.
+Browser verification is pending until the scenario has run successfully.
+Outside a fleet container, from `apps/pmd-online`, start
+`pnpm exec ng serve --port 4201` in one terminal, then run
+`node scripts/mp-two-clients.mjs --stadium-dance --url http://localhost:4201`
+in another. `--headless` is optional. The dance mode refuses to launch when
+`FLEET_AGENT_JOB` is set. Fleet jobs verify code with lint, both typechecks
+and the full unit suite; e2e is left to CI. A committed scenario alone is not
+evidence that it passed in two browsers, and acceptance/merge must wait for
+that operator verification.
 
 Worth calling out three:
 
