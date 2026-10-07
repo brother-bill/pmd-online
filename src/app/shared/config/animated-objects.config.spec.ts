@@ -214,6 +214,8 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
         'painting_large', 'painting_small', 'plant_leafy', 'plant_tall', 'punching_bag', 'rug_round',
         'trophy_shelf', 'card_table', 'chess_table', 'driftwood_table', 'gummi_table', 'vase', 'weeds',
         'well', 'window',
+        // Doc 58's landed crop is a 24×24 frame displayed at 16×16.
+        'crop_bed_reviver',
         // The 2026-10-04 collection (docs/art/new-furniture-2026-10-04.json),
         // rug_long's real art among it: every row drawn at exactly 2/3.
         'arcade_cabinet', 'bathtub', 'beach_ball', 'beach_lifebuoy', 'beach_sandcastle',

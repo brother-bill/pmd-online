@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 359,
+    "count": 360,
     "frame_ms": null,
     "sheets": [
         {
@@ -6883,6 +6883,24 @@
             "notes": [
                 "Winter_Stocking.None.png: width 24 not divisible by height 36; using single frame"
             ]
+        },
+        {
+            "key": "Crop_Reviver.None",
+            "name": "Crop_Reviver",
+            "suffix": "None",
+            "image": "Crop_Reviver.None.png",
+            "json": "Crop_Reviver.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
         }
     ]
 }

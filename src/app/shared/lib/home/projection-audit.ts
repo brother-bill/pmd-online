@@ -27,7 +27,8 @@ import type { RgbaImage } from '../wardrobe/wardrobe-art';
  *   (e) `one-box`  a rotatable non-square footprint with no `rotatedTexture`
  *                  — one picture for every rotation, so at rot 1 the piece
  *                  sticks out sideways or gets squashed (an `artRot` alone
- *                  only chooses which). A row WITH one has its rot-1 view
+ *                  only chooses which). Supported turnaround strips and box
+ *                  cuts supply the missing views. A row WITH one has its rot-1 view
  *                  held to (a), (b), (c) and (f) like any other picture;
  *   (f) `aspect`   the drawn aspect differs from the PNG frame's by > 10%.
  *
@@ -148,6 +149,7 @@ export type ProjectionRow = Pick<
     | 'placeholder'
     | 'animated'
     | 'boxTop'
+    | 'turnaround'
 >;
 
 export interface Size {
@@ -225,7 +227,11 @@ export function rotatedFootprintOf(row: Pick<ProjectionRow, 'footprint'>, rot: n
 }
 
 /** `artSize()` from `furniture-draw.ts`: `artRot` at rot 1/3, declared art as is, else the rotated footprint. */
-export function drawnArtOf(row: Pick<ProjectionRow, 'footprint' | 'art' | 'artRot' | 'boxTop' | 'feet'>, rot: number): Size {
+export function drawnArtOf(row: Pick<ProjectionRow, 'footprint' | 'art' | 'artRot' | 'boxTop' | 'feet' | 'turnaround'>, rot: number): Size {
+    if (row.turnaround && /^Turn[248]_/.test(row.turnaround.sheet) && rot > 0) {
+        const w = rotatedFootprintOf(row, rot).w * PROJECTION_CELL_PX;
+        return { w, h: w * row.turnaround.art.h / row.turnaround.art.w };
+    }
     if (row.boxTop !== undefined && rot > 0) {
         const view = boxView(row, rot);
         return { w: view.w, h: view.h };
@@ -237,8 +243,11 @@ export function drawnArtOf(row: Pick<ProjectionRow, 'footprint' | 'art' | 'artRo
 }
 
 /** `feetOffset()` from `furniture-draw.ts`: the display px a rotation's sprite drops. */
-export function feetOf(row: Pick<ProjectionRow, 'layer' | 'feet' | 'artRot'>, rot: number): number {
+export function feetOf(row: Pick<ProjectionRow, 'layer' | 'feet' | 'artRot' | 'turnaround' | 'footprint'>, rot: number): number {
     if (row.layer === 'wall') return 0;
+    if (row.turnaround && /^Turn[248]_/.test(row.turnaround.sheet) && rot > 0) {
+        return (row.turnaround.feet ?? 0) * (rotatedFootprintOf(row, rot).w * PROJECTION_CELL_PX / row.turnaround.art.w);
+    }
     if (rot % 2 === 1 && row.artRot) return row.artRot.feet ?? 0;
     return row.feet ?? 0;
 }
@@ -450,8 +459,10 @@ export function auditRow(
     const square = row.footprint.w === row.footprint.h;
     const turns = row.rotations > 1 && !square;
 
+    const coveredTurnaround = !!row.turnaround && /^Turn[248]_/.test(row.turnaround.sheet);
+
     // (e) one picture for every rotation of a non-square footprint.
-    if (turns && !row.rotatedTexture && row.boxTop === undefined) {
+    if (turns && !row.rotatedTexture && row.boxTop === undefined && !coveredTurnaround) {
         const turned = rotatedFootprintOf(row, 1);
         const drawn = drawnArtOf(row, 1);
         findings.push({
@@ -470,6 +481,8 @@ export function auditRow(
     // checked once.
     const checked = new Set<string>();
     for (const rot of rotationsOf(row)) {
+        // Turned strips have their own aspect; the supplied PNG is rot 0.
+        if (coveredTurnaround && rot > 0) continue;
         const footprint = rotatedFootprintOf(row, rot);
         const drawn = drawnArtOf(row, rot);
         const key = `${fmt(footprint)} ${fmt(drawn)}`;
@@ -509,7 +522,7 @@ export function auditRow(
     // The row's own rot-1 view (`rotatedTexture` + `artRot`): (a), (b), (c)
     // and (f) on the turned cells and that PNG. It is new art drawn to doc 56
     // by definition, so a miss here is a redraw, never an anchor fix.
-    if (turns && row.rotatedTexture) {
+    if (turns && row.rotatedTexture && !coveredTurnaround) {
         const footprint = rotatedFootprintOf(row, 1);
         const drawn = drawnArtOf(row, 1);
         push(widthFinding(footprint, drawn, 1));

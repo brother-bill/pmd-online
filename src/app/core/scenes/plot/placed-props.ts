@@ -13,6 +13,8 @@ import {
     castsShadow,
     propDrawBox,
     shadowBox,
+    turnaroundStripFrames,
+    turnaroundRegionName,
     type RoomOrigin,
 } from '../../../shared/lib/home/furniture-draw';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -181,13 +183,14 @@ export function drawPlacedItem(
         return out;
     }
 
-    if (def.boxTop !== undefined && item.rot > 0) ensureBoxViewTextures(scene, def, options.propKey(def, 0));
-    const key = def.boxTop !== undefined && item.rot > 0
+    if (!box.frame && def.boxTop !== undefined && item.rot > 0) ensureBoxViewTextures(scene, def, options.propKey(def, 0));
+    const key = !box.frame && def.boxTop !== undefined && item.rot > 0
         ? boxViewKey(def.id, item.rot)
         : options.propKey(def, item.rot);
     if (box.sheet && !def.animated && scene.textures.exists(key)) {
+        if (box.frame) ensureTurnaroundRegions(scene.textures.get(key), def.turnaround!.sheet);
         const sprite = scene.add
-            .image(box.x, box.y, key)
+            .image(box.x, box.y, key, box.frame)
             .setOrigin(0.5, 1)
             .setDisplaySize(box.w, box.h)
             .setDepth(depth);
@@ -342,4 +345,18 @@ function footprintRect(
         w,
         h,
     };
+}
+
+/** Cut a horizontal strip once per texture registry; rot 0 never draws these. */
+export function ensureTurnaroundRegions(texture: Phaser.Textures.Texture, sheet: string): void {
+    const frames = turnaroundStripFrames(sheet);
+    if (frames === null) return;
+    const base = texture.get();
+    const w = base.cutWidth / frames;
+    for (let frame = 0; frame < frames; frame++) {
+        const name = turnaroundRegionName(frame);
+        if (!texture.has(name)) {
+            texture.add(name, base.sourceIndex, base.cutX + frame * w, base.cutY, w, base.cutHeight);
+        }
+    }
 }
