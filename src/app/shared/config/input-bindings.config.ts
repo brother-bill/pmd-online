@@ -151,10 +151,11 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // `actionFor` falls back to the unshifted token, so Shift+/ is '?' on
     // every layout that types one.
     [INPUT_ACTIONS.HOME_CONTROLS]: { keys: ['?'], buttons: [LibGamepadButton.START] },
-    // V for View. L3 because every face button, both shoulder pairs, SELECT
-    // and START already mean something in the editor, and the 3D view keeps
+    // J keeps V available to the global emote wheel. L3 because every face
+    // button, both shoulder pairs, SELECT and START already mean something
+    // in the editor, and the 3D view keeps
     // R3 for its camera's recentre. A finger has the button itself.
-    [INPUT_ACTIONS.HOME_VIEW_3D]: { keys: ['v'], buttons: [LibGamepadButton.L3] },
+    [INPUT_ACTIONS.HOME_VIEW_3D]: { keys: ['j'], buttons: [LibGamepadButton.L3] },
     // The 3D camera. Not the brief's Q/E/R: Q/E are the editor's pane tabs
     // and R turns the piece in hand, and the owner's rule (2026-10-06) is
     // that a key never means two things depending on where focus is. Z/X

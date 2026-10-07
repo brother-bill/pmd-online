@@ -111,7 +111,7 @@ maps furniture:
 - **When it opens.** On entering a house room, if
   `HomeRendererPreferenceService` says `3d` and the device passes
   `home3dDeviceBlock()`. There is also a toggle outside the editor:
-  - the binding `home.view-3d` (V / L3) now works in the room as well as
+  - the binding `home.view-3d` (J / L3) now works in the room as well as
     in the editor;
   - walk mode shows a "2D view" chip;
   - in 2D, the editor's existing "3D view" button sets the preference, so
@@ -158,7 +158,12 @@ does in 2D and in 3D.
 | Walk / run | arrows, WASD; sprint as bound | left stick / d-pad; sprint as bound | the touch stick (`virtual-pad.ts`), unchanged |
 | Interact | E / Space | X | the pad's button |
 | Camera | Z / X, C | right stick, R3 | the view's camera buttons (2.5.7) |
-| 2D ↔ 3D | V | L3 | walk mode's "2D view" chip; the editor's "3D view" button |
+| 2D ↔ 3D | J (remappable) | L3 | walk mode's "2D view" chip; the editor's "3D view" button |
+
+J is the default selected on 2026-10-07: V remains the global emote
+wheel shortcut, including at home. Help and the view chip read the configured
+binding; custom keyboard bindings, L3 and touch keep their existing routes.
+Native controls and typing retain their existing input exclusions.
 
 ### 1.6 Visitors
 
@@ -600,7 +605,7 @@ members can all be obtained today (Wares, crafted, prize).
 
 ## §6 Owner decisions, 2026-10-07
 
-**Q1. When does 3D become the default home renderer? — Now.** #1651 flips the default for the editor. Walk mode is the default the day it ships (H58-W6), with no further gate. 2D stays selectable forever (the room toggle, V / L3, and the stored preference), and it is the only renderer on a device that fails the gate.
+**Q1. When does 3D become the default home renderer? — Now.** #1651 flips the default for the editor. Walk mode is the default the day it ships (H58-W6), with no further gate. 2D stays selectable forever (the room toggle, J / L3, and the stored preference), and it is the only renderer on a device that fails the gate.
 
 **Q2. May a home give back more than cosmetics? — Yes.** The owner: "being able to grow Reviver Seeds in a yard or some other simple buff".
 - Doc 31's "never a combat or economy stat" rule is amended for exactly two features, both in §4.2: the Reviver Seed bed and Well rested.
