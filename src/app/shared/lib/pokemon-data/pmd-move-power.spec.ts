@@ -50,6 +50,48 @@ describe('zero-power damaging move audit', () => {
     );
 });
 
+describe('the fixed, one-hit-KO and variable families', () => {
+    const real = {
+        attackerLevel: 20, defenderLevel: 20, attackerHp: 30, defenderHp: 50,
+        psywavePercent: 100, presentPower: 80, dungeonId: 'tiny-woods',
+    };
+
+    it.each(zeroPowerMoves.filter(id =>
+        ['fixed', 'ohko', 'present', 'hidden-power', 'natural-gift']
+            .includes(PMD_MOVE_OVERRIDES[id]?.damageRule ?? '')))(
+        '%s resolves from the real bodies it is handed', id => {
+            // Geodude into Squirtle: no 0x match-up for any of these types.
+            expect(calculatePMDDamage('Geodude', 'Squirtle', id, real).damage[1]).toBeGreaterThan(0);
+        },
+    );
+
+    it('fixed damage carries no variance and no multiplier, only the 0x immunity', () => {
+        const toss = calculatePMDDamage('Machop', 'Geodude', 'Seismic Toss', real);
+        expect(toss.damageRolls.every(roll => roll === 20)).toBe(true);
+        expect(toss.typeEffectiveness).toBe(1);
+        const ghost = calculatePMDDamage('Machop', 'Gastly', 'Seismic Toss', real);
+        expect(ghost.damage).toEqual([0, 0]);
+        expect(ghost.typeEffectiveness).toBe(0);
+    });
+
+    it('refuses to guess the real HP', () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            expect(() => calculatePMDDamage('Rattata', 'Squirtle', 'Super Fang', { attackerLevel: 5 }))
+                .toThrow(/defenderHp/);
+            expect(() => calculatePMDDamage('Diglett', 'Squirtle', 'Fissure')).toThrow(/defenderHp/);
+        } finally { log.mockRestore(); }
+    });
+
+    it('Hidden Power and Natural Gift reach the calc with their own type', () => {
+        // Natural Gift with a Cheri Berry is Fire: super effective on Bulbasaur.
+        expect(calculatePMDDamage('Snorlax', 'Bulbasaur', 'Natural Gift', {
+            ...real, naturalGiftItem: 'Cheri Berry',
+        }).typeEffectiveness).toBeGreaterThan(1);
+        expect(calculatePMDDamage('Snorlax', 'Bulbasaur', 'Natural Gift', real).typeEffectiveness).toBe(1);
+    });
+});
+
 describe('EoS variable damage', () => {
     it.each(['Flail', 'Reversal'])('%s uses HP tiers, including their boundaries', name => {
         const move = getPMDMove(name);

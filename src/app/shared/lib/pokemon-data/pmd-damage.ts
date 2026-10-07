@@ -101,6 +101,9 @@ export function calculatePMDDamage(
                 name: 'PMD resolved move' as Move['name'],
                 basePower: resolved.power,
                 category: adapted.category,
+                // Hidden Power / Natural Gift: this use's type, which every
+                // type-keyed step below (STAB, the PMD chart) then reads.
+                ...(resolved.type ? { type: resolved.type } : {}),
             },
         } : {}),
         isCrit: context.isCritical ?? false,
@@ -156,6 +159,23 @@ export function calculatePMDDamage(
 
     // Fixed damage bypasses the power formula, variance, crit and stat/ability
     // multipliers. Magnitude alone applies its documented type/STAB modifiers.
+    // The fixed and one-hit-KO families apply NO multiplier, but a mainline
+    // 0x match-up stops them outright — reported as a 0 effectiveness, which
+    // is the resolver's "It doesn't affect…" line.
+    if (resolved.fixedDamage !== undefined && resolved.fixedImmunityOnly) {
+        const immune = !context.typeless && defender.types.some(type =>
+            (gen.types.get(move.type)?.effectiveness?.[type] ?? 1) === 0);
+        const damage = immune ? 0 : resolved.fixedDamage;
+        return {
+            damage: [damage, damage],
+            damageRolls: Array.from({ length: 16 }, () => damage),
+            typeEffectiveness: immune ? 0 : 1,
+            isCritical: false,
+            isSTAB: false,
+            description: buildDescription(attacker.name, defender.name, adapted.name,
+                damage, damage, immune ? 'immune' : '', false, false),
+        };
+    }
     if (resolved.fixedDamage !== undefined) {
         let effectiveness = 1;
         const stab = !!resolved.fixedTypeModifiers && !context.typeless &&

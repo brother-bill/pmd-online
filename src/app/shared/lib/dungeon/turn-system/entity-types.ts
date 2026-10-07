@@ -109,7 +109,13 @@ export type StatusType =
     /** Sleepless (Uproar, Worry Seed): cannot fall asleep or grow drowsy. */
     | 'sleepless'
     /** Embargo: cannot use or throw items. Held items keep working. */
-    | 'embargo';
+    | 'embargo'
+    /** Counter (EoS): a physical move's damage goes back at its user. */
+    | 'counter'
+    /** Mirror Coat (EoS): an adjacent foe's special move comes back at it. */
+    | 'mirrorCoat'
+    /** Metal Burst (EoS): half of any adjacent hit goes back at the attacker. */
+    | 'metalBurst';
 
 /**
  * One timed travel-speed change (`EntityStats.travelSpeedChanges`). Plain
@@ -354,9 +360,14 @@ export interface EntityStats {
     travelSpeedBase?: number;
     /** Mid two-turn move (Solar Beam, Dig…): fires automatically next turn. */
     charging?: { moveName: string; direction: Direction8 };
-    /** Most recent damage received this floor, by move category — the
-     *  Counter / Mirror Coat payback memory. */
-    lastDamageTaken?: { physical?: number; special?: number };
+    /**
+     * Damage memory this floor (`noteDamageTaken`, the one writer): the most
+     * recent hit by move category (Comeuppance's payback), and Bide's running
+     * store while the body is biding (`bide`). It crosses the wire on the
+     * combat sheet, which is how a floor host resolving a teammate's Bide
+     * release knows what that body stored.
+     */
+    lastDamageTaken?: { physical?: number; special?: number; bide?: number };
     /** Flat combat-stat bonuses from vitamins + held bands. The damage calc
      *  rebuilds base stats from species+level, so raw entity.stats
      *  mutations are invisible to it — these tracked amounts are threaded
@@ -598,6 +609,8 @@ export interface TurnEngineContext {
     getRoomIndex?(pos: GridPosition): number;
     /** Current dungeon level (DL) — drives the enemy AI base-power cap. */
     getDungeonLevel?(): number;
+    /** The dungeon this floor belongs to (registry id) — Hidden Power's type and power. */
+    getDungeonId?(): string | undefined;
     /**
      * This ally's standing order from the ground-menu Party page (doc 30
      * §1.5). Per-ally, so it takes the entity id; absent (or undefined for
@@ -664,6 +677,13 @@ export interface TurnEngineContext {
     movePpFraction?(entity: DungeonEntity, moveName: string): number | undefined;
     /** Teleport an entity to a random walkable tile (warp seeds/orbs/traps). */
     warpEntity?(entity: DungeonEntity): boolean;
+    /**
+     * Move an entity onto one chosen tile — Beat Up's summons and a Fling's
+     * landing. The same anchors as `warpEntity` hold (Ingrain, Suction
+     * Cups), and the same announcement keeps a puppet's copy on the tile.
+     * `quiet` skips the warp columns, for a body that visibly flew there.
+     */
+    placeEntity?(entity: DungeonEntity, pos: GridPosition, opts?: { quiet?: boolean }): boolean;
     /**
      * Confusion on a throw: the direction a confused thrower's item really
      * flies, or null for a straight throw. Rolled by the THROWER's engine

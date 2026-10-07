@@ -3069,6 +3069,8 @@ export class DungeonScene extends BaseScene {
         if (runActive) {
             this.turnEngine.setDungeonLevel(this.run.dl());
         }
+        // Hidden Power's type and power are the dungeon's (pmd-move-power.ts).
+        this.turnEngine.setDungeonId(this.run.dungeon()?.id);
 
         // Type-based terrain (PMD rules): which liquid — or hole — a
         // dungeon's secondary tiles are is a property of its theme tags
@@ -7540,12 +7542,16 @@ export class DungeonScene extends BaseScene {
         const adapter = this.playerAdapter;
         if (!adapter || !this.turnEngine) return;
         if (strike.self) this.turnEngine.applyOwnStrikeSelf(strike.self);
-        if (strike.log.some(line => line.key === 'dungeon.log.combat.charging')) {
+        // Bide's wait is a charge too, under its own line; its store starts
+        // empty here, because the hits that fill it land on THIS body.
+        const biding = strike.log.some(line => line.key === 'dungeon.log.combat.bide-storing');
+        if (biding || strike.log.some(line => line.key === 'dungeon.log.combat.charging')) {
             adapter.stats.charging = {
                 moveName: strike.moveName,
                 direction: (strike.direction || adapter.direction) as Direction8,
             };
         }
+        if (biding) adapter.stats.lastDamageTaken = { ...adapter.stats.lastDamageTaken, bide: 0 };
     }
 
     /**

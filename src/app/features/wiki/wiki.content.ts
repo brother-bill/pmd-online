@@ -25,6 +25,7 @@ import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-e
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
+import { PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-overrides';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { countsByStack } from '../../shared/lib/items/storage-pools';
 import { lostLimit } from '../../shared/lib/kitchen/kitchen-run';
@@ -82,7 +83,6 @@ function percent(fraction: number): string {
  * lands, with no edit to this file.
  */
 function blockedReason(move: {
-    ohko?: unknown;
     sideCondition?: unknown;
     terrain?: unknown;
     pseudoWeather?: unknown;
@@ -91,7 +91,6 @@ function blockedReason(move: {
     forceSwitch?: unknown;
     volatileStatus?: unknown;
 }): string {
-    if (move.ohko) return 'One-hit knockout';
     if (move.sideCondition) return 'Team-wide field effect';
     if (move.terrain || move.pseudoWeather) return 'Battlefield rule';
     if (move.slotCondition) return 'Delayed wish';
@@ -102,7 +101,6 @@ function blockedReason(move: {
 
 /** The order blocked-move buckets are presented in (worst-understood last). */
 const BLOCKED_REASON_ORDER: readonly string[] = [
-    'One-hit knockout',
     'Team-wide field effect',
     'Battlefield rule',
     'Switching a Pokémon out',
@@ -869,6 +867,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/dungeon/turn-system/iq-skills.ts',
             'src/app/shared/lib/dungeon/turn-system/ability-engine.ts',
             'src/app/shared/config/balance.config.ts',
+            'src/app/shared/lib/pokemon-data/pmd-move-power.ts',
         ],
         topics: [
             { title: 'From a move to a damage number', paragraphs: [
@@ -878,6 +877,14 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'For moves with a 2–5 hit range, the chances are 35% for 2 hits, 35% for 3, 15% for 4, and 15% for 5. Accuracy and the critical flag are rolled once for that attack.',
                 'Example: an adjusted midpoint of 40 gives integer rolls from 35 through 45 before later modifiers. Rounding at each step means multiplying a displayed final number backwards will not always recover the original value.',
             ], note: 'If the base calculation throws an error, combat falls back to a small 3–5 damage range. Some abilities and special move interactions follow the base calculator while others have explicit PMD overrides; this page does not promise mainline behavior for every move.' },
+            { title: 'Moves that are not an ordinary hit', bullets: [
+                `Fixed damage is a number, not a roll: Sonic Boom deals ${PMD_VARIABLE_DAMAGE.sonicBoomDamage}, Dragon Rage ${PMD_VARIABLE_DAMAGE.dragonRageDamage}, Seismic Toss and Night Shade your level, and Psywave between half and one and a half times your level. Super Fang halves the HP the target has left, Endeavor brings it down to yours, and Final Gambit spends all of your HP and faints you. None of them varies, crits or cares about type, except that a move the target is immune to in the main games still does nothing.`,
+                'Fissure, Guillotine, Horn Drill and Sheer Cold knock the target out if they land, which they rarely do. Fissure misses anything Flying; Guillotine and Horn Drill miss Ghosts. Sturdy at full HP holds on with 1 HP.',
+                `Present is a gift of 40, 80 or 120 power — or, one time in five, it heals the target by ${percent(PMD_VARIABLE_DAMAGE.presentHealFraction)} of its HP, whichever side it is on.`,
+                'Hidden Power takes its type and power from the dungeon, the same for every visit. Natural Gift takes them from the Berry you are holding, and leaves the Berry where it is; with no Berry it is a Normal hit.',
+                `Counter, Mirror Coat and Metal Burst put a guard on you for ${BALANCE.counterTurns} turns rather than striking. While it lasts, a physical move that hits you comes back at its user in full (Counter); a special move from a foe next to you does the same (Mirror Coat); or half of any hit from a foe next to you goes back (Metal Burst). A hit that knocks you out is not returned.`,
+                'Bide spends a turn waiting, then pays back double whatever hit you meanwhile to the foe in front. Beat Up calls your whole team on the floor to stand around you. Fling throws the foe in front at the nearest other foe, hurting both.',
+            ], difference: 'In the main games Counter and Mirror Coat strike back at once for double; in Explorers of Sky, and here, they are a state you wear that answers each hit as it lands. Beat Up summons rather than strikes, and Fling throws a Pokémon rather than your held item.' },
             { title: 'The PMD type chart', paragraphs: [
                 'A super-effective pairing is ×1.4; a resistance is ×0.7; most mainline immunities are declared ×0.5. Neutral pairings are ×1. For two defending types, convert each pairing first and multiply: two weaknesses give ×1.96, two resistances ×0.49, and a weakness plus resistance ×0.98.',
                 'Erratic Player IQ sharpens these factors to ×1.7, ×0.5, and ×0.25 respectively. The declared zero pairings remain zero.',
@@ -930,7 +937,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'The no-mislabelled-moves rule', paragraphs: [
                 `Of the ${MOVE_SUPPORT.total} moves in the generation-9 data, this game performs ${MOVE_SUPPORT.implemented}. The remaining ${MOVE_SUPPORT.total - MOVE_SUPPORT.implemented} are not broken; they are withheld. A move the engine cannot carry out is never offered by a level-up, never rolled onto a wild Pokémon’s moveset, and never given to a boss.`,
-                `Almost all of the gap is status moves: ${MOVE_SUPPORT.statusImplemented} of the ${MOVE_SUPPORT.statusTotal} status moves work. Every damaging move works, including fixed damage, weight- and level-based damage, drain and recoil — with one deliberate exception, the one-hit knockout moves, which are not modelled on purpose.`,
+                `Almost all of the gap is status moves: ${MOVE_SUPPORT.statusImplemented} of the ${MOVE_SUPPORT.statusTotal} status moves work. Every damaging move works, including fixed damage, weight- and level-based damage, the one-hit knockouts, drain and recoil.`,
                 'If an old save still holds a move the engine has since stopped supporting, using it prints a line saying so rather than pretending something happened.',
             ], table: BLOCKED_MOVES,
             note: 'The table above is generated from the same check the engine uses, so it is a live list rather than a snapshot. When one of these mechanics is built, its moves reappear in learnsets and drop out of this table in the same change.' },
@@ -1447,7 +1454,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'In a dungeon', bullets: [
-                `${MOVE_SUPPORT.total - MOVE_SUPPORT.implemented} moves are withheld rather than performed, including every one-hit knockout move. They are listed by reason in the moves section.`,
+                `${MOVE_SUPPORT.total - MOVE_SUPPORT.implemented} moves are withheld rather than performed. They are listed by reason in the moves section.`,
                 `${UNMODELLED_STATUSES.length} status conditions from the original games have no equivalent state here.`,
                 `${ABILITY_COUNTS.declined} abilities do nothing on purpose — three want a Pokémon’s live typing or ability to change what a hit is worth, one wants to spawn a Pokémon mid-attack, and three are described as useless by the original game itself. The abilities section names each and why.${ABILITY_COUNTS.inert > 0 ? ` A further ${ABILITY_COUNTS.inert} are described and simply not built yet.` : ''}`,
                 `${IQ_COUNTS.inert} IQ skills unlock without an effect.`,

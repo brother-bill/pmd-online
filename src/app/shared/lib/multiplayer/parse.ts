@@ -454,7 +454,7 @@ const MAX_TRAVEL_SPEED = 4;
 const MAX_SHEET_STAT = 1_000_000;
 const STAT_STAGE_KEYS = Object.keys(DEFAULT_PMD_STAT_STAGES);
 const BONUS_KEYS = ['atk', 'def', 'spAtk', 'spDef'] as const;
-const DAMAGE_MEMORY_KEYS = ['physical', 'special'] as const;
+const DAMAGE_MEMORY_KEYS = ['physical', 'special', 'bide'] as const;
 
 /**
  * One combat log line (doc 30 §1.7): a key in the combat log's namespace and

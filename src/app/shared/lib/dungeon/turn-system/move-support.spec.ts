@@ -27,9 +27,12 @@ describe('move support classifier', () => {
         }
     });
 
-    it('blocks OHKO moves', () => {
-        for (const m of ['Guillotine', 'Fissure', 'Horn Drill', 'Sheer Cold']) {
-            expect(isMoveImplemented(m), m).toBe(false);
+    it('offers the one-hit KOs and the turn-system effects now that the resolver performs them', () => {
+        for (const m of [
+            'Guillotine', 'Fissure', 'Horn Drill', 'Sheer Cold',
+            'Counter', 'Mirror Coat', 'Metal Burst', 'Bide', 'Beat Up', 'Fling', 'Present',
+        ]) {
+            expect(isMoveImplemented(m), m).toBe(true);
         }
     });
 
@@ -138,6 +141,7 @@ describe('move support classifier', () => {
         expect(filterImplementedMoves(['Growl', 'Imprison', 'Tackle', 'Fissure'])).toEqual([
             'Growl',
             'Tackle',
+            'Fissure',
         ]);
     });
 });

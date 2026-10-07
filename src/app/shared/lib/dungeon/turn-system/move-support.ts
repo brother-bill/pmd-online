@@ -41,6 +41,13 @@ export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
     'Light Screen': 'lightScreen',
     Safeguard: 'safeguard',
     Mist: 'mist',
+    // EoS's reactive states (movelist.txt): each is cast on the user and
+    // answers the hits it takes while it lasts (`CombatResolver.reflectDamage`).
+    // Their dex category stays Physical/Special — that is the category they
+    // answer — but none of them deals damage itself.
+    Counter: 'counter',
+    'Mirror Coat': 'mirrorCoat',
+    'Metal Burst': 'metalBurst',
 };
 
 /**
@@ -153,6 +160,24 @@ export const MOVE_INFLICTED_STATUSES: Readonly<Record<string, StatusType>> = {
 export const UPROAR_MOVE = 'Uproar';
 
 /**
+ * The EoS move effects that are not a hit on the tiles in range, branched by
+ * name in `CombatResolver.resolveStrike` (`damageRule: 'resolver'` in
+ * pmd-move-overrides.ts). Their dex category is a damaging one, so
+ * `isMoveImplemented` already offers them; these names are the one place
+ * the resolver and the AI agree on which moves they are.
+ *
+ *  - **Bide** stores the damage it takes over a two-turn charge and pays it
+ *    back doubled.
+ *  - **Beat Up** summons the user's team to surround it (no damage).
+ *  - **Fling** throws the foe in front at another foe.
+ *  - **Comeuppance** (no EoS counterpart) keeps the mainline payback.
+ */
+export const BIDE_MOVE = 'Bide';
+export const BEAT_UP_MOVE = 'Beat Up';
+export const FLING_MOVE = 'Fling';
+export const COMEUPPANCE_MOVE = 'Comeuppance';
+
+/**
  * Non-Ghost Curse's mainline spread, in the dex's own `boosts` shape so it
  * drops straight into `applyStatStages` (which then maps `spe` onto the PMD
  * travel-speed level, as it does for every other Speed change).
@@ -165,9 +190,10 @@ export const NON_GHOST_CURSE_BOOSTS: Record<string, number> = { atk: 1, def: 1, 
  * performs its labeled behavior.
  *
  *  - Damaging moves (Physical/Special) always work: plain damage through
- *    the calc (fixed/weight/level-based damage included), and combat-
- *    resolver applies drain + recoil from dex data. OHKO moves are the
- *    exception — not modelled, blocked.
+ *    the calc (fixed/weight/level-based damage and the one-hit KOs
+ *    included), combat-resolver applies drain + recoil from dex data, and
+ *    the moves whose EoS effect is not damage at all are branched by name
+ *    (DEFENSIVE_STATUS_MOVES' reactive states, BIDE_MOVE and friends).
  *  - Status moves are implemented iff their dex data maps onto something
  *    resolveStatusEffect applies: stat stages (`boosts`), a status or
  *    volatile that maps into the PMD status set, or self-heal — or they set
@@ -185,7 +211,6 @@ export const NON_GHOST_CURSE_BOOSTS: Record<string, number> = { atk: 1, def: 1, 
 export function isMoveImplemented(moveName: string, genNum = 9): boolean {
     const move = pmdGenerations.get(genNum).moves.get(moveName);
     if (!move) return false;
-    if (move.ohko) return false;
     if (move.category !== 'Status') return true;
     if (WEATHER_SETTING_MOVES[moveName]) return true;
     if (DEFENSIVE_STATUS_MOVES[moveName]) return true;
@@ -215,6 +240,21 @@ export function hitsAllySide(moveName: string): boolean {
         return move.target === 'all' && move.category !== 'Status';
     } catch {
         return false;
+    }
+}
+
+/**
+ * Does casting this move strike anybody? False for a Status move, for the
+ * reactive states (their dex category is a damaging one, but the cast only
+ * puts a state on the user) and for Bide, whose cast is the wait. Extra
+ * Striker and the weather double-strike repeat only a cast that does.
+ */
+export function strikesOnCast(moveName: string): boolean {
+    if (DEFENSIVE_STATUS_MOVES[moveName] || moveName === BIDE_MOVE) return false;
+    try {
+        return getPMDMove(moveName).category !== 'Status';
+    } catch {
+        return true;
     }
 }
 

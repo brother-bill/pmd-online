@@ -2,6 +2,7 @@ import { IQ_SKILLS } from '../../pokemon-data';
 import type { CombatSheet } from '../../multiplayer/protocol';
 import type { DungeonEntity } from './entity-types';
 import { active } from './iq-skills';
+import { BIDE_MOVE } from './move-support';
 
 /** What the body itself does not carry, which a `strike` still owes the host. */
 export interface CombatSheetExtras {
@@ -53,7 +54,12 @@ export function combatSheetOf(entity: DungeonEntity, extras: CombatSheetExtras =
     if (stats.gender) sheet.gender = stats.gender;
     const charging = extras.charging ?? stats.charging?.moveName;
     if (charging) sheet.charging = charging;
-    if (stats.lastDamageTaken) sheet.lastDamageTaken = { ...stats.lastDamageTaken };
+    if (stats.lastDamageTaken) {
+        // Bide's store goes to the host with the release that spends it, and
+        // with nothing else (see `CombatSheet.lastDamageTaken`).
+        const { bide, ...memory } = stats.lastDamageTaken;
+        sheet.lastDamageTaken = charging === BIDE_MOVE && bide ? { ...memory, bide } : memory;
+    }
     if (stats.iq !== undefined) sheet.iq = stats.iq;
     if (stats.stockpile) sheet.stockpile = stats.stockpile;
     if (extras.movePp) sheet.pp = extras.movePp.map(slot => ({ current: slot.currentPp, max: slot.maxPp }));
