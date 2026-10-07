@@ -198,6 +198,8 @@ export class Home3dViewComponent {
     readonly walk = input(false);
     readonly leave = output<void>();
     readonly lostContext = output<void>();
+    /** The renderer and its input are mounted; hosts may now offer the controls hint. */
+    readonly ready = output<void>();
 
     private readonly assets = inject(AssetService);
     private readonly dialogs = inject(DialogService);
@@ -351,6 +353,7 @@ export class Home3dViewComponent {
         });
 
         afterNextRender(() => {
+            if (this.destroyed || this.left) return;
             const canvas = this.canvas().nativeElement;
             if (!this.mount(canvas)) return;
             unbind = bindHome3dInput(canvas, this.controls, home3dCameraKeyGate(this.bindings, () => this.driving()));
@@ -361,6 +364,7 @@ export class Home3dViewComponent {
             // is where a keyboard player starts from — its keys are the
             // editor's, and they work from here.
             if (!this.walk()) canvas.focus();
+            if (!this.destroyed && !this.left && this.scene && !this.interrupted()) this.ready.emit();
         });
 
         inject(DestroyRef).onDestroy(() => {
