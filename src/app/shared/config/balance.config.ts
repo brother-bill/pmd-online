@@ -2856,6 +2856,18 @@ export const BALANCE = {
      * balance knob's clothes.
      */
     flowerHybridTickets: 5,
+    /**
+     * Crop beds (doc 58 §4.2, item 4): the one place the home pays a combat
+     * item, by the owner's amendment of doc 31's cosmetic-only rule.
+     *
+     * `harvestsPerGameDay` is per PLOT, not per bed, so a yard full of beds
+     * still yields one Reviver Seed a game day — the bed is a small daily
+     * gift, never a farm. `reviverYield` is what one ripe Reviver bed pays.
+     */
+    homeCrops: {
+        harvestsPerGameDay: 1,
+        reviverYield: 1,
+    },
     // ─── Party chat (doc 23) ───
     /** Team Talk hard length cap — enforced on send AND on receive. */
     chatMaxChars: 140,
