@@ -86,6 +86,7 @@ function render() {
                     registerAction: vi.fn(),
                     unregisterAction: vi.fn(),
                     buttonEvents: () => pad,
+                    analog: () => new Subject(),
                 },
             },
         ],

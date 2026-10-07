@@ -65,6 +65,7 @@ function render(fill: (store: InstanceType<typeof DungeonTurnStore>) => void) {
             } },
             { provide: LibGamepadService, useValue: {
                 registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
+                analog: () => new Subject(),
             } },
         ],
     });

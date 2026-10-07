@@ -73,6 +73,7 @@ function render(
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
             { provide: LibGamepadService, useValue: {
                 registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
+                analog: () => new Subject(),
             } },
         ],
     });
@@ -260,13 +261,14 @@ describe('ground menu — Use on… (the item target picker)', () => {
         });
     });
 
-    it('Escape leaves the picker without using anything', () => {
+    // Escape is Back (owner playtest 2026-10-07): one level, like B.
+    it('Escape steps back out of the picker without using anything', () => {
         const view = render('elixir', false, { leader: LEADER, allies: [ALLY()] });
         view.key('Enter');
         expect(view.rows()).toHaveLength(2);
         view.key('Escape');
         expect(view.submitAction).not.toHaveBeenCalled();
-        expect(view.rows()).toHaveLength(0);
+        expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
     });
 
     it('Backspace steps back to the item actions, cursor on Use', () => {
@@ -411,13 +413,13 @@ describe('ground menu — Restore which move? (single-move PP items)', () => {
         });
     });
 
-    it('Escape leaves the picker without spending the Elixir', () => {
+    it('Escape steps back out of the picker without spending the Elixir', () => {
         const view = render('elixir', false, { leader: LEADER() });
         view.key('Enter');
         expect(view.rows()).toHaveLength(2);
         view.key('Escape');
         expect(view.submitAction).not.toHaveBeenCalled();
-        expect(view.rows()).toHaveLength(0);
+        expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
     });
 
     it('Backspace steps back to the item actions, cursor on Use', () => {
@@ -563,12 +565,12 @@ describe('ground menu — Use on… (a fallen teammate)', () => {
         });
     });
 
-    it('Escape leaves the body list without spending the seed', () => {
+    it('Escape steps back out of the body list without spending the seed', () => {
         const view = render('reviver_seed', false, { leader: LEADER, downed: [BODY] });
         view.key('Enter');
         view.key('Escape');
         expect(view.submitAction).not.toHaveBeenCalled();
-        expect(view.rows()).toHaveLength(0);
+        expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
     });
 
     it('the gamepad walks the body list and A confirms', () => {
