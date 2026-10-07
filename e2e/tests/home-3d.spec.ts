@@ -78,7 +78,7 @@ test('the editor shows the room in 3D and comes back to 2D with Phaser awake', a
         { timeout: 60_000 },
     );
 
-    // Three kinds of piece: two cards (one a surface host) and a wall decal.
+    // Three kinds of piece: a chair card, a table box and a wall decal.
     for (const [id, x, y] of [['chair_wood', 1, 2], ['table', 4, 2], ['clock', 2, 0]] as const) {
         const result = await place(page, id, x, y);
         expect(result.placed, `${id} was refused: ${result.announcement}`).toBe(true);
@@ -115,7 +115,8 @@ test('the editor shows the room in 3D and comes back to 2D with Phaser awake', a
     // The furniture count, from the live renderer: every placed piece, by kind.
     const state = await page.evaluate(() => (window as any).__pmdTestApi.home3d.state());
     expect(state.furniture).toBe(placed);
-    expect(state.cards).toBe(2);
+    expect(state.cards).toBe(1);
+    expect(state.boxes).toBe(1);
     expect(state.wallDecals).toBe(1);
     // The canvas's name is the room, not the camera.
     await expect(canvas).toHaveAccessibleName(/Main Room in three dimensions, 8 by 6 squares\. Furniture: .*Table/);
