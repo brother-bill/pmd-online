@@ -1411,8 +1411,13 @@ export class HomeEditorComponent {
             for (const action of [...HOME_EDITOR_ACTIONS, INPUT_ACTIONS.HOME_RESIDENTS]) this.gamepad.unregisterAction(action);
         });
 
-        // The remembered view (ticket #1583): an editor opened by a player
-        // who last left it in 3D opens in 3D, on a device that can.
+        // The wanted view (ticket #1583): 3D for a player who has never
+        // chosen (owner playtest 2026-10-07) and for one who left it in 3D,
+        // on a device that can. A device that cannot stays in 2D with the
+        // reason beside the toggle; a stored 2D stays 2D. `open()`, not
+        // `show3d()`: the default is not a choice, so nothing is stored.
+        // The 3D chunk is fetched by the overlay this mounts, so never
+        // before the editor opens.
         effect(() => {
             const view = this.view3d();
             untracked(() => {
