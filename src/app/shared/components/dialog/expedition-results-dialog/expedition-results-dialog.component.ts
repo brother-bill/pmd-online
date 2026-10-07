@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import type { Mission } from '@singularity/pmd-contracts';
+import { getCraftRecipe } from '../../../config/craft-recipes.config';
+import { wardrobeKey } from '../../../config/accessories.config';
 import { getItemDef } from '../../../config/item-registry';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { SaveService } from '../../../../core/services/save/save.service';
@@ -51,6 +53,8 @@ export interface ExpeditionResultsData {
      * dungeon, paid on every clear except the Pit's.
      */
     haul?: { itemId: string; qty: number }[];
+    /** A recipe learned before the recap opened, never a bag item. */
+    haulScroll?: string;
     moneyLost: number;
     /** Carried loot merged into the home bag on this exit. */
     lootBanked: { itemId: string; qty: number }[];
@@ -122,6 +126,9 @@ export interface ExpeditionResultsData {
                     {{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {, }
                     }
                 </li>
+                }
+                @if (data.haulScroll; as recipeId) {
+                <li>{{ t('story.crafting.haul.learned', { name: recipeName(recipeId) }) }}</li>
                 }
                 @if (data.moneyLost > 0) {
                 <li class="loss">💸 Lost {{ data.moneyLost }} carried Poké</li>
@@ -388,6 +395,14 @@ export class ExpeditionResultsDialogComponent {
             default:
                 return `${this.data.dungeonName} — the team was carried back to town`;
         }
+    }
+
+    protected recipeName(recipeId: string): string {
+        const recipe = getCraftRecipe(recipeId);
+        if (!recipe) return recipeId;
+        return recipe.output.kind === 'accessory'
+            ? this.t(wardrobeKey(recipe.output.id))
+            : this.itemName(recipe.output.id);
     }
 
     protected itemName(itemId: string): string {
