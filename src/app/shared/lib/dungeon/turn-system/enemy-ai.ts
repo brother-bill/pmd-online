@@ -1,5 +1,5 @@
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
-import { getPMDMove, calcPMDTypeEffectiveness, pmdGenerations } from '../../pokemon-data';
+import { getPMDMove, calcPMDTypeEffectiveness, moveDamageRule, pmdGenerations } from '../../pokemon-data';
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../config/balance.config';
 import { chance, randInt, weightedIndex } from '../rng';
 import { chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../grid-util';
@@ -285,6 +285,16 @@ const SELF_SETUP_MOVES: Record<string, GrantedState> = {
     // — its dex volatile maps, so `grantedStateOf` already names it.
     [NAPPING_MOVE]: 'napping',
 };
+
+/**
+ * The power a move counts as against the enemy BP cap. A one-hit KO's dex
+ * power is 0, which would put Guillotine in a DL-1 Krabby's hands; a knockout
+ * is above every finite cap instead, so wild Pokémon reach for one only where
+ * the cap is gone.
+ */
+function capPower(move: { id: string; basePower: number }): number {
+    return moveDamageRule(move.id) === 'ohko' ? Infinity : move.basePower || 0;
+}
 
 /** `score` when at least one target doesn't already have `state` up, else 0. */
 function scoreIfAnyTargetLacks(
@@ -1014,7 +1024,7 @@ export class EnemyAI {
             if (
                 !entity.isAlly &&
                 !isMoveBpAllowedForEnemy(
-                    move.basePower || 0,
+                    capPower(move),
                     context.getDungeonLevel?.() ?? 1,
                     entity.isBoss,
                 )
@@ -1073,7 +1083,7 @@ export class EnemyAI {
             if (move.category === 'Status' || move.range === 'self') continue;
             if (
                 !entity.isAlly &&
-                !isMoveBpAllowedForEnemy(move.basePower || 0, dungeonLevel, entity.isBoss)
+                !isMoveBpAllowedForEnemy(capPower(move), dungeonLevel, entity.isBoss)
             ) {
                 continue;
             }
@@ -1167,7 +1177,7 @@ export class EnemyAI {
             }
             if (
                 !entity.isAlly &&
-                !isMoveBpAllowedForEnemy(move.basePower || 0, dungeonLevel, entity.isBoss)
+                !isMoveBpAllowedForEnemy(capPower(move), dungeonLevel, entity.isBoss)
             ) {
                 continue;
             }
