@@ -727,9 +727,10 @@ export class DungeonScene extends BaseScene {
      */
     private bossScene: BossSceneState | null = null;
     /**
-     * The tallest story box measured on this floor, CSS px — what the boss
-     * scene frames around once it has seen one (the estimate before that).
-     * Only ever grows, so the camera never breathes between two lines.
+     * The story box measured on this floor, CSS px — what the boss scene
+     * frames around once it has seen one (the estimate before that). The
+     * first box measured replaces the estimate; after that only a taller one
+     * does, so the camera never breathes between two lines.
      */
     private bossSceneBoxCovers: CssRect[] | null = null;
     /** True while OUR boss intro plays — live ghosts hide behind stand-ins. */
