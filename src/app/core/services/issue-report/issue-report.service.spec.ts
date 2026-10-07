@@ -3,6 +3,7 @@ import type { JoinAttemptDiagnostics, PartyConnectionDiagnostics } from '../../.
 import { UNKNOWN_LINK } from '../../../shared/lib/multiplayer/connection-diagnostics';
 import { BuildVersionService } from '../build-version/build-version.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
+import { FloorSyncService } from '../party/floor-sync.service';
 import { MpEventLogService } from '../party/mp-event-log.service';
 import { PartySessionService } from '../party/party-session.service';
 import { IssueReportService } from './issue-report.service';
@@ -63,12 +64,19 @@ function diagnostics(attempts: JoinAttemptDiagnostics[]): PartyConnectionDiagnos
     };
 }
 
-function setup(opts: { active: boolean; read: () => Promise<PartyConnectionDiagnostics>; stored?: JoinAttemptDiagnostics[] }) {
+const DELIVERY = { pending: 1, oldestAgeMs: 900, maxTries: 2, resends: 3, giveUps: 4, buffered: 0 };
+
+function setup(opts: {
+    active: boolean;
+    read: () => Promise<PartyConnectionDiagnostics>;
+    stored?: JoinAttemptDiagnostics[];
+    where?: { location: 'hub' | 'dungeon'; floor: number };
+}) {
     const session = {
         isActive: () => opts.active,
         peers: () => [],
         inWorld: () => false,
-        localWhereabouts: () => ({ location: 'hub' as const, floor: 0 }),
+        localWhereabouts: () => opts.where ?? { location: 'hub' as const, floor: 0 },
         connectionDiagnostics: vi.fn(opts.read),
     };
     const eventLog = {
@@ -88,12 +96,14 @@ function setup(opts: { active: boolean; read: () => Promise<PartyConnectionDiagn
         attemptSnapshots: vi.fn(() => opts.stored ?? []),
     };
     const crashReports = { captureFeedback: vi.fn(async () => 'sent' as const) };
+    const floorSync = { intentDeliveryStats: vi.fn(() => ({ ...DELIVERY })) };
     TestBed.configureTestingModule({
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: MpEventLogService, useValue: eventLog },
             { provide: BuildVersionService, useValue: { version: () => 'dev' } },
             { provide: CrashReportService, useValue: crashReports },
+            { provide: FloorSyncService, useValue: floorSync },
         ],
     });
     return { service: TestBed.inject(IssueReportService), session, eventLog, crashReports };
@@ -144,5 +154,24 @@ describe('IssueReportService', () => {
             expect(out).not.toContain(CODE);
             expect(out).not.toContain('RELAY-SENTINEL');
         }
+    });
+
+    it('on a floor, reports the upstream intent delivery counts and tags the give-ups', async () => {
+        const { service, crashReports } = setup({
+            active: true,
+            read: async () => diagnostics([]),
+            where: { location: 'dungeon', floor: 3 },
+        });
+        const report = await service.prepare('');
+        expect(report.summary.intentDelivery).toEqual(DELIVERY);
+        await service.send(report);
+        const sent = crashReports.captureFeedback.mock.calls[0] as unknown as [{ tags: Record<string, string> }];
+        expect(sent[0].tags['intent.giveups']).toBe('3+');
+    });
+
+    it('off a floor, carries no intent delivery counts', async () => {
+        const { service } = setup({ active: true, read: async () => diagnostics([]) });
+        const report = await service.prepare('');
+        expect(report.summary.intentDelivery).toBeNull();
     });
 });
