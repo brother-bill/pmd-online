@@ -88,9 +88,11 @@ export class Home3dScene {
     private raf = 0;
     private lastMs = 0;
     private frames = 0;
-    private benchFrames: number[] | null = null;
-    private benchTimer: ReturnType<typeof setTimeout> | null = null;
-    private benchResolve: ((bench: Home3dBench | null) => void) | null = null;
+    /** Auto and probes each own a window, removed on completion or disposal. */
+    private readonly benches = new Map<ReturnType<typeof setTimeout>, {
+        frames: number;
+        readonly resolve: (bench: Home3dBench | null) => void;
+    }>();
     private quality: Home3dQuality = 'full';
     private reducedMotion: boolean;
     private lastSize: [number, number, number] | null = null;
@@ -283,29 +285,21 @@ export class Home3dScene {
     /** Frame times against wall time, for Auto's verdict and the probe. Renderer-only. */
     bench(ms: number): Promise<Home3dBench | null> {
         if (this.disposed) return Promise.resolve(null);
-        this.finishBench(null);
-        const frames: number[] = [];
-        this.benchFrames = frames;
         const from = performance.now();
         return new Promise(resolve => {
-            this.benchResolve = resolve;
-            this.benchTimer = setTimeout(() => {
-                if (this.benchFrames === frames) this.benchFrames = null;
-                this.benchTimer = null;
-                this.benchResolve = null;
-                if (this.disposed) {
-                    resolve(null);
-                    return;
-                }
+            const sample = { frames: 0, resolve };
+            const timer = setTimeout(() => {
+                this.benches.delete(timer);
                 const wallMs = performance.now() - from;
                 const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
                 resolve({
-                    frames: frames.length,
-                    fps: wallMs > 0 ? Math.round((frames.length * 10_000) / wallMs) / 10 : 0,
+                    frames: sample.frames,
+                    fps: wallMs > 0 ? Math.round((sample.frames * 10_000) / wallMs) / 10 : 0,
                     bufferPx: { width: buffer.x, height: buffer.y },
                     drawCalls: this.renderer.info.render.calls,
                 });
             }, Math.max(0, ms));
+            this.benches.set(timer, sample);
         });
     }
 
@@ -314,7 +308,11 @@ export class Home3dScene {
         this.disposed = true;
         cancelAnimationFrame(this.raf);
         this.raf = 0;
-        this.finishBench(null);
+        for (const [timer, sample] of this.benches) {
+            clearTimeout(timer);
+            sample.resolve(null);
+        }
+        this.benches.clear();
         this.canvas.removeEventListener('webglcontextlost', this.contextLost);
         this.actors.dispose();
         this.cursor.dispose();
@@ -357,7 +355,7 @@ export class Home3dScene {
         const frameMs = Math.max(0, nowMs - this.lastMs);
         const dt = Math.min(0.1, frameMs / 1000);
         this.lastMs = nowMs;
-        this.benchFrames?.push(frameMs);
+        for (const sample of this.benches.values()) sample.frames += 1;
         const pose = this.options.camera.step(dt);
         this.pivot.x = this.options.camera.targetX?.() ?? home3dShell(this.layout).centre.x;
         placeOrbitCamera(this.camera, this.pivot, pose);
@@ -386,15 +384,6 @@ export class Home3dScene {
         this.frames += 1;
         this.raf = requestAnimationFrame(this.frame);
     };
-
-    private finishBench(result: Home3dBench | null): void {
-        if (this.benchTimer !== null) clearTimeout(this.benchTimer);
-        this.benchTimer = null;
-        this.benchFrames = null;
-        const resolve = this.benchResolve;
-        this.benchResolve = null;
-        resolve?.(result);
-    }
 
     private readonly contextLost = (event: Event): void => {
         event.preventDefault();
