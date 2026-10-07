@@ -1,3 +1,8 @@
+import { HomeEditorStore } from '../home/home-editor.store';
+import { HomeService } from '../home/home.service';
+import { HomeVisitStore } from '../home/home-visit.store';
+import { SyncService } from '../sync/sync.service';
+import { DailyCycleService } from '../daily/daily-cycle.service';
 import { FurnitureTransferRecovery } from '../home/furniture-transfer.recovery';
 import { LoggerService } from '../logger/logger.service';
 import { TestBed } from '@angular/core/testing';
@@ -208,5 +213,33 @@ describe('sequential reconciliation transfers', () => {
         expect(transfers()[1]).toMatchObject({ status: 'settled', outcome: 'unplaced' });
         expect(await recovery.recover()).toBe(0);
         expect(collections.pmdStorage.rows[0].qty).toBe(3);
+    });
+});
+
+
+describe('reconciliation identity integrity with the real save and journal', () => {
+    it.each(['kept', 'unrelated', 'missing'] as const)('refuses %s identities without a journal row or inventory credit', async kind => {
+        TestBed.configureTestingModule({ providers: [
+            { provide: HomeService, useValue: { markDirty: vi.fn() } },
+            { provide: HomeVisitStore, useValue: { readOnly: () => false, notifyHomeChanged: vi.fn() } },
+            { provide: SyncService, useValue: { markDirty: vi.fn() } },
+            { provide: DailyCycleService, useValue: {} },
+        ] });
+        const { collections, snapshot, transfers } = setup();
+        const eviction = { ...PLACED, x: 99, ...(kind === 'missing' ? { instanceId: undefined } : {}) };
+        collections.pmdHome.rows[0]['rooms'] = [
+            { ...ROOM, placed: kind === 'kept' ? [PLACED, eviction] : [eviction] },
+            { id: 'yard', w: 5, h: 5, placed: [] },
+            ...(kind === 'unrelated' ? [{ id: 'future', w: 8, h: 6, placed: [PLACED] }] : []),
+        ];
+        const before = snapshot();
+        const store = TestBed.inject(HomeEditorStore);
+        await store.loadForView();
+        expect(snapshot()).toEqual(before);
+        expect(transfers()).toEqual([]);
+        expect(store.announcement()?.key).toBe('story.home.editor.reconcile-refused');
+        expect(store.reconciliationNotice()).toBeNull();
+        await store.loadForView();
+        expect(snapshot()).toEqual(before); expect(transfers()).toEqual([]);
     });
 });

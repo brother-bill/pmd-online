@@ -2316,6 +2316,7 @@
                 "nothing-held": "No tienes nada en la mano.",
                 "nothing-here": "Aquí no hay nada que recoger.",
                 "none-left": "No te quedan más {{item}} para colocar.",
+                "reconcile-refused": "No se pudo identificar con seguridad parte de los muebles guardados. Se han conservado en tu casa; no se devolvió nada al almacén.",
                 "reconciled": "{{count}} muebles ya no cabían y volvieron al almacén.",
                 "no-storage-room": "No hay dónde guardar {{item}}: tu almacén y tu bolsa están llenos. Haz sitio y vuelve a recogerlo.",
                 "stuck-in-storage": "{{item}} espera en el depósito bloqueado de entregas que superan el límite, y tu bolsa está llena, así que no puede salir. Haz sitio en tu bolsa o en tu almacén e inténtalo de nuevo.",

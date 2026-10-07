@@ -267,6 +267,7 @@ export class HomeEditorStore {
             this.refuse('story.home.visit.read-only');
             return false;
         }
+        const beforeLoad = this._announcement();
         if (!(await this.load())) {
             this.refuse('story.home.editor.no-room');
             return false;
@@ -279,7 +280,9 @@ export class HomeEditorStore {
         // only the usable/locked split — never what the player owns.
         await this.save.normalizeStorageOverflow();
         this._open.set(true);
-        this.announce('story.home.editor.opened');
+        if (this._announcement() === beforeLoad || this._announcement()?.tone !== 'refusal') {
+            this.announce('story.home.editor.opened');
+        }
         return true;
     }
 
@@ -331,6 +334,36 @@ export class HomeEditorStore {
         const original = this._rooms();
         const result = reconcileRooms(original, this._tier());
         if (result.rooms === original) return;
+        // Hydration can synthesize an id, and the journal sees ids as a SET.
+        // Require one real persisted identity and one rendered placement before
+        // repairing anything; otherwise one credit could remove several pieces.
+        const rawCounts = new Map<string, number>();
+        const persistedIds = new Set<string>();
+        for (const room of home.rooms ?? []) {
+            if (!Array.isArray(room['placed'])) continue;
+            for (const item of room['placed'] as Record<string, unknown>[]) {
+                const id = String(item?.['instanceId'] ?? `${String(item?.['furnitureId'])}-0`);
+                rawCounts.set(id, (rawCounts.get(id) ?? 0) + 1);
+                if (typeof item?.['instanceId'] === 'string' && item['instanceId'].length > 0) {
+                    persistedIds.add(item['instanceId']);
+                }
+            }
+        }
+        const hydratedCounts = new Map<string, number>();
+        for (const item of original.flatMap(room => room.placed)) {
+            hydratedCounts.set(item.instanceId, (hydratedCounts.get(item.instanceId) ?? 0) + 1);
+        }
+        const corrections = new Map(result.rooms.flatMap(room => room.placed).filter(item =>
+            original.some(room => room.placed.some(before =>
+                before.instanceId === item.instanceId && before.rot !== item.rot,
+            )),
+        ).map(item => [item.instanceId, item.rot]));
+        const ambiguous = [...result.evicted.map(item => item.instanceId), ...corrections.keys()]
+            .some(id => !persistedIds.has(id) || rawCounts.get(id) !== 1 || hydratedCounts.get(id) !== 1);
+        if (ambiguous) {
+            this.refuse('story.home.editor.reconcile-refused');
+            return;
+        }
         let savedRooms = home.rooms ?? [];
         let returned = 0;
         try {
@@ -366,11 +399,6 @@ export class HomeEditorStore {
             }
         }
         // Only accepted rotations change here; refused/pending evictions keep their originals.
-        const corrections = new Map(result.rooms.flatMap(room => room.placed).filter(item =>
-            original.some(room => room.placed.some(before =>
-                before.instanceId === item.instanceId && before.rot !== item.rot,
-            )),
-        ).map(item => [item.instanceId, item.rot]));
         let changed = false;
         const rooms = savedRooms.map(room => ({
             ...room,
