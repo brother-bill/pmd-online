@@ -64,13 +64,10 @@ A row that breaks the rule gets one of three verdicts:
 | `fix-anchor` | The art is right, but it is placed wrong | `art` (display size), `feet` (display px to lower the sprite; the shadow stays on the contact line) and/or `footprint` |
 | `new-art` | No placement makes it right | The PNG is redrawn |
 
-**A footprint may only shrink.** A smaller footprint can never make a saved
-placement overlap anything or leave its room, so it needs no save migration.
-A larger one could, so it is never a fix. A row whose art is wider than its
-footprint therefore gets narrower `art`. If that would draw the frame below
-the 24-to-16 scale, throwing away rows and columns of pixel art, it is
-`new-art` instead. This is the statue case: shrinking it to 16 px is the
-squash doc 31's D2 removed.
+**A footprint may grow or shrink** (amended 2026-10-07, doc 58 §2.6).
+- A smaller footprint can never make a saved placement overlap anything or leave its room.
+- A larger one can, but the editor's load now reconciles the saved layout with the registry: a placement that no longer fits goes back to home storage, and the player is told (doc 58 H58-M1).
+- So a row whose art is wider than its footprint may take the cells its art covers, instead of squashing the art below the 24-to-16 scale. That is the statue fix.
 
 ### 1.3 The audit
 

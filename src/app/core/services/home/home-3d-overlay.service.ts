@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { HomeStyleId } from '../../../shared/config/home-style.config';
+import type { YardGroundCut } from '../../../shared/lib/home/yard-ground';
 import { FullViewHost } from '../full-view/full-view-host';
 import { HomeRendererPreferenceService } from './home-renderer-preference.service';
 
@@ -14,13 +15,36 @@ export interface Home3dResident {
 }
 
 /**
+ * The yard as the 3D view draws it (owner playtest 2026-10-07): outdoors, on
+ * the camp's own ground. CDN-relative paths, so the view needs no Phaser:
+ *
+ *  - `ground`: the camp painting (`feature/district/<camp>.png`) and the cut
+ *    of it under the yard and its margin (`yard-ground.ts`) — the picture
+ *    the 2D yard pane draws. Null: generic grass.
+ *  - `house`: the structure standing on its door, as the plot stands it — its
+ *    `objects/` sheet, display size in px, and the door point in the yard's
+ *    own px. Null: no art yet, and no structure drawn.
+ */
+export interface Home3dYardFacts {
+    readonly ground: { readonly image: string; readonly cut: YardGroundCut } | null;
+    readonly house: {
+        readonly sheet: string;
+        readonly w: number;
+        readonly h: number;
+        readonly door: { readonly x: number; readonly y: number };
+    } | null;
+}
+
+/**
  * What only the room SCENE knows about the room on screen: the structure's
- * interior style (the skin a room without swatches draws) and where the
- * residents are standing right now. The room itself is the editor's
- * (`HomeEditorStore.room()`).
+ * interior style (the skin a room without swatches draws), what the yard
+ * stands on, and where the residents are standing right now. The room itself
+ * is the editor's (`HomeEditorStore.room()`).
  */
 export interface Home3dSceneFacts {
     readonly style: HomeStyleId;
+    /** Null while visiting (the yard pane is never shown) or without a yard. */
+    readonly yard?: Home3dYardFacts | null;
     readonly residents: readonly Home3dResident[];
 }
 

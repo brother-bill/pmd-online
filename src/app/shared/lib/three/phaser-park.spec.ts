@@ -1,6 +1,15 @@
+import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 
-import { PhaserLoopPark } from './phaser-park';
+import { type LoopStep, PhaserLoopPark, type SimulableGame } from './phaser-park';
+
+/** A Phaser game reduced to what the park touches: a loop that can sleep and step. */
+function fakeGame() {
+    const step: LoopStep = vi.fn();
+    const loop = { callback: step, sleep: vi.fn(), wake: vi.fn() };
+    const game = { loop, headlessStep: vi.fn<LoopStep>() };
+    return { game, loop, step };
+}
 
 describe('PhaserLoopPark', () => {
     it('sleeps the game loop and wakes that same loop, once', () => {
@@ -17,6 +26,112 @@ describe('PhaserLoopPark', () => {
         const park = new PhaserLoopPark();
         park.park(undefined);
         park.park({});
+        park.simulate(undefined);
+        park.simulate(null);
+        park.simulate({ headlessStep: vi.fn() });
         expect(() => park.wake()).not.toThrow();
+    });
+
+    it('a real Phaser game is a simulable one', () => {
+        // Compile-time: the slice matches Phaser 4's own Game and TimeStep typings.
+        const asSimulable = (game: Phaser.Game): SimulableGame => game;
+        expect(asSimulable).toBeTypeOf('function');
+    });
+
+    describe('simulate', () => {
+        it('steps the loop with headlessStep, bound to the game, without sleeping it', () => {
+            const { game, loop, step } = fakeGame();
+            const park = new PhaserLoopPark();
+            park.simulate(game);
+
+            expect(loop.callback).not.toBe(step);
+            expect(loop.sleep).not.toHaveBeenCalled();
+            loop.callback(1000, 16);
+            expect(game.headlessStep).toHaveBeenCalledExactlyOnceWith(1000, 16);
+            expect(game.headlessStep.mock.contexts[0]).toBe(game);
+            expect(step).not.toHaveBeenCalled();
+        });
+
+        it('wake restores exactly the callback it replaced, once', () => {
+            const { game, loop, step } = fakeGame();
+            const park = new PhaserLoopPark();
+            park.simulate(game);
+            park.wake();
+            expect(loop.callback).toBe(step);
+
+            // A second wake must not put back anything, even if the loop moved on.
+            const later: LoopStep = vi.fn();
+            loop.callback = later;
+            park.wake();
+            expect(loop.callback).toBe(later);
+            expect(loop.wake).not.toHaveBeenCalled();
+        });
+
+        it('simulating twice keeps the first swap, so wake still restores the original', () => {
+            const { game, loop, step } = fakeGame();
+            const park = new PhaserLoopPark();
+            park.simulate(game);
+            const swapped = loop.callback;
+            park.simulate(game);
+            expect(loop.callback).toBe(swapped);
+            park.wake();
+            expect(loop.callback).toBe(step);
+        });
+
+        it('restores the game it touched, never whichever game is current at wake', () => {
+            const first = fakeGame();
+            const second = fakeGame();
+            const park = new PhaserLoopPark();
+            park.simulate(first.game);
+            park.simulate(second.game);
+            expect(second.loop.callback).toBe(second.step);
+            park.wake();
+            expect(first.loop.callback).toBe(first.step);
+            expect(second.loop.callback).toBe(second.step);
+        });
+
+        it('wake without a prior park or simulate leaves the loop alone', () => {
+            const { loop, step } = fakeGame();
+            new PhaserLoopPark().wake();
+            expect(loop.callback).toBe(step);
+            expect(loop.wake).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('park and simulate are never both held', () => {
+        it('simulate while parked does nothing; wake only wakes the loop', () => {
+            const { game, loop, step } = fakeGame();
+            const park = new PhaserLoopPark();
+            park.park(game);
+            park.simulate(game);
+            expect(loop.callback).toBe(step);
+            park.wake();
+            expect(loop.wake).toHaveBeenCalledOnce();
+            expect(loop.callback).toBe(step);
+        });
+
+        it('park while simulating does nothing; wake only restores the callback', () => {
+            const { game, loop, step } = fakeGame();
+            const park = new PhaserLoopPark();
+            park.simulate(game);
+            park.park(game);
+            expect(loop.sleep).not.toHaveBeenCalled();
+            park.wake();
+            expect(loop.callback).toBe(step);
+            expect(loop.wake).not.toHaveBeenCalled();
+        });
+
+        it('after wake, either one can be taken again', () => {
+            const { game, loop, step } = fakeGame();
+            const park = new PhaserLoopPark();
+            park.park(game);
+            park.wake();
+            park.simulate(game);
+            expect(loop.callback).not.toBe(step);
+            park.wake();
+            park.park(game);
+            expect(loop.sleep).toHaveBeenCalledTimes(2);
+            expect(loop.callback).toBe(step);
+        });
     });
 });

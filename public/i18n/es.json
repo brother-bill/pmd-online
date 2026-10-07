@@ -3707,7 +3707,23 @@
                 "leftover": "{{count}} no cupieron: el almacén está lleno.",
                 "stuck": "{{count}} pegados se quedaron en tu bolsa."
             },
-            "lockedNote": "🔒 {{n}} por encima del límite"
+            "lockedNote": "🔒 {{n}} por encima del límite",
+            "home": {
+                "title": "Almacén de casa",
+                "awayNote": "Los objetos de mazmorra se quedan en tu bolsa. Los guarda Kangaskhan, en el pueblo.",
+                "bagEmpty": "No llevas muebles, materiales ni herramientas en la bolsa.",
+                "vaultEmpty": "Aún no hay nada guardado en casa.",
+                "full": "El almacén de casa está lleno. Una casa más grande guarda más.",
+                "bagFull": "Tu bolsa no tiene hueco libre para eso.",
+                "stuck": "Ese está bien pegado a tu bolsa. Busca un Orbe Limpieza.",
+                "bulk": {
+                    "button": "Guardar cosas de casa",
+                    "title": "¿Guardar tus cosas de casa?",
+                    "body": "Los {{count}} muebles, materiales y herramientas sueltos de tu bolsa irán al almacén de casa. Los objetos pegados se quedan contigo.",
+                    "bodyPartial": "El almacén de casa solo tiene espacio para {{room}} de las {{count}} cosas de casa sueltas de tu bolsa; el resto se queda contigo. Los objetos pegados también.",
+                    "leftover": "{{count}} no cupieron: el almacén de casa está lleno."
+                }
+            }
         },
         "bag": {
             "sticky": {

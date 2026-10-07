@@ -3,6 +3,7 @@ import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furnit
 import { homeStyleTrim, roomSurfaces } from '../../../shared/config/home-style.config';
 import type { HomeStyleDef } from '../../../shared/config/home-style.config';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
+import type { HouseDef } from '../../../shared/config/house-registry';
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
 import { atlasSwatch, isSheetSwatch } from '../../../shared/config/swatch-registry';
 import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-registry';
@@ -23,7 +24,15 @@ import {
 import { roomDoor, surfaceHostAt } from '../../../shared/lib/home/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
 import { resolveRoomEffects } from '../../../shared/lib/home/room-effects';
+import {
+    isOutdoorRoom,
+    yardMarginBands,
+    yardPaneRect,
+    type YardGroundCut,
+} from '../../../shared/lib/home/yard-ground';
+import { registerDistrictArt } from '../district/district-lighting';
 import { drawPlacedItem, type ShadowArt } from './placed-props';
+import { plotStructureTarget } from './plot-lighting';
 
 /**
  * The house interior, drawn (design doc 22 §3.3, T2b).
@@ -53,6 +62,15 @@ import { drawPlacedItem, type ShadowArt } from './placed-props';
  * side-wall strips, a front lip with a gap at the door, a contact shadow at
  * the wall's foot and a lit threshold make the box read as a room; the
  * scene adds the style's ambient tint (`applyRoomLight`).
+ *
+ * THE YARD IS NOT A ROOM (owner playtest 2026-10-07). The editor's yard
+ * pane comes through here too, and it used to get all of the above — the
+ * structure's floor, the wall face, the trim — so it looked like the cabin.
+ * It is outdoors: it draws the camp's own ground under the grid
+ * (`yardGround`), more of the camp dimmed round it where a room has its wall
+ * and void, the structure standing on its door, and its pieces. No swatch,
+ * no wall, no trim; the scene lights it with the town's day/night instead of
+ * a style's ambient.
  *
  * The final form (a Tiled room template re-skinned through the 47-rule
  * autotiler) is doc 22 §3.3's "Final"; it changes THIS FILE only, because
@@ -195,6 +213,35 @@ export interface InteriorSetOptions {
      */
     gardenDay?: () => string | undefined;
     glintArt?: () => { texture: string; frame: string } | null;
+    /**
+     * What the YARD stands on (owner playtest 2026-10-07), read at every draw
+     * of the yard and never of a room. Optional only for the rooms: a yard
+     * drawn without it is generic grass, never the interior.
+     */
+    yardGround?: () => YardGroundArt;
+}
+
+/**
+ * The yard pane's art, resolved by the scene (it owns the loaders and knows
+ * the camp): a cut of the camp's painting, and the structure standing on its
+ * door. Either may be null — the painting is not in, the grid is off its
+ * edge, or the structure has no art yet — and the pane still draws: generic
+ * grass (`BALANCE.homeYard.grass`) under it all, and no house.
+ */
+export interface YardGroundArt {
+    ground: { texture: string; cut: YardGroundCut } | null;
+    house: {
+        def: HouseDef;
+        texture: string;
+        frame: string;
+        /** The door point, feet of the sprite, in the yard's own px (cell (0,0)'s top-left is 0,0). */
+        door: { x: number; y: number };
+    } | null;
+}
+
+/** Depth of a structure in the yard pane: y-sorted with the pieces on its door row. */
+export function yardPaneHouseDepth(doorRow: number): number {
+    return propDepth(DEPTH.object, doorRow);
 }
 
 /**
@@ -453,7 +500,65 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
         );
     };
 
+    /**
+     * The yard pane's ground (owner playtest 2026-10-07): generic grass under
+     * the whole pane, the camp painting's cut over it, the margin dimmed, and
+     * the structure on its door. Every picture here is world art, so it joins
+     * the town lighting the scene put up for the yard (`registerDistrictArt`
+     * is a no-op in a room, which has none).
+     */
+    const drawYardGround = (): void => {
+        const tuning = BALANCE.homeYard;
+        const art = options.yardGround?.() ?? { ground: null, house: null };
+        const pane = yardPaneRect(room);
+        objects.push(
+            scene.add
+                .rectangle(origin.x + pane.x, origin.y + pane.y, pane.w, pane.h, tuning.grass)
+                .setOrigin(0)
+                .setDepth(INTERIOR_DEPTH),
+        );
+        const ground = art.ground;
+        if (ground && scene.textures.exists(ground.texture)) {
+            const { region, at } = ground.cut;
+            const texture = scene.textures.get(ground.texture);
+            // A named frame on the painting, not a crop: a frame is what the
+            // lighting's dusk copy carries over, so the cut darkens at night
+            // like the camp it was cut from.
+            const frame = `yard-ground:${region.x},${region.y},${region.w},${region.h}`;
+            if (!texture.has(frame)) texture.add(frame, 0, region.x, region.y, region.w, region.h);
+            const image = scene.add
+                .image(origin.x + at.x, origin.y + at.y, ground.texture, frame)
+                .setOrigin(0)
+                .setDepth(DEPTH.floorSkin);
+            objects.push(image);
+            registerDistrictArt(scene, { sprite: image, kind: 'surface' });
+        }
+        for (const band of yardMarginBands(room)) {
+            objects.push(
+                scene.add
+                    .rectangle(origin.x + band.x, origin.y + band.y, band.w, band.h, tuning.veil.colour, tuning.veil.alpha)
+                    .setOrigin(0)
+                    .setDepth(DEPTH.trim),
+            );
+        }
+        const house = art.house;
+        if (house && scene.textures.exists(house.texture)) {
+            const sprite = scene.add
+                .sprite(origin.x + house.door.x, origin.y + house.door.y, house.texture, house.frame)
+                .setOrigin(0.5, 1)
+                .setDisplaySize(house.def.art.w, house.def.art.h)
+                .setDepth(yardPaneHouseDepth(Math.floor(house.door.y / CELL_PX)));
+            objects.push(sprite);
+            registerDistrictArt(scene, plotStructureTarget(house.def, sprite));
+        }
+    };
+
     const draw = () => {
+        if (isOutdoorRoom(room)) {
+            drawYardGround();
+            for (const item of room.placed) drawPiece(item);
+            return;
+        }
         const width = room.w * CELL_PX;
         // The face reaches above row 0; the void has to cover it too.
         const faceAbove = WALL_FACE_PX - CELL_PX;
@@ -473,7 +578,8 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
         // loaded, and flat-coloured when it is not. Resolved ONCE per draw,
         // not per cell: a 12×8 room is 96 cells and the answer is the same
         // for every one of them.
-        const surfaces = roomSurfaces(room, options.style);
+        // Never null here: the yard took the branch above.
+        const surfaces = roomSurfaces(room, options.style)!;
         const floorSkin = skinFor(surfaces.floor, 'floor');
         const wallSkin = skinFor(surfaces.wall, 'wall');
         for (let x = 0; x < room.w; x++) drawWallColumn(wallSkin, x, surfaces.wallIsFace);
