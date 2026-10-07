@@ -289,7 +289,8 @@ every tabbed dialog) and R turns the piece in hand (`HOME_ROTATE`). Giving
 them to the camera only while the canvas had focus was considered and
 rejected by the owner: **one key must never do two things depending on
 where focus is.** So the camera has its own remappable actions, listed in
-Controls under "Home in 3D" and in the docked editor's legend:
+Controls under "Home in 3D" (and, for a screen reader, in the docked
+editor's legend, which is off screen since 2026-10-07):
 
 | Action | Keyboard | Pad | Touch |
 | --- | --- | --- | --- |
