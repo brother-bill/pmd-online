@@ -541,7 +541,7 @@ export class Home3dViewComponent {
                     placed: room?.placed.length ?? 0,
                     camera: this.scene?.cameraState() ?? null,
                     lighting: this.scene?.lighting() ?? null,
-                    ...(this.scene?.counts() ?? { furniture: 0, cards: 0, floorDecals: 0, wallDecals: 0, residents: 0, residentsShown: 0 }),
+                    ...(this.scene?.counts() ?? { furniture: 0, cards: 0, boxes: 0, floorDecals: 0, wallDecals: 0, residents: 0, residentsShown: 0 }),
                     ...(this.scene?.drawn() ?? { instanceIds: [], cursorCrossed: false, ghost: false }),
                 };
             },

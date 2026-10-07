@@ -1,13 +1,23 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import { FURNITURE_REGISTRY, getFurnitureDef } from '../../shared/config/furniture-registry';
+import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../shared/config/furniture-registry';
+import { HOME_3D } from '../../shared/config/home-3d.config';
 import { BALANCE } from '../../shared/config/balance.config';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
 import { yardGroundCut } from '../../shared/lib/home/yard-ground';
 import type { Home3dArt, Home3dImageArt } from './home-3d-art';
 import { Home3dCursor } from './home-3d-cursor';
-import { home3dCursorRect, home3dPiece, home3dPieces, home3dShell, home3dYardShell, type Home3dPiece } from './home-3d-layout';
+import {
+    home3dCursorRect,
+    home3dPiece,
+    home3dPieces,
+    home3dShell,
+    home3dYardShell,
+    type Home3dBox,
+    type Home3dDefLookup,
+    type Home3dPiece,
+} from './home-3d-layout';
 import { Home3dRoom, type Home3dTextureSource, type Home3dYardArt } from './home-3d-room';
 
 /**
@@ -69,7 +79,7 @@ function named(room: Home3dRoom, prefix: string): THREE.Mesh[] {
 describe('Home3dRoom — the room the 3D view draws', () => {
     it('draws every placed piece, by kind: cards for standing pieces, decals for rugs and wall art', () => {
         const room = build();
-        expect(room.counts()).toEqual({ furniture: 4, cards: 2, floorDecals: 1, wallDecals: 1 });
+        expect(room.counts()).toEqual({ furniture: 4, cards: 2, boxes: 0, floorDecals: 1, wallDecals: 1 });
         expect(named(room, 'home-3d-card:')).toHaveLength(2);
         expect(named(room, 'home-3d-floor:')).toHaveLength(1);
         expect(named(room, 'home-3d-wall:')).toHaveLength(1);
@@ -166,7 +176,7 @@ describe('Home3dRoom — the room follows the editor (ticket #1583, step 3)', ()
         const next: RoomLayout = { ...ROOM, placed: [...ROOM.placed.filter(p => p.furnitureId !== 'table'), lamp] };
         room.sync(home3dPieces(next));
         const after = named(room, 'home-3d-card:');
-        expect(room.counts()).toEqual({ furniture: 4, cards: 2, floorDecals: 1, wallDecals: 1 });
+        expect(room.counts()).toEqual({ furniture: 4, cards: 2, boxes: 0, floorDecals: 1, wallDecals: 1 });
         expect(after).toContain(chair);
         expect(after.some(mesh => mesh.name === `home-3d-card:${lamp.instanceId}`)).toBe(true);
         expect(after.some(mesh => mesh.userData['furnitureId'] === 'table')).toBe(false);
@@ -280,6 +290,103 @@ describe('Home3dCursor — the editor cursor in 3D (WCAG 2.4.11, 1.4.1)', () => 
         parent.add(c.group);
         c.dispose();
         expect(c.group.parent).toBeNull();
+    });
+});
+
+/**
+ * A boxy piece is a box (doc 58 §2.3, ticket H58-F2). No registry row is cut
+ * yet (H58-F1b), so the table here is the real row with a fixture `boxTop`.
+ */
+describe('Home3dRoom — a boxy piece is one box mesh (doc 58 §2.3)', () => {
+    const TABLE: FurnitureDef = { ...getFurnitureDef('table')!, boxTop: 10 };
+    const defs: Home3dDefLookup = id => (id === 'table' ? TABLE : getFurnitureDef(id));
+    const table = ROOM.placed.find(p => p.furnitureId === 'table')!;
+
+    function buildBoxes(layout: RoomLayout = ROOM, source = textures()): Home3dRoom {
+        return new Home3dRoom(home3dShell(layout), home3dPieces(layout, defs), {
+            floor: { art: SURFACE, repeatY: 1 },
+            wall: { art: WALL, repeatY: 2 },
+            trim: 0x8a6a3e,
+            furniture: piece => (piece.sheet ? { kind: 'image', image: `objects/${piece.sheet}.png`, region: null } : null),
+        }, source);
+    }
+
+    it('draws the table as a box, the rest as before', () => {
+        const room = buildBoxes();
+        expect(room.counts()).toEqual({ furniture: 4, cards: 1, boxes: 1, floorDecals: 1, wallDecals: 1 });
+        expect(named(room, 'home-3d-box:')).toHaveLength(1);
+        expect(room.cardMeshes().map(mesh => mesh.userData['furnitureId'])).toEqual(['chair_wood']);
+    });
+
+    it('is one mesh of four quads, one material and one texture: still one draw call per piece', async () => {
+        const source = textures();
+        const room = buildBoxes(ROOM, source);
+        await settle();
+        // Every piece is exactly one furniture mesh.
+        const pieces = ['home-3d-card:', 'home-3d-box:', 'home-3d-floor:', 'home-3d-wall:'].flatMap(prefix => named(room, prefix));
+        expect(pieces).toHaveLength(ROOM.placed.length);
+        const box = named(room, 'home-3d-box:')[0];
+        expect(box.userData['furnitureId']).toBe('table');
+        expect(box.geometry).toBeInstanceOf(THREE.BufferGeometry);
+        expect(box.geometry.getAttribute('position').count).toBe(16);
+        expect(box.geometry.getAttribute('uv').count).toBe(16);
+        expect(box.geometry.getIndex()!.count).toBe(4 * 6);
+        expect(Array.isArray(box.material)).toBe(false);
+        const material = box.material as THREE.MeshBasicMaterial;
+        expect(material.vertexColors).toBe(true);
+        expect(material.alphaTest).toBe(0.5);
+        expect(material.map).toBeInstanceOf(THREE.Texture);
+        expect(box.visible).toBe(true);
+        // One picture loaded for it, the same file its card drew.
+        expect(source.loads.filter(art => art.kind === 'image' && art.image === 'objects/Table_Wood.None.png')).toHaveLength(1);
+        // The shade is in the vertex colours: the right side's four corners at 0.8.
+        const colours = Array.from(box.geometry.getAttribute('color').array as Float32Array);
+        const shades = Array.from({ length: 16 }, (_, i) => colours[i * 3]);
+        expect(shades.filter(v => Math.abs(v - HOME_3D.boxShade) < 1e-6)).toHaveLength(4);
+        expect(shades.filter(v => v === 1)).toHaveLength(12);
+    });
+
+    it('stands on its footprint and never turns to the camera', () => {
+        const room = buildBoxes();
+        const box = named(room, 'home-3d-box:')[0];
+        const piece = home3dPiece(ROOM, table, defs) as Home3dBox;
+        expect(box.position.toArray()).toEqual([piece.x, 0, piece.z]);
+        room.faceCamera(6, 9);
+        expect(box.rotation.toArray().slice(0, 3)).toEqual([0, 0, 0]);
+        box.geometry.computeBoundingBox();
+        expect(box.geometry.boundingBox!.min.y).toBeCloseTo(0, 6);
+        expect(box.geometry.boundingBox!.max.y).toBeCloseTo(piece.height, 6);
+    });
+
+    it('rebuilds a box turned where it stands', () => {
+        const room = buildBoxes();
+        const before = named(room, 'home-3d-box:')[0];
+        const turned: RoomLayout = { ...ROOM, placed: ROOM.placed.map(p => (p === table ? { ...p, rot: 2 as const } : p)) };
+        room.sync(home3dPieces(turned, defs));
+        const after = named(room, 'home-3d-box:');
+        expect(after).toHaveLength(1);
+        expect(after[0]).not.toBe(before);
+        expect(before.parent).toBeNull();
+    });
+
+    it('carries a held box as a see-through ghost box, turned with the piece', () => {
+        const c = new Home3dCursor(ROOM, textures());
+        const candidate: PlacedItem = { ...table, instanceId: 'home-3d-ghost', x: 1, y: 3 };
+        const piece = home3dPiece(ROOM, candidate, defs)!;
+        c.set({ rect: home3dCursorRect(ROOM, { x: 1, y: 3 }, 2, 2), valid: true, ghost: { piece, art: null } });
+        c.frame(0.01, 4, 6);
+        const ghost = c.ghostMesh!;
+        expect(ghost.geometry.getAttribute('position').count).toBe(16);
+        const material = ghost.material as THREE.MeshBasicMaterial;
+        expect(material.transparent).toBe(true);
+        expect(material.opacity).toBe(HOME_3D.cursor.ghostOpacity);
+        expect(ghost.rotation.y).toBe(0);
+        // Turning the piece in hand builds the turned box.
+        const turned = home3dPiece(ROOM, { ...candidate, rot: 1 }, defs)!;
+        c.set({ rect: home3dCursorRect(ROOM, { x: 1, y: 3 }, 2, 2), valid: true, ghost: { piece: turned, art: null } });
+        expect(c.ghostMesh).not.toBe(ghost);
+        expect(c.ghostMesh!.geometry.getAttribute('position').count).toBe(16);
+        c.dispose();
     });
 });
 

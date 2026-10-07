@@ -1,5 +1,6 @@
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../shared/config/furniture-registry';
+import { furniture3dKind } from '../../shared/lib/home/furniture-3d-kind';
 import {
     CELL_PX,
     WALL_FACE_PX,
@@ -28,11 +29,14 @@ import {
  * line between rows 0 and 1, where the 2D wall face ends, and the floor is
  * rows 1 and down. The front is open: the camera stands there.
  *
- * Four kinds of piece, by layer:
+ * Five kinds of piece, by layer and `furniture3dKind`:
  *  - `object`: a CARD, standing on its footprint's bottom-centre — the 2D
  *    sprite's origin — with the art's size and its `feet` drop;
- *  - `surface`: a card too, standing on its host's top, just in front of
- *    the host's card;
+ *  - …or a BOX when the row is boxy (doc 58 §2.3): its top and front cut
+ *    from the same picture at the row's `boxTop`, standing on its footprint
+ *    and turning with it (`home3dBoxFaces`);
+ *  - `surface`: a card too, standing on its host's top — a box host's real
+ *    top, on the item's own cell, or just in front of a card host's card;
  *  - `floor` and `rug`: decals flat on the floor, the art's bottom edge on
  *    the footprint's front edge, as the 2D picture's is;
  *  - `wall`: a decal on the wall face, at the height the 2D room hangs it.
@@ -90,7 +94,37 @@ export interface Home3dWallDecal extends Home3dPieceBase {
     readonly z: number;
 }
 
-export type Home3dPiece = Home3dCard | Home3dFloorDecal | Home3dWallDecal;
+/**
+ * A boxy piece (doc 58 §2.3): four faces cut from its one picture, standing
+ * on its footprint. `w` and `h` are the picture's size, as on every piece;
+ * the box itself is `w` wide (the art's width), `depth` deep (the unturned
+ * footprint's) and `height` tall, before its turn. It never yaws to the
+ * camera — it turns only with the piece's `rot`.
+ */
+export interface Home3dBox extends Home3dPieceBase {
+    readonly kind: 'box';
+    /** The footprint's centre on the floor: the box's pivot. `y` is its base, the floor. */
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly depth: number;
+    readonly height: number;
+    /** Quarter turns clockwise on the plan: rot 1 and 3 swap the box's x and z extents. */
+    readonly rot: PlacedItem['rot'];
+    /**
+     * The cut, in display px from the picture's top: the top face is rows
+     * `[0, top)`, the front `[top, bottom)` — `boxTop`, and the art's height
+     * less its `feet`.
+     */
+    readonly cut: { readonly top: number; readonly bottom: number };
+    /** The contact shadow under its base, or null. */
+    readonly shadow: Home3dCard['shadow'];
+}
+
+export type Home3dPiece = Home3dCard | Home3dBox | Home3dFloorDecal | Home3dWallDecal;
+
+/** Where a piece's row comes from: the registry, or a spec's fixture rows. */
+export type Home3dDefLookup = (furnitureId: string) => FurnitureDef | undefined;
 
 /** The room's shell, world units. */
 export interface Home3dShell {
@@ -225,14 +259,56 @@ function base(def: FurnitureDef, item: PlacedItem, box: ReturnType<typeof propDr
 
 const ORIGIN = { x: 0, y: 0 } as const;
 
+/** The row's `boxTop` when it draws as a box, else null (doc 58 §2.4's rule decides). */
+function boxTopOf(def: FurnitureDef): number | null {
+    return furniture3dKind(def) === 'box' && def.boxTop !== undefined ? def.boxTop : null;
+}
+
+/**
+ * A box's standing height in display px: the front strip, `boxTop` down to
+ * the feet. The cut is the unturned picture's at every rotation — the box
+ * turns, its art does not change.
+ */
+function boxStandingPx(def: FurnitureDef, boxTop: number): number {
+    const box = propDrawBox(def, { x: 0, y: 0, rot: 0 }, ORIGIN);
+    return Math.max(0, box.h - boxTop - box.feet);
+}
+
+function home3dBox(grid: WorldGrid, def: FurnitureDef, item: PlacedItem, boxTop: number): Home3dBox {
+    // The unturned picture: a box turns its faces rather than mirroring or
+    // swapping its art, so `flipX` and `rotatedTexture` are the card's.
+    const box = propDrawBox(def, { x: item.x, y: item.y, rot: 0 }, ORIGIN);
+    const footprint = rotatedFootprint(def, item.rot);
+    const centre = gridToWorld(grid, item.x + footprint.w / 2, item.y + footprint.h / 2);
+    const shared = base(def, item, box);
+    const w = shared.w;
+    const depth = def.footprint.h * HOME_3D.cellWorld;
+    const turned = item.rot % 2 === 1;
+    return {
+        ...shared,
+        kind: 'box',
+        x: centre.x,
+        y: 0,
+        z: centre.z,
+        depth,
+        height: boxStandingPx(def, boxTop) * HOME_3D_WORLD_PER_PX,
+        rot: item.rot,
+        cut: { top: boxTop, bottom: Math.max(boxTop, box.h - box.feet) },
+        shadow: castsShadow(def) ? { x: centre.x, z: centre.z, w: turned ? depth : w, d: turned ? w : depth } : null,
+    };
+}
+
 /**
  * One placed piece in world units, or null for an id the registry does not
- * know (the 2D room draws nothing for one either).
+ * know (the 2D room draws nothing for one either). `defs` is the registry;
+ * a spec hands in fixture rows (no row carries a `boxTop` yet).
  */
-export function home3dPiece(room: RoomLayout, item: PlacedItem): Home3dPiece | null {
-    const def = getFurnitureDef(item.furnitureId);
+export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefLookup = getFurnitureDef): Home3dPiece | null {
+    const def = defs(item.furnitureId);
     if (!def) return null;
     const grid = homeGrid(room);
+    const boxTop = def.layer === 'object' ? boxTopOf(def) : null;
+    if (boxTop !== null) return home3dBox(grid, def, item, boxTop);
     const box = propDrawBox(def, item, ORIGIN);
     const shared = base(def, item, box);
     // The contact line: `y` is the art's bottom, `feet` px below the floor
@@ -268,7 +344,22 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem): Home3dPiece | n
     const feet = ground(grid, box.x, contactPx);
     if (def.layer === 'surface') {
         const host = surfaceHostAt(room, { x: item.x, y: item.y });
-        const hostDef = host ? getFurnitureDef(host.furnitureId) : undefined;
+        const hostDef = host ? defs(host.furnitureId) : undefined;
+        const hostBoxTop = hostDef ? boxTopOf(hostDef) : null;
+        if (hostDef && hostBoxTop !== null) {
+            // A box has a real top: stand on it, on the item's own cell.
+            const footprint = rotatedFootprint(def, item.rot);
+            const cell = gridToWorld(grid, item.x + footprint.w / 2, item.y + footprint.h / 2);
+            return {
+                ...shared,
+                kind: 'card',
+                x: cell.x,
+                y: (boxStandingPx(hostDef, hostBoxTop) - box.feet) * HOME_3D_WORLD_PER_PX,
+                z: cell.z,
+                surface: true,
+                shadow: null,
+            };
+        }
         if (host && hostDef) {
             const hostBox = propDrawBox(hostDef, host, ORIGIN);
             const hostFeet = ground(grid, hostBox.x, hostBox.y - hostBox.feet);
@@ -311,8 +402,103 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem): Home3dPiece | n
 }
 
 /** Every placed piece the 3D room draws, in the save's order. */
-export function home3dPieces(room: RoomLayout): Home3dPiece[] {
-    return room.placed.map(item => home3dPiece(room, item)).filter((piece): piece is Home3dPiece => piece !== null);
+export function home3dPieces(room: RoomLayout, defs: Home3dDefLookup = getFurnitureDef): Home3dPiece[] {
+    return room.placed.map(item => home3dPiece(room, item, defs)).filter((piece): piece is Home3dPiece => piece !== null);
+}
+
+export type Home3dBoxFaceName = 'top' | 'front' | 'left' | 'right';
+
+/** One face of a box: four corners and their UVs, in the order bottom-left, bottom-right, top-right, top-left seen from outside. */
+export interface Home3dBoxFace {
+    readonly face: Home3dBoxFaceName;
+    /** Relative to the box's pivot (`x`, `y`, `z`), turned. */
+    readonly corners: readonly { readonly x: number; readonly y: number; readonly z: number }[];
+    /** Into the whole picture: u left to right, v bottom (0) to top (1), as a three.js texture reads it. */
+    readonly uv: readonly { readonly u: number; readonly v: number }[];
+    /** The vertex colour: 1, or `HOME_3D.boxShade` for a face turned away from the light. */
+    readonly shade: number;
+    /** Its outward normal, turned. */
+    readonly normal: { readonly x: number; readonly y: number; readonly z: number };
+}
+
+/**
+ * A box's four faces (doc 58 §2.3), three-free so a spec reads the cut back
+ * without a renderer:
+ *
+ *  - the TOP lies flat at the box's height, art rows `[0, boxTop)`, row 0 at
+ *    the back;
+ *  - the FRONT stands on the footprint's front edge, rows `[boxTop, art.h −
+ *    feet)`;
+ *  - the two SIDES are the front strip squeezed to the depth, each reading
+ *    left to right from outside;
+ *  - there is no back.
+ *
+ * Then the whole box turns `rot` quarters clockwise on the plan (x right,
+ * z towards the camera), about its pivot. The light is top-left (doc 31 §3),
+ * so a face whose turned normal points along +x is shaded `HOME_3D.boxShade`
+ * — at rot 0, the right side.
+ */
+export function home3dBoxFaces(box: Home3dBox): Home3dBoxFace[] {
+    const hx = box.w / 2;
+    const hz = box.depth / 2;
+    const top = box.height;
+    const artH = box.h / HOME_3D_WORLD_PER_PX;
+    // Picture rows → v: row 0 is the top of the image, v = 1.
+    const vTop = 1;
+    const vCut = 1 - box.cut.top / artH;
+    const vFoot = 1 - box.cut.bottom / artH;
+    const strip = (left: number, right: number) => [
+        { u: left, v: vFoot },
+        { u: right, v: vFoot },
+        { u: right, v: vCut },
+        { u: left, v: vCut },
+    ];
+    const faces: { face: Home3dBoxFaceName; corners: [number, number, number][]; uv: { u: number; v: number }[]; normal: [number, number, number] }[] = [
+        {
+            face: 'top',
+            corners: [[-hx, top, hz], [hx, top, hz], [hx, top, -hz], [-hx, top, -hz]],
+            uv: [{ u: 0, v: vCut }, { u: 1, v: vCut }, { u: 1, v: vTop }, { u: 0, v: vTop }],
+            normal: [0, 1, 0],
+        },
+        {
+            face: 'front',
+            corners: [[-hx, 0, hz], [hx, 0, hz], [hx, top, hz], [-hx, top, hz]],
+            uv: strip(0, 1),
+            normal: [0, 0, 1],
+        },
+        {
+            // Seen from outside (-x), the back is on the left.
+            face: 'left',
+            corners: [[-hx, 0, -hz], [-hx, 0, hz], [-hx, top, hz], [-hx, top, -hz]],
+            uv: strip(0, 1),
+            normal: [-1, 0, 0],
+        },
+        {
+            // Seen from outside (+x), the front is on the left.
+            face: 'right',
+            corners: [[hx, 0, hz], [hx, 0, -hz], [hx, top, -hz], [hx, top, hz]],
+            uv: strip(0, 1),
+            normal: [1, 0, 0],
+        },
+    ];
+    const turn = ([x, y, z]: [number, number, number]) => {
+        let px = x;
+        let pz = z;
+        // One quarter clockwise on the plan: the front (+z) turns to face -x.
+        for (let i = 0; i < box.rot; i++) [px, pz] = [-pz, px];
+        // Never -0: a spec compares corners exactly.
+        return { x: px + 0, y, z: pz + 0 };
+    };
+    return faces.map(face => {
+        const normal = turn(face.normal);
+        return {
+            face: face.face,
+            corners: face.corners.map(turn),
+            uv: face.uv,
+            shade: normal.x > 0.5 ? HOME_3D.boxShade : 1,
+            normal,
+        };
+    });
 }
 
 /** A resident stands on the centre of its cell, as the 2D room's do. */
