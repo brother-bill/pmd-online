@@ -261,6 +261,21 @@ describe('(e) one art box for every rotation', () => {
         expect(audit.verdict.kind).toBe('new-art');
     });
 
+    it.each([2, 4, 8])('clears (e) for a %i-frame turnaround covering all rotations', frames => {
+        const def = {
+            ...getFurnitureDef('bench')!, rotations: 4 as const,
+            turnaround: { sheet: `Turn${frames}_fixture`, art: { w: 32, h: 48 }, feet: 4 },
+        };
+        expect(rulesOf(auditRow(def, null))).not.toContain('one-box');
+        for (const rot of [0, 1, 2, 3]) {
+            expect(drawnArtOf(def, rot)).toEqual(artSize(def, rot));
+            expect(feetOf(def, rot)).toEqual(feetOffset(def, rot));
+        }
+        // An unsupported strip cannot exempt a row from the missing-view rule.
+        expect(rulesOf(auditRow({ ...def, turnaround: { ...def.turnaround, sheet: 'Turn3_fixture' } }, null)))
+            .toContain('one-box');
+    });
+
     it('is not cleared by artRot alone: the turned view is still the rot-0 picture', () => {
         const bench = { ...getFurnitureDef('bench')!, artRot: { w: 16, h: 32 } };
         const audit = auditRow(bench, block(48, 24));

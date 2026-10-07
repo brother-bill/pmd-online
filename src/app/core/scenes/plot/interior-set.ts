@@ -18,6 +18,7 @@ import {
     WALL_FACE_PX,
     cellToWorld,
     drawsRotatedTexture,
+    turnedFrame,
     propDepth,
     worldToCell,
     type RoomOrigin,
@@ -660,6 +661,7 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
  * piece with its own `rotatedTexture` has a second key (doc 56 §1.1).
  */
 export function propKey(def: FurnitureDef, rot = 0): string {
+    if (turnedFrame(def, rot)) return `furniture-${def.id}-turnaround`;
     if (def.boxTop !== undefined && rot > 0) return boxViewKey(def.id, rot);
     return drawsRotatedTexture(def, rot) ? `furniture-${def.id}-rot` : `furniture-${def.id}`;
 }
