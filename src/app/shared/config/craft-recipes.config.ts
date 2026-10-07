@@ -26,6 +26,9 @@
  * raw. `craft-recipes.config.spec.ts` holds every row to it.
  */
 
+import { BALANCE } from './balance.config';
+import type { ThemeTag } from './dungeon-registry';
+
 /** A crafting station (doc 53 §4.2). The Crafting Table is `table`. */
 export type CraftStationId = 'table' | 'anvil' | 'sewing' | 'loom' | 'spinning' | 'potter';
 
@@ -60,6 +63,22 @@ export interface CraftRecipeDef {
      * (§3.3).
      */
     learn: 'starter' | 'scroll';
+    /** Biomes that can teach this scroll on a clear; absent on starters. */
+    themeTags?: readonly ThemeTag[];
+}
+
+/** Theme a scroll by the raw materials its inputs are made from. */
+function recipeThemes(inputs: readonly CraftIngredient[]): ThemeTag[] {
+    const raw: Readonly<Record<string, string>> = {
+        plank: 'wood', nails: 'iron_ore', iron_ingot: 'iron_ore',
+        cloth: 'plant_fiber', string: 'wool_tuft', glass: 'sand',
+    };
+    const materials = new Set(inputs.map(input => raw[input.itemId] ?? input.itemId));
+    return (Object.keys(BALANCE.crafting.haul.table) as ThemeTag[]).filter(tag =>
+        Object.values(BALANCE.crafting.haul.table[tag]).some(ids =>
+            ids.some(id => materials.has(id)),
+        ),
+    );
 }
 
 function item(id: string, qty = 1): CraftOutput {
@@ -73,7 +92,10 @@ function item(id: string, qty = 1): CraftOutput {
  * the first anvil is reachable from the table alone.
  */
 function station(id: string, inputs: readonly CraftIngredient[], tools: readonly string[]): CraftRecipeDef {
-    return { id, station: 'table', inputs, tools, output: { kind: 'furniture', id, qty: 1 }, learn: 'scroll' };
+    return {
+        id, station: 'table', inputs, tools, output: { kind: 'furniture', id, qty: 1 },
+        learn: 'scroll', themeTags: recipeThemes(inputs),
+    };
 }
 
 /**
@@ -86,7 +108,10 @@ function tool(
     tools: readonly string[],
     learn: CraftRecipeDef['learn'] = 'scroll',
 ): CraftRecipeDef {
-    return { id, station: 'table', inputs, ...(tools.length ? { tools } : {}), output: item(id), learn };
+    return {
+        id, station: 'table', inputs, ...(tools.length ? { tools } : {}), output: item(id), learn,
+        ...(learn === 'scroll' ? { themeTags: recipeThemes(inputs) } : {}),
+    };
 }
 
 export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
@@ -106,6 +131,7 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
         tools: ['tongs'],
         output: item('iron_ingot'),
         learn: 'scroll',
+        themeTags: recipeThemes([{ itemId: 'iron_ore', qty: 1 }]),
     },
     {
         id: 'cloth',
@@ -113,6 +139,7 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
         inputs: [{ itemId: 'plant_fiber', qty: 4 }],
         output: item('cloth'),
         learn: 'scroll',
+        themeTags: recipeThemes([{ itemId: 'plant_fiber', qty: 1 }]),
     },
     {
         id: 'string',
@@ -120,6 +147,7 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
         inputs: [{ itemId: 'wool_tuft', qty: 1 }],
         output: item('string', 2),
         learn: 'scroll',
+        themeTags: recipeThemes([{ itemId: 'wool_tuft', qty: 1 }]),
     },
     {
         id: 'glass',
@@ -127,6 +155,7 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
         inputs: [{ itemId: 'sand', qty: 3 }],
         output: item('glass'),
         learn: 'scroll',
+        themeTags: recipeThemes([{ itemId: 'sand', qty: 1 }]),
     },
     {
         id: 'nails',
@@ -290,7 +319,10 @@ function piece(
     tools: readonly string[],
     learn: CraftRecipeDef['learn'] = 'scroll',
 ): CraftRecipeDef {
-    return { id, station, inputs, ...(tools.length ? { tools } : {}), output: { kind: 'furniture', id, qty: 1 }, learn };
+    return {
+        id, station, inputs, ...(tools.length ? { tools } : {}), output: { kind: 'furniture', id, qty: 1 }, learn,
+        ...(learn === 'scroll' ? { themeTags: recipeThemes(inputs) } : {}),
+    };
 }
 
 /**
@@ -328,6 +360,7 @@ function wearable(
         ...(tools.length ? { tools } : {}),
         output: { kind: 'accessory', id: accessoryId, qty: 1 },
         learn: 'scroll',
+        themeTags: recipeThemes(inputs),
     };
 }
 
