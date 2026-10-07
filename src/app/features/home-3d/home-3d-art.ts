@@ -1,3 +1,4 @@
+import { turnaroundFrame } from '../../shared/lib/home/furniture-3d-kind';
 import { CELL_PX, WALL_FACE_PX } from '../../shared/lib/home/furniture-draw';
 import type { SheetEntry } from '../../shared/lib/dungeon/sheets/sheet-manifest';
 import { atlasSwatch, isSheetSwatch, type SwatchRef, type SwatchSection } from '../../shared/config/swatch-registry';
@@ -30,6 +31,8 @@ export interface Home3dImageArt {
     readonly kind: 'image';
     readonly image: string;
     readonly region: Home3dRegion | null;
+    /** Present for manifest strips; the room picks a turnaround view from it. */
+    readonly stripFrames?: number;
 }
 
 /** One frame of a dungeon atlas. */
@@ -48,7 +51,7 @@ export interface Home3dSurfaceArt {
 }
 
 export type Home3dSheetLookup = (key: string) =>
-    Pick<SheetEntry, 'image' | 'frame_width' | 'frame_height' | 'rows'> | undefined;
+    Pick<SheetEntry, 'image' | 'frame_width' | 'frame_height' | 'rows'> & Partial<Pick<SheetEntry, 'frames_per_row'>> | undefined;
 
 /** A face is two cells tall; a 16px fill stacks twice to cover it. */
 const FILL_ROWS_PER_FACE = WALL_FACE_PX / CELL_PX;
@@ -114,5 +117,13 @@ export function home3dFurnitureArt(
         kind: 'image',
         image: `objects/${entry.image}`,
         region: { x: 0, y: 0, w: entry.frame_width, h: entry.frame_height },
+        ...(entry.frames_per_row !== undefined ? { stripFrames: entry.frames_per_row } : {}),
     };
+}
+
+/** One strip rectangle and its mirror; camera yaw never changes the selection. */
+export function home3dTurnaroundArt(art: Home3dImageArt, rot: 0 | 1 | 2 | 3): { art: Home3dImageArt; flipX: boolean } {
+    if (!art.region || art.stripFrames === undefined) throw new Error('Turnaround needs a manifest strip');
+    const { frame, flipX } = turnaroundFrame(art.stripFrames, rot);
+    return { art: { ...art, region: { ...art.region, x: art.region.x + frame * art.region.w } }, flipX };
 }
