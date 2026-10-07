@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
 );
+import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../home/home-renderer-preference.service';
 import { TestApiService } from './test-api.service';
 import { HubWorldScene } from '../../scenes/hub-world/hub-world.scene';
 import { DistrictScene } from '../../scenes/district/district.scene';
@@ -14,7 +15,13 @@ function deferred() {
     return { promise, resolve };
 }
 const testWindow = window as unknown as {
-    __pmdTestApi?: { resetGame(opts?: { starter?: { nature: string; species: string } }): Promise<boolean> };
+    __pmdTestApi?: {
+        resetGame(opts?: { starter?: { nature: string; species: string } }): Promise<boolean>;
+        homeRendererPreference: {
+            clear(): void;
+            state(): { choice: '2d' | '3d' | null; renderer: '2d' | '3d' };
+        };
+    };
 };
 afterEach(() => {
     delete testWindow.__pmdTestApi;
@@ -52,12 +59,13 @@ function setup() {
         resetSave: vi.fn(async () => { order.push('wipe'); }),
         completeQuiz: vi.fn(async () => {}), setStoryFlag: vi.fn(async () => {}),
     };
+    const homeRenderer = new HomeRendererPreferenceService();
     const service = Object.create(TestApiService.prototype) as TestApiService;
     Object.assign(service, {
         scenes: { getCurrentScene: () => current }, dialogs, save,
         db: { clearRunState: vi.fn(async () => {}) },
         run: { clearLastRunLog: vi.fn(), endRun: vi.fn() },
-        homeRenderer: { setRenderer: vi.fn() },
+        homeRenderer,
         progress: { reset: vi.fn(async () => {}) },
         storyState: { resetStory: vi.fn(async () => {}), markBeat: vi.fn(async () => {}) },
         progression: { refresh: vi.fn(async () => {}) }, featureGates: { refresh: vi.fn(async () => {}) },
@@ -83,6 +91,24 @@ function setup() {
 async function drain() { await vi.runAllTimersAsync(); }
 
 describe('installed resetGame lifecycle', () => {
+    it('keeps ordinary resets in explicit 2D and clears preference only through the fresh-device hook', async () => {
+        const h = setup();
+        await h.reset();
+        expect(h.api.homeRendererPreference.state()).toEqual({ choice: '2d', renderer: '2d' });
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+
+        h.api.homeRendererPreference.clear();
+        expect(h.api.homeRendererPreference.state()).toEqual({ choice: null, renderer: '3d' });
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
+        const reloaded = new HomeRendererPreferenceService();
+        expect(reloaded.choice()).toBeNull();
+        expect(reloaded.renderer()).toBe('3d');
+
+        await h.reset();
+        expect(h.api.homeRendererPreference.state()).toEqual({ choice: '2d', renderer: '2d' });
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+    });
+
     it('settles real story batches and staging before wiping, restoring input', async () => {
         const h = setup();
         const staging = deferred();

@@ -45,6 +45,16 @@ export class HomeRendererPreferenceService {
         }
     }
 
+    /** Forget this device's choice, returning to the default without storing it. */
+    clearChoice(): void {
+        this._choice.set(null);
+        try {
+            localStorage.removeItem(HOME_RENDERER_STORAGE_KEY);
+        } catch {
+            /* Storage blocked — the default still applies to this session. */
+        }
+    }
+
     setRenderer(renderer: HomeRenderer): void {
         this._choice.set(renderer);
         try {
