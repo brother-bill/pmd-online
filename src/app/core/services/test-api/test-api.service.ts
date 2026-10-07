@@ -455,8 +455,8 @@ export class TestApiService {
      * loop.
      *
      * Bounded by lines rather than by seconds; the longest authored beat is
-     * well inside this, and a cutscene that is somehow unkillable falls
-     * through to the fixture's reboot-the-page path rather than hanging.
+     * well inside this. Exhaustion explicitly fails the reset so the fixture
+     * can reboot the page; it must never advertise an unsettled scene as ready.
      */
     /**
      * The starter `resetGame` last stamped — what decides whether the live
@@ -466,16 +466,26 @@ export class TestApiService {
      */
     private lastStarterSpecies: string | null = null;
 
-    private async endAnyCutscene(): Promise<void> {
-        const live = () =>
-            (this.scenes.getCurrentScene() as unknown as { cutsceneActive?: boolean } | undefined)
-                ?.cutsceneActive === true;
+    private async endAnyCutscene(expectedScene?: Scenes): Promise<void> {
+        const current = () => this.scenes.getCurrentScene() as unknown as {
+            cutsceneActive?: boolean;
+            debugLifecyclePending?: boolean;
+            settleDebugLifecycle?: () => Promise<void>;
+            scene?: { key: string };
+        } | undefined;
+        const live = () => {
+            const scene = current();
+            return scene?.cutsceneActive === true || scene?.debugLifecyclePending === true ||
+                (expectedScene !== undefined && scene?.scene?.key !== expectedScene);
+        };
         for (let line = 0; line < 400 && live(); line++) {
             this.dialogs.closeAll();
-            // One task per line — a macrotask, so the close lands after every
-            // microtask the awaiting script is made of.
+            // Yield a task while Phaser remains awake: staging and entry
+            // work can be pending even when no dialog exists yet.
             await new Promise(resolve => setTimeout(resolve, 0));
         }
+        if (live()) throw new Error('Could not settle reset lifecycle after 400 yields');
+        await current()?.settleDebugLifecycle?.();
     }
 
     private async resetPersistedState(opts?: {
@@ -1570,100 +1580,112 @@ export class TestApiService {
                 /** Force (or refuse) the scene rebuild the leader check makes. */
                 rebuild?: boolean;
             }) => {
-                // A cutscene FIRST, and with the loop still running: it owns
-                // the input for as long as its lines take, and one
-                // `closeAll()` does not stop it — closing a line resolves the
-                // `say()` the cutscene is awaiting and it opens the next one.
-                // A test that ends mid-beat (Team Alakazam plays on hub entry
-                // once tiny-woods is cleared) would otherwise hand the NEXT
-                // test a square whose walker never gets its keys back, and
-                // the failure lands in a spec that never mentioned story.
-                await this.endAnyCutscene();
-
-                this.dialogs.closeAll();
-                // …and the overlays that are NOT CDK dialogs, so `closeAll()`
-                // cannot see them. They cover the screen and swallow pointer
-                // events, and `.click()` has no default timeout — so a gallery
-                // left open by `asset-gallery.spec.ts` surfaced as
-                // `bag-stacking` sitting on a click for the full 90 seconds,
-                // with no hint of which test had caused it.
-                this.gallery.setOpen(false);
-                this.homeEditor.close();
-                // The pond and the home view are AWAITED: each 3D view wakes
-                // Phaser's loop as it is destroyed, a change detection after
-                // the close, and that wake must land before the park below
-                // rather than after it.
-                await this.pond.close();
-                await this.home3dOverlay.close();
-                this.home3dOverlay.setForced(false);
-                const scene = this.scenes.getCurrentScene() as unknown as {
-                    leaveDebugRun?: () => void;
-                    returnToDebugHub?: () => boolean;
-                    game?: { loop?: { sleep(): void; wake(): void } };
-                };
-                // A floor has its own way out — it also has a RUN to stop —
-                // and everything else (a plot, a district, a house) just
-                // walks home. Both start a transition Phaser finishes a frame
-                // later, which is why the caller waits rather than this.
-                if (scene?.leaveDebugRun) scene.leaveDebugRun();
-                else scene?.returnToDebugHub?.();
-                // …and unconditionally, because a run's MODE outlives the
-                // floor it was fought on: a pit, a raid, a dojo bout and a
-                // spar all live on `DungeonRunService` and only `endRun`
-                // clears them. A test that Rested out of the pit ends in the
-                // square with nothing to `leaveDebugRun`, and the next one to
-                // enter a dungeon would inherit its mode.
-                this.run.endRun();
-
-                /*
-                 * Park the render loop for the duration.
-                 *
-                 * This is not an optimisation, it is the difference between
-                 * the reset being viable at all. Every write below is an
-                 * IndexedDB transaction, and IndexedDB is serviced between
-                 * tasks on the same thread Phaser's RAF loop is saturating:
-                 * measured on a 24-core box, ONE profile upsert costs 3ms
-                 * with the square still staging and 550ms once it is
-                 * standing (the square settles at ~14fps). A reset is a
-                 * dozen of those, so it cost 12 seconds — three times the
-                 * page load it was meant to replace.
-                 *
-                 * Asleep, the same reset is tens of milliseconds. `sleep()`
-                 * stops the RAF and `wake()` restarts it with its own delta
-                 * cool-down, which is the same pair Phaser uses for a
-                 * backgrounded tab, so nothing downstream sees a frame that
-                 * lasted a second.
-                 */
-                const loop = scene?.game?.loop;
-                loop?.sleep();
+                const resetLoop = this.scenes.getCurrentScene()?.game?.loop;
                 try {
-                    await this.resetPersistedState(opts);
+                    resetLoop?.wake();
+                    // A cutscene FIRST, and with the loop still running: it owns
+                    // the input for as long as its lines take, and one
+                    // `closeAll()` does not stop it — closing a line resolves the
+                    // `say()` the cutscene is awaiting and it opens the next one.
+                    // A test that ends mid-beat (Team Alakazam plays on hub entry
+                    // once tiny-woods is cleared) would otherwise hand the NEXT
+                    // test a square whose walker never gets its keys back, and
+                    // the failure lands in a spec that never mentioned story.
+                    await this.endAnyCutscene();
+
+                    this.dialogs.closeAll();
+                    // …and the overlays that are NOT CDK dialogs, so `closeAll()`
+                    // cannot see them. They cover the screen and swallow pointer
+                    // events, and `.click()` has no default timeout — so a gallery
+                    // left open by `asset-gallery.spec.ts` surfaced as
+                    // `bag-stacking` sitting on a click for the full 90 seconds,
+                    // with no hint of which test had caused it.
+                    this.gallery.setOpen(false);
+                    this.homeEditor.close();
+                    // The pond and the home view are AWAITED: each 3D view wakes
+                    // Phaser's loop as it is destroyed, a change detection after
+                    // the close, and that wake must land before the park below
+                    // rather than after it.
+                    await this.pond.close();
+                    await this.home3dOverlay.close();
+                    this.home3dOverlay.setForced(false);
+                    const scene = this.scenes.getCurrentScene() as unknown as {
+                        leaveDebugRun?: () => void;
+                        returnToDebugHub?: () => boolean;
+                        game?: { loop?: { sleep(): void; wake(): void } };
+                    };
+                    // A floor has its own way out — it also has a RUN to stop —
+                    // and everything else (a plot, a district, a house) just
+                    // walks home. Both start a transition Phaser finishes a frame
+                    // later, which is why the caller waits rather than this.
+                    // Travel is started only after the fresh save has been written:
+                    // an incoming hub reads that save during async creation.
+                    // …and unconditionally, because a run's MODE outlives the
+                    // floor it was fought on: a pit, a raid, a dojo bout and a
+                    // spar all live on `DungeonRunService` and only `endRun`
+                    // clears them. A test that Rested out of the pit ends in the
+                    // square with nothing to `leaveDebugRun`, and the next one to
+                    // enter a dungeon would inherit its mode.
+                    this.run.endRun();
+
+                    /*
+                     * Park the render loop for the duration.
+                     *
+                     * This is not an optimisation, it is the difference between
+                     * the reset being viable at all. Every write below is an
+                     * IndexedDB transaction, and IndexedDB is serviced between
+                     * tasks on the same thread Phaser's RAF loop is saturating:
+                     * measured on a 24-core box, ONE profile upsert costs 3ms
+                     * with the square still staging and 550ms once it is
+                     * standing (the square settles at ~14fps). A reset is a
+                     * dozen of those, so it cost 12 seconds — three times the
+                     * page load it was meant to replace.
+                     *
+                     * Asleep, the same reset is tens of milliseconds. `sleep()`
+                     * stops the RAF and `wake()` restarts it with its own delta
+                     * cool-down, which is the same pair Phaser uses for a
+                     * backgrounded tab, so nothing downstream sees a frame that
+                     * lasted a second.
+                     */
+                    const loop = scene?.game?.loop;
+                    loop?.sleep();
+                    try {
+                        await this.resetPersistedState(opts);
+                    } finally {
+                        loop?.wake();
+                    }
+
+                    const returning = scene?.leaveDebugRun ? (scene.leaveDebugRun(), true) :
+                        scene?.returnToDebugHub?.();
+                    await this.endAnyCutscene(returning ? Scenes.HubWorld : undefined);
+
+                    this.bindings.reset();
+                    this.serverClock.unpin();
+                    this.chat.resetSession();
+                    this.session.unstageWorld();
+                    await this.emotes.refresh();
+
+                    // A scene reads the save once, in `onCreate`. If the LEADER
+                    // changed, the square is still drawing the old one — which
+                    // matters the moment two tests want different species (see
+                    // `BaseScene.rebuildDebugScene`). Rebuilt only when it did
+                    // change, because a rebuild is a scene's whole create cycle
+                    // and most resets do not need one.
+                    const wanted = opts?.starter?.species ?? null;
+                    if (opts?.rebuild ?? wanted !== this.lastStarterSpecies) {
+                        await (
+                            this.scenes.getCurrentScene() as unknown as {
+                                rebuildDebugScene?: () => Promise<void>;
+                            }
+                        )?.rebuildDebugScene?.();
+                        await this.endAnyCutscene(returning ? Scenes.HubWorld : undefined);
+                        this.lastStarterSpecies = wanted;
+                    }
+                    return true;
                 } finally {
-                    loop?.wake();
+                    // Even settlement/overlay failures must leave the browser running.
+                    resetLoop?.wake();
                 }
-
-                this.bindings.reset();
-                this.serverClock.unpin();
-                this.chat.resetSession();
-                this.session.unstageWorld();
-                await this.emotes.refresh();
-
-                // A scene reads the save once, in `onCreate`. If the LEADER
-                // changed, the square is still drawing the old one — which
-                // matters the moment two tests want different species (see
-                // `BaseScene.rebuildDebugScene`). Rebuilt only when it did
-                // change, because a rebuild is a scene's whole create cycle
-                // and most resets do not need one.
-                const wanted = opts?.starter?.species ?? null;
-                if (opts?.rebuild ?? wanted !== this.lastStarterSpecies) {
-                    this.lastStarterSpecies = wanted;
-                    await (
-                        this.scenes.getCurrentScene() as unknown as {
-                            rebuildDebugScene?: () => Promise<void>;
-                        }
-                    )?.rebuildDebugScene?.();
-                }
-                return true;
             },
             /**
              * The save wipe on its own (`SaveService.resetSave`) — every
