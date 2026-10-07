@@ -32,7 +32,6 @@ import type { Cell, PlacedItem, RoomLayout } from '../../shared/lib/home/placeme
 import { isOutdoorRoom } from '../../shared/lib/home/yard-ground';
 import { lightingAtTime } from '../../shared/lib/lighting/lighting-clock';
 import { activeGamepad } from '../../shared/lib/input/gamepad-poll';
-import { PhaserLoopPark } from '../../shared/lib/three/phaser-park';
 import { PmdOrbitCamera, type OrbitConfig } from '../../shared/lib/three/pmd-orbit-camera';
 import { ThreeAutoQuality } from '../../shared/lib/three/three-auto-quality';
 import { ThreeQualitySettingService, type ThreeQuality } from '../../shared/lib/three/three-quality.service';
@@ -106,9 +105,8 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
  * pad are the editor's own; this view adds only the camera
  * (`Home3dControls`), on keys and buttons the editor does not use.
  *
- * The lifecycle is the lake's (docs 44, 48): Phaser's loop is parked while the
- * renderer runs, and on the way out everything is disposed, the context is
- * force-lost, and exactly the loop that was parked is woken.
+ * The room keeps simulating while this renderer draws its live actor frame.
+ * On the way out everything is disposed and the context is force-lost.
  *
  * Accessibility: the canvas is focusable, an `img` named by a description
  * of the room as it stands now (it changes as the room does, never with the
@@ -237,7 +235,7 @@ export class Home3dViewComponent {
     protected readonly cameraButtons = CAMERA_BUTTONS;
     protected readonly interrupted = signal(false);
 
-    /** Who was home when the view opened. Read once: they are the room scene's, which is parked. */
+    /** Who was home when the view opened. Read once for the room description; rendered actors come from the live frame. */
     private readonly facts = this.overlay.sceneFacts();
     private readonly residents: readonly Home3dSceneResident[] = this.facts?.residents ?? [];
     private readonly style = HOME_STYLES[this.facts?.style ?? 'house'];
@@ -285,7 +283,6 @@ export class Home3dViewComponent {
 
     private readonly lookup: Home3dSheetLookup = key => this.sheets.get('objects', key);
     private scene: Home3dScene | null = null;
-    private readonly phaser = new PhaserLoopPark();
     private readonly autoQuality = new ThreeAutoQuality(this.qualityService, HOME_3D.autoQuality);
     private destroyed = false;
     private left = false;
@@ -343,7 +340,6 @@ export class Home3dViewComponent {
             uninstallProbe();
             this.scene?.dispose();
             this.scene = null;
-            this.phaser.wake();
         });
     }
 
@@ -363,7 +359,7 @@ export class Home3dViewComponent {
         return typeof value === 'string' ? value : key;
     }
 
-    /** Build the renderer and park Phaser. False when there is nothing to draw or no context. */
+    /** Build the renderer while the room continues simulating. False when there is nothing to draw or no context. */
     private mount(canvas: HTMLCanvasElement): boolean {
         const room = this.editor.room();
         if (!room || this.destroyed) {
@@ -374,9 +370,9 @@ export class Home3dViewComponent {
             this.scene = new Home3dScene(
                 canvas,
                 room,
-                this.residents,
                 {
                     resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
+                    frame: () => this.overlay.roomFrame(),
                     camera: { step: dt => this.cameraFrame(dt) },
                     onContextLost: () => this.interrupt(),
                     reducedMotion: this.ui.reduceMotion(),
@@ -394,7 +390,7 @@ export class Home3dViewComponent {
         }
         this.scene.setQuality(this.quality());
         this.scene.setCursor(this.cursorState());
-        this.phaser.park(this.scenes.getCurrentScene()?.game);
+        // The room keeps simulating so the frame reports live resident movement.
         this.fit(canvas);
         this.scene.start();
         this.autoQuality.measure(() => this.scene);
@@ -452,7 +448,6 @@ export class Home3dViewComponent {
         this.scene?.dispose();
         this.scene = null;
         this.interrupted.set(true);
-        this.phaser.wake();
     }
 
     /**

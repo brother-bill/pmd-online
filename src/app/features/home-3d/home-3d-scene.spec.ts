@@ -1,3 +1,7 @@
+import type { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
+import { home3dActors } from './home-3d-actors';
+import type { Home3dRoomFrame } from '../../core/services/home/home-3d-overlay.service';
+import { Home3dActorBillboards } from './home-3d-scene';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -478,3 +482,48 @@ describe('Home3dRoom — the yard is outdoors (owner playtest 2026-10-07)', () =
         expect((pot.material as THREE.MeshBasicMaterial).color.getHex()).toBe(0xffffff);
     });
 });
+
+describe('Home3dActorBillboards — live room actors', () => {
+    it('loads once per id, updates in place, disposes departures and frees every remaining actor', async () => {
+        const actors = home3dActors(ROOM, actorFrame());
+        const registry = new Home3dActorBillboards();
+        const load = vi.fn(async () => ({ dispose: vi.fn() }) as unknown as PmdBillboard);
+        registry.sync(actors, load);
+        await Promise.resolve();
+        const mounted = registry.billboards();
+        expect(load).toHaveBeenCalledTimes(3);
+        registry.sync(actors.map(actor => ({ ...actor, moving: true, animation: 'Walk' })), load);
+        expect(load).toHaveBeenCalledTimes(3);
+        expect(registry.billboards()[0].billboard).toBe(mounted[0].billboard);
+        expect(registry.billboards()[0].actor.animation).toBe('Walk');
+        registry.sync(actors.slice(1), load);
+        expect(mounted[0].billboard.dispose).toHaveBeenCalledOnce();
+        registry.dispose();
+        registry.dispose();
+        for (const entry of mounted) expect(entry.billboard.dispose).toHaveBeenCalledOnce();
+        expect(registry.ids()).toEqual([]);
+    });
+
+    it('disposes a late load after leaving, replacing a coat or disposing the scene', async () => {
+        const actor = home3dActors(ROOM, actorFrame())[0];
+        for (const action of ['leave', 'coat', 'dispose']) {
+            const registry = new Home3dActorBillboards();
+            let finish!: (billboard: PmdBillboard) => void;
+            registry.sync([actor], () => new Promise(resolve => { finish = resolve; }));
+            if (action === 'leave') registry.sync([], () => Promise.reject(new Error('unused')));
+            else if (action === 'coat') registry.sync([{ ...actor, variant: {} }], () => Promise.reject(new Error('missing')));
+            else registry.dispose();
+            const billboard = { dispose: vi.fn() } as unknown as PmdBillboard;
+            finish(billboard);
+            await Promise.resolve();
+            expect(billboard.dispose).toHaveBeenCalledOnce();
+            expect(registry.billboards()).toEqual([]);
+            registry.dispose();
+        }
+    });
+});
+
+function actorFrame(): Home3dRoomFrame {
+    const actor = { species: 'Pikachu', variant: { shiny: true }, x: 0, y: 0, dir: 'down' as const, moving: false };
+    return { roomId: 'main', leader: { ...actor, running: false, sitting: false }, ghosts: [{ ...actor, id: 'peer' }], residents: [{ ...actor, id: 'resident' }], prompt: null };
+}

@@ -247,6 +247,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { ProgressService } from '../../services/progress/progress.service';
 import { ProgressionService } from '../../services/progression/progression.service';
 import { SaveService } from '../../services/save/save.service';
+import { CraftingService } from '../../services/crafting/crafting.service';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { haulFor, haulGrantId } from '../../../shared/lib/crafting/material-haul';
 import { SyncService } from '../../services/sync/sync.service';
@@ -525,6 +526,7 @@ export class DungeonScene extends BaseScene {
     private readonly appearance = inject(AppearanceService);
     private releaseAppearance?: () => void;
     private readonly grants = inject(ItemGrantService);
+    private readonly crafting = inject(CraftingService);
     private readonly syncService = inject(SyncService);
     private readonly session = inject(PartySessionService);
     private readonly floorSync = inject(FloorSyncService);
@@ -5436,12 +5438,18 @@ export class DungeonScene extends BaseScene {
                 // on where the run went. Its own stream off the run seed,
                 // never `gameplayRng`, so it cannot move the boss drop above
                 // or any floor. Every co-op member rolls the same haul into
-                // their own save; nothing is sent. Once per run per
+                // their own save, with a personal unknown-recipe roll;
+                // nothing is sent. Once per run per
                 // material, like the boss drop.
                 const runSeed = this.run.runSeed();
-                const haul = haulFor(def.themeTags, this.dungeonTurnStore.floorNumber(), runSeed);
-                results.haul = haul;
-                for (const entry of haul) {
+                const known = await this.crafting.load();
+                const haul = haulFor(def.themeTags, this.dungeonTurnStore.floorNumber(), runSeed, def.id, known);
+                results.haul = haul.materials;
+                if (haul.scroll) {
+                    const learned = await this.crafting.learn([haul.scroll]);
+                    results.haulScroll = learned[0];
+                }
+                for (const entry of haul.materials) {
                     await this.grants.grant({
                         id: haulGrantId(def.id, runSeed, entry.itemId),
                         itemId: entry.itemId,
