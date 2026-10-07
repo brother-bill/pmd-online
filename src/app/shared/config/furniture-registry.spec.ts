@@ -123,10 +123,10 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         // eighteen (dolls, bathroom, kitchen and three large pieces) followed,
         // and the seven crafting stations of doc 53 §4 (2026-10-05), then the
         // thirteen pieces they make (doc 53 §10). Doc 58's Reviver crop bed
-        // (H58-G1) is a placeholder until its sprite lands (H58-GA).
+        // (H58-G1) now uses its landed crop sprite (H58-GA).
         const real = all.filter(def => !def.placeholder);
-        expect(real.length).toBe(257);
-        expect(all.filter(def => def.placeholder).map(def => def.id)).toEqual(['crop_bed_reviver', 'floor_tiles']);
+        expect(real.length).toBe(258);
+        expect(all.filter(def => def.placeholder).map(def => def.id)).toEqual(['floor_tiles']);
         for (const id of [
             'flowerpot_pink', 'flowerpot_white', 'hedge',
             'stump_chair', 'stump_chair_indoors', 'stump_table', 'stump_table_indoors',
@@ -145,6 +145,24 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
             // Still squares, not strips — `prop()`, never `animatedProp()`.
             expect(def!.animated, id).toBeUndefined();
         }
+    });
+
+    it('keeps the real Reviver crop bed craft-only and waterable in the yard', () => {
+        const def = getFurnitureDef('crop_bed_reviver')!;
+        expect(def).toMatchObject({
+            baseTexture: 'Crop_Reviver.None', art: { w: 16, h: 16 },
+            footprint: { w: 1, h: 1 }, layer: 'floor', rotations: 1,
+            walkable: true, interact: 'water', outdoors: true, yardOnly: true,
+            category: 'plants', source: 'craft', shopWeight: 0,
+            itemTexture: 'Seed_Yellow.None', size: 'medium',
+        });
+        expect(def.placeholder).toBeUndefined();
+        expect(def.feet ?? 0).toBe(0);
+        expect(furniturePrice(def).sell).toBe(210);
+        expect(furniture3dKind(def)).toBe('floor-decal');
+        const audit = PROJECTION_AUDIT.rows.find(row => row.id === def.id)!;
+        expect(audit.frame).toEqual({ w: 24, h: 24 });
+        expect(audit.verdict.kind).toBe('ok');
     });
 
     it('keeps every footprint inside the 4×3 ceiling doc 31 §3 states', () => {

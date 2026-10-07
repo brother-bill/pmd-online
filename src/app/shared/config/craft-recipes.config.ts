@@ -219,6 +219,12 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
         ['tongs'],
     ),
     piece('clay_vase', 'potter', [{ itemId: 'clay', qty: 6 }], []),
+    piece(
+        'crop_bed_reviver',
+        'table',
+        [{ itemId: 'plank', qty: 2 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'reviver_seed', qty: 1 }],
+        [],
+    ),
     piece('clay_planter', 'potter', [{ itemId: 'clay', qty: 4 }, { itemId: 'plant_fiber', qty: 2 }], ['shovel']),
     piece('yarn_cushion', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 2 }], ['needle']),
     piece(
