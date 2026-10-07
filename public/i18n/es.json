@@ -2524,6 +2524,7 @@
                     "sleep": "Dormir",
                     "chest": "Almacén",
                     "water": "Regar",
+                    "harvest": "Cosechar",
                     "water-done": "Regada",
                     "water-wilted": "Regar (marchitándose)",
                     "craft": "Fabricar"
@@ -2571,6 +2572,11 @@
                     "unfound": "Todavía no",
                     "hybrid": "Rara",
                     "complete": "Colección completa"
+                },
+                "harvest": {
+                    "daily-cap": "Los bancales ya han dado todo lo que podían hoy. Vuelve mañana.",
+                    "not-ripe": "Este bancal aún no está listo para cosechar.",
+                    "done": "Cosechas el bancal maduro y vuelves a plantarlo."
                 },
                 "water": {
                     "no-can": "Ahuecas las manos, lo piensas mejor y te detienes. Esto necesita una regadera: la prima de Kecleon guarda una en el estante de las semillas.",
@@ -3679,6 +3685,7 @@
             "continueAll": "Quedarse con todo",
             "continueSome": "Continuar ({{n}} aún esperando)",
             "from": {
+                "harvest": "Tu cosecha te da un",
                 "generic": "Te entregan un",
                 "rank": "Tu premio por subir de rango es un",
                 "mission": "La recompensa de la misión es un",

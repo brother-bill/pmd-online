@@ -3409,6 +3409,7 @@
                     "sleep": "Sleep",
                     "chest": "Storage",
                     "water": "Water",
+                    "harvest": "Harvest",
                     "water-done": "Watered",
                     "water-wilted": "Water (wilting)",
                     "craft": "Craft"
@@ -3456,6 +3457,11 @@
                     "unfound": "Not yet",
                     "hybrid": "Rare",
                     "complete": "Full set"
+                },
+                "harvest": {
+                    "daily-cap": "The beds have given all they will today. Come back tomorrow.",
+                    "not-ripe": "This bed is not ripe yet.",
+                    "done": "You harvest the ripe bed and replant it."
                 },
                 "water": {
                     "no-can": "You cup your hands, think better of it, and stop. This wants a watering can — Kecleon's cousin keeps one on the shelf with the seeds.",
@@ -4564,6 +4570,7 @@
             "continueAll": "Take everything",
             "continueSome": "Continue ({{n}} still waiting)",
             "from": {
+                "harvest": "Your harvest gives you a",
                 "generic": "You are handed a",
                 "rank": "Your rank-up prize is a",
                 "mission": "The mission reward is a",

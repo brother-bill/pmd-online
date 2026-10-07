@@ -7,6 +7,13 @@ import { SaveService } from '../save/save.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 import { DailyCycleService } from '../daily/daily-cycle.service';
 import { ServerClock } from '../clock/server-clock.service';
+import { ItemGrantService } from '../grant/item-grant.service';
+import { DialogService } from '../dialog/dialog.service';
+import { DatabaseService } from '../database/database.service';
+import { fakeDatabaseService } from '../database/database.testing';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { CROPS } from '../../../shared/config/crops.config';
+import { resolveHomeInteract } from '../../../shared/lib/home/home-interact';
 import { WATERING_CAN_ID } from '../../../shared/config/item-registry';
 import { emptyGardenRecord, rollGarden } from '../../../shared/lib/home/garden';
 import type { FlowerState, PmdGardenRecord } from '../../../shared/lib/home/garden';
@@ -16,6 +23,12 @@ import type { RoomLayout } from '../../../shared/lib/home/placement';
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 describe('GardenService daily watering and save recovery', () => {
+    let home: Record<string, unknown>;
+    let revivers: number;
+    let database: ReturnType<typeof fakeDatabaseService>;
+    let grants: ItemGrantService;
+    let grant: ReturnType<typeof vi.spyOn>;
+    let writes: string[];
     let day: string;
     let rec: PmdGardenRecord;
     let rooms: RoomLayout[];
@@ -30,6 +43,7 @@ describe('GardenService daily watering and save recovery', () => {
     function configure(): void {
         TestBed.resetTestingModule();
         applyRooms = vi.fn(async (next: RoomLayout[]) => {
+            writes.push('layout');
             rooms = copy(next);
             if (failAfterLayout) {
                 failAfterLayout = false;
@@ -38,15 +52,32 @@ describe('GardenService daily watering and save recovery', () => {
         });
         TestBed.configureTestingModule({ providers: [
             GardenService,
+            { provide: DatabaseService, useValue: database.service },
+            { provide: DialogService, useValue: { open: vi.fn() } },
             { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: day }) } },
             { provide: ServerClock, useValue: { trusted: () => trusted } },
             { provide: SaveService, useValue: {
-                getBag: async () => hasCan ? [{ itemId: WATERING_CAN_ID, qty: 1 }] : [],
-                // Hybrid tickets, tallied rather than stored: what a spec asks is how many were paid.
-                mutateTownRecords: async (fn: (current: { yard?: { tickets: number } }) => {
-                    patch: { yard: { tickets: number } };
-                }) => {
-                    paid += fn({ yard: { tickets: 0 } }).patch.yard.tickets;
+                getBag: async () => [
+                    ...(hasCan ? [{ itemId: WATERING_CAN_ID, qty: 1 }] : []),
+                    ...(revivers ? [{ itemId: 'reviver_seed', qty: revivers }] : []),
+                ],
+                getBagCap: async () => 16,
+                getStorage: async () => [],
+                getStorageCaps: async () => ({ kangaskhan: 64, home: 500 }),
+                addToBag: async (_id: string, qty: number) => {
+                    revivers += qty;
+                    return true;
+                },
+                mutateTownRecords: async <T>(fn: (current: {
+                    home: Record<string, unknown>; yard: { tickets: number };
+                }) => { patch: { home?: Record<string, unknown>; yard?: { tickets: number } }; result: T }) => {
+                    const next = fn({ home: copy(home), yard: { tickets: 0 } });
+                    if (next.patch.home) {
+                        home = copy(next.patch.home);
+                        writes.push('record');
+                    }
+                    paid += next.patch.yard?.tickets ?? 0;
+                    return next.result;
                 },
             } },
             { provide: TownRecordsService, useValue: {
@@ -69,9 +100,19 @@ describe('GardenService daily watering and save recovery', () => {
             } },
         ] });
         garden = TestBed.inject(GardenService);
+        grants = TestBed.inject(ItemGrantService);
+        const deliver = grants.grant.bind(grants);
+        grant = vi.spyOn(grants, 'grant').mockImplementation(request => {
+            writes.push('grant');
+            return deliver(request);
+        });
     }
 
     beforeEach(() => {
+        home = { sleptDay: '2026-09-14' };
+        revivers = 0;
+        writes = [];
+        database = fakeDatabaseService({ pendingGrants: [] });
         day = '2026-09-15';
         rec = { ...emptyGardenRecord(), seed: 99, rolledDay: day };
         rooms = [{ id: 'yard', w: 8, h: 4, placed: [{
@@ -163,6 +204,91 @@ describe('GardenService daily watering and save recovery', () => {
         hasCan = false;
         expect(await garden.water('yard', 'a')).toEqual({ ok: false, reason: 'no-can' });
         expect(rooms).toEqual(initial);
+    });
+
+    describe('Reviver harvest (doc 58 §4.2)', () => {
+        function beds(): void {
+            rooms[0].placed = ['a', 'b'].map((instanceId, x) => ({
+                instanceId, furnitureId: CROPS.reviver.bedId, x, y: 1, rot: 0, layer: 'floor',
+                state: { genes: '000', stage: 'bloom', birthDay: day, wateredDay: day },
+            }));
+        }
+
+        it('caps concurrent harvests across two beds and writes record, layout, then grant', async () => {
+            beds();
+            hasCan = false; // Harvesting a ripe bed does not pour water.
+            const results = await Promise.all([garden.harvest('yard', 'a'), garden.harvest('yard', 'b')]);
+            expect(results).toEqual([
+                { ok: true, dayKey: day, qty: BALANCE.homeCrops.reviverYield },
+                { ok: false, reason: 'daily-cap' },
+            ]);
+            expect(home).toEqual({ sleptDay: '2026-09-14', harvest: { day, count: 1 } });
+            expect(writes).toEqual(['record', 'layout', 'grant']);
+            expect(rooms[0].placed[0].state).toEqual({ genes: '000', stage: 'seed', birthDay: day });
+            expect(rooms[0].placed[1].state?.stage).toBe('bloom');
+            expect(grant).toHaveBeenCalledWith({
+                id: `harvest:a:${day}`, itemId: 'reviver_seed', qty: BALANCE.homeCrops.reviverYield, source: 'harvest',
+            });
+            configure();
+            expect(await garden.harvest('yard', 'b')).toEqual({ ok: false, reason: 'daily-cap' });
+            expect(revivers).toBe(BALANCE.homeCrops.reviverYield);
+        });
+
+        it('allows the second bed on the next trusted game day', async () => {
+            beds();
+            await garden.harvest('yard', 'a');
+            day = '2026-09-16';
+            expect(await garden.harvest('yard', 'b')).toEqual({ ok: true, dayKey: day, qty: BALANCE.homeCrops.reviverYield });
+            expect(home['harvest']).toEqual({ day, count: 1 });
+            expect(revivers).toBe(2 * BALANCE.homeCrops.reviverYield);
+        });
+
+        it('does not advance the cap on an untrusted device clock after reload', async () => {
+            beds();
+            await garden.harvest('yard', 'a');
+            trusted = false;
+            day = '2026-10-15';
+            configure();
+            expect(await garden.harvest('yard', 'b')).toEqual({ ok: false, reason: 'daily-cap' });
+            expect(rec.rolledDay).toBe('2026-09-15');
+            expect(home['harvest']).toEqual({ day: '2026-09-15', count: 1 });
+            expect(grant).not.toHaveBeenCalled();
+        });
+
+        it('refuses a visitor without writing or granting', async () => {
+            beds();
+            const initial = copy(rooms);
+            visiting = true;
+            expect(await garden.harvest('yard', 'a')).toEqual({ ok: false, reason: 'visiting' });
+            expect(rooms).toEqual(initial);
+            expect(writes).toEqual([]);
+            expect(grant).not.toHaveBeenCalled();
+        });
+
+        it('replays the same grant id after reload without delivering twice', async () => {
+            beds();
+            await garden.harvest('yard', 'a');
+            const request = grant.mock.calls[0][0];
+            configure();
+            // Replay the owed event against the REAL grant ledger in a fresh service.
+            expect(await grants.grant(request)).toBe('already-granted');
+            expect(request.id).toBe('harvest:a:2026-09-15');
+            expect(revivers).toBe(BALANCE.homeCrops.reviverYield);
+        });
+
+        it('labels a ripe bed Harvest and a growing bed Water, using the watering can', async () => {
+            beds();
+            expect(resolveHomeInteract(rooms[0], { x: 0, y: 1 }, { readOnly: false })?.target.verb.nameKey)
+                .toBe('story.home.interact.verb.harvest');
+            rooms[0].placed[0].state = { genes: '000', stage: 'seed', birthDay: day };
+            expect(resolveHomeInteract(rooms[0], { x: 0, y: 1 }, { readOnly: false })?.target.verb.nameKey)
+                .toBe('story.home.interact.verb.water');
+            hasCan = false;
+            expect(await garden.water('yard', 'a')).toEqual({ ok: false, reason: 'no-can' });
+            hasCan = true;
+            expect(await garden.water('yard', 'a')).toEqual({ ok: true, dayKey: day, stage: 'seed' });
+            expect(rooms[0].placed[0].state?.wateredDay).toBe(day);
+        });
     });
 
     describe('only a trusted clock moves the garden (#1453)', () => {

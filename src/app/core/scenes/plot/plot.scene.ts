@@ -129,7 +129,7 @@ import type { ShadowArt } from './placed-props';
 import { SHADOW_SHEET, WALL_FACE_PX } from '../../../shared/lib/home/furniture-draw';
 import { stillFrameName } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
-import { flowerLook, plantedFlower } from '../../../shared/lib/home/garden';
+import { asCrop, CROP_RIPE_STAGE, flowerLook, plantedFlower } from '../../../shared/lib/home/garden';
 import { GardenService, isFlowerPlacement } from '../../services/home/garden.service';
 import type { GardenRollReport, WaterRefusal } from '../../services/home/garden.service';
 import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
@@ -1226,6 +1226,30 @@ export class PlotScene extends DistrictScene {
         await this.sayLines(lines);
     }
 
+    private async harvestBed(target: InteractTarget): Promise<void> {
+        if (this.wateringBusy) return;
+        const room = this.interiorOpen ? this.viewRoom() : this.yardRoom();
+        if (!room) return;
+        this.wateringBusy = true;
+        try {
+            const result = await this.garden.harvest(room.id, target.item.instanceId);
+            if (!this.scene.isActive()) return;
+            if (!result.ok) {
+                const key = result.reason === 'visiting' ? 'story.home.visit.read-only'
+                    : result.reason === 'daily-cap' ? 'story.home.garden.harvest.daily-cap'
+                    : 'story.home.garden.harvest.not-ripe';
+                await this.sayLines([key]);
+                return;
+            }
+            this.gardenDay = result.dayKey;
+            this.refreshInterior();
+            await this.refreshYard();
+            await this.sayLines(['story.home.garden.harvest.done']);
+        } finally {
+            this.wateringBusy = false;
+        }
+    }
+
     /**
      * The `water` verb (doc 31 §2.1) — D2 left this a stub that said what it
      * was waiting for, and this is the thing it was waiting for.
@@ -1874,7 +1898,9 @@ export class PlotScene extends DistrictScene {
         const verb = interaction.target.verb;
         return this.storyText(
             verb.verb === 'water'
-                ? this.waterLabelKey(interaction.target.item)
+                ? verb.nameKey === 'story.home.interact.verb.harvest'
+                    ? verb.nameKey
+                    : this.waterLabelKey(interaction.target.item)
                 : verb.nameKey ?? interaction.target.def.nameKey,
         );
     }
@@ -2018,10 +2044,14 @@ export class PlotScene extends DistrictScene {
             }
             case 'water':
                 // D2 left this saying what it was waiting for; D4 is that.
-                // A row carrying the verb that is NOT a flower (there is none
-                // today, but the verb is declarable on any row) keeps D2's
+                // A row carrying the verb that is neither a flower nor a crop
+                // (the verb is declarable on any row) keeps D2's
                 // honest line rather than pretending to pour.
-                if (!isFlowerPlacement(target.item.furnitureId)) {
+                if (asCrop(target.item)?.state.stage === CROP_RIPE_STAGE) {
+                    void this.harvestBed(target);
+                    return true;
+                }
+                if (!asCrop(target.item) && !isFlowerPlacement(target.item.furnitureId)) {
                     void this.sayLines(['story.home.interact.nothing-to-water']);
                     return true;
                 }

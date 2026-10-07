@@ -4,6 +4,7 @@ import type { FurnitureDef, InteractVerb } from '../../config/furniture-registry
 import { CRAFT_STATIONS } from '../../config/craft-recipes.config';
 import type { CraftStationId } from '../../config/craft-recipes.config';
 import { MAX_ID_CHARS } from '../multiplayer/parse';
+import { asCrop, CROP_RIPE_STAGE } from './garden';
 import { cellKey, footprintCells } from './placement';
 import type { Cell, PlacedItem, RoomLayout } from './placement';
 
@@ -223,7 +224,9 @@ function verbItemAt(room: RoomLayout, cell: Cell): InteractTarget | undefined {
         const def = getFurnitureDef(item.furnitureId);
         const verbId = def ? interactVerbOf(def) : undefined;
         if (!def || !verbId) continue;
-        const verb = HOME_INTERACT[verbId];
+        const verb = verbId === 'water' && asCrop(item)?.state.stage === CROP_RIPE_STAGE
+            ? { ...HOME_INTERACT.water, nameKey: 'story.home.interact.verb.harvest' }
+            : HOME_INTERACT[verbId];
         if (!verb) continue;
         if (!footprintCells(def, item).some(c => cellKey(c.x, c.y) === key)) continue;
         // Later layers win: a vase on a table is not what you sit on, but if
