@@ -46,6 +46,7 @@
  *   --watch         poll both clients and report only DISAGREEMENTS
  *   --dungeon       after pairing, take both into Tiny Woods
  *   --items         run the floor-item scenario (implies --dungeon)
+ *   --stadium-dance two browser processes: party sync, lobby, hits, standings, leave, join late
  *   --stadium       run the Stadium wardrobe scenario: A equips accessories,
  *                   both walk to the dance floor, and what each client draws
  *                   on the OTHER's body is compared — equipped outside,
@@ -194,6 +195,7 @@ const WATCH = flag('watch');
 const ITEMS = flag('items');
 const BOSS = flag('boss');
 const STADIUM = flag('stadium');
+const STADIUM_DANCE = flag('stadium-dance');
 const TRADE_RELOAD = flag('trade-reload');
 const TRADE_VOID = flag('trade-void');
 const TRADE = flag('trade') || TRADE_RELOAD || TRADE_VOID;
@@ -242,8 +244,8 @@ async function openClient(browser, tag, starter) {
     });
     page.on('pageerror', e => say(tag, `!! pageerror ${String(e).slice(0, 200)}`));
 
-    // ?debug turns on mp-debug's logging and the test API in one go.
-    await page.goto(`${URL}/?debug=1&title=0`, { waitUntil: 'domcontentloaded' });
+    // Dance uses the normal dev / environment.debugHooks gate, never ?debug.
+    await page.goto(`${URL}/?${STADIUM_DANCE ? '' : 'debug=1&'}title=0`, { waitUntil: 'domcontentloaded' });
     await until(page, () => window.__pmdTestApi !== undefined, {
         label: `${tag} test api`,
         timeout: 90_000,
@@ -412,6 +414,153 @@ async function runItemScenario(host, guest) {
     note(`host log: ${await messages(host)}`);
     note(`guest log: ${await messages(guest)}`);
     return failures;
+}
+
+/** Two real clients through the service entry points; no synthetic wire packets or clock pins. */
+async function runStadiumDanceScenario(a, b) {
+    const state = c => c.page.evaluate(() => window.__pmdTestApi.rhythmSession());
+    const lobby = c => c.page.evaluate(() => window.__pmdTestApi.rhythmLobby());
+    const close = async () => {
+        await Promise.all([a, b].map(c => c.page.evaluate(() => window.__pmdTestApi.rhythmClose())));
+        // Departures/end packets (or stale-run expiry) must settle before the next discovery.
+        for (const c of [a, b]) await wait(c,
+            () => window.__pmdTestApi.rhythmLobby().roomRun === null, 'previous run no longer advertised');
+    };
+    const assert = (label, ok) => {
+        if (!ok) throw new Error(`Stadium dance: ${label}`);
+        console.log(`  ✓ ${label}`);
+    };
+    const wait = (c, fn, label) => until(c.page, fn, { label: `${c.tag}: ${label}`, timeout: 90_000 });
+    const running = c => wait(c, () => window.__pmdTestApi.rhythmSession().phase === 'playing', 'song running');
+    const sameTimeline = async label => {
+        // Include evaluation latency and two rendered frames: songMs is the audio/overlay clock,
+        // not a fabricated session anchor. Server sample errors add; fallback RTT is bounded.
+        const before = performance.now();
+        const [sa, sb, ca, cb] = await Promise.all([
+            state(a), state(b),
+            a.page.evaluate(() => window.__pmdTestApi.serverClockState()),
+            b.page.evaluate(() => window.__pmdTestApi.serverClockState()),
+        ]);
+        const clockError = ca.trusted && cb.trusted
+            ? ((ca.rttMs ?? 0) + (cb.rttMs ?? 0)) / 2
+            : sa.clockMaxRttMs / 2;
+        const tolerance = clockError + performance.now() - before + 100;
+        assert(`${label}: same runId`, !!sa.activeRun && sa.activeRun.runId === sb.activeRun?.runId);
+        assert(`${label}: song positions within clock error (${Math.round(tolerance)}ms)`,
+            Math.abs(sa.songMs - sb.songMs) <= tolerance);
+        return sa.activeRun.runId;
+    };
+    // Run the real lane press on animation frames, recording the chart indices actually
+    // pressed locally. All promises are awaited; no bot survives a scenario or a failure.
+    const play = (c, stopAtMs = Infinity) => c.page.evaluate(async stopAt => {
+        const api = window.__pmdTestApi;
+        const pressed = new Set();
+        const deadline = performance.now() + 90_000;
+        while (api.rhythmSession().phase !== 'results' && api.rhythmSession().songMs < stopAt) {
+            if (performance.now() > deadline) throw new Error('rhythm autoplay never completed');
+            for (const n of api.rhythmNotes().notes) {
+                if (n.progress >= 1 && !pressed.has(n.index)) {
+                    pressed.add(n.index);
+                    api.rhythmPress(n.lane);
+                }
+            }
+            await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+        return [...pressed];
+    }, stopAtMs);
+    const open = async () => {
+        await a.page.evaluate(() => window.__pmdTestApi.rhythmOpenLobby());
+        await wait(b, () => window.__pmdTestApi.rhythmLobby().roomRun?.phase === 'lobby' &&
+            !!document.querySelector('.floor-notice')?.textContent?.trim(), 'lobby notice');
+        await b.page.evaluate(() => window.__pmdTestApi.rhythmOpenLobby());
+        for (const c of [a, b]) await wait(c,
+            () => window.__pmdTestApi.rhythmLobby().lobby?.members.length === 2, 'two lobby members');
+        assert('B saw A’s notice and joined the same lobby',
+            (await lobby(a)).lobby.runId === (await lobby(b)).lobby.runId);
+    };
+    const ready = () => Promise.all([a, b].map(c => c.page.evaluate(() => window.__pmdTestApi.rhythmSetReady(true))));
+
+    for (const c of [a, b]) {
+        if (await c.page.evaluate(() => window.__pmdTestApi.currentScene()) !== 'ClubScene') {
+            await c.page.evaluate(() => window.__pmdTestApi.openRoad('north'));
+            await wait(c, () => window.__pmdTestApi.currentScene() === 'DistrictNorthScene', 'Guild Grounds');
+            await c.page.evaluate(() => window.__pmdTestApi.openDistrictStation('stadium'));
+            await wait(c, () => window.__pmdTestApi.currentScene() === 'ClubScene', 'club');
+        }
+    }
+    // Both must enter before either can see a ghost with the club location.
+    for (const c of [a, b]) await wait(c,
+        () => window.__pmdTestApi.worldGhosts().length === 1, 'party mate on floor');
+    console.log('\n  ── Stadium: dancing together ──\n');
+    // #598's original party path, before using any lobby API.
+    await a.page.evaluate(() => window.__pmdTestApi.rhythmStart());
+    await b.page.evaluate(() => window.__pmdTestApi.rhythmStart());
+    await Promise.all([running(a), running(b)]);
+    await sameTimeline('pre-lobby party path');
+    await close();
+
+    await open();
+    await ready(); // No host Start: prove all-ready auto-start.
+    await Promise.all([running(a), running(b)]);
+    const runId = await sameTimeline('all-ready auto-start');
+    const pressed = await Promise.all([play(a, 8_000), play(b, 8_000)]);
+    for (const [watcher, dancer, indices] of [[a, b, pressed[1]], [b, a, pressed[0]]]) {
+        const self = (await state(dancer)).participants.find(row => row.self);
+        await wait(watcher, () => window.__pmdTestApi.rhythmPeerHits().some(row =>
+            row.hits.some(hit => hit.judgement !== 'miss')), 'relayed hits');
+        const relayed = await watcher.page.evaluate(() => window.__pmdTestApi.rhythmPeerHits());
+        const hits = relayed.find(row => row.peerId === self.peerId)?.hits ?? [];
+        assert(`${watcher.tag} sees ${dancer.tag}’s hits at locally pressed note indices`,
+            hits.some(hit => hit.judgement !== 'miss' && indices.includes(hit.note)) &&
+            hits.every(hit => hit.judgement === 'miss' || indices.includes(hit.note)));
+    }
+    await Promise.all([play(a), play(b)]);
+    for (const [watcher, dancer] of [[a, b], [b, a]]) {
+        const final = (await state(dancer)).participants.find(row => row.self);
+        assert(`${dancer.tag} finished the entire shared song`, final?.status === 'finished');
+        await wait(watcher, () => window.__pmdTestApi.rhythmSession().participants.some(row =>
+            !row.self && row.status === 'finished') &&
+            !!document.querySelector('app-rhythm-standings tr:not(.self)[data-state="finished"]'), 'peer final standings');
+        const remote = (await state(watcher)).participants.find(row => row.peerId === final.peerId);
+        const visible = await watcher.page.evaluate(() => {
+            const row = document.querySelector('app-rhythm-standings tbody tr:not(.self)');
+            return [...(row?.querySelectorAll('td.num') ?? [])].map(cell => Number(cell.textContent.trim()));
+        });
+        assert(`${watcher.tag} has ${dancer.tag}’s matching final standings row`,
+            remote.score === final.score && remote.judged === final.judged &&
+            visible[1] === final.score && visible[3] === final.maxCombo &&
+            (await state(watcher)).resultRunId === runId);
+    }
+    await close();
+
+    await open();
+    await ready();
+    await Promise.all([running(a), running(b)]);
+    const leaveRunId = await sameTimeline('departure run');
+    await Promise.all([play(a, 8_000), play(b, 8_000)]);
+    const beforeLeave = await state(a);
+    await b.page.evaluate(() => window.__pmdTestApi.rhythmQuit());
+    await wait(a, () => window.__pmdTestApi.rhythmSession().participants.some(row =>
+        !row.self && row.status === 'left'), 'B marked left');
+    await play(a, 12_000);
+    const afterLeave = await state(a);
+    assert('B leaves mid-song; A retains the run and advances without restarting',
+        afterLeave.activeRun.runId === leaveRunId && afterLeave.songMs > beforeLeave.songMs &&
+        afterLeave.phase === 'playing');
+    await close();
+
+    await open();
+    await a.page.evaluate(() => window.__pmdTestApi.rhythmSetReady(true));
+    assert('B remains not ready', (await lobby(b)).lobby.members.find(row => row.self)?.ready === false);
+    assert('host can start while B waits', await a.page.evaluate(() => window.__pmdTestApi.rhythmStartLobby()));
+    await running(a);
+    await wait(b, () => window.__pmdTestApi.rhythmLobby().syncStatus.kind === 'lobby-started' &&
+        window.__pmdTestApi.rhythmLobby().lobby?.playing === false &&
+        !window.__pmdTestApi.rhythmNotes().running &&
+        !!document.querySelector('app-rhythm-lobby-panel button.action'), 'join-late offer');
+    assert('B is offered Join the song, without being forced to start',
+        await b.page.getByRole('button', { name: /join the song/i }).isVisible());
+    await close();
 }
 
 /**
@@ -1309,7 +1458,10 @@ async function runCombatScenario(a, b) {
 let reportWatch = () => {};
 
 async function main() {
-    const browser = await chromium.launch({
+    if (STADIUM_DANCE && process.env.FLEET_AGENT_JOB) {
+        throw new Error('--stadium-dance launches browsers: run it outside a fleet container');
+    }
+    const launchOptions = {
         headless: HEADLESS,
         args: [
             '--autoplay-policy=no-user-gesture-required',
@@ -1317,11 +1469,13 @@ async function main() {
             '--disable-backgrounding-occluded-windows',
             '--disable-renderer-backgrounding',
         ],
-    });
+    };
+    const browser = await chromium.launch(launchOptions);
+    const secondBrowser = STADIUM_DANCE ? await chromium.launch(launchOptions) : browser;
 
     note(`dev server: ${URL}`);
     const a = await openClient(browser, 'A', 'Charmander');
-    const b = await openClient(browser, 'B', 'Piplup');
+    const b = await openClient(secondBrowser, 'B', 'Piplup');
 
     // ── pair them ──────────────────────────────────────────────────────────
     await openPartyDialog(a.page);
@@ -1368,6 +1522,15 @@ async function main() {
     //
     // Before the dungeon block on purpose: this one is about the TOWN, and a
     // party that has gone underground cannot walk to the dance floor.
+    if (STADIUM_DANCE) {
+        try {
+            await runStadiumDanceScenario(a, b);
+            console.log('\n  all Stadium dance steps passed\n');
+        } finally {
+            await Promise.all([browser.close(), secondBrowser.close()]);
+        }
+        return;
+    }
     if (STADIUM) {
         const failures = await runStadiumScenario(a, b);
         if (failures.length) {
