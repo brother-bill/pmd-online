@@ -77,6 +77,8 @@ describe('craft-recipes.config', () => {
             themeTags: expect.any(Array),
         });
         expect(recipe.themeTags!.length).toBeGreaterThan(0);
+        expect(recipe.inputs.reduce((sum, input) => sum + getItemDef(input.itemId)!.sellPrice * input.qty, 0)).toBe(182);
+        expect(getItemDef(recipe.output.id)!.sellPrice).toBe(210);
         // The landed shelf contract rotates every scroll-learned recipe.
         expect(scrollWareRecipe(scrollWareId(recipe.id))).toBe(recipe);
         const materials = [{ itemId: 'plank', qty: 8 }, { itemId: 'plant_fiber', qty: 8 }];
