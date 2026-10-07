@@ -7,7 +7,8 @@ import { HOME_3D_DEVICE, type Home3dDeviceBlock } from './home-3d-capability';
 import { Home3dOverlayService } from './home-3d-overlay.service';
 import { Home3dWalkService } from './home-3d-walk.service';
 import { HomeEditorStore } from './home-editor.store';
-import { HomeRendererPreferenceService } from './home-renderer-preference.service';
+import { HOME_3D_WALK_HINT_KEY } from './home-3d-walk-hint.service';
+import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from './home-renderer-preference.service';
 
 function setup(block: Home3dDeviceBlock | null = null) {
     const editorOpen = signal(false);
@@ -29,19 +30,23 @@ describe('Home3dWalkService', () => {
     beforeEach(() => TestBed.resetTestingModule());
 
     it('opens only on entering a room, with the default 3D preference', async () => {
-        const { walk, flush, device } = setup();
+        const { walk, preference, flush, device } = setup();
         flush();
         expect(walk.isOpen()).toBe(false);
         walk.enterRoom();
         flush();
         expect(walk.isOpen()).toBe(true);
         expect(device).toHaveBeenCalledTimes(1);
+        expect(preference.choice()).toBeNull();
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
+        expect(localStorage.getItem(HOME_3D_WALK_HINT_KEY)).toBeNull();
         await walk.leaveRoom();
         flush();
         expect(walk.isOpen()).toBe(false);
     });
 
     it.each(['save-data', 'no-webgl'] as const)('stays in 2D when the device says %s', block => {
+        localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '3d');
         const { walk, preference, flush } = setup(block);
         walk.enterRoom();
         flush();
@@ -49,6 +54,18 @@ describe('Home3dWalkService', () => {
         flush();
         expect(walk.isOpen()).toBe(false);
         expect(preference.renderer()).toBe('3d');
+        expect(localStorage.getItem(HOME_3D_WALK_HINT_KEY)).toBeNull();
+    });
+
+    it('honours a stored 2D override on automatic room entry', () => {
+        localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '2d');
+        const { walk, preference, flush } = setup();
+        walk.enterRoom();
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        expect(preference.choice()).toBe('2d');
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+        expect(localStorage.getItem(HOME_3D_WALK_HINT_KEY)).toBeNull();
     });
 
     it('never mounts the yard pane', () => {

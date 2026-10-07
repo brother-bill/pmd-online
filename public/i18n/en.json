@@ -3588,6 +3588,9 @@
                 }
             },
             "view3d": {
+                "walk-hint-binding": "Press {{binding}} or choose “2D view” to return to 2D.",
+                "walk-hint-chip": "Choose “2D view” to return to 2D.",
+                "walk-hint-dismiss": "Dismiss view hint",
                 "title": "Your home in 3D",
                 "intro": "Decorate your room in 3D. Everything you place here is in the 2D view too.",
                 "to-2d": "2D view",
