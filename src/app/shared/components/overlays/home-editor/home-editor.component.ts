@@ -23,6 +23,7 @@ import { Home3dOverlayService } from '../../../../core/services/home/home-3d-ove
 import { HomeRendererPreferenceService } from '../../../../core/services/home/home-renderer-preference.service';
 import { HomeEditorControlsHintService } from '../../../../core/services/home/home-editor-controls-hint.service';
 import type { CatalogueRow } from '../../../../core/services/home/home-editor.store';
+import type { FurnitureSetProgress } from '../../../lib/home/furniture-sets';
 import { getFurnitureDef } from '../../../config/furniture-registry';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -43,7 +44,7 @@ import { HomeResidentsDialogComponent } from '../../dialog/home-residents-dialog
 import { openControlsDialog } from '../../dialog/controls-dialog/controls-dialog.component';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
-type Pane = 'cursor' | 'palette' | 'swatches';
+type Pane = 'cursor' | 'palette' | 'swatches' | 'sets';
 
 /** Why the 3D view is off, in words — literal keys, so `i18n-keys.spec.ts` sees each. */
 const VIEW_3D_BLOCK_KEYS: Readonly<Record<Home3dDeviceBlock, string>> = {
@@ -336,6 +337,60 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                     </li>
                     } @empty {
                     <li class="row empty">{{ t('story.home.editor.swatches-empty') }}</li>
+                    }
+                </ul>
+                <app-pmd-cursor-rail [list]="list" />
+                </div>
+                } @case ('sets') {
+                <!-- The room's furniture sets (doc 58 §4.2.1): how far along
+                     each one is and what it still lacks, which is the
+                     shopping and crafting list. One row per set, in table
+                     order; a row's "yes" picks up the first missing piece
+                     the player owns. Complete is said in words, never by
+                     the tint alone (1.4.1). -->
+                <div
+                    class="pane"
+                    role="tabpanel"
+                    [id]="strip.panelId('sets')"
+                    [attr.aria-labelledby]="strip.tabId('sets')">
+                <ul
+                    class="rows"
+                    [appPmdCursorList]="store.sets()"
+                    pageSize="auto"
+                    arrowsOut="pass"
+                    #list="appPmdCursorList"
+                    [ariaLabel]="t('story.home.editor.tab.sets')">
+                    @for (slot of list.window(); track slot.item.set.id) { @let row = slot.item;
+                    <li
+                        class="row"
+                        [appPmdCursorRow]="slot"
+                        [class.highlight]="slot.active"
+                        [class.complete]="row.complete">
+                        <button
+                            type="button"
+                            class="row-button"
+                            [attr.tabindex]="slot.active ? 0 : -1"
+                            [attr.aria-current]="slot.active ? 'true' : null"
+                            [attr.aria-label]="setRowLabel(row)"
+                            (focus)="list.pointTo(slot.index)"
+                            (click)="takeSetRow(row.set.id)">
+                            <span class="row-text">
+                                <span class="row-name" appAutoScrollLine>{{ t(row.set.nameKey) }}</span>
+                                <span class="row-meta">
+                                    <span class="row-count">{{ setProgress(row) }}</span>
+                                    <span class="row-set-detail" appAutoScrollLine>{{ setDetail(row) }}</span>
+                                </span>
+                            </span>
+                            <!-- What "yes" will do, on the cursor row only:
+                                 the piece that will land in hand, named
+                                 before the press. One row at a time, so the
+                                 pane stays a list rather than a wall of
+                                 buttons (owner, 2026-10-07). -->
+                            @if (slot.active && setAction(row); as action) {
+                            <span class="row-action" aria-hidden="true" appAutoScrollLine>{{ action }}</span>
+                            }
+                        </button>
+                    </li>
                     }
                 </ul>
                 <app-pmd-cursor-rail [list]="list" />
@@ -942,6 +997,39 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             /* "no art yet", in words. A badge rather than a tint, because a
                state carried by colour alone is 1.4.1 — and because the tint
                IS the piece's own colour here, so there is no spare one. */
+            /* A set's "missing: …" or "complete — …" line. The one meta
+               item allowed to be long, so it takes the rest of the line and
+               pans (appAutoScrollLine) rather than wrapping the row. */
+            .row-set-detail {
+                flex: 1 1 auto;
+                min-width: 0;
+                font-size: calc(8px * var(--ui-font-scale, 1));
+                line-height: 1.25;
+                white-space: nowrap;
+                color: rgba(255, 255, 255, 0.7);
+            }
+
+            .row.complete .row-set-detail {
+                color: #8fe08f;
+            }
+
+            /* The cursor row's "Place …": a badge like "in hand", one line,
+               beside the text so the row stride does not change. Panned by
+               appAutoScrollLine, never ellipsed: the piece's name is the
+               point of it. */
+            .row-action {
+                flex: 0 1 auto;
+                min-width: 0;
+                max-width: 45%;
+                white-space: nowrap;
+                font-size: calc(8px * var(--ui-font-scale, 1));
+                line-height: 1.25;
+                color: var(--pmd-info);
+                border: 1px solid rgba(128, 216, 255, 0.6);
+                border-radius: 3px;
+                padding: 0 3px;
+            }
+
             .row-pending {
                 color: #f0c987;
                 border: 1px dashed rgba(240, 201, 135, 0.6);
@@ -1136,7 +1224,7 @@ export class HomeEditorComponent {
      * comes first because it is where the editor opens and because "pick a
      * piece, then put it down" is one step forward, not two.
      */
-    protected readonly panes: Pane[] = ['palette', 'cursor', 'swatches'];
+    protected readonly panes: Pane[] = ['palette', 'cursor', 'swatches', 'sets'];
     protected readonly tabs = computed<readonly PmdTab<Pane>[]>(() =>
         this.panes.map(key => ({ key, label: this.t(`story.home.editor.tab.${key}`) })),
     );
@@ -1168,6 +1256,8 @@ export class HomeEditorComponent {
                 return this.store.catalogue().length;
             case 'swatches':
                 return this.store.swatches().length;
+            case 'sets':
+                return this.store.sets().length;
             default:
                 return 0;
         }
@@ -1202,9 +1292,9 @@ export class HomeEditorComponent {
         // The store names a piece by KEY, never by the registry's English
         // label — this line is on screen now, so an English noun inside a
         // Japanese sentence would be visible rather than merely spoken.
-        const params = next.itemKey
-            ? { ...next.params, item: this.t(next.itemKey) }
-            : next.params;
+        const params: Record<string, string> = { ...next.params };
+        if (next.itemKey) params['item'] = this.t(next.itemKey);
+        for (const [name, key] of Object.entries(next.paramKeys ?? {})) params[name] = this.t(key);
         const text = this.t(next.key, params);
         return next.seq % 2 === 0 ? text : `${text}${ZERO_WIDTH_SPACE}`;
     });
@@ -1278,7 +1368,7 @@ export class HomeEditorComponent {
         entries.push({
             glyph: glyph(INPUT_ACTIONS.HOME_CONFIRM),
             key:
-                pane === 'palette'
+                pane === 'palette' || pane === 'sets'
                     ? 'story.home.editor.legend.take'
                     : pane === 'swatches'
                       ? 'story.home.editor.legend.apply'
@@ -1709,6 +1799,15 @@ export class HomeEditorComponent {
     }
 
     /**
+     * A Sets row's "yes": the first missing piece the player owns goes into
+     * hand and the player is carried to the room, exactly as a palette take
+     * does. Nothing to take stays put, so the refusal is read on the row.
+     */
+    protected takeSetRow(setId: string): void {
+        if (this.store.takeFromSet(setId)) this.showPane('cursor');
+    }
+
+    /**
      * Up/down: the rows on a list pane, the cursor on the cursor pane. The
      * pane the player is looking at is the thing the arrows steer.
      */
@@ -1758,6 +1857,11 @@ export class HomeEditorComponent {
             case 'swatches': {
                 const row = this.store.swatches()[this.highlight()];
                 if (row) this.applySwatch(row.swatchId);
+                break;
+            }
+            case 'sets': {
+                const row = this.store.sets()[this.highlight()];
+                if (row) this.takeSetRow(row.set.id);
                 break;
             }
             default:
@@ -1869,6 +1973,50 @@ export class HomeEditorComponent {
         return this.isArtPending(row)
             ? `${label}, ${this.t('story.home.editor.art-pending')}`
             : label;
+    }
+
+    /** "3 / 4": distinct members placed, against what completes the set. */
+    protected setProgress(row: FurnitureSetProgress): string {
+        return this.t('story.home.editor.sets.progress', {
+            placed: String(Math.min(row.placed.length, row.set.minPieces)),
+            needed: String(row.set.minPieces),
+        });
+    }
+
+    /** What the set still lacks, by name — or, once complete, what it gives the room. */
+    protected setDetail(row: FurnitureSetProgress): string {
+        if (row.complete) {
+            return this.t('story.home.editor.sets.complete', { effect: this.t(row.set.effectKey) });
+        }
+        const names = row.missing.map(id => {
+            const def = getFurnitureDef(id);
+            return def ? this.t(def.nameKey) : id;
+        });
+        return this.t('story.home.editor.sets.missing', {
+            items: names.join(this.t('story.home.editor.sets.separator')),
+        });
+    }
+
+    /** "Place Honey Pot": what this row's "yes" puts in hand, or null when it would refuse. */
+    protected setAction(row: FurnitureSetProgress): string | null {
+        const id = this.store.takeableFrom(row);
+        const def = id ? getFurnitureDef(id) : undefined;
+        return def ? this.t('story.home.editor.sets.action', { item: this.t(def.nameKey) }) : null;
+    }
+
+    /**
+     * The row's name, progress, detail and action in one. An aria-label
+     * replaces the inner text, so the action is said on every row, which a
+     * reader only hears on the focused one anyway.
+     */
+    protected setRowLabel(row: FurnitureSetProgress): string {
+        const label = this.t('story.home.editor.sets.row-label', {
+            set: this.t(row.set.nameKey),
+            progress: this.setProgress(row),
+            detail: this.setDetail(row),
+        });
+        const action = this.setAction(row);
+        return action ? `${label}${this.t('story.home.editor.sets.separator')}${action}` : label;
     }
 
     protected swatchLabel(themeName: string, section: string): string {
