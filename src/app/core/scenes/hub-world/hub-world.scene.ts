@@ -1786,7 +1786,11 @@ export class HubWorldScene extends DistrictScene {
      * leave the hub entirely), then one-shot story beats — and only if we
      * are actually staying in the square.
      */
-    private async runHubEntryFlow(): Promise<void> {
+    private runHubEntryFlow(): Promise<void> {
+        return this.trackDebugLifecycle(this.performHubEntryFlow());
+    }
+
+    private async performHubEntryFlow(): Promise<void> {
         // Walked here to follow the party (doc 50 §7a.5): that comes first,
         // before anything else in this sequence can own the screen. A follow
         // that sits out (SOS, parked run kept, another raid week) leaves the
