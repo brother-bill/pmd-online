@@ -101,6 +101,11 @@ describe('The home in 3D — full view', () => {
         expect(el.querySelector(`#${root.getAttribute('aria-labelledby')}`)?.textContent?.trim()).toBe(
             lookup('story.home.view3d.title'),
         );
+        // Described by the intro, which is off screen since 2026-10-07 (the
+        // bar is the title and "2D view"; owner playtest: less on screen).
+        const intro = el.querySelector<HTMLElement>(`#${root.getAttribute('aria-describedby')}`)!;
+        expect(intro.textContent?.trim()).toBe(lookup('story.home.view3d.intro'));
+        expect(intro.hidden).toBe(true);
         const buttons = [...el.querySelectorAll<HTMLButtonElement>('.bar button')];
         expect(buttons).toHaveLength(1);
         expect(buttons[0].type).toBe('button');

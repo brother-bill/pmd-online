@@ -151,12 +151,13 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
                 </div>
             }
         </div>
-        <!-- The canvas's description: SHORT, and for a reader only. The
+        <!-- The canvas's description: SHORT, and for a reader only (a
+             hidden element is still read when aria-describedby names it). The
              long controls sentence that sat under the room until 2026-10-07
              is the Controls dialog's "Home in 3D" section now (owner
              playtest: "should be in an options menu"); this names the two
              things a reader needs first and the key that lists the rest. -->
-        <p id="home3d-controls" class="sr-only">{{ t('story.home.view3d.controls-short', controlsParams()) }}</p>
+        <p id="home3d-controls" hidden>{{ t('story.home.view3d.controls-short', controlsParams()) }}</p>
     `,
     styles: [`
         /* Screen space inside the full view's zoom (FullViewComponent):

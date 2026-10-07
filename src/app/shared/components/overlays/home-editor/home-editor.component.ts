@@ -64,6 +64,9 @@ interface LegendEntry {
  */
 const ZERO_WIDTH_SPACE = '\u200B';
 
+/** Counter for each editor copy's legend id (see `legendId`). */
+let legendIds = 0;
+
 /**
  * The only editor actions a HELD button or key repeats. `LibGamepadService`
  * auto-repeats every action after 250ms and a keyboard repeats every key, and
@@ -186,6 +189,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                             type="button"
                             class="pmd-button controls-button"
                             [attr.aria-keyshortcuts]="controlsShortcut()"
+                            [attr.aria-describedby]="legend().length > 0 ? legendId : null"
                             (click)="openControls()">
                             <span class="glyph" aria-hidden="true">{{ controlsGlyph() }}</span>
                             {{ t('story.home.editor.action.controls') }}
@@ -403,12 +407,13 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                     }
                     <!-- The legend, for a screen reader only: what each
                          button does on THIS pane, read off the player's
-                         bindings. It was on screen until 2026-10-07 and is
-                         the Controls dialog's job now; a reader keeps the
-                         state-following version, which costs no space.
-                         (.sr-only is the global one, ngx-ui's theme.) -->
+                         bindings, as the Controls button's description. It
+                         was on screen until 2026-10-07 and is the Controls
+                         dialog's job now; a reader keeps the state-following
+                         version, which costs no space. "hidden" and still
+                         read: aria-describedby names it directly. -->
                     @if (legend().length > 0) {
-                    <ul class="legend sr-only" [attr.aria-label]="t('story.home.editor.legend.label')">
+                    <ul class="legend" hidden [id]="legendId" [attr.aria-label]="t('story.home.editor.legend.label')">
                         @for (entry of legend(); track entry.label) {
                         <li class="legend-entry">{{ entry.glyph }} {{ entry.label }}</li>
                         }
@@ -1110,6 +1115,8 @@ export class HomeEditorComponent {
     private readonly rendererPreference = inject(HomeRendererPreferenceService);
     private readonly home3dDevice = inject(HOME_3D_DEVICE);
     protected readonly controlsHint = inject(HomeEditorControlsHintService);
+    /** Per copy: the 2D editor and the docked one are in the DOM together. */
+    protected readonly legendId = `home-editor-legend-${++legendIds}`;
     protected readonly VIEW_3D_BLOCK_KEYS = VIEW_3D_BLOCK_KEYS;
     /**
      * This copy is docked inside the 3D view's full view (ticket #1583,

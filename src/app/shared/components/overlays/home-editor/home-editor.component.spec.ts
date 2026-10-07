@@ -452,8 +452,11 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         const controls = ui.root.querySelector<HTMLButtonElement>('.controls-button')!;
         expect(controls.closest('.frame-head'), 'the Controls button is in the header').not.toBeNull();
         expect(controls.textContent).toContain(lookupEn('story.home.editor.action.controls'));
-        // The legend is a reader's only: present, and visually hidden.
-        expect(ui.root.querySelector('.legend')!.classList).toContain('sr-only');
+        // The legend is a reader's only: hidden, and the Controls button's
+        // description (a hidden node aria-describedby names is still read).
+        const legend = ui.root.querySelector<HTMLElement>('.legend')!;
+        expect(legend.hidden).toBe(true);
+        expect(controls.getAttribute('aria-describedby')).toBe(legend.id);
         expect(legendOf(ui.root)).toEqual([
             '↑↓ Choose',
             'Enter Take',
@@ -1166,12 +1169,12 @@ describe('HomeEditorComponent — a refusal reaches the screen, not only the rea
             expect(line.className).not.toContain('sr-only');
         }
         // …and the overlay no longer keeps a SECOND, hidden copy of it. (The
-        // rail has its own sr-only spans for the page counter, the tab strip
-        // one for its shortcut sentence, and the editor one for its key
-        // legend since that left the screen; each says something else.)
+        // rail has its own sr-only spans for the page counter, and the tab
+        // strip one for its shortcut sentence; those are theirs, not the
+        // editor's, and they say something else.)
         expect(
             [...ui.root.querySelectorAll('.sr-only')].filter(
-                el => !el.closest('app-pmd-cursor-rail, app-pmd-tab-strip') && !el.classList.contains('legend'),
+                el => !el.closest('app-pmd-cursor-rail, app-pmd-tab-strip'),
             ),
         ).toEqual([]);
     });

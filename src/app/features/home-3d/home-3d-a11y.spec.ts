@@ -130,7 +130,7 @@ describe('The home in 3D — accessibility', () => {
             expect(description.textContent?.trim()).toContain('story.home.view3d.controls-short');
             // Owner playtest 2026-10-07: the long controls sentence is the
             // Controls dialog's now, and nothing about them is on screen here.
-            expect(description.classList).toContain('sr-only');
+            expect((description as HTMLElement).hidden).toBe(true);
             expect(description.textContent).toContain('"controls":"?"');
             expect(canvas.getAttribute('aria-keyshortcuts')!.split(' ')).toContain('?');
         });

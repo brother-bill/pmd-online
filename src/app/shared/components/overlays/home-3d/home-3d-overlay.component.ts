@@ -41,14 +41,20 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
         '(document:keydown)': 'onDocumentKeydown($event)',
     },
     template: `
-        <app-full-view class="home3d" labelledBy="home3d-title" [selfDriven]="true" (dismiss)="to2d()">
+        <app-full-view
+            class="home3d"
+            labelledBy="home3d-title"
+            describedBy="home3d-intro"
+            [selfDriven]="true"
+            (dismiss)="to2d()">
             <div class="bar">
                 <div class="bar-info">
                     <h2 id="home3d-title" class="title">{{ t('story.home.view3d.title') }}</h2>
-                    <!-- For a reader only since 2026-10-07: a sighted player
-                         has the room in front of them, and this line was the
-                         bar's second row on a phone. -->
-                    <p class="intro sr-only">{{ t('story.home.view3d.intro') }}</p>
+                    <!-- The surface's DESCRIPTION, read as it opens — and
+                         off screen since 2026-10-07: a sighted player has the
+                         room in front of them, and this line was the bar's
+                         second row on a phone. -->
+                    <p id="home3d-intro" hidden>{{ t('story.home.view3d.intro') }}</p>
                 </div>
                 <button type="button" class="pmd-button bar-button to-2d" (click)="to2d()">
                     @if (glyph()) {
