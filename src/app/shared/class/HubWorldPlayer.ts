@@ -205,6 +205,11 @@ export class HubWorldPlayer {
         return this.velocity.x !== 0 || this.velocity.y !== 0;
     }
 
+    /** Sprinting right now — held sprint while actually walking (the 3D view's legs). */
+    public get running(): boolean {
+        return this.isRunning && this.isMoving;
+    }
+
     /** Cutscenes freeze player control; the sprite stays visible. */
     public inputLocked = false;
 
