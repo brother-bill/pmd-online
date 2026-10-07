@@ -199,9 +199,17 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
         expect(floor.sheet).toHaveLength(MAX_TILESET_LENGTH);
     });
 
-    it('clamps a rotation the piece does not have', () => {
+    it('preserves the chest’s fourth rotation', () => {
         const spun = validSnapshot();
-        spun.rooms[0].placed[0].rot = 3 as 0 | 1 | 2 | 3; // chest has rotations: 1
+        spun.rooms[0].placed[0].rot = 3 as 0 | 1 | 2 | 3; // box rows now allow all four rotations
+        expect(sanitizeHomeSnapshot(spun)!.rooms[0].placed[0].rot).toBe(3);
+    });
+
+    it('still clamps a rotation on a piece that only faces one way', () => {
+        const spun = validSnapshot();
+        spun.rooms[0].placed[0].furnitureId = 'sign';
+        spun.rooms[0].placed[0].rot = 3;
+        expect(getFurnitureDef('sign')!.rotations).toBe(1);
         expect(sanitizeHomeSnapshot(spun)!.rooms[0].placed[0].rot).toBe(0);
     });
 
