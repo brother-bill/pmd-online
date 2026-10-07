@@ -82,8 +82,9 @@ export class Home3dCursor {
         this.state = state;
         this.group.visible = state !== null;
         const ghost = state?.ghost ?? null;
-        // A box's turn is in its vertices, so a turned box is a new ghost.
-        const turn = ghost?.piece.kind === 'box' ? `:r${ghost.piece.rot}` : '';
+        // A box turns its vertices; a turnaround selects a different strip
+        // frame. Both need a new ghost even with a square footprint.
+        const turn = ghost && (ghost.piece.kind === 'box' || ghost.piece.kind === 'turnaround') ? `:r${ghost.piece.rot}` : '';
         const key = ghost ? `${ghost.piece.furnitureId}:${ghost.piece.kind}:${ghost.piece.w}x${ghost.piece.h}:${ghost.piece.flipX}${turn}` : '';
         if (key !== this.ghostKey) {
             if (this.ghost) disposeObject(this.ghost);

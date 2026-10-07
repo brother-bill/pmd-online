@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
+import { Home3dCursor } from './home-3d-cursor';
 import { Home3dRoom, home3dPieceMesh } from './home-3d-room';
 import { disposeObject } from '../../shared/lib/three/dispose-object';
 
@@ -559,6 +560,47 @@ describe('turnaround meshes', () => {
         expect(load).toHaveBeenCalledTimes(2);
         expect(load.mock.calls[1][0]).toMatchObject({ region: { x: 136, y: 0, w: 68, h: 68 } });
         view.dispose();
+        texture.dispose();
+    });
+});
+
+describe('turnaround cursor regression', () => {
+    it('yaws the real cursor ghost without changing frames, then selects the rotated view', async () => {
+        const pilot = getFurnitureDef('driftwood_table')!;
+        const placed = item(pilot.id, 2, 2);
+        const r = room([placed]);
+        const piece = home3dPiece(r, placed)!;
+        expect(piece.kind).toBe('turnaround');
+        const art = home3dFurnitureArt(piece.sheet, piece.animated, () => ({
+            image: 'pilot.png', frame_width: 68, frame_height: 68, rows: 1, frames_per_row: 8,
+        }))!;
+        const texture = new THREE.Texture();
+        const load = vi.fn<(art: Home3dArt) => Promise<THREE.Texture>>().mockResolvedValue(texture);
+        const cursor = new Home3dCursor(r, { load });
+        const rect = home3dCursorRect(r, placed, 2, 2);
+        cursor.set({ rect, valid: true, ghost: { piece, art } });
+        await Promise.resolve();
+        const ghost = cursor.ghostMesh!;
+        for (const angle of [-40, -20, 20, 40]) {
+            const yaw = angle * Math.PI / 180;
+            cursor.frame(0.01, piece.x + Math.sin(yaw) * 10, piece.z + Math.cos(yaw) * 10);
+            expect(cursor.ghostMesh).toBe(ghost);
+            expect(ghost.rotation.y).toBeCloseTo(yaw, 12);
+        }
+        expect(load).toHaveBeenCalledTimes(1);
+        expect(load.mock.calls[0][0]).toMatchObject({ region: { x: 0, y: 0, w: 68, h: 68 } });
+        const rotated = home3dPiece(r, { ...placed, rot: 1 })!;
+        expect(rotated.w).toBe(piece.w); // Square pilot still needs a new frame.
+        cursor.set({ rect, valid: true, ghost: { piece: rotated, art } });
+        await Promise.resolve();
+        const turnedGhost = cursor.ghostMesh!;
+        expect(turnedGhost).not.toBe(ghost);
+        expect(ghost.parent).toBeNull();
+        expect(load).toHaveBeenCalledTimes(2);
+        expect(load.mock.calls[1][0]).toMatchObject({ region: { x: 136, y: 0, w: 68, h: 68 } });
+        cursor.frame(0.01, rotated.x + 4, rotated.z + 6);
+        expect(turnedGhost.rotation.y).toBeCloseTo(cardYaw(rotated.x, rotated.z, rotated.x + 4, rotated.z + 6), 12);
+        cursor.dispose();
         texture.dispose();
     });
 });

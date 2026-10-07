@@ -60,9 +60,26 @@ describe('objects/ manifest fixture', () => {
 });
 
 describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
+    // Registered turnarounds hold directional views, never playback frames.
+    // Read the actual registry, not a key prefix: an unregistered multi-frame
+    // sheet still has to be declared animated and cannot silently escape coverage.
+    const turnaroundSheets = new Set(Object.values(FURNITURE_REGISTRY).flatMap(
+        def => def.turnaround ? [def.turnaround.sheet] : [],
+    ));
     // A 2:1 still the pipeline slices in two is not a strip to declare a
     // rate for (`objects-manifest-stills.ts`).
-    const animatedInManifest = MANIFEST.sheets.filter(s => realFramesPerRow(s) > 1);
+    const animatedInManifest = MANIFEST.sheets.filter(s => realFramesPerRow(s) > 1 && !turnaroundSheets.has(s.key));
+
+    it('registers directional strips explicitly, with cardinal views and no playback rate', () => {
+        expect(turnaroundSheets.has('Turn8_driftwood_table')).toBe(true);
+        for (const key of turnaroundSheets) {
+            const sheet = SHEETS.get(key);
+            expect(sheet, `${key} is not in objects/manifest.json`).toBeDefined();
+            expect(sheet!.rows, key).toBe(1);
+            expect([2, 4, 8], key).toContain(sheet!.frames_per_row);
+            expect(ANIMATED_OBJECTS[key], `${key} must not animate between directions`).toBeUndefined();
+        }
+    });
 
     it('names only sheets that really are multi-frame strips', () => {
         for (const key of Object.keys(ANIMATED_OBJECTS)) {
