@@ -1,5 +1,6 @@
 import { test as base, expect, devices } from '@playwright/test';
-import type { Browser, BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Page, TestInfo } from '@playwright/test';
+import { FixtureLifecycle } from './fixture-lifecycle';
 import {
     DEFAULT_STARTER,
     HUB_ENTRY_BEATS,
@@ -115,17 +116,8 @@ export interface ResetOptions {
 }
 
 interface WorkerGame extends GameFixture {
-    page: Page;
-    assetsOk: boolean;
-    /** Tests run on the CURRENT page — see `RECYCLE_AFTER_TESTS`. */
-    served: number;
-    /**
-     * The context the page lives in — tracked because `resetOrReboot` can
-     * replace BOTH after a test poisons the page, and a teardown that closed
-     * the context it captured at boot would close an already-closed one and
-     * leak the live one.
-     */
-    context: BrowserContext;
+    lifecycle: FixtureLifecycle<BrowserContext, Page, ResetOptions>;
+    testInfo?: TestInfo;
 }
 
 /**
@@ -165,86 +157,73 @@ async function resetTo(page: Page, opts: ResetOptions = {}): Promise<void> {
     await waitForHub(page, control);
 }
 
-/**
- * The reset, with a cold boot as its fallback.
- *
- * A test that crashed the page (or navigated it somewhere the hooks are not)
- * must not take every later test in the worker down with it, and the shared
- * page is the one thing in this design that a single bad test could poison.
- * So a reset that throws is answered by throwing the page away and booting a
- * new one — the exact cost the fixture exists to avoid, paid once, by the
- * worker that earned it.
- */
-async function resetOrReboot(game: WorkerGame, opts: ResetOptions): Promise<void> {
-    if (game.served < RECYCLE_AFTER_TESTS) {
-        try {
-            game.served++;
-            await resetTo(game.page, opts);
-            return;
-        } catch (cause) {
-            console.warn(`[fixtures] reset failed, re-booting the shared page: ${cause}`);
-        }
-    }
-    const browser = game.context.browser()!;
-    await game.context.close();
-    const replacement = await bootContext(browser, opts);
-    game.context = replacement.context;
-    game.page = replacement.page;
-    game.served = 1;
-}
-
-/** A context + a page already standing in the square. */
-async function bootContext(
-    browser: Browser,
-    opts: ResetOptions,
-): Promise<{ context: BrowserContext; page: Page }> {
-    const context = await browser.newContext({ viewport: { ...DEFAULT_VIEWPORT } });
-    const page = await context.newPage();
-    await bootToHub(page, opts);
-    return { context, page };
-}
-
 export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame }>({
     workerGame: [
         async ({ browser }, use) => {
-            const { context, page } = await bootContext(browser, {});
-            const assetsOk = await assetsReachable(page);
-            const game: WorkerGame = {
-                page,
-                context,
-                assetsOk,
-                served: 0,
-                async skipWithoutAssets(paths?: readonly string[]) {
-                    const ok = paths
-                        ? this.assetsOk && (await assetsReachable(this.page, paths))
-                        : this.assetsOk;
-                    test.skip(!ok, 'game asset CDN unreachable here');
-                },
-                async reset(options?: ResetOptions) {
-                    await resetOrReboot(this, options ?? {});
-                },
-                frameStats() {
-                    return this.page.evaluate(() =>
-                        (window as any).__pmdTestApi.frameStats(),
-                    );
-                },
-            };
-            await use(game);
-            await game.context.close();
+            let game: WorkerGame | undefined;
+            const lifecycle = new FixtureLifecycle({
+                createContext: () => browser.newContext({ viewport: { ...DEFAULT_VIEWPORT } }),
+                newPage: context => context.newPage(),
+                boot: bootToHub,
+                reset: resetTo,
+                close: context => context.close(),
+                state: (context, page) => ({
+                    browserConnected: browser.isConnected(),
+                    contextKnown: context !== undefined,
+                    contextInBrowser: context ? browser.contexts().includes(context) : false,
+                    pageKnown: page !== undefined,
+                    pageClosed: page?.isClosed(),
+                }),
+                terminal: cause => !browser.isConnected() ||
+                    game?.testInfo?.status === 'timedOut' || game?.testInfo?.status === 'interrupted' ||
+                    // The generic 'page, context or browser has been closed'
+                    // message can mean only a dead page; isConnected above
+                    // distinguishes that recoverable case from a dead browser.
+                    /test (?:has )?ended|test timeout|test interrupted/i.test(String(cause)),
+                reportRecovery: error => console.warn(error),
+            }, RECYCLE_AFTER_TESTS);
+            await lifecycle.run({}, async () => {
+                const assetsOk = await assetsReachable(lifecycle.current.page);
+                game = {
+                    lifecycle,
+                    get page() { return lifecycle.current.page; },
+                    assetsOk,
+                    async skipWithoutAssets(paths?: readonly string[]) {
+                        const ok = paths
+                            ? this.assetsOk && (await assetsReachable(this.page, paths))
+                            : this.assetsOk;
+                        test.skip(!ok, 'game asset CDN unreachable here');
+                    },
+                    async reset(options?: ResetOptions) {
+                        await lifecycle.reset(options ?? {});
+                    },
+                    frameStats() {
+                        return this.page.evaluate(() =>
+                            (window as any).__pmdTestApi.frameStats(),
+                        );
+                    },
+                };
+                await use(game);
+            });
         },
         { scope: 'worker' },
     ],
 
-    game: async ({ workerGame }, use) => {
-        // The viewport is per-test state like any other: a spec that measured
-        // something at 1920×1080 must not hand the next one a page that is
-        // still that size.
-        const size = workerGame.page.viewportSize();
-        if (size?.width !== DEFAULT_VIEWPORT.width || size?.height !== DEFAULT_VIEWPORT.height) {
-            await workerGame.page.setViewportSize({ ...DEFAULT_VIEWPORT });
+    game: async ({ workerGame }, use, testInfo) => {
+        workerGame.testInfo = testInfo;
+        try {
+            // The viewport is per-test state like any other: a spec that measured
+            // something at 1920×1080 must not hand the next one a page that is
+            // still that size.
+            const size = workerGame.page.viewportSize();
+            if (size?.width !== DEFAULT_VIEWPORT.width || size?.height !== DEFAULT_VIEWPORT.height) {
+                await workerGame.page.setViewportSize({ ...DEFAULT_VIEWPORT });
+            }
+            await workerGame.lifecycle.reset({});
+            await use(workerGame);
+        } finally {
+            workerGame.testInfo = undefined;
         }
-        await resetOrReboot(workerGame, {});
-        await use(workerGame);
     },
 });
 
