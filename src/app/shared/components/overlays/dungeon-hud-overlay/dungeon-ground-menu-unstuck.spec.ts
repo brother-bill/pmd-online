@@ -53,6 +53,7 @@ function render(opts: { canRest?: boolean } = {}) {
             } },
             { provide: LibGamepadService, useValue: {
                 registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
+                analog: () => new Subject(),
             } },
         ],
     });
