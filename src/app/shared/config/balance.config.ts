@@ -2714,6 +2714,8 @@ export const BALANCE = {
          * haul is worth crafting, never worth farming for the till.
          */
         haul: {
+            /** One unknown themed recipe per clear, at most (doc 53 §2.1). */
+            scrollChance: 0.04,
             weight: { common: 6, uncommon: 3, rare: 1 },
             rollsBase: 2,
             floorsPerExtraRoll: 5,
