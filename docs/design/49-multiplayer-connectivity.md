@@ -113,6 +113,12 @@ without it.
 Move a relay into `KNOWN_BROKEN_SIGNALING_RELAYS` only when the probe shows
 it cannot signal, not merely that it is slow.
 
+Singularity's `probe-signaling-relays.yml` runs the probe weekly, five
+trials per relay, with `--check`. It fails, and GitHub mails the owner, when
+fewer than three domains of the pinned list delivered every trial or any
+pinned relay delivered none. The run's JSON is its `signaling-probe`
+artifact. It prunes nothing: that is still the re-probe above, by hand.
+
 **Re-probe, 2026-09-30** (doc 52 §3.2 cause 5, ticket 10). Five trials per
 relay, from a US fleet box, pinned list and `--all`. Raw output, the pinned
 relays' NIP-11 `software` and a connect-probe run are in
