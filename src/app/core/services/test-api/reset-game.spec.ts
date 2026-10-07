@@ -209,6 +209,11 @@ describe('installed resetGame lifecycle', () => {
 
     it('reports owned entry failure without wiping and removes the dialog drain timer', async () => {
         const h = setup();
+        // Seed the fixture before its failure path: jsdom dispatches a storage
+        // event on a zero-delay task when real renderer storage changes.
+        // Its task must not be mistaken for a leaked reset dialog timer.
+        h.homeRenderer.setRenderer('2d');
+        await vi.advanceTimersByTimeAsync(0);
         const failure = new Error('entry staging failed');
         Object.assign(h.scene, { maybePlayStoryCutscenes: async () => { throw failure; } });
         const entry = (h.hub as unknown as { runHubEntryFlow(): Promise<void> }).runHubEntryFlow();
