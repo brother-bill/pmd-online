@@ -11,8 +11,9 @@ function freshService(): HomeRendererPreferenceService {
 
 /**
  * The home editor's 2D/3D choice is the DEVICE's (ticket #1583): it lives in
- * localStorage under `pmd:home-renderer`, defaults to 2D, and is nobody's
- * save data — the save and the wire never see it.
+ * localStorage under `pmd:home-renderer` and is nobody's save data — the save
+ * and the wire never see it. With nothing stored the editor wants 3D (owner
+ * playtest 2026-10-07); whether the device can draw it is the editor's check.
  */
 describe('HomeRendererPreferenceService (ticket #1583)', () => {
     beforeEach(() => localStorage.removeItem(HOME_RENDERER_STORAGE_KEY));
@@ -22,8 +23,18 @@ describe('HomeRendererPreferenceService (ticket #1583)', () => {
         expect(HOME_RENDERER_STORAGE_KEY).toBe('pmd:home-renderer');
     });
 
-    it('defaults to 2D', () => {
-        expect(freshService().renderer()).toBe('2d');
+    it('defaults to 3D, and stores nothing until the player chooses', () => {
+        const service = freshService();
+        expect(service.renderer()).toBe('3d');
+        expect(service.choice()).toBeNull();
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
+    });
+
+    it('lets a stored 2D win over the default', () => {
+        localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '2d');
+        const service = freshService();
+        expect(service.renderer()).toBe('2d');
+        expect(service.choice()).toBe('2d');
     });
 
     it('survives a reload after switching to 3D', () => {
@@ -41,10 +52,12 @@ describe('HomeRendererPreferenceService (ticket #1583)', () => {
         expect(freshService().renderer()).toBe('2d');
     });
 
-    it('ignores an unknown stored renderer', () => {
+    it('treats an unknown stored renderer as no choice at all', () => {
         localStorage.setItem(HOME_RENDERER_STORAGE_KEY, 'vr');
 
-        expect(freshService().renderer()).toBe('2d');
+        const service = freshService();
+        expect(service.choice()).toBeNull();
+        expect(service.renderer()).toBe('3d');
     });
 
     it('still answers when storage refuses it, for this session', () => {

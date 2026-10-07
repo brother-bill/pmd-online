@@ -65,6 +65,7 @@ import type { InputAction } from '../../../shared/config/input-bindings.config';
 import { FishingService } from '../fishing/fishing.service';
 import { PondOverlayService } from '../fishing/pond-overlay.service';
 import { Home3dOverlayService } from '../home/home-3d-overlay.service';
+import { HomeRendererPreferenceService } from '../home/home-renderer-preference.service';
 import { FISHING_JUNK } from '../../../shared/config/fishing.config';
 import { RhythmService } from '../rhythm/rhythm.service';
 import type { RhythmLane } from '../../../shared/config/rhythm.config';
@@ -300,6 +301,7 @@ export class TestApiService {
     private readonly fishing = inject(FishingService);
     private readonly pond = inject(PondOverlayService);
     private readonly home3dOverlay = inject(Home3dOverlayService);
+    private readonly homeRenderer = inject(HomeRendererPreferenceService);
     private readonly rhythm = inject(RhythmService);
     private readonly chat = inject(ChatService);
     private readonly emotes = inject(EmoteService);
@@ -484,6 +486,13 @@ export class TestApiService {
         // The hub's "Last Expedition" slot lives in localStorage, outside
         // the save, so the wipe above does not reach it (DungeonRunService).
         this.run.clearLastRunLog();
+        // …and so does the home editor's 2D/3D choice. With nothing stored
+        // the editor opens in 3D wherever WebGL 2 exists, which is every
+        // runner, and parks Phaser under the specs that decorate the 2D
+        // room. The suite is a player who chose 2D; the default itself is
+        // `home-editor.component.spec.ts`'s, and `home-3d.spec.ts` presses
+        // the toggle as a player does.
+        this.homeRenderer.setRenderer('2d');
         // `ProgressService` publishes the cleared set as SIGNALS. They follow
         // the doc through a live query now, so the wipe above does reach
         // them — but on the stream's schedule, and this reset is awaited by

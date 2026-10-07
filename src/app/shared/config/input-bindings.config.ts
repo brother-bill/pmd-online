@@ -47,6 +47,13 @@ export const INPUT_ACTIONS = {
      */
     HOME_VIEW_3D: 'home.view-3d',
     /**
+     * Editor: open the Controls dialog at the home's sections (owner
+     * playtest 2026-10-07: the controls "should be in an options menu and
+     * not clog up the space for the UI"). The one place the editor's keys
+     * are listed now; the editor itself shows a single "Controls" button.
+     */
+    HOME_CONTROLS: 'home.controls',
+    /**
      * The home's 3D view: the camera (ticket #1583, step 3). Their own
      * actions, never the editor's keys, so one key never does two things
      * whichever control has focus (doc 56 §4): orbit left / right, zoom
@@ -118,7 +125,9 @@ export type InputBindingMap = Readonly<Record<InputAction, InputBinding>>;
 /**
  * Ships-with bindings. Editor face buttons follow doc 22 §5.5 — A takes a
  * piece and places it, B backs out, X rotates, Y opens the editor and then
- * walks the rooms, START is done. The shoulders are the tab pair, as in
+ * walks the rooms, START opens the editor's Controls (it was Done until
+ * 2026-10-07; Done is B from an empty palette, and the named button). The
+ * shoulders are the tab pair, as in
  * every tabbed dialog, so undo moved off RB onto SELECT (owner, 2026-09-23:
  * "Select/Back"). SELECT is the one editor default the touch deck does not
  * render; a finger's undo is the named Undo button in the editor's own
@@ -134,7 +143,14 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.HOME_ROTATE]: { keys: ['r'], buttons: [LibGamepadButton.X] },
     [INPUT_ACTIONS.HOME_ROOM_NEXT]: { keys: ['h'], buttons: [LibGamepadButton.Y] },
     [INPUT_ACTIONS.HOME_UNDO]: { keys: ['Backspace'], buttons: [LibGamepadButton.SELECT] },
-    [INPUT_ACTIONS.HOME_DONE]: { keys: [], buttons: [LibGamepadButton.START] },
+    // No pad button since 2026-10-07: START is the editor's options button
+    // now (HOME_CONTROLS), and a pad still leaves by B from an empty
+    // palette — which is what Done does, since everything saves as it goes.
+    [INPUT_ACTIONS.HOME_DONE]: { keys: [], buttons: [] },
+    // ? is the help key the owner named; START is the pad's options button.
+    // `actionFor` falls back to the unshifted token, so Shift+/ is '?' on
+    // every layout that types one.
+    [INPUT_ACTIONS.HOME_CONTROLS]: { keys: ['?'], buttons: [LibGamepadButton.START] },
     // V for View. L3 because every face button, both shoulder pairs, SELECT
     // and START already mean something in the editor, and the 3D view keeps
     // R3 for its camera's recentre. A finger has the button itself.
@@ -218,6 +234,7 @@ export const HOME_EDITOR_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.HOME_DONE,
     INPUT_ACTIONS.HOME_EDITOR,
     INPUT_ACTIONS.HOME_VIEW_3D,
+    INPUT_ACTIONS.HOME_CONTROLS,
 ];
 
 /** The home 3D view's camera, in the order its keyboard matcher resolves them. */

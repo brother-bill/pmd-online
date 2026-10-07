@@ -433,21 +433,39 @@ missing — see §11; `__pmdTestApi.remapInput()` is the only way in today.)
   once per press.
 - **Keyboard** (defaults): arrows move the cursor, `R` rotates, Enter takes /
   places / picks up, `Q`/`E` switch panes, `H` walks the rooms, Backspace
-  undoes, Esc backs out. `F` opens and closes the editor from inside the
-  house. Tab is the browser's, never bindable (2.1.2).
+  undoes, Esc backs out, `?` opens Controls at the editor's section. `F`
+  opens and closes the editor from inside the house. Tab is the browser's,
+  never bindable (2.1.2).
 - **Gamepad**: `LibGamepadService` action registration, the action ids doubling
   as the binding ids so they cannot collide with another overlay's
   (`hub-menu.component.ts:28` `PAD_ACTIONS` pattern): d-pad/stick moves, A
   takes / places / picks up, B backs out, X rotates, Y opens the editor and
   then walks the rooms, LB/RB switch panes, LT/RT page a list, SELECT undoes
-  (it was RB until the shoulders became the tab pair), START is done.
+  (it was RB until the shoulders became the tab pair), START opens Controls
+  at the editor's section. START was Done until 2026-10-07; Done is B from
+  an empty palette (everything saves as it goes) and the named button, and
+  `home.done` stays bindable: Controls lists it as "Controller: none". Every
+  pad button is spoken for in the 3D editor, so giving Done one means
+  freeing it first; Controls refuses it by naming the holder. B never leaves
+  in one press from a held piece, the Cursor pane, or a panel over the
+  editor, including the B (or Escape) that closed that panel
+  (`DialogService.handledPadPress`).
 - **Touch**: every verb is a named button in the editor's action bar or a
   tappable tab / room, and the deck's buttons send the pad's. SELECT is the
   one editor default the deck does not render; the Undo button is its twin.
-- **The footer legend** is built from the bindings on the device in hand
+- **The legend** is built from the bindings on the device in hand
   (`InputDeviceService.binding()`), per pane and per state — A reads "Take" on
   the palette, "Place" with a piece in hand, "Pick up" with empty hands — so
-  a remap or a device switch re-labels it on the spot.
+  a remap or a device switch re-labels it on the spot. Since 2026-10-07
+  (owner playtest: the controls "should be in an options menu and not clog
+  up the space for the UI") it is off screen: a `hidden` list that is the
+  header's **Controls** button's description, so a screen reader still hears
+  it. The button (and `?` / START) opens the Controls dialog scrolled to
+  "Home editor" (or "Home in 3D" from the docked editor), whose section
+  intros carry the "how to decorate" sentence, the touch route and the 3D
+  gestures. A new device gets one line, once: "Press ? for controls.",
+  dismissible (`HomeEditorControlsHintService`). Before/after captures:
+  `docs/art/home-editor-declutter-2026-10-07/`.
 - The Phaser side does *not* poll the pad while the editor owns input — the
   editor is UI, so it lives in the Angular input world. This line was aspirational
   for a while: `PlotScene` polled button 3 for "toggle the editor" while the

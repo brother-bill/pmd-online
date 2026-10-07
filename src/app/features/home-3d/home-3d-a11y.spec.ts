@@ -47,6 +47,9 @@ const transStub = {
 };
 
 async function configure() {
+    // A player who chose 2D: these start in the 2D editor and switch by its
+    // toggle. With nothing stored the editor would open straight into 3D.
+    localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '2d');
     const save = new FakeHomeSave();
     save.storage.push({ itemId: 'table', qty: 2, lockedQty: 0 });
     await TestBed.configureTestingModule({
@@ -116,14 +119,20 @@ describe('The home in 3D — accessibility', () => {
 
         afterEach(() => vi.restoreAllMocks());
 
-        it('the canvas is a focusable img named for the room, and described by its controls', async () => {
+        it('the canvas is a focusable img named for the room, with a SHORT description for a reader only', async () => {
             const { el, canvas } = await view();
             expect(canvas.getAttribute('role')).toBe('img');
             expect(canvas.tabIndex).toBe(0);
             expect(canvas.getAttribute('aria-label')).toContain('story.home.view3d.description');
             expect(canvas.getAttribute('aria-label')).toContain('story.home.room.');
             const described = canvas.getAttribute('aria-describedby')!;
-            expect(el.querySelector(`#${described}`)?.textContent?.trim()).toContain('story.home.view3d.controls');
+            const description = el.querySelector(`#${described}`)!;
+            expect(description.textContent?.trim()).toContain('story.home.view3d.controls-short');
+            // Owner playtest 2026-10-07: the long controls sentence is the
+            // Controls dialog's now, and nothing about them is on screen here.
+            expect((description as HTMLElement).hidden).toBe(true);
+            expect(description.textContent).toContain('"controls":"?"');
+            expect(canvas.getAttribute('aria-keyshortcuts')!.split(' ')).toContain('?');
         });
 
         it("its name follows the room — a placed piece is in it — and never the camera", async () => {
@@ -151,14 +160,16 @@ describe('The home in 3D — accessibility', () => {
             for (const key of ['Q', 'E', 'R']) expect(keys).not.toContain(key);
         });
 
-        it('a remap re-labels the shortcuts and the controls sentence', async () => {
+        it('a remap re-labels the shortcuts and the description', async () => {
             const { fixture, el, canvas } = await view();
-            TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.HOME_CAMERA_LEFT, { keys: ['k'] });
+            const bindings = TestBed.inject(InputBindingsService);
+            bindings.setBinding(INPUT_ACTIONS.HOME_CAMERA_LEFT, { keys: ['k'] });
+            bindings.setBinding(INPUT_ACTIONS.HOME_CONFIRM, { keys: ['p'] });
             fixture.detectChanges();
             const keys = canvas.getAttribute('aria-keyshortcuts')!.split(' ');
             expect(keys).toContain('K');
             expect(keys).not.toContain('Z');
-            expect(el.querySelector('#home3d-controls')?.textContent).toContain('"orbit":"K / X"');
+            expect(el.querySelector('#home3d-controls')?.textContent).toContain('"place":"P"');
         });
 
         it('every camera button has a name of its own, in a named group', async () => {

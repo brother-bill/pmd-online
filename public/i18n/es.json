@@ -2258,6 +2258,14 @@
                 "patchwork_quilt_bed": "Cama de retales",
                 "cloth_banner": "Banderín de tela"
             },
+            "sets": {
+                "cottage": "Cabaña del bosque",
+                "cafe": "Café de la esquina",
+                "crystal": "Gruta de cristal",
+                "music": "Sala de música",
+                "spooky": "Salón encantado",
+                "winter": "Refugio invernal"
+            },
             "editor": {
                 "title": "Editor de la casa",
                 "opened": "Editor de la casa abierto. Las flechas mueven el cursor.",
@@ -2314,10 +2322,8 @@
                     "undo": "Deshacer",
                     "done": "Listo",
                     "decorate": "Decorar",
-                    "view-3d": "Vista 3D"
-                },
-                "hint": {
-                    "touch": "Toca una casilla para mover el cursor y luego usa los botones de abajo."
+                    "view-3d": "Vista 3D",
+                    "controls": "Controles"
                 },
                 "blocked": {
                     "unknown-piece": "Eso no es algo que puedas colocar.",
@@ -2357,7 +2363,10 @@
                 "view-3d-off": {
                     "save-data": "La vista 3D está desactivada porque este navegador pidió ahorrar datos.",
                     "no-webgl": "La vista 3D necesita WebGL 2, y este dispositivo no lo ofrece."
-                }
+                },
+                "controls-hint": "Pulsa {{key}} para ver los controles.",
+                "controls-hint-touch": "Toca Controles para ver todos los controles.",
+                "controls-hint-dismiss": "Cerrar este consejo"
             },
             "deed": {
                 "benefit1": "Cabaña: {{w}} por {{h}} casillas, incluida la pared del fondo.",
@@ -2657,7 +2666,6 @@
                 "load-failed": "No se pudo cargar la vista 3D. La vista 2D sigue funcionando.",
                 "interrupted": "La vista 3D se detuvo porque se reinició el dispositivo gráfico.",
                 "recentre": "Centrar la cámara",
-                "controls": "Apunta con las flechas, W A S D o la cruceta, o señala la habitación; Intro, A, un clic o un toque coloca. Gira la cámara con {{orbit}}, arrastrando con el botón derecho, con dos dedos o con el stick derecho. Zoom con {{zoom}}, la rueda, pellizcando o con {{zoomPad}}. {{recentre}} centra la cámara. Esc o B vuelve a 2D.",
                 "description": "{{room}} en tres dimensiones, {{w}} por {{h}} casillas. Muebles: {{pieces}}. Residentes: {{residents}}.",
                 "several": "{{item}} ({{count}})",
                 "none": "ninguno",
@@ -2670,7 +2678,8 @@
                     "lower": "Bajar la cámara",
                     "zoom-in": "Acercar",
                     "zoom-out": "Alejar"
-                }
+                },
+                "controls-short": "Apunta con {{aim}} o W A S D; {{place}} coloca. {{controls}} muestra todos los controles."
             }
         },
         "fishing": {
@@ -5347,7 +5356,8 @@
                 "homeCameraRight": "Cámara 3D: girar a la derecha",
                 "homeCameraZoomIn": "Cámara 3D: acercar",
                 "homeCameraZoomOut": "Cámara 3D: alejar",
-                "homeCameraRecentre": "Cámara 3D: centrar"
+                "homeCameraRecentre": "Cámara 3D: centrar",
+                "homeControls": "Abrir estos controles desde el editor"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -5389,6 +5399,10 @@
                 "other": "Botón {{n}}",
                 "rightStickLeft": "Stick derecho a la izquierda",
                 "rightStickRight": "Stick derecho a la derecha"
+            },
+            "intro": {
+                "homeTouch": "En una pantalla táctil, toca una casilla para llevar el cursor allí y usa los botones con nombre del editor.",
+                "home3d": "Con el ratón o con el dedo: señala la habitación para apuntar, haz clic o toca para colocar, arrastra con el botón derecho o con dos dedos para girar la cámara, y usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda hacen lo mismo."
             }
         },
         "partner_select": {
