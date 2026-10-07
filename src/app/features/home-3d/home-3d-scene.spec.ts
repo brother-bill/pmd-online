@@ -1,12 +1,13 @@
 import type { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import { home3dActors } from './home-3d-actors';
 import type { Home3dRoomFrame } from '../../core/services/home/home-3d-overlay.service';
-import { Home3dActorBillboards } from './home-3d-scene';
+import { Home3dActorBillboards, Home3dScene, type Home3dSceneOptions } from './home-3d-scene';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
+import { HOME_3D_WALK, home3dWalkFollowX } from '../../shared/config/home-3d-walk.config';
 import { BALANCE } from '../../shared/config/balance.config';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
 import { ObjectFrameType } from '../../shared/types/dungeon-object-types';
@@ -24,6 +25,20 @@ import {
     type Home3dPiece,
 } from './home-3d-layout';
 import { Home3dRoom, type Home3dTextureSource, type Home3dYardArt } from './home-3d-room';
+
+/** Scope the GPU fake to this scene, leaving other specs' three.js untouched. */
+class HeadlessHome3dScene extends Home3dScene {
+    readonly rendered = vi.fn<(scene: THREE.Scene, camera: THREE.Camera) => void>();
+
+    protected override createRenderer(): THREE.WebGLRenderer {
+        return {
+            render: (scene: THREE.Scene, camera: THREE.Camera) => this.rendered(scene, camera),
+            dispose: () => undefined,
+            forceContextLoss: () => undefined,
+            renderLists: { dispose: () => undefined },
+        } as unknown as THREE.WebGLRenderer;
+    }
+}
 
 /**
  * What the home's 3D room is made of (ticket #1583, step 2), built in jsdom
@@ -595,3 +610,137 @@ function actorFrame(): Home3dRoomFrame {
     const actor = { species: 'Pikachu', variant: { shiny: true }, x: 0, y: 0, dir: 'down' as const, moving: false };
     return { roomId: 'main', leader: { ...actor, running: false, sitting: false }, ghosts: [{ ...actor, id: 'peer' }], residents: [{ ...actor, id: 'resident' }], prompt: null };
 }
+
+
+describe('Home3dScene — the walk target moves the real camera pivot', () => {
+    function runFrames(camera: Home3dSceneOptions['camera'], check: (next: (dt: number) => THREE.Camera) => void) {
+        let callback: FrameRequestCallback | undefined;
+        let now = performance.now();
+        const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+        const raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(frame => {
+            callback = frame;
+            return 1;
+        });
+        const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined);
+        const scene = new HeadlessHome3dScene(document.createElement('canvas'), { ...ROOM, placed: [] }, {
+            camera,
+            resolveAssetUrl: path => path,
+            onContextLost: vi.fn(),
+            art: { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null },
+        });
+        try {
+            scene.start();
+            check(dt => {
+                now += dt * 1000;
+                callback!(now);
+                return scene.rendered.mock.lastCall![1];
+            });
+        } finally {
+            scene.dispose();
+            raf.mockRestore();
+            cancel.mockRestore();
+            clock.mockRestore();
+        }
+    }
+
+    const pose = { az: 0, polar: HOME_3D_WALK.polar, dist: HOME_3D.orbit.startDistance };
+
+    function expectAim(camera: THREE.Camera, x: number) {
+        const centre = home3dShell(ROOM).centre;
+        const expected = new THREE.Vector3(x, centre.y, centre.z).sub(camera.position).normalize();
+        expect(camera.getWorldDirection(new THREE.Vector3()).distanceTo(expected)).toBeLessThan(1e-12);
+        expect(camera.position.y).toBeCloseTo(centre.y + pose.dist * Math.cos(pose.polar), 12);
+        expect(camera.position.z).toBeCloseTo(centre.z + pose.dist * Math.sin(pose.polar), 12);
+    }
+
+    it("uses this frame's damped target for both camera position and lookAt, clamped at either side", () => {
+        let x = 0;
+        let leader = 100;
+        // A portrait-sized visible span, smaller than the room: the camera
+        // follows until the viewport reaches a side wall, never beyond it.
+        const halfWidth = ROOM.w * HOME_3D.cellWorld / 2;
+        const visibleHalfWidth = 0.5;
+        const limit = halfWidth - visibleHalfWidth;
+        runFrames({
+            step: dt => {
+                x = home3dWalkFollowX(x, leader, halfWidth, visibleHalfWidth, dt, false);
+                return pose;
+            },
+            targetX: () => x,
+        }, next => {
+            const first = next(0.1);
+            expect(first.position.x).toBeGreaterThan(0);
+            expect(first.position.x).toBeLessThan(limit);
+            expect(first.position.x).toBeCloseTo(limit * (1 - Math.exp(-HOME_3D_WALK.followDamping * 0.1)), 6);
+            expectAim(first, x);
+            for (let frame = 0; frame < 40; frame++) next(0.1);
+            expect(first.position.x).toBeCloseTo(limit, 6);
+            leader = -100;
+            for (let frame = 0; frame < 40; frame++) next(0.1);
+            expect(first.position.x).toBeCloseTo(-limit, 6);
+            expectAim(first, x);
+        });
+    });
+
+    it('snaps the pivot with reduced motion and centres a room that fits without moving y or z', () => {
+        let x = 0;
+        let visibleHalfWidth = 0.5;
+        const halfWidth = ROOM.w * HOME_3D.cellWorld / 2;
+        runFrames({
+            step: dt => {
+                x = home3dWalkFollowX(x, 100, halfWidth, visibleHalfWidth, dt, true);
+                return pose;
+            },
+            targetX: () => x,
+        }, next => {
+            const camera = next(0.1);
+            expect(camera.position.x).toBe(halfWidth - visibleHalfWidth);
+            expectAim(camera, x);
+            visibleHalfWidth = halfWidth + 1;
+            next(0.1);
+            expect(camera.position.x).toBe(0);
+            expectAim(camera, 0);
+        });
+    });
+
+    it('clamps an already-following pivot when the visible span grows', () => {
+        let x = 0;
+        let visibleHalfWidth = 0.5;
+        const halfWidth = ROOM.w * HOME_3D.cellWorld / 2;
+        runFrames({
+            step: dt => {
+                x = home3dWalkFollowX(x, 100, halfWidth, visibleHalfWidth, dt, false);
+                return pose;
+            },
+            targetX: () => x,
+        }, next => {
+            const camera = next(0.1);
+            expect(camera.position.x).toBeGreaterThan(0.25);
+            visibleHalfWidth = halfWidth - 0.25;
+            next(0.1);
+            expect(camera.position.x).toBe(0.25);
+            expectAim(camera, x);
+            visibleHalfWidth = halfWidth + 1;
+            next(0.1);
+            expect(camera.position.x).toBe(0);
+            expectAim(camera, 0);
+        });
+    });
+
+    it('keeps the editor centred without a hook and clears a previous target when the hook returns null', () => {
+        runFrames({ step: () => pose }, next => {
+            const camera = next(0.1);
+            expect(camera.position.x).toBe(0);
+            expectAim(camera, 0);
+        });
+        let target: number | null = 1;
+        runFrames({ step: () => pose, targetX: () => target }, next => {
+            const camera = next(0.1);
+            expect(camera.position.x).toBe(1);
+            target = null;
+            next(0.1);
+            expect(camera.position.x).toBe(0);
+            expectAim(camera, 0);
+        });
+    });
+});

@@ -14,9 +14,8 @@ import { HOME_3D } from '../../shared/config/home-3d.config';
  *    main chunk already carries marked external, so what is measured is
  *    what the first switch to 3D downloads: three.js, `shared/lib/three`
  *    and this folder. Budget: `HOME_3D.maxGzipBytes`, 155 KB gzip.
- * 2. **Its one door.** The overlay's `@defer` is the only import of
- *    `features/home-3d/`; a second importer anywhere would put three.js in
- *    the main chunk for every player, whether or not the flag is on.
+ * 2. **Its two doors.** Only the editor and walk hosts import the view,
+ *    each inside @defer so three.js stays out of the main chunk.
  */
 
 const APP_ROOT = ['.', 'apps/pmd-online']
@@ -26,6 +25,8 @@ const FEATURE_DIR = join(APP_ROOT, 'src/app/features/home-3d');
 const THREE_LIB_DIR = join(APP_ROOT, 'src/app/shared/lib/three');
 const ENTRY = join(FEATURE_DIR, 'home-3d-view.component.ts');
 const OVERLAY = join('src', 'app', 'shared', 'components', 'overlays', 'home-3d', 'home-3d-overlay.component.ts');
+
+const WALK_HOST = join('src', 'app', 'shared', 'components', 'overlays', 'home-3d', 'home-3d-walk-host.component.ts');
 
 const BUNDLE_SCRIPT = String.raw`
 const { createRequire } = require('node:module');
@@ -78,17 +79,19 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
         expect(measured.gzip).toBeLessThan(HOME_3D.maxGzipBytes);
     }, 60_000);
 
-    it('is imported by the home 3D overlay alone, which keeps it inside @defer', () => {
+    it('is imported only by the editor and walk hosts, inside @defer', () => {
         const importers = sources(join(APP_ROOT, 'src'))
             .filter(path => !path.startsWith(FEATURE_DIR + sep))
             .filter(path => /features\/home-3d\//.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
-        expect(importers).toEqual([OVERLAY]);
-        const overlay = readFileSync(join(APP_ROOT, OVERLAY), 'utf-8');
-        // Used in the template only inside the defer block: a second use
-        // outside it would make the compiler import it eagerly.
-        expect(overlay.match(/<app-home-3d-view\b/g) ?? []).toHaveLength(1);
-        expect(overlay.indexOf('@defer')).toBeGreaterThan(-1);
-        expect(overlay.indexOf('@defer')).toBeLessThan(overlay.indexOf('<app-home-3d-view'));
+        expect(importers.sort()).toEqual([OVERLAY, WALK_HOST].sort());
+        for (const site of [OVERLAY, WALK_HOST]) {
+            const overlay = readFileSync(join(APP_ROOT, site), 'utf-8');
+            // Used in the template only inside the defer block: a second use
+            // outside it would make the compiler import it eagerly.
+            expect(overlay.match(/<app-home-3d-view\b/g) ?? []).toHaveLength(1);
+            expect(overlay.indexOf('@defer')).toBeGreaterThan(-1);
+            expect(overlay.indexOf('@defer')).toBeLessThan(overlay.indexOf('<app-home-3d-view'));
+        }
     });
 });
