@@ -274,3 +274,43 @@ describe('BaseScene debug rebuild readiness', () => {
         expect(continuation).toHaveBeenCalledTimes(2);
     });
 });
+
+
+describe('BaseScene abandoned and failed visit readiness', () => {
+    afterEach(() => { while (liveScenes.length) liveScenes.pop()?.shutdownNow(); });
+
+    it('settles a shutdown during preload without waiting for a CREATE that will never fire', async () => {
+        const scene = createScene();
+        Object.assign(scene, { scene: { key: 'test' } });
+        scene.init();
+        const ready = scene.settleDebugLifecycle();
+        scene.shutdownNow();
+        await ready;
+        expect(scene.debugLifecyclePending).toBe(false);
+        scene.init();
+        expect(scene.debugLifecyclePending).toBe(true);
+        scene.create();
+        await scene.settleDebugLifecycle();
+        expect(scene.debugLifecyclePending).toBe(false);
+    });
+
+    it('reports preload failure without leaving a readiness promise waiting for CREATE', async () => {
+        const scene = createScene();
+        Object.assign(scene, { onPreload: () => { throw new Error('preload failed'); } });
+        scene.init();
+        expect(() => scene.preload()).toThrow('preload failed');
+        await expect(scene.settleDebugLifecycle()).rejects.toThrow('preload failed');
+        expect(scene.debugLifecyclePending).toBe(false);
+    });
+
+    it('records synchronous create failure and rejects readiness instead of deadlocking', async () => {
+        const scene = createScene();
+        const failure = new Error('create failed');
+        Object.assign(scene, { scene: { key: 'test' }, onCreate: () => { throw failure; } });
+        scene.init();
+        expect(() => scene.create()).toThrow('create failed');
+        await expect(scene.settleDebugLifecycle()).rejects.toThrow('create failed');
+        await Promise.resolve();
+        expect(scene.debugLifecyclePending).toBe(false);
+    });
+});
