@@ -3,6 +3,9 @@ vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import { Subject } from 'rxjs';
+import { signal } from '@angular/core';
+import { Home3dWalkService } from '../home/home-3d-walk.service';
+import { FullViewHost } from '../full-view/full-view-host';
 import { TestApiService } from './test-api.service';
 import { BaseScene } from '../../scenes/base/base.scene';
 import { HubWorldScene } from '../../scenes/hub-world/hub-world.scene';
@@ -15,7 +18,7 @@ function deferred() {
     return { promise, resolve };
 }
 const testWindow = window as unknown as {
-    __pmdTestApi?: { resetGame(opts?: { starter?: { nature: string; species: string } }): Promise<boolean>; settleResetLifecycle(): Promise<void> };
+    __pmdTestApi?: { resetGame(opts?: { starter?: { nature: string; species: string } }): Promise<boolean>; settleResetLifecycle(): Promise<void>; resetLifecycleState(): { key: string; active: boolean; loading: boolean; pending: readonly string[] }[] };
 };
 afterEach(() => {
     delete testWindow.__pmdTestApi;
@@ -69,6 +72,7 @@ function setup() {
         gallery: { setOpen: vi.fn() }, homeEditor: { close: vi.fn() },
         pond: { close: vi.fn(async () => { loop.wake(); }) },
         home3dOverlay: { close: vi.fn(async () => {}), setForced: vi.fn() },
+        home3dWalk: { leaveRoom: vi.fn(async () => {}) },
         bindings: { reset: vi.fn() }, serverClock: { unpin: vi.fn() }, chat: { resetSession: vi.fn() },
         session: { unstageWorld: vi.fn() }, emotes: { refresh: vi.fn(async () => {}) },
         lastStarterSpecies: 'Charmander', installEventLogs: vi.fn(async () => {}),
@@ -82,7 +86,7 @@ function setup() {
         (HubWorldScene.prototype as unknown as {
             runStoryScene(this: HubWorldScene, script: StoryScript, portraits: number[], body: () => Promise<void>): Promise<void>;
         }).runStoryScene.call(hub, {} as StoryScript, [], script);
-    return { api, reset, hub, scene, loop, order, save, story, batch, afterOpened, homeRenderer, setCurrent: (value: unknown) => { current = value; } };
+    return { api, reset, hub, scene, loop, order, save, story, batch, afterOpened, homeRenderer, service, setCurrent: (value: unknown) => { current = value; } };
 }
 
 async function drain() { await vi.runAllTimersAsync(); }
@@ -229,9 +233,12 @@ describe('installed resetGame lifecycle', () => {
         const repair = deferred();
         Object.assign(h.scene, { homeDeeds: { healGrantedPlot: () => repair.promise, recoverInterruptedPurchase: async () => {} } });
         const entry = (h.hub as unknown as { runHubEntryFlow(): Promise<void> }).runHubEntryFlow();
-        Object.assign(h.scene, { scene: { key: Scenes.HubWorld, isActive: () => false } });
+        Object.assign(h.scene, { scene: { key: Scenes.HubWorld, isActive: () => false }, load: { isLoading: () => false } });
         const successor = { game: { loop: h.loop, scene: { scenes: [h.hub] } } };
         h.setCurrent(successor);
+        expect(h.api.resetLifecycleState()).toEqual([{
+            key: Scenes.HubWorld, active: false, loading: false, pending: ['hub entry'],
+        }]);
         const reset = h.reset();
         await vi.advanceTimersByTimeAsync(2000);
         expect(h.save.resetSave).not.toHaveBeenCalled();
@@ -240,6 +247,55 @@ describe('installed resetGame lifecycle', () => {
         expect(h.scene['maybePlayStoryCutscenes']).not.toHaveBeenCalled();
         expect(h.save.resetSave).toHaveBeenCalledOnce();
         expect(h.afterOpened.observed).toBe(false);
+    });
+
+    it('disposes a full view before awaiting the scene continuation that open() owns', async () => {
+        const h = setup();
+        const view = new FullViewHost();
+        const detach = view.attach();
+        const opened = view.open();
+        Object.assign(h.scene, {
+            logger: { info: vi.fn() },
+            onCreate: async () => { await opened; h.order.push('old-view-write'); },
+        });
+        BaseScene.prototype.create.call(h.hub);
+        Object.assign(h.service, { home3dOverlay: { close: () => view.close(), setForced: vi.fn() } });
+        const reset = h.reset();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(view.isOpen()).toBe(false);
+        expect(h.homeRenderer.setRenderer).toHaveBeenCalledExactlyOnceWith('2d');
+        expect(h.save.resetSave).not.toHaveBeenCalled();
+        expect(h.order).not.toContain('sleep');
+        expect(h.hub.debugLifecycleTasks).toContain('create');
+        detach();
+        await drain(); await reset;
+        expect(h.order.indexOf('old-view-write')).toBeLessThan(h.order.indexOf('wipe'));
+        expect(h.hub.debugLifecyclePending).toBe(false);
+    });
+
+    it('awaits the separate walk-view disposal before settling scene work or parking the loop', async () => {
+        const h = setup();
+        const view = new FullViewHost();
+        const detach = view.attach();
+        const opened = view.open();
+        Object.assign(h.scene, {
+            logger: { info: vi.fn() },
+            onCreate: async () => { await opened; h.order.push('old-walk-write'); },
+        });
+        BaseScene.prototype.create.call(h.hub);
+        const walk = Object.assign(view, { inside: signal(true), interrupted: signal(false) }) as unknown as Home3dWalkService;
+        const leaveRoom = vi.fn(() => Home3dWalkService.prototype.leaveRoom.call(walk));
+        Object.assign(h.service, { home3dWalk: { leaveRoom } });
+        const reset = h.reset();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(leaveRoom).toHaveBeenCalledOnce();
+        expect(view.isOpen()).toBe(false);
+        expect(h.save.resetSave).not.toHaveBeenCalled();
+        expect(h.order).not.toContain('sleep');
+        expect(h.hub.debugLifecycleTasks).toContain('create');
+        detach();
+        await drain(); await reset;
+        expect(h.order.indexOf('old-walk-write')).toBeLessThan(h.order.indexOf('wipe'));
     });
 
     it('awaits floor arrival before rebuilding Articuno and returning', async () => {
