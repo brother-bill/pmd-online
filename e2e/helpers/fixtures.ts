@@ -149,10 +149,16 @@ async function resetTo(page: Page, opts: ResetOptions = {}): Promise<void> {
     // pit's abandon-by-reload, the persistence pair) leaves the shared page
     // on the main menu, where the way to the square is Play — and only after
     // a starter exists, which the reset above has just re-stamped.
-    const scene = await page.evaluate(() => (window as any).__pmdTestApi.currentScene());
-    if (scene !== 'HubWorldScene') {
-        const play = page.getByRole('option', { name: /^play$/i });
-        if (await play.isVisible().catch(() => false)) await play.click();
+    // A reload can leave no current scene until MainMenu finishes starting.
+    // Wait for either destination before deciding whether Play is needed.
+    const readyScene = await page.waitForFunction(() => {
+        const scene = (window as any).__pmdTestApi.currentScene();
+        return scene === 'HubWorldScene' || scene === 'MainMenuScene' ? scene : null;
+    });
+    const scene = await readyScene.jsonValue();
+    await readyScene.dispose();
+    if (scene === 'MainMenuScene') {
+        await page.getByRole('option', { name: /^play$/i }).click();
     }
     await waitForHub(page, false);
     await page.evaluate(() => (window as any).__pmdTestApi.settleResetLifecycle());
