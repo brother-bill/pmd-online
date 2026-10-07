@@ -1900,10 +1900,14 @@ export const BALANCE = {
      * the boss, its stand-ins and the party in the strip the HUD and the box
      * leave clear, zooming out down this ladder only as far as it must.
      *
-     * - `minZoom` is the legibility floor. A 24-px tile at 3x is 72 game px
-     *   — on a 390-px-tall phone canvas that is 26 CSS px, about the size of
-     *   the HUD's own party icons. Below it the scene stops zooming and pans
-     *   to whoever is speaking instead.
+     * - The legibility floor is stated in what a person sees: a tile is
+     *   never drawn under `minTileCssPx` on the page, and the zoom never goes
+     *   under `minZoom` whatever the screen. 20 CSS px is the smallest tile
+     *   the game already asks anyone to read — the dungeon at its normal
+     *   zoom on a portrait phone (5 x 24 game px on a 180-CSS-px canvas).
+     *   So a desktop may pull back to 2x (48 CSS px a tile at 1080p), a
+     *   landscape phone to about 2.5x, and a portrait phone not at all.
+     *   Below the floor the scene pans to whoever is speaking instead.
      * - `zoomStep` 0.5: whole and half zooms only. A half zoom draws each
      *   texel 4 or 5 screen px wide, which FIT's own canvas scale already
      *   does on every screen that is not exactly 1920x1080; anything finer
@@ -1923,7 +1927,8 @@ export const BALANCE = {
      * Reduce motion (Settings, defaulted from the OS) cuts instead of easing.
      */
     bossSceneCamera: {
-        minZoom: 3,
+        minZoom: 2,
+        minTileCssPx: 20,
         zoomStep: 0.5,
         marginPx: 12,
         easeInMs: 700,

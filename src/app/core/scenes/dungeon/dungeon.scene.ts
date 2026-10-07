@@ -306,7 +306,7 @@ import {
     bossCutsceneTile,
 } from '../../../shared/lib/dungeon/boss/boss-cutscene-staging';
 import { BossSceneCamera } from '../../../shared/lib/dungeon/cutscene/boss-scene-camera';
-import type { CanvasBox, Rect } from '../../../shared/lib/dungeon/cutscene/cutscene-framing';
+import type { CanvasBox, Cover, Rect } from '../../../shared/lib/dungeon/cutscene/cutscene-framing';
 import { cssToViewRect, rectAround, spriteBounds } from '../../../shared/lib/dungeon/cutscene/cutscene-framing';
 import type { CssRect } from '../../../shared/lib/dungeon/cutscene/scene-covers';
 import {
@@ -10963,6 +10963,7 @@ export class DungeonScene extends BaseScene {
             reducedMotion: () => this.uiSettings.reduceMotion(),
             cast: () => this.bossSceneCast(),
             covers: () => this.bossSceneCovers(),
+            cssPerViewPx: () => (this.bossSceneCanvasBox()?.height ?? 0) / (this.cameras.main.height || 1),
             speaker: () => this.bossSceneSpeaker(),
             leader: () => (this.player?.sprite ? { x: this.player.sprite.x, y: this.player.sprite.y } : null),
             refollow: () => this.followLeader(),
@@ -11056,14 +11057,19 @@ export class DungeonScene extends BaseScene {
      * bar and the story box with its face — measured, or estimated until a
      * box has been seen on this floor.
      */
-    private bossSceneCovers(): Rect[] {
+    private bossSceneCovers(): Cover[] {
         const canvas = this.bossSceneCanvasBox();
         if (!canvas) return [];
         const cam = this.cameras.main;
-        const css = [...measureHudCovers(), ...(this.bossSceneBoxCovers ?? this.estimateBossSceneBox(canvas))];
-        return css
-            .map(rect => cssToViewRect(rect, canvas, cam.width, cam.height))
-            .filter((rect): rect is Rect => rect !== null);
+        const view = (rects: CssRect[], edge: Cover['edge']): Cover[] =>
+            rects.flatMap(rect => {
+                const at = cssToViewRect(rect, canvas, cam.width, cam.height);
+                return at ? [{ ...at, edge }] : [];
+            });
+        return [
+            ...view(measureHudCovers(), 'top'),
+            ...view(this.bossSceneBoxCovers ?? this.estimateBossSceneBox(canvas), 'bottom'),
+        ];
     }
 
     private bossSceneCanvasBox(): CanvasBox | null {

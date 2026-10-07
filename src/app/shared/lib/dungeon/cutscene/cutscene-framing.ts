@@ -26,12 +26,22 @@ export interface Rect {
     height: number;
 }
 
+/**
+ * Something drawn over the canvas, VIEW px from its top-left, and the edge
+ * it hangs from: the HUD's top bar from the top, the story box and the face
+ * floating over it from the bottom. Said, not inferred from where the rect
+ * sits — on a small landscape phone the box is so tall that its face is in
+ * the upper half of the screen and is still part of the box.
+ */
+export interface Cover extends Rect {
+    edge: 'top' | 'bottom';
+}
+
 export interface FramingView {
     /** The camera viewport, VIEW px. */
     width: number;
     height: number;
-    /** What is drawn over the canvas, VIEW px from its top-left. */
-    covers: readonly Rect[];
+    covers: readonly Cover[];
 }
 
 export interface FramingTuning {
@@ -52,6 +62,23 @@ export interface CameraFraming {
     zoom: number;
     /** False when the cast does not fit at `minZoom` (the speaker fallback). */
     fits: boolean;
+}
+
+/**
+ * The lowest zoom a scene may use on this screen: `minZoom`, or higher where
+ * a tile would otherwise be drawn under `minTileCssPx` on the page —
+ * `cssPerViewPx` is the canvas's CSS height over the camera's view height.
+ * The floor is about what a person can read, so it is stated in what they
+ * see, not in game px: a desktop can pull much further back than a phone.
+ */
+export function legibleMinZoom(
+    minZoom: number,
+    minTileCssPx: number,
+    tileSize: number,
+    cssPerViewPx: number,
+): number {
+    if (!(cssPerViewPx > 0) || !(tileSize > 0)) return minZoom;
+    return Math.max(minZoom, minTileCssPx / (tileSize * cssPerViewPx));
 }
 
 /** A `width` x `height` rect centred on (`cx`, `cy`). */
@@ -123,9 +150,9 @@ export function zoomLadder(base: number, min: number, step: number): number[] {
 
 /**
  * The clear vertical strip over columns `[x0, x1)` of the view: below every
- * cover in the top half that reaches those columns, above every one in the
- * bottom half. A cover beside the columns (the face, when the cast is
- * narrow and centred) does not narrow it.
+ * top cover that reaches those columns, above every bottom one. A cover
+ * beside the columns (the face, when the cast stands left of it) does not
+ * narrow it.
  */
 export function clearSpan(
     view: FramingView,
@@ -137,27 +164,82 @@ export function clearSpan(
     for (const c of view.covers) {
         if (c.width <= 0 || c.height <= 0) continue;
         if (c.x >= x1 || c.x + c.width <= x0) continue;
-        if (c.y + c.height / 2 < view.height / 2) top = Math.max(top, c.y + c.height);
+        if (c.edge === 'top') top = Math.max(top, c.y + c.height);
         else bottom = Math.min(bottom, c.y);
     }
     return { top, bottom };
 }
 
+/** Where on screen a `width` x `height` (VIEW px) box goes, and the strip it gets. */
+interface Placement {
+    /** Left edge on screen, VIEW px. */
+    x0: number;
+    span: { top: number; bottom: number };
+    fits: boolean;
+}
+
 /**
- * The camera centre's y that puts a world band centred on `worldCy` in the
- * middle of the screen strip `[top, bottom]` at `zoom`.
+ * Place a box across the screen: in the middle when the middle is clear,
+ * otherwise slid sideways just past whichever cover blocks it — the HUD's
+ * status block on the left, the face on the right. Every candidate column
+ * starts or ends on a cover's edge (or is the centred one), so a handful of
+ * covers means a handful of candidates. The one that fits nearest the
+ * middle wins; when none fits, the tallest strip does (the speaker pan keeps
+ * the head in it).
  */
-function centerYFor(worldCy: number, span: { top: number; bottom: number }, view: FramingView, zoom: number): number {
-    const screenCy = (span.top + span.bottom) / 2;
-    return worldCy - (screenCy - view.height / 2) / zoom;
+function placeColumn(view: FramingView, width: number, height: number): Placement {
+    const maxX0 = Math.max(0, view.width - width);
+    const centred = maxX0 / 2;
+    const candidates = new Set<number>([centred]);
+    for (const c of view.covers) {
+        candidates.add(c.x + c.width);
+        candidates.add(c.x - width);
+    }
+    let best: Placement | null = null;
+    let bestScore = Infinity;
+    for (const raw of candidates) {
+        const x0 = Math.min(maxX0, Math.max(0, raw));
+        const span = clearSpan(view, x0, x0 + width);
+        const room = span.bottom - span.top;
+        const fits = height <= room;
+        // Fitting beats not fitting; among fits, nearer the middle; among
+        // misses, more room.
+        const score = fits ? Math.abs(x0 - centred) : view.width * 4 - room;
+        if (score < bestScore) {
+            bestScore = score;
+            best = { x0, span, fits };
+        }
+    }
+    return best ?? { x0: centred, span: { top: 0, bottom: view.height }, fits: height <= view.height };
+}
+
+/**
+ * The camera centre that puts a world box (centre `worldCx`, `worldCy`) at
+ * `place` on screen at `zoom`: horizontally where the column is, vertically
+ * in the middle of its strip.
+ */
+function centreFor(
+    worldCx: number,
+    worldCy: number,
+    width: number,
+    place: Placement,
+    view: FramingView,
+    zoom: number,
+): { centerX: number; centerY: number } {
+    const screenCx = place.x0 + width / 2;
+    const screenCy = (place.span.top + place.span.bottom) / 2;
+    return {
+        centerX: worldCx - (screenCx - view.width / 2) / zoom,
+        centerY: worldCy - (screenCy - view.height / 2) / zoom,
+    };
 }
 
 /**
  * Frame the whole cast: the largest zoom on the ladder at which every rect
- * (plus the margin) fits in the strip the covers leave clear, centred in it.
+ * (plus the margin) fits in a strip the covers leave clear (`placeColumn`).
  *
  * When nothing on the ladder fits, the answer is the floor rung with
- * `fits: false`, centred on the cast — the caller pans to each speaker from
+ * `fits: false`, on the cast's centre — the caller pans to each speaker from
  * there (`frameSpeaker`).
  */
 export function frameCast(
@@ -174,26 +256,21 @@ export function frameCast(
     for (const zoom of ladder) {
         const w = box.width * zoom;
         if (w > view.width) continue;
-        const x0 = (view.width - w) / 2;
-        const span = clearSpan(view, x0, x0 + w);
-        if (box.height * zoom > span.bottom - span.top) continue;
-        return { centerX: cx, centerY: centerYFor(cy, span, view, zoom), zoom, fits: true };
+        const place = placeColumn(view, w, box.height * zoom);
+        if (!place.fits) continue;
+        return { ...centreFor(cx, cy, w, place, view, zoom), zoom, fits: true };
     }
     const zoom = ladder[ladder.length - 1];
-    const w = Math.min(view.width, box.width * zoom);
-    const x0 = (view.width - w) / 2;
-    return {
-        centerX: cx,
-        centerY: centerYFor(cy, clearSpan(view, x0, x0 + w), view, zoom),
-        zoom,
-        fits: false,
-    };
+    return { centerX: cx, centerY: cy, zoom, fits: false };
 }
 
 /**
- * The pan fallback: one speaker, at `zoom`, centred in the clear strip over
- * its own columns. A speaker taller than the strip keeps its HEAD in view —
- * the top of the rect sits on the top of the strip.
+ * The pan fallback: one speaker, at `zoom`, in the clear strip that holds it
+ * nearest the middle of the screen — with the margin if it fits, flush if
+ * only that fits (a gap between the HUD's corners on a portrait phone can be
+ * a few px short of a big frame plus its margin). A speaker taller than
+ * every strip keeps its HEAD in view: the top of the rect sits on the top of
+ * the tallest one.
  */
 export function frameSpeaker(
     speaker: Rect,
@@ -201,16 +278,22 @@ export function frameSpeaker(
     zoom: number,
     marginPx: number,
 ): CameraFraming {
+    const framed = frameSpeakerWith(speaker, view, zoom, marginPx);
+    return framed.fits || marginPx <= 0 ? framed : frameSpeakerWith(speaker, view, zoom, 0);
+}
+
+function frameSpeakerWith(speaker: Rect, view: FramingView, zoom: number, marginPx: number): CameraFraming {
     const box = inflateRect(speaker, marginPx);
-    const cx = box.x + box.width / 2;
-    const w = box.width * zoom;
-    const x0 = (view.width - w) / 2;
-    const span = clearSpan(view, x0, x0 + w);
-    const fits = box.height * zoom <= span.bottom - span.top;
-    const centerY = fits
-        ? centerYFor(box.y + box.height / 2, span, view, zoom)
-        : box.y - (span.top - view.height / 2) / zoom;
-    return { centerX: cx, centerY, zoom, fits };
+    const w = Math.min(view.width, box.width * zoom);
+    const place = placeColumn(view, w, box.height * zoom);
+    const centre = centreFor(box.x + box.width / 2, box.y + box.height / 2, w, place, view, zoom);
+    if (place.fits) return { ...centre, zoom, fits: true };
+    return {
+        centerX: centre.centerX,
+        centerY: box.y - (place.span.top - view.height / 2) / zoom,
+        zoom,
+        fits: false,
+    };
 }
 
 /** A world rect as it lands in the view under `framing`, VIEW px. */

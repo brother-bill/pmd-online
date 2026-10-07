@@ -31,8 +31,9 @@
  */
 
 import { BALANCE } from '../../../config/balance.config';
-import type { CameraFraming, FramingTuning, FramingView, Rect } from './cutscene-framing';
-import { easeInOut, frameCast, frameSpeaker } from './cutscene-framing';
+import type { CameraFraming, Cover, FramingTuning, FramingView, Rect } from './cutscene-framing';
+import { easeInOut, frameCast, frameSpeaker, legibleMinZoom } from './cutscene-framing';
+import { DungeonConfig } from '../../../config/dungeon.config';
 
 /** The slice of a Phaser camera this drives (structural, for the spec). */
 export interface SceneCamera {
@@ -54,7 +55,9 @@ export interface BossSceneCameraHost {
     /** Everyone in the scene, WORLD px sprite bounds. */
     cast(): Rect[];
     /** What is drawn over the canvas, VIEW px. */
-    covers(): Rect[];
+    covers(): Cover[];
+    /** The canvas's CSS px per VIEW px — what turns a zoom into an on-page size. */
+    cssPerViewPx(): number;
     /** Whoever is speaking now, or null (a narrator, no box, someone unstaged). */
     speaker(): Rect | null;
     /** The leader's sprite position — where `release()` lands. */
@@ -66,6 +69,7 @@ export interface BossSceneCameraHost {
 /** `BALANCE.bossSceneCamera`'s shape, widened so a spec can pass its own. */
 export interface BossSceneCameraTuning {
     minZoom: number;
+    minTileCssPx: number;
     zoomStep: number;
     marginPx: number;
     easeInMs: number;
@@ -226,7 +230,12 @@ export class BossSceneCamera {
         const view = this.view();
         const tuning: FramingTuning = {
             baseZoom: this.restoreZoom,
-            minZoom: this.tuning.minZoom,
+            minZoom: legibleMinZoom(
+                this.tuning.minZoom,
+                this.tuning.minTileCssPx,
+                DungeonConfig.TILE.TILE_SIZE,
+                this.host.cssPerViewPx(),
+            ),
             zoomStep: this.tuning.zoomStep,
             marginPx: this.tuning.marginPx,
         };

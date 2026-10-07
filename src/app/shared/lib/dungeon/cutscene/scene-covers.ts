@@ -7,7 +7,8 @@
  *
  * 1. `measureSceneCovers()` — the live DOM: the story box and its floating
  *    face (`app-story-text-dialog`, `.portrait-frame`), and the dungeon HUD's
- *    top bar (`app-dungeon-status-panel`, `app-dungeon-minimap`).
+ *    two top corners (`app-dungeon-status-panel` and `app-dungeon-minimap`
+ *    on the left, `app-party-sidebar` on the right).
  * 2. `estimateStoryBoxCovers()` — the story box before one has opened, from
  *    the same numbers its stylesheet is authored in: bottom-pinned
  *    (styles.scss), `640px` wide clamped to the screen less 64px, the face
@@ -89,9 +90,9 @@ export function measureStoryBoxCovers(doc: Document = document): CssRect[] {
     return measureAll(doc, 'app-story-text-dialog, app-story-text-dialog .portrait-frame');
 }
 
-/** The dungeon HUD's top bar, element by element (the middle of it is clear). */
+/** The dungeon HUD's top corners, element by element (the middle is clear). */
 export function measureHudCovers(doc: Document = document): CssRect[] {
-    return measureAll(doc, 'app-dungeon-status-panel, app-dungeon-minimap');
+    return measureAll(doc, 'app-dungeon-status-panel, app-dungeon-minimap, app-party-sidebar');
 }
 
 /** The live `--ui-magnification` (published on `:root`), or null before it is. */
