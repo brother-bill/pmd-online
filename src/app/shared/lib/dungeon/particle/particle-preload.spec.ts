@@ -2,13 +2,9 @@ import { vi } from 'vitest';
 
 // The loader reads Phaser's Loader event names — the ONE shared factory
 // supplies them. See `src/testing/phaser.mock.ts`.
-vi.mock('phaser', async () => {
-    const { phaserModuleMock, PHASER_EVENTS } = await import('../../../../../testing/phaser.mock');
-    // Services may already be imported by another spec in this shared worker.
-    // Extend the shared Loader object so those imports see the same constants.
-    Object.assign(PHASER_EVENTS.Loader, { LOADER_SHUTDOWN: 4, LOADER_DESTROYED: 5 });
-    return phaserModuleMock();
-});
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Scene } from 'phaser';
