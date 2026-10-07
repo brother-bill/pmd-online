@@ -564,12 +564,17 @@ export class PlotScene extends DistrictScene {
         // ten frames side by side, so `load.image` would paint the whole
         // strip squashed into one cell. They come from the sheet atlas
         // instead, lazily, once a room that actually uses one is opened.
-        // A turned non-square piece's own drawing (`rotatedTexture`, doc 56
-        // §1.1) loads beside it under its own key.
+        // Turnaround strips load as images: the draw path cuts their named
+        // regions on demand. Only the supported 2/4/8-view strips replace a
+        // turned piece's legacy rotatedTexture (doc 56 §1.1).
         for (const def of Object.values(FURNITURE_REGISTRY)) {
             if (!def.baseTexture || def.animated) continue;
             const sheets = [[propKey(def), def.baseTexture]];
-            if (def.rotatedTexture) sheets.push([propKey(def, 1), def.rotatedTexture]);
+            if (def.turnaround && /^Turn[248]_/.test(def.turnaround.sheet)) {
+                sheets.push([propKey(def, 1), def.turnaround.sheet]);
+            } else if (def.rotatedTexture) {
+                sheets.push([propKey(def, 1), def.rotatedTexture]);
+            }
             for (const [key, sheet] of sheets) {
                 if (this.textures.exists(key)) continue;
                 this.load.image(key, this.assetService.getAssetUrl(`objects/${sheet}.png`));
