@@ -68,6 +68,8 @@ function fakeWalker() {
         sprite: undefined,
         onTurnActionDecided: undefined as ((action: EntityAction) => void) | undefined,
         onTurnActionComplete: undefined as ((action: EntityAction) => void) | undefined,
+        /** The sleep pose (`updateStatusIndicator` sets it on every status change). */
+        setAsleep: vi.fn(),
         useMove: vi.fn(() => {
             walker.swinging = true;
             // The swing's animation ends on the next tick, like a real one.

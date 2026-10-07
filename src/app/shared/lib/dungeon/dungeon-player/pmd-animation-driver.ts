@@ -9,7 +9,11 @@ import { PokemonAccessoryRig } from './pokemon-accessory-rig';
 import type { AccessoryDefinition } from './accessory-pose';
 import { hasLiveAnimationFrames } from './animation-lifetime';
 import { PMD_DIRECTIONS, pmdDirIndex } from '../grid-util';
-import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../config/sprite-animation-sets';
+import {
+    DECOY_ANIMATIONS,
+    DUNGEON_ACTOR_ANIMATIONS,
+    SLEEP_POSE_ANIMATIONS,
+} from '../../../config/sprite-animation-sets';
 import {
     SUBSTITUTE_SPRITE_ID,
     ensurePlaceholderTexture,
@@ -47,7 +51,13 @@ export interface IDungeonAnimationDriver {
      * walk (`BALANCE.walkerRunLegsTimeScale`).
      */
     playWalk(direction: Direction8, fast?: boolean | number): void;
+    /** The body's rest pose: Idle, or its sleep pose while `setAsleep(true)` holds. */
     setIdle(direction: Direction8): void;
+    /**
+     * Hold the sleep pose in place of Idle (the sleep family, doc 30 §1.1),
+     * or stand back up. Optional because a test double does not need it.
+     */
+    setAsleep?(asleep: boolean): void;
     playAttack(direction: Direction8): void;
     updateAttackTint?(sprite: Phaser.GameObjects.Sprite, currentFrameIndex: number): void;
     getOffsets(animName: string): any;
@@ -111,6 +121,8 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private sprite!: Phaser.GameObjects.Sprite;
     private shadow!: Phaser.GameObjects.Sprite;
     private currentDirection: Direction8 = 'down';
+    /** Rest in the sleep pose rather than Idle (`setAsleep`). */
+    private asleep = false;
     /**
      * Animations this driver has already asked the manager to load on
      * demand. Play calls repeat (setIdle runs on every arrival), and the
@@ -342,6 +354,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         if (!this.spritesAlive()) return;
         const manager = this.live();
         if (!manager) return;
+        if (this.asleep && this.playSleepPose(manager, direction)) return;
         // Prefer dedicated Idle animation, fall back to Walk played slowly
         // (or, on a set that loaded neither, whatever this sprite does have)
         const animName = this.resolveLoadedAnim(manager, 'Idle', direction);
@@ -384,6 +397,104 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
                 }
             }
         });
+    }
+
+    /**
+     * Sleep, or wake (doc 30 §1.1's sleep family — `showsSleepPose`).
+     *
+     * This changes what `setIdle` MEANS rather than playing anything of its
+     * own, and that is the whole design: every path that ends in a body
+     * standing still (a turn's wait, a walk settling, a Hurt flash ending,
+     * a warp landing, the enemy phase's `returnToIdle`) already ends in
+     * `setIdle`, so a sleeper lies back down after each of them without any
+     * of them knowing sleep exists. Waking is `setIdle` again, in the facing
+     * the body had: the sleep pose never takes the facing over, even though
+     * every Sleep sheet on the CDN draws only `down`.
+     *
+     * Applied NOW only over a rest or a walk. A one-shot (a swing, a Hurt,
+     * a Double) is left to finish, because whoever started it is waiting for
+     * its `animationcomplete` — replacing the leader's swing is the stuck
+     * swing lock of 2026-10-06 — and every one of them ends in `setIdle`,
+     * which then reads the flag.
+     */
+    setAsleep(asleep: boolean): void {
+        if (this.asleep === asleep) return;
+        this.asleep = asleep;
+        if (!this.spritesAlive() || this.playingOneShot()) return;
+        this.setIdle(this.currentDirection);
+    }
+
+    /** Is the sleep pose what `setIdle` shows? */
+    get isAsleep(): boolean {
+        return this.asleep;
+    }
+
+    /**
+     * Is the body mid one-shot — something a caller may be waiting on? A
+     * stopped sprite, or one looping a rest or a walk, is not.
+     */
+    private playingOneShot(): boolean {
+        const anims = this.sprite.anims;
+        const key = anims.isPlaying ? anims.currentAnim?.key : undefined;
+        if (!key) return false;
+        const name = key.split('_')[2] ?? '';
+        return name !== 'Walk' && !isLoopingAnimation(name);
+    }
+
+    /**
+     * Lie down: the first of `SLEEP_POSE_ANIMATIONS` this sprite can play,
+     * looping, at whichever of its directions is drawn (Sleep sheets are
+     * `down`-only). False when it has none of them loaded — the caller
+     * stands it in Idle, which is the documented last resort for the
+     * species with no sleep art (docs/audit/2026-10-07-sleep-animations.md).
+     */
+    private playSleepPose(manager: PokemonSpriteManager, direction: Direction8): boolean {
+        const animName = SLEEP_POSE_ANIMATIONS.find(name =>
+            this.hasPlayableAnimation(manager, name, direction),
+        );
+        if (!animName) {
+            this.requestSleepPose(manager);
+            return false;
+        }
+        const d = this.resolvePlayableDirection(manager, animName, direction);
+        // The FACING is kept, not the drawn direction: waking stands the
+        // body up the way it was looking.
+        this.currentDirection = direction;
+        const ak = manager.getAnimationKey(animName, d);
+        const sk = manager.getShadowAnimationKey(animName, d);
+        if (this.sprite.anims.currentAnim?.key !== ak || !this.sprite.anims.isPlaying) {
+            this.sprite.anims.stop();
+            this.sprite.play({ key: ak, repeat: -1 });
+        }
+        this.sprite.anims.timeScale = 1;
+        this.playShadow(sk, () => {
+            if (this.shadow.anims.currentAnim?.key !== sk || !this.shadow.anims.isPlaying) {
+                this.shadow.anims.stop();
+                this.shadow.play({ key: sk, repeat: -1 });
+            }
+            this.shadow.anims.timeScale = 1;
+        });
+        return true;
+    }
+
+    /**
+     * The sprite was loaded without its sleep art (a set that did not ask
+     * for it, a fallback manager): fetch the first one the manifest has,
+     * once, and lie down when it lands if the body is still asleep and
+     * still resting. Idle stands in meanwhile.
+     */
+    private requestSleepPose(manager: PokemonSpriteManager): void {
+        const animName = SLEEP_POSE_ANIMATIONS.find(name => manager.hasAnimationInManifest(name));
+        if (!animName || this.upgradesRequested.has(animName)) return;
+        this.upgradesRequested.add(animName);
+        void manager
+            .loadAnimations([animName])
+            .then(() => {
+                if (this.asleep && this.spritesAlive() && !this.playingOneShot()) {
+                    this.setIdle(this.currentDirection);
+                }
+            })
+            .catch(() => undefined);
     }
 
     hasAnimation(animName: string, direction: Direction8): boolean {

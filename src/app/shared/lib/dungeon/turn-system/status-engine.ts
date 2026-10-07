@@ -889,13 +889,30 @@ export function walkBlocker(entity: DungeonEntity): StatusType | null {
  * `STATUS_META` that means "asleep", and inventing one (`asleep: true`) would
  * be a flag with three users. The three users are what this list is for: Bad
  * Dreams' aura, the AI's "is this one a free hit", and the wake-on-damage
- * roll, all of which mean the family and not the single state.
+ * roll, all of which mean the family and not the single state. The fourth is
+ * the sprite's sleep pose (`showsSleepPose`).
  */
 export const SLEEP_STATUSES: readonly StatusType[] = ['sleep', 'napping', 'nightmare'];
 
 /** Is this Pokémon asleep by any of the three names? */
 export function isAsleep(entity: DungeonEntity): boolean {
     return SLEEP_STATUSES.some(type => hasStatus(entity, type));
+}
+
+/**
+ * Does a body carrying this status row lie in its sleep pose
+ * (`PMDAnimationDriver.setAsleep`)? Any of the sleep family does.
+ *
+ * Yawn does NOT. It is the drowsy turn BEFORE the sleep, and Explorers of
+ * Sky draws it with the badge alone; the pose arrives with the sleep its
+ * expiry lays (`tickStatuses`).
+ *
+ * Read off the row `updateStatusIndicator` receives, not off an entity, so
+ * the badge and the pose cannot disagree, and so a teammate's ghost (which
+ * has a presence row and no entity) answers the same question the same way.
+ */
+export function showsSleepPose(statuses: readonly Pick<EntityStatus, 'type'>[]): boolean {
+    return statuses.some(s => SLEEP_STATUSES.includes(s.type));
 }
 
 /**
