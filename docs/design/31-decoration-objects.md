@@ -184,6 +184,12 @@ with an Object-only build for furniture (ticket D5 makes that the default).
   and resolved by `interior-set.ts` from the room's current wall + floor +
   rugs. A visitor sees the same result from the snapshot.
 
+> **Amended by the owner, 2026-10-07 (doc 58 §4.2, §6).** The home may now give gameplay benefits, and two exist:
+> - the Reviver Seed bed: a dungeon consumable grown on the game day, one harvest a day per plot;
+> - Well rested: a bigger belly on the next expedition after a night in your own bed.
+>
+> Both are bounded daily, never apply in spars, the dojo or the Pit, and keep their numbers in `balance.config.ts`. Room effects themselves are still cosmetic-plus: nothing in `room-effects.config.ts` is read by the turn system, the market, the dojo or a reward.
+
 ### 2.3 Furniture that reads like furniture
 
 - **Feet-anchoring**: rows gain `art: {w, h}` in px independent of
