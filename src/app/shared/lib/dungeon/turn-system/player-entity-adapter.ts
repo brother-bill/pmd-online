@@ -15,7 +15,7 @@ import type { EntityGrid } from './entity-grid';
 import type { LogLine } from './log-line';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
-import { STATUS_ACTIONS, walkBlocker } from './status-engine';
+import { STATUS_ACTIONS, showsSleepPose, walkBlocker } from './status-engine';
 import { isCalmShopkeeper } from './entity-queries';
 import type { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 
@@ -477,9 +477,10 @@ export class PlayerEntityAdapter implements DungeonEntity {
         this.animationCompletePromise = undefined;
     }
 
-    /** Status badges above the leader's sprite (doc 07 §4 entity indicator). */
+    /** Status badges above the leader's sprite (doc 07 §4), and the sleep pose. */
     updateStatusIndicator(statuses: EntityStatus[]): void {
         this.rig()?.setStatuses(statuses);
+        this.player.setAsleep(showsSleepPose(statuses));
     }
 
     /** Rising arrows for a stage change the resolver just applied. */

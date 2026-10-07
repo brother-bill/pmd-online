@@ -19,6 +19,8 @@
  *   'Shoot' / 'Charge' (resolveAttackAnim's animationType map). Its
  *   move-name lookup (step 1 of resolveAttackAnim) can name ANY animation
  *   but falls back to the type map / 'Attack' when the atlas is absent.
+ *   'Sleep' / 'EventSleep' / 'Laying' (setIdle while setAsleep holds —
+ *   `SLEEP_POSE_ANIMATIONS`).
  * - dungeon-player.ts: 'Walk', 'Attack', 'Hurt', 'Double',
  *   resolveAttackAnim.
  * - turn-system/enemy-entity.ts: 'Hurt', 'Double', resolveAttackAnim.
@@ -72,7 +74,21 @@ export const ANIMATION_FALLBACKS: Readonly<Record<string, readonly string[]>> = 
     Idle: ['Walk'],
     // A café customer eats (doc 45 §4.3); a sheet with no Eat sits there idle.
     Eat: ['Idle'],
+    // A sleeper lies down (`SLEEP_POSE_ANIMATIONS`). No sheet on the CDN that
+    // lacks Sleep has either of these today (2026-10-07 audit), so for now
+    // this costs nothing and fixes nothing; it is here so the day one does,
+    // the load and the driver already agree on it.
+    Sleep: ['EventSleep', 'Laying'],
 };
+
+/**
+ * The sleep pose, in order of preference (`PMDAnimationDriver.setAsleep`):
+ * the dungeon `Sleep`, then a cutscene's `EventSleep`, then `Laying`. A
+ * sprite with none of them rests in its ordinary Idle — the documented last
+ * resort. Which species that is, and why, is
+ * `docs/audit/2026-10-07-sleep-animations.md` (`pnpm run audit:sleep-anims`).
+ */
+export const SLEEP_POSE_ANIMATIONS: readonly string[] = ['Sleep', ...ANIMATION_FALLBACKS['Sleep']];
 
 /**
  * Anything that stands still: station keepers, ambient townsfolk, the
@@ -126,9 +142,15 @@ export const HUB_PLAYER_ANIMATIONS: readonly string[] = [
  * Dungeon combatants: everything the turn system plays by NAME regardless
  * of moveset — traversal (Walk/Idle), the attack flourishes every
  * resolveAttackAnim path can fall back to (Attack/Shoot/Charge), the
- * teammate one-shot cues (Throw/Special0), and the two reactions any entity
- * can be made to play by someone else's turn (Hurt on damage, Double on a
- * stat drop).
+ * teammate one-shot cues (Throw/Special0), and the three states any entity
+ * can be put in by someone else's turn (Hurt on damage, Double on a stat
+ * drop, Sleep from a Sleep Trap, a Sleep Seed or Hypnosis).
+ *
+ * Sleep is in the floor rather than fetched when it lands because the pose
+ * has to show on the turn the status does: an on-demand load stood a
+ * sleeper up for the length of a CDN round trip, on every species's first
+ * nap. It is the cheapest sheet a species has (one direction, two frames;
+ * Pikachu's five files are 1.4 KB), and a variant without one costs nothing.
  *
  * This is the floor, not the whole set: a combatant also loads whatever
  * its own move pool can name — `animationsForMoves`.
@@ -143,6 +165,7 @@ export const DUNGEON_ACTOR_ANIMATIONS: readonly string[] = [
     'Special0',
     'Hurt',
     'Double',
+    'Sleep',
 ];
 
 /**

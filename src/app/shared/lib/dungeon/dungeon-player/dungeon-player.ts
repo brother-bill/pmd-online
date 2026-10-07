@@ -38,6 +38,8 @@ export class DungeonPlayer {
     private isMoving = false;
     private isAttacking = false;
     private currentDirection = 'down';
+    /** In the sleep family (`setAsleep`) — kept here so a new driver inherits it. */
+    private asleep = false;
 
     /** Facing for presence broadcasts — ghosts mirror the real rotation. */
     /**
@@ -767,6 +769,8 @@ export class DungeonPlayer {
         old?.off('animationcomplete', this.onAnimationComplete, this);
 
         driver.setAccessories?.(this.animationDriver?.getAccessories?.() ?? []);
+        // A mega evolution mid-nap is still asleep in its new body.
+        driver.setAsleep?.(this.asleep);
         this.animationDriver = driver;
         const worldX = old?.x ?? tileToWorld(this.currentGridPosition.x);
         const worldY = old?.y ?? tileToWorld(this.currentGridPosition.y);
@@ -1506,6 +1510,18 @@ export class DungeonPlayer {
     /** The swing now playing — a move's named animation, or Attack — start to end. */
     public getAttackAnimMs(): number {
         return this.animationDriver?.getAnimDurationMs?.(this.currentActionName ?? 'Attack') ?? 0;
+    }
+
+    /**
+     * Lie down in the sleep pose, or stand back up (the adapter calls this
+     * from `updateStatusIndicator`). The pose is the driver's
+     * (`PMDAnimationDriver.setAsleep`): every idle this walker sets while it
+     * holds is the sleep pose instead, a Hurt flash included, and a swing
+     * still on screen is never cut short by it.
+     */
+    public setAsleep(asleep: boolean): void {
+        this.asleep = asleep;
+        this.animationDriver?.setAsleep?.(asleep);
     }
 
     /** Cutscene: face a direction without moving (idle pose). */
