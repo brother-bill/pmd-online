@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DungeonPlayer } from './dungeon-player';
+import { FakeNet, dungeonPresence } from '../../../../../testing/floor-sync-net.harness';
+
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
 
 /**
  * The leader's swing lock (`isAttacking`) and the 2026-10-06 co-op softlock:
@@ -130,5 +135,58 @@ describe('DungeonPlayer swing lock', () => {
         expect(priv['isAttacking']).toBe(true);
         finish('Tackle');
         expect(priv['isAttacking']).toBe(false);
+    });
+});
+
+describe('FloorSync turn clocks entering the swing-lock fake clock', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    it('cancels the native turn clock before switching timers and ignores a late callback', async () => {
+        const schedule = vi.spyOn(globalThis, 'setTimeout');
+        const cancel = vi.spyOn(globalThis, 'clearTimeout');
+        const net = new FakeNet();
+        const { session, sync } = net.client('aaa-host');
+        try {
+            session.presence = [dungeonPresence('bbb-guest', 1)];
+            sync.startFloor(1);
+            sync.seedExpectedPeers([
+                { peerId: 'aaa-host', pos: { x: 2, y: 5 }, roomIndex: 0 },
+                { peerId: 'bbb-guest', pos: { x: 2, y: 8 }, roomIndex: 0 },
+            ]);
+            sync.seedFloorEnemies([
+                { enemyId: 'enemy-1', pos: { x: 4, y: 5 }, dir: 'left', species: 'Wingull', level: 7, shiny: false },
+            ]);
+            net.flush();
+
+            // Retain the actual FloorSync callback while forwarding native
+            // timers. This is the callback leaked by the throw fixture, not
+            // a mock clock or a replacement for the floor reducer.
+            const clockIndex = schedule.mock.calls.findIndex(([callback]) =>
+                typeof callback === 'function' && callback.toString().includes('onTurnClockExpired'),
+            );
+            expect(clockIndex).toBeGreaterThanOrEqual(0);
+            const [expired] = schedule.mock.calls[clockIndex];
+            const handle = schedule.mock.results[clockIndex].value as ReturnType<typeof setTimeout>;
+            expect(sync.turnClocks().size).toBeGreaterThan(0);
+
+            sync.stopFloor();
+            expect(cancel).toHaveBeenCalledWith(handle);
+            expect(sync.turnClocks().size).toBe(0);
+            schedule.mockRestore();
+            cancel.mockRestore();
+
+            vi.useFakeTimers();
+            // A callback already delivered by the native clock must not
+            // restart its recurring turn clock in the fake-clock realm.
+            if (typeof expired !== 'function') throw new Error('Missing native turn-clock callback');
+            expired();
+            expect(vi.getTimerCount()).toBe(0);
+            await vi.runAllTimersAsync();
+        } finally {
+            sync.stopFloor();
+        }
     });
 });

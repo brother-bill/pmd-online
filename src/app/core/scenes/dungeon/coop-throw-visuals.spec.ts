@@ -72,6 +72,14 @@ const OFF_THE_LINE = { x: 2, y: 1 };
 /** The watcher's ghost is still gliding its last step when the throw arrives. */
 const GHOST_WALK_LEFT_MS = 150;
 
+// FakeNet creates standalone injectors, which TestBed never destroys. Register
+// before setup so afterEach also stops clients when setup or an assertion fails.
+const clients = new Set<FloorSyncService>();
+afterEach(() => {
+    for (const sync of clients) sync.stopFloor();
+    clients.clear();
+});
+
 /** One board: a 20×10 room with a Wingull on it, or none. */
 function board(enemyAt: GridPosition | null) {
     const wingull = {
@@ -114,6 +122,7 @@ interface Screen {
  */
 function client(net: FakeNet, id: string, partner: string, spawns: { peerId: string; pos: GridPosition; roomIndex: number }[], enemyAt: GridPosition | null): Screen {
     const { session, sync } = net.client(id);
+    clients.add(sync);
     session.presence = [dungeonPresence(partner, 1)];
     sync.startFloor(1);
     sync.seedExpectedPeers(spawns);
