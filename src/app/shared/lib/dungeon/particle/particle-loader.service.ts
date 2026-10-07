@@ -30,6 +30,9 @@ export interface ParticleManifest {
     particles: ParticleSheet[];
 }
 
+/** Scene teardown is retryable, unlike a missing CDN asset. */
+class ParticleLoadCancelled extends Error {}
+
 /**
  * Stop a particle sprite's animation, if the sprite is still there to stop.
  *
@@ -188,35 +191,53 @@ export class ParticleLoaderService {
     }
 
     ensureLoaded(scene: Phaser.Scene, key: string): Promise<void> {
+        if (scene.load?.state >= Phaser.Loader.LOADER_SHUTDOWN) {
+            return Promise.reject(new ParticleLoadCancelled(`load cancelled: ${key}`));
+        }
         if (this.loaded.has(key)) return Promise.resolve();
 
         const p = this.manifest?.particles.find(x => x.key === key);
         if (!p) return Promise.reject(new Error(`particle not found: ${key}`));
 
         const baseUrl = this.assets.getAssetUrl('particle/');
-        scene.load.atlas(key, baseUrl + p.image, baseUrl + p.json);
-
         return new Promise<void>((resolve, reject) => {
+            let settled = false;
             // Only THIS key's failure rejects: several keys load in one
             // batch (a teammate's moveset preload), and one 404 among them
             // used to mark every sheet in the batch missing for good.
             const onError = (file: Phaser.Loader.File) => {
                 if (file.key !== key) return;
-                settle();
+                if (!settle()) return;
                 reject(new Error(`load error: ${key}`));
             };
+            const onShutdown = () => {
+                if (!settle()) return;
+                reject(new ParticleLoadCancelled(`load cancelled: ${key}`));
+            };
             const onComplete = () => {
-                settle();
+                if (!settle()) return;
+                if (!scene.textures.exists(key)) {
+                    reject(new Error(`atlas unavailable: ${key}`));
+                    return;
+                }
                 this.loaded.add(key);
                 this.createAnimations(scene, p);
                 resolve();
             };
             const settle = () => {
+                if (settled) return false;
+                settled = true;
                 scene.load.off(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
                 scene.load.off(Phaser.Loader.Events.COMPLETE, onComplete);
+                scene.events.off(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
+                scene.events.off(Phaser.Scenes.Events.DESTROY, onShutdown);
+                return true;
             };
             scene.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
             scene.load.once(Phaser.Loader.Events.COMPLETE, onComplete);
+            scene.events.on(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
+            scene.events.on(Phaser.Scenes.Events.DESTROY, onShutdown);
+            scene.load.atlas(key, baseUrl + p.image, baseUrl + p.json);
             scene.load.start();
         });
     }
@@ -264,6 +285,7 @@ export class ParticleLoaderService {
             await this.ensureLoaded(scene, key);
             return true;
         } catch (error) {
+            if (error instanceof ParticleLoadCancelled) return false;
             this.missing.add(key);
             console.debug(`[Particle] unavailable, skipping "${key}"`, error);
             return false;

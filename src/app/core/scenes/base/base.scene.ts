@@ -74,11 +74,11 @@ export class BaseScene extends Scene {
     /** Await chains belonging to this scene instance, including an outgoing visit. */
     private debugCreation?: Promise<void>;
     private debugVisitReady?: { resolve(): void; reject(error: unknown): void };
-    private debugLifecycleWork?: Set<Promise<unknown>>;
+    private debugLifecycleWork?: Map<Promise<unknown>, string>;
     private debugLifecycleFailure?: unknown;
 
-    protected trackDebugLifecycle<T>(work: Promise<T>, readiness = false): Promise<T> {
-        const pending = (this.debugLifecycleWork ??= new Set());
+    protected trackDebugLifecycle<T>(work: Promise<T>, readiness = false, label = readiness ? 'pre-create' : 'scene work'): Promise<T> {
+        const pending = (this.debugLifecycleWork ??= new Map());
         const tracked = work.then(
             value => { pending.delete(tracked); return value; },
             error => {
@@ -89,7 +89,7 @@ export class BaseScene extends Scene {
             },
         );
         // Delete the captured task, never another visit's task.
-        pending.add(tracked);
+        pending.set(tracked, label);
         // Readiness may fail before a debug caller starts awaiting it.
         // Retain the failure for settlement without an orphan rejection.
         if (readiness) void tracked.catch(() => {});
@@ -100,8 +100,13 @@ export class BaseScene extends Scene {
         return (this.debugLifecycleWork?.size ?? 0) > 0;
     }
 
+    /** Test diagnostics retain cancelled visits rather than hiding their work. */
+    get debugLifecycleTasks(): readonly string[] {
+        return [...(this.debugLifecycleWork?.values() ?? [])];
+    }
+
     async settleDebugLifecycle(): Promise<void> {
-        while (this.debugLifecycleWork?.size) await Promise.all(this.debugLifecycleWork);
+        while (this.debugLifecycleWork?.size) await Promise.all(this.debugLifecycleWork.keys());
         if (this.debugLifecycleFailure !== undefined) throw this.debugLifecycleFailure;
     }
 
@@ -127,7 +132,7 @@ export class BaseScene extends Scene {
                 ready?.reject(error);
                 throw error;
             },
-        ));
+        ), false, 'create');
     }
 
     override update(time: number, delta: number): void {

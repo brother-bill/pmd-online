@@ -452,7 +452,7 @@ export class HubWorldScene extends DistrictScene {
         // and arriving a moment late is invisible, whereas holding the fade-in
         // on a network read is exactly the "hub blocked by a fetch" the
         // offline rule forbids. The call self-guards on scene.isActive().
-        void this.trackDebugLifecycle(this.createDailyVisitor());
+        void this.trackDebugLifecycle(this.createDailyVisitor(), false, 'daily visitor');
 
         await this.createRoads();
     }
@@ -493,7 +493,7 @@ export class HubWorldScene extends DistrictScene {
             if (!this.scene.isActive() || visitId !== this.hubVisitId) return this.rejoin.noteFollowBlocked('left-square');
             this.rejoinFollow = this.trackDebugLifecycle(this.followPartyRun(run, true).then(blocked => {
                 if (blocked) this.rejoin.noteFollowBlocked(blocked);
-            }));
+            }), false, 'rejoin follow');
         });
         // A teammate flourished a move — replay it on their ghost
         this.session.onEmote = (moveName, fromPeerId) =>
@@ -516,10 +516,10 @@ export class HubWorldScene extends DistrictScene {
         // daily visitor: the square is scenery-complete without them and each
         // one is a separate atlas fetch, so holding the fade-in on them would
         // trade a visible delay for a flower.
-        void this.trackDebugLifecycle(this.createAmbientProps());
+        void this.trackDebugLifecycle(this.createAmbientProps(), false, 'ambient props');
         // …and the river, on the same terms (W6): the painting already shows
         // it standing still, so nothing waits on it.
-        void this.trackDebugLifecycle(this.createRiver());
+        void this.trackDebugLifecycle(this.createRiver(), false, 'river');
         // (The leader's own y-sort against them used to be a handler here.
         // It is `DistrictScene.updateWalkerDepth` since W8 — every outdoor
         // map needs it, and every Pokémon now sorts in the same band.)
@@ -759,7 +759,7 @@ export class HubWorldScene extends DistrictScene {
             const release = this.sceneStage && this.guildLight?.followStage(this.sceneStage);
             try { return await scene(); }
             finally { release?.(); }
-        }, animations));
+        }, animations), false, 'story staging');
     }
 
     /** A1-4, staged at the desk (`guild-induction-cutscene.ts`). */
@@ -1788,7 +1788,7 @@ export class HubWorldScene extends DistrictScene {
      * are actually staying in the square.
      */
     private runHubEntryFlow(): Promise<void> {
-        return this.trackDebugLifecycle(this.performHubEntryFlow());
+        return this.trackDebugLifecycle(this.performHubEntryFlow(), false, 'hub entry');
     }
 
     private async performHubEntryFlow(): Promise<void> {

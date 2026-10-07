@@ -67,6 +67,7 @@ import type { InputAction } from '../../../shared/config/input-bindings.config';
 import { FishingService } from '../fishing/fishing.service';
 import { PondOverlayService } from '../fishing/pond-overlay.service';
 import { Home3dOverlayService } from '../home/home-3d-overlay.service';
+import { Home3dWalkService } from '../home/home-3d-walk.service';
 import { HomeRendererPreferenceService } from '../home/home-renderer-preference.service';
 import { FISHING_JUNK } from '../../../shared/config/fishing.config';
 import { RhythmService } from '../rhythm/rhythm.service';
@@ -303,6 +304,7 @@ export class TestApiService {
     private readonly fishing = inject(FishingService);
     private readonly pond = inject(PondOverlayService);
     private readonly home3dOverlay = inject(Home3dOverlayService);
+    private readonly home3dWalk = inject(Home3dWalkService);
     private readonly homeRenderer = inject(HomeRendererPreferenceService);
     private readonly rhythm = inject(RhythmService);
     private readonly chat = inject(ChatService);
@@ -537,13 +539,6 @@ export class TestApiService {
         // The hub's "Last Expedition" slot lives in localStorage, outside
         // the save, so the wipe above does not reach it (DungeonRunService).
         this.run.clearLastRunLog();
-        // …and so does the home editor's 2D/3D choice. With nothing stored
-        // the editor opens in 3D wherever WebGL 2 exists, which is every
-        // runner, and parks Phaser under the specs that decorate the 2D
-        // room. The suite is a player who chose 2D; the default itself is
-        // `home-editor.component.spec.ts`'s, and `home-3d.spec.ts` presses
-        // the toggle as a player does.
-        this.homeRenderer.setRenderer('2d');
         // `ProgressService` publishes the cleared set as SIGNALS. They follow
         // the doc through a live query now, so the wipe above does reach
         // them — but on the stream's schedule, and this reset is awaited by
@@ -1625,6 +1620,18 @@ export class TestApiService {
             // Fixture cold boots prepare the save on the menu, then Play.
             // Await that incoming visit and drain its entry before handing it
             // to a test, just as resetGame does for a warm arrival.
+            resetLifecycleState: () => {
+                const current = this.scenes.getCurrentScene();
+                return (current?.game?.scene?.scenes ?? (current ? [current] : [])).map(scene => {
+                    const owner = scene as Scene & { debugLifecycleTasks?: readonly string[] };
+                    return {
+                        key: scene.scene.key,
+                        active: scene.scene.isActive(),
+                        loading: scene.load.isLoading(),
+                        pending: owner.debugLifecycleTasks ?? [],
+                    };
+                });
+            },
             settleResetLifecycle: () => this.endAnyCutscene(Scenes.HubWorld),
             resetGame: async (opts?: {
                 starter?: { nature: string; species: string } | null;
@@ -1635,16 +1642,6 @@ export class TestApiService {
                 const resetLoop = this.scenes.getCurrentScene()?.game?.loop;
                 try {
                     resetLoop?.wake();
-                    // A cutscene FIRST, and with the loop still running: it owns
-                    // the input for as long as its lines take, and one
-                    // `closeAll()` does not stop it — closing a line resolves the
-                    // `say()` the cutscene is awaiting and it opens the next one.
-                    // A test that ends mid-beat (Team Alakazam plays on hub entry
-                    // once tiny-woods is cleared) would otherwise hand the NEXT
-                    // test a square whose walker never gets its keys back, and
-                    // the failure lands in a spec that never mentioned story.
-                    await this.endAnyCutscene();
-
                     this.dialogs.closeAll();
                     // …and the overlays that are NOT CDK dialogs, so `closeAll()`
                     // cannot see them. They cover the screen and swallow pointer
@@ -1652,6 +1649,10 @@ export class TestApiService {
                     // left open by `asset-gallery.spec.ts` surfaced as
                     // `bag-stacking` sitting on a click for the full 90 seconds,
                     // with no hint of which test had caused it.
+                    // Ordinary fixtures choose 2D before closing the editor:
+                    // otherwise its close can expose the walk view again.
+                    // Production's fresh-device preference remains unchanged.
+                    this.homeRenderer.setRenderer('2d');
                     this.gallery.setOpen(false);
                     this.homeEditor.close();
                     // The pond and the home view are AWAITED: each 3D view wakes
@@ -1661,6 +1662,20 @@ export class TestApiService {
                     await this.pond.close();
                     await this.home3dOverlay.close();
                     this.home3dOverlay.setForced(false);
+                    // Walk mode is a separate full-view owner from the editor.
+                    // Its disposal restores Phaser's render callback; wake()
+                    // alone only restarts the frame clock, not that callback.
+                    await this.home3dWalk.leaveRoom();
+                    // Settle cutscenes with full views disposed and the loop
+                    // running. A story owns input for its whole chain, and one
+                    // `closeAll()` does not stop it — closing a line resolves the
+                    // `say()` the cutscene is awaiting and it opens the next one.
+                    // A test that ends mid-beat (Team Alakazam plays on hub entry
+                    // once tiny-woods is cleared) would otherwise hand the NEXT
+                    // test a square whose walker never gets its keys back, and
+                    // the failure lands in a spec that never mentioned story.
+                    await this.endAnyCutscene();
+
                     const scene = this.scenes.getCurrentScene() as unknown as {
                         leaveDebugRun?: () => void;
                         returnToDebugHub?: () => boolean;

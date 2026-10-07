@@ -1,11 +1,16 @@
 import { describe, beforeEach, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import Phaser from 'phaser';
 // Real Phaser cannot be imported under jsdom (see `phaser.mock.ts`), and the
 // loader reaches for `Phaser.Loader.Events` — mock the module, event names
 // included.
-vi.mock('phaser', async () =>
-    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
-);
+vi.mock('phaser', async () => {
+    const { phaserModuleMock, PHASER_EVENTS } = await import('../../../../../testing/phaser.mock');
+    // Services may already be imported by another spec in this shared worker.
+    // Extend the shared Loader object so those imports see the same constants.
+    Object.assign(PHASER_EVENTS.Loader, { LOADER_SHUTDOWN: 4, LOADER_DESTROYED: 5 });
+    return phaserModuleMock();
+});
 import { AssetService } from '../../../../core/services/asset.service';
 import { SheetLoaderService } from './sheet-loader.service';
 import {
@@ -331,5 +336,92 @@ describe('SheetLoaderService — bg backdrops', () => {
     it('has no frames for a key the manifest never listed', () => {
         const { loader } = loaded();
         expect(loader.frameNames('bg', 'Weather_Fog.None')).toEqual([]);
+    });
+});
+
+
+/** Control the loader clock explicitly; shutdown drops the queue before restart. */
+function atlasVisit() {
+    const { fake, loader } = loaded();
+    const emitter = new Phaser.Events.EventEmitter();
+    const events = new Phaser.Events.EventEmitter();
+    const queued: string[] = [];
+    const textures = new Set<string>();
+    const load = Object.assign(emitter, {
+        state: 0,
+        atlas: (key: string) => void queued.push(key),
+        start: () => undefined,
+    });
+    const scene = Object.assign(fake.scene, { load, events, textures: { exists: (key: string) => textures.has(key) } });
+    const key = 'sheet:icon:Arrow_Down_Blue.None';
+    return {
+        scene, loader, queued, emitter, key,
+        shutdown: (event: string) => {
+            load.state = 4;
+            queued.length = 0;
+            events.emit(event);
+            emitter.removeAllListeners();
+        },
+        restart: () => { load.state = 0; },
+        complete: (available = true) => {
+            if (available) for (const key of queued) textures.add(key);
+            emitter.emit('complete');
+        },
+        listenerCount: () => emitter.listenerCount('complete') + emitter.listenerCount('loaderror') +
+            events.listenerCount('shutdown') + events.listenerCount('destroy'),
+    };
+}
+
+describe('sheet atlas visit cancellation', () => {
+    for (const event of ['shutdown', 'destroy']) {
+        it(`settles ${event}, ignores late completion and retries on restart`, async () => {
+            const fake = atlasVisit();
+            const once = vi.spyOn(fake.emitter, 'once');
+            const pending = fake.loader.ensureLoaded(fake.scene, 'icon', 'Arrow_Down_Blue.None');
+            const lateComplete = once.mock.calls[0][1] as () => void;
+            fake.shutdown(event);
+            fake.restart();
+            fake.complete();
+            await expect(pending).resolves.toBe(false);
+            expect(fake.loader.isLoaded('icon', 'Arrow_Down_Blue.None')).toBe(false);
+            expect(fake.loader.isMissing('icon', 'Arrow_Down_Blue.None')).toBe(false);
+            expect(fake.listenerCount()).toBe(0);
+            const retry = fake.loader.ensureLoaded(fake.scene, 'icon', 'Arrow_Down_Blue.None');
+            lateComplete(); // A callback dispatched before shutdown cannot poison the retry.
+            expect(fake.queued).toEqual([fake.key]);
+            fake.complete();
+            await expect(retry).resolves.toBe(true);
+            expect(fake.listenerCount()).toBe(0);
+        });
+    }
+
+    it('does not queue requests against stopped loaders or cache cancellation as missing', async () => {
+        const fake = atlasVisit();
+        fake.shutdown('shutdown');
+        await expect(fake.loader.ensureLoaded(fake.scene, 'icon', 'Arrow_Down_Blue.None')).resolves.toBe(false);
+        expect(fake.queued).toEqual([]);
+        expect(fake.loader.isMissing('icon', 'Arrow_Down_Blue.None')).toBe(false);
+        expect(fake.listenerCount()).toBe(0);
+    });
+
+    it('retains the error handler through unrelated failures and cleans up its own failure', async () => {
+        const fake = atlasVisit();
+        const pending = fake.loader.ensureLoaded(fake.scene, 'icon', 'Arrow_Down_Blue.None');
+        fake.emitter.emit('loaderror', { key: 'unrelated' });
+        expect(fake.emitter.listenerCount('loaderror')).toBe(1);
+        fake.emitter.emit('loaderror', { key: fake.key });
+        await expect(pending).resolves.toBe(false);
+        expect(fake.listenerCount()).toBe(0);
+        fake.complete();
+        expect(fake.loader.isLoaded('icon', 'Arrow_Down_Blue.None')).toBe(false);
+    });
+
+    it('requires the requested texture at batch completion', async () => {
+        const fake = atlasVisit();
+        const pending = fake.loader.ensureLoaded(fake.scene, 'icon', 'Arrow_Down_Blue.None');
+        fake.complete(false);
+        await expect(pending).resolves.toBe(false);
+        expect(fake.loader.isLoaded('icon', 'Arrow_Down_Blue.None')).toBe(false);
+        expect(fake.listenerCount()).toBe(0);
     });
 });
