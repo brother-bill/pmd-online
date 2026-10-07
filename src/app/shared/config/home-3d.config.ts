@@ -90,13 +90,16 @@ export const HOME_3D = {
     /** Wall decals sit just proud of the wall face. */
     wallDecalOffset: 0.004,
     /**
-     * Where a surface item stands on its host, as a fraction of the host's
-     * art height. The host is a card, so it has no top to measure; this is
-     * the height at which a 3/4 picture's tabletop usually reads.
+     * Where a surface item stands on a CARD host, as a fraction of the
+     * host's art height. A card has no top to measure; this is the height
+     * at which a 3/4 picture's tabletop usually reads. A box host has a
+     * real top, and its items stand on that (doc 58 §2.3).
      */
     surfaceTopFraction: 0.55,
     /** A surface item stands this far in front of its host's card. */
     surfaceNudge: 0.02,
+    /** A box's face turned away from the top-left light: 20% darker (doc 58 §2.3). */
+    boxShade: 0.8,
     /** A standing piece's contact shadow. */
     shadowAlpha: 0.25,
     /**

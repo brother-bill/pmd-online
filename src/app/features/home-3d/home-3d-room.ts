@@ -1,3 +1,4 @@
+import { home3dBoxPixels, home3dBoxTexture, home3dFiveFaceBoxGeometry } from './home-3d-box';
 import * as THREE from 'three';
 
 import { BALANCE } from '../../shared/config/balance.config';
@@ -5,8 +6,10 @@ import { HOME_3D } from '../../shared/config/home-3d.config';
 import { disposeObject } from '../../shared/lib/three/dispose-object';
 import type { Home3dArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
 import {
+    HOME_3D_WORLD_PER_PX,
     cardYaw,
     home3dYardShell,
+    type Home3dBox,
     type Home3dCard,
     type Home3dGroundRect,
     type Home3dPiece,
@@ -46,6 +49,7 @@ export interface Home3dYardArt {
 export interface Home3dRoomCounts {
     readonly furniture: number;
     readonly cards: number;
+    readonly boxes: number;
     readonly floorDecals: number;
     readonly wallDecals: number;
 }
@@ -70,11 +74,16 @@ export interface Home3dPieceLook {
     readonly opacity?: number;
 }
 
+/** Five quads in one geometry, rotated about the placement's pivot. */
+export function home3dBoxGeometry(box: Home3dBox): THREE.BufferGeometry {
+    return home3dFiveFaceBoxGeometry(box, Math.round(box.h / HOME_3D_WORLD_PER_PX));
+}
+
 /**
- * One piece's mesh — a card, a floor decal or a wall decal, positioned —
- * shared by the room and the cursor's ghost so the two cannot draw a piece
- * differently. Invisible until its picture is in (a flash of tint reads as
- * a bug), its tint if the picture never comes.
+ * One piece's mesh — a card, a box, a floor decal or a wall decal,
+ * positioned — shared by the room and the cursor's ghost so the two cannot
+ * draw a piece differently. Invisible until its picture is in (a flash of
+ * tint reads as a bug), its tint if the picture never comes.
  */
 export function home3dPieceMesh(
     piece: Home3dPiece,
@@ -91,8 +100,9 @@ export function home3dPieceMesh(
         transparent: ghost,
         opacity: look.opacity ?? 1,
         depthWrite: !ghost,
+        vertexColors: piece.kind === 'box',
     });
-    const geometry = new THREE.PlaneGeometry(piece.w, piece.h);
+    const geometry = piece.kind === 'box' ? home3dBoxGeometry(piece) : new THREE.PlaneGeometry(piece.w, piece.h);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = `home-3d-${piece.kind}:${piece.instanceId}`;
     mesh.userData['furnitureId'] = piece.furnitureId;
@@ -107,28 +117,54 @@ export function home3dPieceMesh(
     }
     mesh.position.set(piece.x, piece.y, piece.z);
 
+    let disposed = false;
+    let boxTexture: THREE.Texture | null = null;
+    // disposeObject also disposes materials for removed pieces and cursor ghosts.
+    // Only this generated atlas belongs to the mesh; the source stays cached.
+    material.addEventListener('dispose', () => {
+        if (disposed) return;
+        disposed = true;
+        boxTexture?.dispose();
+    });
+    const fail = () => {
+        if (disposed || !alive()) return;
+        material.color.set(piece.tint);
+        mesh.userData['artFailed'] = true;
+        mesh.visible = true;
+    };
     if (!art) return mesh;
     mesh.visible = false;
     void textures.load(art).then(
         texture => {
-            if (!alive()) return;
-            material.map = texture;
-            material.needsUpdate = true;
-            mesh.visible = true;
+            if (disposed || !alive()) return;
+            try {
+                if (piece.kind === 'box') {
+                    const pixels = home3dBoxPixels(texture);
+                    boxTexture = home3dBoxTexture(piece, pixels);
+                    const composed = home3dFiveFaceBoxGeometry(piece, pixels.height);
+                    mesh.geometry.dispose();
+                    mesh.geometry = composed;
+                    material.map = boxTexture;
+                } else {
+                    material.map = texture;
+                }
+                material.needsUpdate = true;
+                mesh.visible = true;
+            } catch {
+                boxTexture?.dispose();
+                boxTexture = null;
+                fail();
+            }
         },
-        () => {
-            if (!alive()) return;
-            material.color.set(piece.tint);
-            mesh.userData['artFailed'] = true;
-            mesh.visible = true;
-        },
+        fail,
     );
     return mesh;
 }
 
-/** A piece's identity as drawn: the same instance moved or re-hosted is a new picture. */
+/** A piece's identity as drawn: the same instance moved, re-hosted or turned is a new picture. */
 function pieceKey(piece: Home3dPiece): string {
-    return `${piece.instanceId}@${piece.x},${piece.y},${piece.z}`;
+    const turn = piece.kind === 'box' ? `:r${piece.rot}` : '';
+    return `${piece.instanceId}@${piece.x},${piece.y},${piece.z}${turn}`;
 }
 
 /**
@@ -147,6 +183,8 @@ function pieceKey(piece: Home3dPiece): string {
  * - Standing pieces are CARDS: a plane anchored at its bottom-centre that
  *   turns about the vertical axis only (`faceCamera`), never a
  *   `THREE.Sprite`, which would tip back to meet a camera above it.
+ * - …or BOXES, for a boxy row (doc 58 §2.3): cut from the same picture,
+ *   turned with the piece and never towards the camera.
  * - Floor and rug pieces are decals on the floor, wall pieces decals on the
  *   face.
  *
@@ -185,14 +223,16 @@ export class Home3dRoom {
 
     counts(): Home3dRoomCounts {
         let cards = 0;
+        let boxes = 0;
         let floorDecals = 0;
         let wallDecals = 0;
         for (const { piece } of this.pieces.values()) {
             if (piece.kind === 'card') cards++;
+            else if (piece.kind === 'box') boxes++;
             else if (piece.kind === 'floor') floorDecals++;
             else wallDecals++;
         }
-        return { furniture: this.pieces.size, cards, floorDecals, wallDecals };
+        return { furniture: this.pieces.size, cards, boxes, floorDecals, wallDecals };
     }
 
     /** The standing pieces' meshes, in placement order. */
@@ -383,10 +423,8 @@ export class Home3dRoom {
     private addPiece(piece: Home3dPiece, art: Home3dImageArt | null): PieceVisual {
         const mesh = home3dPieceMesh(piece, art, this.textures, () => !this.disposed && mesh.parent !== null);
         let shadow: THREE.Mesh | null = null;
-        if (piece.kind === 'card') {
-            this.cards.push({ piece, mesh });
-            if (piece.shadow) shadow = this.addShadow(piece.shadow);
-        }
+        if (piece.kind === 'card') this.cards.push({ piece, mesh });
+        if ((piece.kind === 'card' || piece.kind === 'box') && piece.shadow) shadow = this.addShadow(piece.shadow);
         this.group.add(mesh);
         const visual = { piece, mesh, shadow, hasArt: art !== null };
         this.tintPiece(visual);

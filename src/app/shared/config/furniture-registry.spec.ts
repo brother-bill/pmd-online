@@ -427,16 +427,15 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
         }
     });
 
-    it('passes the projection audit on every redraw, the two turning 2×2 pieces still square', () => {
-        // The driftwood table and the camping tent have `rotations: 2`. A
-        // 2×1 shrink would make them non-square, so rule (e) would want a
-        // rot-1 drawing, and a turned one already in a save would draw over
-        // a neighbouring cell. Their deeper pictures fill 2×2 instead, and
-        // mirror at rot 1 like any square piece.
-        for (const id of ['driftwood_table', 'tent_camping']) {
-            const def = getFurnitureDef(id)!;
-            expect(def.footprint, id).toEqual({ w: 2, h: 2 });
-            expect(def.rotations, id).toBe(2);
+    it('passes the projection audit on every redraw, with four-way box views', () => {
+        const driftwood = getFurnitureDef('driftwood_table')!;
+        expect(driftwood.footprint).toEqual({ w: 2, h: 2 });
+        expect(driftwood.rotations).toBe(4);
+        const tent = getFurnitureDef('tent_camping')!;
+        expect(tent.footprint).toEqual({ w: 2, h: 2 });
+        expect(tent.rotations).toBe(2);
+        for (const def of Object.values(FURNITURE_REGISTRY)) {
+            if (def.boxTop !== undefined) expect(def.rotations, def.id).toBe(4);
         }
         for (const piece of FRONT_REDRAWS) {
             const row = audited.get(piece.id)!;

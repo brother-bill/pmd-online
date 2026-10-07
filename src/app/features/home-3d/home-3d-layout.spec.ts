@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { HOME_STYLES } from '../../shared/config/home-style.config';
+import { furniture3dKind } from '../../shared/lib/home/furniture-3d-kind';
 import { CELL_PX, propDrawBox } from '../../shared/lib/home/furniture-draw';
 import { BALANCE } from '../../shared/config/balance.config';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
@@ -11,6 +12,7 @@ import { home3dFurnitureArt, home3dSurfaceArt, type Home3dSheetLookup } from './
 import {
     HOME_3D_WORLD_PER_PX,
     cardYaw,
+    home3dBoxFaces,
     home3dCursorRect,
     home3dPickCell,
     home3dPiece,
@@ -18,7 +20,10 @@ import {
     home3dResidentSpots,
     home3dShell,
     home3dYardShell,
+    type Home3dBox,
+    type Home3dBoxFace,
     type Home3dCard,
+    type Home3dDefLookup,
 } from './home-3d-layout';
 
 /**
@@ -28,6 +33,19 @@ import {
  */
 
 const CELL = HOME_3D.cellWorld;
+
+// Keep the real host id for surfaceHostAt, but pin the art and kind under test.
+const CARD_TABLE: FurnitureDef = {
+    ...getFurnitureDef('table')!,
+    footprint: { w: 2, h: 2 },
+    art: { w: 32, h: 32 },
+    feet: 0,
+    artRot: undefined,
+    view3d: 'card',
+    boxTop: undefined,
+    turnaround: undefined,
+};
+const cardDefs: Home3dDefLookup = id => (id === CARD_TABLE.id ? CARD_TABLE : getFurnitureDef(id));
 
 function firstDef(match: (def: FurnitureDef) => boolean): FurnitureDef {
     const def = Object.values(FURNITURE_REGISTRY).find(match);
@@ -71,10 +89,10 @@ describe('home 3D shell', () => {
 
 describe('home 3D pieces', () => {
     it('stands an object card on its footprint bottom-centre with propDrawBox art size and feet', () => {
-        const chair = getFurnitureDef('chair_wood')!;
-        const placed = item('chair_wood', 3, 2);
+        const chair = firstDef(d => d.layer === 'object' && furniture3dKind(d) === 'card' && !d.placeholder);
+        const placed = item(chair.id, 3, 2);
         const r = room([placed]);
-        const card = home3dPiece(r, placed) as Home3dCard;
+        const card = home3dPiece(r, placed, cardDefs) as Home3dCard;
         const box = propDrawBox(chair, placed, { x: 0, y: 0 });
         expect(card.kind).toBe('card');
         expect(card.surface).toBe(false);
@@ -84,13 +102,13 @@ describe('home 3D pieces', () => {
         expect(card.z).toBeCloseTo(feet.z, 12);
         // The art's own size, never the footprint's.
         expect(card.w).toBeCloseTo(box.w * HOME_3D_WORLD_PER_PX, 12);
-        expect(card.h).toBeCloseTo(24 * HOME_3D_WORLD_PER_PX, 12);
+        expect(card.h).toBeCloseTo(box.h * HOME_3D_WORLD_PER_PX, 12);
         expect(card.y).toBeCloseTo(-box.feet * HOME_3D_WORLD_PER_PX, 12);
         expect(card.shadow).not.toBeNull();
     });
 
     it('drops a card by its feet, so the feet and not the padding meet the floor', () => {
-        const def = firstDef(d => d.layer === 'object' && (d.feet ?? 0) > 0 && !d.artRot);
+        const def = firstDef(d => d.layer === 'object' && furniture3dKind(d) === 'card' && (d.feet ?? 0) > 0 && !d.artRot);
         const placed = item(def.id, 1, 2);
         const card = home3dPiece(room([placed]), placed) as Home3dCard;
         expect(card.y).toBeCloseTo(-def.feet! * HOME_3D_WORLD_PER_PX, 12);
@@ -141,8 +159,8 @@ describe('home 3D pieces', () => {
         const host = item('table', 2, 2);
         const vase = item(def.id, 2, 2);
         const r = room([host, vase]);
-        const hostCard = home3dPiece(r, host) as Home3dCard;
-        const card = home3dPiece(r, vase) as Home3dCard;
+        const hostCard = home3dPiece(r, host, cardDefs) as Home3dCard;
+        const card = home3dPiece(r, vase, cardDefs) as Home3dCard;
         expect(card.kind).toBe('card');
         expect(card.surface).toBe(true);
         expect(card.y).toBeGreaterThan(0);
@@ -164,6 +182,182 @@ describe('home 3D pieces', () => {
         expect(home3dResidentSpots(r, [{ species: 'Pikachu', shiny: true, x: 2, y: 3 }])).toEqual([
             { species: 'Pikachu', shiny: true, x: (2.5 - 4) * CELL, z: (3.5 - 3) * CELL },
         ]);
+    });
+});
+
+/**
+ * Boxes (doc 58 §2.3, ticket H58-F2). Fixture rows pin the art and cuts
+ * independently of registry updates: a `table` with a cut (still a host to
+ * `surfaceHostAt`), and a 2×1 cupboard with feet, which the turn tests need.
+ */
+describe('home 3D boxes (doc 58 §2.3)', () => {
+    const PX = HOME_3D_WORLD_PER_PX;
+    const TABLE: FurnitureDef = { ...CARD_TABLE, view3d: undefined, boxTop: 10 };
+    const CUPBOARD: FurnitureDef = {
+        ...TABLE,
+        id: 'fixture_cupboard',
+        footprint: { w: 2, h: 1 },
+        art: { w: 30, h: 28 },
+        feet: 2,
+        boxTop: 6,
+        rotations: 4,
+        surfaceSlots: undefined,
+    };
+    const FIXTURES: Record<string, FurnitureDef> = { table: TABLE, fixture_cupboard: CUPBOARD };
+    const defs: Home3dDefLookup = id => FIXTURES[id] ?? getFurnitureDef(id);
+
+    function fixture(furnitureId: string, x: number, y: number, rot: PlacedItem['rot'] = 0): PlacedItem {
+        return { instanceId: `${furnitureId}-${++counter}`, furnitureId, x, y, rot, layer: 'object' };
+    }
+
+    function boxAt(placed: PlacedItem, r = room([placed])): Home3dBox {
+        const piece = home3dPiece(r, placed, defs)!;
+        expect(piece.kind).toBe('box');
+        return piece as Home3dBox;
+    }
+
+    function face(box: Home3dBox, name: Home3dBoxFace['face']): Home3dBoxFace {
+        return home3dBoxFaces(box).find(f => f.face === name)!;
+    }
+
+    /** The faces' extent on each axis, pivot-relative. */
+    function bounds(box: Home3dBox) {
+        const corners = home3dBoxFaces(box).flatMap(f => f.corners);
+        const span = (axis: 'x' | 'y' | 'z') => {
+            const values = corners.map(c => c[axis]);
+            return { min: Math.min(...values), max: Math.max(...values) };
+        };
+        return { x: span('x'), y: span('y'), z: span('z') };
+    }
+
+    it('draws every cut standing registry row as a box and the other standing rows as cards', () => {
+        for (const def of Object.values(FURNITURE_REGISTRY).filter(d => d.layer === 'object')) {
+            const placed = item(def.id, 2, 2);
+            expect(home3dPiece(room([placed]), placed)!.kind, def.id).toBe(def.boxTop !== undefined ? 'box' : 'card');
+        }
+    });
+
+    it('draws the same fixture as a card without a cut and a box with one', () => {
+        const placed = fixture('table', 2, 2);
+        const r = room([placed]);
+        expect(home3dPiece(r, placed, cardDefs)!.kind).toBe('card');
+        expect(home3dPiece(r, placed, defs)!.kind).toBe('box');
+    });
+
+    it("is the art's width, the footprint's depth and the front strip's height, standing on the footprint", () => {
+        const placed = fixture('table', 2, 2);
+        const r = room([placed]);
+        const box = boxAt(placed, r);
+        // The art is 32×32 (a 2×2 row with no `art`), the cut at 10 px, no feet.
+        expect(box.w).toBeCloseTo(32 * PX, 12);
+        expect(box.depth).toBeCloseTo(2 * CELL, 12);
+        expect(box.height).toBeCloseTo((32 - 10) * PX, 12);
+        expect(box.cut).toEqual({ top: 10, bottom: 32 });
+        // The pivot is the footprint's centre, on the floor.
+        const centre = world(r, (2 + 1) * CELL_PX, (2 + 1) * CELL_PX);
+        expect(box.x).toBeCloseTo(centre.x, 12);
+        expect(box.z).toBeCloseTo(centre.z, 12);
+        expect(box.y).toBe(0);
+        const b = bounds(box);
+        expect(b.x.max - b.x.min).toBeCloseTo(box.w, 12);
+        expect(b.z.max - b.z.min).toBeCloseTo(box.depth, 12);
+        expect(b.y).toEqual({ min: 0, max: box.height });
+        // The front stands where the card stood: on the footprint's front edge.
+        const card = home3dPiece(r, placed, cardDefs) as Home3dCard;
+        expect(box.z + face(box, 'front').corners[0].z).toBeCloseTo(card.z, 12);
+        expect(box.shadow).not.toBeNull();
+    });
+
+    it('stops the front at the feet, so the padding under them is never drawn', () => {
+        const box = boxAt(fixture('fixture_cupboard', 1, 2));
+        expect(box.w).toBeCloseTo(30 * PX, 12);
+        expect(box.depth).toBeCloseTo(1 * CELL, 12);
+        expect(box.height).toBeCloseTo((28 - 6 - 2) * PX, 12);
+        expect(box.cut).toEqual({ top: 6, bottom: 26 });
+    });
+
+    it('cuts the top from rows [0, boxTop) and the front and both sides from [boxTop, art.h − feet)', () => {
+        const box = boxAt(fixture('fixture_cupboard', 1, 2));
+        const vCut = 1 - 6 / 28;
+        const vFoot = 1 - 26 / 28;
+        const top = face(box, 'top');
+        // Front-left, front-right, back-right, back-left: the picture's top row is the back edge.
+        expect(top.uv.map(uv => uv.u)).toEqual([0, 1, 1, 0]);
+        expect(top.uv[0].v).toBeCloseTo(vCut, 12);
+        expect(top.uv[2].v).toBe(1);
+        expect(top.corners[0].z).toBeGreaterThan(top.corners[3].z);
+        for (const name of ['front', 'left', 'right'] as const) {
+            const strip = face(box, name);
+            expect(strip.uv.map(uv => uv.u)).toEqual([0, 1, 1, 0]);
+            expect(strip.uv[0].v).toBeCloseTo(vFoot, 12);
+            expect(strip.uv[2].v).toBeCloseTo(vCut, 12);
+        }
+        // The sides are the front strip squeezed to the depth.
+        const right = face(box, 'right');
+        expect(Math.abs(right.corners[1].z - right.corners[0].z)).toBeCloseTo(box.depth, 12);
+        // Seen from outside, each side reads left to right: the right side starts at the front.
+        expect(right.corners[0].z).toBeGreaterThan(right.corners[1].z);
+        const left = face(box, 'left');
+        expect(left.corners[0].z).toBeLessThan(left.corners[1].z);
+    });
+
+    it('has four faces and no back, the side away from the top-left light 20% darker', () => {
+        const faces = home3dBoxFaces(boxAt(fixture('table', 2, 2)));
+        expect(faces.map(f => f.face)).toEqual(['top', 'front', 'left', 'right']);
+        expect(faces.every(f => f.normal.z >= 0)).toBe(true);
+        expect(Object.fromEntries(faces.map(f => [f.face, f.shade]))).toEqual({ top: 1, front: 1, left: 1, right: HOME_3D.boxShade });
+        expect(HOME_3D.boxShade).toBeCloseTo(0.8, 12);
+    });
+
+    it('turns with the footprint, never towards the camera: rot 1 and 3 swap width and depth', () => {
+        const flat = boxAt(fixture('fixture_cupboard', 2, 1, 0));
+        const turned = boxAt(fixture('fixture_cupboard', 2, 1, 1));
+        const r = room([]);
+        // Rot 1 stands on a 1×2 footprint, and the pivot is its centre.
+        const centre = world(r, (2 + 0.5) * CELL_PX, (1 + 1) * CELL_PX);
+        expect(turned.x).toBeCloseTo(centre.x, 12);
+        expect(turned.z).toBeCloseTo(centre.z, 12);
+        const a = bounds(flat);
+        const b = bounds(turned);
+        expect(b.x.max - b.x.min).toBeCloseTo(a.z.max - a.z.min, 12);
+        expect(b.z.max - b.z.min).toBeCloseTo(a.x.max - a.x.min, 12);
+        expect(b.x.max - b.x.min).toBeCloseTo(1 * CELL, 12);
+        // A quarter clockwise on the plan: the front faces -x, the right side the camera.
+        expect(face(turned, 'front').normal).toEqual({ x: -1, y: 0, z: 0 });
+        expect(face(turned, 'right').normal).toEqual({ x: 0, y: 0, z: 1 });
+        // The cut does not change with the turn.
+        expect(turned.cut).toEqual(flat.cut);
+        expect(turned.w).toBeCloseTo(flat.w, 12);
+        // Rot 3 swaps them back the other way.
+        const back = bounds(boxAt(fixture('fixture_cupboard', 2, 1, 3)));
+        expect(back.x.max - back.x.min).toBeCloseTo(1 * CELL, 12);
+        expect(face(boxAt(fixture('fixture_cupboard', 2, 1, 3)), 'front').normal).toEqual({ x: 1, y: 0, z: 0 });
+    });
+
+    it('shades whichever face the turn puts away from the light, and never mirrors', () => {
+        const half = home3dBoxFaces(boxAt(fixture('table', 2, 2, 2)));
+        expect(Object.fromEntries(half.map(f => [f.face, f.shade]))).toEqual({ top: 1, front: 1, left: HOME_3D.boxShade, right: 1 });
+        expect(boxAt(fixture('table', 2, 2, 2)).flipX).toBe(false);
+        const quarter = home3dBoxFaces(boxAt(fixture('table', 2, 2, 1)));
+        expect(quarter.every(f => f.shade === 1)).toBe(true);
+    });
+
+    it("stands a surface item on a box's real top, on its own cell", () => {
+        const vaseDef = firstDef(d => d.layer === 'surface' && !d.yardOnly);
+        const host = fixture('table', 2, 2);
+        const vase = item(vaseDef.id, 3, 3);
+        const r = room([host, vase]);
+        const box = boxAt(host, r);
+        const card = home3dPiece(r, vase, defs) as Home3dCard;
+        expect(card.kind).toBe('card');
+        expect(card.surface).toBe(true);
+        expect(card.y).toBeCloseTo(box.height - (vaseDef.feet ?? 0) * PX, 12);
+        const cell = world(r, 3.5 * CELL_PX, 3.5 * CELL_PX);
+        expect(card.x).toBeCloseTo(cell.x, 12);
+        expect(card.z).toBeCloseTo(cell.z, 12);
+        // A card host still guesses its top from its picture's height.
+        const onCard = home3dPiece(r, vase, cardDefs) as Home3dCard;
+        expect(onCard.y).toBeCloseTo(32 * PX * HOME_3D.surfaceTopFraction - (vaseDef.feet ?? 0) * PX, 12);
     });
 });
 
