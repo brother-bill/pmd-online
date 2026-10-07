@@ -737,7 +737,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 9,
+    version: 10,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -832,6 +832,11 @@ export const pmdRunStateSchema = {
          *  so an offline SOS is told apart from a job that vanished. */
         rescueCode: {
             type: ['string', 'null'],
+        },
+        /** Well rested's max-belly bonus the run started with (v10, doc 58
+         *  §4.2) — a resume keeps the bigger belly. Absent = not rested. */
+        restedBellyBonus: {
+            type: 'number',
         },
         updatedAt: {
             type: 'string',

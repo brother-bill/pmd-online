@@ -13,12 +13,20 @@
  *     row, `ok` / `fix-anchor` / `new-art`, with the findings behind it. The
  *     `new-art` rows are the art list the redraw ticket works from. Each row
  *     also carries `kind3d`, what the home's 3D view draws it as
- *     (`furniture3dKind`, doc 58 §2.4); that column needs no pixels.
+ *     (`furniture3dKind`, doc 58 §2.4); that column needs no pixels. A box
+ *     candidate (`isBoxCandidate`) also carries `boxTopProposed`, the cut
+ *     `proposeBoxTop` measures on its picture (doc 58 §2.3), or null.
  *   - `node_modules/.cache/projection-contact/projection-contact.png`
  *     (gitignored): every piece at every rotation on a 16 px floor grid with
  *     its footprint outlined, placed by the game's own `propDrawBox` and
  *     blown up 4× nearest-neighbour, `new-art` rows first. The JSON says
- *     what is wrong; the sheet is how a human checks it said it right.
+ *     what is wrong; the sheet is how a human checks it said it right. It
+ *     opens with the box-cut panel, which is also written alone as
+ *     `box-cuts.png` beside it: each candidate's picture with the cut
+ *     marked, its top strip laid over its floor, its front strip, and the
+ *     stretch. That panel is where a cut is confirmed (`boxTop` on the row)
+ *     or rejected (`BOX_CUT_REJECTED`), and the run prints every `boxTop`
+ *     with its stretch, flagging one that is not the measured cut.
  *
  * WHY THIS IMPORTS APP SOURCE, like `generate-market-items.ts`: the registry
  * is built by functions, not a literal (`prop()` / `animatedProp()` fill in
@@ -64,13 +72,17 @@ import { CELL_PX, propDrawBox } from '../src/app/shared/lib/home/furniture-draw.
 import { furniture3dKind } from '../src/app/shared/lib/home/furniture-3d-kind.ts';
 import type { Furniture3dKind } from '../src/app/shared/lib/home/furniture-3d-kind.ts';
 import {
+    BOX_CUT_REJECTED,
     PROJECTION_RULE_LETTERS,
     auditRow,
+    boxStretch,
+    isBoxCandidate,
     measureSilhouette,
+    proposeBoxTop,
     rotatedFootprintOf,
     summarise,
 } from '../src/app/shared/lib/home/projection-audit.ts';
-import type { ProjectionAudit, Silhouette } from '../src/app/shared/lib/home/projection-audit.ts';
+import type { BoxCut, ProjectionAudit, Silhouette } from '../src/app/shared/lib/home/projection-audit.ts';
 import { decodePng } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
 import type { RgbaImage } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
 import type { PlacedItem } from '../src/app/shared/lib/home/placement.ts';
@@ -275,6 +287,8 @@ interface Piece {
     art: Art | null;
     /** The `rotatedTexture` drawing, which rot 1 and 3 draw instead. */
     rotated: Art | null;
+    /** A box candidate's measured cut (null: none found, or no pixels); absent for any other row. */
+    cut?: BoxCut | null;
 }
 
 interface Tile {
@@ -360,27 +374,121 @@ function drawTile(canvas: Canvas, tile: Tile, x0: number, y0: number): void {
 
 const VERDICT_ORDER = { 'new-art': 0, 'fix-anchor': 1, ok: 2 } as const;
 
-function contactSheet(pieces: readonly Piece[]): RgbaImage {
-    const SHEET_W = 640;
-    const ordered = [...pieces].sort(
-        (a, b) => VERDICT_ORDER[a.audit.verdict.kind] - VERDICT_ORDER[b.audit.verdict.kind],
-    );
-    const tiles = ordered.flatMap(piece => allowedRotations(piece.def).map(rot => layoutTile(piece, rot as Rot)));
-    // Shelf packing: left to right, a new shelf when the next tile will not fit.
-    const placed: { tile: Tile; x: number; y: number }[] = [];
-    let [x, y, shelf] = [0, 0, 0];
-    for (const tile of tiles) {
-        if (x > 0 && x + tile.w > SHEET_W) {
-            [x, y, shelf] = [0, y + shelf + 2, 0];
+// ─── the box-cut panel (doc 58 §2.3–2.4) ───
+
+/** Anything the sheet lays out: a size in display px and how to paint it there. */
+interface Block {
+    w: number;
+    h: number;
+    paint(canvas: Canvas, x: number, y: number): void;
+}
+
+const CUT_MARK: Rgba = [230, 30, 40, 255];
+const STRETCH_WARN: Rgba = [200, 110, 0, 255];
+const BOX_STATE_COLOUR = {
+    written: [70, 160, 90, 255],
+    proposed: [225, 160, 40, 255],
+    rejected: [210, 60, 60, 255],
+    'no cut': [150, 150, 150, 255],
+} as const satisfies Record<string, Rgba>;
+/** Over this the top strip is visibly blocky (doc 58 §2.3): the human's call. */
+const STRETCH_FLAG = 2;
+const STRIP_GAP = 6;
+
+/** Paint rows `[v0, v1)` of a frame into a `w × h` box, nearest-neighbour. */
+function paintStrip(canvas: Canvas, art: Art, v0: number, v1: number, x: number, y: number, w: number, h: number): void {
+    const { image, frame } = art;
+    for (let j = 0; j < h; j++) {
+        const v = Math.min(frame.h - 1, Math.floor(v0 + ((j + 0.5) * (v1 - v0)) / h));
+        for (let i = 0; i < w; i++) {
+            const u = Math.floor(((i + 0.5) * frame.w) / w);
+            const at = ((frame.y + v) * image.width + frame.x + u) * 4;
+            const d = image.data;
+            canvas.blend(x + i, y + j, [d[at], d[at + 1], d[at + 2], d[at + 3]]);
         }
-        placed.push({ tile, x, y });
-        x += tile.w + 2;
-        shelf = Math.max(shelf, tile.h);
     }
-    const height = y + shelf;
+}
+
+function boxState(piece: Piece): keyof typeof BOX_STATE_COLOUR {
+    if (piece.def.boxTop !== undefined) return 'written';
+    if (piece.def.id in BOX_CUT_REJECTED) return 'rejected';
+    return piece.cut ? 'proposed' : 'no cut';
+}
+
+/**
+ * One tile per box candidate: the picture with the cut marked in red on
+ * both sides, then the top strip laid over its `footprint.h × 16` px of
+ * floor as the 3D top would sample it, then the front strip down to the
+ * feet. The bar says where the row stands — green written, amber proposed,
+ * red rejected, grey no cut found — and the second label line gives the
+ * cut and the stretch, amber over 2×.
+ */
+function boxCutBlocks(pieces: readonly Piece[]): Block[] {
+    return pieces
+        .filter(piece => piece.cut !== undefined && piece.art)
+        .map(piece => {
+            const art = piece.art!;
+            const { w, h } = piece.audit.art;
+            const cut = piece.cut;
+            const depth = piece.def.footprint.h * CELL_PX;
+            const front = cut ? Math.max(1, Math.round(h - cut.boxTop - (piece.def.feet ?? 0))) : 0;
+            const stripsW = cut ? w * 2 + STRIP_GAP * 2 : 0;
+            const tileW = Math.max(w + 4 + stripsW, piece.def.id.length * GLYPH_W, 12 * GLYPH_W) + MARGIN * 2;
+            const tileH = Math.max(h, depth, front) + LABEL_H + MARGIN * 2;
+            return {
+                w: tileW,
+                h: tileH,
+                paint(canvas: Canvas, x0: number, y0: number) {
+                    const state = boxState(piece);
+                    canvas.rect(x0, y0, tileW, tileH, PAPER);
+                    canvas.rect(x0, y0, tileW, 3, BOX_STATE_COLOUR[state]);
+                    text(canvas, x0 + 2, y0 + 4, piece.def.id, INK);
+                    const stretch = cut ? boxStretch(cut.boxTop, piece.def.footprint) : 0;
+                    const info = cut ? `top ${cut.boxTop} ×${stretch.toFixed(1)}` : 'no cut';
+                    text(canvas, x0 + 2, y0 + 10, info, stretch > STRETCH_FLAG ? STRETCH_WARN : INK);
+                    const px = x0 + MARGIN + 2;
+                    const py = y0 + LABEL_H + MARGIN;
+                    paintStrip(canvas, art, 0, art.frame.h, px, py, w, h);
+                    if (!cut) return;
+                    const mark = py + Math.round(cut.boxTop);
+                    canvas.rect(px - 2, mark, 2, 1, CUT_MARK);
+                    canvas.rect(px + w, mark, 2, 1, CUT_MARK);
+                    const topRows = (cut.boxTop * art.frame.h) / h;
+                    const frontRows = ((h - (piece.def.feet ?? 0)) * art.frame.h) / h;
+                    const sx = px + w + STRIP_GAP;
+                    paintStrip(canvas, art, 0, topRows, sx, py, w, depth);
+                    canvas.outline(sx - 1, py - 1, w + 2, depth + 2, FOOTPRINT_LINE);
+                    paintStrip(canvas, art, topRows, frontRows, sx + w + STRIP_GAP, py, w, front);
+                },
+            };
+        });
+}
+
+// ─── the sheet ───
+
+/**
+ * Shelf-pack each section left to right, a new shelf when the next block
+ * will not fit and at every section, and blow the lot up 4×.
+ */
+function sheetImage(sections: readonly (readonly Block[])[]): RgbaImage {
+    const SHEET_W = 640;
+    const placed: { block: Block; x: number; y: number }[] = [];
+    let [x, y, shelf] = [0, 0, 0];
+    for (const section of sections.filter(blocks => blocks.length > 0)) {
+        if (placed.length > 0) [x, y, shelf] = [0, y + shelf + 8, 0];
+        for (const block of section) {
+            if (x > 0 && x + block.w > SHEET_W) {
+                [x, y, shelf] = [0, y + shelf + 2, 0];
+            }
+            placed.push({ block, x, y });
+            x += block.w + 2;
+            shelf = Math.max(shelf, block.h);
+        }
+    }
+    const height = Math.max(1, y + shelf);
     const canvas = new Canvas(SHEET_W, height);
     canvas.rect(0, 0, SHEET_W, height, [255, 255, 255, 255]);
-    for (const { tile, x: tx, y: ty } of placed) drawTile(canvas, tile, tx, ty);
+    for (const { block, x: bx, y: by } of placed) block.paint(canvas, bx, by);
 
     // 4× nearest-neighbour.
     const out = new Uint8Array(SHEET_W * SCALE * height * SCALE * 4);
@@ -391,6 +499,20 @@ function contactSheet(pieces: readonly Piece[]): RgbaImage {
         }
     }
     return { width: SHEET_W * SCALE, height: height * SCALE, data: out };
+}
+
+/** The box-cut panel, then every piece at every rotation, `new-art` rows first. */
+function contactSheet(pieces: readonly Piece[]): RgbaImage {
+    const ordered = [...pieces].sort(
+        (a, b) => VERDICT_ORDER[a.audit.verdict.kind] - VERDICT_ORDER[b.audit.verdict.kind],
+    );
+    const tiles = ordered.flatMap(piece =>
+        allowedRotations(piece.def).map(rot => {
+            const tile = layoutTile(piece, rot as Rot);
+            return { w: tile.w, h: tile.h, paint: (canvas: Canvas, x: number, y: number) => drawTile(canvas, tile, x, y) };
+        }),
+    );
+    return sheetImage([boxCutBlocks(pieces), tiles]);
 }
 
 // ─── main ───
@@ -417,7 +539,10 @@ async function main(): Promise<void> {
             const art = await read(def.baseTexture);
             const rotated = await read(def.rotatedTexture);
             const silhouette = (of: Art | null): Silhouette | null => of && measureSilhouette(of.image, of.frame);
-            pieces.push({ def, audit: auditRow(def, silhouette(art), silhouette(rotated)), art, rotated });
+            const audit = auditRow(def, silhouette(art), silhouette(rotated));
+            // Doc 58 §2.4: a box candidate's cut, measured on the picture rot 0 draws.
+            const cut = isBoxCandidate(def) ? art && proposeBoxTop(art.image, audit.art, art.frame) : undefined;
+            pieces.push({ def, audit, art, rotated, ...(cut === undefined ? {} : { cut }) });
         }
     };
     await Promise.all(Array.from({ length: FROM ? 1 : 8 }, work));
@@ -427,14 +552,20 @@ async function main(): Promise<void> {
 
     const audits = pieces.map(piece => piece.audit);
     const summary = summarise(audits);
-    const rows = pieces.map(piece => ({ ...piece.audit, kind3d: furniture3dKind(piece.def) }));
+    const rows = pieces.map(piece => ({
+        ...piece.audit,
+        kind3d: furniture3dKind(piece.def),
+        ...(piece.cut === undefined ? {} : { boxTopProposed: piece.cut?.boxTop ?? null }),
+    }));
     const kinds3d: Record<Furniture3dKind, number> = { 'floor-decal': 0, 'wall-decal': 0, card: 0, box: 0, turnaround: 0 };
     for (const row of rows) kinds3d[row.kind3d]++;
     const report = {
         $comment:
             'Generated by `pnpm run audit:furniture-projection` (scripts/audit-furniture-projection.ts). ' +
             'Rules and verdicts: design doc 56 §1, src/app/shared/lib/home/projection-audit.ts. ' +
-            '`kind3d`: design doc 58 §2.4, src/app/shared/lib/home/furniture-3d-kind.ts. Do not edit by hand.',
+            '`kind3d`: design doc 58 §2.4, src/app/shared/lib/home/furniture-3d-kind.ts. ' +
+            '`boxTopProposed` (box candidates only, null when no cut was found): doc 58 §2.3, `proposeBoxTop`. ' +
+            'Do not edit by hand.',
         source,
         rules: Object.fromEntries(
             Object.entries(PROJECTION_RULE_LETTERS).map(([rule, letter]) => [letter, rule]),
@@ -462,6 +593,26 @@ async function main(): Promise<void> {
             .map(([kind, n]) => `${kind} ${n}`)
             .join(', ')}`,
     );
+    const candidates = pieces.filter(piece => piece.cut !== undefined);
+    const states = Object.fromEntries(Object.keys(BOX_STATE_COLOUR).map(state => [state, 0])) as Record<
+        keyof typeof BOX_STATE_COLOUR,
+        number
+    >;
+    for (const piece of candidates) states[boxState(piece)]++;
+    console.log(
+        `  box candidates ${candidates.length}: ` +
+            Object.entries(states)
+                .map(([state, n]) => `${state} ${n}`)
+                .join(', '),
+    );
+    for (const piece of candidates) {
+        const { boxTop } = piece.def;
+        if (boxTop === undefined) continue;
+        const stretch = boxStretch(boxTop, piece.def.footprint).toFixed(2);
+        const proposed = piece.cut?.boxTop ?? null;
+        const note = proposed === boxTop ? '' : `   ✗ the audit proposes ${proposed}`;
+        console.log(`    ${piece.def.id.padEnd(24)} boxTop ${String(boxTop).padStart(4)}  stretch ×${stretch}${note}`);
+    }
     if (unlisted.length > 0) console.log(`  not in the manifest, not probed: ${unlisted.join(', ')}`);
     if (unstaged.length > 0) console.log(`  listed but not in ${FROM}, judged without pixels: ${unstaged.length} rows`);
     console.log(`  wrote ${OUT_JSON.slice(APP.length + 1)}`);
@@ -469,9 +620,15 @@ async function main(): Promise<void> {
     if (WRITE_SHEET) {
         mkdirSync(SHEET_DIR, { recursive: true });
         const sheetPath = join(SHEET_DIR, 'projection-contact.png');
-        const sheet = contactSheet(ONLY ? pieces.filter(piece => ONLY.has(piece.def.id)) : pieces);
+        const shown = ONLY ? pieces.filter(piece => ONLY.has(piece.def.id)) : pieces;
+        const sheet = contactSheet(shown);
         writeFileSync(sheetPath, encodePng(sheet));
         console.log(`  wrote ${sheetPath.slice(APP.length + 1)} (${sheet.width}×${sheet.height})`);
+        // The panel alone as well: the whole sheet is too tall to read the cuts on.
+        const panelPath = join(SHEET_DIR, 'box-cuts.png');
+        const panel = sheetImage([boxCutBlocks(shown)]);
+        writeFileSync(panelPath, encodePng(panel));
+        console.log(`  wrote ${panelPath.slice(APP.length + 1)} (${panel.width}×${panel.height})`);
     }
 }
 

@@ -563,6 +563,8 @@ Five features. The first three are cosmetic-plus. The last two are gameplay bene
    - **Which runs.** The next **expedition** you start that game day or the next. That is any run where `capRunKind() === 'expedition'`: registry dungeons, rescues and party runs. Never the Pit, a raid, a dojo bout or a spar.
    - **What it gives.** The run's max belly is raised by `BALANCE.home.restedMaxBellyBonus` (20), the belly starts full at that max, and the log says so.
    - **Limits.** One run per night; nothing carries over.
+   - **When it is spent.** `startRun` arms the take and the run's first floor spends it (`DungeonRunService.takeRestedBellyBonus`). So a run start that never reaches the dungeon spends nothing, and the excluded kinds leave the stamp for the next expedition.
+   - **Resumes.** The bonus is parked with the run (`PmdRunState.restedBellyBonus`, run-state schema v10). A resume, or a rejoin of your own co-op run, keeps the saved bonus and belly. It spends no new stamp.
    - **Why not a full belly.** The owner's example ("start the next run with a full belly") is already true of every run (`startDungeon` sets 100/100), so the bonus is a bigger belly instead.
    - **Party runs.** Belly is per client and no wire carries it, so the bonus is your own belly only.
    - **Goldens.** A run that is not rested gets a bonus of 0, so the combat goldens hold.
@@ -688,3 +690,8 @@ exists (the Driftwood Table) before the operator generates anything more.
    of 0 by the formula. So the cut cannot be derived from the registry,
    and H58-F1b measures it from the pixels.
 9. **Every run already starts with a full belly** (`startDungeon`, `dungeon-turn.store.ts`). So the owner's example rested bonus would change nothing, and §4.2's Well rested raises the max instead.
+10. **The cuts, measured (H58-F1b, 2026-10-07): 19 of the 44 candidates read right.** The policy picks exactly §2.4's 44 rows (`isBoxCandidate`, with the named rows it cannot reach in `BOX_BY_NAME` and the round and slung shapes in `NOT_A_BOX`).
+    - `#635A63` is the outline of the PMDO dump only. The PixelLab pieces each have their own ink, often shaded, so the heuristic reads the piece's commonest silhouette-edge colour as well, within 32 a channel.
+    - "Runs" is read as one unbroken run. Ink summed across a row passes on the outlines of things standing on a top (the counter's kettle, the desk's lamp).
+    - The 25 rejects are in `BOX_CUT_REJECTED` with what the sheet showed. Eight are a cut in the wrong place. Seventeen have no line to find: round or corner-on art, a shade step between top and front (the three blocks), or an edge broken by what stands on it (the trophies, the dining table's runner).
+    - So §2.4's "about 44 boxes" is 19 today, and the 25 stay cards. Raising it needs either a hand-confirmed cut the rule does not measure (the field's comment forbids that today) or a redraw with an outline under the top.

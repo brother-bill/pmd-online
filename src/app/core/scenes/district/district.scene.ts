@@ -290,6 +290,12 @@ export abstract class DistrictScene extends BaseScene {
     /** The save-level evolution prompt for the currently mounted walker. */
     private rosterIdentitySubscription?: Subscription;
     /** Coalesces close/event bursts while a replacement atlas is loading. */
+    /**
+     * The roster entry the walker is drawn as, kept as each arrival and each
+     * leader swap applies it (`applyLeaderAppearance`): its species and coat
+     * are what a second renderer of this map (the home's 3D view) draws.
+     */
+    protected leader?: PmdRosterEntry;
     private leaderRefresh?: Promise<void>;
     private leaderRefreshQueued = false;
 
@@ -610,6 +616,7 @@ export abstract class DistrictScene extends BaseScene {
 
     /** Bind the current roster identity even when two leaders share a species. */
     protected async applyLeaderAppearance(leader?: PmdRosterEntry): Promise<void> {
+        this.leader = leader;
         this.releaseAppearance?.();
         const player = this.player;
         if (!leader) {

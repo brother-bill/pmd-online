@@ -2,6 +2,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { HomeStyleId } from '../../../shared/config/home-style.config';
+import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { SpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import type { YardGroundCut } from '../../../shared/lib/home/yard-ground';
 import { FullViewHost } from '../full-view/full-view-host';
 import { HomeRendererPreferenceService } from './home-renderer-preference.service';
@@ -49,6 +51,59 @@ export interface Home3dSceneFacts {
 }
 
 /**
+ * A body in the room this frame (doc 58 §1.2). `x`/`y` are cell-space px:
+ * the room scene's world px minus `ROOM_ORIGIN` (`room-map.ts`), the origin
+ * `propDrawBox` draws furniture from, so the 3D view maps a body exactly as
+ * it maps a piece. The point is the body's feet.
+ */
+export interface Home3dActorFrame {
+    readonly species: string;
+    readonly variant: SpriteVariant;
+    readonly x: number;
+    readonly y: number;
+    readonly dir: Direction8;
+    readonly moving: boolean;
+}
+
+/** A ghost or a resident: an actor with a stable id to key its billboard on. */
+export interface Home3dKeyedActorFrame extends Home3dActorFrame {
+    readonly id: string;
+}
+
+/**
+ * What the room scene is showing RIGHT NOW (doc 58 §1.2), read by the 3D view
+ * once per animation frame. The scene keeps simulating — body, colliders,
+ * door, verbs, presence — and this is everything a renderer needs of it.
+ *
+ *  - `leader`: our walker. `sitting` is the seat verb (the walker stands on
+ *    the chair's cell, input locked); `running` is the sprint, only while
+ *    moving.
+ *  - `ghosts`: the party-mates in THIS room, filtered exactly as the scene's
+ *    own ghosts are (`roomPeers`), each in its town coat.
+ *  - `residents`: who lives here, where they have wandered to.
+ *  - `prompt`: the walk-up prompt's text and the point it anchors to, or
+ *    null whenever the 2D prompt is hidden.
+ *  - `roomId`: the room as presence names it (`'tent'` for the tent).
+ */
+export interface Home3dRoomFrame {
+    readonly roomId: string;
+    readonly leader: Home3dActorFrame & { readonly running: boolean; readonly sitting: boolean };
+    readonly ghosts: readonly Home3dKeyedActorFrame[];
+    readonly residents: readonly Home3dKeyedActorFrame[];
+    readonly prompt: { readonly text: string; readonly x: number; readonly y: number } | null;
+}
+
+/**
+ * What a room scene registers (`attachScene`): the facts read once when the
+ * view opens, and the frame read every animation frame. `frame()` is null
+ * while the scene has no walker to report.
+ */
+export interface Home3dSceneSource {
+    facts(): Home3dSceneFacts;
+    frame(): Home3dRoomFrame | null;
+}
+
+/**
  * The home's 3D view (ticket #1583, step 2): whether it is up, and the one
  * way to put it up or take it down — the same `FullViewHost` as the pond's
  * lake, mounted by `phaser-game.component.html` while
@@ -63,7 +118,7 @@ export interface Home3dSceneFacts {
 export class Home3dOverlayService extends FullViewHost {
     private readonly preference = inject(HomeRendererPreferenceService);
     private readonly forced = signal(false);
-    private source: (() => Home3dSceneFacts) | null = null;
+    private source: Home3dSceneSource | null = null;
 
     /** The switch: the balance flag, or a test page that forced it on. */
     readonly enabled = computed(() => BALANCE.home3dEnabled || this.forced());
@@ -92,10 +147,11 @@ export class Home3dOverlayService extends FullViewHost {
 
     /**
      * The room scene reports what it is drawing while a room is open; the
-     * returned function reports it gone. Read when the view opens, so the
-     * picture is the room as it stood when the player switched.
+     * returned function reports it gone. Its facts are read when the view
+     * opens, so the picture is the room as it stood when the player
+     * switched; its frame is read as often as the view draws.
      */
-    attachScene(source: () => Home3dSceneFacts): () => void {
+    attachScene(source: Home3dSceneSource): () => void {
         this.source = source;
         return () => {
             if (this.source === source) this.source = null;
@@ -104,6 +160,11 @@ export class Home3dOverlayService extends FullViewHost {
 
     /** The scene's facts, or null with no room scene up (the view draws the style default, nobody home). */
     sceneFacts(): Home3dSceneFacts | null {
-        return this.source?.() ?? null;
+        return this.source?.facts() ?? null;
+    }
+
+    /** The room as it stands this frame, or null with no room scene (or no walker) up. */
+    roomFrame(): Home3dRoomFrame | null {
+        return this.source?.frame() ?? null;
     }
 }
