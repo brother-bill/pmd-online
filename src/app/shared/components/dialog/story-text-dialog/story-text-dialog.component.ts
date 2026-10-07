@@ -574,7 +574,12 @@ export class StoryTextDialogComponent {
         return typeof raw === 'string' ? { text: raw } : raw;
     });
 
-    protected readonly speaker = computed(() => this.currentLine().speaker ?? null);
+    /**
+     * Who is speaking the line on screen. Public for `StorySayService`'s
+     * `currentSpeaker()`: the boss scene's camera pans to the speaker when the
+     * whole cast cannot be framed (boss-scene-camera.ts).
+     */
+    readonly speaker = computed(() => this.currentLine().speaker ?? null);
 
     /** This line's rank badge, when it is a rank-up line (doc 04 §Badges). */
     protected readonly badge = computed(() => this.currentLine().badge ?? null);

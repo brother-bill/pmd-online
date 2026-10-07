@@ -1,0 +1,248 @@
+/**
+ * The boss-floor framing audit (owner playtest 2026-10-07): stage every boss
+ * floor's scene on a set of screens and ask whether the player can see the
+ * boss while it talks.
+ *
+ * What is REAL here, read from the code the game runs:
+ *
+ * - the arena and the cast's tiles — `buildBossArena(boss.count)` and the
+ *   staging helpers the scene itself calls (`boss-cutscene-staging.ts`);
+ * - every boss's sprite frame — its Idle frame from the CDN, frozen in
+ *   `fixtures/sprite-frame-sizes.json` (`pnpm run emit:sprite-frames`);
+ * - the camera's answer — `frameCast` / `frameSpeaker` with the shipped
+ *   `BALANCE.bossSceneCamera` and `dungeonZoom.base`;
+ * - the story box's place on the page — `estimateStoryBoxCovers`, from the
+ *   dialog's own authored numbers and `computeUiScaleVars`;
+ * - the canvas's box on each screen — the rules in phaser-game.component
+ *   (`deviceGameWidth`, the touch portrait/landscape containers, FIT).
+ *
+ * What is MODELLED, because measuring it needs a browser: the story box's
+ * height (a two-line box — `BALANCE.bossSceneCamera.storyBoxDesignPx`; the
+ * live scene re-measures the real one) and the HUD's two top corners
+ * (`HUD_TOP_LEFT_DESIGN` / `HUD_TOP_RIGHT_DESIGN` below, design px; the
+ * live scene measures the real elements). A party member's frame is the
+ * roster's median Idle frame.
+ */
+
+import { BALANCE } from '../app/shared/config/balance.config';
+import { DUNGEON_REGISTRY } from '../app/shared/config/dungeon-registry';
+import { DungeonConfig, tileToWorld } from '../app/shared/config/dungeon.config';
+import { computeUiScaleVars } from '../app/shared/config/ui-scale.config';
+import { buildBossArena } from '../app/shared/lib/dungeon/boss/boss-arena-builder';
+import {
+    bossCutsceneCenter,
+    bossCutsceneFlanks,
+    bossCutsceneTile,
+} from '../app/shared/lib/dungeon/boss/boss-cutscene-staging';
+import type { CameraFraming, CanvasBox, Cover, FramingView, Rect } from '../app/shared/lib/dungeon/cutscene/cutscene-framing';
+import {
+    cssToViewRect,
+    frameCast,
+    frameSpeaker,
+    legibleMinZoom,
+    rectAround,
+    rectInClearView,
+} from '../app/shared/lib/dungeon/cutscene/cutscene-framing';
+import type { CssRect } from '../app/shared/lib/dungeon/cutscene/scene-covers';
+import { estimateStoryBoxCovers } from '../app/shared/lib/dungeon/cutscene/scene-covers';
+import type { FrameSize, SpriteFrameSizes } from './sprite-frames';
+
+/** A screen the audit stages every floor on. */
+export interface AuditScreen {
+    name: string;
+    width: number;
+    height: number;
+    /** A touch device: the game's aspect follows the screen (phaser-game.component). */
+    touch: boolean;
+}
+
+/**
+ * The screens: the smallest supported viewport both ways up (320x480 is
+ * `ui-scale.config.spec.ts`'s "smallest supported"), a common phone both
+ * ways up, the smallest desktop window that spec checks, and the design size.
+ */
+export const AUDIT_SCREENS: readonly AuditScreen[] = [
+    { name: '320x480 phone portrait (smallest supported)', width: 320, height: 480, touch: true },
+    { name: '480x320 phone landscape (smallest supported, turned)', width: 480, height: 320, touch: true },
+    { name: '390x844 phone portrait', width: 390, height: 844, touch: true },
+    { name: '844x390 phone landscape', width: 844, height: 390, touch: true },
+    { name: '960x540 desktop window', width: 960, height: 540, touch: false },
+    { name: '1920x1080 desktop', width: 1920, height: 1080, touch: false },
+];
+
+/** Party sizes staged: alone, a full first flank row, a full party. */
+export const AUDIT_PARTY_SIZES: readonly number[] = [1, 5, BALANCE.partyMaxPlayers];
+
+/**
+ * The HUD's top-left block (status panel + minimap, `.top-bar`) and the
+ * right rail (party sidebar), design px. Approximations — see the header.
+ */
+const HUD_TOP_LEFT_DESIGN = { x: 16, y: 16, width: 560, height: 240 };
+const HUD_TOP_RIGHT_DESIGN = { right: 16, y: 16, width: 170, height: 240 };
+
+const GAME_HEIGHT = 1080;
+
+/** The game's size and the canvas's on-page box on `screen`. */
+export function stageScreen(screen: AuditScreen): { gameWidth: number; canvas: CanvasBox } {
+    const { width: vw, height: vh } = screen;
+    if (screen.touch) {
+        // deviceGameWidth: the long/short aspect, clamped to 16:9..22:9.
+        const aspect = Math.min(Math.max(Math.max(vw, vh) / Math.min(vw, vh), 16 / 9), 22 / 9);
+        const gameWidth = Math.round((GAME_HEIGHT * aspect) / 2) * 2;
+        if (vh > vw) {
+            // Portrait: the canvas is pinned to the top at full width.
+            return { gameWidth, canvas: { left: 0, top: 0, width: vw, height: (vw * GAME_HEIGHT) / gameWidth } };
+        }
+        return { gameWidth, canvas: fit(vw, vh, gameWidth) };
+    }
+    return { gameWidth: 1920, canvas: fit(vw, vh, 1920) };
+}
+
+/** Phaser FIT, centred in a `vw` x `vh` box. */
+function fit(vw: number, vh: number, gameWidth: number): CanvasBox {
+    const scale = Math.min(vw / gameWidth, vh / GAME_HEIGHT);
+    const width = gameWidth * scale;
+    const height = GAME_HEIGHT * scale;
+    return { left: (vw - width) / 2, top: (vh - height) / 2, width, height };
+}
+
+/** The HUD corners as CSS rects over `canvas` (design space: `--ui-scale`). */
+function hudCovers(canvas: CanvasBox, uiScale: number): CssRect[] {
+    const boxWidth = canvas.width / uiScale;
+    const left: CssRect = {
+        left: canvas.left + HUD_TOP_LEFT_DESIGN.x * uiScale,
+        top: canvas.top + HUD_TOP_LEFT_DESIGN.y * uiScale,
+        width: HUD_TOP_LEFT_DESIGN.width * uiScale,
+        height: HUD_TOP_LEFT_DESIGN.height * uiScale,
+    };
+    const right: CssRect = {
+        left: canvas.left + (boxWidth - HUD_TOP_RIGHT_DESIGN.right - HUD_TOP_RIGHT_DESIGN.width) * uiScale,
+        top: canvas.top + HUD_TOP_RIGHT_DESIGN.y * uiScale,
+        width: HUD_TOP_RIGHT_DESIGN.width * uiScale,
+        height: HUD_TOP_RIGHT_DESIGN.height * uiScale,
+    };
+    return [left, right];
+}
+
+/** The camera's view on `screen`, with the HUD and the story box over it. */
+export function auditView(screen: AuditScreen): FramingView & { cssPerViewPx: number } {
+    const { gameWidth, canvas } = stageScreen(screen);
+    const vars = computeUiScaleVars(canvas.width, canvas.height);
+    const magnification = Number(vars['--ui-magnification']);
+    const uiScale = Number(vars['--ui-scale']);
+    const view = (rects: CssRect[], edge: Cover['edge']): Cover[] =>
+        rects.flatMap(r => {
+            const at = cssToViewRect(r, canvas, gameWidth, GAME_HEIGHT);
+            return at ? [{ ...at, edge }] : [];
+        });
+    const covers = [
+        ...view(hudCovers(canvas, uiScale), 'top'),
+        ...view(estimateStoryBoxCovers(screen.width, screen.height, magnification), 'bottom'),
+    ];
+    return { width: gameWidth, height: GAME_HEIGHT, covers, cssPerViewPx: canvas.height / GAME_HEIGHT };
+}
+
+/** The roster's median Idle frame (by area) — a party member's body. */
+export function medianIdleFrame(sizes: SpriteFrameSizes): FrameSize {
+    const frames = Object.values(sizes.sprites)
+        .map(s => s.idle)
+        .sort((a, b) => a[0] * a[1] - b[0] * b[1]);
+    return frames[Math.floor(frames.length / 2)];
+}
+
+/** One floor on one screen with one party size. */
+export interface FloorFraming {
+    /** The zoom the cast is framed at, or null when it pans to each speaker. */
+    zoom: number | null;
+    /** The boss is on screen and clear of every cover while it speaks. */
+    bossVisible: boolean;
+}
+
+/** Stage `bossDexNo`'s scene and frame it the way `BossSceneCamera` does. */
+export function frameFloor(
+    bossCount: number,
+    bossFrame: FrameSize,
+    partyFrame: FrameSize,
+    partySize: number,
+    view: FramingView,
+    cssPerViewPx: number,
+): FloorFraming {
+    const arena = buildBossArena(bossCount);
+    const center = bossCutsceneCenter(arena);
+    const bossTile = bossCutsceneTile(arena);
+    const tiles = [center, ...bossCutsceneFlanks(center, partySize - 1)];
+    const body = (t: { x: number; y: number }, frame: FrameSize): Rect =>
+        rectAround(tileToWorld(t.x), tileToWorld(t.y), frame[0], frame[1]);
+    const boss = body(bossTile, bossFrame);
+    const cast = [boss, ...tiles.map(t => body(t, partyFrame))];
+    const tuning = BALANCE.bossSceneCamera;
+    const whole = frameCast(cast, view, {
+        baseZoom: BALANCE.dungeonZoom.base,
+        minZoom: legibleMinZoom(tuning.minZoom, tuning.minTileCssPx, DungeonConfig.TILE.TILE_SIZE, cssPerViewPx),
+        zoomStep: tuning.zoomStep,
+        marginPx: tuning.marginPx,
+    });
+    if (!whole) throw new Error('an empty cast');
+    // The pan fallback: what the screen shows while the BOSS speaks.
+    const shown: CameraFraming = whole.fits ? whole : frameSpeaker(boss, view, whole.zoom, tuning.marginPx);
+    return { zoom: whole.fits ? whole.zoom : null, bossVisible: rectInClearView(boss, shown, view) };
+}
+
+/** A floor's row in the committed report. */
+export interface FloorReport {
+    dungeon: string;
+    boss: string;
+    /**
+     * Per screen name, one cell per party size: `"x1 4 · x5 3.5 · x8 pans"` —
+     * the zoom the whole cast is framed at, or `pans` where it cannot fit at
+     * the legibility floor and the camera goes to each speaker instead.
+     */
+    screens: Record<string, string>;
+}
+
+export interface BossSceneReport {
+    /** Every floor staged, in registry order. */
+    checked: FloorReport[];
+    /** Floors with no frame data (no CDN sprite) — not staged. */
+    unchecked: string[];
+    /** `dungeon @ screen x party` where the boss is NOT visible while speaking. */
+    bossHidden: string[];
+}
+
+/** `dungeon @ screen x party` wherever the cast does not fit and the camera pans. */
+export function pansIn(report: BossSceneReport): string[] {
+    return report.checked.flatMap(row =>
+        Object.entries(row.screens).flatMap(([screen, cells]) =>
+            cells
+                .split(' · ')
+                .filter(cell => cell.endsWith(' pans'))
+                .map(cell => `${row.dungeon} @ ${screen} x ${cell.slice(1, -' pans'.length)}`),
+        ),
+    );
+}
+
+/** Stage every boss floor in the registry on every audit screen. */
+export function auditBossScenes(sizes: SpriteFrameSizes): BossSceneReport {
+    const partyFrame = medianIdleFrame(sizes);
+    const views = AUDIT_SCREENS.map(screen => ({ screen, view: auditView(screen) }));
+    const report: BossSceneReport = { checked: [], unchecked: [], bossHidden: [] };
+    for (const def of DUNGEON_REGISTRY) {
+        const frames = sizes.sprites[String(def.boss.dexNo).padStart(4, '0')];
+        if (!frames) {
+            report.unchecked.push(`${def.id} (${def.boss.species})`);
+            continue;
+        }
+        const row: FloorReport = { dungeon: def.id, boss: def.boss.species, screens: {} };
+        for (const { screen, view } of views) {
+            const cells: string[] = [];
+            for (const size of AUDIT_PARTY_SIZES) {
+                const result = frameFloor(def.boss.count ?? 1, frames.idle, partyFrame, size, view, view.cssPerViewPx);
+                cells.push(`x${size} ${result.zoom === null ? 'pans' : result.zoom}`);
+                if (!result.bossVisible) report.bossHidden.push(`${def.id} @ ${screen.name} x ${size}`);
+            }
+            row.screens[screen.name] = cells.join(' · ');
+        }
+        report.checked.push(row);
+    }
+    return report;
+}
