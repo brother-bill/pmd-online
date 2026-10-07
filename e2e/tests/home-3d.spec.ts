@@ -218,7 +218,17 @@ test('places a piece by keyboard and by pointer in 3D, and the 2D room draws the
 
     // ── By pointer: take the table with a click, then click the room's
     // cell (1, 3) — a real mouse on the canvas, picked by the raycaster.
-    await dialog.getByRole('button', { name: /^Table,/ }).click();
+    // Taking the chair carried us to Cursor; the windowed Furniture list
+    // is no longer rendered. Return through the editor's own tab before
+    // asking for a palette row, preserving the pointer placement below.
+    await expect(dialog.getByRole('tab', { name: 'Cursor', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(dialog.getByRole('tabpanel', { name: 'Cursor', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('list', { name: 'Furniture', exact: true })).toHaveCount(0);
+    await dialog.getByRole('tab', { name: 'Furniture', exact: true }).click();
+    await expect(dialog.getByRole('tab', { name: 'Furniture', exact: true })).toHaveAttribute('aria-selected', 'true');
+    const furniture = dialog.getByRole('tabpanel', { name: 'Furniture', exact: true });
+    await expect(furniture.getByRole('list', { name: 'Furniture', exact: true })).toBeVisible();
+    await furniture.getByRole('button', { name: /^Table,/ }).click();
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBe('table');
     const point = await page.evaluate(() => (window as any).__pmdTestApi.home3d.cellToClient(1, 3));
     expect(point, 'the 3D view could not project a cell').not.toBeNull();
