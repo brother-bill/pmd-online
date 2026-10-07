@@ -1305,11 +1305,52 @@ the top of the highway. `rhythm-scoring.spec.ts` asserts that ordering.
 
 ---
 
-## §10.6 Multiplayer — the room is shared; the song is still solo
+## §10.6 Multiplayer — dancing together
 
-**Built (2026-09-21):** the room. **Still deferred:** the shared scoreboard.
-The split below is why those are two different questions, and it is the
-original design — what changed is that the first half stopped being theory.
+**Built:** shared presence and wardrobe, discovery, a ready-up lobby, a shared
+song timeline, late joining, relayed note judgements, peer lanes and final
+standings. The original pre-lobby party path (`RhythmService.start()`, shipped
+2026-10-04 in #598) still advertises a song immediately: another party member
+joins that run rather than restarting it. `danceAlone()` stays private.
+
+### Two transports, one identity per dancer
+
+`RHYTHM_TRANSPORT` combines the Trystero party room and Zosma's world `club`
+room. Party-only play needs no world server; the world relay lets strangers
+on the same floor discover and join. Both receive paths validate messages
+with `parseRhythmMessage` before session state changes. Sender identity, run
+identity, authority generation and increasing sequences bind updates; names
+come from presence, never from score packets.
+
+Inside a world's club, the canonical id is the world id, for ourselves and
+party mates whose presence `wid` places them there. The world copy wins and
+the duplicate party copy is dropped. A mate outside that club keeps their
+party id; `authority.coordinatorId` is translated between the two id spaces
+at the party boundary. Roster differences announce arrivals and departures
+once. Mixed parties (members outside the world or in another world) do not
+share the strangers or a complete canonical roster: they can elect separate
+coordinators/runs. The shared server clock supplies their time base; it does
+not make those different run identities equal.
+
+### The song clock and the trust boundary
+
+`ServerClock` samples `GET /pmd/daily`, estimating the server offset at the
+request midpoint, approximately ±RTT/2 under symmetric latency. It advances
+monotonically, re-syncs on return/focus and every 30 minutes while visible.
+This is song synchronization, not a precision beat clock. At run creation or
+join, the session freezes server time minus its monotonic clock; re-syncs
+cannot step the song mid-run. A trusted follower maps a `server` anchor
+directly. Offline/untrusted clients, or a `local` anchor, use NTP-style
+coordinator samples (lowest-RTT fraction, bounded RTT/age, periodic resampling).
+Audio is sought/nudged onto that timeline; local audio remains the judgement
+clock. Late entry keeps the run id and current position; a departed
+coordinator hands over with the same timeline and a new generation.
+
+Scores and hits are self-reported and cosmetic. A peer cannot pay us: rewards
+read only our own machine and settle once per run id. Nothing pays for rank,
+peer score or peer pips; there is no server anti-cheat referee. For unwanted
+strangers, mute & hide excludes their presence and rhythm messages. Party
+mates stay visible, matching the town's rule.
 
 ### What the room does now
 
@@ -1364,9 +1405,9 @@ inside, and across a reload→rejoin. It exits non-zero, like `--items`.
 
 ### The lobby, the dancer cap and the hit relay (2026-10-06)
 
-Session logic only so far (`RhythmSessionService`, spec `rhythm-lobby.spec.ts`);
-the panel is ticket 7 and `RhythmService` is wired by ticket 6. `enter()` is
-unchanged: it is "Dance now", for when nobody else is there.
+`RhythmSessionService`, `RhythmService` and the lobby panel are wired.
+`enter()` remains the immediate-start/late-join path; `openLobby()` is the
+explicit ready-up path. Specs: `rhythm-lobby.spec.ts`, `rhythm-lobby-run.spec.ts`.
 
 - **A lobby is a run in its `lobby` phase.** `openLobby()` joins the one the
   room advertises or proposes one (simultaneous openers resolve like
@@ -1379,7 +1420,7 @@ unchanged: it is "Dance now", for when nobody else is there.
   into a song (WCAG 2.2.1): its lobby reads "started", and `enter()` joins it
   late. A lobby with no start and no membership change for `lobbyIdleMs`
   ends `cancelled`. A host who leaves hands it over, and the last one out ends it.
-- **Cap.** `maxDancers` seats a run, the coordinator included. A joiner in a
+- **Cap.** `maxDancers` seats eight dancers in a run, the coordinator included. A joiner in a
   room with fewer peers than seats cannot meet a full run and just announces
   itself. Otherwise its first update goes to the coordinator ALONE, and the
   reply is the seat, or a targeted `reject 'full'`. Nobody else ever draws a
@@ -1392,10 +1433,14 @@ unchanged: it is "Dance now", for when nobody else is there.
 - **Budget.** Eight dancers over a 60 s song: on the server time base the
   coordinator sends 3/s and everybody else 2/s. On clock samples, followers
   stretch their re-samples (`coordinatorClockRepliesPerSec`) so the
-  coordinator stays at ~3.8/s, inside the relay's 6/s.
+  coordinator stays at ~3.8/s, inside the relay's 6/s. These are sender
+  rates, not total relay cost: world broadcasts fan out room-wide, including
+  spectators. Eight dancers emit roughly 17 messages/s on server time; in a
+  50-player club that is about 833 deliveries/s (17 × 49), before presence
+  and other room traffic. The eight-seat cap bounds senders, not recipients.
 
-**`RhythmService` in the lobby (ticket 6).** The run orchestrator follows the
-session's lobby; the star reaches it through the choices below (ticket 7).
+**`RhythmService` in the lobby.** The run orchestrator follows the
+session's lobby; the star reaches it through the choices below.
 Spec: `rhythm-lobby-run.spec.ts`.
 
 - `openLobby(chartId)` loads and clips the chart, fingerprints it and starts
@@ -1412,7 +1457,7 @@ Spec: `rhythm-lobby-run.spec.ts`.
   forwards as `{ note, judgement }` through `session.report` in a synced run.
   The payout is unchanged: our own machine, once per `runId`.
 
-**The lobby panel and the star's choices (ticket 7, 2026-10-06).** Specs:
+**The lobby panel and the star's choices (2026-10-06).** Specs:
 `rhythm-lobby-panel.spec.ts` (the panel per mode, the live region, the pad),
 `club-lobby.spec.ts` (the star's choice), and the `roomRun` / `choose` blocks
 of `rhythm-lobby.spec.ts` / `rhythm-lobby-run.spec.ts`.
@@ -1512,49 +1557,32 @@ fed by `participants` for the run `RhythmService.resultRunId` names; specs
   opened one first. Alone, it starts the song at once as before. The pad claim
   and the Again → Leave walk are unchanged.
 
-### What is still deferred, and why it is cheap
+### Independent judgement and late entry
 
-The shape that makes the scoreboard a bolt-on is one sentence: **every
-player's run is an independent, locally-scored machine.** Nothing in
-`RhythmMachine` reads another player's state; nothing in it needs an
-acknowledgement. That matters here more than usual, because peer→host intents
-in this app have **no ack and no retry** — a design that needed a peer's press
-to reach the host would drop notes on a bad connection and score them as
-misses.
+Every player's run is an independent, locally-scored `RhythmMachine`.
+Neither a peer's press nor a host acknowledgement is needed to judge a note.
+The scoreboard relays scalar progress every `scoreIntervalMs` (500 ms), with
+bounded hit batches; a dropped update leaves a stale row or missing pips,
+never a local miss. Final rows remain for the results standings.
 
-**Mid-song join** is already implemented, because it is the part that would
-have forced a rewrite: `new RhythmMachine(chart, RHYTHM, joinAtMs)` marks every
-note already past its window as **`skipped`**.
-
-- Skipped notes are **excluded from accuracy** — you are not judged on music
-  you were not in the room for, so a late joiner can still earn an S for the
-  bars they played.
-- Skipped notes are **not excluded from score or money**, which are absolute
-  tallies. So a player who jumps in at the last chorus honestly loses to
-  someone who danced the whole song — exactly the outcome the owner asked for
-  ("people who jump in start from 0 and will likely lose to the existing
-  player which is fine").
-
-What the SCOREBOARD still costs (step 1 is done — it is the room above):
-
-1. ~~A `presence: 'club'` tag: `SCENE_REGISTRY` row, the `PresenceLocation`
-   union, the sidebar label — the three places doc 32 §6 already names.~~
-   Built 2026-09-21, plus the ghosts and the wardrobe that ride on it.
-2. A broadcast of `RhythmSnapshot` (already plain JSON, already the exact
-   scoreboard row: score, combo, tally) on a slow cadence — once a second is
-   ample; it is a leaderboard, not a simulation. A dropped snapshot costs a
-   stale row and nothing else, which is why no ack is needed.
-3. `joinAtMs` from the host's current song position when a peer walks in.
-4. The host's song position as the shared clock, with each client still
-   judging against its OWN audio element — never against the host's number.
-   Latency between two players' speakers is not a thing the host can correct
-   for, and trying would make the game worse for everyone but the host.
-
-None of that touches scoring. That is the whole point of the split.
+`new RhythmMachine(chart, RHYTHM, joinAtMs)` marks notes already past their
+window as `skipped`. They are excluded from accuracy, so a late joiner can
+earn an S for the bars they played. Score and money are absolute tallies,
+so joining at the last chorus earns less than dancing the whole song. The
+shared timeline supplies `joinAtMs`, while each client judges against its
+own audio. Nothing in the shared board changes scoring or pays a rank.
 
 ---
 
 ## §10.7 Accessibility (WCAG 2.2 AA)
+
+The lobby uses polite status announcements for opening/joining, grouped member
+arrivals/readiness/departures, the start once, refusals and "The song started
+without you". Countdown redraws and hit pips announce nothing. There is no
+forced timer: ready is explicit, unready cancels auto-start, and a host Start
+includes only ready members. A waiting member keeps the join-late choice;
+focus stays put when someone else acts. The idle cancellation closes a stale
+lobby without starting its waiting players.
 
 - **1.4.1 Use of Colour.** A lane is identified by its fixed screen position,
   by a glyph (`◀ ▼ ▲ ▶`) drawn on **both** its receptor and every note in it,
@@ -1594,9 +1622,11 @@ lights, an RGB floor, reflections, a bar and fifteen dancing Pokémon (§10.4,
 §10.4b); the star dancer's entry point; the real 245-note Stadium Rave chart
 and the generator that made it; 90-odd unit tests over the parts that have to
 be right; and, since 2026-09-21/22, the shared ROOM — presence, peer ghosts,
-and the wardrobe replicated onto them and into the floor (§10.6).
+and the wardrobe replicated onto them and into the floor (§10.6). Shared
+runs, both transports, the lobby, clock fallback, hit relay, preview lanes
+and standings are built too; the scoreboard is no longer deferred.
 
-**Deferred, deliberately:** the shared scoreboard (§10.6); a second song (the registry is a file name, so it is a chart plus a
+**Deferred, deliberately:** a second song (the registry is a file name, so it is a chart plus a
 row); per-note SFX (the music is the feedback, and a click per note fights the
 song — worth a playtest before adding); hold/slide notes (the format has room:
 a `d` duration field would be additive); a difficulty selector (the windows are
@@ -1612,7 +1642,27 @@ into the world (§10.4a), which belongs to whoever owns the district map.
 them pure, none of them building a canvas. The last one covers the shared room
 (§10.6): the registry tag, the ghost reconcile against scene doubles, and what
 the club puts on the wire about what you are wearing. What it cannot cover is
-two browsers disagreeing — that is `mp-two-clients.mjs --stadium`.
+two browsers disagreeing — the wardrobe probe is
+`mp-two-clients.mjs --stadium`.
+
+The shared-song unit guards include `rhythm-session.service.spec.ts`,
+`rhythm-transport.spec.ts`, `rhythm-lobby.spec.ts`, `rhythm-lobby-run.spec.ts`,
+`rhythm-peer-lanes.spec.ts`, `rhythm-standings.spec.ts` and
+`rhythm-results-input.spec.ts`. They cover the transport/id rules, time base,
+lobby membership, ready/start/late-join behavior, relayed pips and final rows.
+
+`node scripts/mp-two-clients.mjs --stadium-dance` against
+`ng serve --port 4201` launches two separate Chromium processes in one party.
+It first checks the pre-lobby immediate-start path, then the lobby notice and
+join, all-ready auto-start with the same run id and positions within clock
+error, each client's relayed hits at the other client's pressed chart indices,
+and both final standings. A second lobby checks B leaving mid-song without
+restarting A; a third starts with B unready and checks the Join the song offer
+without forcing B into play. Lane presses use the real service judgement path,
+not injected score/hit packets. Failures exit non-zero. Boot uses the normal
+dev gate or `environment.debugHooks` in a built test app, never `?debug`.
+Fleet jobs write/lint/typecheck the probe but leave browser execution to CI;
+a committed scenario alone is not evidence that it passed in two browsers.
 
 Worth calling out three:
 

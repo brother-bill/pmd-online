@@ -1981,9 +1981,29 @@ export class TestApiService {
              * `participants`, ours (`self: true`) included. Both are null / []
              * for a solo run. Two clients in one run read the same `runId`.
              */
+            /** Lobby actions use the overlay's service path, without canvas clicks. */
+            rhythmOpenLobby: () => this.rhythm.openLobby(),
+            rhythmSetReady: (ready: boolean) => this.rhythm.setReady(ready),
+            rhythmStartLobby: () => this.rhythm.startLobby(),
+            /** The pre-lobby party path: start now, or join the advertised song late. */
+            rhythmStart: () => this.rhythm.start(),
+            rhythmQuit: () => this.rhythm.quit(),
+            rhythmClose: () => this.rhythm.close(),
+            rhythmLobby: () => ({
+                lobby: this.rhythm.lobby(),
+                roomRun: this.rhythm.roomRun(),
+                syncStatus: this.rhythm.syncStatus(),
+            }),
+            /** A Map must become entries to survive browser-probe serialisation. */
+            rhythmPeerHits: () => [...this.rhythm.peerHits()].map(([peerId, hits]) => ({ peerId, hits })),
             rhythmSession: () => ({
                 activeRun: this.rhythm.activeRun(),
                 participants: this.rhythm.participants(),
+                songMs: this.rhythm.songMs(),
+                phase: this.rhythm.phase(),
+                snapshot: this.rhythm.snapshot(),
+                resultRunId: this.rhythm.resultRunId(),
+                clockMaxRttMs: BALANCE.stadiumSync.clockMaxRttMs,
             }),
 
             /**
