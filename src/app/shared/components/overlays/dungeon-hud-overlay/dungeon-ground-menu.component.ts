@@ -571,10 +571,11 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
-            /* A light red: Material's 500 (#f44336) is 3.7:1 on the panel,
-               under AA for a 12px label. */
+            /* A light red: Material's 500 (#f44336) was 3.7:1 on the panel,
+               under AA for a 12px label, and this has to clear 4.5:1 on the
+               cursor row's wash too (menu-panel.layout.spec). */
             .move-pp.empty {
-                color: #ff8a80;
+                color: #ffabab;
                 opacity: 1;
             }
 
