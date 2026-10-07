@@ -2705,6 +2705,9 @@
                 }
             },
             "view3d": {
+                "walk-hint-binding": "{{binding}} を押すか「2D表示」を選ぶと、2Dに戻れます。",
+                "walk-hint-chip": "「2D表示」を選ぶと、2Dに戻れます。",
+                "walk-hint-dismiss": "表示のヒントを閉じる",
                 "title": "3Dで見るおうち",
                 "intro": "3Dで部屋をもようがえできます。ここで置いたものは2D表示にも置かれます。",
                 "to-2d": "2D表示",

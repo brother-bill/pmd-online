@@ -2705,6 +2705,9 @@
                 }
             },
             "view3d": {
+                "walk-hint-binding": "Pulsa {{binding}} o elige «Vista 2D» para volver a 2D.",
+                "walk-hint-chip": "Elige «Vista 2D» para volver a 2D.",
+                "walk-hint-dismiss": "Cerrar consejo de vista",
                 "title": "Tu casa en 3D",
                 "intro": "Decora tu habitación en 3D. Todo lo que coloques aquí también está en la vista 2D.",
                 "to-2d": "Vista 2D",
