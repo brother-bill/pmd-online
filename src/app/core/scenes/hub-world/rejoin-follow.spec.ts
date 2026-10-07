@@ -191,4 +191,10 @@ describe('ownRunResume', () => {
     it('never invents a pit party for a story run', () => {
         expect(ownRunResume(parked(), 2)).not.toHaveProperty('pitParty');
     });
+
+    it('keeps Well rested’s bigger belly on any floor — it belongs to the run (doc 58 §4.2)', () => {
+        expect(ownRunResume(parked({ restedBellyBonus: 20 }), 2).restedBellyBonus).toBe(20);
+        expect(ownRunResume(parked({ restedBellyBonus: 20 }), 4).restedBellyBonus).toBe(20);
+        expect(ownRunResume(parked(), 2)).not.toHaveProperty('restedBellyBonus');
+    });
 });

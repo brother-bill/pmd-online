@@ -32,6 +32,12 @@ export interface FurnitureSetDef {
     id: FurnitureSetId;
     /** i18n display-name key (`story.home.sets.<id>`). */
     nameKey: string;
+    /**
+     * i18n key for what `effects` does to the room, in words — the tail of
+     * the editor's "Set complete: … — fireflies drift here now" and of a
+     * finished row in its Sets pane (`story.home.set-effects.<id>`).
+     */
+    effectKey: string;
     /** Furniture ids, in the order a Sets panel lists them. */
     members: readonly string[];
     /** Distinct members a room needs placed for the set to be complete. */
@@ -44,6 +50,7 @@ export const FURNITURE_SETS: readonly FurnitureSetDef[] = [
     {
         id: 'cottage',
         nameKey: 'story.home.sets.cottage',
+        effectKey: 'story.home.set-effects.cottage',
         members: [
             'cottage_acorn_lamp',
             'cottage_birdhouse',
@@ -58,6 +65,7 @@ export const FURNITURE_SETS: readonly FurnitureSetDef[] = [
     {
         id: 'cafe',
         nameKey: 'story.home.sets.cafe',
+        effectKey: 'story.home.set-effects.cafe',
         members: [
             'cafe_bread_basket',
             'cafe_cake_stand',
@@ -72,6 +80,7 @@ export const FURNITURE_SETS: readonly FurnitureSetDef[] = [
     {
         id: 'crystal',
         nameKey: 'story.home.sets.crystal',
+        effectKey: 'story.home.set-effects.crystal',
         members: [
             'crystal_cluster',
             'crystal_geode',
@@ -86,6 +95,7 @@ export const FURNITURE_SETS: readonly FurnitureSetDef[] = [
     {
         id: 'music',
         nameKey: 'story.home.sets.music',
+        effectKey: 'story.home.set-effects.music',
         members: ['music_drum', 'music_gramophone', 'music_guitar', 'music_harp', 'music_stand', 'music_violin'],
         minPieces: 4,
         effects: { ambience: 'music', mood: 'lively' },
@@ -93,6 +103,7 @@ export const FURNITURE_SETS: readonly FurnitureSetDef[] = [
     {
         id: 'spooky',
         nameKey: 'story.home.sets.spooky',
+        effectKey: 'story.home.set-effects.spooky',
         members: [
             'spooky_candelabra',
             'spooky_cauldron',
@@ -107,6 +118,7 @@ export const FURNITURE_SETS: readonly FurnitureSetDef[] = [
     {
         id: 'winter',
         nameKey: 'story.home.sets.winter',
+        effectKey: 'story.home.set-effects.winter',
         members: [
             'winter_candy_cane',
             'winter_cocoa',
