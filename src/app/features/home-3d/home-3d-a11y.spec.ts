@@ -47,6 +47,9 @@ const transStub = {
 };
 
 async function configure() {
+    // A player who chose 2D: these start in the 2D editor and switch by its
+    // toggle. With nothing stored the editor would open straight into 3D.
+    localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '2d');
     const save = new FakeHomeSave();
     save.storage.push({ itemId: 'table', qty: 2, lockedQty: 0 });
     await TestBed.configureTestingModule({

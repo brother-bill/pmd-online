@@ -221,19 +221,23 @@ is never seen edge-on.
   (`core/services/home/home-editor.store.ts`). A placement made in 3D is the
   same `PlacedItem`, and the same rules check it.
 - **The toggle is device-local**, as the café's renderer choice was, and
-  **2D is the default**.
+  **3D is the default** on a device that can draw it (owner playtest
+  2026-10-07; it was 2D until then).
 - **Nothing is reachable only in 3D.** Every verb, station and piece works
   in 2D. The 3D view is a way of looking at the home, not a second home.
 
 **Built (2026-10-06, ticket #1583 steps 2 and 3): the view, and editing in
-it. `BALANCE.home3dEnabled` is on since step 3; 2D stays the default.**
+it. `BALANCE.home3dEnabled` is on since step 3. Since 2026-10-07 the editor
+opens in 3D for a player who has never chosen.**
 
 - **The toggle** is a native button in the home editor, "3D view", with
   `aria-pressed` and its own bindable action `home.view-3d` (V / L3). The 3D
   view's bar mirrors it with "2D view", and Escape, B and V lead back too.
   The choice is stored in `localStorage` `pmd:home-renderer`
-  (`HomeRendererPreferenceService`), never in the save or on the wire. An
-  editor opened by a player who left it in 3D opens in 3D. On a device that
+  (`HomeRendererPreferenceService`), never in the save or on the wire, and
+  only when the player presses the toggle. With nothing stored the editor
+  opens in 3D; a stored choice wins once made. The 3D chunk is still fetched
+  only when the editor opens. On a device that
   fails the gate (`core/services/home/home-3d-capability.ts`: save-data, or no
   WebGL 2) the button is disabled and the reason is shown beside it. With the
   flag off, neither the button nor its Controls row exists.

@@ -1267,8 +1267,14 @@ describe('HomeEditorComponent — a refusal reaches the screen, not only the rea
 describe('HomeEditorComponent — the 2D/3D toggle', () => {
     const SHIPPED_HOME_3D = BALANCE.home3dEnabled;
 
-    async function setup3d(opts: { enabled?: boolean; block?: Home3dDeviceBlock | null; stored?: '2d' | '3d' } = {}) {
-        if (opts.stored) localStorage.setItem(HOME_RENDERER_STORAGE_KEY, opts.stored);
+    /**
+     * `stored` defaults to '2d' — a player who chose 2D, which is where the
+     * toggle's own tests start. `null` is a player who never chose, who gets
+     * the default (3D, on a device that can).
+     */
+    async function setup3d(opts: { enabled?: boolean; block?: Home3dDeviceBlock | null; stored?: '2d' | '3d' | null } = {}) {
+        const stored = opts.stored === undefined ? '2d' : opts.stored;
+        if (stored) localStorage.setItem(HOME_RENDERER_STORAGE_KEY, stored);
         // The flag ships on (step 3); "off" is the balance knob turned down for one test.
         (BALANCE as { home3dEnabled: boolean }).home3dEnabled = opts.enabled ?? true;
         const device = vi.fn(() => opts.block ?? null);
@@ -1380,11 +1386,61 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
 
         const blocked = await setup3d({ stored: '3d', block: 'no-webgl' });
         expect(blocked.home3d.isOpen()).toBe(false);
-        TestBed.resetTestingModule();
-        localStorage.removeItem(HOME_RENDERER_STORAGE_KEY);
+    });
 
-        const fresh = await setup3d();
-        expect(fresh.home3d.isOpen()).toBe(false);
+    /**
+     * The default view (owner playtest 2026-10-07: "the 3D view should be
+     * the DEFAULT view"). Three players: one who never chose, one who chose
+     * 2D, one whose device cannot draw 3D.
+     */
+    describe('the default view', () => {
+        it('opens in 3D for a player who never chose, without storing a choice for them', async () => {
+            const ui = await setup3d({ stored: null });
+            expect(ui.home3d.isOpen()).toBe(true);
+            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
+            // 2D is one press away on the same labelled toggle — and THAT
+            // press is the choice, remembered from then on.
+            expect(ui.button()!.getAttribute('aria-pressed')).toBe('true');
+            expect(ui.button()!.disabled).toBe(false);
+            ui.fixture.detectChanges();
+            // (This copy is the 2D editor UNDER the surface; the route out is
+            // the surface's "2D view", which is `show2d`.)
+            await ui.home3d.show2d();
+            expect(ui.home3d.isOpen()).toBe(false);
+            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+        });
+
+        it('opens in 2D for a player who chose 2D', async () => {
+            const ui = await setup3d({ stored: '2d' });
+            expect(ui.home3d.isOpen()).toBe(false);
+            expect(ui.button()!.getAttribute('aria-pressed')).toBe('false');
+            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+        });
+
+        it('opens in 2D, with the reason shown, on a device with no WebGL 2', async () => {
+            const ui = await setup3d({ stored: null, block: 'no-webgl' });
+            expect(ui.home3d.isOpen()).toBe(false);
+            expect(ui.button()!.disabled).toBe(true);
+            expect(ui.root.querySelector('.view-reason')?.textContent?.trim()).toBe(
+                'story.home.editor.view-3d-off.no-webgl',
+            );
+            // Nothing stored: the same player on a device that can gets 3D.
+            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
+        });
+
+        it('does not open the 3D view (or fetch its chunk) before the editor opens', async () => {
+            const ui = await setup([], {
+                open: false,
+                providers: [{ provide: HOME_3D_DEVICE, useValue: () => null }],
+            });
+            ui.store.setInsideHouse(true);
+            ui.fixture.detectChanges();
+            // The overlay that @defers the chunk mounts only while isOpen().
+            expect(TestBed.inject(Home3dOverlayService).isOpen()).toBe(false);
+            await ui.store.openEditor();
+            ui.fixture.detectChanges();
+            expect(TestBed.inject(Home3dOverlayService).isOpen()).toBe(true);
+        });
     });
 
     it('takes the 3D view down with the editor it is a view of', async () => {

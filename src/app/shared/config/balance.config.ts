@@ -2348,7 +2348,8 @@ export const BALANCE = {
      * room being decorated, edited in place since step 3 (the editor docks
      * inside it). Off removes the toggle entirely; on still needs the device
      * to pass the capability gate (`core/services/home/home-3d-capability.ts`),
-     * and 2D stays the default until a player picks 3D. The view's own
+     * and 3D is the default until a player picks 2D (owner playtest
+     * 2026-10-07). The view's own
      * numbers live in `home-3d.config.ts`. `__pmdTestApi.home3dOverlay.enable()`
      * forces it on for one page regardless.
      */
