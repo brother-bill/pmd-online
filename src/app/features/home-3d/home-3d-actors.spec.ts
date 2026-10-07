@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import type { Home3dRoomFrame } from '../../core/services/home/home-3d-overlay.service';
+import { HOME_3D } from '../../shared/config/home-3d.config';
+import { HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../shared/config/sprite-animation-sets';
+import { DIRECTION_OFFSETS, DIR_ORDER } from '../../shared/lib/dungeon/grid-util';
+import { CELL_PX } from '../../shared/lib/home/furniture-draw';
+import { home3dActors } from './home-3d-actors';
+
+export function actorFrame(): Home3dRoomFrame {
+    const actor = { species: 'Pikachu', variant: { shiny: true }, x: CELL_PX, y: CELL_PX * 2, dir: 'down' as const, moving: false };
+    return { roomId: 'main', leader: { ...actor, running: false, sitting: false }, ghosts: [{ ...actor, id: 'same' }], residents: [{ ...actor, id: 'same', moving: true }], prompt: null };
+}
+
+describe('home3dActors', () => {
+    it('maps feet, roles, coats and collision-free ids for all actor kinds', () => {
+        const actors = home3dActors({ w: 8, h: 6 }, actorFrame());
+        expect(actors.map(actor => actor.id)).toEqual(['leader', 'peer:same', 'roster:same']);
+        expect(actors.map(actor => actor.animations)).toEqual([HUB_PLAYER_ANIMATIONS, HUB_PLAYER_ANIMATIONS, HUB_NPC_ANIMATIONS]);
+        expect(actors.map(actor => actor.animation)).toEqual(['Idle', 'Idle', 'Walk']);
+        for (const actor of actors) {
+            expect(actor.anchor).toEqual({ x: -3 * HOME_3D.cellWorld, z: -HOME_3D.cellWorld });
+            expect(actor.variant).toEqual({ shiny: true });
+        }
+        expect(home3dActors({ w: 8, h: 6 }, null)).toEqual([]);
+    });
+
+    it('maps every facing through the canonical direction table and retains fractional positions', () => {
+        for (const dir of DIR_ORDER) {
+            const frame = actorFrame();
+            const actor = home3dActors({ w: 8, h: 6 }, { ...frame, leader: { ...frame.leader, dir, x: CELL_PX * 4.25 } })[0];
+            expect(actor.facing).toEqual({ x: DIRECTION_OFFSETS[dir].x, z: DIRECTION_OFFSETS[dir].y });
+            expect(actor.anchor.x).toBe(HOME_3D.cellWorld / 4);
+        }
+    });
+});
