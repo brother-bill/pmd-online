@@ -388,8 +388,7 @@ export class Home3dViewComponent {
                 this.camera = new PmdOrbitCamera({ reducedMotion: this.ui.reduceMotion(), orbit: this.orbitFor(room) });
                 this.controls = new Home3dControls(this.camera, { hover: () => undefined, tap: () => undefined }, home3dCameraRoutes(this.bindings));
             }
-            // The scene needs an optional targetX hook to apply this pivot.
-            // That scene file is outside this ticket's ownership lane.
+            // Step computes the walk follow before the scene reads its target.
             const camera = {
                 step: (dt: number) => this.cameraFrame(dt),
                 targetX: () => this.walk() ? this.followX : null,

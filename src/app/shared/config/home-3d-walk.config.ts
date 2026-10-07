@@ -14,5 +14,7 @@ export function home3dWalkFollowX(current: number, leader: number, roomHalfWidth
     const limit = Math.max(0, roomHalfWidth - visibleHalfWidth);
     const goal = Math.min(limit, Math.max(-limit, leader));
     const blend = reducedMotion ? 1 : 1 - Math.exp(-HOME_3D_WALK.followDamping * dtSec);
-    return current + (goal - current) * blend;
+    // Zooming out or widening the viewport can shrink the allowed span
+    // under an already-following camera. Keep that frame inside it too.
+    return Math.min(limit, Math.max(-limit, current + (goal - current) * blend));
 }

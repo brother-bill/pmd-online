@@ -253,8 +253,8 @@ describe('ControlsDialogComponent', () => {
     it('binds Sprint to a lone Shift — a held action is one key held', () => {
         h = render();
         startCapture(h, 'Sprint (hold)');
-        h.press('v');
-        expect(h.bindings.keysFor(INPUT_ACTIONS.SPRINT)).toEqual(['v']);
+        h.press('k');
+        expect(h.bindings.keysFor(INPUT_ACTIONS.SPRINT)).toEqual(['k']);
 
         startCapture(h, 'Sprint (hold)');
         h.press('Shift', { shiftKey: true });
@@ -275,6 +275,24 @@ describe('ControlsDialogComponent', () => {
         // A modified press binds its key alone: Ctrl+K held is K held.
         h.press('k', { ctrlKey: true });
         expect(h.bindings.keysFor(INPUT_ACTIONS.SPRINT)).toEqual(['k']);
+    });
+
+    it('refuses V for Sprint because the room uses it to switch between 2D and 3D', () => {
+        h = render();
+        const before = h.bindings.keysFor(INPUT_ACTIONS.SPRINT);
+        startCapture(h, 'Sprint (hold)');
+        h.press('v');
+        expect(h.bindings.keysFor(INPUT_ACTIONS.SPRINT)).toEqual(before);
+        expect(h.notice()).toContain('V is already Switch between the 2D and 3D view in Home plot');
+        expect(h.change('Sprint (hold)').textContent?.trim()).toBe('Cancel');
+        expect(findBindingConflict(h.bindings.bindings(), INPUT_ACTIONS.SPRINT, { key: 'v' })).toEqual({
+            action: INPUT_ACTIONS.HOME_VIEW_3D,
+            group: 'plot',
+        });
+        expect(findBindingConflict(h.bindings.bindings(), INPUT_ACTIONS.SPRINT, { button: LibGamepadButton.L3 })).toEqual({
+            action: INPUT_ACTIONS.HOME_VIEW_3D,
+            group: 'plot',
+        });
     });
 
     it('checks Sprint against the plot, where it is live beside the house verbs', () => {
