@@ -63,6 +63,9 @@ import {
 import { describeMove } from '../../../lib/pokemon-data';
 import { AppEvents, EventBus } from '../../../events';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
+import { DIALOG_PAGE_ACTIONS, INPUT_ACTIONS } from '../../../config/input-bindings.config';
+import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { confirmFriendlyFire } from './friendly-fire-confirm';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
@@ -120,12 +123,20 @@ const PAD_ACTIONS = {
     TOGGLE: 'dungeonGroundMenuToggle',
     UP: 'dungeonGroundMenuUp',
     DOWN: 'dungeonGroundMenuDown',
-    /** Console idiom: right enters the selection, left backs out. */
+    /**
+     * Turn the bag's page — and nothing else, on any page of this menu.
+     * Right used to be a second A and Left a second B (the "console idiom"),
+     * which is how a d-pad Right meant to page the bag used the item instead
+     * (owner playtest 2026-10-07). See `turnPage`.
+     */
     LEFT: 'dungeonGroundMenuLeft',
     RIGHT: 'dungeonGroundMenuRight',
     CONFIRM: 'dungeonGroundMenuConfirm',
     BACK: 'dungeonGroundMenuBack',
 } as const;
+
+/** One step of the cursor, from whichever of the four inputs sent it. */
+type MenuDirection = 'up' | 'down' | 'left' | 'right';
 
 @Component({
     selector: 'app-dungeon-ground-menu',
@@ -444,6 +455,7 @@ const PAD_ACTIONS = {
                     [appPmdCursorList]="inventoryItems()"
                     pageSize="auto"
                     arrowsOut="pass"
+                    [pageKeepsRow]="true"
                     #itemList="appPmdCursorList"
                     [ariaLabel]="t(menuState() === 'items' ? 'dungeon.hud.menu.items' : 'dungeon.hud.menu.throw')">
                     @for (slot of itemList.window(); track slot.index) {
@@ -635,6 +647,10 @@ export class DungeonGroundMenuComponent {
     }
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
+    private readonly pageInput = inject(DialogPageInputService);
+    private readonly bindings = inject(InputBindingsService);
+    /** The left stick's last direction, for one step per deflection. */
+    private stickDirection: MenuDirection | null = null;
 
     /** ?debug reserves ESC for the dungeon-generator dialog (scene hotkey). */
     private readonly debugMode = new URLSearchParams(window.location.search).has('debug');
@@ -957,35 +973,56 @@ export class DungeonGroundMenuComponent {
                     return;
                 }
                 if (this.menuState() === 'closed') return;
-                // Tactics page: the d-pad is re-dispatched onto the focused
-                // option as a REAL keydown (doc 29 §3.3), so the listbox's
-                // own navigation serves pad and keyboard from one code path
-                // and a pad binding can never drift from its key.
-                if (
-                    this.menuState() === 'tactics' &&
-                    (event.action === PAD_ACTIONS.UP || event.action === PAD_ACTIONS.DOWN)
-                ) {
-                    this.forwardToTacticList(
-                        event.action === PAD_ACTIONS.UP ? 'ArrowUp' : 'ArrowDown',
-                    );
-                    return;
-                }
                 switch (event.action) {
                     case PAD_ACTIONS.UP:
-                        this.navigateUp();
+                        this.padStep('up');
                         break;
                     case PAD_ACTIONS.DOWN:
-                        this.navigateDown();
+                        this.padStep('down');
                         break;
-                    case PAD_ACTIONS.CONFIRM:
+                    case PAD_ACTIONS.LEFT:
+                        this.padStep('left');
+                        break;
                     case PAD_ACTIONS.RIGHT:
+                        this.padStep('right');
+                        break;
+                    // A is the one pad confirm, B the one pad back: no
+                    // direction is ever either (owner playtest 2026-10-07).
+                    case PAD_ACTIONS.CONFIRM:
                         this.confirmSelection();
                         break;
                     case PAD_ACTIONS.BACK:
-                    case PAD_ACTIONS.LEFT:
                         this.goBack();
                         break;
                 }
+            });
+
+        // The left stick is the d-pad's twin in here: one step per deliberate
+        // deflection, never a repeat (the chat keyboard's rule). Tracked
+        // while the menu is SHUT too, so a stick already held to walk when
+        // START opens the menu is not read as a first step inside it.
+        this.gamepad
+            .analog()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(({ leftStick: { x, y } }) => {
+                const direction = stickDirection(x, y);
+                const fresh = direction !== null && direction !== this.stickDirection;
+                this.stickDirection = direction;
+                if (!fresh || !this.ownsPad()) return;
+                this.padStep(direction);
+            });
+
+        // The triggers (DIALOG_PAGE_*), read off their analog travel by the
+        // one service every paged list shares. The list answers them itself
+        // only while DOM focus is inside it, which this menu's own cursor
+        // never needs — so this answers them the rest of the time, and
+        // stands down when the list would, so one pull is one page.
+        this.pageInput
+            .turns()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(direction => {
+                if (!this.ownsPad() || this.itemList()?.holdsFocus()) return;
+                this.turnPage(direction);
             });
 
         this.destroyRef.onDestroy(() => {
@@ -1022,6 +1059,55 @@ export class DungeonGroundMenuComponent {
         this.gamepad.registerAction(PAD_ACTIONS.BACK, {
             gamepad: { buttons: [LibGamepadButton.B] },
         });
+    }
+
+    /** The pad is ours: the menu is open and nothing is stacked over it. */
+    private ownsPad(): boolean {
+        return (
+            this.menuState() !== 'closed' &&
+            !this.dialogService.hasOpenDialogs() &&
+            !this.store.moveWheelOpen()
+        );
+    }
+
+    /** A d-pad press or a stick deflection — the same step either way. */
+    private padStep(direction: MenuDirection): void {
+        // Tactics page: up/down are re-dispatched onto the focused option
+        // as a REAL keydown (doc 29 §3.3), so the listbox's own navigation
+        // serves pad and keyboard from one code path and a pad binding can
+        // never drift from its key.
+        if (this.menuState() === 'tactics' && (direction === 'up' || direction === 'down')) {
+            this.forwardToTacticList(direction === 'up' ? 'ArrowUp' : 'ArrowDown');
+            return;
+        }
+        if (direction === 'up') this.navigateUp();
+        else if (direction === 'down') this.navigateDown();
+        else this.turnPage(direction === 'right' ? 1 : -1);
+    }
+
+    /**
+     * Turn the bag's page — only that, and only when it has a second page.
+     *
+     * This is ALL Left / Right do, from the keyboard, the d-pad or the stick:
+     * the bag's previous / next page, keeping the cursor on its row, and on
+     * every other page of this menu — or a bag that fits one page — nothing.
+     * Never a confirm and never a back (owner playtest 2026-10-07). Until
+     * then Right was a second Enter and Left a second Backspace on EVERY
+     * page: Right on Wait spent the turn, on a move used it, in Throw threw
+     * the stack, in an item's action list used the item. The ruling would
+     * still let Right OPEN a submenu; nothing does, because no row here
+     * opens one without also being an action.
+     *
+     * A page turn moves the cursor and nothing else: it never submits an
+     * action, so it can never feed the buffered pick (#1574) either.
+     */
+    private turnPage(delta: 1 | -1): boolean {
+        const state = this.menuState();
+        if (state !== 'items' && state !== 'throw') return false;
+        const list = this.itemList();
+        if (!list || list.pageCount() < 2) return false;
+        list.pageBy(delta);
+        return true;
     }
 
     private toggleMenu(): void {
@@ -1079,16 +1165,22 @@ export class DungeonGroundMenuComponent {
         // The tactics listbox owns its own axis: ArrowUp/Down, Home/End,
         // Enter/Space and typeahead are the ngListbox pattern's, and the
         // menu's own walk must stand down rather than run a second cursor
-        // over the same rows. Left/Backspace/Escape are still ours — the
-        // listbox declines the horizontal axis when it is vertical, which
-        // is what leaves a way out (no 2.1.1 keyboard trap).
+        // over the same rows. Backspace/Escape are still ours, which is
+        // what leaves a way out (no 2.1.1 keyboard trap).
         if (this.menuState() === 'tactics' && this.tacticListOwns(event)) return;
 
-        switch (event.key) {
-            case 'Escape':
+        // The page keys come from the binding the bag's page cue is labelled
+        // from (DIALOG_PAGE_*), so a remap cannot make the cue lie. Left
+        // alone when there is no page to turn.
+        const page = this.bindings.actionFor(event, DIALOG_PAGE_ACTIONS);
+        if (page) {
+            if (this.turnPage(page === INPUT_ACTIONS.DIALOG_PAGE_NEXT ? 1 : -1)) {
                 event.preventDefault();
-                this.closeMenu();
-                break;
+            }
+            return;
+        }
+
+        switch (event.key) {
             case 'ArrowUp':
                 event.preventDefault();
                 this.navigateUp();
@@ -1097,14 +1189,20 @@ export class DungeonGroundMenuComponent {
                 event.preventDefault();
                 this.navigateDown();
                 break;
+            case 'ArrowLeft':
+            case 'ArrowRight':
+                event.preventDefault();
+                this.turnPage(event.key === 'ArrowRight' ? 1 : -1);
+                break;
+            // Confirm is Enter/Space (pad A); back is Escape/Backspace
+            // (pad B) — one level, closing the menu from its top page.
             case 'Enter':
             case ' ':
-            case 'ArrowRight':
                 event.preventDefault();
                 this.confirmSelection();
                 break;
+            case 'Escape':
             case 'Backspace':
-            case 'ArrowLeft':
                 event.preventDefault();
                 this.goBack();
                 break;
@@ -1947,4 +2045,14 @@ export class DungeonGroundMenuComponent {
             // Sound not loaded — ignore
         }
     }
+}
+
+/**
+ * The left stick as one of four directions, or null inside the threshold.
+ * The dominant axis wins: a thumbstick is never exactly on an axis.
+ */
+function stickDirection(x: number, y: number): MenuDirection | null {
+    if (Math.max(Math.abs(x), Math.abs(y)) < BALANCE.groundMenuStickThreshold) return null;
+    if (Math.abs(x) > Math.abs(y)) return x > 0 ? 'right' : 'left';
+    return y > 0 ? 'down' : 'up';
 }

@@ -2050,6 +2050,13 @@ export const BALANCE = {
      */
     cursorListWindow: 6,
     /**
+     * Left-stick deflection that counts as one step in the dungeon ground
+     * menu (the d-pad's twin there — up/down walk, left/right page the bag).
+     * The chat keyboard's number, for the same reason: a step per DELIBERATE
+     * push, so drift and a thumb resting on the stick are not menu moves.
+     */
+    groundMenuStickThreshold: 0.6,
+    /**
      * The `appPmdIconGrid` fallback window, columns × rows (doc 29 §6c).
      *
      * A fallback, never a target: the grid MEASURES both numbers against the

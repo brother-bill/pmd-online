@@ -73,6 +73,7 @@ function render(
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
             { provide: LibGamepadService, useValue: {
                 registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
+                analog: () => new Subject(),
             } },
         ],
     });

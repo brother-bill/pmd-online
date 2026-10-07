@@ -100,7 +100,8 @@ export interface PmdCursorRailHost {
  *   appends itself, sized from a real row, so the dialog does not jump when
  *   the page turns. They are `aria-hidden`, inert and not rows: nothing
  *   focuses them and `aria-setsize` never counts them.
- * - A page jump lands the cursor on that page's first row.
+ * - A page jump lands the cursor on that page's first row (`pageKeepsRow`
+ *   keeps the row instead).
  * - At the ends: no move and no sound. An edge blip on every repeat of a
  *   held key is audio spam.
  * - **Left/Right switch lists** inside a frame with multiple lists. At the
@@ -198,6 +199,18 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
      * moves the cursor itself.
      */
     readonly arrowsOut = input<'walk' | 'pass' | 'pass-all'>('walk');
+    /**
+     * Where a page turn leaves the cursor: the new page's first row (the
+     * default, every dialog list), or the SAME row of the new page — clamped
+     * to its last row when a short last page does not have one.
+     *
+     * The dungeon ground menu's bag opts in (owner playtest 2026-10-07): it
+     * turns pages with Left/Right as well as the page keys, and a sideways
+     * press that also jumped the cursor to the top read as two moves for
+     * one press. Every turn of this list follows it — the chevrons and the
+     * triggers too — so the bag never has two meanings for "next page".
+     */
+    readonly pageKeepsRow = input(false);
 
     protected readonly dialogLists = inject(PmdDialogLists, { optional: true });
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -393,12 +406,13 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         this.blip();
     }
 
-    /** One page, landing on its first row. */
+    /** One page, landing on its first row (or the same row — `pageKeepsRow`). */
     pageBy(delta: 1 | -1): void {
         const size = this.windowSize();
         const page = clampPage(this.pageIndex() + delta, this.total(), size);
         if (page === this.pageIndex()) return;
-        this.rawCursor.set(page * size);
+        const row = this.pageKeepsRow() ? this.cursor() - this.offset() : 0;
+        this.rawCursor.set(Math.min(page * size + row, this.total() - 1));
         this.requestFocus();
         this.blip();
     }
