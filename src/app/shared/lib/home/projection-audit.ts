@@ -586,6 +586,246 @@ function verdictOf(findings: readonly ProjectionFinding[], outcome: FixOutcome):
 }
 
 
+// ─── the box cut (design doc 58 §2.3–2.4, ticket H58-F1b) ───
+
+/**
+ * Which `object` rows the 3D view could draw as a box cut from their own
+ * art — the rows that hold or store things (doc 58 §2.4's policy). A
+ * candidate gets a measured `boxTopProposed` in the audit JSON and a
+ * box-cut panel on the contact sheet; it becomes a box only once a human
+ * has confirmed the cut there and written `boxTop` on the row.
+ */
+export type BoxCandidateRow = Pick<
+    FurnitureDef,
+    'id' | 'layer' | 'category' | 'surfaceSlots' | 'table' | 'station' | 'interact' | 'turnaround'
+>;
+
+/**
+ * Doc 58 §2.4's named rows that none of the policy's fields reach: they sit
+ * on the `tables` or `statues` shelf with no slots, game or station, but
+ * each is a block with a top and a front.
+ */
+export const BOX_BY_NAME: Readonly<Record<string, string>> = {
+    stove: 'a cast-iron range',
+    kitchen_stove_small: 'a cast-iron range',
+    fireplace: 'a mantel block',
+    extra_fireplace_small: 'a mantel block',
+    pool_table: 'a table without slots',
+    aquarium: 'a tank on a stand',
+    arcade_cabinet: 'an upright cabinet',
+    piano_upright: 'an upright cabinet',
+};
+
+/**
+ * Policy rows that are not boxes by shape (doc 58 §2.4: "round or slung
+ * shapes … stay cards"), plus the boards and signs `interact: 'read'`
+ * brings in, which are a panel on posts with no top. They stay cards.
+ */
+export const NOT_A_BOX: Readonly<Record<string, string>> = {
+    barrel: 'round',
+    craft_barrel_of_wood: 'round',
+    pokeball_bin: 'round',
+    spooky_cauldron: 'round',
+    cottage_honey_pot: 'round',
+    berry_basket_blue: 'a basket',
+    berry_basket_red: 'a basket',
+    woven_basket: 'a basket',
+    explorer_scrolls: 'a basket of scrolls',
+    sign: 'a sign on a post',
+    sign_crossroads: 'a signpost',
+    mission_board: 'a board on posts',
+    cafe_menu_board: 'an easel board',
+};
+
+/**
+ * Doc 58 §2.5's turnaround list, rows 1–21: pieces a box cannot draw, which
+ * wait for their own views. Row 0, the Driftwood Table, stays a box
+ * candidate (the pilot shows the owner both looks). A row leaves this set
+ * when its `turnaround` lands — the field excludes it from then on.
+ */
+export const PLANNED_TURNAROUNDS: ReadonlySet<string> = new Set([
+    'bed', 'bunk_bed', 'bench', 'sofa_cozy', 'bed_double', 'bed_canopy', 'patchwork_quilt_bed', 'bathtub',
+    'snorlax_beanbag', 'kotatsu', 'chair_soft', 'chair_wood', 'extra_armchair_leather', 'toys_rocking_horse',
+    'hammock', 'spinning_wheel', 'potters_wheel', 'anvil', 'loom', 'sewing_machine', 'bath_toilet',
+]);
+
+/** Doc 58 §2.4: what holds or stores things, less round shapes and turnarounds. */
+export function isBoxCandidate(row: BoxCandidateRow): boolean {
+    if (row.layer !== 'object' || row.turnaround || PLANNED_TURNAROUNDS.has(row.id) || row.id in NOT_A_BOX) {
+        return false;
+    }
+    if (row.id in BOX_BY_NAME) return true;
+    const holds = (row.surfaceSlots ?? 0) > 0 || row.table !== undefined || row.station !== undefined;
+    return (
+        holds ||
+        row.interact === 'chest' ||
+        row.interact === 'read' ||
+        row.category === 'storage' ||
+        row.category === 'workshop'
+    );
+}
+
+/** Doc 31's recorded outline of the PMDO Object palette. */
+export const PMDO_OUTLINE = 0x635a63;
+
+/** A row is the top face's front edge when outline ink covers this share of the opaque width. */
+export const BOX_EDGE_SHARE = 0.7;
+
+/**
+ * How far (largest channel difference) a pixel may sit from an outline ink
+ * and still be outline. The PixelLab pieces shade their outline: the chess
+ * table's edge is `#462917`, `#3a2211` and `#3f2513` on one line.
+ */
+export const BOX_INK_TOLERANCE = 32;
+
+/**
+ * The outline ink of a frame: the commonest colour on its silhouette's edge
+ * (an opaque pixel with a clear or out-of-frame 4-neighbour), as `0xRRGGBB`.
+ * `#635A63` on the PMDO dump's props; each PixelLab piece has its own, which
+ * is why doc 58 §2.3's `#635A63` alone finds no cut on most of them.
+ */
+export function outlineInk(
+    image: RgbaImage,
+    frame: { x: number; y: number; w: number; h: number } = { x: 0, y: 0, w: image.width, h: image.height },
+): number | null {
+    const at = (x: number, y: number) => ((frame.y + y) * image.width + frame.x + x) * 4;
+    const opaque = (x: number, y: number) =>
+        x >= 0 && y >= 0 && x < frame.w && y < frame.h && image.data[at(x, y) + 3] >= OPAQUE_ALPHA;
+    const counts = new Map<number, number>();
+    for (let y = 0; y < frame.h; y++) {
+        for (let x = 0; x < frame.w; x++) {
+            if (!opaque(x, y)) continue;
+            if (opaque(x - 1, y) && opaque(x + 1, y) && opaque(x, y - 1) && opaque(x, y + 1)) continue;
+            const i = at(x, y);
+            const colour = (image.data[i] << 16) | (image.data[i + 1] << 8) | image.data[i + 2];
+            counts.set(colour, (counts.get(colour) ?? 0) + 1);
+        }
+    }
+    let best: number | null = null;
+    for (const [colour, n] of counts) {
+        // Ties go to the darker-numbered colour, so the answer never depends on scan order.
+        if (best === null || n > counts.get(best)! || (n === counts.get(best)! && colour < best)) best = colour;
+    }
+    return best;
+}
+
+export interface BoxCut {
+    /** Display px of top face at the top of the picture, to the half px: the proposed `boxTop`. */
+    boxTop: number;
+    /** The source row of the top face's front edge — the last row of the top strip. */
+    edgeRow: number;
+    /** The piece's outline ink (`outlineInk`). */
+    ink: number;
+}
+
+/**
+ * Doc 58 §2.3's heuristic: the first row from the top where the outline
+ * runs at least `BOX_EDGE_SHARE` of the opaque width is the top face's front
+ * edge. What the doc leaves open is decided here:
+ *
+ *  - "the outline" is the piece's own ink (`outlineInk`) or `#635A63`, each
+ *    give or take `BOX_INK_TOLERANCE`;
+ *  - "runs" is one unbroken run of ink along the row. Ink added up across a
+ *    row passes on the outlines of whatever stands on the top — a pot, a
+ *    lamp, a trophy — side by side with the back edge;
+ *  - "the opaque width" is the frame's widest drawn row, so a chimney or a
+ *    finial cannot pass for an edge by being narrow;
+ *  - the back and the base do not count: when the topmost drawn rows are
+ *    such a line (the top face's far side), that run is skipped, and so is
+ *    the run that closes the bottom of the picture, below which there is no
+ *    front to cut.
+ *
+ * The edge row belongs to the top strip. Null when no row qualifies: the
+ * piece draws its top with no line under it, and a human says what to do.
+ * `art` is the display size the frame is drawn at.
+ */
+export function proposeBoxTop(
+    image: RgbaImage,
+    art: Size,
+    frame: { x: number; y: number; w: number; h: number } = { x: 0, y: 0, w: image.width, h: image.height },
+): BoxCut | null {
+    const ink = outlineInk(image, frame);
+    if (ink === null) return null;
+    const inks = [ink, PMDO_OUTLINE].map(c => [c >> 16, (c >> 8) & 0xff, c & 0xff] as const);
+    const isInk = (i: number) =>
+        image.data[i + 3] >= OPAQUE_ALPHA &&
+        inks.some(([r, g, b]) =>
+            Math.max(Math.abs(image.data[i] - r), Math.abs(image.data[i + 1] - g), Math.abs(image.data[i + 2] - b)) <=
+            BOX_INK_TOLERANCE,
+        );
+    const silhouette = measureSilhouette(image, frame);
+    const width = Math.max(...silhouette.spans.map(span => (span ? span[1] - span[0] + 1 : 0)));
+    const isEdge = (y: number) => {
+        let [run, longest] = [0, 0];
+        for (let x = 0; x < frame.w; x++) {
+            run = isInk(((frame.y + y) * image.width + frame.x + x) * 4) ? run + 1 : 0;
+            longest = Math.max(longest, run);
+        }
+        return longest >= width * BOX_EDGE_SHARE;
+    };
+    let top = silhouette.spans.findIndex(span => span !== null);
+    if (top < 0) return null;
+    while (top < frame.h && isEdge(top)) top++;
+    let base = frame.h - 1;
+    while (!silhouette.spans[base]) base--;
+    while (base >= top && isEdge(base)) base--;
+    for (let y = top; y <= base; y++) {
+        if (isEdge(y)) return { boxTop: Math.round(((y + 1) * art.h * 2) / frame.h) / 2, edgeRow: y, ink };
+    }
+    return null;
+}
+
+/**
+ * How much the 3D box stretches its top strip: `boxTop` display px of art
+ * laid over `footprint.h × 16` px of floor (doc 58 §2.3). Over 2× is flagged
+ * on the contact sheet, and it is a human's call, not a refusal.
+ */
+export function boxStretch(boxTop: number, footprint: Size): number {
+    return (footprint.h * PROJECTION_CELL_PX) / boxTop;
+}
+
+/**
+ * Box candidates whose measured cut does NOT read right on the contact
+ * sheet, with what a human saw there — the box-cut counterpart of
+ * `JUDGED_SIDE_FACE`. Such a row gets no `boxTop` and stays a card until
+ * its art or the heuristic changes. Judged on the 2026-10-07 sheet, every
+ * candidate viewed at 4×; the spec holds each id to a candidate with no
+ * `boxTop`, so a row leaves this table when it is redrawn or cut.
+ *
+ * Two kinds: a cut found in the wrong place (the reason says where), and no
+ * cut found at all, where the reason says what stands where the line
+ * should be.
+ */
+export const BOX_CUT_REJECTED: Readonly<Record<string, string>> = {
+    // The cut found is in the wrong place.
+    chest_open: 'the cut is the rim of the open lid, which stands up behind the chest: the lid would lie flat as the top',
+    desk_study: 'the cut is under the lamp shade, above the desk top: the lamp would lie flat and the desk top stand as the front',
+    aquarium: 'the cut is the top of the stand: the whole tank, glass front and all, would lie flat as the top',
+    fireplace: 'the cut is the mantel outline three source rows down: a top strip of clear corners, stretched 6.4×, is a top full of holes',
+    extra_bookcase_tall: 'drawn front-on with no top face; the cut is the bottom shelf board, so the books above it would lie flat',
+    extra_wardrobe_small: 'the cut is the plinth line by the feet: both doors would lie flat as the top',
+    kitchen_stove_small: 'the cut is the foot of the stovepipe: the top strip is the pipe alone, and the hob stands in the front',
+    kitchen_fridge: 'drawn front-on with no top face; the cut is the line above its feet, so the whole fridge would lie flat',
+    // No cut found.
+    stump_table: 'round: a ring-marked top over flared roots, and no line runs across it',
+    stump_table_indoors: 'round: a ring-marked top over flared roots, and no line runs across it',
+    block_blank: 'the pale top meets the grey front in a shade step, with no outline between them',
+    block_guild: 'the pale top meets the grey front in a shade step, with no outline between them',
+    block_vault: 'the pale top meets the grey front in a shade step, with no outline between them',
+    storage_box: 'drawn front-on, a tall ornate case with no top face and no line across it',
+    crate: 'drawn corner-on: two side faces under a diamond top, and no front edge',
+    extra_crates: 'two crates stacked and turned: no front edge runs across the pair',
+    winter_present: 'drawn corner-on: two side faces under the bow, and no front edge',
+    trophy_shelf: 'the trophies and the rosette stand over the board front and break its line',
+    dining_table: 'the table runner hangs over the front edge and breaks its line',
+    market_stall: 'an awning on posts over an open counter: no line runs across, and a box would close the stall',
+    extra_dresser_small: "the top's front edge is drawn in a dark olive, not the outline ink",
+    extra_fireplace_small: "the vase on the mantel breaks the mantel's front edge",
+    kitchen_microwave: 'a microwave on a cabinet: two boxes, and no line runs across both',
+    bath_sink: 'the rim line under the basin is broken by two lighter pixels',
+    plank_table: "the top's front edge has a 7 px gap where the planks part",
+};
+
 // ─── the report ───
 
 export interface ProjectionSummary {
