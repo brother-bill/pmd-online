@@ -3205,6 +3205,7 @@
                 "nothing-held": "Nothing in hand.",
                 "nothing-here": "Nothing here to pick up.",
                 "none-left": "You have no {{item}} left to place.",
+                "reconciled": "{{count}} pieces no longer fit and went back to storage.",
                 "no-storage-room": "There is nowhere to put {{item}} — your storeroom and your bag are both full. Make room, then pick it up again.",
                 "stuck-in-storage": "{{item}} is waiting in the locked over-cap delivery bin, and your bag is full, so it cannot come out. Make room in your bag or your storeroom, then try again.",
                 "nothing-to-undo": "Nothing left to undo.",
