@@ -263,6 +263,9 @@
             }
         },
         "crafting": {
+            "haul": {
+                "learned": "📜 Aprendido: {{name}}"
+            },
             "title": "Fabricación",
             "stations": "Estaciones de fabricación",
             "station": {

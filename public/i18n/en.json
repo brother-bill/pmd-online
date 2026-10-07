@@ -1148,6 +1148,9 @@
             }
         },
         "crafting": {
+            "haul": {
+                "learned": "📜 Learned: {{name}}"
+            },
             "title": "Crafting",
             "stations": "Crafting stations",
             "station": {

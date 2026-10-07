@@ -3,9 +3,10 @@
  * brings home, themed on where the run went. Tiny Woods pays wood and twigs,
  * a cave clay and ore.
  *
- * Pure: same `(themeTags, floorsCleared, runSeed)`, same haul, on every
+ * Pure: same `(themeTags, floorsCleared, runSeed, dungeonId, known)`, same haul on every
  * device. That is what lets every member of a co-op party roll the haul into
- * their own save with nothing sent — they share the run seed — and what
+ * their own save with nothing sent — they share the run seed, but each
+ * filters discovery through their own known recipes — and what
  * makes the grant ids (`haul:<dungeon>:<runSeed>:<itemId>`) pay once.
  *
  * It never touches `gameplayRng()`. That stream is the one "a floor seed
@@ -17,6 +18,7 @@
  * and every outstanding rescue code are untouched.
  */
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
+import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
 import { BALANCE } from '../../config/balance.config';
 import type { ThemeTag } from '../../config/dungeon-registry';
 import { mixSeed, randInt, weightedIndex } from '../dungeon/rng';
@@ -68,25 +70,42 @@ export function haulRolls(floorsCleared: number): number {
  * The haul for one clear. Every roll spends exactly two draws — the pick,
  * then the quantity — so a retuned weight changes which material a roll
  * lands on but never desynchronises the rolls after it. Repeats of an id
- * are merged, in the order each was first rolled.
+ * are merged, in the order each was first rolled. Discovery spends two
+ * draws on its own dungeon/run stream and picks at most one unknown scroll.
  */
 export function haulFor(
     themeTags: readonly ThemeTag[],
     floorsCleared: number,
     runSeed: number,
-): HaulEntry[] {
+    dungeonId: string,
+    known: ReadonlySet<string>,
+): { materials: HaulEntry[]; scroll?: string } {
     const pool = haulPool(themeTags);
-    if (pool.length === 0) return [];
     const { qtyMin, qtyMax } = BALANCE.crafting.haul;
     const rng = mulberry32(mixSeed(runSeed >>> 0, HAUL_SEED_SALT));
     const weights = pool.map(entry => entry.weight);
     const haul = new Map<string, number>();
-    for (let roll = haulRolls(floorsCleared); roll > 0; roll--) {
+    for (let roll = pool.length ? haulRolls(floorsCleared) : 0; roll > 0; roll--) {
         const { itemId } = pool[weightedIndex(weights, rng)];
         const qty = qtyMin + randInt(qtyMax - qtyMin + 1, rng);
         haul.set(itemId, (haul.get(itemId) ?? 0) + qty);
     }
-    return [...haul].map(([itemId, qty]) => ({ itemId, qty }));
+    // Separate stream: discovery never changes the existing material payout.
+    // Both draws are spent even when no unknown scroll remains.
+    const scrollRng = mulberry32(hashString(`crafting:scroll:${dungeonId}:${runSeed}`));
+    const chance = scrollRng();
+    const pick = scrollRng();
+    const recipes = CRAFT_RECIPES.filter(recipe =>
+        recipe.learn === 'scroll' && !known.has(recipe.id) &&
+        recipe.themeTags?.some(tag => themeTags.includes(tag)),
+    ).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    const scroll = chance < BALANCE.crafting.haul.scrollChance && recipes.length > 0
+        ? recipes[Math.floor(pick * recipes.length)].id
+        : undefined;
+    return {
+        materials: [...haul].map(([itemId, qty]) => ({ itemId, qty })),
+        ...(scroll ? { scroll } : {}),
+    };
 }
 
 /** The grant id one material of a haul is delivered under — once per run. */
