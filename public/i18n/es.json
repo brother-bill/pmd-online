@@ -2258,6 +2258,14 @@
                 "patchwork_quilt_bed": "Cama de retales",
                 "cloth_banner": "Banderín de tela"
             },
+            "sets": {
+                "cottage": "Cabaña del bosque",
+                "cafe": "Café de la esquina",
+                "crystal": "Gruta de cristal",
+                "music": "Sala de música",
+                "spooky": "Salón encantado",
+                "winter": "Refugio invernal"
+            },
             "editor": {
                 "title": "Editor de la casa",
                 "opened": "Editor de la casa abierto. Las flechas mueven el cursor.",

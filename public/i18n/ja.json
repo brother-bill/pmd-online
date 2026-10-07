@@ -2258,6 +2258,14 @@
                 "patchwork_quilt_bed": "パッチワークのベッド",
                 "cloth_banner": "布のたれまく"
             },
+            "sets": {
+                "cottage": "森のコテージ",
+                "cafe": "街角カフェ",
+                "crystal": "クリスタルの洞窟",
+                "music": "音楽室",
+                "spooky": "おばけ屋敷",
+                "winter": "冬のロッジ"
+            },
             "editor": {
                 "title": "模様替え",
                 "opened": "模様替えを開きました。矢印キーでカーソルを動かします。",
