@@ -461,6 +461,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('chest', 'Chest.None', {
         footprint: { w: 1, h: 1 },
         feet: 3,
+        boxTop: 8,
         layer: 'object',
         rotations: 1,
         interact: 'chest',
@@ -1375,6 +1376,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('table', 'Table_Wood.None', {
         footprint: { w: 2, h: 2 },
+        boxTop: 20.5,
         layer: 'object',
         rotations: 2,
         surfaceSlots: 2,
@@ -1414,6 +1416,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('bookshelf', 'Bookshelf_Small_Front.None', {
         art: { w: 17, h: 33 },
         footprint: { w: 1, h: 1 },
+        boxTop: 1.5,
         layer: 'object',
         rotations: 2,
         interact: 'read',
@@ -1598,6 +1601,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     animatedProp('stove', 'Stove_Iron.4', {
         footprint: { w: 2, h: 1 },
         art: { w: 32, h: 32 },
+        boxTop: 13.5,
         layer: 'object',
         rotations: 2,
         category: 'tables',
@@ -1741,6 +1745,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('chess_table', 'Table_Chess_Front.None', {
         art: { w: 32, h: 28 },
         footprint: { w: 2, h: 1 },
+        boxTop: 14,
         layer: 'object',
         rotations: 1,
         table: 'chess',
@@ -1754,6 +1759,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('card_table', 'Table_Cards_Front.None', {
         art: { w: 32, h: 25 },
         footprint: { w: 2, h: 1 },
+        boxTop: 20.5,
         layer: 'object',
         rotations: 1,
         // Concentration is the yard's card game; `cards` named no game at all.
@@ -1768,6 +1774,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('gummi_table', 'Table_Gummi_Front.None', {
         art: { w: 32, h: 29 },
         footprint: { w: 2, h: 1 },
+        boxTop: 16,
         layer: 'object',
         rotations: 1,
         table: 'gummi-drop',
@@ -1805,6 +1812,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('driftwood_table', 'Table_Driftwood_Deep.None', {
         art: { w: 32, h: 34 },
         footprint: { w: 2, h: 2 },
+        boxTop: 24.5,
         layer: 'object',
         rotations: 2,
         surfaceSlots: 2,
@@ -1891,6 +1899,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('arcade_cabinet', 'Arcade_Cabinet_Front.None', {
         art: { w: 16, h: 34 },
         footprint: { w: 1, h: 1 },
+        boxTop: 1.5,
         layer: 'object',
         rotations: 1,
         category: 'statues',
@@ -1929,6 +1938,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('bookcase_wide', 'Bookcase_Wide.None', {
         art: { w: 32, h: 26 },
         footprint: { w: 2, h: 1 },
+        boxTop: 4.5,
         layer: 'object',
         rotations: 1,
         interact: 'read',
@@ -1994,6 +2004,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('dresser', 'Dresser_Front.None', {
         art: { w: 32, h: 25 },
         footprint: { w: 2, h: 1 },
+        boxTop: 6,
         layer: 'object',
         rotations: 1,
         surfaceSlots: 2,
@@ -2061,6 +2072,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('kitchen_counter', 'Kitchen_Counter_Front.None', {
         art: { w: 32, h: 21 },
         footprint: { w: 2, h: 1 },
+        boxTop: 10.5,
         layer: 'object',
         rotations: 1,
         surfaceSlots: 2,
@@ -2102,6 +2114,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('piano_upright', 'Piano_Upright_Front.None', {
         art: { w: 32, h: 28 },
         footprint: { w: 2, h: 1 },
+        boxTop: 4,
         layer: 'object',
         rotations: 1,
         category: 'statues',
@@ -2155,6 +2168,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('wardrobe_closet', 'Wardrobe_Closet_Front.None', {
         art: { w: 32, h: 40 },
         footprint: { w: 2, h: 1 },
+        boxTop: 2.5,
         layer: 'object',
         rotations: 1,
         interact: 'chest',
@@ -2607,6 +2621,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('extra_desk_writing', 'Extra_Desk_Writing.None', {
         art: { w: 16, h: 18 },
         footprint: { w: 1, h: 1 },
+        boxTop: 10,
         layer: 'object',
         rotations: 2,
         surfaceSlots: 1,
@@ -3046,6 +3061,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('pokeball_shelf', 'Pokeball_Shelf_Front.None', {
         art: { w: 19, h: 23 },
         footprint: { w: 1, h: 1 },
+        boxTop: 4,
         layer: 'object',
         rotations: 1,
         surfaceSlots: 1,
@@ -3656,6 +3672,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('pool_table', 'Pool_Table.None', {
         art: { w: 32, h: 20 },
         footprint: { w: 2, h: 1 },
+        boxTop: 17.5,
         layer: 'object',
         rotations: 1,
         category: 'tables',
@@ -3690,6 +3707,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop(CRAFTING_TABLE_ID, 'Crafting_Table_Front.None', {
         art: { w: 32, h: 18 },
         footprint: { w: 2, h: 1 },
+        boxTop: 8,
         layer: 'object',
         rotations: 1,
         outdoors: true,
@@ -3806,6 +3824,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('plank_shelf', 'Crafted_Plank_Shelf_Front.None', {
         art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
+        boxTop: 7.5,
         layer: 'object',
         rotations: 1,
         surfaceSlots: 1,
