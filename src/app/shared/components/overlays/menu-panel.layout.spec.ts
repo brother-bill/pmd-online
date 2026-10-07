@@ -1,0 +1,271 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { TestBed } from '@angular/core/testing';
+import {
+    UI_DESIGN_FONT_SCALE,
+    UI_SCALE_PREF_STEPS,
+    computeUiScaleVars,
+} from '../../config/ui-scale.config';
+import { RANK_TIERS } from '../../config/rank.config';
+import { INPUT_ACTIONS } from '../../config/input-bindings.config';
+import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { APP_ROOT, uiFontAdvances } from '../../../../testing/ui-font-metrics';
+
+/**
+ * The dungeon Tab menu's bag page, laid out by arithmetic (owner playtest
+ * 2026-10-07: "Page 1/2" wrapped onto three lines in a 360px panel).
+ *
+ * jsdom has no layout, so this measures what the browser would: every width
+ * below is read out of the stylesheet that ships it, and every string is
+ * measured in the shipped font (`ui-font-metrics`) — or, for a glyph that
+ * font lacks (all of Japanese), at a full em, the fallback face's
+ * conservative end. The panel is DESIGN space: authored px, fonts x
+ * `--ui-font-scale` (= `UI_DESIGN_FONT_SCALE`), and the box it centres in
+ * is `--ui-box-w`, so the narrowest case is a portrait phone at the 2x
+ * magnification preference, where that box is 500 design px.
+ *
+ * Three lines must each stay ONE line there and everywhere wider: the title
+ * row (Items/Throw + "Bag 48/48"), and the rail under the list
+ * (cue ▲ "Page 12 / 12" ▼ cue) for the keyboard's PgUp/PgDn and the pad's
+ * LT/RT. Plus the panel's colours, which sit on a TRANSLUCENT fill: each is
+ * checked against that fill composited over both pure white and pure black.
+ */
+
+const read = (path: string) => readFileSync(join(APP_ROOT, path), 'utf8');
+const PANEL = read('src/app/shared/components/overlays/pmd-menu-panel.scss');
+const RAIL = read('src/app/shared/components/cursor-list/pmd-cursor-rail.component.ts');
+const CUE = read('src/app/shared/components/cursor-list/pmd-page-cue.component.ts');
+const MENU = read(
+    'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-ground-menu.component.ts',
+);
+const STYLES = read('src/styles.scss');
+
+/** The first capture of `pattern` in `source` — or a loud miss. */
+function capture(source: string, pattern: RegExp, what: string): string {
+    const match = pattern.exec(source);
+    if (!match) throw new Error(`${what}: ${pattern} no longer matches its stylesheet`);
+    return match[1];
+}
+
+const number = (source: string, pattern: RegExp, what: string) =>
+    Number(capture(source, pattern, what));
+
+const panel = {
+    cap: number(PANEL, /\.ground-menu\s*\{[^}]*width:\s*min\((\d+)px,/, 'panel width cap'),
+    gutter: number(
+        PANEL,
+        /\.ground-menu\s*\{[^}]*width:\s*min\(\d+px,\s*calc\(var\(--ui-box-w, 1920px\) - (\d+)px\)\)/,
+        'panel gutter',
+    ),
+    border: number(
+        PANEL,
+        /\.ground-menu\s*\{[^}]*border:\s*calc\((\d+)px \* var\(--ui-font-scale/,
+        'panel border',
+    ),
+    titlePadX: number(PANEL, /\n\.menu-title\s*\{[^}]*padding:\s*\d+px (\d+)px/, 'title padding'),
+    titleFont: number(PANEL, /\n\.menu-title\s*\{[^}]*font-size:\s*calc\((\d+)px/, 'title font'),
+    countedGap: number(PANEL, /\.menu-title\.counted\s*\{[^}]*gap:\s*(\d+)px/, 'title gap'),
+    capacityFont: number(PANEL, /\.capacity\s*\{[^}]*font-size:\s*calc\((\d+)px/, 'counter font'),
+};
+
+const rail = {
+    gap: number(RAIL, /\.rail\s*\{[^}]*gap:\s*(\d+)px/, 'rail gap'),
+    chevron: number(RAIL, /\.chev\s*\{[^}]*min-width:\s*calc\((\d+)px/, 'chevron width'),
+    counterFont: number(RAIL, /\.counter\s*\{[^}]*font-size:\s*calc\((\d+)px/, 'counter font'),
+    cueFont: number(CUE, /\.cue\s*\{[^}]*font-size:\s*calc\((\d+)px/, 'cue font'),
+    cuePadX: number(CUE, /\.cue\s*\{[^}]*padding:\s*0 (\d+)px/, 'cue padding'),
+    cueBorder: number(CUE, /\.cue\s*\{[^}]*border:\s*(\d+)px solid/, 'cue border'),
+};
+
+/** A glyph the game font lacks, at the fallback face's widest (see header). */
+const FALLBACK_ADVANCE_EM = 1;
+const advances = uiFontAdvances();
+const textWidth = (text: string, fontPx: number) =>
+    [...text].reduce(
+        (width, character) =>
+            width + (advances.get(character.codePointAt(0)!) ?? FALLBACK_ADVANCE_EM),
+        0,
+    ) * fontPx;
+
+const LOCALES = ['en', 'es', 'ja'] as const;
+type Pack = Record<string, unknown>;
+const packs = Object.fromEntries(
+    LOCALES.map(locale => [locale, JSON.parse(read(`public/i18n/${locale}.json`)) as Pack]),
+);
+
+/** A pack's sentence for `key` with its params filled in (English when missing). */
+function t(locale: (typeof LOCALES)[number], key: string, params: Record<string, unknown> = {}) {
+    const find = (pack: Pack) =>
+        key.split('.').reduce<unknown>((node, part) => (node as Pack | undefined)?.[part], pack);
+    const raw = find(packs[locale]) ?? find(packs['en']);
+    if (typeof raw !== 'string') throw new Error(`${locale}: no sentence for ${key}`);
+    return raw.replace(/\{\{\s*(\w+)\s*\}\}/g, (_m, name: string) =>
+        String(params[name]),
+    );
+}
+
+/**
+ * The containers the layout has to hold in: the smallest supported width
+ * (a 320px portrait phone, where the reflow floor binds), the phone the
+ * 2026-09-21 report named in both orientations, and three desktops.
+ */
+const CONTAINERS: readonly [number, number][] = [
+    [320, 568],
+    [390, 844],
+    [844, 390],
+    [1280, 720],
+    [1920, 1080],
+    [3840, 2160],
+];
+
+const CASES = CONTAINERS.flatMap(([w, h]) =>
+    UI_SCALE_PREF_STEPS.map(pref => {
+        const boxW = parseFloat(computeUiScaleVars(w, h, pref)['--ui-box-w']);
+        const width = Math.min(panel.cap, boxW - panel.gutter);
+        // border-box: the 9-slice is inside the declared width.
+        const inner = width - 2 * panel.border * UI_DESIGN_FONT_SCALE;
+        return { label: `${w}x${h} @ ${pref}x`, boxW, width, inner };
+    }),
+);
+
+/** The biggest bag in the game, full: the widest the counter ever reads. */
+const MAX_BAG = Math.max(...RANK_TIERS.map(tier => tier.bagSlots));
+
+describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
+    const fs = UI_DESIGN_FONT_SCALE;
+
+    it('is the ground menu’s stylesheet, so what is measured here is what ships', () => {
+        expect(MENU).toContain("styleUrls: ['../pmd-menu-panel.scss']");
+        // The bag's list sits in the panel's full inner width (no padding
+        // of its own around the rail), which the rail sum below relies on.
+        expect(MENU).not.toMatch(/app-pmd-cursor-rail\s*\{[^}]*padding/);
+    });
+
+    it('never wraps the title row or the page counter — it clips, at worst', () => {
+        expect(PANEL).toMatch(/\.menu-title\.counted\s*\{[^}]*white-space:\s*nowrap/);
+        expect(PANEL).toMatch(/\.capacity\s*\{[^}]*white-space:\s*nowrap/);
+        expect(RAIL).toMatch(/\.counter\s*\{[^}]*white-space:\s*nowrap/);
+    });
+
+    it.each(CASES)('fits inside the design box: $label', ({ boxW, width }) => {
+        expect(width).toBeLessThanOrEqual(boxW);
+        expect(width).toBeGreaterThan(0);
+    });
+
+    describe.each(LOCALES)('%s', locale => {
+        const capacity = t(locale, 'capacity.bag', { used: MAX_BAG, max: MAX_BAG });
+        // At least one row a page, so no bag has more pages than slots.
+        const pageCounter = t(locale, 'list_nav.page', { page: MAX_BAG, pages: MAX_BAG });
+
+        it.each(CASES)('keeps Items/Throw + the bag counter on one line: $label', ({ inner }) => {
+            for (const titleKey of ['dungeon.hud.menu.items', 'dungeon.hud.menu.throw']) {
+                const row =
+                    textWidth(t(locale, titleKey), panel.titleFont * fs) +
+                    panel.countedGap +
+                    textWidth(capacity, panel.capacityFont * fs);
+                expect(row, `${t(locale, titleKey)} ${capacity}`).toBeLessThanOrEqual(
+                    inner - 2 * panel.titlePadX,
+                );
+            }
+        });
+
+        it.each(CASES)('keeps the rail and "Page N / N" on one line: $label', ({ inner }) => {
+            TestBed.resetTestingModule();
+            const device = TestBed.inject(InputDeviceService);
+            for (const kind of ['keyboard', 'gamepad'] as const) {
+                device.use(kind);
+                const cue = (action: (typeof INPUT_ACTIONS)['DIALOG_PAGE_PREV' | 'DIALOG_PAGE_NEXT']) =>
+                    textWidth(device.binding(action), rail.cueFont * fs) +
+                    2 * rail.cuePadX +
+                    2 * rail.cueBorder;
+                const row =
+                    cue(INPUT_ACTIONS.DIALOG_PAGE_PREV) +
+                    2 * rail.chevron * fs +
+                    textWidth(pageCounter, rail.counterFont * fs) +
+                    cue(INPUT_ACTIONS.DIALOG_PAGE_NEXT) +
+                    4 * rail.gap;
+                expect(row, `${kind}: ${pageCounter}`).toBeLessThanOrEqual(inner);
+            }
+        });
+    });
+});
+
+// ─── Contrast (WCAG 2.2 AA) on the translucent fill ───
+
+type Rgb = [number, number, number];
+
+function hex(value: string): Rgb {
+    const digits = value.replace('#', '');
+    return [0, 2, 4].map(i => parseInt(digits.slice(i, i + 2), 16)) as Rgb;
+}
+
+/** `top` at `alpha` over `under`, per channel. */
+const over = (top: Rgb, alpha: number, under: Rgb): Rgb =>
+    top.map((channel, i) => channel * alpha + under[i] * (1 - alpha)) as Rgb;
+
+function luminance([r, g, b]: Rgb): number {
+    const linear = (channel: number) => {
+        const c = channel / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+}
+
+function contrast(a: Rgb, b: Rgb): number {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+}
+
+function token(name: string): string {
+    const value = new RegExp(`--${name}:\\s*([^;]+);`).exec(STYLES)?.[1];
+    if (!value) throw new Error(`styles.scss no longer declares --${name}`);
+    return value.trim();
+}
+
+describe('the menu panel’s colours on its translucent fill', () => {
+    const fill = /rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/.exec(token('pmd-menu-panel-bg'));
+    if (!fill) throw new Error('--pmd-menu-panel-bg is no longer an rgba() fill');
+    const rgb = fill.slice(1, 4).map(Number) as Rgb;
+    const alpha = Number(fill[4]);
+    const WHITE: Rgb = [255, 255, 255];
+    const BLACK: Rgb = [0, 0, 0];
+    // The floor under the panel is anything, so both extremes.
+    const grounds = [WHITE, BLACK].map(under => over(rgb, alpha, under));
+    // ...and the cursor row's wash over each (`.menu-item.selected`).
+    const wash = number(PANEL, /\.menu-item\.selected,[^{]*\{[^}]*rgba\(255, 255, 255, ([\d.]+)\)/, 'wash');
+    const surfaces = [...grounds, ...grounds.map(ground => over(WHITE, wash, ground))];
+
+    it('reads the panel fill from the shared stylesheet', () => {
+        expect(PANEL).toMatch(/\.ground-menu\s*\{[^}]*background:\s*var\(--pmd-menu-panel-bg\)/);
+    });
+
+    const TEXT: [string, Rgb][] = [
+        ['row text (white)', WHITE],
+        ['info line (--pmd-info)', hex(token('pmd-info'))],
+        ['bag counter (--pmd-gold-bright)', hex(token('pmd-gold-bright'))],
+        ['sticky / hits-allies (--pmd-warn)', hex(token('pmd-warn'))],
+        ['empty PP', hex(capture(MENU, /\.move-pp\.empty\s*\{[^}]*color:\s*(#[0-9a-f]{6})/i, 'empty PP'))],
+    ];
+
+    it.each(TEXT)('%s is at least 4.5:1 wherever the panel sits', (_name, colour) => {
+        for (const surface of surfaces) {
+            expect(contrast(colour, surface)).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+    it('dims secondary text (counts, PP) no further than 4.5:1', () => {
+        const dim = number(PANEL, /\.item-count\s*\{[^}]*opacity:\s*([\d.]+)/, 'count opacity');
+        for (const surface of surfaces) {
+            expect(contrast(over(WHITE, dim, surface), surface)).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+    it('rings the cursor row in a colour at least 3:1 against the panel (SC 1.4.11)', () => {
+        expect(PANEL).toMatch(
+            /\.menu-item\.selected,\s*\.menu-item:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--pmd-gold\)/,
+        );
+        for (const surface of surfaces) {
+            expect(contrast(hex(token('pmd-gold')), surface)).toBeGreaterThanOrEqual(3);
+        }
+    });
+});

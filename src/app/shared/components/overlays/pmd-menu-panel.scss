@@ -26,14 +26,28 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    background: var(--hud-panel-bg);
-    border: var(--hud-panel-border);
-    border-radius: 4px;
+    box-sizing: border-box;
+    /* Fixed width: per-entry info text must never resize the menu. Wide
+       enough that the title row, the bag counter and the rail's
+       "Page 1 / 2" each sit on one line (owner playtest 2026-10-07: at
+       360px the page counter wrapped onto three) — and never wider than the
+       design box less a gutter, which is what holds on a portrait phone at
+       the 2x magnification preference (a 500px box). menu-panel.layout.spec
+       measures both ends with the shipped font. */
+    width: min(600px, calc(var(--ui-box-w, 1920px) - 16px));
+    /* The dialog frame's chrome (PmdDialogFrame), in design space: its
+       6px 9-slice and 8px radius are SCREEN px under zoom 3, so here they
+       are multiplied by the font scale or they draw at a third of a
+       dialog's weight (the rhythm results panel's rule). The fill is the
+       frame's navy, kept translucent so the floor still shows through. */
+    background: var(--pmd-menu-panel-bg);
+    border: calc(6px * var(--ui-font-scale, 1)) solid #f8f8f8;
+    border-image: var(--pmd-menu-border);
+    border-radius: calc(8px * var(--ui-font-scale, 1));
     padding: 8px 0;
-    /* Fixed width: per-entry info text must never resize the menu */
-    width: 360px;
     font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
     color: white;
+    text-shadow: var(--hud-text-shadow);
     image-rendering: pixelated;
     -webkit-font-smoothing: none;
     pointer-events: auto;
@@ -47,12 +61,14 @@
     margin-bottom: 4px;
 }
 
-/* A title with a right-aligned counter (the bag's used/max, doc 57 §3) */
+/* A title with a right-aligned counter (the bag's used/max, doc 57 §3).
+   One line, always: the panel's width is what makes the pair fit. */
 .menu-title.counted {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
     gap: 12px;
+    white-space: nowrap;
 }
 
 .capacity {
@@ -93,8 +109,16 @@
     cursor: not-allowed;
 }
 
-.menu-item.selected {
+/* The cursor row. The wash alone is under 3:1 against the panel, so the
+   row also wears the ring a focused control does (SC 1.4.11 / 2.4.7):
+   this menu draws its own cursor rather than moving DOM focus, and the
+   cursor IS the focus a player is following. Inset, so the panel's own
+   edge never clips it. */
+.menu-item.selected,
+.menu-item:focus-visible {
     background: rgba(255, 255, 255, 0.15);
+    outline: 2px solid var(--pmd-gold);
+    outline-offset: -2px;
 }
 
 .item-entry {

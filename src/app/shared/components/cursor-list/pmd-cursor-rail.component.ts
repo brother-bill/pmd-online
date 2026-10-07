@@ -179,6 +179,10 @@ let railSeq = 0;
                 flex: 0 1 8em;
                 min-width: 0;
                 overflow: hidden;
+                /* Clipped, never wrapped: a counter that wraps grows the rail
+                   to three lines (the dungeon bag at 360px, owner playtest
+                   2026-10-07) and the list above it loses rows. */
+                white-space: nowrap;
                 text-align: center;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 /* UI_FONT_LINE_HEIGHT: game-font text in screen space must

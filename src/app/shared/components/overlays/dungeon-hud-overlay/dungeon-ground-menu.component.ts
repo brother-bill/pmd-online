@@ -529,18 +529,13 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
                standing ORDER. Two different facts, two different cues, and
                neither is colour alone (WCAG 1.4.1): the order gets a ▶
                glyph, the cursor the same wash every other menu row uses
-               plus a real focus ring. */
+               plus a real focus ring (pmd-menu-panel's focus-visible). */
             .tactic-option[aria-selected='true'] .item-name::before {
                 content: '▶ ';
             }
 
             .tactic-option:focus {
                 background: rgba(255, 255, 255, 0.15);
-            }
-
-            .tactic-option:focus-visible {
-                outline: 2px solid var(--pmd-gold);
-                outline-offset: -2px;
             }
 
             /* A refused Switch stays focusable and readable (aria-disabled,
@@ -576,8 +571,10 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
+            /* A light red: Material's 500 (#f44336) is 3.7:1 on the panel,
+               under AA for a 12px label. */
             .move-pp.empty {
-                color: #f44336;
+                color: #ff8a80;
                 opacity: 1;
             }
 
