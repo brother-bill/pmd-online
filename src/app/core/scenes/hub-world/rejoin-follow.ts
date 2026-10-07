@@ -42,7 +42,8 @@ export function classifyRejoinFollow(
  * join, so the host's snapshot settles that floor once we arrive).
  *
  * Everything that belongs to the RUN comes back — belly, bag, team vitals,
- * the turn count, run-locked money, theft so far, the pit's level-5 copies.
+ * the turn count, run-locked money, theft so far, the pit's level-5 copies,
+ * Well rested's belly bonus.
  * What belongs to the saved FLOOR (the looted tiles, its clock, a robbed
  * shop's hostility) only comes back when that is still the party's floor;
  * a different floor is new ground to us, and its state is the host's.
@@ -57,6 +58,7 @@ export function ownRunResume(parked: PmdRunState, partyFloor: number): RunResume
         turnCount: parked.turnCount,
         shopTheftValue: parked.shopTheftValue,
         money: parked.money,
+        ...(parked.restedBellyBonus ? { restedBellyBonus: parked.restedBellyBonus } : {}),
         ...(parked.pitParty ? { pitParty: parked.pitParty } : {}),
         ...(sameFloor
             ? {

@@ -902,6 +902,11 @@ export class DungeonScene extends BaseScene {
      * Undefined on a floor advance, which is how the clock resets.
      */
     private turnsOnFloorCarry?: number;
+    /**
+     * A fresh, rested run's first floor starts the belly full at the raised
+     * max (doc 58 §4.2, item 5). Handed to that floor's engine, then spent.
+     */
+    private fillRestedBelly = false;
 
     currentMapName = 'DeepDuskForest1';
     private dungeonState!: DungeonStateManager;
@@ -2954,6 +2959,13 @@ export class DungeonScene extends BaseScene {
                     }
                 }
             }
+            // Well rested (doc 58 §4.2, item 5): an expedition spends the
+            // stamp here, a resume keeps the bonus it was parked with.
+            const restedBonus = await this.run.takeRestedBellyBonus();
+            this.fillRestedBelly = !resume && restedBonus > 0;
+            if (this.fillRestedBelly) {
+                this.dungeonTurnStore.addMessage('dungeon.log.rested', { bonus: restedBonus });
+            }
         }
 
         const bossFloor = this.run.isActive() && this.run.onBossFloor() && !!this.bossArena;
@@ -3110,6 +3122,10 @@ export class DungeonScene extends BaseScene {
         for (const [allyId, carry] of this.allyCarry) {
             if (carry.pp) this.turnEngine.setPpRestore(allyId, carry.pp);
         }
+        // Belly is per client and no wire carries it: in a party run the
+        // rested bonus is this player's own (doc 58 §4.2)
+        this.turnEngine.setRestedBellyBonus(this.run.restedBellyBonus(), this.fillRestedBelly);
+        this.fillRestedBelly = false;
         // e2e status/state hooks reach the live engine through the test api
         this.testApi.registerTurnEngine(this.turnEngine);
         this.lastCueLevel = this.playerAdapter?.stats.level;
@@ -8855,6 +8871,7 @@ export class DungeonScene extends BaseScene {
             turnsOnFloor: this.turnEngine?.getTurnsOnFloor() ?? 0,
             shopHostile: this.dungeonTurnStore.shopHostile(),
             shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
+            restedBellyBonus: this.run.restedBellyBonus(),
             status: 'active',
             rescueJobId: null,
             // Resume rebuilds this floor from the seed — without the looted
@@ -8979,6 +8996,7 @@ export class DungeonScene extends BaseScene {
             turnsOnFloor: this.turnEngine?.getTurnsOnFloor() ?? 0,
             shopHostile: this.dungeonTurnStore.shopHostile(),
             shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
+            restedBellyBonus: this.run.restedBellyBonus(),
             status: 'awaiting-rescue',
             rescueJobId: job.id,
             rescueRewardItem: offer?.itemKey ?? null,
@@ -9049,6 +9067,7 @@ export class DungeonScene extends BaseScene {
             turnsOnFloor: this.turnEngine?.getTurnsOnFloor() ?? 0,
             shopHostile: this.dungeonTurnStore.shopHostile(),
             shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
+            restedBellyBonus: this.run.restedBellyBonus(),
             status: 'awaiting-rescue',
             rescueJobId: null,
             rescueRewardItem: null,

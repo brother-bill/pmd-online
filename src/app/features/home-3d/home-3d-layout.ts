@@ -301,7 +301,7 @@ function home3dBox(grid: WorldGrid, def: FurnitureDef, item: PlacedItem, boxTop:
 /**
  * One placed piece in world units, or null for an id the registry does not
  * know (the 2D room draws nothing for one either). `defs` is the registry;
- * a spec hands in fixture rows (no row carries a `boxTop` yet).
+ * a spec can hand in fixture rows to pin its art and cuts.
  */
 export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefLookup = getFurnitureDef): Home3dPiece | null {
     const def = defs(item.furnitureId);

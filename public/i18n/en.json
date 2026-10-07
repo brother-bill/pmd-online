@@ -3152,6 +3152,14 @@
                 "spooky": "Haunted Parlour",
                 "winter": "Winter Lodge"
             },
+            "set-effects": {
+                "cottage": "fireflies drift here now",
+                "cafe": "morning light fills the room now",
+                "crystal": "the room sparkles under moonlight now",
+                "music": "music plays here now",
+                "spooky": "a hush falls over the room now",
+                "winter": "snow falls by candlelight here now"
+            },
             "editor": {
                 "title": "Home Editor",
                 "opened": "Home editor open. Arrows move the cursor.",
@@ -3177,6 +3185,17 @@
                 "pick-something": "Pick a piece from the palette to place it.",
                 "selected": "{{item}} in hand.",
                 "placed": "{{item}} placed.",
+                "set-complete": "Set complete: {{set}} — {{effect}}",
+                "sets": {
+                    "progress": "{{placed}} / {{needed}}",
+                    "missing": "Missing: {{items}}",
+                    "separator": ", ",
+                    "complete": "Complete — {{effect}}",
+                    "action": "Place {{item}}",
+                    "row-label": "{{set}}, {{progress}}, {{detail}}",
+                    "all-placed": "Every {{set}} piece is already in this room.",
+                    "none-owned": "None of the pieces {{set}} is missing are in your storeroom or bag."
+                },
                 "picked-up": "{{item}} picked up and put away.",
                 "rotated": "{{item}} turned.",
                 "no-rotation": "{{item}} only faces one way.",
@@ -3199,7 +3218,8 @@
                 "tab": {
                     "cursor": "Cursor",
                     "palette": "Furniture",
-                    "swatches": "Swatches"
+                    "swatches": "Swatches",
+                    "sets": "Sets"
                 },
                 "section": {
                     "wall": "Wallpaper",
@@ -7116,6 +7136,7 @@
                 "dropped-refused": "Your queued move was dropped: the floor is catching up.",
                 "dropped-halt": "{{action}} was cancelled."
             },
+            "rested": "Well rested! Your Belly can hold {{bonus}} more this expedition.",
             "unstuck": {
                 "released": "Unstuck: your controls are free again.",
                 "nothing": "Unstuck: nothing was stuck — it’s your move.",
