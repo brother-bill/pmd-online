@@ -1,0 +1,102 @@
+import { signal } from '@angular/core';
+import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { HOME_3D_WALK_HINT_KEY, Home3dWalkHintService } from '../../../../core/services/home/home-3d-walk-hint.service';
+import { Home3dWalkService } from '../../../../core/services/home/home-3d-walk.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
+import { skipDeferredMetadata } from '../../../../../testing/deferred-metadata';
+import { Home3dWalkHostComponent } from './home-3d-walk-host.component';
+
+async function render() {
+    const open = signal(true);
+    const binding = signal('Shift+H');
+    const detach = vi.fn();
+    const input = vi.fn(() => binding());
+    TestBed.configureTestingModule({
+        imports: [Home3dWalkHostComponent],
+        deferBlockBehavior: DeferBlockBehavior.Manual,
+        providers: [
+            { provide: Home3dWalkService, useValue: { isOpen: open, interrupted: signal(false), attach: () => detach, to2d: vi.fn(), contextLost: vi.fn() } },
+            { provide: InputDeviceService, useValue: { binding: input } },
+            { provide: TranslationService, useValue: { instant: (key: string, params?: { binding: string }) => `${key}${params ? ` ${params.binding}` : ''}` } },
+        ],
+    });
+    await TestBed.compileComponents();
+    const fixture = TestBed.createComponent(Home3dWalkHostComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const hint = TestBed.inject(Home3dWalkHintService);
+    const el: HTMLElement = fixture.nativeElement;
+    const mounted = () => {
+        fixture.componentInstance['mounted']();
+        fixture.detectChanges();
+    };
+    return { fixture, open, binding, input, detach, hint, el, mounted };
+}
+
+describe('Home3dWalkHostComponent hint', () => {
+    let restoreMetadata: () => void;
+    beforeAll(() => { restoreMetadata = skipDeferredMetadata(Home3dWalkHostComponent); });
+    afterAll(() => restoreMetadata());
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('does not consume the hint while loading or after an unsuccessful entry', async () => {
+        const { fixture, open, el, mounted } = await render();
+        const [block] = await fixture.getDeferBlocks();
+        await block.render(DeferBlockState.Loading);
+        expect(el.querySelector('.walk-hint')).toBeNull();
+        expect(localStorage.getItem(HOME_3D_WALK_HINT_KEY)).toBeNull();
+        await block.render(DeferBlockState.Error);
+        expect(el.querySelector('[role="alert"]')?.textContent).toContain('story.home.view3d.load-failed');
+        expect(localStorage.getItem(HOME_3D_WALK_HINT_KEY)).toBeNull();
+        open.set(false);
+        fixture.detectChanges();
+        mounted();
+        expect(localStorage.getItem(HOME_3D_WALK_HINT_KEY)).toBeNull();
+    });
+
+    it('offers on successful mount, names dismissal, and uses current bindings or chip-only wording', async () => {
+        const { fixture, mounted, binding, input, el, hint } = await render();
+        const focus = document.activeElement;
+        mounted();
+        expect(document.activeElement).toBe(focus);
+        expect(input).toHaveBeenCalledWith(INPUT_ACTIONS.HOME_VIEW_3D);
+        expect(el.querySelector('[role="status"]')?.textContent).toContain('Shift+H');
+        binding.set('R3');
+        fixture.detectChanges();
+        expect(el.querySelector('[role="status"]')?.textContent).toContain('R3');
+        binding.set('');
+        fixture.detectChanges();
+        expect(el.querySelector('[role="status"]')?.textContent).toBe('story.home.view3d.walk-hint-chip');
+        const button = el.querySelector<HTMLButtonElement>('.walk-hint button')!;
+        expect(button.getAttribute('aria-label')).toBe('story.home.view3d.walk-hint-dismiss');
+        button.click();
+        fixture.detectChanges();
+        expect(hint.visible()).toBe(false);
+        mounted();
+        expect(el.querySelector('.walk-hint')).toBeNull();
+    });
+
+    it('dismisses at room exit or editor handover and stays dismissed on remount', async () => {
+        const { fixture, open, hint, mounted } = await render();
+        mounted();
+        open.set(false);
+        fixture.detectChanges();
+        expect(hint.visible()).toBe(false);
+        open.set(true);
+        fixture.detectChanges();
+        mounted();
+        expect(hint.visible()).toBe(false);
+    });
+
+    it('dismisses and detaches when the host is destroyed', async () => {
+        const { fixture, hint, detach, mounted } = await render();
+        mounted();
+        fixture.destroy();
+        expect(hint.visible()).toBe(false);
+        expect(detach).toHaveBeenCalledOnce();
+    });
+});
