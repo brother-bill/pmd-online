@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
+import { Home3dRoom, home3dPieceMesh } from './home-3d-room';
+import { disposeObject } from '../../shared/lib/three/dispose-object';
 
-import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../shared/config/furniture-registry';
+import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { HOME_STYLES } from '../../shared/config/home-style.config';
 import { furniture3dKind } from '../../shared/lib/home/furniture-3d-kind';
@@ -8,7 +11,7 @@ import { CELL_PX, propDrawBox } from '../../shared/lib/home/furniture-draw';
 import { BALANCE } from '../../shared/config/balance.config';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
 import { yardGroundCut } from '../../shared/lib/home/yard-ground';
-import { home3dFurnitureArt, home3dSurfaceArt, type Home3dSheetLookup } from './home-3d-art';
+import { home3dFurnitureArt, home3dTurnaroundArt, home3dSurfaceArt, type Home3dSheetLookup, type Home3dArt } from './home-3d-art';
 import {
     HOME_3D_WORLD_PER_PX,
     cardYaw,
@@ -233,7 +236,7 @@ describe('home 3D boxes (doc 58 §2.3)', () => {
     it('draws every cut standing registry row as a box and the other standing rows as cards', () => {
         for (const def of Object.values(FURNITURE_REGISTRY).filter(d => d.layer === 'object')) {
             const placed = item(def.id, 2, 2);
-            expect(home3dPiece(room([placed]), placed)!.kind, def.id).toBe(def.boxTop !== undefined ? 'box' : 'card');
+            expect(home3dPiece(room([placed]), placed)!.kind, def.id).toBe(furniture3dKind(def));
         }
     });
 
@@ -466,5 +469,96 @@ describe('the yard in 3D is outdoors (owner playtest 2026-10-07)', () => {
     it("stands the structure's facade on its door point, at its art size", () => {
         const shell = home3dYardShell(YARD, null, { w: 112, h: 112, door: { x: 40, y: 40 } });
         expect(shell.house).toEqual({ x: 0, z: 0, w: 112 * HOME_3D_WORLD_PER_PX, h: 112 * HOME_3D_WORLD_PER_PX });
+    });
+});
+
+describe('home 3D turnaround cards (doc 58 §2.5)', () => {
+    const def: FurnitureDef = {
+        ...getFurnitureDef('driftwood_table')!,
+        footprint: { w: 2, h: 1 },
+        turnaround: { sheet: 'Turn4_fixture', art: { w: 32, h: 24 }, feet: 1 },
+    };
+    it.each([0, 1, 2, 3] as const)('swaps the art with the 2D footprint at rotation %s', rot => {
+        const placed = item(def.id, 2, 2, rot);
+        const r = room([placed]);
+        const piece = home3dPiece(r, placed, () => def)!;
+        expect(piece.kind).toBe('turnaround');
+        if (piece.kind !== 'turnaround') throw new Error('expected turnaround');
+        const fp = rotatedFootprint(def, rot);
+        expect(fp).toEqual(rot % 2 ? { w: 1, h: 2 } : { w: 2, h: 1 });
+        expect(piece.w).toBe((rot % 2 ? 24 : 32) * HOME_3D_WORLD_PER_PX);
+        expect(piece.h).toBe((rot % 2 ? 32 : 24) * HOME_3D_WORLD_PER_PX);
+        expect(piece.x).toBeCloseTo(world(r, (placed.x + fp.w / 2) * CELL_PX, 0).x, 12);
+        expect(piece.z).toBeCloseTo(world(r, 0, (placed.y + fp.h) * CELL_PX).z, 12);
+        expect(piece.y).toBe(-HOME_3D_WORLD_PER_PX);
+        expect(piece.rot).toBe(rot);
+        expect(piece.sheet).toBe('Turn4_fixture');
+        expect(piece.flipX).toBe(false); // Mirroring comes from the manifest's frame count.
+    });
+    it.each([8, 4, 2])('cuts exactly one frame from a %s-frame manifest strip', frames => {
+        const art = home3dFurnitureArt('strip', true, () => ({
+            image: 'strip.png', frame_width: 68, frame_height: 68, rows: 1, frames_per_row: frames,
+        }))!;
+        for (const rot of [0, 1, 2, 3] as const) {
+            const selected = home3dTurnaroundArt(art, rot);
+            const frame = frames === 8 ? rot * 2 : frames === 4 ? rot : rot % 2;
+            expect(selected.art.region).toEqual({ x: frame * 68, y: 0, w: 68, h: 68 });
+            expect(selected.flipX).toBe(frames === 2 && rot >= 2);
+            expect(art.region!.x).toBe(0); // Shared source art stays untouched.
+        }
+    });
+    it('keeps the pilot box override local to the comparison', () => {
+        const pilot = getFurnitureDef('driftwood_table')!;
+        const placed = item(pilot.id, 2, 2, 1);
+        expect(home3dPiece(room([placed]), placed)!.kind).toBe('turnaround');
+        expect(home3dPiece(room([placed]), placed, () => ({ ...pilot, view3d: 'box' }))!.kind).toBe('box');
+        expect(pilot.view3d).toBeUndefined();
+    });
+});
+
+describe('turnaround meshes', () => {
+    const pilot = getFurnitureDef('driftwood_table')!;
+    const source = (frames: number) => home3dFurnitureArt(pilot.turnaround!.sheet, true, () => ({
+        image: 'pilot.png', frame_width: 68, frame_height: 68, rows: 1, frames_per_row: frames,
+    }))!;
+    it('mirrors a two-view N card and anchors its bottom at its feet', async () => {
+        const placed = item(pilot.id, 2, 2, 2);
+        const piece = home3dPiece(room([placed]), placed)!;
+        const texture = new THREE.Texture();
+        const load = vi.fn<(art: Home3dArt) => Promise<THREE.Texture>>().mockResolvedValue(texture);
+        const mesh = home3dPieceMesh(piece, source(2), { load }, () => true);
+        await Promise.resolve();
+        expect(load.mock.calls[0][0]).toMatchObject({ region: { x: 0, y: 0, w: 68, h: 68 } });
+        expect(mesh.scale.x).toBe(-1);
+        mesh.geometry.computeBoundingBox();
+        expect(mesh.geometry.boundingBox!.min.y).toBeCloseTo(0, 6);
+        expect(mesh.geometry.boundingBox!.max.y).toBeCloseTo(piece.h, 6);
+        disposeObject(mesh);
+        texture.dispose();
+    });
+    it('yaws through the editor arc without selecting another frame, then reloads on rotation', async () => {
+        const placed = item(pilot.id, 2, 2);
+        const r = room([placed]);
+        const piece = home3dPiece(r, placed)!;
+        const texture = new THREE.Texture();
+        const load = vi.fn<(art: Home3dArt) => Promise<THREE.Texture>>().mockResolvedValue(texture);
+        const view = new Home3dRoom(home3dShell(r), [piece], {
+            floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0,
+            furniture: () => source(8),
+        }, { load });
+        await Promise.resolve();
+        const mesh = view.cardMeshes()[0];
+        for (const angle of [-40, -20, 0, 20, 40]) {
+            const yaw = angle * Math.PI / 180;
+            view.faceCamera(piece.x + Math.sin(yaw) * 10, piece.z + Math.cos(yaw) * 10);
+            expect(mesh.rotation.y).toBeCloseTo(yaw, 12);
+        }
+        expect(load).toHaveBeenCalledTimes(1);
+        view.sync([home3dPiece(r, { ...placed, rot: 1 })!]);
+        await Promise.resolve();
+        expect(load).toHaveBeenCalledTimes(2);
+        expect(load.mock.calls[1][0]).toMatchObject({ region: { x: 136, y: 0, w: 68, h: 68 } });
+        view.dispose();
+        texture.dispose();
     });
 });

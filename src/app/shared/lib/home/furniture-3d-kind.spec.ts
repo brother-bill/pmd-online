@@ -3,7 +3,7 @@ import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
 import type { FurnitureLayer } from '../../config/furniture-registry';
 import OBJECTS_MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
 import { artSize, feetOffset } from './furniture-draw';
-import { furniture3dKind } from './furniture-3d-kind';
+import { furniture3dKind, turnaroundFrame } from './furniture-3d-kind';
 import type { Furniture3dRow } from './furniture-3d-kind';
 
 /**
@@ -112,5 +112,26 @@ describe('the registry, by 3D kind (doc 58 §2.4)', () => {
                 expect(Number.isInteger(turnaround.feet * 2), def.id).toBe(true);
             }
         }
+    });
+});
+
+describe('turnaround cardinal frames (doc 58 §2.5)', () => {
+    const rotations = [0, 1, 2, 3] as const;
+    it.each([
+        [8, [0, 2, 4, 6], [false, false, false, false]],
+        [4, [0, 1, 2, 3], [false, false, false, false]],
+        [2, [0, 1, 0, 1], [false, false, true, true]],
+    ] as const)('picks S/E/N/W from %s frames, mirroring only the missing views', (frames, indices, flips) => {
+        expect(rotations.map(rot => turnaroundFrame(frames, rot))).toEqual(
+            indices.map((frame, i) => ({ frame, flipX: flips[i] })),
+        );
+    });
+    it('refuses a strip that is not a supported turnaround', () => {
+        expect(() => turnaroundFrame(3, 0)).toThrow('Unsupported turnaround strip');
+    });
+    it('makes the Driftwood pilot a turnaround while preserving the local box comparison', () => {
+        const def = FURNITURE_REGISTRY['driftwood_table'];
+        expect(furniture3dKind(def)).toBe('turnaround');
+        expect(furniture3dKind({ ...def, view3d: 'box' })).toBe('box');
     });
 });

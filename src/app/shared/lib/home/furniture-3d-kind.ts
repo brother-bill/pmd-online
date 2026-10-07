@@ -45,3 +45,13 @@ export function furniture3dKind(def: Furniture3dRow): Furniture3dKind {
     if (def.boxTop !== undefined) return 'box';
     return 'card';
 }
+
+/** Cardinal view by clockwise quarter turn; independent of the camera (doc 58 §2.5). */
+export function turnaroundFrame(frames: number, rot: 0 | 1 | 2 | 3): { frame: number; flipX: boolean } {
+    switch (frames) {
+        case 8: return { frame: rot * 2, flipX: false };
+        case 4: return { frame: rot, flipX: false };
+        case 2: return { frame: rot % 2, flipX: rot >= 2 };
+        default: throw new Error(`Unsupported turnaround strip: ${frames} frames`);
+    }
+}

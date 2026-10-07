@@ -1810,6 +1810,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Orb_Green.None',
     }),
     prop('driftwood_table', 'Table_Driftwood_Deep.None', {
+        // S opaque box: x=10..57, y=27..66 on a 68px canvas.
+        // Fit its 48px visible width to 32 display px, rounded to half px.
+        turnaround: { sheet: 'Turn8_driftwood_table', art: { w: 45.5, h: 45.5 }, feet: 0.5 },
         art: { w: 32, h: 34 },
         footprint: { w: 2, h: 2 },
         boxTop: 24.5,
