@@ -1,4 +1,5 @@
 import { Injectable, Injector, inject, isDevMode } from '@angular/core';
+import { Dialog } from '@angular/cdk/dialog';
 import { environment } from '../../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
@@ -467,25 +468,64 @@ export class TestApiService {
     private lastStarterSpecies: string | null = null;
 
     private async endAnyCutscene(expectedScene?: Scenes): Promise<void> {
-        const current = () => this.scenes.getCurrentScene() as unknown as {
+        interface Owner {
             cutsceneActive?: boolean;
             debugLifecyclePending?: boolean;
             settleDebugLifecycle?: () => Promise<void>;
             scene?: { key: string };
-        } | undefined;
+            game?: { scene?: { scenes?: Owner[] } };
+        }
+        const current = () => this.scenes.getCurrentScene() as unknown as Owner | undefined;
+        // SceneService publishes the incoming scene before outgoing async
+        // work ends. Registered visits retain ownership after that handoff.
+        const owners = () => current()?.game?.scene?.scenes ?? (current() ? [current()!] : []);
         const live = () => {
             const scene = current();
-            return scene?.cutsceneActive === true || scene?.debugLifecyclePending === true ||
+            return owners().some(owner => owner.cutsceneActive === true || owner.debugLifecyclePending === true) ||
                 (expectedScene !== undefined && scene?.scene?.key !== expectedScene);
         };
-        for (let line = 0; line < 400 && live(); line++) {
+        let line = 0;
+        const closeLine = () => {
+            if (++line > 400) throw new Error('Could not settle reset lifecycle after 400 yields');
             this.dialogs.closeAll();
-            // Yield a task while Phaser remains awake: staging and entry
-            // work can be pending even when no dialog exists yet.
-            await new Promise(resolve => setTimeout(resolve, 0));
+        };
+        while (live()) {
+            const owner = owners().find(owner => owner.debugLifecyclePending);
+            if (owner?.debugLifecyclePending && owner.settleDebugLifecycle) {
+                // Await the captured owner, even if a transition publishes a
+                // different scene. Only real dialog drains spend the budget;
+                // asset, IndexedDB and rejoin latency are owned promises.
+                const dialogLayer = this.injector.get(Dialog);
+                let timer: ReturnType<typeof setTimeout> | undefined;
+                let rejectDrain!: (error: unknown) => void;
+                const drain = new Promise<never>((_resolve, reject) => { rejectDrain = reject; });
+                const scheduleDrain = () => {
+                    if (timer !== undefined) return;
+                    // CDK emits during open(), before DialogService finishes
+                    // registering the ref. Close on the next task as before.
+                    timer = setTimeout(() => {
+                        timer = undefined;
+                        try {
+                            if (dialogLayer.openDialogs.length) closeLine();
+                        } catch (error) { rejectDrain(error); }
+                    }, 0);
+                };
+                const opened = dialogLayer.afterOpened.subscribe(scheduleDrain);
+                if (dialogLayer.openDialogs.length) scheduleDrain();
+                try {
+                    await Promise.race([owner.settleDebugLifecycle(), drain]);
+                } finally {
+                    opened.unsubscribe();
+                    clearTimeout(timer);
+                }
+            } else {
+                // Unowned cutscenes or a transition that never publishes its
+                // destination still fail with the existing bounded diagnostic.
+                closeLine();
+                await new Promise(resolve => setTimeout(resolve, 0));
+            }
         }
-        if (live()) throw new Error('Could not settle reset lifecycle after 400 yields');
-        await current()?.settleDebugLifecycle?.();
+        for (const owner of owners()) await owner.settleDebugLifecycle?.();
     }
 
     private async resetPersistedState(opts?: {
@@ -1574,6 +1614,10 @@ export class TestApiService {
              * a predicate the fixture already owns) rather than this
              * resolving on a guess.
              */
+            // Fixture cold boots prepare the save on the menu, then Play.
+            // Await that incoming visit and drain its entry before handing it
+            // to a test, just as resetGame does for a warm arrival.
+            settleResetLifecycle: () => this.endAnyCutscene(Scenes.HubWorld),
             resetGame: async (opts?: {
                 starter?: { nature: string; species: string } | null;
                 beats?: readonly string[];

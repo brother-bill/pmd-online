@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FixtureLifecycle, FixtureLifecycleError } from '../../e2e/helpers/fixture-lifecycle';
+import { FixtureLifecycle, FixtureLifecycleError, resetBoot } from '../../e2e/helpers/fixture-lifecycle';
 
 function deferred() {
     let resolve!: () => void;
@@ -254,5 +254,38 @@ describe('worker fixture ownership', () => {
         h.finish.resolve();
         await h.run;
         expect(h.calls.at(-1)).toBe('close:1');
+    });
+});
+
+
+describe('fixture cold-boot reset adapter', () => {
+    it('opens before applying the exact requested reset options', async () => {
+        const calls: string[] = [];
+        const open = deferred();
+        const options = { starter: { nature: 'Quiet', species: 'Articuno' }, beats: ['custom'], control: false, rebuild: true };
+        const reset = vi.fn(async (_page: string, _options: typeof options) => { calls.push('reset'); });
+        const boot = resetBoot(async () => { calls.push('open'); await open.promise; }, reset, () => true);
+        const result = boot('page', options);
+        expect(reset).not.toHaveBeenCalled();
+        open.resolve();
+        await result;
+        expect(calls).toEqual(['open', 'reset']);
+        expect(reset).toHaveBeenCalledWith('page', options);
+        expect(reset.mock.calls[0][1]).toBe(options);
+    });
+
+    it('does not reset after cancellation during open, and ownership closes the unpublished context', async () => {
+        let active = true;
+        const reset = vi.fn(async () => {});
+        const close = vi.fn(async () => {});
+        const lifecycle = new FixtureLifecycle({
+            createContext: async () => 'context', newPage: async () => 'page',
+            boot: resetBoot(async () => { active = false; }, reset, () => active),
+            reset, close, state: () => ({}), terminal: () => !active, reportRecovery: vi.fn(),
+        }, 12);
+        await expect(lifecycle.run({}, async () => {})).rejects.toThrow('fixture cancelled');
+        expect(reset).not.toHaveBeenCalled();
+        expect(close).toHaveBeenCalledWith('context');
+        expect(() => lifecycle.current).toThrow('no successfully booted page');
     });
 });
