@@ -29,7 +29,7 @@ const BASE = process.argv[2] || 'http://localhost:4374';
 const PREFIX = process.argv[3] || 'home-yard';
 const TERRAIN = process.argv[4] || 'forest';
 
-const YARD = [['pot', 1, 1], ['sign', 3, 1], ['hedge', 1, 3]];
+const YARD = [['pot', 1, 1], ['sign', 4, 4], ['hedge', 1, 3]];
 const CABIN = [['chair_wood', 2, 2]];
 
 /** Rendered frames: the lighting tick runs in postupdate. */
