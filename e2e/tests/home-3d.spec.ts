@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
+import { leanInto, requirePlayerPos } from '../helpers/walk';
 
 /**
  * The home editor's 2D/3D toggle (ticket #1583) — its browser seams: the
@@ -90,6 +91,7 @@ test('the editor shows the room in 3D and comes back to 2D with Phaser awake', a
 
     await page.evaluate(() => (window as any).__pmdTestApi.home3dOverlay.enable());
     expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.open())).toBe(true);
+    await editorTo2d(page);
     const placed = await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().placed.length);
     expect(placed).toBe(3);
 
@@ -107,8 +109,8 @@ test('the editor shows the room in 3D and comes back to 2D with Phaser awake', a
     await expect(canvas).toBeVisible({ timeout: 30_000 });
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d?.state().frames ?? 0)).toBeGreaterThan(1);
 
-    // Phaser is parked while three.js draws.
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(false);
+    // The room keeps simulating live actors while the editor draws.
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
 
     // The furniture count, from the live renderer: every placed piece, by kind.
     const state = await page.evaluate(() => (window as any).__pmdTestApi.home3d.state());
@@ -142,6 +144,17 @@ test('the editor shows the room in 3D and comes back to 2D with Phaser awake', a
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });
 
+/** Start the existing editor checks in 2D even on a device whose default is 3D. */
+async function editorTo2d(page: Page): Promise<void> {
+    // Reading the toggle after rendering lets the editor's automatic preference
+    // effect run before choosing its corresponding visible control.
+    await expect(page.getByRole('button', { name: '3D view', exact: true }).first()).toBeAttached();
+    if (await page.evaluate(() => (window as any).__pmdTestApi.home3dOverlay.isOpen())) {
+        await page.locator('app-home-3d-overlay').getByRole('button', { name: '2D view', exact: true }).click();
+        await expect(page.locator('app-home-3d-overlay')).toBeHidden();
+    }
+}
+
 /** Stand in the tier-1 cabin (8 x 6) with the editor open, nothing placed yet. */
 async function standInTheCabin(page: Page): Promise<void> {
     await page.evaluate(() => (window as any).__pmdTestApi.setHomeTier(1));
@@ -155,6 +168,9 @@ async function standInTheCabin(page: Page): Promise<void> {
         expect(await page.evaluate(() => (window as any).__pmdTestApi.openPlotHouse())).toBe(true);
     }).toPass({ timeout: 60_000 });
     await page.evaluate(() => (window as any).__pmdTestApi.home3dOverlay.enable());
+    await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.open());
+    await editorTo2d(page);
+    await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.close());
 }
 
 /** The placed piece of `furnitureId`, as the store holds it, or null. */
@@ -238,4 +254,33 @@ test('places a piece by keyboard and by pointer in 3D, and the 2D room draws the
         }
     }).toPass({ timeout: 30_000 });
     await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.close());
+});
+
+
+test('walks with real arrow keys in 3D, collides with a placed table and crafts with E', async ({ game }) => {
+    const { page } = game;
+    await game.skipWithoutAssets();
+    await standInTheCabin(page);
+    const result = await place(page, 'crafting_table', 3, 3);
+    expect(result.placed, result.announcement ?? 'Crafting Table placement').toBe(true);
+    // V reaches the room scene's binding. No editor or modal is opened.
+    await page.keyboard.press('v');
+    const host = page.locator('app-home-3d-walk-host');
+    await expect(host.locator('canvas')).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d?.state().frames ?? 0)).toBeGreaterThan(1);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().open)).toBe(false);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
+    const from = await requirePlayerPos(page, 'room door');
+    // The Crafting Table occupies row 3 just north of the door. Holding Up
+    // walks toward it until Arcade physics stops the leader on its front.
+    const stopped = await leanInto(page, 'ArrowUp', 'walk into the Crafting Table');
+    expect(stopped.y).toBeLessThan(from.y);
+    expect(stopped.x).toBe(from.x);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeInteract())).toMatchObject({
+        furnitureId: 'crafting_table', verb: 'craft', adjacent: true,
+    });
+    const again = await leanInto(page, 'ArrowUp', 'the table still blocks the leader');
+    expect(again).toEqual(stopped);
+    await page.keyboard.press('e');
+    await expect(page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /Craft/ }) })).toBeVisible();
 });

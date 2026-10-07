@@ -1,5 +1,5 @@
 import { Injector } from '@angular/core';
-import type { Mock } from 'vitest';
+import { vi, type Mock } from 'vitest';
 import type { FloorSimState } from '../app/shared/lib/multiplayer/floor-state';
 import type {
     FloorEvent,

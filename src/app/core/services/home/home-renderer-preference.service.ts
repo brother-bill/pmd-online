@@ -14,7 +14,7 @@ const DEFAULT_RENDERER: HomeRenderer = '3d';
 const HOME_RENDERERS: readonly HomeRenderer[] = ['2d', '3d'];
 
 /**
- * Which picture of the room the home editor shows on this device (ticket
+ * Which picture of the room walking and editing show on this device (ticket
  * #1583): the 2D room or the 3D one. Both edit.
  *
  * Presentation only: it lives in localStorage and never enters the save, a
@@ -31,7 +31,7 @@ export class HomeRendererPreferenceService {
     /** What this device stored, or null when the player has never chosen. */
     readonly choice = this._choice.asReadonly();
 
-    /** The view the editor should open in: the stored choice, else the default. */
+    /** The view the room and editor should open in: the stored choice, else the default. */
     readonly renderer = computed<HomeRenderer>(() => this._choice() ?? DEFAULT_RENDERER);
 
     constructor() {

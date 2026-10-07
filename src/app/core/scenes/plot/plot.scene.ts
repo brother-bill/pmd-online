@@ -53,6 +53,7 @@ import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindin
 // the TYPE is still this file's business — `openHomeDialog` takes whatever
 // `DialogService.open` takes, so the two can never drift apart.
 import type { DialogService } from '../../services/dialog/dialog.service';
+import { Home3dWalkService } from '../../services/home/home-3d-walk.service';
 import { HomeEditorStore } from '../../services/home/home-editor.store';
 import { HomeResidentsDialogComponent } from '../../../shared/components/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../../services/home/home-residents.service';
@@ -261,6 +262,7 @@ type PlotAnchorKey = 'door' | 'sign' | 'pond' | 'wares';
  */
 export class PlotScene extends DistrictScene {
     private readonly editor = inject(HomeEditorStore);
+    private readonly home3dWalk = inject(Home3dWalkService);
     private readonly home3d = inject(Home3dOverlayService);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly visits = inject(HomeVisitStore);
@@ -813,19 +815,29 @@ export class PlotScene extends DistrictScene {
                 case INPUT_ACTIONS.HOME_INTERACT:
                     this.interact();
                     break;
+                case INPUT_ACTIONS.HOME_VIEW_3D:
+                    if (!event.repeat && this.roomScene && !this.isUiCaptured()) this.home3dWalk.toggle();
+                    break;
                 case INPUT_ACTIONS.HOME_RESIDENTS:
                     this.openResidents();
                     break;
             }
         });
+        let prevPadView = false;
         let prevPadInteract = false;
         const updatePadInteract = () => {
             // The overlay owns the pad while the editor is open
             if (this.editor.open()) {
+                prevPadView = this.bindings.buttonsFor(INPUT_ACTIONS.HOME_VIEW_3D)
+                    .some(button => padButtonPressed(activeGamepad(), button));
                 prevPadInteract = false;
                 return;
             }
             const pad = activeGamepad();
+            const viewPressed = this.bindings.buttonsFor(INPUT_ACTIONS.HOME_VIEW_3D)
+                .some(button => padButtonPressed(pad, button));
+            if (viewPressed && !prevPadView && this.roomScene && !this.isUiCaptured()) this.home3dWalk.toggle();
+            prevPadView = viewPressed;
             // Any face/d-pad press stands a seated leader up, the same way
             // any key does — a pad player must not be stuck in a chair.
             if (this.sitting && pad?.buttons.some(button => button.pressed)) {
@@ -2475,6 +2487,7 @@ export class PlotScene extends DistrictScene {
             this.applyRoomEffects();
             this.editor.setInsideHouse(!!saved && !this.visits.readOnly());
             await this.spawnResidents(room);
+            if (saved && !isOutdoorRoom(room)) this.home3dWalk.enterRoom();
         } catch (error) {
             this.teardownInterior();
             this.interiorOpen = false;
@@ -2514,6 +2527,7 @@ export class PlotScene extends DistrictScene {
     }
 
     private async openRoomDoor(): Promise<void> {
+        await this.home3dWalk.leaveRoom();
         const rooms = this.interiorRooms();
         if (rooms.length <= 1) return this.leaveInterior();
         this.dialogBusy = true;
@@ -2534,6 +2548,7 @@ export class PlotScene extends DistrictScene {
             }
         } finally {
             this.dialogBusy = false;
+            if (this.scene.isActive() && !this.departing) this.home3dWalk.enterRoom();
         }
     }
 
@@ -2541,6 +2556,7 @@ export class PlotScene extends DistrictScene {
         if (!this.roomScene || this.departing) return;
         this.departing = true;
         this.player.inputLocked = true;
+        await this.home3dWalk.leaveRoom();
         this.editor.setInsideHouse(false);
         await this.handoffInterior(
             () => this.fadeOut(BALANCE.homeRoomFadeMs),
@@ -3612,6 +3628,7 @@ export class PlotScene extends DistrictScene {
     // ─── helpers ───
 
     protected override onShutdown(): void {
+        if (this.roomScene) void this.home3dWalk.leaveRoom();
         this.suspendOutdoorLighting();
         this.structureLoad++;
         try {
