@@ -4591,7 +4591,23 @@
                 "leftover": "{{count}} did not fit — the vault is full.",
                 "stuck": "{{count}} stuck stayed in your bag."
             },
-            "lockedNote": "🔒 {{n}} over cap"
+            "lockedNote": "🔒 {{n}} over cap",
+            "home": {
+                "title": "Home Storage",
+                "awayNote": "Dungeon items stay in your bag. Kangaskhan keeps those, in town.",
+                "bagEmpty": "No furniture, materials or tools in your bag.",
+                "vaultEmpty": "Nothing is stored at home yet.",
+                "full": "Home storage is full. A bigger house holds more.",
+                "bagFull": "Your bag has no free slot for that.",
+                "stuck": "That one is stuck fast to your bag. Find a Cleanse Orb.",
+                "bulk": {
+                    "button": "Store home items",
+                    "title": "Store your home items?",
+                    "body": "All {{count}} loose furniture, materials and tools in your bag go into home storage. Stuck items stay with you.",
+                    "bodyPartial": "Home storage only has room for {{room}} of the {{count}} loose home items in your bag — the rest stay with you. Stuck items stay too.",
+                    "leftover": "{{count}} did not fit — home storage is full."
+                }
+            }
         },
         "bag": {
             "sticky": {
