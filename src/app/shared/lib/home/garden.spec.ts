@@ -4,6 +4,7 @@ import { BALANCE } from '../../config/balance.config';
 import { FLOWER_SPECIES_DEFS, flowerColour } from '../../config/flower-genetics';
 import {
     advanceStage,
+    asCrop,
     asFlower,
     bloomKey,
     breedingCells,
@@ -13,8 +14,10 @@ import {
     dryDays,
     emptyGardenRecord,
     flowerLook,
+    flowersIn,
     flowersTouch,
     gardenDayKey,
+    harvestCrop,
     initialFlowerState,
     laterDayKey,
     ledgerRows,
@@ -26,7 +29,8 @@ import {
     speciesComplete,
     unlockedWildRows,
 } from './garden';
-import type { FlowerState, PmdGardenRecord } from './garden';
+import type { FlowerState, GardenEvent, PmdGardenRecord } from './garden';
+import { slotCap } from './placement';
 import type { PlacedItem, RoomLayout } from './placement';
 
 /**
@@ -844,5 +848,172 @@ describe('daily flower spread', () => {
         expect(result.events).toEqual([]);
         expect(result.room.placed[0].state?.wateredDay).toBe(from);
         expect(result.room).not.toBe(room);
+    });
+});
+
+describe('crop beds (doc 58 §4.2, item 4)', () => {
+    const BED = 'crop_bed_reviver';
+    const START = '2026-10-01';
+
+    function crop(instanceId: string, x: number, y: number, state: Partial<FlowerState> = {}): PlacedItem {
+        return {
+            instanceId,
+            furnitureId: BED,
+            x,
+            y,
+            rot: 0,
+            layer: 'floor',
+            state: { genes: '000', stage: 'seed', birthDay: START, ...state },
+        };
+    }
+
+    /** A plot seed whose sky is dry (or wet) on every day of the walk. */
+    const sky = (wet: boolean, days: number): number => {
+        for (let seed = 1; seed < 50_000; seed++) {
+            let ok = true;
+            for (let day = 0; day < days && ok; day++) {
+                if (rainedOn(seed, dayKeyAdd(START, day)) !== wet) ok = false;
+            }
+            if (ok) return seed;
+        }
+        throw new Error('no such sky');
+    };
+
+    /** Stamp every plant in the room as watered today. */
+    const water = (room: RoomLayout, day: string): RoomLayout => ({
+        ...room,
+        placed: room.placed.map(item => (item.state ? { ...item, state: { ...item.state, wateredDay: day } } : item)),
+    });
+
+    /** Roll one night at a time for `days` nights, watering first when asked. */
+    function walk(room: RoomLayout, plotSeed: number, days: number, watered: boolean) {
+        let day = START;
+        const events: GardenEvent[] = [];
+        const rainDays: string[] = [];
+        for (let night = 0; night < days; night++) {
+            const next = dayKeyAdd(day, 1);
+            const result = rollGarden({ room: watered ? water(room, day) : room, tier: 4, plotSeed, from: day, to: next });
+            room = result.room;
+            events.push(...result.events);
+            rainDays.push(...result.rainDays);
+            day = next;
+        }
+        return { room, events, rainDays };
+    }
+
+    it('plants a placed bed as an unwatered seed with no genotype', () => {
+        expect(initialFlowerState(BED, START)).toEqual({ genes: '000', stage: 'seed', birthDay: START });
+        const planted = plantedFlower({ instanceId: 'c', furnitureId: BED, x: 0, y: 0, rot: 0, layer: 'floor' }, START);
+        expect(asCrop(planted)?.state.stage).toBe('seed');
+        expect(asCrop(planted)?.crop).toBe('reviver');
+        expect(asFlower(planted)).toBeUndefined();
+    });
+
+    it('clamps a crop state: genes are always 000, and a crop cannot be wilted', () => {
+        expect(sanitizeFlowerState({ genes: '222', stage: 'bud' }, BED)).toEqual({ genes: '000', stage: 'bud' });
+        expect(sanitizeFlowerState({ stage: 'wilted' }, BED)?.stage).toBe('seed');
+        expect(sanitizeFlowerState({ stage: 'RIPE' }, BED)?.stage).toBe('seed');
+        for (const value of [null, undefined, 4, 'x', [], true]) {
+            expect(sanitizeFlowerState(value, BED)).toBeNull();
+        }
+    });
+
+    it('is ripe after three watered days', () => {
+        const plotSeed = sky(false, 4);
+        let room = yard([crop('c', 1, 1)]);
+        let day = START;
+        for (const expected of ['sprout', 'bud', 'bloom'] as const) {
+            const next = dayKeyAdd(day, 1);
+            room = rollGarden({ room: water(room, day), tier: 4, plotSeed, from: day, to: next }).room;
+            day = next;
+            expect(asCrop(room.placed[0])!.state.stage, expected).toBe(expected);
+        }
+    });
+
+    it('waits when dry — no growth, no wilt, no weeds — however long it is left', () => {
+        const plotSeed = sky(false, 12);
+        const seedRoom = yard([crop('c', 1, 1)]);
+        const dry = walk(seedRoom, plotSeed, 12, false);
+        expect(dry.room).toBe(seedRoom);
+        expect(dry.events).toEqual([]);
+
+        const ripeRoom = yard([crop('c', 1, 1, { stage: 'bloom', wateredDay: START })]);
+        const left = walk(ripeRoom, plotSeed, 12, false).room;
+        expect(left.placed[0].furnitureId).toBe(BED);
+        expect(asCrop(left.placed[0])!.state.stage).toBe('bloom');
+    });
+
+    it('counts rain as watering, and stamps it', () => {
+        const plotSeed = sky(true, 1);
+        const next = dayKeyAdd(START, 1);
+        const result = rollGarden({ room: yard([crop('c', 1, 1)]), tier: 4, plotSeed, from: START, to: next });
+        expect(result.rainDays).toEqual([START]);
+        expect(asCrop(result.room.placed[0])!.state).toMatchObject({ stage: 'sprout', wateredDay: START });
+    });
+
+    it('does not grow on a night before it was planted', () => {
+        const plotSeed = sky(true, 1);
+        const room = yard([crop('c', 1, 1, { birthDay: dayKeyAdd(START, 1) })]);
+        const result = rollGarden({ room, tier: 4, plotSeed, from: START, to: dayKeyAdd(START, 1) });
+        expect(result.room).toBe(room);
+    });
+
+    it('never pollinates, never seeds and raises no garden event', () => {
+        // Six ripe beds shoulder to shoulder, watered every day for a week:
+        // a flower bed like that would be breeding by the second morning.
+        const beds = [0, 1, 2].flatMap(x => [crop(`a${x}`, x + 1, 1, { stage: 'bloom' }), crop(`b${x}`, x + 1, 2, { stage: 'bloom' })]);
+        const room = yard(beds);
+        const result = walk(room, 99, 7, true);
+        expect(result.events).toEqual([]);
+        expect(result.room.placed.map(item => item.instanceId)).toEqual(beds.map(item => item.instanceId));
+        expect(result.room.placed.every(item => item.furnitureId === BED)).toBe(true);
+        expect(flowersIn(result.room)).toEqual([]);
+    });
+
+    it('harvests a ripe bed for one Reviver Seed and replants it as a seed', () => {
+        const ripe = crop('c', 1, 1, { stage: 'bloom', wateredDay: '2026-10-03' });
+        const other = flower('f', 4, 1, { stage: 'bud' });
+        const room = yard([other, ripe]);
+
+        const harvest = harvestCrop(room, 'c')!;
+        expect(harvest.itemId).toBe('reviver_seed');
+        expect(harvest.qty).toBe(BALANCE.homeCrops.reviverYield);
+        expect(harvest.room.placed[0]).toBe(other);
+        expect(harvest.room.placed[1].state).toEqual({ genes: '000', stage: 'seed', birthDay: START });
+        // The input is not mutated.
+        expect(room.placed[1]).toBe(ripe);
+        expect(asCrop(ripe)!.state.stage).toBe('bloom');
+    });
+
+    it('harvests nothing that is not a ripe crop', () => {
+        const room = yard([crop('c', 1, 1, { stage: 'bud' }), flower('f', 4, 1, { stage: 'bloom' })]);
+        expect(harvestCrop(room, 'c')).toBeNull();
+        expect(harvestCrop(room, 'f')).toBeNull();
+        expect(harvestCrop(room, 'nope')).toBeNull();
+    });
+
+    it('leaves every flower byte-identical beside a crop', () => {
+        // The same garden, watered every day for four days, with and without
+        // crop beds — one at the FRONT of `placed`, so every index moves.
+        // Kept under the yard's slot cap: a crop bed takes a slot like any
+        // other piece, so a full yard seeds one fewer flower, by design.
+        const flowers = [
+            flower('t1', 1, 1, { genes: '111', stage: 'bloom', birthDay: START }),
+            flower('t2', 2, 1, { genes: '021', stage: 'bloom', birthDay: START }),
+            flower('t3', 1, 3, { genes: '112', stage: 'bud', birthDay: START }),
+            flower('d1', 4, 2, { genes: '101', stage: 'bloom', birthDay: START }, 'flowers_town_1'),
+        ];
+        const wide = (placed: PlacedItem[]): RoomLayout => ({ id: 'yard', w: 40, h: 12, placed });
+        for (const plotSeed of [3, 17, 4242]) {
+            const plain = walk(wide(flowers), plotSeed, 4, true);
+            const mixed = walk(wide([crop('c0', 38, 10), ...flowers, crop('c1', 39, 11)]), plotSeed, 4, true);
+            expect(mixed.room.placed.length).toBeLessThan(slotCap(4, true));
+            expect(plain.events.some(event => event.kind === 'seeded'), 'the walk must breed').toBe(true);
+            const notCrop = (item: PlacedItem) => item.furnitureId !== BED;
+            expect(JSON.stringify(mixed.room.placed.filter(notCrop)), `seed ${plotSeed}`)
+                .toBe(JSON.stringify(plain.room.placed));
+            expect(JSON.stringify(mixed.events)).toBe(JSON.stringify(plain.events));
+            expect(mixed.rainDays).toEqual(plain.rainDays);
+        }
     });
 });

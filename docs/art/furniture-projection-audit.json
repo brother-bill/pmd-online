@@ -10,10 +10,10 @@
     "f": "aspect"
   },
   "summary": {
-    "rows": 258,
+    "rows": 259,
     "ok": 240,
     "fixAnchor": 0,
-    "newArt": 18,
+    "newArt": 19,
     "byRule": {
       "width": 3,
       "shallow": 2,
@@ -24,7 +24,7 @@
     }
   },
   "kinds3d": {
-    "floor-decal": 35,
+    "floor-decal": 36,
     "wall-decal": 26,
     "card": 178,
     "box": 19,
@@ -54,6 +54,7 @@
     {"id":"flowers_pansy_wild","label":"Wild Pansy","sheet":"Flowers_Town_4.Flip","layer":"floor","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":16,"h":16},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"},
     {"id":"flowers_hibiscus_wild","label":"Wild Hibiscus","sheet":"Flowers_Tropical_1.Flip","layer":"floor","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":24,"h":24},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"},
     {"id":"flowers_lily_wild","label":"Wild Lily","sheet":"Flowers_Tropical_2.Flip","layer":"floor","footprint":{"w":2,"h":2},"rotations":1,"art":{"w":32,"h":32},"frame":{"w":32,"h":32},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"},
+    {"id":"crop_bed_reviver","label":"Reviver Seed Bed","sheet":"","layer":"floor","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":null,"findings":[],"fix":null,"verdict":{"kind":"new-art","reason":"no art yet (placeholder)"},"kind3d":"floor-decal"},
     {"id":"carpet_blossom","label":"Blossom Mat","sheet":"Flowers_Town_2.Flip","layer":"rug","footprint":{"w":2,"h":2},"rotations":1,"art":{"w":32,"h":32},"frame":{"w":32,"h":32},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"},
     {"id":"carpet_gust","label":"Gust Mat","sheet":"Updraft.None","layer":"rug","footprint":{"w":3,"h":2},"rotations":2,"art":{"w":48,"h":32},"frame":{"w":64,"h":64},"findings":[{"rule":"one-box","rot":1,"detail":"rot 1 stands on 2×3 cells but draws the rot-0 picture at 32×48 (squashed) — needs its own rot-1 view"},{"rule":"aspect","detail":"draws 48×32 from a 64×64 frame (50% off)"},{"rule":"feet-gap","detail":"8 empty source px below the feet"}],"fix":{"art":{"w":48,"h":48},"feet":6},"verdict":{"kind":"new-art","reason":"(e) one art box for every rotation: rot 1 stands on 2×3 cells but draws the rot-0 picture at 32×48 (squashed) — needs its own rot-1 view"},"kind3d":"floor-decal"},
     {"id":"carpet_tidepool","label":"Tidepool Mat","sheet":"Sea_Cradle.None","layer":"rug","footprint":{"w":3,"h":3},"rotations":1,"art":{"w":48,"h":48},"frame":{"w":64,"h":64},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"},
