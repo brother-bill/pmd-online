@@ -109,6 +109,22 @@ export interface PMDDamageContext {
     movePpFraction?: number;
     /** Caller consumes these stocks after resolving the move. */
     stockpileCount?: number;
+    /**
+     * The REAL bodies' current HP, for the fixed-damage rules that read it
+     * (Super Fang, Endeavor, Final Gambit, the one-hit KOs). The calc's own
+     * Pokemon is rebuilt from species and level, so its HP is never the HP
+     * the entity on the floor actually has.
+     */
+    attackerHp?: number;
+    defenderHp?: number;
+    /** Psywave's share of the user's level, rolled once per use (`rollPsywave`). */
+    psywavePercent?: number;
+    /** Present's gift power for this use (`rollPresent`); the heal never reaches the calc. */
+    presentPower?: number;
+    /** The dungeon the floor belongs to — Hidden Power's type and power. */
+    dungeonId?: string;
+    /** The user's held item, by display name — Natural Gift's Berry. */
+    naturalGiftItem?: string | null;
     attackerLevel: number;
     defenderLevel: number;
     attackerTypes: TypeName[];

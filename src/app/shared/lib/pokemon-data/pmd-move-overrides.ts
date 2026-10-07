@@ -65,28 +65,40 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     heavyslam: { damageRule: 'mainline' },
     heatcrash: { damageRule: 'mainline' },
     hardpress: { damageRule: 'mainline' },
-    // Existing fixed-damage implementations in @smogon/calc. These do not
-    // enter its base-power formula. EoS parity remains a separate effect task.
-    sonicboom: { damageRule: 'mainline' },
-    finalgambit: { damageRule: 'mainline' },
+    // Fixed damage (pmd-move-power.ts `FIXED_DAMAGE`), read off the real
+    // bodies rather than @smogon/calc's species-built ones: the calc's
+    // Final Gambit spent an HP total the user does not have, and Dragon Rage
+    // was mainline's 40 instead of EoS's 30. No variance, crit, stat or STAB
+    // term; a mainline 0x match-up is still no effect.
+    sonicboom: { damageRule: 'fixed' },
+    finalgambit: { damageRule: 'fixed' }, // the user's HP, and the user faints
+    superfang: { damageRule: 'fixed', particleKey: 'Fangs_RSE' }, // the GBA-style bite
+    naturesmadness: { damageRule: 'fixed' }, // Super Fang's rule, no EoS counterpart
+    ruination: { damageRule: 'fixed' }, // Super Fang's rule, no EoS counterpart
+    guardianofalola: { damageRule: 'fixed' }, // three quarters of the target's HP
+    endeavor: { damageRule: 'fixed', particleKey: 'Crush_Grip_Hit' }, // the HP-scaled crush family
+    // One-hit KOs: the target's whole HP. Sturdy refuses them outright.
+    fissure: { damageRule: 'ohko' },
+    guillotine: { damageRule: 'ohko' },
+    sheercold: { damageRule: 'ohko' },
+    horndrill: { damageRule: 'ohko', particleKey: 'Guillotine' }, // the OHKO family's own art
+    // Variable type or power, settled once per use by the turn resolver.
+    present: { damageRule: 'present' }, // a 40/80/120 gift, or the target healed
+    naturalgift: { damageRule: 'natural-gift' }, // the held Berry's type and power
+    hiddenpower: { damageRule: 'hidden-power' }, // the dungeon's type and power
 
-    // Turn-system effects, NOT substitute attack powers. Counter/Mirror Coat
-    // already have a resolver interception; the other effects still need one.
-    // The damage entry point rejects accidental calls into the power formula.
-    // Beat Up summons allies; Fling throws an entity; Counter/Mirror Coat/Bide
-    // install reactive statuses in EoS (docs/faq/movelist.txt).
-    beatup: { damageRule: 'resolver' },
+    // Turn-system effects, NOT attack powers: the combat resolver branches
+    // each by name before range resolution (combat-resolver.ts), and the
+    // damage entry point rejects a call into the power formula.
+    // Counter / Mirror Coat / Metal Burst lay reactive statuses on the user
+    // (EoS: docs/faq/movelist.txt), Bide stores the damage it takes for a
+    // turn, Beat Up summons the team and Fling throws the foe in front.
+    // Comeuppance has no EoS counterpart and keeps the mainline payback.
+    beatup: { damageRule: 'resolver', pmdCategory: 'Status', pmdPower: 0 }, // EoS "Other"
+    fling: { damageRule: 'resolver', pmdCategory: 'Status', pmdPower: 0, particleKey: 'Knock_Off' }, // EoS "Other"; something thrown at them
     metalburst: { damageRule: 'resolver' },
     comeuppance: { damageRule: 'resolver' },
-    naturesmadness: { damageRule: 'resolver' },
-    ruination: { damageRule: 'resolver' },
-    guardianofalola: { damageRule: 'resolver' },
-    fissure: { damageRule: 'resolver' },
-    guillotine: { damageRule: 'resolver' },
-    sheercold: { damageRule: 'resolver' },
-    present: { damageRule: 'resolver' }, // random damage OR healing
-    naturalgift: { damageRule: 'resolver' }, // PMD berry type/power table
-    hiddenpower: { damageRule: 'resolver' }, // dungeon-specific type/power
+
     punishment: { pmdPower: 1, damageRule: 'punishment' }, // boost count, ignores boosted Defense
 
     // ─── Particles for common melee (ranges come from canon/classifier) ───
@@ -351,9 +363,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     doubleedge: { particleKey: 'Hit_Super_Effective' }, // the recoil slam, as Take Down
     megakick: { particleKey: 'Hit_Super_Effective' }, // one very heavy landing
     hornattack: { particleKey: 'Fury_Attack' }, // the jab streak, per direction
-    horndrill: { damageRule: 'resolver', particleKey: 'Guillotine' }, // the OHKO family's own art
     hyperfang: { particleKey: 'Fangs_Red' }, // fangs, per direction
-    superfang: { damageRule: 'resolver', particleKey: 'Fangs_RSE' }, // the GBA-style bite
     hypervoice: { particleKey: 'Chatter_Waves' }, // sound, not a punch
     screech: { particleKey: 'Metal_Sound_Wave' }, // the harsh wave
     sing: { particleKey: 'Music_Notes.None' }, // the notes, not the Uproar variant too
@@ -426,7 +436,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     jumpkick: { particleKey: 'Sky_Uppercut' }, // a strike from above
     highjumpkick: { particleKey: 'Sky_Uppercut' },
     submission: { particleKey: 'Superpower' }, // the grapple
-    seismictoss: { damageRule: 'mainline', particleKey: 'Superpower' }, // the throw — raw force, no element
+    seismictoss: { damageRule: 'fixed', particleKey: 'Superpower' }, // the throw — raw force, no element
     vitalthrow: { particleKey: 'Superpower' },
 
     // ─── Flying: 9 ───
@@ -492,7 +502,6 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     nightmare: { particleKey: 'Curse.None' }, // the curse aura, without its nail
 
     // ─── Dark: 5 ───
-    fling: { damageRule: 'resolver', particleKey: 'Knock_Off' }, // something thrown at them
     snatch: { particleKey: 'Switcheroo' }, // the grab
     pursuit: { particleKey: 'Payback_Hit' }, // the dark counter-hit
     memento: { particleKey: 'Grudge' }, // the self-sacrifice family
@@ -526,7 +535,6 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     bide: { damageRule: 'resolver', particleKey: 'Metal_Burst_Charge' }, // the storing half of Counter's burst
     conversion: { particleKey: 'Tri_Attack.None' }, // three type colours turning, not its hit
     conversion2: { particleKey: 'Tri_Attack.None' }, // the same type shift
-    endeavor: { damageRule: 'resolver', particleKey: 'Crush_Grip_Hit' }, // the HP-scaled crush family
     frustration: { damageRule: 'iq', particleKey: 'Taunt_Veins' }, // the anger mark
     return: { damageRule: 'iq', particleKey: 'Giga_Impact_Front' }, // a full-power Normal hit, in pink
     naturepower: { particleKey: 'Natural_Gift' }, // nature's gift, both layers
@@ -540,15 +548,15 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // ─── Psychic: four on the one pink wave ───
     confusion: { particleKey: 'Psycho_Shift_Hit' }, // a psychic impact, not Psychic's ring
     extrasensory: { particleKey: 'Miracle_Eye_Glow' }, // the odd sense, as rays
-    psywave: { damageRule: 'resolver', particleKey: 'Wave_Circle_Purple' }, // the wave — purple, so not Psychic's
+    psywave: { damageRule: 'fixed', particleKey: 'Wave_Circle_Purple' }, // the wave — purple, so not Psychic's
 
     // ─── The tail: one or two per type ───
     dragonbreath: { particleKey: 'Dragon_Pulse_Charge' }, // dragon energy, not the grey ball
-    dragonrage: { damageRule: 'mainline', particleKey: 'Draco_Meteor_Explosion' }, // the dragon family's blast
+    dragonrage: { damageRule: 'fixed', particleKey: 'Draco_Meteor_Explosion' }, // the dragon family's blast
     bounce: { particleKey: 'Hammer_Arm_Smoke' }, // the landing's dust
     doomdesire: { particleKey: 'Light_Ball_White' }, // the burst of light, as Luster Purge
     mudsport: { particleKey: 'Mud_Bomb_Hit' }, // mud flung everywhere — `Mud.None` is a 2-frame speck
-    nightshade: { damageRule: 'mainline', particleKey: 'Spite' }, // the frightening mirage
+    nightshade: { damageRule: 'fixed', particleKey: 'Spite' }, // the frightening mirage
     silverwind: { particleKey: 'Gust.None' }, // the white whirlwind, one layer
 };
 
@@ -582,4 +590,41 @@ export const PMD_VARIABLE_DAMAGE = {
         [499, 30], [599, 35], [699, 40], [Infinity, 45]],
     frustrationDamage: [[49, 45], [99, 40], [199, 35], [299, 30], [399, 25],
         [499, 20], [599, 15], [699, 10], [Infinity, 5]],
+    /** EoS: "Inflicts 20 HP damage" / "Inflicts 30 HP damage" (movelist.txt). */
+    sonicBoomDamage: 20,
+    dragonRageDamage: 30,
+    /** Psywave: the user's level x (50 + 10n)% for n in 0..10, one draw per use (gen 4). */
+    psywavePercents: [50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150],
+    /** Super Fang / Nature's Madness / Ruination halve current HP; Guardian of Alola takes 3/4. */
+    halveHpFraction: 0.5,
+    guardianOfAlolaFraction: 0.75,
+    /**
+     * Present's gift, one weighted draw per use (gen 4, the EoS era): a 40,
+     * 80 or 120 power hit, or the target healed by `presentHealFraction` of
+     * its max HP. EoS's text is "could either inflict damage on the target or
+     * restore its HP" and names no odds, so these are mainline's.
+     */
+    present: [
+        { power: 40, weight: 40 }, { power: 80, weight: 30 },
+        { power: 120, weight: 10 }, { power: 0, weight: 20 },
+    ],
+    presentHealFraction: 0.25,
+    /**
+     * Hidden Power: "the move's type and power change with the dungeon" —
+     * derived from the dungeon id (`hiddenPowerFor`), so every peer on a floor
+     * agrees without a draw. Gen 4's sixteen types (no Normal, no Fairy) and
+     * its 30–70 power band.
+     */
+    hiddenPowerTypes: [
+        'Fighting', 'Flying', 'Poison', 'Ground', 'Rock', 'Bug', 'Ghost', 'Steel',
+        'Fire', 'Water', 'Grass', 'Electric', 'Psychic', 'Ice', 'Dragon', 'Dark',
+    ],
+    hiddenPowerPower: [30, 70],
+    /**
+     * Natural Gift with no Berry held. EoS: the type and power change "based
+     * on the kind of Berry the user is holding, IF ANY", and the move is
+     * filed Normal, so an empty paw is a plain Normal hit at gen 4's
+     * lowest Berry tier rather than a failure.
+     */
+    naturalGiftNoBerry: { type: 'Normal', power: 60 },
 } as const;
