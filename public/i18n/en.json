@@ -3919,6 +3919,9 @@
             },
             "enemy-near": "⚔ enemy near",
             "enemy-near-label": "Enemy in combat range",
+            "syncing": "Syncing…",
+            "syncing-label": "Sync with your party",
+            "reconnecting": "Reconnecting…",
             "floor-host-label": "Floor host",
             "you-host": "You host this floor",
             "mute": "Mute {{name}} in chat",
@@ -7090,7 +7093,8 @@
                 "recovered": "Multiplayer history recovered — resuming floor.",
                 "desync": "Multiplayer desync — floor paused: {{reason}}",
                 "resynced": "Multiplayer floor resynced from the host — resuming.",
-                "rejoin-hint": "This floor is still out of sync. Reload the page to rejoin your party."
+                "rejoin-hint": "This floor is still out of sync. Reload the page to rejoin your party.",
+                "reconnecting": "Your actions haven't reached the host yet — reconnecting…"
             },
             "rescue": {
                 "sos-failed": "The SOS couldn't be sent — the collapse stands.",
