@@ -978,37 +978,6 @@ Rules:
   k3s equivalent. Those commands mutate production: point the user at them,
   never run them.
 
-## Backend deploy refused: "another deploy-api-time.sh is changing /opt/tahatime"
-
-**Known fault, 2026-10-07, until ticket #1648 is merged AND delivered to
-`tahatime-prod`.** Every `deploy.api-time` after the first one fails in its
-first second with:
-
-```
-error: another deploy-api-time.sh is changing /opt/tahatime right now; wait for it, then re-run
-```
-
-Nothing else is deploying and nothing was changed: production keeps running
-the previous build. The deploy script takes its lock as fd 9 on
-`/opt/tahatime`; the 1Password CLI it calls forks a long-lived `op daemon`
-that inherits that fd, so the lock outlives the script for as long as the
-daemon does. **Each successful deploy starts a new daemon, so each one blocks
-the next.** Do not retry in a loop, and do not look for a second deploy.
-
-Confirm it (read-only):
-
-```bash
-ssh tahatime-prod 'for p in /proc/[0-9]*; do for f in $p/fd/*; do
-  [ "$(readlink $f 2>/dev/null)" = /opt/tahatime ] && ps -o pid,etimes,cmd -p ${p#/proc/} | tail -1
-done; done 2>/dev/null'
-```
-
-A line ending in `op daemon` is the holder. Stopping it is a change on the
-production host, so under the rules above **the owner runs it**, with the pid
-that command printed: `ssh tahatime-prod 'kill <pid>'`. It is a credential
-cache; nothing is lost. Then retry the deploy job (`fleet retry <job>`,
-approve). Remove this section when the fixed script is on the host.
-
 ## Prod Error Monitoring (Sentry, read-only)
 
 A user-scoped Sentry API token is stored at `~/.config/sentry/token` (mode
