@@ -1,6 +1,7 @@
 import { getFurnitureDef } from '../../config/furniture-registry';
 import { swatchEffects } from '../../config/swatch-registry';
 import { ROOM_EFFECT_FIELDS, type RoomEffects } from '../../config/room-effects.config';
+import { setEffects } from './furniture-sets';
 import type { PlacedItem, RoomLayout } from './placement';
 
 /**
@@ -18,7 +19,7 @@ import type { PlacedItem, RoomLayout } from './placement';
  *
  * Each of the four fields resolves INDEPENDENTLY, first source wins:
  *
- *   rugs  →  floor  →  wallpaper
+ *   rugs  →  floor  →  wallpaper  →  completed furniture sets
  *
  * Doc §2.2 states the half of that which matters — "one per room, the floor's
  * wins over the wall's" — because a floor is the larger surface and the one
@@ -32,6 +33,12 @@ import type { PlacedItem, RoomLayout } from './placement';
  * Two rugs are ordered by the cell they sit on (top-left first) and then by
  * `instanceId`, never by their order in `placed[]` — a peer may send that
  * array in any order, and "the same room" has to mean the same music.
+ *
+ * A completed furniture set (doc 58 §4.2.1, `furniture-sets.ts`) comes LAST,
+ * so it only fills the fields the room's surfaces leave empty: a swatch or a
+ * carpet the player chose always wins over the set's default. Two completed
+ * sets naming one field go in `FURNITURE_SETS` order, which both devices
+ * hold, and never by placement order.
  */
 
 /** Rugs first, in a stable order two devices both compute. */
@@ -56,6 +63,7 @@ export function roomEffectSources(room: RoomLayout): RoomEffects[] {
     if (floor) sources.push(floor);
     const wall = swatchEffects('wall', room.wallpaper);
     if (wall) sources.push(wall);
+    sources.push(...setEffects(room));
     return sources;
 }
 
