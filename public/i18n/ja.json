@@ -2267,6 +2267,14 @@
                 "spooky": "おばけ屋敷",
                 "winter": "冬のロッジ"
             },
+            "set-effects": {
+                "cottage": "ホタルが舞うようになった",
+                "cafe": "朝の光が部屋を満たすようになった",
+                "crystal": "月明かりに部屋がきらめくようになった",
+                "music": "音楽が流れるようになった",
+                "spooky": "部屋が静まりかえった",
+                "winter": "ろうそくの灯りに雪が舞うようになった"
+            },
             "editor": {
                 "title": "模様替え",
                 "opened": "模様替えを開きました。矢印キーでカーソルを動かします。",
@@ -2288,6 +2296,17 @@
                 "pick-something": "置くものをパレットから選んでください。",
                 "selected": "{{item}}を手に取りました。",
                 "placed": "{{item}}を置きました。",
+                "set-complete": "セット完成：{{set}} — {{effect}}",
+                "sets": {
+                    "progress": "{{placed}} / {{needed}}",
+                    "missing": "足りない：{{items}}",
+                    "separator": "、",
+                    "complete": "完成 — {{effect}}",
+                    "action": "{{item}}を置く",
+                    "row-label": "{{set}}、{{progress}}、{{detail}}",
+                    "all-placed": "{{set}}の家具はすべてこの部屋にあります。",
+                    "none-owned": "{{set}}に足りない家具が倉庫にもバッグにもありません。"
+                },
                 "picked-up": "{{item}}を拾って しまいました。",
                 "rotated": "{{item}}の向きを変えました。",
                 "no-rotation": "{{item}}は一方向にしか向けられません。",
@@ -2310,7 +2329,8 @@
                 "tab": {
                     "cursor": "カーソル",
                     "palette": "家具",
-                    "swatches": "見本"
+                    "swatches": "見本",
+                    "sets": "セット"
                 },
                 "section": {
                     "wall": "壁紙",
