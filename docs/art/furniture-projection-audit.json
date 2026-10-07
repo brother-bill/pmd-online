@@ -27,8 +27,8 @@
     "floor-decal": 36,
     "wall-decal": 26,
     "card": 178,
-    "box": 19,
-    "turnaround": 0
+    "box": 18,
+    "turnaround": 1
   },
   "unlisted": [],
   "rows": [
@@ -126,7 +126,7 @@
     {"id":"gummi_table","label":"Gummi Drop Table","sheet":"Table_Gummi_Front.None","layer":"object","footprint":{"w":2,"h":1},"rotations":4,"art":{"w":32,"h":29},"frame":{"w":48,"h":44},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"box","boxTopProposed":16},
     {"id":"aquarium","label":"Aquarium","sheet":"Aquarium.None","layer":"object","footprint":{"w":2,"h":1},"rotations":2,"art":{"w":32,"h":28},"frame":{"w":48,"h":42},"findings":[{"rule":"one-box","rot":1,"detail":"rot 1 stands on 1×2 cells but draws the rot-0 picture at 32×28 (sticks out sideways) — needs its own rot-1 view"}],"fix":null,"verdict":{"kind":"new-art","reason":"(e) one art box for every rotation: rot 1 stands on 1×2 cells but draws the rot-0 picture at 32×28 (sticks out sideways) — needs its own rot-1 view"},"kind3d":"card","boxTopProposed":25.5},
     {"id":"fish_mount","label":"Fish Mount","sheet":"Fish_Mount.None","layer":"wall","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":12},"frame":{"w":24,"h":18},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"wall-decal"},
-    {"id":"driftwood_table","label":"Driftwood Table","sheet":"Table_Driftwood_Deep.None","layer":"object","footprint":{"w":2,"h":2},"rotations":4,"art":{"w":32,"h":34},"frame":{"w":48,"h":51},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"box","boxTopProposed":24.5},
+    {"id":"driftwood_table","label":"Driftwood Table","sheet":"Table_Driftwood_Deep.None","layer":"object","footprint":{"w":2,"h":2},"rotations":4,"art":{"w":32,"h":34},"frame":{"w":48,"h":51},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"turnaround","boxTopProposed":24.5},
     {"id":"bell","label":"Bell","sheet":"Bell_Wood.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":32},"frame":{"w":24,"h":48},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
     {"id":"lantern_paper","label":"Paper Lantern","sheet":"Lantern_Paper.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":22},"frame":{"w":24,"h":33},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
     {"id":"lantern_stone","label":"Stone Lantern","sheet":"Lantern_Stone.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":20},"frame":{"w":24,"h":30},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},

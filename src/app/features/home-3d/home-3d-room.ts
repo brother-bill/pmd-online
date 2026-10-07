@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { BALANCE } from '../../shared/config/balance.config';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { disposeObject } from '../../shared/lib/three/dispose-object';
+import { home3dTurnaroundArt } from './home-3d-art';
 import type { Home3dArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
 import {
     HOME_3D_WORLD_PER_PX,
@@ -11,6 +12,7 @@ import {
     home3dYardShell,
     type Home3dBox,
     type Home3dCard,
+    type Home3dTurnaround,
     type Home3dGroundRect,
     type Home3dPiece,
     type Home3dShell,
@@ -55,7 +57,7 @@ export interface Home3dRoomCounts {
 }
 
 interface CardVisual {
-    readonly piece: Home3dCard;
+    readonly piece: Home3dCard | Home3dTurnaround;
     readonly mesh: THREE.Mesh;
 }
 
@@ -92,6 +94,15 @@ export function home3dPieceMesh(
     alive: () => boolean,
     look: Home3dPieceLook = {},
 ): THREE.Mesh {
+    if (piece.kind === 'turnaround' && art) {
+        try {
+            const selected = home3dTurnaroundArt(art, piece.rot);
+            art = selected.art;
+            piece = { ...piece, flipX: selected.flipX };
+        } catch {
+            art = null;
+        }
+    }
     const ghost = (look.opacity ?? 1) < 1;
     const material = new THREE.MeshBasicMaterial({
         color: art ? 0xffffff : piece.tint,
@@ -108,7 +119,7 @@ export function home3dPieceMesh(
     mesh.userData['furnitureId'] = piece.furnitureId;
     if (piece.flipX) mesh.scale.x = -1;
 
-    if (piece.kind === 'card') {
+    if (piece.kind === 'card' || piece.kind === 'turnaround') {
         // Pivot on the bottom-centre, so the card turns about its feet.
         geometry.translate(0, piece.h / 2, 0);
     } else if (piece.kind === 'floor') {
@@ -163,7 +174,7 @@ export function home3dPieceMesh(
 
 /** A piece's identity as drawn: the same instance moved, re-hosted or turned is a new picture. */
 function pieceKey(piece: Home3dPiece): string {
-    const turn = piece.kind === 'box' ? `:r${piece.rot}` : '';
+    const turn = piece.kind === 'box' || piece.kind === 'turnaround' ? `:r${piece.rot}` : '';
     return `${piece.instanceId}@${piece.x},${piece.y},${piece.z}${turn}`;
 }
 
@@ -227,7 +238,7 @@ export class Home3dRoom {
         let floorDecals = 0;
         let wallDecals = 0;
         for (const { piece } of this.pieces.values()) {
-            if (piece.kind === 'card') cards++;
+            if (piece.kind === 'card' || piece.kind === 'turnaround') cards++;
             else if (piece.kind === 'box') boxes++;
             else if (piece.kind === 'floor') floorDecals++;
             else wallDecals++;
@@ -423,8 +434,8 @@ export class Home3dRoom {
     private addPiece(piece: Home3dPiece, art: Home3dImageArt | null): PieceVisual {
         const mesh = home3dPieceMesh(piece, art, this.textures, () => !this.disposed && mesh.parent !== null);
         let shadow: THREE.Mesh | null = null;
-        if (piece.kind === 'card') this.cards.push({ piece, mesh });
-        if ((piece.kind === 'card' || piece.kind === 'box') && piece.shadow) shadow = this.addShadow(piece.shadow);
+        if (piece.kind === 'card' || piece.kind === 'turnaround') this.cards.push({ piece, mesh });
+        if ((piece.kind === 'card' || piece.kind === 'turnaround' || piece.kind === 'box') && piece.shadow) shadow = this.addShadow(piece.shadow);
         this.group.add(mesh);
         const visual = { piece, mesh, shadow, hasArt: art !== null };
         this.tintPiece(visual);
