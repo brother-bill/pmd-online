@@ -1,3 +1,4 @@
+import { reconcileRooms } from '../../../shared/lib/home/layout-reconcile';
 import { growHomeRooms } from '../../../shared/lib/home/home-growth';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { DailyCycleService } from '../daily/daily-cycle.service';
@@ -177,6 +178,9 @@ export class HomeEditorStore {
 
     private readonly _announcement = signal<EditorAnnouncement | null>(null);
     readonly announcement = this._announcement.asReadonly();
+
+    private readonly _reconciliationNotice = signal<EditorAnnouncement | null>(null);
+    readonly reconciliationNotice = this._reconciliationNotice.asReadonly();
     private announceSeq = 0;
 
     private readonly _undo = signal<UndoStep | null>(null);
@@ -263,6 +267,7 @@ export class HomeEditorStore {
             this.refuse('story.home.visit.read-only');
             return false;
         }
+        const beforeLoad = this._announcement();
         if (!(await this.load())) {
             this.refuse('story.home.editor.no-room');
             return false;
@@ -275,7 +280,9 @@ export class HomeEditorStore {
         // only the usable/locked split — never what the player owns.
         await this.save.normalizeStorageOverflow();
         this._open.set(true);
-        this.announce('story.home.editor.opened');
+        if (this._announcement() === beforeLoad || this._announcement()?.tone !== 'refusal') {
+            this.announce('story.home.editor.opened');
+        }
         return true;
     }
 
@@ -291,29 +298,134 @@ export class HomeEditorStore {
     }
 
     private async load(): Promise<boolean> {
-        // Before the layout and the palette are read, not after: both are
-        // built from the same two collections an interrupted transfer left
-        // disagreeing, and this is the single loader the plot scene and the
-        // editor both come through (doc 22 §5.4).
-        await this.recovery.recover();
-        const home = await this.save.getHome();
-        const tier = home.tier ?? 0;
-        const shapes = roomsForTier(tier);
-        this._tier.set(tier);
-        if (shapes.length === 0) {
-            this._rooms.set([]);
-            return false;
+        this._saving.set(true);
+        try {
+            // Before the layout and the palette are read, not after: both are
+            // built from the same two collections an interrupted transfer left
+            // disagreeing, and this is the single loader the plot scene and the
+            // editor both come through (doc 22 §5.4).
+            await this.recovery.recover();
+            const home = await this.save.getHome();
+            const tier = home.tier ?? 0;
+            const shapes = roomsForTier(tier);
+            this._tier.set(tier);
+            if (shapes.length === 0) {
+                this._rooms.set([]);
+                return false;
+            }
+            this._rooms.set(this.hydrateRooms(home, shapes));
+            if (!this.visits.readOnly()) await this.reconcile(home);
+            this._activeRoom.set(0);
+            this._cursor.set(this.clamp({ x: 1, y: 1 }));
+            this._rot.set(0);
+            this._held.set(null);
+            this._undo.set(null);
+            this.instanceCounter = this.highestCounter() + 1;
+            this.announcedSets = new Set(this._rooms().flatMap(room => this.completeSetKeys(room)));
+            await this.refreshCatalogue();
+            return true;
+        } finally {
+            this._saving.set(false);
         }
-        this._rooms.set(this.hydrateRooms(home, shapes));
-        this._activeRoom.set(0);
-        this._cursor.set(this.clamp({ x: 1, y: 1 }));
-        this._rot.set(0);
-        this._held.set(null);
-        this._undo.set(null);
-        this.instanceCounter = this.highestCounter() + 1;
-        this.announcedSets = new Set(this._rooms().flatMap(room => this.completeSetKeys(room)));
-        await this.refreshCatalogue();
-        return true;
+    }
+
+    /** Repair the rendered layout without turning hydration omissions into transfers. */
+    private async reconcile(home: Awaited<ReturnType<SaveService['getHome']>>): Promise<void> {
+        const original = this._rooms();
+        const result = reconcileRooms(original, this._tier());
+        if (result.rooms === original) return;
+        // Hydration can synthesize an id, and the journal sees ids as a SET.
+        // Require one real persisted identity and one rendered placement before
+        // repairing anything; otherwise one credit could remove several pieces.
+        const rawCounts = new Map<string, number>();
+        const persistedIds = new Set<string>();
+        for (const room of home.rooms ?? []) {
+            if (!Array.isArray(room['placed'])) continue;
+            for (const item of room['placed'] as Record<string, unknown>[]) {
+                const id = String(item?.['instanceId'] ?? `${String(item?.['furnitureId'])}-0`);
+                rawCounts.set(id, (rawCounts.get(id) ?? 0) + 1);
+                if (typeof item?.['instanceId'] === 'string' && item['instanceId'].length > 0) {
+                    persistedIds.add(item['instanceId']);
+                }
+            }
+        }
+        const hydratedCounts = new Map<string, number>();
+        for (const item of original.flatMap(room => room.placed)) {
+            hydratedCounts.set(item.instanceId, (hydratedCounts.get(item.instanceId) ?? 0) + 1);
+        }
+        const corrections = new Map(result.rooms.flatMap(room => room.placed).filter(item =>
+            original.some(room => room.placed.some(before =>
+                before.instanceId === item.instanceId && before.rot !== item.rot,
+            )),
+        ).map(item => [item.instanceId, item.rot]));
+        const ambiguous = [...result.evicted.map(item => item.instanceId), ...corrections.keys()]
+            .some(id => !persistedIds.has(id) || rawCounts.get(id) !== 1 || hydratedCounts.get(id) !== 1);
+        if (ambiguous) {
+            this.refuse('story.home.editor.reconcile-refused');
+            return;
+        }
+        let savedRooms = home.rooms ?? [];
+        let returned = 0;
+        try {
+            for (const eviction of result.evicted) {
+                const rooms = savedRooms.map(room => ({
+                    ...room,
+                    placed: Array.isArray(room['placed'])
+                        ? (room['placed'] as Record<string, unknown>[]).filter(
+                            item => item?.['instanceId'] !== eviction.instanceId,
+                        )
+                        : room['placed'],
+                }));
+                if (!(await this.returnToInventory(eviction.furnitureId, this._rooms(), { rooms }))) {
+                    this.refuse('story.home.editor.no-storage-room', getFurnitureDef(eviction.furnitureId)?.nameKey);
+                    break;
+                }
+                savedRooms = rooms;
+                this._rooms.update(current => current.map(room => ({
+                    ...room,
+                    placed: room.placed.filter(item => item.instanceId !== eviction.instanceId),
+                })));
+                returned++;
+                this.repairCommitted();
+            }
+        } finally {
+            if (returned > 0) {
+                this._reconciliationNotice.set({
+                    key: 'story.home.editor.reconciled',
+                    params: { count: String(returned) },
+                    tone: 'info',
+                    seq: ++this.announceSeq,
+                });
+            }
+        }
+        // Only accepted rotations change here; refused/pending evictions keep their originals.
+        let changed = false;
+        const rooms = savedRooms.map(room => ({
+            ...room,
+            placed: Array.isArray(room['placed'])
+                ? (room['placed'] as Record<string, unknown>[]).map(item => {
+                    const rot = corrections.get(String(item?.['instanceId']));
+                    if (rot === undefined || rot === item['rot']) return item;
+                    changed = true;
+                    return { ...item, rot };
+                })
+                : room['placed'],
+        }));
+        if (changed) {
+            await this.save.updateHome({ rooms });
+            this._rooms.update(current => current.map(room => ({
+                ...room,
+                placed: room.placed.map(item => corrections.has(item.instanceId)
+                    ? { ...item, rot: corrections.get(item.instanceId)! } : item),
+            })));
+            this.repairCommitted();
+        }
+    }
+
+    private repairCommitted(): void {
+        this.sync.markDirty();
+        this.homes.markDirty();
+        this.visits.notifyHomeChanged();
     }
 
     /**
@@ -777,11 +889,15 @@ export class HomeEditorStore {
      * picked-up piece unplaceable forever (owner report 2026-09-20). See
      * `SaveService.takeHomeItem` for the full note.
      *
-     * The caller has already removed the placement from `_rooms`, which is why
-     * the rooms it passes are the ones without it.
+     * Editor commands pass the layout without the placement. Load-time repairs
+     * supply a raw persistence patch and publish the removal only after success.
      */
-    private async returnToInventory(itemId: string, rooms: RoomLayout[]): Promise<boolean> {
-        return this.save.takeHomeItem(itemId, this.homePatch(rooms));
+    private async returnToInventory(
+        itemId: string,
+        rooms: RoomLayout[],
+        patch: Parameters<SaveService['takeHomeItem']>[1] = this.homePatch(rooms),
+    ): Promise<boolean> {
+        return this.save.takeHomeItem(itemId, patch);
     }
 
     /**
