@@ -1966,6 +1966,16 @@ export class TestApiService {
             }),
             /** A keyboard lane press (`RhythmService.press`), judged against the song clock. */
             rhythmPress: (lane: RhythmLane) => this.rhythm.press(lane),
+            /**
+             * The SHARED run as the Stadium session holds it: `activeRun`
+             * (its `runId`, coordinator and our role) and the scoreboard
+             * `participants`, ours (`self: true`) included. Both are null / []
+             * for a solo run. Two clients in one run read the same `runId`.
+             */
+            rhythmSession: () => ({
+                activeRun: this.rhythm.activeRun(),
+                participants: this.rhythm.participants(),
+            }),
 
             /**
              * Spinda's Café as the machine holds it (doc 45 §8.5): phase, tick,
