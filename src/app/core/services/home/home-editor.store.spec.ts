@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { HomeVisitStore } from './home-visit.store';
+import { HomeService } from './home.service';
 import { HomeEditorStore } from './home-editor.store';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
@@ -1083,5 +1085,208 @@ describe('HomeEditorStore — furniture sets (doc 58 §4.2.1)', () => {
             tone: 'refusal',
             paramKeys: { set: 'story.home.sets.music' },
         });
+    });
+});
+
+describe('owner load reconciliation', () => {
+    const piece = (instanceId: string, x = 99, rot = 0) => ({
+        instanceId, furnitureId: 'lamp', x, y: 2, rot, layer: 'object',
+    });
+    const seed = (save: FakeSave) => {
+        save.home = { id: 'main', tier: 1, rooms: [
+            { id: 'main', w: 8, h: 6, placed: [piece('one'), piece('two')] },
+            { id: 'future', w: 2, h: 2, placed: [piece('unrelated')] },
+        ] };
+    };
+
+    it('returns serially with one removal per patch, preserving omitted rows and rooms; reload writes nothing', async () => {
+        const { save, store, markDirty } = setup(seed);
+        const publish = vi.spyOn(TestBed.inject(HomeService), 'markDirty');
+        const notify = vi.spyOn(TestBed.inject(HomeVisitStore), 'notifyHomeChanged');
+        const raw = { instanceId: 'unknown', furnitureId: 'future-piece', x: 2, y: 2 };
+        const rooms = save.home['rooms'] as { placed: unknown[] }[];
+        rooms[0].placed.push(raw);
+        const take = vi.spyOn(save, 'takeHomeItem');
+        const write = vi.spyOn(save, 'updateHome');
+        await store.loadForView();
+        expect(take).toHaveBeenCalledTimes(2);
+        expect((take.mock.calls[0][1]['rooms'] as { placed: unknown[] }[])[0].placed)
+            .toEqual([piece('two'), raw]);
+        expect((take.mock.calls[1][1]['rooms'] as { placed: unknown[] }[])[0].placed).toEqual([raw]);
+        expect((save.home['rooms'] as unknown[])[1]).toEqual((rooms as unknown[])[1]);
+        expect(save.storage).toEqual([{ itemId: 'lamp', qty: 2, lockedQty: 0 }]);
+        expect(markDirty).toHaveBeenCalledTimes(2);
+        expect(publish).toHaveBeenCalledTimes(2); expect(notify).toHaveBeenCalledTimes(2);
+        expect(store.reconciliationNotice()?.params).toEqual({ count: '2' });
+        write.mockClear(); take.mockClear();
+        await store.loadForView();
+        expect(write).not.toHaveBeenCalled(); expect(take).not.toHaveBeenCalled();
+        expect(store.reconciliationNotice()?.params).toEqual({ count: '2' });
+    });
+
+    it.each([0, 1])('stops when both destinations fill after %s returns, and retries later', async cap => {
+        const { save, store } = setup(seed);
+        save.storageCap = cap; save.bagCap = 0;
+        const take = vi.spyOn(save, 'takeHomeItem');
+        await store.loadForView();
+        expect(take).toHaveBeenCalledTimes(cap + 1);
+        expect(store.rooms()[0].placed.map(item => item.instanceId)).toEqual(cap ? ['two'] : ['one', 'two']);
+        expect(store.announcement()?.key).toBe('story.home.editor.no-storage-room');
+        expect(store.reconciliationNotice()?.params).toEqual(cap ? { count: '1' } : undefined);
+        save.storageCap = 100;
+        await store.loadForView();
+        expect(save.storage[0].qty).toBe(2);
+    });
+
+    it('persists accepted rotations without inventory transfers or a notice', async () => {
+        const { save, store, markDirty } = setup(save => {
+            save.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed: [piece('rot', 2, 3)] }] };
+        });
+        const take = vi.spyOn(save, 'takeHomeItem');
+        await store.loadForView();
+        expect(store.rooms()[0].placed[0].rot).toBe(0);
+        expect((save.home['rooms'] as { placed: { rot: number }[] }[])[0].placed[0].rot).toBe(0);
+        expect(take).not.toHaveBeenCalled(); expect(markDirty).toHaveBeenCalledOnce();
+        expect(store.reconciliationNotice()).toBeNull();
+    });
+
+    it('releases the saving guard and stops on an uncertain transfer', async () => {
+        const { save, store } = setup(seed);
+        const take = vi.spyOn(save, 'takeHomeItem').mockRejectedValueOnce(new Error('disk full'));
+        await expect(store.loadForView()).rejects.toThrow('disk full');
+        expect(take).toHaveBeenCalledOnce(); expect(store.saving()).toBe(false);
+        expect(store.rooms()[0].placed).toHaveLength(2);
+        await store.loadForView();
+        expect(store.rooms()[0].placed).toHaveLength(0);
+    });
+
+    it.each([
+        { label: 'a kept placement', main: [piece('duplicate', 2), piece('duplicate')], other: [] },
+        { label: 'another evicted placement', main: [piece('duplicate'), piece('duplicate')], other: [] },
+        { label: 'an unrelated raw room', main: [piece('duplicate')], other: [piece('duplicate', 2)] },
+        { label: 'a hydration-omitted placement', main: [piece('duplicate'), {
+            ...piece('duplicate', 2), furnitureId: 'future-piece',
+        }], other: [] },
+    ])('retains duplicate identities shared with $label without credit or deletion', async ({ main, other }) => {
+        const { save, store, markDirty } = setup(save => {
+            save.home = { id: 'main', tier: 1, rooms: [
+                { id: 'main', w: 8, h: 6, placed: main },
+                { id: 'future', w: 2, h: 2, placed: other },
+            ] };
+        });
+        const before = structuredClone(save.home);
+        const take = vi.spyOn(save, 'takeHomeItem');
+        const write = vi.spyOn(save, 'updateHome');
+        await store.loadForView();
+        expect(save.home).toEqual(before);
+        expect(store.rooms()[0].placed).toHaveLength(main.filter(item => item.furnitureId === 'lamp').length);
+        expect(save.storage).toEqual([]); expect(save.bag).toEqual([]);
+        expect(take).not.toHaveBeenCalled(); expect(write).not.toHaveBeenCalled();
+        expect(markDirty).not.toHaveBeenCalled(); expect(store.reconciliationNotice()).toBeNull();
+        expect(store.announcement()).toMatchObject({ key: 'story.home.editor.reconcile-refused', tone: 'refusal' });
+        // Opening and subsequent loads must not hide the refusal or attempt a credit.
+        await store.openEditor();
+        expect(store.announcement()?.key).toBe('story.home.editor.reconcile-refused');
+        expect(take).not.toHaveBeenCalled(); expect(write).not.toHaveBeenCalled();
+        expect(save.home).toEqual(before);
+    });
+
+    it.each([undefined, null, '', 7])('refuses an eviction without a real string identity: %s', async instanceId => {
+        const { save, store } = setup(save => {
+            save.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed: [
+                { ...piece('unused'), instanceId },
+            ] }] };
+        });
+        const before = structuredClone(save.home);
+        const take = vi.spyOn(save, 'takeHomeItem');
+        const write = vi.spyOn(save, 'updateHome');
+        await store.loadForView();
+        expect(save.home).toEqual(before); expect(store.rooms()[0].placed).toHaveLength(1);
+        expect(take).not.toHaveBeenCalled(); expect(write).not.toHaveBeenCalled();
+        expect(save.storage).toEqual([]); expect(store.saving()).toBe(false);
+        expect(store.announcement()?.key).toBe('story.home.editor.reconcile-refused');
+    });
+
+    it('does not mistake a missing id for a real fallback-shaped id in an unrelated room', async () => {
+        const { save, store } = setup(save => {
+            save.home = { id: 'main', tier: 1, rooms: [
+                { id: 'main', w: 8, h: 6, placed: [{ ...piece('unused'), instanceId: undefined }] },
+                { id: 'future', w: 2, h: 2, placed: [piece('lamp-0', 2)] },
+            ] };
+        });
+        const before = structuredClone(save.home);
+        const take = vi.spyOn(save, 'takeHomeItem');
+        await store.loadForView();
+        expect(save.home).toEqual(before); expect(store.rooms()[0].placed[0].instanceId).toBe('lamp-0');
+        expect(take).not.toHaveBeenCalled(); expect(save.storage).toEqual([]);
+        expect(store.announcement()?.key).toBe('story.home.editor.reconcile-refused');
+    });
+
+    it('refuses ambiguous rotation corrections without changing kept or unrelated placements', async () => {
+        const { save, store } = setup(save => {
+            save.home = { id: 'main', tier: 1, rooms: [
+                { id: 'main', w: 8, h: 6, placed: [piece('duplicate', 2, 3)] },
+                { id: 'future', w: 2, h: 2, placed: [piece('duplicate', 2, 1)] },
+            ] };
+        });
+        const before = structuredClone(save.home);
+        const write = vi.spyOn(save, 'updateHome');
+        await store.loadForView();
+        expect(save.home).toEqual(before); expect(store.rooms()[0].placed[0].rot).toBe(3);
+        expect(write).not.toHaveBeenCalled(); expect(store.reconciliationNotice()).toBeNull();
+        expect(store.announcement()?.key).toBe('story.home.editor.reconcile-refused');
+    });
+
+    it('checks all proposed repairs before returning an earlier unique eviction', async () => {
+        const { save, store } = setup(save => {
+            save.home = { id: 'main', tier: 1, rooms: [
+                { id: 'main', w: 8, h: 6, placed: [piece('unique'), piece('duplicate')] },
+                { id: 'future', w: 2, h: 2, placed: [piece('duplicate')] },
+            ] };
+        });
+        const before = structuredClone(save.home);
+        const take = vi.spyOn(save, 'takeHomeItem');
+        await store.loadForView();
+        expect(save.home).toEqual(before); expect(store.rooms()[0].placed).toHaveLength(2);
+        expect(take).not.toHaveBeenCalled(); expect(save.storage).toEqual([]);
+        expect(store.announcement()?.key).toBe('story.home.editor.reconcile-refused');
+    });
+
+    it('holds the saving guard across load and refuses overlapping loads and commands', async () => {
+        const { save, store } = setup(seed);
+        let release!: () => void;
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        const original = save.takeHomeItem.bind(save);
+        vi.spyOn(save, 'takeHomeItem').mockImplementationOnce(async (id, patch) => {
+            await gate;
+            return original(id, patch);
+        });
+        const load = store.loadForView();
+        expect(store.saving()).toBe(true);
+        expect(await store.loadForView()).toBe(false);
+        expect(await store.openEditor()).toBe(false);
+        release(); await load;
+        expect(store.saving()).toBe(false);
+    });
+});
+
+
+describe('visitor load reconciliation bypass', () => {
+    it('keeps hydration but performs no repair writes or publication', async () => {
+        const { save, store, markDirty } = setup(save => {
+            save.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed: [
+                { instanceId: 'outside', furnitureId: 'lamp', x: 99, y: 2, rot: 0 },
+            ] }] };
+        });
+        vi.spyOn(TestBed.inject(HomeVisitStore), 'readOnly').mockReturnValue(true);
+        const notify = vi.spyOn(TestBed.inject(HomeVisitStore), 'notifyHomeChanged');
+        const publish = vi.spyOn(TestBed.inject(HomeService), 'markDirty');
+        const take = vi.spyOn(save, 'takeHomeItem');
+        const write = vi.spyOn(save, 'updateHome');
+        await store.loadForView();
+        expect(store.rooms()[0].placed).toHaveLength(1);
+        expect(take).not.toHaveBeenCalled(); expect(write).not.toHaveBeenCalled();
+        expect(markDirty).not.toHaveBeenCalled(); expect(notify).not.toHaveBeenCalled();
+        expect(publish).not.toHaveBeenCalled(); expect(store.reconciliationNotice()).toBeNull();
     });
 });
