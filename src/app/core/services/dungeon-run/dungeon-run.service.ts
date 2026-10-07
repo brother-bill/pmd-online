@@ -1,4 +1,4 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import type { LogLine, LogParamValue } from '../../../shared/lib/dungeon/turn-system/log-line';
 import type { TurnMessage } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import type { DojoStartPayload, RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
@@ -40,6 +40,8 @@ import {
     getDojoRuleset,
     type DojoBout,
 } from '../../../shared/config/dojo.config';
+import { TownRecordsService } from '../town-records/town-records.service';
+import { CrashReportService } from '../crash-report/crash-report.service';
 
 /**
  * State of the active main-quest dungeon run (design doc 02).
@@ -76,6 +78,8 @@ export interface RunResume {
         moves: string[];
         heldItem?: string | null;
     }[];
+    /** Well rested's max-belly bonus the run started with; absent = 0. */
+    restedBellyBonus?: number;
 }
 
 /**
@@ -273,6 +277,28 @@ export class DungeonRunService {
     private readonly _sparring = signal<DojoStartPayload | null>(null);
     readonly sparring = this._sparring.asReadonly();
     private _resume: RunResume | null = null;
+    /** Reached lazily: specs that only start runs never open the save. */
+    private readonly injector = inject(Injector);
+
+    /**
+     * Well rested (doc 58 §4.2, item 5) for THIS run: the max-belly bonus,
+     * 0 unless the run took the stamp.
+     *
+     * Only `startRun` arms the take — a registry dungeon, a rescue, a party
+     * run, i.e. a `capRunKind()` of `'expedition'`. The pit, a raid, a dojo
+     * bout and a spar never arm it, so the stamp waits for the next
+     * expedition. A resume disarms it and carries the saved bonus instead
+     * (`setResume`): coming back to a parked run is the same run, not a new
+     * night's worth of it.
+     *
+     * The stamp is SPENT when the run's first floor is built
+     * (`takeRestedBellyBonus`), not inside `startRun`: that is synchronous,
+     * and a run start that never reaches the dungeon spends nothing.
+     */
+    private _restedArmed = false;
+    private _restedBellyBonus = 0;
+    /** Bumped by every run start/end, so a take that lands late is dropped. */
+    private _restedRun = 0;
     /**
      * A seed the NEXT seedless run start must take, then forget (e2e).
      *
@@ -367,6 +393,7 @@ export class DungeonRunService {
         this._sparring.set(null);
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(this._partyPresent);
+        this.resetRested(this.capRunKind() === 'expedition');
     }
 
     /**
@@ -393,6 +420,7 @@ export class DungeonRunService {
         this._hostFirstClear = false;
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(this._partyPresent);
+        this.resetRested(false);
         return true;
     }
 
@@ -406,6 +434,7 @@ export class DungeonRunService {
         this._runSeed.set(payload.seed);
         this._sparring.set(payload);
         this._partyRun.set(this._partyPresent);
+        this.resetRested(false);
     }
 
     /**
@@ -478,6 +507,7 @@ export class DungeonRunService {
         this._hostFirstClear = false;
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(this._partyPresent);
+        this.resetRested(false);
         return true;
     }
 
@@ -530,6 +560,7 @@ export class DungeonRunService {
         this._hostFirstClear = false;
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(this._partyPresent);
+        this.resetRested(false);
     }
 
     /**
@@ -571,11 +602,53 @@ export class DungeonRunService {
         this._missionPlan = null;
         this._sharedMissions = null;
         this._hostFirstClear = false;
+        this.resetRested(false);
     }
 
-    /** Arm a quicksave resume before changing to the dungeon scene. */
+    /**
+     * Arm a quicksave resume before changing to the dungeon scene. The run
+     * keeps the Well rested bonus it was parked with, and takes no new one.
+     */
     setResume(resume: RunResume): void {
         this._resume = resume;
+        this._restedArmed = false;
+        this._restedBellyBonus =
+            this.capRunKind() === 'expedition' ? (resume.restedBellyBonus ?? 0) : 0;
+    }
+
+    private resetRested(armed: boolean): void {
+        this._restedRun++;
+        this._restedArmed = armed;
+        this._restedBellyBonus = 0;
+    }
+
+    /** This run's Well rested max-belly bonus (0 = not rested). */
+    restedBellyBonus(): number {
+        return this._restedBellyBonus;
+    }
+
+    /**
+     * Settle Well rested for the run's first floor: spend the stamp if
+     * `startRun` armed a take, and answer the run's bonus either way (a
+     * resume's saved one, or 0). Spends at most once per run.
+     *
+     * A failed take counts as not rested — a run is never held up by it.
+     */
+    async takeRestedBellyBonus(): Promise<number> {
+        if (!this._restedArmed) return this._restedBellyBonus;
+        this._restedArmed = false;
+        const run = this._restedRun;
+        const rested = await this.injector
+            .get(TownRecordsService)
+            .takeRested()
+            .catch((error: unknown) => {
+                this.injector.get(CrashReportService).reportRejection('dungeon-run/rested')(error);
+                return false;
+            });
+        // The run this take was for has ended, or another has started
+        if (run !== this._restedRun) return this._restedBellyBonus;
+        this._restedBellyBonus = rested ? BALANCE.home.restedMaxBellyBonus : 0;
+        return this._restedBellyBonus;
     }
 
     /**
