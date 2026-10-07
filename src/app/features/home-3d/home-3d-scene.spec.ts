@@ -36,6 +36,8 @@ class HeadlessHome3dScene extends Home3dScene {
             dispose: () => undefined,
             forceContextLoss: () => undefined,
             renderLists: { dispose: () => undefined },
+            getDrawingBufferSize: (target: THREE.Vector2) => target.set(640, 360),
+            info: { render: { calls: 7 } },
         } as unknown as THREE.WebGLRenderer;
     }
 }
@@ -654,6 +656,99 @@ function actorFrame(): Home3dRoomFrame {
     return { roomId: 'main', leader: { ...actor, running: false, sitting: false }, ghosts: [{ ...actor, id: 'peer' }], residents: [{ ...actor, id: 'resident' }], prompt: null };
 }
 
+
+describe('Home3dScene — independent benchmark windows', () => {
+    async function sample(check: (scene: HeadlessHome3dScene, next: (ms: number) => void) => Promise<void>) {
+        vi.useFakeTimers();
+        let now = 0;
+        let callback: FrameRequestCallback | undefined;
+        const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+        const raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(frame => {
+            callback = frame;
+            return 1;
+        });
+        const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined);
+        const scene = new HeadlessHome3dScene(document.createElement('canvas'), { ...ROOM, placed: [] }, {
+            camera: { step: () => ({ az: 0, polar: HOME_3D_WALK.polar, dist: HOME_3D.orbit.startDistance }) },
+            resolveAssetUrl: path => path,
+            onContextLost: vi.fn(),
+            art: { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null },
+        });
+        try {
+            scene.start();
+            await check(scene, ms => {
+                now += ms;
+                // Expire windows before delivering the next rendered frame.
+                vi.advanceTimersByTime(ms);
+                callback!(now);
+            });
+        } finally {
+            scene.dispose();
+            raf.mockRestore();
+            cancel.mockRestore();
+            clock.mockRestore();
+            vi.useRealTimers();
+        }
+    }
+
+    it.each(['Auto', 'probe'])('keeps both windows when %s starts first', async first => {
+        await sample(async (scene, next) => {
+            const firstDone = vi.fn();
+            const secondDone = vi.fn();
+            const firstDuration = first === 'Auto' ? 2000 : 300;
+            const secondDuration = first === 'Auto' ? 300 : 2000;
+            const firstBench = scene.bench(firstDuration).then(firstDone);
+            next(100);
+            const secondBench = scene.bench(secondDuration).then(secondDone);
+            await Promise.resolve();
+            expect(firstDone).not.toHaveBeenCalled();
+            next(100);
+            next(100);
+            next(100);
+            await Promise.resolve();
+            const probeDone = first === 'probe' ? firstDone : secondDone;
+            const autoDone = first === 'Auto' ? firstDone : secondDone;
+            expect(probeDone).toHaveBeenCalledExactlyOnceWith({
+                frames: 2, fps: 6.7, bufferPx: { width: 640, height: 360 }, drawCalls: 7,
+            });
+            expect(autoDone).not.toHaveBeenCalled();
+            // The completed probe must not stop the longer Auto window.
+            next(1600);
+            if (first === 'probe') next(100);
+            await Promise.all([firstBench, secondBench]);
+            expect(autoDone).toHaveBeenCalledExactlyOnceWith({
+                frames: 4, fps: 2, bufferPx: { width: 640, height: 360 }, drawCalls: 7,
+            });
+            expect(vi.getTimerCount()).toBe(0);
+        });
+    });
+
+    it('cancels every pending window on disposal without changing a completed sample', async () => {
+        await sample(async (scene, next) => {
+            const completed = scene.bench(100);
+            next(50);
+            next(50);
+            const result = await completed;
+            expect(result?.frames).toBe(1);
+            const autoDone = vi.fn();
+            const probeDone = vi.fn();
+            const auto = scene.bench(2000).then(autoDone);
+            const probe = scene.bench(300).then(probeDone);
+            next(50);
+            scene.dispose();
+            scene.dispose();
+            await Promise.all([auto, probe]);
+            expect(autoDone).toHaveBeenCalledExactlyOnceWith(null);
+            expect(probeDone).toHaveBeenCalledExactlyOnceWith(null);
+            expect(await scene.bench(300)).toBeNull();
+            expect(vi.getTimerCount()).toBe(0);
+            next(2000);
+            expect(autoDone).toHaveBeenCalledOnce();
+            expect(probeDone).toHaveBeenCalledOnce();
+            expect(await completed).toBe(result);
+        });
+    });
+});
 
 describe('Home3dScene — the walk target moves the real camera pivot', () => {
     function runFrames(camera: Home3dSceneOptions['camera'], check: (next: (dt: number) => THREE.Camera) => void) {

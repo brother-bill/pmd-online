@@ -452,7 +452,7 @@ export class HubWorldScene extends DistrictScene {
         // and arriving a moment late is invisible, whereas holding the fade-in
         // on a network read is exactly the "hub blocked by a fetch" the
         // offline rule forbids. The call self-guards on scene.isActive().
-        void this.createDailyVisitor();
+        void this.trackDebugLifecycle(this.createDailyVisitor(), false, 'daily visitor');
 
         await this.createRoads();
     }
@@ -481,6 +481,7 @@ export class HubWorldScene extends DistrictScene {
         // the title card is still up. One attempt per session — the service
         // holds the latch — and the follow-up question is asked only if it
         // actually got us back into a room.
+        const visitId = this.hubVisitId;
         this.rejoin.attemptRejoin();
         this.rejoin.followRejoinedParty(run => {
             // Hub answer (or nobody answering) is "stay here", which is where
@@ -489,10 +490,10 @@ export class HubWorldScene extends DistrictScene {
             // except the run we reloaded out of, which is simply resumed.
             if (!run) return;
             if (this.run.isActive()) return this.rejoin.noteFollowBlocked('run-active');
-            if (!this.scene.isActive()) return this.rejoin.noteFollowBlocked('left-square');
-            this.rejoinFollow = this.followPartyRun(run, true).then(blocked => {
+            if (!this.scene.isActive() || visitId !== this.hubVisitId) return this.rejoin.noteFollowBlocked('left-square');
+            this.rejoinFollow = this.trackDebugLifecycle(this.followPartyRun(run, true).then(blocked => {
                 if (blocked) this.rejoin.noteFollowBlocked(blocked);
-            });
+            }), false, 'rejoin follow');
         });
         // A teammate flourished a move — replay it on their ghost
         this.session.onEmote = (moveName, fromPeerId) =>
@@ -515,10 +516,10 @@ export class HubWorldScene extends DistrictScene {
         // daily visitor: the square is scenery-complete without them and each
         // one is a separate atlas fetch, so holding the fade-in on them would
         // trade a visible delay for a flower.
-        void this.createAmbientProps();
+        void this.trackDebugLifecycle(this.createAmbientProps(), false, 'ambient props');
         // …and the river, on the same terms (W6): the painting already shows
         // it standing still, so nothing waits on it.
-        void this.createRiver();
+        void this.trackDebugLifecycle(this.createRiver(), false, 'river');
         // (The leader's own y-sort against them used to be a handler here.
         // It is `DistrictScene.updateWalkerDepth` since W8 — every outdoor
         // map needs it, and every Pokémon now sorts in the same band.)
@@ -754,11 +755,11 @@ export class HubWorldScene extends DistrictScene {
         script: StoryScript, portraitDexNos: number[], scene: () => Promise<T>,
         animations?: CutsceneAnimationDecl,
     ): Promise<T | undefined> {
-        return super.runStoryScene(script, portraitDexNos, async () => {
+        return this.trackDebugLifecycle(super.runStoryScene(script, portraitDexNos, async () => {
             const release = this.sceneStage && this.guildLight?.followStage(this.sceneStage);
             try { return await scene(); }
             finally { release?.(); }
-        }, animations);
+        }, animations), false, 'story staging');
     }
 
     /** A1-4, staged at the desk (`guild-induction-cutscene.ts`). */
@@ -1787,10 +1788,12 @@ export class HubWorldScene extends DistrictScene {
      * are actually staying in the square.
      */
     private runHubEntryFlow(): Promise<void> {
-        return this.trackDebugLifecycle(this.performHubEntryFlow());
+        return this.trackDebugLifecycle(this.performHubEntryFlow(), false, 'hub entry');
     }
 
     private async performHubEntryFlow(): Promise<void> {
+        const visitId = this.hubVisitId;
+        const alive = () => visitId === this.hubVisitId && this.scene.isActive();
         // Walked here to follow the party (doc 50 §7a.5): that comes first,
         // before anything else in this sequence can own the screen. A follow
         // that sits out (SOS, parked run kept, another raid week) leaves the
@@ -1799,7 +1802,7 @@ export class HubWorldScene extends DistrictScene {
         this.arrivalFollow = null;
         if (follow && !this.run.isActive()) {
             await this.followPartyRun(follow);
-            if (this.run.isActive() || !this.scene.isActive()) return;
+            if (this.run.isActive() || !alive()) return;
         }
         // Lazy repair before anything reads the home ladder: a save that met
         // the registry's old auto-mark has the plot beat and no home tier,
@@ -1810,6 +1813,7 @@ export class HubWorldScene extends DistrictScene {
         } catch (error) {
             console.error('[Hub] plot-grant backfill failed', error);
         }
+        if (!alive()) return;
         // And before the bank counter can quote a balance: a deed whose loan
         // left the vault but whose tier never reached the home — a tab closed
         // mid-purchase — is refunded here (doc 22 §1.1). Silent unless it
@@ -1822,6 +1826,7 @@ export class HubWorldScene extends DistrictScene {
         } catch (error) {
             console.error('[Hub] deed purchase recovery failed', error);
         }
+        if (!alive()) return;
         // `resolveFrozenRun` first waits out a reload's rejoin, which may take
         // us straight back underground instead (doc 52 §3.3 cause 1).
         try {
@@ -1831,7 +1836,7 @@ export class HubWorldScene extends DistrictScene {
         }
         // Resuming an expedition (or following a party run) leaves the hub —
         // story beats wait for the next visit
-        if (this.run.isActive() || !this.scene.isActive()) return;
+        if (this.run.isActive() || !alive()) return;
         // Owed grants land HERE (2026-09-12). Everything a run-end teardown,
         // a rank-up or an interrupted reload left in `pmdPendingGrants` is
         // placed silently if it fits, and only stops to ask for room if it
@@ -1844,12 +1849,13 @@ export class HubWorldScene extends DistrictScene {
         } catch (error) {
             console.error('[Hub] owed-grant delivery failed', error);
         }
-        if (!this.scene.isActive()) return;
+        if (!alive()) return;
         const beat = await this.maybePlayStoryCutscenes();
         // The team is named where it forms: right after the awakening on a
         // new save, or — for a save from before naming existed — on the first
         // entry with no beat of its own. Any other beat already had this
         // entry's attention, and the prompt keeps until the next one.
+        if (!alive()) return;
         if (beat === null || beat === 'act1.awakening') await this.maybeAskTeamName();
     }
 
@@ -2723,6 +2729,7 @@ export class HubWorldScene extends DistrictScene {
     }
 
     protected override onShutdown(): void {
+        this.hubVisitId++;
         this.guildLight?.destroy();
         this.guildLight = undefined;
         // Bubbles must never leak across scene visits (doc 23 §2)

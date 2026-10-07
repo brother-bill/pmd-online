@@ -3,6 +3,7 @@ import { LibGamepadButton } from '@singularity/ngx-ui';
 import {
     HOME_EDITOR_ACTIONS,
     INPUT_ACTIONS,
+    PLOT_ACTIONS,
 } from '../../../shared/config/input-bindings.config';
 import { InputBindingsService } from './input-bindings.service';
 
@@ -41,6 +42,24 @@ describe('InputBindingsService', () => {
         );
         expect(bindings.buttonsFor(INPUT_ACTIONS.HOME_CONFIRM)).toEqual([LibGamepadButton.A]);
         expect(bindings.customized()).toBe(false);
+    });
+
+    it('uses J for the home view on a fresh device, leaving V to emotes', () => {
+        const bindings = freshService();
+        expect(bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)).toEqual(['j']);
+        expect(bindings.actionFor(keydown('j'), PLOT_ACTIONS)).toBe(INPUT_ACTIONS.HOME_VIEW_3D);
+        expect(bindings.actionFor(keydown('v'), PLOT_ACTIONS)).toBeNull();
+        expect(bindings.actionForButton(LibGamepadButton.L3, PLOT_ACTIONS)).toBe(INPUT_ACTIONS.HOME_VIEW_3D);
+    });
+
+    it('preserves a custom home view key across reloads and resets to J', () => {
+        freshService().setBinding(INPUT_ACTIONS.HOME_VIEW_3D, { keys: ['k'] });
+        const bindings = freshService();
+        expect(bindings.actionFor(keydown('k'), PLOT_ACTIONS)).toBe(INPUT_ACTIONS.HOME_VIEW_3D);
+        expect(bindings.actionFor(keydown('j'), PLOT_ACTIONS)).toBeNull();
+        expect(bindings.buttonsFor(INPUT_ACTIONS.HOME_VIEW_3D)).toEqual([LibGamepadButton.L3]);
+        bindings.reset(INPUT_ACTIONS.HOME_VIEW_3D);
+        expect(freshService().keysFor(INPUT_ACTIONS.HOME_VIEW_3D)).toEqual(['j']);
     });
 
     it('normalizes however the key was written', () => {

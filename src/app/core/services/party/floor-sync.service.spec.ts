@@ -630,6 +630,34 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(sync.desync()).toBeNull();
     });
 
+    it('ends the floor when its injector dies, before an outstanding world tick settles', async () => {
+        hostFloor();
+        sync.seedFloorEnemies([
+            { enemyId: 'enemy', pos: { x: 6, y: 6 }, dir: 'down', species: 'Rattata', level: 5, shiny: false },
+        ]);
+        let finish!: () => void;
+        sync.onRoundAdvanced = () => new Promise<void>(resolve => { finish = resolve; });
+        for (const peer of [SELF, PEER, VICTIM]) {
+            session.onFloorIntent!({ from: peer, intent: { kind: 'wait' }, sentAt: 0 }, peer);
+        }
+        expect(sync.isReplayPending()).toBe(true);
+        expect(sync.turnClocks().size).toBeGreaterThan(0);
+
+        // Angular's spec teardown owns the service, even when scene shutdown
+        // did not call stopFloor. Its pending effect may settle in a later
+        // spec's fake-clock realm, where runAllTimersAsync must stay finite.
+        TestBed.resetTestingModule();
+        finish();
+        await vi.runAllTimersAsync();
+
+        expect(sync.isHosting()).toBe(false);
+        expect(sync.appliedSeq()).toBe(-1);
+        expect(sync.isReplayPending()).toBe(false);
+        expect(sync.turnClocks().size).toBe(0);
+        expect(session.onFloorIntent).toBeUndefined();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
     it('finishes a host event batch before validating an intent submitted by a scene callback', () => {
         hostFloor();
         sync.reportMove({ x: 20, y: 20 });

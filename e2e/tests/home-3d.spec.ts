@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
+import { openApp, playFromMenu } from '../helpers/boot';
 import { leanInto, requirePlayerPos } from '../helpers/walk';
 
 /**
@@ -65,6 +66,52 @@ async function distinctColours(page: Page, shot: Buffer): Promise<number> {
     }, shot.toString('base64'));
 }
 
+test('a fresh renderer preference survives reload and opens a real 3D canvas on house entry', async ({ game }) => {
+    const { page } = game;
+    await game.skipWithoutAssets();
+    // The shared fixture deliberately chose 2D. Only this fresh-device test
+    // clears that choice; removing storage alone would leave its live signal.
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.state()))
+        .toEqual({ choice: '2d', renderer: '2d' });
+    await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.clear());
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.state()))
+        .toEqual({ choice: null, renderer: '3d' });
+    expect(await page.evaluate(() => localStorage.getItem('pmd:home-renderer'))).toBeNull();
+
+    // A real reload must reconstruct the default, without the fixture's reset
+    // writing 2D again. openApp owns the boot and waits for the debug API.
+    await openApp(page);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.state()))
+        .toEqual({ choice: null, renderer: '3d' });
+    expect(await page.evaluate(() => localStorage.getItem('pmd:home-renderer'))).toBeNull();
+    await playFromMenu(page);
+
+    // The production device gate decides capability: no WebGL stub, forced
+    // feature flag, editor open or V press may manufacture this canvas.
+    await page.evaluate(() => (window as any).__pmdTestApi.setHomeTier(1));
+    await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
+    await page.waitForFunction(
+        () => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && !!(window as any).__pmdTestApi.playerPos(),
+        undefined,
+        { timeout: 60_000 },
+    );
+    await expect(async () => {
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.openPlotHouse())).toBe(true);
+    }).toPass({ timeout: 60_000 });
+    const canvas = page.locator('app-home-3d-walk-host canvas');
+    await expect(canvas).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d?.state().frames ?? 0)).toBeGreaterThan(1);
+    await expect.poll(async () => distinctColours(page, await canvas.screenshot()), {
+        message: 'automatic house entry draws a non-blank WebGL canvas',
+    }).toBeGreaterThan(32);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('HomeRoomScene');
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().open)).toBe(false);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.state()))
+        .toEqual({ choice: null, renderer: '3d' });
+    expect(await page.evaluate(() => localStorage.getItem('pmd:home-renderer'))).toBeNull();
+});
+
 test('the editor shows the room in 3D and comes back to 2D with Phaser awake', async ({ game }) => {
     const { page } = game;
     await game.skipWithoutAssets(['objects/Chair_Wood.None.png', 'objects/Table_Wood.None.png', 'objects/Clock_Wall.None.png']);
@@ -78,7 +125,7 @@ test('the editor shows the room in 3D and comes back to 2D with Phaser awake', a
         { timeout: 60_000 },
     );
 
-    // Three kinds of piece: two cards (one a surface host) and a wall decal.
+    // Three kinds of piece: a chair card, a table box and a wall decal.
     for (const [id, x, y] of [['chair_wood', 1, 2], ['table', 4, 2], ['clock', 2, 0]] as const) {
         const result = await place(page, id, x, y);
         expect(result.placed, `${id} was refused: ${result.announcement}`).toBe(true);
@@ -115,7 +162,8 @@ test('the editor shows the room in 3D and comes back to 2D with Phaser awake', a
     // The furniture count, from the live renderer: every placed piece, by kind.
     const state = await page.evaluate(() => (window as any).__pmdTestApi.home3d.state());
     expect(state.furniture).toBe(placed);
-    expect(state.cards).toBe(2);
+    expect(state.cards).toBe(1);
+    expect(state.boxes).toBe(1);
     expect(state.wallDecals).toBe(1);
     // The canvas's name is the room, not the camera.
     await expect(canvas).toHaveAccessibleName(/Main Room in three dimensions, 8 by 6 squares\. Furniture: .*Table/);
@@ -218,7 +266,17 @@ test('places a piece by keyboard and by pointer in 3D, and the 2D room draws the
 
     // ── By pointer: take the table with a click, then click the room's
     // cell (1, 3) — a real mouse on the canvas, picked by the raycaster.
-    await dialog.getByRole('button', { name: /^Table,/ }).click();
+    // Taking the chair carried us to Cursor; the windowed Furniture list
+    // is no longer rendered. Return through the editor's own tab before
+    // asking for a palette row, preserving the pointer placement below.
+    await expect(dialog.getByRole('tab', { name: 'Cursor', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(dialog.getByRole('tabpanel', { name: 'Cursor', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('list', { name: 'Furniture', exact: true })).toHaveCount(0);
+    await dialog.getByRole('tab', { name: 'Furniture', exact: true }).click();
+    await expect(dialog.getByRole('tab', { name: 'Furniture', exact: true })).toHaveAttribute('aria-selected', 'true');
+    const furniture = dialog.getByRole('tabpanel', { name: 'Furniture', exact: true });
+    await expect(furniture.getByRole('list', { name: 'Furniture', exact: true })).toBeVisible();
+    await furniture.getByRole('button', { name: /^Table,/ }).click();
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBe('table');
     const point = await page.evaluate(() => (window as any).__pmdTestApi.home3d.cellToClient(1, 3));
     expect(point, 'the 3D view could not project a cell').not.toBeNull();
@@ -263,8 +321,13 @@ test('walks with real arrow keys in 3D, collides with a placed table and crafts 
     await standInTheCabin(page);
     const result = await place(page, 'crafting_table', 3, 3);
     expect(result.placed, result.announcement ?? 'Crafting Table placement').toBe(true);
-    // V reaches the room scene's binding. No editor or modal is opened.
-    await page.keyboard.press('v');
+    // Read the room's configured binding, so remaps and future defaults
+    // exercise the same real keyboard path. No editor or modal is opened.
+    const viewKey = await page.evaluate(() =>
+        (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0],
+    );
+    expect(viewKey).toBeTruthy();
+    await page.keyboard.press(viewKey);
     const host = page.locator('app-home-3d-walk-host');
     await expect(host.locator('canvas')).toBeVisible({ timeout: 30_000 });
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d?.state().frames ?? 0)).toBeGreaterThan(1);

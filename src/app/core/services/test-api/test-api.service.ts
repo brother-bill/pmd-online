@@ -1,4 +1,5 @@
 import { Injectable, Injector, inject, isDevMode } from '@angular/core';
+import { Dialog } from '@angular/cdk/dialog';
 import { environment } from '../../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
@@ -66,6 +67,7 @@ import type { InputAction } from '../../../shared/config/input-bindings.config';
 import { FishingService } from '../fishing/fishing.service';
 import { PondOverlayService } from '../fishing/pond-overlay.service';
 import { Home3dOverlayService } from '../home/home-3d-overlay.service';
+import { Home3dWalkService } from '../home/home-3d-walk.service';
 import { HomeRendererPreferenceService } from '../home/home-renderer-preference.service';
 import { FISHING_JUNK } from '../../../shared/config/fishing.config';
 import { RhythmService } from '../rhythm/rhythm.service';
@@ -302,6 +304,7 @@ export class TestApiService {
     private readonly fishing = inject(FishingService);
     private readonly pond = inject(PondOverlayService);
     private readonly home3dOverlay = inject(Home3dOverlayService);
+    private readonly home3dWalk = inject(Home3dWalkService);
     private readonly homeRenderer = inject(HomeRendererPreferenceService);
     private readonly rhythm = inject(RhythmService);
     private readonly chat = inject(ChatService);
@@ -467,25 +470,64 @@ export class TestApiService {
     private lastStarterSpecies: string | null = null;
 
     private async endAnyCutscene(expectedScene?: Scenes): Promise<void> {
-        const current = () => this.scenes.getCurrentScene() as unknown as {
+        interface Owner {
             cutsceneActive?: boolean;
             debugLifecyclePending?: boolean;
             settleDebugLifecycle?: () => Promise<void>;
             scene?: { key: string };
-        } | undefined;
+            game?: { scene?: { scenes?: Owner[] } };
+        }
+        const current = () => this.scenes.getCurrentScene() as unknown as Owner | undefined;
+        // SceneService publishes the incoming scene before outgoing async
+        // work ends. Registered visits retain ownership after that handoff.
+        const owners = () => current()?.game?.scene?.scenes ?? (current() ? [current()!] : []);
         const live = () => {
             const scene = current();
-            return scene?.cutsceneActive === true || scene?.debugLifecyclePending === true ||
+            return owners().some(owner => owner.cutsceneActive === true || owner.debugLifecyclePending === true) ||
                 (expectedScene !== undefined && scene?.scene?.key !== expectedScene);
         };
-        for (let line = 0; line < 400 && live(); line++) {
+        let line = 0;
+        const closeLine = () => {
+            if (++line > 400) throw new Error('Could not settle reset lifecycle after 400 yields');
             this.dialogs.closeAll();
-            // Yield a task while Phaser remains awake: staging and entry
-            // work can be pending even when no dialog exists yet.
-            await new Promise(resolve => setTimeout(resolve, 0));
+        };
+        while (live()) {
+            const owner = owners().find(owner => owner.debugLifecyclePending);
+            if (owner?.debugLifecyclePending && owner.settleDebugLifecycle) {
+                // Await the captured owner, even if a transition publishes a
+                // different scene. Only real dialog drains spend the budget;
+                // asset, IndexedDB and rejoin latency are owned promises.
+                const dialogLayer = this.injector.get(Dialog);
+                let timer: ReturnType<typeof setTimeout> | undefined;
+                let rejectDrain!: (error: unknown) => void;
+                const drain = new Promise<never>((_resolve, reject) => { rejectDrain = reject; });
+                const scheduleDrain = () => {
+                    if (timer !== undefined) return;
+                    // CDK emits during open(), before DialogService finishes
+                    // registering the ref. Close on the next task as before.
+                    timer = setTimeout(() => {
+                        timer = undefined;
+                        try {
+                            if (dialogLayer.openDialogs.length) closeLine();
+                        } catch (error) { rejectDrain(error); }
+                    }, 0);
+                };
+                const opened = dialogLayer.afterOpened.subscribe(scheduleDrain);
+                if (dialogLayer.openDialogs.length) scheduleDrain();
+                try {
+                    await Promise.race([owner.settleDebugLifecycle(), drain]);
+                } finally {
+                    opened.unsubscribe();
+                    clearTimeout(timer);
+                }
+            } else {
+                // Unowned cutscenes or a transition that never publishes its
+                // destination still fail with the existing bounded diagnostic.
+                closeLine();
+                await new Promise(resolve => setTimeout(resolve, 0));
+            }
         }
-        if (live()) throw new Error('Could not settle reset lifecycle after 400 yields');
-        await current()?.settleDebugLifecycle?.();
+        for (const owner of owners()) await owner.settleDebugLifecycle?.();
     }
 
     private async resetPersistedState(opts?: {
@@ -497,13 +539,6 @@ export class TestApiService {
         // The hub's "Last Expedition" slot lives in localStorage, outside
         // the save, so the wipe above does not reach it (DungeonRunService).
         this.run.clearLastRunLog();
-        // …and so does the home editor's 2D/3D choice. With nothing stored
-        // the editor opens in 3D wherever WebGL 2 exists, which is every
-        // runner, and parks Phaser under the specs that decorate the 2D
-        // room. The suite is a player who chose 2D; the default itself is
-        // `home-editor.component.spec.ts`'s, and `home-3d.spec.ts` presses
-        // the toggle as a player does.
-        this.homeRenderer.setRenderer('2d');
         // `ProgressService` publishes the cleared set as SIGNALS. They follow
         // the doc through a live query now, so the wipe above does reach
         // them — but on the stream's schedule, and this reset is awaited by
@@ -1363,6 +1398,14 @@ export class TestApiService {
                 close: () => this.pond.close(),
                 isOpen: () => this.pond.isOpen(),
             },
+            /** Fresh-device coverage only; ordinary resetGame still chooses 2D. */
+            homeRendererPreference: {
+                clear: () => this.homeRenderer.clearChoice(),
+                state: () => ({
+                    choice: this.homeRenderer.choice(),
+                    renderer: this.homeRenderer.renderer(),
+                }),
+            },
             /**
              * The home editor's 3D view (ticket #1583). `enable()` turns the
              * feature on for THIS page — `BALANCE.home3dEnabled` ships off,
@@ -1574,6 +1617,22 @@ export class TestApiService {
              * a predicate the fixture already owns) rather than this
              * resolving on a guess.
              */
+            // Fixture cold boots prepare the save on the menu, then Play.
+            // Await that incoming visit and drain its entry before handing it
+            // to a test, just as resetGame does for a warm arrival.
+            resetLifecycleState: () => {
+                const current = this.scenes.getCurrentScene();
+                return (current?.game?.scene?.scenes ?? (current ? [current] : [])).map(scene => {
+                    const owner = scene as Scene & { debugLifecycleTasks?: readonly string[] };
+                    return {
+                        key: scene.scene.key,
+                        active: scene.scene.isActive(),
+                        loading: scene.load.isLoading(),
+                        pending: owner.debugLifecycleTasks ?? [],
+                    };
+                });
+            },
+            settleResetLifecycle: () => this.endAnyCutscene(Scenes.HubWorld),
             resetGame: async (opts?: {
                 starter?: { nature: string; species: string } | null;
                 beats?: readonly string[];
@@ -1583,16 +1642,6 @@ export class TestApiService {
                 const resetLoop = this.scenes.getCurrentScene()?.game?.loop;
                 try {
                     resetLoop?.wake();
-                    // A cutscene FIRST, and with the loop still running: it owns
-                    // the input for as long as its lines take, and one
-                    // `closeAll()` does not stop it — closing a line resolves the
-                    // `say()` the cutscene is awaiting and it opens the next one.
-                    // A test that ends mid-beat (Team Alakazam plays on hub entry
-                    // once tiny-woods is cleared) would otherwise hand the NEXT
-                    // test a square whose walker never gets its keys back, and
-                    // the failure lands in a spec that never mentioned story.
-                    await this.endAnyCutscene();
-
                     this.dialogs.closeAll();
                     // …and the overlays that are NOT CDK dialogs, so `closeAll()`
                     // cannot see them. They cover the screen and swallow pointer
@@ -1600,6 +1649,10 @@ export class TestApiService {
                     // left open by `asset-gallery.spec.ts` surfaced as
                     // `bag-stacking` sitting on a click for the full 90 seconds,
                     // with no hint of which test had caused it.
+                    // Ordinary fixtures choose 2D before closing the editor:
+                    // otherwise its close can expose the walk view again.
+                    // Production's fresh-device preference remains unchanged.
+                    this.homeRenderer.setRenderer('2d');
                     this.gallery.setOpen(false);
                     this.homeEditor.close();
                     // The pond and the home view are AWAITED: each 3D view wakes
@@ -1609,6 +1662,20 @@ export class TestApiService {
                     await this.pond.close();
                     await this.home3dOverlay.close();
                     this.home3dOverlay.setForced(false);
+                    // Walk mode is a separate full-view owner from the editor.
+                    // Its disposal restores Phaser's render callback; wake()
+                    // alone only restarts the frame clock, not that callback.
+                    await this.home3dWalk.leaveRoom();
+                    // Settle cutscenes with full views disposed and the loop
+                    // running. A story owns input for its whole chain, and one
+                    // `closeAll()` does not stop it — closing a line resolves the
+                    // `say()` the cutscene is awaiting and it opens the next one.
+                    // A test that ends mid-beat (Team Alakazam plays on hub entry
+                    // once tiny-woods is cleared) would otherwise hand the NEXT
+                    // test a square whose walker never gets its keys back, and
+                    // the failure lands in a spec that never mentioned story.
+                    await this.endAnyCutscene();
+
                     const scene = this.scenes.getCurrentScene() as unknown as {
                         leaveDebugRun?: () => void;
                         returnToDebugHub?: () => boolean;

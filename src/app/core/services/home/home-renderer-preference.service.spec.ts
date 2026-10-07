@@ -52,6 +52,33 @@ describe('HomeRendererPreferenceService (ticket #1583)', () => {
         expect(freshService().renderer()).toBe('2d');
     });
 
+    it.each(['2d', '3d'] as const)('clears a live %s choice and reloads with no stored choice', renderer => {
+        const service = freshService();
+        service.setRenderer(renderer);
+        service.clearChoice();
+
+        expect(service.choice()).toBeNull();
+        expect(service.renderer()).toBe('3d');
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
+        const reloaded = freshService();
+        expect(reloaded.choice()).toBeNull();
+        expect(reloaded.renderer()).toBe('3d');
+    });
+
+    it('clears the live choice even when storage refuses removal', () => {
+        const service = freshService();
+        service.setRenderer('2d');
+        const removeItem = Storage.prototype.removeItem;
+        Storage.prototype.removeItem = () => { throw new Error('SecurityError'); };
+        try {
+            service.clearChoice();
+        } finally {
+            Storage.prototype.removeItem = removeItem;
+        }
+        expect(service.choice()).toBeNull();
+        expect(service.renderer()).toBe('3d');
+    });
+
     it('treats an unknown stored renderer as no choice at all', () => {
         localStorage.setItem(HOME_RENDERER_STORAGE_KEY, 'vr');
 
