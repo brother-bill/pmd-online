@@ -111,6 +111,14 @@ interface RhythmReadout {
     participants: { peerId: string; self: boolean; name: string | null }[];
 }
 
+interface RhythmLobbyReadout {
+    lobby: {
+        runId: string;
+        state: 'open' | 'started' | 'cancelled';
+        members: { peerId: string; ready: boolean }[];
+    } | null;
+}
+
 let relay: WorldRelay | undefined;
 let a: Player;
 let b: Player;
@@ -123,6 +131,8 @@ const shareCode = (page: Page) =>
     page.evaluate(() => (window as any).__pmdTestApi.partyState().code as string | null);
 const rhythmSession = (page: Page) =>
     page.evaluate(() => (window as any).__pmdTestApi.rhythmSession() as RhythmReadout);
+const rhythmLobby = (page: Page) =>
+    page.evaluate(() => (window as any).__pmdTestApi.rhythmLobby() as RhythmLobbyReadout);
 
 /** Our world peer id, once `welcome` has given us one. */
 async function worldId(player: Player): Promise<string> {
@@ -204,7 +214,7 @@ async function seesOnFloor(viewer: Player, peerId: string): Promise<boolean> {
     return floor.some(ghost => ghost.peerId === peerId);
 }
 
-/** The Stadium's dance — `ClubScene.startRun`, what the star dancer's `[E]` fires. */
+/** The star dancer's `[E]` entry — with company, this opens the lobby choices. */
 async function dance(player: Player): Promise<void> {
     const started = await player.page.evaluate(() => (window as any).__pmdTestApi.startRhythmRun());
     expect(started, `${player.alias} was not in the Stadium to dance`).toBe(true);
@@ -355,14 +365,54 @@ test.describe('Zosma: two players meet, party up, and one goes away and back', (
         await expect.poll(() => seesOnFloor(a, bId), { message: 'A never saw B on the Stadium floor' }).toBe(true);
         await expect.poll(() => seesOnFloor(b, aId), { message: 'B never saw A on the Stadium floor' }).toBe(true);
 
-        // A dances first and finds nobody playing, so A's run it is…
+        // With company, the star offers choices. A opens a lobby, then B
+        // joins it before either readies; nobody is playing yet.
         await dance(a);
+        const aLobby = a.page.locator('app-rhythm-lobby-panel');
+        await expect(aLobby).toHaveAttribute('data-mode', 'choose');
+        await aLobby.getByRole('button', { name: 'Open a dance lobby', exact: true }).click();
+        await expect(aLobby).toHaveAttribute('data-mode', 'open');
+
+        await dance(b);
+        const bLobby = b.page.locator('app-rhythm-lobby-panel');
+        await expect(bLobby).toHaveAttribute('data-mode', 'choose');
+        await bLobby.getByRole('button', { name: `Join ${a.alias}'s lobby`, exact: true }).click();
+        await expect(bLobby).toHaveAttribute('data-mode', 'open');
+        const runId = (await rhythmLobby(a.page)).lobby!.runId;
+        for (const player of [a, b]) {
+            await expect
+                .poll(async () => (await rhythmLobby(player.page)).lobby, {
+                    message: `${player.alias} never saw both world members waiting in A's lobby`,
+                })
+                .toMatchObject({
+                    runId,
+                    state: 'open',
+                    members: expect.arrayContaining([
+                        expect.objectContaining({ peerId: aId, ready: false }),
+                        expect.objectContaining({ peerId: bId, ready: false }),
+                    ]),
+                });
+            expect((await rhythmSession(player.page)).activeRun).toBeNull();
+        }
+
+        // B's Ready reaches A over the world before A readies. Both ready
+        // starts the shared count-in through the lobby's ordinary path.
+        const bReady = bLobby.getByRole('button', { name: 'Ready', exact: true });
+        await expect(bReady).toHaveAttribute('aria-pressed', 'false');
+        await bReady.click();
+        await expect(bReady).toHaveAttribute('aria-pressed', 'true');
+        await expect
+            .poll(async () => (await rhythmLobby(a.page)).lobby?.members.find(row => row.peerId === bId)?.ready, {
+                message: "B's Ready never reached A's lobby",
+            })
+            .toBe(true);
+        const aReady = aLobby.getByRole('button', { name: 'Ready', exact: true });
+        await expect(aReady).toHaveAttribute('aria-pressed', 'false');
+        await aReady.click();
         await expect
             .poll(async () => (await rhythmSession(a.page)).activeRun?.role, { message: 'A never started a shared run' })
             .toBe('coordinator');
-        // …and B, dancing second, joins it rather than starting another.
-        await dance(b);
-        const runId = (await rhythmSession(a.page)).activeRun!.runId;
+        expect((await rhythmSession(a.page)).activeRun!.runId).toBe(runId);
         await expect
             .poll(async () => (await rhythmSession(b.page)).activeRun?.runId, { message: "B never joined A's run" })
             .toBe(runId);
