@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import Phaser from 'phaser';
 
 // EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
 // jsdom, so the package is stubbed — from the ONE shared factory, which has
@@ -204,5 +205,72 @@ describe('BaseScene teardown ordering', () => {
         expect(scene.teardown).toEqual(['onShutdown', 'cleanupScene']);
         expect(sprite.anims).toBeUndefined(); // the sweep-up still ran
         expect(watcher.destroy).toHaveBeenCalledTimes(1);
+    });
+});
+
+
+describe('BaseScene debug rebuild readiness', () => {
+    afterEach(() => { while (liveScenes.length) liveScenes.pop()?.shutdownNow(); });
+
+    it('does not treat init publication or CREATE as async visit readiness', async () => {
+        const scene = createScene();
+        let finish!: () => void;
+        Object.assign(scene, {
+            scene: { key: 'test' },
+            onCreate: () => new Promise<void>(resolve => (finish = resolve)),
+        });
+        const debug = scene as unknown as { debugLifecyclePending?: boolean; settleDebugLifecycle(): Promise<void> };
+        scene.init();
+        expect(debug.debugLifecyclePending).toBe(true);
+        scene.create();
+        let done = false;
+        const ready = debug.settleDebugLifecycle().then(() => { done = true; });
+        await Promise.resolve();
+        expect(done).toBe(false);
+        finish();
+        await ready;
+        expect(debug.debugLifecyclePending).toBe(false);
+    });
+
+    it('waits for the old continuation before restart and the new async create after CREATE', async () => {
+        const scene = createScene();
+        let finishOld!: () => void;
+        let finishNew!: () => void;
+        const old = new Promise<void>(resolve => (finishOld = resolve));
+        const fresh = new Promise<void>(resolve => (finishNew = resolve));
+        let inputLocked = true;
+        const continuation = vi.fn();
+        let visit = 0;
+        Object.assign(scene, {
+            events: new Phaser.Events.EventEmitter(),
+            scene: {
+                key: 'test',
+                restart: vi.fn(() => {
+                    inputLocked = true;
+                    scene.create();
+                    scene.events.emit(Phaser.Scenes.Events.CREATE);
+                }),
+            },
+            onCreate: async () => {
+                await (visit++ === 0 ? old : fresh);
+                continuation();
+                inputLocked = false;
+            },
+        });
+        scene.create();
+        let done = false;
+        const rebuild = scene.rebuildDebugScene().then(() => { done = true; });
+        await Promise.resolve();
+        expect(scene.scene.restart).not.toHaveBeenCalled();
+        finishOld();
+        for (let i = 0; i < 10; i++) await Promise.resolve();
+        expect(scene.scene.restart).toHaveBeenCalledOnce();
+        expect(done).toBe(false);
+        expect(inputLocked).toBe(true);
+        expect(continuation).toHaveBeenCalledOnce();
+        finishNew();
+        await rebuild;
+        expect(inputLocked).toBe(false);
+        expect(continuation).toHaveBeenCalledTimes(2);
     });
 });

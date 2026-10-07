@@ -44,6 +44,11 @@ export class BaseScene extends Scene {
     }
 
     init(data?: object): void {
+        // SceneService publishes at init, before preload/create. A matching
+        // key therefore does not yet mean this visit has a usable walker.
+        this.trackDebugLifecycle(new Promise<void>((resolve, reject) => {
+            this.debugVisitReady = { resolve, reject };
+        }));
         this.logger.info('INIT', data);
         this.sceneService.setCurrentScene(this);
         this.events.on(Phaser.Scenes.Events.SHUTDOWN, this.handleShutdown, this);
@@ -56,6 +61,37 @@ export class BaseScene extends Scene {
         this.onPreload();
     }
 
+    /** Await chains belonging to this scene instance, including an outgoing visit. */
+    private debugCreation?: Promise<void>;
+    private debugVisitReady?: { resolve(): void; reject(error: unknown): void };
+    private debugLifecycleWork?: Set<Promise<void>>;
+    private debugLifecycleFailure?: unknown;
+
+    protected trackDebugLifecycle(work: Promise<void>): Promise<void> {
+        const pending = (this.debugLifecycleWork ??= new Set());
+        const tracked = work.then(
+            () => { pending.delete(tracked); },
+            error => {
+                pending.delete(tracked);
+                this.debugLifecycleFailure = error;
+                // Keep the existing rejection path for production callers.
+                throw error;
+            },
+        );
+        // Delete the captured task, never another visit's task.
+        pending.add(tracked);
+        return tracked;
+    }
+
+    get debugLifecyclePending(): boolean {
+        return (this.debugLifecycleWork?.size ?? 0) > 0;
+    }
+
+    async settleDebugLifecycle(): Promise<void> {
+        while (this.debugLifecycleWork?.size) await Promise.all(this.debugLifecycleWork);
+        if (this.debugLifecycleFailure !== undefined) throw this.debugLifecycleFailure;
+    }
+
     create(data?: object): void {
         this.logger.info('CREATE');
         // One sprite-load scope per scene ENTRY (sprite-load-meter): the
@@ -63,7 +99,14 @@ export class BaseScene extends Scene {
         // cost", which is a per-entry question, so re-entering opens a new
         // one rather than adding to the old.
         spriteLoadMeter.beginScope(this.scene.key);
-        this.onCreate(data);
+        const ready = this.debugVisitReady;
+        this.debugCreation = this.trackDebugLifecycle(Promise.resolve(this.onCreate(data)).then(
+            () => ready?.resolve(),
+            error => {
+                ready?.reject(error);
+                throw error;
+            },
+        ));
     }
 
     override update(time: number, delta: number): void {
@@ -211,7 +254,7 @@ export class BaseScene extends Scene {
      * Phaser fires SHUTDOWN (so `handleShutdown` runs the normal teardown)
      * and then `init`/`preload`/`create` again.
      *
-     * Resolves on that CREATE, and the caller must await it. `currentScene()`
+     * Resolves after CREATE and the async onCreate work, and the caller must await it. `currentScene()`
      * does NOT change across a restart, so a caller that polled the scene key
      * would be told the square was ready while it was being torn down — which
      * is how a rebuild produced a blank page and `enterDungeon` launching a
@@ -225,11 +268,13 @@ export class BaseScene extends Scene {
      * last entered with, so a square last entered from the south road
      * rebuilt Articuno at (524,656) instead of on the spawn.
      */
-    rebuildDebugScene(): Promise<void> {
-        return new Promise<void>(resolve => {
+    async rebuildDebugScene(): Promise<void> {
+        await this.settleDebugLifecycle();
+        await new Promise<void>(resolve => {
             this.events.once(Phaser.Scenes.Events.CREATE, () => resolve());
             this.scene.restart({});
         });
+        await this.debugCreation;
     }
 
     /** Transition to an already-registered scene key. */
@@ -271,7 +316,7 @@ export class BaseScene extends Scene {
     // Protected methods for child scenes - updated to match parent signatures
     protected onInit(_data?: object): void {}
     protected onPreload(): void {}
-    protected onCreate(_data?: object): void {}
+    protected onCreate(_data?: object): void | Promise<void> {}
     protected onUpdate(_time: number, _delta: number): void {}
     protected onShutdown(): void {}
     protected onDestroy(): void {}
