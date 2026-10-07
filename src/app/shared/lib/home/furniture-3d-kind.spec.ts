@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
+import type { FurnitureLayer } from '../../config/furniture-registry';
+import OBJECTS_MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
+import { artSize, feetOffset } from './furniture-draw';
+import { furniture3dKind } from './furniture-3d-kind';
+import type { Furniture3dRow } from './furniture-3d-kind';
+
+/**
+ * The 3D kind of a furniture row (design doc 58 §2.4, ticket H58-F1a).
+ *
+ * The fields land before any row sets them, so today every `object` row is
+ * still a card and the 3D view draws exactly what it drew yesterday. What
+ * this holds is the ORDER of the rules, and that a row which names a kind
+ * also carries the art that kind is cut from.
+ */
+
+const TURNAROUND = { sheet: 'Driftwood_Table.Turnaround', art: { w: 32, h: 32 } };
+
+function row(layer: FurnitureLayer, extra: Partial<Furniture3dRow> = {}): Furniture3dRow {
+    return { layer, ...extra };
+}
+
+describe('furniture3dKind (doc 58 §2.4)', () => {
+    it('1. lets the layer decide decals and surface cards, whatever else the row says', () => {
+        const everything = { view3d: 'box', boxTop: 8, turnaround: TURNAROUND } as const;
+        expect(furniture3dKind(row('floor', everything))).toBe('floor-decal');
+        expect(furniture3dKind(row('rug', everything))).toBe('floor-decal');
+        expect(furniture3dKind(row('wall', everything))).toBe('wall-decal');
+        expect(furniture3dKind(row('surface', everything))).toBe('card');
+    });
+
+    it('2. lets `view3d` win over both art fields', () => {
+        const both = { boxTop: 8, turnaround: TURNAROUND };
+        expect(furniture3dKind(row('object', { ...both, view3d: 'card' }))).toBe('card');
+        expect(furniture3dKind(row('object', { ...both, view3d: 'box' }))).toBe('box');
+        expect(furniture3dKind(row('object', { ...both, view3d: 'turnaround' }))).toBe('turnaround');
+    });
+
+    it('3. makes a turnaround of a row with a turnaround sheet, ahead of its box cut', () => {
+        expect(furniture3dKind(row('object', { turnaround: TURNAROUND }))).toBe('turnaround');
+        expect(furniture3dKind(row('object', { turnaround: TURNAROUND, boxTop: 8 }))).toBe('turnaround');
+    });
+
+    it('4. makes a box of a row with a `boxTop`', () => {
+        expect(furniture3dKind(row('object', { boxTop: 8 }))).toBe('box');
+        expect(furniture3dKind(row('object', { boxTop: 0.5 }))).toBe('box');
+    });
+
+    it('5. leaves everything else a card', () => {
+        expect(furniture3dKind(row('object'))).toBe('card');
+    });
+});
+
+describe('the registry, by 3D kind (doc 58 §2.4)', () => {
+    const all = Object.values(FURNITURE_REGISTRY);
+    const TODAY: Record<FurnitureLayer, string> = {
+        floor: 'floor-decal',
+        rug: 'floor-decal',
+        wall: 'wall-decal',
+        surface: 'card',
+        object: 'card',
+    };
+
+    it('draws a row that names no 3D art exactly as the 3D view does today', () => {
+        for (const def of all) {
+            if (def.view3d || def.boxTop !== undefined || def.turnaround) continue;
+            expect(furniture3dKind(def), def.id).toBe(TODAY[def.layer]);
+        }
+    });
+
+    it('gives the 3D fields only to an object row: a decal or a surface item ignores them', () => {
+        for (const def of all) {
+            if (def.layer === 'object') continue;
+            expect({ view3d: def.view3d, boxTop: def.boxTop, turnaround: def.turnaround }, def.id).toEqual({
+                view3d: undefined,
+                boxTop: undefined,
+                turnaround: undefined,
+            });
+        }
+    });
+
+    it("refuses `view3d: 'box'` without a `boxTop` and `'turnaround'` without a `turnaround`", () => {
+        for (const def of all) {
+            if (def.view3d === 'box') expect(def.boxTop, `${def.id}: a box needs its boxTop`).toBeDefined();
+            if (def.view3d === 'turnaround') {
+                expect(def.turnaround, `${def.id}: a turnaround needs its sheet`).toBeDefined();
+            }
+        }
+    });
+
+    it('cuts a box top in half px steps, inside the standing picture', () => {
+        for (const def of all) {
+            if (def.boxTop === undefined) continue;
+            expect(def.boxTop, def.id).toBeGreaterThan(0);
+            expect(Number.isInteger(def.boxTop * 2), def.id).toBe(true);
+            // The front face is what is left below the top, down to the feet.
+            expect(def.boxTop, `${def.id}: no front face left`).toBeLessThan(artSize(def, 0).h - feetOffset(def, 0));
+        }
+    });
+
+    it('turns a piece only with a sheet the CDN lists, drawn at a real size', () => {
+        const keys = new Set(OBJECTS_MANIFEST.sheets.map(sheet => sheet.key));
+        for (const def of all) {
+            const turnaround = def.turnaround;
+            if (!turnaround) continue;
+            expect(keys.has(turnaround.sheet), `${def.id} → ${turnaround.sheet}`).toBe(true);
+            expect(turnaround.art.w, def.id).toBeGreaterThan(0);
+            expect(turnaround.art.h, def.id).toBeGreaterThan(0);
+            if (turnaround.feet !== undefined) {
+                expect(turnaround.feet, def.id).toBeGreaterThan(0);
+                expect(Number.isInteger(turnaround.feet * 2), def.id).toBe(true);
+            }
+        }
+    });
+});
