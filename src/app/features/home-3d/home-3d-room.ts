@@ -1,3 +1,4 @@
+import { home3dBoxPixels, home3dBoxTexture, home3dFiveFaceBoxGeometry } from './home-3d-box';
 import * as THREE from 'three';
 
 import { BALANCE } from '../../shared/config/balance.config';
@@ -5,8 +6,8 @@ import { HOME_3D } from '../../shared/config/home-3d.config';
 import { disposeObject } from '../../shared/lib/three/dispose-object';
 import type { Home3dArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
 import {
+    HOME_3D_WORLD_PER_PX,
     cardYaw,
-    home3dBoxFaces,
     home3dYardShell,
     type Home3dBox,
     type Home3dCard,
@@ -73,32 +74,9 @@ export interface Home3dPieceLook {
     readonly opacity?: number;
 }
 
-/**
- * A box's four faces as ONE geometry (doc 58 §2.3): eight triangles, UVs
- * into the piece's one picture and the shade in vertex colours, so a box is
- * still one mesh, one material and one draw call, as its card was. The turn
- * is in the vertices; the mesh itself never rotates.
- */
+/** Five quads in one geometry, rotated about the placement's pivot. */
 export function home3dBoxGeometry(box: Home3dBox): THREE.BufferGeometry {
-    const positions: number[] = [];
-    const uvs: number[] = [];
-    const colours: number[] = [];
-    const index: number[] = [];
-    for (const face of home3dBoxFaces(box)) {
-        const first = positions.length / 3;
-        face.corners.forEach((corner, i) => {
-            positions.push(corner.x, corner.y, corner.z);
-            uvs.push(face.uv[i].u, face.uv[i].v);
-            colours.push(face.shade, face.shade, face.shade);
-        });
-        index.push(first, first + 1, first + 2, first, first + 2, first + 3);
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
-    geometry.setIndex(index);
-    return geometry;
+    return home3dFiveFaceBoxGeometry(box, Math.round(box.h / HOME_3D_WORLD_PER_PX));
 }
 
 /**
@@ -139,21 +117,46 @@ export function home3dPieceMesh(
     }
     mesh.position.set(piece.x, piece.y, piece.z);
 
+    let disposed = false;
+    let boxTexture: THREE.Texture | null = null;
+    // disposeObject also disposes materials for removed pieces and cursor ghosts.
+    // Only this generated atlas belongs to the mesh; the source stays cached.
+    material.addEventListener('dispose', () => {
+        if (disposed) return;
+        disposed = true;
+        boxTexture?.dispose();
+    });
+    const fail = () => {
+        if (disposed || !alive()) return;
+        material.color.set(piece.tint);
+        mesh.userData['artFailed'] = true;
+        mesh.visible = true;
+    };
     if (!art) return mesh;
     mesh.visible = false;
     void textures.load(art).then(
         texture => {
-            if (!alive()) return;
-            material.map = texture;
-            material.needsUpdate = true;
-            mesh.visible = true;
+            if (disposed || !alive()) return;
+            try {
+                if (piece.kind === 'box') {
+                    const pixels = home3dBoxPixels(texture);
+                    boxTexture = home3dBoxTexture(piece, pixels);
+                    const composed = home3dFiveFaceBoxGeometry(piece, pixels.height);
+                    mesh.geometry.dispose();
+                    mesh.geometry = composed;
+                    material.map = boxTexture;
+                } else {
+                    material.map = texture;
+                }
+                material.needsUpdate = true;
+                mesh.visible = true;
+            } catch {
+                boxTexture?.dispose();
+                boxTexture = null;
+                fail();
+            }
         },
-        () => {
-            if (!alive()) return;
-            material.color.set(piece.tint);
-            mesh.userData['artFailed'] = true;
-            mesh.visible = true;
-        },
+        fail,
     );
     return mesh;
 }

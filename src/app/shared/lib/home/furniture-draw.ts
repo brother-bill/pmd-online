@@ -1,3 +1,4 @@
+import { boxView } from './box-views';
 import { rotatedFootprint } from '../../config/furniture-registry';
 import type { FurnitureDef } from '../../config/furniture-registry';
 import type { PlacedItem } from './placement';
@@ -112,6 +113,10 @@ export interface RoomOrigin {
  * footprint, which is exactly what the pre-D2 renderer drew.
  */
 export function artSize(def: FurnitureDef, rot: number): ArtSize {
+    if (def.boxTop !== undefined && rot > 0) {
+        const view = boxView(def, rot);
+        return { w: view.w, h: view.h };
+    }
     if (rot % 2 === 1 && def.artRot) return { w: def.artRot.w, h: def.artRot.h };
     if (def.art) return { w: def.art.w, h: def.art.h };
     const footprint = rotatedFootprint(def, rot);
@@ -180,7 +185,7 @@ export function propDrawBox(
         h: art.h,
         bottomRow,
         feet,
-        flipX: square && (item.rot === 1 || item.rot === 2),
+        flipX: def.boxTop === undefined && square && (item.rot === 1 || item.rot === 2),
         sheet: drawsRotatedTexture(def, item.rot) ? def.rotatedTexture! : def.baseTexture,
     };
 }
