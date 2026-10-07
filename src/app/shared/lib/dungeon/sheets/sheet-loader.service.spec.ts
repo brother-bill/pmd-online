@@ -4,13 +4,9 @@ import Phaser from 'phaser';
 // Real Phaser cannot be imported under jsdom (see `phaser.mock.ts`), and the
 // loader reaches for `Phaser.Loader.Events` — mock the module, event names
 // included.
-vi.mock('phaser', async () => {
-    const { phaserModuleMock, PHASER_EVENTS } = await import('../../../../../testing/phaser.mock');
-    // Services may already be imported by another spec in this shared worker.
-    // Extend the shared Loader object so those imports see the same constants.
-    Object.assign(PHASER_EVENTS.Loader, { LOADER_SHUTDOWN: 4, LOADER_DESTROYED: 5 });
-    return phaserModuleMock();
-});
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
 import { AssetService } from '../../../../core/services/asset.service';
 import { SheetLoaderService } from './sheet-loader.service';
 import {
