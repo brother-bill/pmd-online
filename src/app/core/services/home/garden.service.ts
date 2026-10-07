@@ -1,4 +1,6 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Injector, inject } from '@angular/core';
+import { ItemGrantService } from '../grant/item-grant.service';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { ServerClock } from '../clock/server-clock.service';
 import { DailyCycleService } from '../daily/daily-cycle.service';
 import { SaveService } from '../save/save.service';
@@ -10,6 +12,8 @@ import { flowerSpeciesOf } from '../../../shared/config/flower-genetics';
 import type { FlowerColour, FlowerSpecies } from '../../../shared/config/flower-genetics';
 import {
     asFlower,
+    asCrop,
+    harvestCrop,
     dayKeyAdd,
     emptyGardenRecord,
     gardenDayKey,
@@ -95,14 +99,19 @@ export type WaterResult =
     | { ok: true; dayKey: string; stage: string }
     | { ok: false; reason: WaterRefusal };
 
+export type HarvestResult =
+    | { ok: true; dayKey: string; qty: number }
+    | { ok: false; reason: 'visiting' | 'not-ripe' | 'daily-cap' };
+
 @Injectable({ providedIn: 'root' })
 export class GardenService {
+    private readonly injector = inject(Injector);
     private readonly save = inject(SaveService);
     private readonly daily = inject(DailyCycleService);
     private readonly clock = inject(ServerClock);
     private pending: Promise<unknown> = Promise.resolve();
 
-    /** Serialize watering and rollover, including callers arriving together. */
+    /** Serialize watering, harvesting and rollover, including callers arriving together. */
     private serial<T>(work: () => Promise<T>): Promise<T> {
         const result = this.pending.then(work);
         this.pending = result.catch(() => undefined);
@@ -167,6 +176,47 @@ export class GardenService {
         return this.serial(() => this.waterOnce(roomId, instanceId));
     }
 
+    harvest(roomId: string, instanceId: string): Promise<HarvestResult> {
+        return this.serial(async () => {
+            if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
+            const report = await this.rollTo(await this.reachableDay());
+            if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
+            const rooms = this.editor.rooms();
+            const room = rooms.find(r => r.id === roomId);
+            const harvested = room ? harvestCrop(room, instanceId) : null;
+            if (!harvested) return { ok: false, reason: 'not-ripe' };
+
+            const dayKey = report.dayKey;
+            const allowed = await this.save.mutateTownRecords(current => {
+                const home = isObject(current.home) ? current.home : {};
+                const stamp = isObject(home['harvest']) ? home['harvest'] : {};
+                // Never let a clock moving backwards reopen the cap either.
+                const day = typeof stamp['day'] === 'string'
+                    ? laterDayKey(stamp['day'], dayKey) : dayKey;
+                const count = stamp['day'] === day && typeof stamp['count'] === 'number'
+                    ? Math.max(0, stamp['count']) : 0;
+                if (count >= BALANCE.homeCrops.harvestsPerGameDay) {
+                    return { patch: {}, result: false };
+                }
+                return {
+                    patch: { home: { ...current.home, harvest: { day, count: count + 1 } } },
+                    result: true,
+                };
+            });
+            if (!allowed) return { ok: false, reason: 'daily-cap' };
+
+            // The once-bound is recorded before resetting the bed and paying.
+            await this.editor.applyRooms(rooms.map(r => r.id === roomId ? harvested.room : r));
+            await this.injector.get(ItemGrantService).grant({
+                id: `harvest:${instanceId}:${dayKey}`,
+                itemId: harvested.itemId,
+                qty: harvested.qty,
+                source: 'harvest',
+            });
+            return { ok: true, dayKey, qty: harvested.qty };
+        });
+    }
+
     private async waterOnce(roomId: string, instanceId: string): Promise<WaterResult> {
         if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
         if (!(await this.hasWateringCan())) return { ok: false, reason: 'no-can' };
@@ -176,7 +226,7 @@ export class GardenService {
 
         const room = this.editor.rooms().find(r => r.id === roomId);
         const item = room?.placed.find(p => p.instanceId === instanceId);
-        const flower = item ? asFlower(item) : undefined;
+        const flower = item ? asFlower(item) ?? asCrop(item) : undefined;
         if (!flower) return { ok: false, reason: 'not-a-flower' };
 
         const dayKey = report.dayKey;
@@ -387,3 +437,7 @@ export function isFlowerPlacement(furnitureId: string): boolean {
 
 /** A fresh record, re-exported so callers need one import, not two. */
 export { emptyGardenRecord };
+
+function isObject(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}

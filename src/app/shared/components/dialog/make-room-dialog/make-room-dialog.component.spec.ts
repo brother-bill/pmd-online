@@ -211,6 +211,18 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         );
     });
 
+    it('identifies a harvested Reviver Seed with the translated harvest source', async () => {
+        const { fixture } = render({
+            incoming: [{ key: 'harvest:bed:2026-10-07', itemId: 'reviver_seed', qty: 1, source: 'harvest' }],
+        });
+        await flush(fixture);
+
+        const body = fixture.nativeElement.querySelector('.body')!.textContent;
+        expect(body).toContain(lookup('story.grant.from.harvest'));
+        expect(body).toContain('Reviver Seed');
+        expect(body).not.toContain(lookup('story.grant.from.generic'));
+    });
+
     describe('the two storage limits (doc 57)', () => {
         /** A piece of furniture: home storage's, one stack a piece. */
         const CHAIR = Object.values(ITEM_REGISTRY).find(d => d.category === 'furniture' && !d.stackable)!;
