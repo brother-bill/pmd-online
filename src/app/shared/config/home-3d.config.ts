@@ -99,6 +99,22 @@ export const HOME_3D = {
     surfaceNudge: 0.02,
     /** A standing piece's contact shadow. */
     shadowAlpha: 0.25,
+    /**
+     * The two lights. A room is lit warm from inside (the values the view
+     * always had). The YARD is outdoors (owner playtest 2026-10-07): a white
+     * sun and sky multiplied by the town lighting's tint for this instant
+     * (`lightingAtTime`, the clock the 2D plot reads), the sun fading out
+     * with the night. `yardDecalLift` keeps the camp painting and the
+     * margin's veil off the grass under them.
+     */
+    lighting: {
+        indoor: { ambient: { colour: 0xfff1d2, intensity: 2.4 }, key: { colour: 0xffe4b0, intensity: 2.2 } },
+        outdoor: { ambient: { colour: 0xffffff, intensity: 2.6 }, key: { colour: 0xffffff, intensity: 2 } },
+        keyPosition: { x: -3, y: 6, z: 5 },
+        /** How often the yard re-reads the clock: the sky moves over minutes. */
+        outdoorSampleMs: 1_000,
+    },
+    yardDecalLift: { ground: 0.0005, veil: 0.001 },
     /** Colours where the art has not arrived (or never will). */
     fallback: { floor: 0xd9b06a, wall: 0x6b5a48, background: 0x0a0c14 },
     maxDevicePixelRatio: 2,

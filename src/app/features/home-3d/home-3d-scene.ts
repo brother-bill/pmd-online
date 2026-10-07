@@ -23,6 +23,13 @@ export interface Home3dSceneOptions {
     readonly onContextLost: () => void;
     readonly reducedMotion?: boolean;
     readonly art: Home3dRoomArt;
+    /**
+     * The town lighting's tint for now (`LightingFrame.tint`), and how far
+     * into the night it is — read while the YARD is on screen, which is lit
+     * like the town outside rather than like a room (owner playtest
+     * 2026-10-07). Absent: the yard is lit at noon.
+     */
+    readonly outdoorLight?: () => { readonly tint: number; readonly nightStrength: number };
 }
 
 /** A resident to stand in the room: who, which coat, which cell. */
@@ -58,6 +65,10 @@ export class Home3dScene {
     private readonly viewport = new THREE.Vector2(1, 1);
     private readonly pivot = new THREE.Vector3();
     private readonly tint = new THREE.Color(0xffffff);
+    private readonly ambient = new THREE.AmbientLight();
+    private readonly key = new THREE.DirectionalLight();
+    /** When the yard last read the clock; -Infinity forces a read. */
+    private lightSampledAt = Number.NEGATIVE_INFINITY;
     private readonly textures: PmdAssetTextures;
     private readonly sprites: PmdSpriteSheets;
     private room: Home3dRoom;
@@ -97,14 +108,14 @@ export class Home3dScene {
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         this.scene.background = new THREE.Color(HOME_3D.fallback.background);
 
-        const ambient = new THREE.AmbientLight(0xfff1d2, 2.4);
-        const key = new THREE.DirectionalLight(0xffe4b0, 2.2);
-        key.position.set(-3, 6, 5);
-        this.scene.add(ambient, key);
+        const { keyPosition } = HOME_3D.lighting;
+        this.key.position.set(keyPosition.x, keyPosition.y, keyPosition.z);
+        this.scene.add(this.ambient, this.key);
 
         this.layout = layout;
         this.surfaceKey = surfaceKey;
         this.room = this.buildRoom(layout, options.art);
+        this.light(0);
         this.cursor = this.buildCursor(layout);
 
         this.residentsRoomId = layout.id;
@@ -144,6 +155,51 @@ export class Home3dScene {
         this.cursor.dispose();
         this.cursor = this.buildCursor(layout);
         for (const billboard of this.residents) billboard.mesh.visible = layout.id === this.residentsRoomId;
+        this.lightSampledAt = Number.NEGATIVE_INFINITY;
+        this.light(performance.now());
+    }
+
+    /** What the lights are now, for the probe: which world, and the colour on the pieces. */
+    lighting(): { readonly outdoors: boolean; readonly ambient: number; readonly key: number; readonly tint: number } {
+        return {
+            outdoors: this.room.shell.outdoors,
+            ambient: this.ambient.color.getHex(),
+            key: this.key.color.getHex(),
+            tint: this.tint.getHex(),
+        };
+    }
+
+    /**
+     * Light the room: warm from inside in a room, and in the YARD the town's
+     * light for this instant — a white sun and sky through the town tint, the
+     * sun going out with the night, and the same tint on the unlit cards and
+     * residents (the 2D plot's actor grade). Re-read at most once a
+     * `outdoorSampleMs`: the sky moves over minutes, not frames.
+     */
+    private light(nowMs: number): void {
+        const { indoor, outdoor, outdoorSampleMs } = HOME_3D.lighting;
+        if (!this.room.shell.outdoors) {
+            if (this.lightSampledAt !== Number.POSITIVE_INFINITY) {
+                this.ambient.color.set(indoor.ambient.colour);
+                this.ambient.intensity = indoor.ambient.intensity;
+                this.key.color.set(indoor.key.colour);
+                this.key.intensity = indoor.key.intensity;
+                this.tint.set(0xffffff);
+                this.room.setLightTint(0xffffff);
+                // Indoors never changes; mark it done until the room does.
+                this.lightSampledAt = Number.POSITIVE_INFINITY;
+            }
+            return;
+        }
+        if (nowMs - this.lightSampledAt < outdoorSampleMs) return;
+        this.lightSampledAt = nowMs;
+        const frame = this.options.outdoorLight?.() ?? { tint: 0xffffff, nightStrength: 0 };
+        this.ambient.color.set(outdoor.ambient.colour).multiply(new THREE.Color(frame.tint));
+        this.ambient.intensity = outdoor.ambient.intensity;
+        this.key.color.set(outdoor.key.colour).multiply(new THREE.Color(frame.tint));
+        this.key.intensity = outdoor.key.intensity * (1 - Math.max(0, Math.min(1, frame.nightStrength)));
+        this.tint.set(frame.tint);
+        this.room.setLightTint(frame.tint);
     }
 
     /** The editor's cursor and the piece in hand, or null for none. */
@@ -314,6 +370,7 @@ export class Home3dScene {
         this.lastMs = nowMs;
         this.benchFrames?.push(frameMs);
         placeOrbitCamera(this.camera, this.pivot, this.options.camera.step(dt));
+        this.light(nowMs);
         this.room.faceCamera(this.camera.position.x, this.camera.position.z);
         // One CSS px at the cursor's distance, so its lines keep their width at any zoom.
         const distance = this.camera.position.distanceTo(this.cursorAt);
