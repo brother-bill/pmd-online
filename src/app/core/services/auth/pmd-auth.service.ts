@@ -60,6 +60,14 @@ const TOKEN_STORAGE_KEY = 'pmd-auth-tokens';
 const GSI_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
 /** Refresh the access token when fewer than this many ms remain. */
 const REFRESH_MARGIN_MS = 2 * 60 * 1000;
+/**
+ * The `/auth/refresh` answers that mean the server REJECTED the refresh token —
+ * the only ones that sign the player out. Anything else is api-time (or the
+ * Cloudflare edge in front of it: a 502/530 HTML page, a 503) failing to
+ * answer, which says nothing about the session; signing out on those deleted
+ * the tokens on nearly every returning visit during an outage.
+ */
+const REFRESH_REJECTED_STATUSES: ReadonlySet<number> = new Set([400, 401, 403]);
 
 function decodeJwtExpiryMs(token: string): number | null {
     try {
@@ -260,7 +268,7 @@ export class PmdAuthService {
                 body: JSON.stringify({ refreshToken: this.tokens.refreshToken }),
             });
             if (!res.ok) {
-                this.signOut();
+                if (REFRESH_REJECTED_STATUSES.has(res.status)) this.signOut();
                 return null;
             }
             const tokens = (await res.json()) as StoredTokens;
