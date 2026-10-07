@@ -359,7 +359,8 @@ reward candidates, table seats and run entrants. So:
 - **Unedited (party).** These keep reading the party API:
   - the dungeon scene, floor sync, rejoin and shared cutscenes;
   - the table, dojo, spar-betting and spar-arena services and their dialogs;
-  - the restaurant session, lobby and kitchen transport, and the café 3D view;
+  - the restaurant session, lobby and kitchen transport (the café 3D view
+    that also read it was removed on 2026-10-07);
   - home visits: the store, the dialog and the plot scene;
   - the party dialog, the party status dialog, the sidebar and the rejoin
     banner;

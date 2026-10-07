@@ -19,7 +19,6 @@ import {
 } from '../../../../core/services/issue-report/issue-report.service';
 import { BALANCE } from '../../../config/balance.config';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import type { FullViewPanels } from '../../overlays/full-view/full-view-panels';
 
 type Phase = 'editing' | 'sending' | FeedbackOutcome;
 
@@ -280,17 +279,7 @@ export class IssueReportDialogComponent {
 /**
  * The one way in: the Options dialog and Party Status both open it. `closed`
  * emits how the send ended, or undefined when the player left without one.
- *
- * Over a full-view surface (the 3D café's pause → Options) it opens as one of
- * that surface's panels, like the Options dialog it came from; a CDK pane
- * there would stack on a surface that is meant to hold none.
  */
-export function openIssueReport(
-    dialogService: DialogService,
-    panels?: FullViewPanels | null,
-): Pick<DialogRef<FeedbackOutcome>, 'closed'> {
-    if (panels) {
-        return panels.open<IssueReportDialogComponent, never, FeedbackOutcome>(IssueReportDialogComponent);
-    }
+export function openIssueReport(dialogService: DialogService): Pick<DialogRef<FeedbackOutcome>, 'closed'> {
     return dialogService.open<IssueReportDialogComponent, never, FeedbackOutcome>(IssueReportDialogComponent);
 }

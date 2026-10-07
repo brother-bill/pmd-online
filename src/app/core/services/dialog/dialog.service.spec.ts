@@ -103,13 +103,6 @@ describe('DialogService', () => {
         expect(service.hasOpenDialogs()).toBe(false);
     });
 
-    it('hasOpenPanes ignores full-view holds — a control inside the surface asks it', () => {
-        const release = service.holdModal();
-        expect(service.hasOpenDialogs()).toBe(true);
-        expect(service.hasOpenPanes()).toBe(false);
-        release();
-    });
-
     /**
      * Arrow-key ownership (doc 26 §5). The dialog layer walks focus between
      * controls with the arrow keys, which is right for a column of buttons

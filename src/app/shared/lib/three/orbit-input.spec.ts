@@ -69,19 +69,13 @@ describe('bindOrbitInput', () => {
         expect(order).toEqual(['camera-up', 'view-up', 'camera-release', 'view-release']);
     });
 
-    it('scales line-mode wheels to pixels unless the view zooms by the raw delta', () => {
+    it('scales line-mode wheels to pixels', () => {
         const canvas = mount();
         const camera = fakeCamera();
         unbind = bindOrbitInput(canvas, camera);
         wheel(canvas, 3, 1);
         wheel(canvas, 40, 0);
         expect(camera.wheel.mock.calls).toEqual([[48], [40]]);
-        unbind();
-
-        const raw = fakeCamera();
-        unbind = bindOrbitInput(canvas, raw, { wheelInPixels: false });
-        wheel(canvas, 3, 1);
-        expect(raw.wheel).toHaveBeenCalledWith(3);
     });
 
     it('orbits on a primary-button or touch drag, and lets go however the pointer leaves', () => {

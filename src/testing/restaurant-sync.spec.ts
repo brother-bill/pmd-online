@@ -11,7 +11,6 @@ import { KitchenSession, nextRoster } from '../app/core/services/restaurant/rest
 import { LoopbackKitchenTransport } from '../app/core/services/restaurant/kitchen-transport';
 import type { KitchenMessage } from '../app/core/services/restaurant/kitchen-transport';
 import { KitchenAutopilot } from '../app/shared/lib/kitchen/kitchen-autopilot';
-import { Cafe3dSessionAdapter } from '../app/features/cafe-3d/cafe-3d-session';
 import type { RandomChefTally } from './restaurant-sync.harness';
 import { FakeKitchenRoom, SyncRig, fetchSomething, hostTick, iaCount, randomChef } from './restaurant-sync.harness';
 
@@ -84,33 +83,6 @@ describe('restaurant sync — loss and reordering (§3.4, §3.5)', () => {
             expect(tally.ia).toBeGreaterThan(10);
             expect(iaCount(frames, chef)).toBe(tally.ia);
         });
-    });
-});
-
-describe('restaurant sync — mixed renderers (doc 48 C3D-2)', () => {
-    it('lets the 3D adapter move through the same session as a 2D client', () => {
-        const room = new FakeKitchenRoom({ seed: 48, latencyMs: [5, 20] });
-        const rig = new SyncRig(room);
-        const start = { ...setup(30), chefs: CHEFS.slice(0, 2), countdownSeconds: 0 };
-        const twoD = rig.add('aaa', { setup: start, hostId: 'aaa' });
-        const threeD = rig.add('bbb', { setup: start, hostId: 'aaa' });
-        const renderer = new Cafe3dSessionAdapter(threeD);
-
-        expect(renderer.state()).toBe(threeD.current());
-        renderer.move(3);
-        expect(
-            rig.runUntil(
-                () =>
-                    twoD.current()?.chefs[1]?.move === 3 &&
-                    threeD.current()?.chefs[1]?.move === 3 &&
-                    twoD.current()?.chefs[1]?.x === threeD.current()?.chefs[1]?.x &&
-                    twoD.stats().hash === threeD.stats().hash,
-                5_000,
-            ),
-        ).toBe(true);
-
-        threeD.dispose();
-        expect(renderer.state()).toBe(threeD.current());
     });
 });
 

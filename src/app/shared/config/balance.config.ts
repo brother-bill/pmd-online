@@ -452,6 +452,13 @@ export const BALANCE = {
      */
     floorHashIntervalMs: 5_000,
     /**
+     * How long our intent outbox must stay non-empty before the party
+     * sidebar shows its "Syncing…" chip (doc 39 §2.12, Q1): one full resend
+     * interval (`INTENT_RESEND_INTERVAL_MS`), so an ordinary round trip
+     * never flickers it.
+     */
+    syncChipHoldMs: 2_000,
+    /**
      * The longest a closed co-op turn gate sleeps before the turn loop looks
      * again on its own (doc 51 §1). The gate WAKES the loop the moment it
      * opens (`FloorSyncService.whenMyTurn`), so this is a safety net for a
@@ -2247,11 +2254,6 @@ export const BALANCE = {
      * `fishing-3d.config.ts`; its gameplay knobs arrive here in F3D-4.
      */
     fish3dEnabled: true,
-    /**
-     * Second door on Spinda's Café for the 3D renderer experiment (doc 48).
-     * Off removes the walk-up entirely; the established 2D café is unchanged.
-     */
-    cafe3dEnabled: true,
     /**
      * The home editor's 2D/3D toggle (ticket #1583): a three.js view of the
      * room being decorated, edited in place since step 3 (the editor docks

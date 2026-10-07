@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { CAFE_3D } from '../../config/cafe-3d.config';
+import { HOME_3D } from '../../config/home-3d.config';
 import { cellCentre, gridToWorld, worldToCell, worldToGrid, type WorldGrid } from './grid-world';
 
 /**
- * The grid ↔ world mapping the café draws its room with, and the home view
- * will hit-test with: every cell's centre maps back to that cell, and every
+ * The grid ↔ world mapping the home view draws and hit-tests its room
+ * with: every cell's centre maps back to that cell, and every
  * point inside a cell (not only its centre) does too.
  */
 describe('grid-world mapping', () => {
     const grids: readonly WorldGrid[] = [
-        { w: 13, h: 9, cellWorld: CAFE_3D.cellWorld },
+        { w: 13, h: 9, cellWorld: HOME_3D.cellWorld },
         { w: 1, h: 1, cellWorld: 1 },
         { w: 8, h: 14, cellWorld: 0.5 },
         { w: 7, h: 3, cellWorld: 2.25 },

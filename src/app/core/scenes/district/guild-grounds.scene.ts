@@ -18,8 +18,6 @@ import { DISTRICT_DEPTHS, sortMonByFeet } from './district-plumbing';
 import { CLUB_MARQUEE, ClubMarquee } from './club-marquee';
 import { RESTAURANT_FACADE_TEXTURE, RestaurantFacade, picnicBaskets } from './restaurant-facade';
 import { RestaurantRecordsService } from '../../services/restaurant/restaurant-records.service';
-import { CafeRendererPreferenceService } from '../../services/restaurant/cafe-renderer-preference.service';
-import { Cafe3dOverlayService } from '../../services/restaurant/cafe-3d-overlay.service';
 import { cafeFacadeStyle } from '../../../shared/lib/economy/restaurant-rewards';
 import type { DistrictStationDef } from './district-stations';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -107,8 +105,6 @@ export class GuildGroundsScene extends DistrictScene {
     private readonly featureGates = inject(FeatureGateService);
     private readonly cafeRecords = inject(RestaurantRecordsService);
     private readonly serverClock = inject(ServerClock);
-    private readonly cafeRendererPreference = inject(CafeRendererPreferenceService);
-    private readonly cafe3d = inject(Cafe3dOverlayService);
 
     private stationProps: { destroy(): void }[] = [];
     /** Placeholder table props, destroyed once the real stump art lands. */
@@ -171,7 +167,6 @@ export class GuildGroundsScene extends DistrictScene {
         // a flag happens to hide today still has to be one a player could
         // reach tomorrow.
         return NORTH_STATIONS.filter(station => {
-            if (station.key === 'restaurant-3d') return BALANCE.cafe3dEnabled;
             if (station.key === 'relearner') return BALANCE.moveRelearnerEnabled || BALANCE.eggMovesEnabled;
             return true;
         });
@@ -179,16 +174,10 @@ export class GuildGroundsScene extends DistrictScene {
 
     /**
      * The chat field owns 'e'/space while it has focus — typing must never
-     * open a station (doc 23 §4), the same gate the square keeps — and the
-     * 3D café owns every key while it covers the screen.
+     * open a station (doc 23 §4), the same gate the square keeps.
      */
     protected override isUiCaptured(): boolean {
-        return super.isUiCaptured() || this.chat.inputCaptured() || this.selectOpen || this.cafe3d.isOpen();
-    }
-
-    /** …and the Tab menu must not open over the café's kitchen either. */
-    protected override hubMenuAllowed(): boolean {
-        return super.hubMenuAllowed() && !this.cafe3d.isOpen();
+        return super.isUiCaptured() || this.chat.inputCaptured() || this.selectOpen;
     }
 
     protected override async onDistrictCreate(): Promise<void> {
@@ -270,7 +259,7 @@ export class GuildGroundsScene extends DistrictScene {
     }
 
     protected override stationForgotten(station: DistrictStationDef): boolean {
-        if (station.key === 'restaurant' || station.key === 'restaurant-3d') return !this.cafeOpen;
+        if (station.key === 'restaurant') return !this.cafeOpen;
         return station.key === 'dojo' && !this.dojoUnlocked;
     }
 
@@ -362,33 +351,8 @@ export class GuildGroundsScene extends DistrictScene {
             await this.sayStory([this.storyText(`${getTownFeature('restaurant').keyBase}.closed`)]);
             return;
         }
-        this.cafeRendererPreference.setRenderer('2d');
         const { RestaurantScene } = await import('../restaurant/restaurant.scene');
         await this.transitionTo(Scenes.Restaurant, RestaurantScene, { from: this.scene.key });
-    }
-
-    /**
-     * The facade's second door: a lazy renderer over the existing kitchen
-     * machine, in full view over the canvas (`Cafe3dOverlayService`, owner
-     * playtest 2026-09-27) rather than in a dialog. The walker is held
-     * (`dialogBusy`) until the café has closed and its renderer has let
-     * Phaser go; three.js is still fetched only when the door opens (the
-     * overlay's `@defer`).
-     */
-    private async openCafe3d(): Promise<void> {
-        this.cafeOpen = await this.isCafeOpen();
-        if (!this.scene.isActive()) return;
-        if (!this.cafeOpen) {
-            await this.sayStory([this.storyText(`${getTownFeature('restaurant').keyBase}.closed`)]);
-            return;
-        }
-        this.cafeRendererPreference.setRenderer('3d');
-        // Not awaited, as a dialog's `closed` is not: the handler returns
-        // once the café is up (`openDistrictStation` awaits it).
-        this.dialogBusy = true;
-        void this.cafe3d.open().then(() => {
-            this.dialogBusy = false;
-        });
     }
 
     // ─── the Stadium's doorway (doc 32 §7) ───
@@ -603,9 +567,6 @@ export class GuildGroundsScene extends DistrictScene {
             }
             case 'restaurant':
                 await this.openCafe();
-                return;
-            case 'restaurant-3d':
-                await this.openCafe3d();
                 return;
             case 'yard-chess':
                 this.openSimpleDialog(TableDialogComponent, { gameId: 'chess' });
@@ -857,9 +818,9 @@ export class GuildGroundsScene extends DistrictScene {
 
     // ─── ambient chatter (doc 20 §5) ───
 
-    /** The chat panel and the 3D café are surfaces the town must not talk over. */
+    /** The chat panel is a surface the town must not talk over. */
     protected override chatterBusy(): boolean {
-        return this.chat.panelOpen() || this.cafe3d.isOpen();
+        return this.chat.panelOpen();
     }
 
     protected override onShutdown(): void {

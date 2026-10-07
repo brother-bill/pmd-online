@@ -3034,6 +3034,9 @@
             },
             "enemy-near": "⚔ enemigo cerca",
             "enemy-near-label": "Enemigo al alcance de combate",
+            "syncing": "Sincronizando…",
+            "syncing-label": "Sincronización con tu grupo",
+            "reconnecting": "Reconectando…",
             "floor-host-label": "Anfitrión del piso",
             "you-host": "Eres el anfitrión de este piso",
             "mute": "Silenciar a {{name}} en el chat",
@@ -4406,54 +4409,6 @@
             }
         },
         "restaurant": {
-            "cafe3d": {
-                "door": "Café de Spinda — puerta 3D",
-                "title": "Café de Spinda en 3D",
-                "intro": "Una muestra jugable de la misma cocina desde otro ángulo.",
-                "loading": "Preparando la cocina…",
-                "loadFailed": "No se pudo cargar el café 3D. Sal del café e inténtalo de nuevo.",
-                "leave": "Salir del café",
-                "recentre": "Centrar la cámara",
-                "day": "Luz diurna",
-                "night": "Luz nocturna",
-                "move": "Mover al chef",
-                "moveUp": "Mover arriba",
-                "moveDown": "Mover abajo",
-                "moveLeft": "Mover a la izquierda",
-                "moveRight": "Mover a la derecha",
-                "interact": "Recoger o soltar",
-                "work": "Trabajar",
-                "controls": "Teclado: las flechas o WASD mueven; Espacio trabaja; Intro interactúa; Q aleja y E acerca; R o C recentran; Escape abre la pausa en solitario, o sale del café en grupo. Mando: el stick izquierdo mueve, el derecho gira, X trabaja, los gatillos hacen zoom, A interactúa, Start abre la pausa en solitario y B sale del café. Táctil: usa los botones de dirección, Trabajar e Interactuar; arrastra o pellizca la escena para girar y hacer zoom.",
-                "interrupted": "El café 3D se ha interrumpido. Vuelve a los terrenos del gremio e inténtalo de nuevo.",
-                "sceneDay": "Una cocina tridimensional luminosa con el chef en el centro.",
-                "sceneNight": "Una cocina tridimensional iluminada suavemente de noche con el chef en el centro.",
-                "handsEmpty": "El chef no lleva nada en las patas.",
-                "holdingIngredient": "El chef lleva un ingrediente.",
-                "pickedUp": "Ingrediente recogido.",
-                "putDown": "Ingrediente soltado.",
-                "target": {
-                    "floor": "Objetivo: suelo de la cocina. Aquí no hay nada con lo que interactuar.",
-                    "station": "Objetivo: {{station}}. {{action}}.",
-                    "stationAction": "Objetivo: {{station}}. {{verb}}: {{detail}}.",
-                    "stationState": "Objetivo: {{station}}. {{state}}.",
-                    "workInProgress": "Trabajo en curso",
-                    "progress": "({{done}} de {{need}} golpes)",
-                    "stationIdle": "Objetivo: {{station}}. Todavía no hay ninguna acción disponible."
-                },
-                "cue": {
-                    "none": "Ningún cliente ni trabajo necesita atención.",
-                    "work": "Trabajando en {{station}}.",
-                    "customers": "{{count}} cliente(s) necesitan atención."
-                },
-                "quality": {
-                    "label": "Detalle",
-                    "auto": "Automático",
-                    "full": "Completo",
-                    "light": "Ligero",
-                    "hint": "Auto mide este dispositivo al iniciar. Completo conserva todos los detalles; Ligero quita decoración y reduce la densidad de píxeles.",
-                    "autoPicked": "Auto eligió {{mode}} para esta sesión."
-                }
-            },
             "dish": {
                 "apple_slices": "Rodajas de manzana",
                 "oran_stew": "Guiso de baya Aranja",
@@ -7088,7 +7043,8 @@
                 "recovered": "Historial multijugador recuperado: se reanuda el piso.",
                 "desync": "Desincronización multijugador; piso en pausa: {{reason}}",
                 "resynced": "Piso multijugador resincronizado desde el anfitrión: se reanuda.",
-                "rejoin-hint": "Este piso sigue desincronizado. Recarga la página para volver con tu grupo."
+                "rejoin-hint": "Este piso sigue desincronizado. Recarga la página para volver con tu grupo.",
+                "reconnecting": "Tus acciones aún no han llegado al anfitrión: reconectando…"
             },
             "rescue": {
                 "sos-failed": "No se pudo enviar el SOS: el derrumbe sigue en pie.",

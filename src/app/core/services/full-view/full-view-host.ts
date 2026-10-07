@@ -8,12 +8,13 @@ import { signal } from '@angular/core';
  * (screen space, a sibling of the canvas) instead of sitting in a pane: the
  * owner asked for it twice on 2026-09-27, once for Whiscash Pond ("it should
  * cover the game canvas so it's in full view") and once for the 3D café ("the
- * entire 3D game is in a dialog again"). There is no ref to hand the scene
+ * entire 3D game is in a dialog again"; the café has been 2D only since
+ * 2026-10-07). There is no ref to hand the scene
  * that opened it, so the scene awaits `open()` instead and holds its walker
  * until it resolves. The surface's chrome is `FullViewComponent`.
  *
  * Each surface is a root service that extends this (`PondOverlayService`,
- * `Cafe3dOverlayService`): the template mounts its overlay while `isOpen()`.
+ * `Home3dOverlayService`): the template mounts its overlay while `isOpen()`.
  */
 export class FullViewHost {
     private readonly _open = signal(false);
