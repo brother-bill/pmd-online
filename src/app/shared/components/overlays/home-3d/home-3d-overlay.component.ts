@@ -45,7 +45,10 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
             <div class="bar">
                 <div class="bar-info">
                     <h2 id="home3d-title" class="title">{{ t('story.home.view3d.title') }}</h2>
-                    <p class="intro">{{ t('story.home.view3d.intro') }}</p>
+                    <!-- For a reader only since 2026-10-07: a sighted player
+                         has the room in front of them, and this line was the
+                         bar's second row on a phone. -->
+                    <p class="intro sr-only">{{ t('story.home.view3d.intro') }}</p>
                 </div>
                 <button type="button" class="pmd-button bar-button to-2d" (click)="to2d()">
                     @if (glyph()) {
@@ -101,11 +104,16 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1.35;
             }
-            .intro {
-                margin: 0;
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                line-height: 1.35;
-                opacity: 0.8;
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                margin: -1px;
+                padding: 0;
+                overflow: hidden;
+                clip: rect(0 0 0 0);
+                white-space: nowrap;
+                border: 0;
             }
             /* Never under a 44 x 44 CSS px target for touch (2.5.8 asks 24),
                divided by the zoom. */

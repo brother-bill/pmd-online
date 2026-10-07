@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -28,6 +28,7 @@ import {
     ACTION_LABEL_KEYS,
     BINDABLE_PAD_BUTTONS,
     FIXED_PAD_ROUTE_KEYS,
+    GROUP_INTRO_KEYS,
     GROUP_LABEL_KEYS,
     keyName,
     padButtonName,
@@ -49,6 +50,27 @@ const HOLDABLE_MODIFIER = 'Shift';
 
 /** Keys that are not a key at all yet (a dead key, an IME mid-composition). */
 const NOT_A_KEY = new Set(['Dead', 'Unidentified', 'Process']);
+
+/** Where the dialog opens: at one surface's section, or (no data) at the top. */
+export interface ControlsDialogData {
+    readonly section?: InputActionGroupId;
+}
+
+/**
+ * Open the Controls dialog at a surface's section — the home editor's
+ * "Controls" button and its `?` / START. CDK's own first-tabbable focus is
+ * off because the dialog puts focus in that section itself; focus still
+ * returns to the opener on close.
+ */
+export function openControlsDialog(
+    dialogs: DialogService,
+    section: InputActionGroupId,
+): DialogRef<unknown, ControlsDialogComponent> {
+    return dialogs.open<ControlsDialogComponent, ControlsDialogData>(ControlsDialogComponent, {
+        data: { section },
+        autoFocus: false,
+    });
+}
 
 interface ControlsSection {
     readonly id: InputActionGroupId;
@@ -107,10 +129,16 @@ interface ControlsSection {
             <p class="hint">{{ t('story.controls.hint') }}</p>
 
             @for (section of sections; track section.id) {
-                <section class="group" [attr.aria-labelledby]="'controls-group-' + section.id">
+                <section
+                    class="group"
+                    [attr.data-group]="section.id"
+                    [attr.aria-labelledby]="'controls-group-' + section.id">
                     <h3 class="group-title" [id]="'controls-group-' + section.id">
                         {{ t(groupLabelKeys[section.id]) }}
                     </h3>
+                    @for (key of groupIntroKeys[section.id] ?? []; track key) {
+                        <p class="hint">{{ t(key) }}</p>
+                    }
                     @if (section.shared.length > 0) {
                         <p class="hint">{{ sharedNote(section) }}</p>
                     }
@@ -297,6 +325,8 @@ export class ControlsDialogComponent {
     private readonly document = inject(DOCUMENT);
 
     protected readonly groupLabelKeys = GROUP_LABEL_KEYS;
+    protected readonly groupIntroKeys = GROUP_INTRO_KEYS;
+    private readonly data = inject<ControlsDialogData | null>(DIALOG_DATA, { optional: true });
 
     private readonly home3d = inject(Home3dOverlayService);
 
@@ -359,11 +389,27 @@ export class ControlsDialogComponent {
                 }
                 this.commit(action, { button: event.button }, event.button);
             });
+        const section = this.data?.section;
+        if (section) afterNextRender(() => this.openAt(section));
         inject(DestroyRef).onDestroy(() => {
             win?.removeEventListener('keydown', this.onKeydown, true);
             win?.removeEventListener('keyup', this.onKeyup, true);
             this.dropPad();
         });
+    }
+
+    /**
+     * Scroll a section to the top of the panel and put focus on its first
+     * Change, so a keyboard or pad press lands in it and a screen reader
+     * hears the section's name on the way in. A section that is not listed
+     * (its feature is off) leaves the dialog at the top, on its first row.
+     */
+    private openAt(section: InputActionGroupId): void {
+        const root = this.statusLine().nativeElement.closest('app-controls-dialog') ?? this.document;
+        const group = root.querySelector<HTMLElement>(`section[data-group="${section}"]`);
+        group?.scrollIntoView?.({ block: 'start' });
+        const first = (group ?? root).querySelector<HTMLButtonElement>('.binding-actions button');
+        first?.focus({ preventScroll: group !== null });
     }
 
     protected t(key: string, params?: object): string {
