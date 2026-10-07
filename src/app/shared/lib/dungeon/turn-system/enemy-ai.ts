@@ -26,7 +26,9 @@ import {
 import {
     CURSE_MOVE,
     DECOY_MOVE,
+    BEAT_UP_MOVE,
     DEFENSIVE_STATUS_MOVES,
+    FLING_MOVE,
     INGRAIN_MOVE,
     MOVE_INFLICTED_STATUSES,
     NAPPING_MOVE,
@@ -144,6 +146,16 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
                 : BALANCE.aiScreenScoreUnmatched,
         safeguard: () => BALANCE.aiDefensiveUtilityScore,
         mist: () => BALANCE.aiDefensiveUtilityScore,
+        // The reactive states pay out only on hits of their own kind.
+        counter: s =>
+            hasMoveOfCategory(s.targets, 'Physical')
+                ? BALANCE.aiReactiveScoreMatched
+                : BALANCE.aiReactiveScoreUnmatched,
+        mirrorCoat: s =>
+            hasMoveOfCategory(s.targets, 'Special')
+                ? BALANCE.aiReactiveScoreMatched
+                : BALANCE.aiReactiveScoreUnmatched,
+        metalBurst: () => BALANCE.aiReactiveScoreMatched,
         // A free body between you and the foe — worth most when the foe is
         // already on top of you, still worth something while it closes.
         decoy: s =>
@@ -1112,7 +1124,20 @@ export class EnemyAI {
             if (faceDir && context && this.wouldHitOwnSide(entity, moveName, faceDir, context)) {
                 continue;
             }
+            // Counter / Mirror Coat / Metal Burst keep a damaging category
+            // (it is the category they answer), but casting one deals
+            // nothing: they are scored as the self-cast states they are.
+            const reactiveState = move.category !== 'Status' ? DEFENSIVE_STATUS_MOVES[moveName] : undefined;
+            if (reactiveState) {
+                if (!context || !this.setupAlreadyUp(entity, reactiveState, context)) {
+                    statusMoves.push(moveName);
+                }
+                continue;
+            }
             if (move.category === 'Status') {
+                // Beat Up and Fling move bodies around the floor, which no
+                // scorer here models; declined, like Uproar below.
+                if (moveName === BEAT_UP_MOVE || moveName === FLING_MOVE) continue;
                 // Uproar lays Sleepless on the CASTER'S team (doc 30 §1.1), and
                 // the scorer below only ever looks at foes — it would read a
                 // room of unafflicted foes as a reason to keep its own team

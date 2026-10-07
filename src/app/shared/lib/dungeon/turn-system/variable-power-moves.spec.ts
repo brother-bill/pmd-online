@@ -256,32 +256,35 @@ describe('the other rules read the real body', () => {
         expect(slow.damage).toBeGreaterThanOrEqual(normal.damage * 2 - 1);
     });
 
-    it("a move whose EoS effect is the turn system's to write does the interim placeholder", () => {
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        try {
-            const user = makeEnemy('user', 'Delibird', { x: 2, y: 2 }, 20);
-            user.isAlly = true;
-            user.direction = 'right';
-            const target = makeEnemy('t', 'Rattata', { x: 3, y: 2 }, 50);
-            target.stats.ability = undefined;
-            seedGameplayRng(1);
-            const world = partyStrikeWorld();
-            const results = CombatResolver.resolve(
-                user,
-                { type: 'attack', moveName: 'Present', direction: 'right' },
-                {
-                    ...world.ctx,
-                    getEntityAt: pos => (pos.x === 3 && pos.y === 2 ? target : undefined),
-                    getEntitiesById: id => (id === 't' ? target : undefined),
-                },
-            );
-            const hit = results.find(r => r.targetId === 't')!;
-            expect(hit.hit).toBe(true);
-            expect(hit.damage).toBeGreaterThanOrEqual(1);
-            expect(hit.damage).toBeLessThanOrEqual(5);
-            expect(warn).toHaveBeenCalledWith(expect.stringContaining('Present'));
-        } finally {
-            warn.mockRestore();
+    it('Present settles one gift per use on the host, and a heal crosses the wire as a heal', () => {
+        const sheet: CombatSheet = { ...GEODUDE, species: 'Delibird', moves: ['Present'] };
+        const gifts = { heal: 0, hit: 0 };
+        for (let seq = 1; seq <= 40 && (gifts.heal === 0 || gifts.hit === 0); seq++) {
+            const world = partyStrikeWorld(sheet);
+            const target = world.enemies[0];
+            target.stats.hp = Math.floor(target.stats.maxHp / 2);
+            const before = target.stats.hp;
+            const outcome = strike(world, { moveName: 'Present', direction: 'right' }, seq);
+            const hit = outcome.strikes.flatMap(s => s.hits).find(h => h.targetEnemyId === target.id);
+            if (!hit || hit.miss) continue;
+            const wire = onTheWire({ ...outcome });
+            if (wire.body.kind !== 'strikeResolved') throw new Error('unreachable');
+            const sent = wire.body.strikes.flatMap(s => s.hits).find(h => h.targetEnemyId === target.id)!;
+            if (hit.heal) {
+                gifts.heal++;
+                expect(hit.damage).toBe(0);
+                expect(sent.heal).toBe(target.stats.hp - before);
+                expect(hit.heal).toBe(
+                    Math.floor(target.stats.maxHp * PMD_VARIABLE_DAMAGE.presentHealFraction),
+                );
+            } else {
+                gifts.hit++;
+                expect(hit.damage).toBeGreaterThan(0);
+                expect(target.stats.hp).toBe(before - hit.damage);
+            }
         }
+        expect(gifts.heal).toBeGreaterThan(0);
+        expect(gifts.hit).toBeGreaterThan(0);
     });
+});
 });

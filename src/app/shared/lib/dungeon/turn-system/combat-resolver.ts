@@ -1,6 +1,6 @@
 import { EventBus, AppEvents, type EventMap } from '../../../events';
 import { areHostile, isEnemy } from './entity-queries';
-import { chebyshev, dirToDelta } from '../grid-util';
+import { DIR_ORDER, DIRECTION_OFFSETS, chebyshev, dirToDelta } from '../grid-util';
 import { isDevMode } from '@angular/core';
 import {
     calculatePMDDamage,
@@ -9,8 +9,11 @@ import {
     MovePowerError,
     PMD_VARIABLE_DAMAGE,
     rollMagnitude,
+    rollPresent,
+    rollPsywave,
     stageToMultiplier,
     pmdGenerations,
+    variableMoveType,
 } from '../../pokemon-data';
 import type { PMDBeamShape, PMDDamageResult, PMDMove } from '../../pokemon-data';
 import { applyEnemyDamageTuning } from '../../../config/balance.config';
@@ -30,9 +33,11 @@ import {
     hasAfflictingStatus,
     hasStatus,
     isMoveProof,
+    isRooted,
     mapDexStatus,
     mistBlocksStatDrop,
     screenScalarFor,
+    STATUS_META,
     statusAccuracyStages,
     statusUnaffectedMessage,
 } from './status-engine';
@@ -52,6 +57,7 @@ import {
     abilityMaxesOffenseOnCrit,
     abilityPairSpecialScalar,
     abilityPausesAfterMove,
+    abilityResistsWarp,
     abilityReversesDrain,
     abilitySecondaryChanceScalar,
     abilityStatChangeScalar,
@@ -86,8 +92,12 @@ import { BALANCE } from '../../../config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { addTimedTravelSpeed } from './travel-speed';
 import {
+    BEAT_UP_MOVE,
+    BIDE_MOVE,
+    COMEUPPANCE_MOVE,
     CURSE_MOVE,
     DECOY_MOVE,
+    FLING_MOVE,
     DEFENSIVE_STATUS_MOVES,
     MOVE_INFLICTED_STATUSES,
     NAPPING_MOVE,
@@ -276,12 +286,41 @@ interface MoveUse {
     magnitudeLevel?: number;
     /** Spit Up's stocks, already taken off the user. */
     stockpileCount?: number;
+    /** Present's gift: a power, or 0 for the heal (`rollPresent`). */
+    presentPower?: number;
+    /** Psywave's share of the user's level, in percent (`rollPsywave`). */
+    psywavePercent?: number;
 }
 
 /**
- * The flat interim damage for a move the turn system has no EoS effect for
- * yet (`damageRule: 'resolver'`), and the production fallback when the calc
- * fails. `BALANCE.unresolvedMoveDamage` is the range.
+ * Record a landed hit in the target's damage memory (`lastDamageTaken`):
+ * the per-category payback Comeuppance reads, and — while the target is
+ * biding — Bide's store. The one writer, so a host-resolved hit and a
+ * replicated one remember the same thing.
+ */
+function noteDamageTaken(
+    target: DungeonEntity,
+    category: string | undefined,
+    damage: number,
+): void {
+    if (damage <= 0) return;
+    const memory = { ...target.stats.lastDamageTaken };
+    if (category === 'Physical') memory.physical = damage;
+    if (category === 'Special') memory.special = damage;
+    if (target.stats.charging?.moveName === BIDE_MOVE) memory.bide = (memory.bide ?? 0) + damage;
+    target.stats.lastDamageTaken = memory;
+}
+
+/** The line each reactive state prints when it answers a hit (`reflectDamage`). */
+const REFLECTED_KEYS = {
+    counter: 'dungeon.log.status.counter.reflected',
+    mirrorCoat: 'dungeon.log.status.mirrorCoat.reflected',
+    metalBurst: 'dungeon.log.status.metalBurst.reflected',
+} as const;
+
+/**
+ * The production fallback when the damage calc fails (a bug, which throws in
+ * dev). `BALANCE.unresolvedMoveDamage` is the range.
  */
 function placeholderDamage(attacker: DungeonEntity, moveName: string): PMDDamageResult {
     const [min, max] = BALANCE.unresolvedMoveDamage;
@@ -293,11 +332,6 @@ function placeholderDamage(attacker: DungeonEntity, moveName: string): PMDDamage
         isSTAB: false,
         description: `${attacker.speciesName} used ${moveName}`,
     };
-}
-
-/** Per use, not once per process: a module-level "warned" set is worker state. */
-function warnUnresolvedEffect(moveName: string): void {
-    console.warn(`[Combat] ${moveName}: EoS effect not implemented yet; interim placeholder damage`);
 }
 
 /**
@@ -456,11 +490,22 @@ export class CombatResolver {
             }
         }
 
-        // Counter / Mirror Coat: fixed payback damage (2× the last hit of
-        // the matching category), never through the smogon bp-0 path (which
-        // floored them to ~1)
-        if (moveName === 'Counter' || moveName === 'Mirror Coat') {
-            return [this.resolveCounterMove(attacker, moveName, action, context)];
+        // The four EoS effects that are not a hit on the tiles in range
+        // (move-support.ts), branched before range resolution for that
+        // reason. Counter, Mirror Coat and Metal Burst are not here: they
+        // are reactive STATES the user puts on itself, so they ride the
+        // defensive-state branch below.
+        if (moveName === COMEUPPANCE_MOVE) {
+            return [this.resolveComeuppance(attacker, action, moveData, context)];
+        }
+        if (moveName === BIDE_MOVE) {
+            return [this.resolveBide(attacker, action, moveData, context)];
+        }
+        if (moveName === BEAT_UP_MOVE) {
+            return [this.resolveBeatUp(attacker, moveData, context)];
+        }
+        if (moveName === FLING_MOVE) {
+            return this.resolveFling(attacker, action, moveData, context);
         }
 
         // Weather-setting moves (range 'floor'): no per-target resolution —
@@ -617,6 +662,10 @@ export class CombatResolver {
             use.stockpileCount = attacker.stats.stockpile ?? 0;
             attacker.stats.stockpile = 0;
         }
+        // Present's gift and Psywave's share are the same kind of thing as
+        // Magnitude's level: settled once here, read by every target.
+        if (rule === 'present') use.presentPower = rollPresent();
+        if (moveData?.id === 'psywave') use.psywavePercent = rollPsywave();
 
         const results: CombatResult[] = [];
         for (const target of targets) {
@@ -755,12 +804,7 @@ export class CombatResolver {
         if (hit.damage > 0) {
             if (real) context.recordFatalDamage?.(target, { source: attacker.speciesName, move: moveName, damage: hit.damage });
             target.stats.hp -= hit.damage;
-            if (real && (move?.category === 'Physical' || move?.category === 'Special')) {
-                target.stats.lastDamageTaken = {
-                    ...target.stats.lastDamageTaken,
-                    [move.category === 'Physical' ? 'physical' : 'special']: hit.damage,
-                };
-            }
+            if (real) noteDamageTaken(target, move?.category, hit.damage);
             messages.push(tookDamage(target, hit.damage));
             if (real) {
                 emitCombat(context, AppEvents.ENTITY_DAMAGED, {
@@ -1410,12 +1454,28 @@ export class CombatResolver {
             };
         }
 
+        const rule = move ? moveDamageRule(move.id) : undefined;
+
+        // Present's other gift: the target is HEALED, not hit. After every
+        // guard and the accuracy roll, as a damaging Present's would be, and
+        // before the crit roll, because a gift of HP has nothing to crit.
+        if (rule === 'present' && use.presentPower === 0) {
+            return this.resolvePresentHeal(attacker, target, move, context);
+        }
+
+        // What Hidden Power / Natural Gift are this use (pmd-move-power.ts).
+        // Both reach the calc with the same inputs, so the type every
+        // reaction below reads is the type the damage roll used.
+        const dungeonId = context.getDungeonId?.();
+        const naturalGiftItem = attacker.heldItem ? (getItemDef(attacker.heldItem)?.name ?? null) : null;
+        const variableType = move ? variableMoveType(move.id, { dungeonId, naturalGiftItem }) : undefined;
+
         // The type every type-keyed reaction downstream reads. A typeless
         // regular attack has none, so Volt Absorb can't drink it and
         // Type-Advantage Master can't sharpen it — Tackle's Normal typing is
         // an implementation detail of the damage roll, not a property of the
         // swing.
-        const effectType = typeless ? undefined : move?.type;
+        const effectType = typeless ? undefined : (variableType ?? move?.type);
 
         // Roll for crit — always consume the RNG (keeps the seeded stream
         // stable), but Battle/Shell Armor and the Critical Dodger IQ skill
@@ -1431,20 +1491,24 @@ export class CombatResolver {
 
         const dexMove = pmdGenerations.get(9).moves.get(moveName);
 
-        // Calculate damage using the pokemon-data layer. A move whose EoS
-        // effect is still the turn system's to write (`'resolver'`) never
-        // reaches the formula: it does the interim placeholder, said out loud.
-        const rule = move ? moveDamageRule(move.id) : undefined;
+        // Calculate damage using the pokemon-data layer. A `'resolver'` move
+        // is branched by name in `resolveStrike` and never gets here; one that
+        // does is a bug the power layer throws on.
         let damageResult: PMDDamageResult;
-        if (rule === 'resolver') {
-            warnUnresolvedEffect(moveName);
-            damageResult = placeholderDamage(attacker, moveName);
-        } else try {
+        try {
             damageResult = calculatePMDDamage(attacker.speciesName, target.speciesName, moveName, {
                 // Variable-power context (pmd-move-power.ts). Each field is
                 // read only by the moves whose rule names it.
                 magnitudeLevel: use.magnitudeLevel,
                 stockpileCount: use.stockpileCount,
+                presentPower: use.presentPower,
+                psywavePercent: use.psywavePercent,
+                dungeonId,
+                naturalGiftItem,
+                // The real bodies' HP, for the fixed-damage family — the
+                // calc's own Pokemon has species HP, never these.
+                attackerHp: attacker.stats.hp,
+                defenderHp: target.stats.hp,
                 // Dig's charge turn is this engine's "underground".
                 defenderDigging: target.stats.charging?.moveName === 'Dig',
                 attackerHalfSpeed: (attacker.stats.travelSpeed ?? 1) < 1,
@@ -1505,10 +1569,33 @@ export class CombatResolver {
         const rollIndex = randInt(damageResult.damageRolls.length);
         let rawDamage = Math.max(1, damageResult.damageRolls[rollIndex]);
 
+        // The fixed-damage and one-hit-KO families: the number IS the effect
+        // (a Super Fang halves, a Fissure knocks out), so no balance layer
+        // below — burn, the enemy tuning knob, a screen — may move it.
+        const flat = rule === 'fixed' || rule === 'ohko';
+
+        // Endeavor against a foe with no more HP than the user does nothing
+        // (mainline and EoS: "the target's HP minus the user's HP").
+        if (flat && damageResult.typeEffectiveness !== 0 && damageResult.damageRolls[rollIndex] <= 0) {
+            const failed = logLine('dungeon.log.combat.failed');
+            context.addMessage(failed);
+            return {
+                hit: true,
+                damage: 0,
+                messages: [failed],
+                targetDefeated: false,
+                targetId: target.id,
+                ...moveVfx(move),
+                attackerPosition: { ...attacker.position },
+                targetPosition: { ...target.position },
+            };
+        }
+
         // Burned attackers deal reduced physical damage (any side) — except
         // Guts holders: "(The Burn stat drop is ignored.)" per its PMD text,
         // and pmd-damage already applies their statused x2 boost.
         if (
+            !flat &&
             move?.category === 'Physical' &&
             hasStatus(attacker, 'burn') &&
             (attacker.stats.ability ?? '').toLowerCase() !== 'guts'
@@ -1532,7 +1619,7 @@ export class CombatResolver {
         const targetIsPlayerSide =
             target.isPlayer || target.isAlly || target.isRemotePeer === true;
         const damage =
-            attackerIsEnemy && targetIsPlayerSide
+            attackerIsEnemy && targetIsPlayerSide && !flat
                 ? applyEnemyDamageTuning(rawDamage, {
                       range: move?.range ?? 'front-1',
                       isBoss: attacker.isBoss,
@@ -1549,7 +1636,7 @@ export class CombatResolver {
         // layer, so a screen halves what would really have landed rather
         // than a pre-tuning number the player never sees. Floored, with a
         // 1-damage minimum — halving is a halving, never an immunity.
-        const screenScalar = screenScalarFor(target, move?.category);
+        const screenScalar = flat ? 1 : screenScalarFor(target, move?.category);
         const screenedDamage =
             screenScalar === 1 ? damage : Math.max(1, Math.floor(damage * screenScalar));
 
@@ -1711,13 +1798,7 @@ export class CombatResolver {
         // Apply damage
         context.recordFatalDamage?.(target, { source: attacker.speciesName, move: moveName, damage: finalDamage });
         target.stats.hp -= finalDamage;
-        // Counter/Mirror Coat memory: remember the freshest hit by category
-        if (finalDamage > 0 && (move?.category === 'Physical' || move?.category === 'Special')) {
-            target.stats.lastDamageTaken = {
-                ...target.stats.lastDamageTaken,
-                [move.category === 'Physical' ? 'physical' : 'special']: finalDamage,
-            };
-        }
+        noteDamageTaken(target, move?.category, finalDamage);
         messages.push(tookDamage(target, finalDamage));
         if (sturdyGuard) {
             messages.push(
@@ -1785,6 +1866,34 @@ export class CombatResolver {
 
         for (const msg of messages) {
             context.addMessage(msg);
+        }
+
+        // Counter / Mirror Coat / Metal Burst (EoS reactive states): a hit
+        // the holder SURVIVES goes back at whoever dealt it.
+        if (!targetDefeated) {
+            this.reflectDamage(target, attacker, move?.category, typeless, finalDamage, context);
+        }
+
+        // Final Gambit: the user's whole HP was the damage, and it faints for
+        // it — only when the move connected, as in the mainline.
+        if (move?.id === 'finalgambit' && finalDamage > 0 && attacker.stats.hp > 0) {
+            context.recordFatalDamage?.(attacker, {
+                source: attacker.speciesName,
+                move: moveName,
+                damage: attacker.stats.hp,
+            });
+            attacker.stats.hp = 0;
+            context.addMessage(fainted(attacker));
+            emitCombat(context, AppEvents.ENTITY_DAMAGED, {
+                entityId: attacker.id,
+                damage: attacker.stats.maxHp,
+                remainingHp: 0,
+                visualDelayMs: 0,
+            });
+            emitCombat(context, AppEvents.ENTITY_DEFEATED, {
+                entityId: attacker.id,
+                defeatedBy: attacker.id,
+            });
         }
 
         // Drain / recoil straight from dex data (no-mislabel rule: Absorb
@@ -2336,54 +2445,22 @@ export class CombatResolver {
     }
 
     /**
-     * Counter (physical) / Mirror Coat (special): hit the front entity for
-     * 2× the last damage the user took of the matching category this
-     * floor. Mainline immunity only (Ghost ignores Counter, Dark ignores
-     * Mirror Coat); no smogon roll — fixed replicated total.
+     * Land a fixed number on one body with no roll at all — the payback
+     * moves (Comeuppance, Bide's release) and both halves of a Fling. The
+     * HP, the log line, the blink and the faint (Reviver Seed first) are the
+     * same ones an ordinary hit gets; nothing a calc would add is here.
      */
-    private static resolveCounterMove(
+    private static landFlatHit(
         attacker: DungeonEntity,
+        target: DungeonEntity,
         moveName: string,
-        action: EntityAction,
+        damage: number,
+        moveData: PMDMove | null,
         context: TurnEngineContext,
     ): CombatResult {
-        const isPhysical = moveName === 'Counter';
-        const base: CombatResult = {
-            hit: false,
-            damage: 0,
-            messages: [],
-            targetDefeated: false,
-            attackerPosition: { ...attacker.position },
-        };
-        context.addMessage(usedMove(attacker, moveName));
-        const stored = isPhysical
-            ? attacker.stats.lastDamageTaken?.physical
-            : attacker.stats.lastDamageTaken?.special;
-        // The dex maps Counter's 'scripted' target to range 'self', so
-        // range resolution finds nobody - aim at the front tile directly
-        const delta = dirToDelta(action.direction ?? attacker.direction);
-        const target = context.getEntityAt({
-            x: attacker.position.x + delta.x,
-            y: attacker.position.y + delta.y,
-        });
-        if (!stored || !target) {
-            context.addMessage('dungeon.log.combat.failed');
-            return base;
-        }
-        // Counter bypasses resolveSingleTarget entirely, so Protect has to be
-        // asked here too — payback is still damage from a move.
-        if (isMoveProof(target)) {
-            context.addMessage('dungeon.log.combat.protected', { name: target.speciesName });
-            return { ...base, targetId: target.id };
-        }
-        const immuneType = isPhysical ? 'Ghost' : 'Dark';
-        if (target.stats.types.includes(immuneType)) {
-            context.addMessage(noEffect(target));
-            return { ...base, hit: true, targetId: target.id };
-        }
-        const damage = stored * 2;
         context.recordFatalDamage?.(target, { source: attacker.speciesName, move: moveName, damage });
         target.stats.hp -= damage;
+        noteDamageTaken(target, moveData?.category, damage);
         const msg = tookDamage(target, damage);
         context.addMessage(msg);
         emitCombat(context, AppEvents.ENTITY_DAMAGED, {
@@ -2409,14 +2486,390 @@ export class CombatResolver {
             });
         }
         return {
-            ...base,
             hit: true,
             damage,
             messages: [msg],
             targetDefeated,
             targetId: target.id,
+            ...moveVfx(moveData),
+            attackerPosition: { ...attacker.position },
             targetPosition: { ...target.position },
         };
+    }
+
+    /**
+     * Pay a stored total back at the body in front of the user — Comeuppance
+     * and Bide's release. Their dex target is `scripted`/`self`, so range
+     * resolution finds nobody; the front tile is aimed at directly. Protect
+     * still holds: payback is damage from a move.
+     */
+    private static payBack(
+        attacker: DungeonEntity,
+        moveName: string,
+        action: EntityAction,
+        damage: number,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult {
+        const base: CombatResult = {
+            hit: false,
+            damage: 0,
+            messages: [],
+            targetDefeated: false,
+            ...moveVfx(moveData),
+            attackerPosition: { ...attacker.position },
+        };
+        const target = this.frontEntity(attacker, action, context);
+        if (damage <= 0 || !target) {
+            context.addMessage('dungeon.log.combat.failed');
+            return { ...base, messages: [logLine('dungeon.log.combat.failed')] };
+        }
+        if (isMoveProof(target)) {
+            context.addMessage('dungeon.log.combat.protected', { name: target.speciesName });
+            return { ...base, targetId: target.id, targetPosition: { ...target.position } };
+        }
+        return this.landFlatHit(attacker, target, moveName, damage, moveData, context);
+    }
+
+    /** The living body on the tile the action faces, if any. */
+    private static frontEntity(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        context: TurnEngineContext,
+    ): DungeonEntity | undefined {
+        const delta = dirToDelta(action.direction ?? attacker.direction);
+        const target = context.getEntityAt({
+            x: attacker.position.x + delta.x,
+            y: attacker.position.y + delta.y,
+        });
+        return target && target.stats.hp > 0 ? target : undefined;
+    }
+
+    /**
+     * Comeuppance (gen 9, no EoS counterpart): the mainline payback, kept —
+     * `BALANCE.comeuppanceScalar` times the last damage the user took from
+     * a move, at the foe in front.
+     */
+    private static resolveComeuppance(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult {
+        context.addMessage(usedMove(attacker, COMEUPPANCE_MOVE));
+        // The larger of the two memories stands in for "the last hit": the
+        // sheet a party member sends carries only these two.
+        const memory = attacker.stats.lastDamageTaken;
+        const stored = Math.max(memory?.physical ?? 0, memory?.special ?? 0);
+        const damage = stored > 0 ? Math.max(1, Math.floor(stored * BALANCE.comeuppanceScalar)) : 0;
+        return this.payBack(attacker, COMEUPPANCE_MOVE, action, damage, moveData, context);
+    }
+
+    /**
+     * Bide (EoS: "waits, then does double any damage it took under Bide
+     * status"). The wait is the engine's two-turn charge: the first use
+     * stands the user still, and every hit it takes until its next turn is
+     * added to `lastDamageTaken.bide` (`noteDamageTaken`). The engine then
+     * fires the release, which pays the store back doubled at the foe in
+     * front. A store of nothing is a failed release.
+     *
+     * The charge turn logs `dungeon.log.combat.bide-storing`, which is what
+     * a party member's own screen reads to know its body is biding (the
+     * floor host resolved the move, `takeOwnStrikeSelf`).
+     */
+    private static resolveBide(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult {
+        if (!action.chargedRelease) {
+            context.addMessage(usedMove(attacker, BIDE_MOVE));
+            attacker.stats.charging = {
+                moveName: BIDE_MOVE,
+                direction: action.direction ?? attacker.direction,
+            };
+            attacker.stats.lastDamageTaken = { ...attacker.stats.lastDamageTaken, bide: 0 };
+            const storing = logLine('dungeon.log.combat.bide-storing', { name: attacker.speciesName });
+            context.addMessage(storing);
+            return {
+                hit: false,
+                damage: 0,
+                messages: [storing],
+                targetDefeated: false,
+                attackerPosition: { ...attacker.position },
+            };
+        }
+        const { bide: stored = 0, ...rest } = attacker.stats.lastDamageTaken ?? {};
+        attacker.stats.lastDamageTaken = rest;
+        return this.payBack(
+            attacker,
+            BIDE_MOVE,
+            action,
+            stored * BALANCE.bideReleaseMultiplier,
+            moveData,
+            context,
+        );
+    }
+
+    /**
+     * Beat Up (EoS: "summons the team members from the floor to surround the
+     * user"). No damage at all: every teammate the user's side has on the
+     * floor is placed on a free tile around it, nearest first, until the
+     * ring is full. Whoever already stands next to the user stays put.
+     *
+     * "Team" is the user's own side: the leader and the party for a team
+     * member, the other wild Pokémon for a wild one. A remote player's body
+     * is its owner's (doc 10 §2) and a decoy is not a member, so neither is
+     * ever summoned; an anchored body (Ingrain, Suction Cups) refuses here
+     * exactly as it refuses a warp, because the move goes through the same
+     * `placeEntity`.
+     */
+    private static resolveBeatUp(
+        attacker: DungeonEntity,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult {
+        context.addMessage(usedMove(attacker, BEAT_UP_MOVE));
+        const team = (isEnemy(attacker)
+            ? (context.getAllEnemies?.() ?? [])
+            : [context.getTeamLeader?.(), ...(context.getAllAllies?.() ?? [])]
+        )
+            .filter((mate): mate is DungeonEntity =>
+                !!mate &&
+                mate.id !== attacker.id &&
+                mate.stats.hp > 0 &&
+                !mate.isRemotePeer &&
+                !mate.isDecoy &&
+                !mate.isPassive &&
+                chebyshev(mate.position, attacker.position) > 1,
+            )
+            .sort((a, b) =>
+                chebyshev(a.position, attacker.position) - chebyshev(b.position, attacker.position) ||
+                (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+            );
+        let summoned = 0;
+        for (const mate of team) {
+            const tile = this.freeTileAround(attacker.position, mate, context);
+            if (!tile) break;
+            if (context.placeEntity?.(mate, tile)) summoned++;
+        }
+        const line = summoned > 0
+            ? logLine('dungeon.log.combat.beat-up', { name: attacker.speciesName, count: summoned })
+            : logLine('dungeon.log.combat.failed');
+        context.addMessage(line);
+        return {
+            hit: summoned > 0,
+            damage: 0,
+            messages: [line],
+            targetDefeated: false,
+            targetId: attacker.id,
+            ...moveVfx(moveData),
+            attackerPosition: { ...attacker.position },
+            targetPosition: { ...attacker.position },
+        };
+    }
+
+    /**
+     * The first free tile around `center` that `body` may stand on, in the
+     * fixed clockwise order (`DIR_ORDER`), so every peer picks the same one.
+     * With `toward`, the tiles nearest that point come first.
+     */
+    private static freeTileAround(
+        center: { x: number; y: number },
+        body: DungeonEntity,
+        context: TurnEngineContext,
+        toward?: { x: number; y: number },
+    ): { x: number; y: number } | null {
+        const tiles = DIR_ORDER.map(dir => ({
+            x: center.x + DIRECTION_OFFSETS[dir].x,
+            y: center.y + DIRECTION_OFFSETS[dir].y,
+        })).filter(pos =>
+            !context.getEntityAt(pos) &&
+            context.isWalkable(pos) &&
+            (context.isWalkableFor?.(body, pos) ?? true),
+        );
+        if (toward) {
+            // A stable sort: ties keep the clockwise order.
+            tiles.sort((a, b) => chebyshev(a, toward) - chebyshev(b, toward));
+        }
+        return tiles[0] ?? null;
+    }
+
+    /**
+     * Fling (EoS: "hurls the target at another enemy Pokémon to inflict
+     * damage"). The user picks up the Pokémon in front and throws it at the
+     * nearest other Pokémon hostile to the user within
+     * `BALANCE.flingRangeTiles`; the two collide, each takes
+     * `BALANCE.flingDamage`, and the thrown one lands on the free tile next
+     * to the one it hit that is nearest the user (or where it was, when
+     * there is no free tile). No second foe in reach is a failure — there
+     * is nothing to hurl it AT.
+     *
+     * What cannot be thrown is refused with a reason: a boss, a calm
+     * shopkeeper, a decoy, a body behind Protect, and an anchored body
+     * (Ingrain, Suction Cups — "cannot be thrown wildly").
+     */
+    private static resolveFling(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult[] {
+        context.addMessage(usedMove(attacker, FLING_MOVE));
+        const base: CombatResult = {
+            hit: false,
+            damage: 0,
+            messages: [],
+            targetDefeated: false,
+            ...moveVfx(moveData),
+            attackerPosition: { ...attacker.position },
+        };
+        const fail = (key = 'dungeon.log.combat.failed', params?: Record<string, string | number>) => {
+            const line = logLine(key, params);
+            context.addMessage(line);
+            return [{ ...base, messages: [line] }];
+        };
+        const thrown = this.frontEntity(attacker, action, context);
+        if (!thrown || thrown.isBoss || thrown.isDecoy || thrown.isPassive) return fail();
+        if (isMoveProof(thrown)) return fail('dungeon.log.combat.protected', { name: thrown.speciesName });
+        if (abilityResistsWarp(thrown)) {
+            return fail('dungeon.log.ability.suction-cups', {
+                name: thrown.speciesName,
+                ability: thrown.stats.ability ?? '',
+            });
+        }
+        if (isRooted(thrown)) return fail('dungeon.log.status.ingrain.anchored', { name: thrown.speciesName });
+
+        const struck = (context.getAllCombatants?.() ?? [])
+            .filter(other =>
+                other.id !== thrown.id &&
+                other.id !== attacker.id &&
+                other.stats.hp > 0 &&
+                !other.isDecoy &&
+                areHostile(attacker, other) &&
+                chebyshev(attacker.position, other.position) <= BALANCE.flingRangeTiles,
+            )
+            .sort((a, b) =>
+                chebyshev(attacker.position, a.position) - chebyshev(attacker.position, b.position) ||
+                (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+            )[0];
+        if (!struck) return fail();
+
+        const flung = logLine('dungeon.log.combat.flung', {
+            name: attacker.speciesName,
+            target: thrown.speciesName,
+            other: struck.speciesName,
+        });
+        context.addMessage(flung);
+        const landing = this.freeTileAround(struck.position, thrown, context, attacker.position);
+        if (landing) context.placeEntity?.(thrown, landing, { quiet: true });
+
+        const results = [
+            this.landFlatHit(attacker, thrown, FLING_MOVE, BALANCE.flingDamage, moveData, context),
+            this.landFlatHit(attacker, struck, FLING_MOVE, BALANCE.flingDamage, moveData, context),
+        ];
+        results[0].messages.unshift(flung);
+        return results;
+    }
+
+    /**
+     * Present's heal: `presentHealFraction` of the target's max HP, foe or
+     * friend alike — the gift does not ask whose side it lands on.
+     */
+    private static resolvePresentHeal(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        move: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult {
+        const heal = Math.min(
+            target.stats.maxHp - target.stats.hp,
+            Math.max(1, Math.floor(target.stats.maxHp * PMD_VARIABLE_DAMAGE.presentHealFraction)),
+        );
+        const line = heal > 0
+            ? recovered(target, heal)
+            : logLine('dungeon.log.combat.hp-full', { name: target.speciesName });
+        if (heal > 0) target.stats.hp += heal;
+        context.addMessage(line);
+        return {
+            hit: true,
+            damage: 0,
+            messages: [line],
+            targetDefeated: false,
+            targetId: target.id,
+            ...moveVfx(move),
+            attackerPosition: { ...attacker.position },
+            targetPosition: { ...target.position },
+            ...(heal > 0 ? { healed: heal } : {}),
+        };
+    }
+
+    /**
+     * The EoS reactive states, on a hit the holder survived (movelist.txt's
+     * status glossary):
+     *  - Counter returns the same damage from a physical MOVE to its user,
+     *    wherever it stood;
+     *  - Mirror Coat does the same for a special move "used by an enemy in
+     *    direct contact" — an adjacent one;
+     *  - Metal Burst answers moves AND the regular attack, half the damage,
+     *    to an attacker "that made direct contact".
+     * One state answers one hit, in that order. Only a hostile attacker is
+     * answered: confused friendly fire is not something to retaliate for.
+     */
+    private static reflectDamage(
+        holder: DungeonEntity,
+        attacker: DungeonEntity,
+        category: string | undefined,
+        typeless: boolean,
+        damage: number,
+        context: TurnEngineContext,
+    ): void {
+        if (damage <= 0 || holder.stats.hp <= 0 || attacker.stats.hp <= 0) return;
+        if (attacker.id === holder.id || !areHostile(attacker, holder)) return;
+        const adjacent = chebyshev(attacker.position, holder.position) <= 1;
+        let state: 'counter' | 'mirrorCoat' | 'metalBurst' | null = null;
+        let scalar = 0;
+        if (hasStatus(holder, 'counter') && category === 'Physical' && !typeless) {
+            state = 'counter';
+            scalar = BALANCE.counterReflectScalar;
+        } else if (hasStatus(holder, 'mirrorCoat') && category === 'Special' && !typeless && adjacent) {
+            state = 'mirrorCoat';
+            scalar = BALANCE.mirrorCoatReflectScalar;
+        } else if (
+            hasStatus(holder, 'metalBurst') &&
+            (category === 'Physical' || category === 'Special') &&
+            adjacent
+        ) {
+            state = 'metalBurst';
+            scalar = BALANCE.metalBurstReflectScalar;
+        }
+        if (!state) return;
+        const amount = Math.max(1, Math.floor(damage * scalar));
+        context.recordFatalDamage?.(attacker, {
+            source: holder.speciesName,
+            move: STATUS_META[state].label,
+            damage: amount,
+        });
+        attacker.stats.hp = Math.max(0, attacker.stats.hp - amount);
+        context.addMessage(REFLECTED_KEYS[state], {
+            name: attacker.speciesName,
+            source: holder.speciesName,
+            amount,
+        });
+        emitCombat(context, AppEvents.ENTITY_DAMAGED, {
+            entityId: attacker.id,
+            damage: amount,
+            remainingHp: attacker.stats.hp,
+            visualDelayMs: 0,
+        });
+        if (attacker.stats.hp <= 0) {
+            context.addMessage(fainted(attacker));
+            emitCombat(context, AppEvents.ENTITY_DEFEATED, {
+                entityId: attacker.id,
+                defeatedBy: holder.id,
+            });
+        }
     }
 
     /**

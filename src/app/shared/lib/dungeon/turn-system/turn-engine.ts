@@ -292,6 +292,8 @@ export class TurnEngine implements TurnEngineContext {
     private dungeonLevel = 1;
     /** What this dungeon's secondary (type-1) tiles are: water or lava. */
     private secondaryTerrain: SecondaryTerrainKind = 'water';
+    /** The run's dungeon registry id (Hidden Power); unset outside a run. */
+    private dungeonId: string | undefined;
 
     private readonly ppTracker: PPTracker;
     private readonly tileHandler: TileInteractionHandler;
@@ -4340,6 +4342,15 @@ export class TurnEngine implements TurnEngineContext {
         return this.dungeonLevel;
     }
 
+    /** Set from the run's dungeon (dungeon.scene); Hidden Power reads it. */
+    setDungeonId(id: string | undefined): void {
+        this.dungeonId = id;
+    }
+
+    getDungeonId(): string | undefined {
+        return this.dungeonId;
+    }
+
     /**
      * Party tactic for the ally AI. MUST live on the engine class: the ally
      * phase passes the engine itself as context, and with this only on the
@@ -4671,13 +4682,44 @@ export class TurnEngine implements TurnEngineContext {
         }
         const pos = this.findRandomWalkableTile(entity);
         if (!pos) return false;
+        this.relocateEntity(entity, pos, false);
+        return true;
+    }
+
+    /**
+     * TurnEngineContext: stand `entity` on one chosen tile (Beat Up's
+     * summons, a Fling's landing). The anchors `warpEntity` honours hold
+     * here too, and a wall or a body already on the tile refuses.
+     */
+    placeEntity(entity: DungeonEntity, pos: GridPosition, opts: { quiet?: boolean } = {}): boolean {
+        if (abilityResistsWarp(entity)) return false;
+        if (isRooted(entity)) {
+            this.addMessage('dungeon.log.status.ingrain.anchored', {
+                name: entity.speciesName,
+            });
+            return false;
+        }
+        if (!this.isWalkable(pos) || !this.isWalkableFor(entity, pos) || this.getEntityAt(pos)) {
+            return false;
+        }
+        this.relocateEntity(entity, pos, opts.quiet === true);
+        return true;
+    }
+
+    /**
+     * The displacement every warp and placement shares: grid, sprite, the
+     * shop's theft rule, escort and enemy announcements, the store sync.
+     */
+    private relocateEntity(entity: DungeonEntity, pos: GridPosition, quiet: boolean): void {
         const oldPos = { ...entity.position };
         // Purple columns at both ends (doc 30 §3.3): a Warp Trap or a Warp
         // Orb is a teleport nobody watched happen, so the two pillars are
         // the only thing that connects the tile you vanished from to the
         // one you reappeared on.
-        emitColumn('warp-departure', { at: oldPos });
-        emitColumn('warp-arrival', { at: pos });
+        if (!quiet) {
+            emitColumn('warp-departure', { at: oldPos });
+            emitColumn('warp-arrival', { at: pos });
+        }
         if (entity === this.playerAdapter) {
             // Warping out of the shop with unpaid wares is theft (doc 30
             // §1.3): a Warp Trap or a Warp Orb is the one exit Kecleon
@@ -4707,7 +4749,6 @@ export class TurnEngine implements TurnEngineContext {
             });
         }
         this.store.syncEntities(this.snapshotEntities());
-        return true;
     }
 
     /** MP host (doc 10 §2): serialize resolved combat outcomes for the wire. */
@@ -6174,6 +6215,7 @@ export class TurnEngine implements TurnEngineContext {
             stepDurationMs: () => this.stepDurationMs(),
             getRoomIndex: pos => this.getRoomIndex(pos),
             getDungeonLevel: () => this.getDungeonLevel(),
+            getDungeonId: () => this.getDungeonId(),
             getAllyTactic: (entityId: string) => this.getAllyTactic(entityId),
             addDamageTrace: trace => this.addDamageTrace(trace),
             recordFatalDamage: (target, hit) => this.recordFatalDamage(target, hit),
@@ -6184,6 +6226,7 @@ export class TurnEngine implements TurnEngineContext {
             getAllEnemies: () => this.getAllEnemies(),
             getAllCombatants: () => this.getAllCombatants(),
             warpEntity: entity => this.warpEntity(entity),
+            placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
             tryReviverIntercept: target => this.tryReviverIntercept(target),
             promptMoveReplace: (entity, newMove) => this.promptMoveReplace(entity, newMove),
         };

@@ -5211,7 +5211,10 @@
                 "magnetRise": "Ground-type moves pass underneath.",
                 "whiffer": "Its moves and attacks land only {{percent}}% as often.",
                 "sleepless": "Cannot fall asleep or grow drowsy.",
-                "embargo": "Cannot use or throw items. Its held item still works."
+                "embargo": "Cannot use or throw items. Its held item still works.",
+                "counter": "Physical moves that hit it come back at their user.",
+                "mirrorCoat": "Special moves from an adjacent foe come back at it.",
+                "metalBurst": "Half of any hit from an adjacent foe goes back at it."
             }
         },
         "wiki": {
@@ -6704,7 +6707,10 @@
                 "speed-normal": "{{name}}'s movement speed returned to normal!",
                 "speed-boost-faded": "{{name}}'s extra speed wore off!",
                 "speed-slow-faded": "{{name}} is no longer slowed down!",
-                "mega-evolved": "{{name}} mega-evolved into {{forme}}!"
+                "mega-evolved": "{{name}} mega-evolved into {{forme}}!",
+                "bide-storing": "{{name}} is storing energy!",
+                "beat-up": "{{name}} called its team! {{count}} came running!",
+                "flung": "{{name}} hurled {{target}} at {{other}}!"
             },
             "stat": {
                 "rose": "{{name}}'s {{stat}} rose!",
@@ -6953,6 +6959,21 @@
                     "applied": "{{name}} was placed under an Embargo!",
                     "expired": "{{name}}'s Embargo was lifted.",
                     "blocked": "{{name}} is under an Embargo and can't use the {{item}}!"
+                },
+                "counter": {
+                    "applied": "{{name}} is ready to counter!",
+                    "expired": "{{name}}'s Counter wore off.",
+                    "reflected": "{{source}} countered! {{name}} took {{amount}} damage!"
+                },
+                "mirrorCoat": {
+                    "applied": "{{name}} is shrouded in a mirror coat!",
+                    "expired": "{{name}}'s Mirror Coat wore off.",
+                    "reflected": "{{source}}'s Mirror Coat bounced it back! {{name}} took {{amount}} damage!"
+                },
+                "metalBurst": {
+                    "applied": "{{name}} is primed to burst!",
+                    "expired": "{{name}}'s Metal Burst wore off.",
+                    "reflected": "{{source}}'s Metal Burst struck back! {{name}} took {{amount}} damage!"
                 }
             },
             "move": {

@@ -4326,7 +4326,10 @@
                 "magnetRise": "じめんタイプの わざが あたらない。",
                 "whiffer": "わざも こうげきも {{percent}}%しか あたらない。",
                 "sleepless": "ねむりにも ねむけにも ならない。",
-                "embargo": "どうぐを つかえず なげられない。もちものは そのまま はたらく。"
+                "embargo": "どうぐを つかえず なげられない。もちものは そのまま はたらく。",
+                "counter": "ぶつりわざの ダメージを あいてに かえす。",
+                "mirrorCoat": "となりの あいての とくしゅわざを はねかえす。",
+                "metalBurst": "となりの あいての こうげきの はんぶんを かえす。"
             }
         },
         "wiki": {
@@ -6702,7 +6705,10 @@
                 "speed-normal": "{{name}}の いどうそくどが もとに もどった！",
                 "speed-boost-faded": "{{name}}の すばやさの こうかが きれた！",
                 "speed-slow-faded": "{{name}}の おそくなった こうかが きれた！",
-                "mega-evolved": "{{name}}は {{forme}}に メガシンカした！"
+                "mega-evolved": "{{name}}は {{forme}}に メガシンカした！",
+                "bide-storing": "{{name}}は がまんしている！",
+                "beat-up": "{{name}}は なかまを よんだ！ {{count}}ひきが かけつけた！",
+                "flung": "{{name}}は {{target}}を {{other}}に なげつけた！"
             },
             "stat": {
                 "rose": "{{name}}の {{stat}}が あがった！",
@@ -6951,6 +6957,21 @@
                     "applied": "{{name}}は さしおさえを うけた！",
                     "expired": "{{name}}の さしおさえが とけた。",
                     "blocked": "{{name}}は さしおさえで {{item}}を つかえない！"
+                },
+                "counter": {
+                    "applied": "{{name}}は カウンターの かまえを とった！",
+                    "expired": "{{name}}の カウンターが きれた。",
+                    "reflected": "{{source}}の カウンター！ {{name}}に {{amount}}の ダメージ！"
+                },
+                "mirrorCoat": {
+                    "applied": "{{name}}は ミラーコートを まとった！",
+                    "expired": "{{name}}の ミラーコートが きれた。",
+                    "reflected": "{{source}}の ミラーコートが はねかえした！ {{name}}に {{amount}}の ダメージ！"
+                },
+                "metalBurst": {
+                    "applied": "{{name}}は メタルバーストの かまえを とった！",
+                    "expired": "{{name}}の メタルバーストが きれた。",
+                    "reflected": "{{source}}の メタルバーストが はねかえした！ {{name}}に {{amount}}の ダメージ！"
                 }
             },
             "move": {
