@@ -2153,11 +2153,13 @@ export class PlotScene extends DistrictScene {
             }
             if (!this.scene.isActive()) return;
             this.cameras.main.fadeIn(600, 0, 0, 0);
-            await this.sayLines([
+            // A real night also marked Well rested (doc 58 §4.2, item 5) —
+            // `recordHomeSleep` wrote it in the same mutation — so say so.
+            await this.sayLines(
                 advanced
-                    ? 'story.home.interact.slept'
-                    : 'story.home.interact.slept-already',
-            ]);
+                    ? ['story.home.interact.slept', 'story.home.interact.well-rested']
+                    : ['story.home.interact.slept-already'],
+            );
             if (report?.rolled) await this.narrateRoll(report);
         } finally {
             this.dialogBusy = false;

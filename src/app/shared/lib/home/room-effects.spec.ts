@@ -9,6 +9,7 @@ import {
     ROOM_EFFECT_FIELDS,
 } from '../../config/room-effects.config';
 import type { RoomEffects } from '../../config/room-effects.config';
+import { getFurnitureSet } from '../../config/furniture-sets.config';
 import type { PlacedItem, RoomLayout } from './placement';
 import { resolveRoomEffects, roomEffectSources, sameRoomEffects } from './room-effects';
 
@@ -146,6 +147,75 @@ describe('resolveRoomEffects — precedence (doc 31 §2.2)', () => {
             TIDEPOOL_FLOOR.effects,
             UPDRAFT_WALL.effects,
         ]);
+    });
+});
+
+describe('resolveRoomEffects — completed furniture sets (doc 58 §4.2.1)', () => {
+    /** Enough distinct members of a set to complete it, laid along row 0. */
+    function completing(setId: string, count?: number): PlacedItem[] {
+        const set = getFurnitureSet(setId)!;
+        return set.members.slice(0, count ?? set.minPieces).map((id, i) => at(id, i, 0));
+    }
+
+    it('gives a bare room the completed set’s effect', () => {
+        expect(resolveRoomEffects(room({ placed: completing('cottage') }))).toEqual(
+            getFurnitureSet('cottage')!.effects,
+        );
+    });
+
+    it('gives nothing for a set one piece short', () => {
+        const set = getFurnitureSet('cottage')!;
+        expect(resolveRoomEffects(room({ placed: completing('cottage', set.minPieces - 1) }))).toEqual({});
+    });
+
+    it('fills only the fields the swatches leave empty — a chosen swatch always wins', () => {
+        // Tidepool floor: mood restful, moonlit, a track. Cottage set:
+        // fireflies, cosy. The floor keeps its mood; the set adds the
+        // fireflies nobody else named.
+        const resolved = resolveRoomEffects(
+            room({ floor: swatchRef(TIDEPOOL_FLOOR), placed: completing('cottage') }),
+        );
+        expect(resolved).toEqual({
+            ambience: 'fireflies',
+            mood: 'restful',
+            light: 'moonlit',
+            bgm: TIDEPOOL_FLOOR.effects!.bgm,
+        });
+        // The wallpaper wins over a set too, not just the floor.
+        expect(
+            resolveRoomEffects(room({ wallpaper: swatchRef(GLOW_WALL), placed: completing('winter') })),
+        ).toEqual({ ambience: 'sparkles', light: 'moonlit' });
+    });
+
+    it('lets a carpet beat a set', () => {
+        const placed = [...completing('cottage'), at('carpet_gust', 0, 3)];
+        expect(resolveRoomEffects(room({ placed })).mood).toBe(getFurnitureDef('carpet_gust')!.effects!.mood);
+    });
+
+    it('orders two completed sets by the table, never by the order they were placed', () => {
+        // Crystal (sparkles, moonlit) is before Winter (snow, candle) in
+        // FURNITURE_SETS, so it takes both shared fields on every device.
+        const crystal = completing('crystal');
+        const winter = completing('winter').map(item => ({ ...item, y: 1 }));
+        for (const placed of [[...crystal, ...winter], [...winter, ...crystal]]) {
+            expect(resolveRoomEffects(room({ placed }))).toEqual({ ambience: 'sparkles', light: 'moonlit' });
+        }
+        // …and each still fills what the other leaves open. Café (dawn,
+        // lively) is ahead of Winter in the table, so its light wins even
+        // though Winter's pieces came first; Winter keeps the snow.
+        const cafe = completing('cafe').map(item => ({ ...item, y: 2 }));
+        expect(resolveRoomEffects(room({ placed: [...winter, ...cafe] }))).toEqual({
+            ambience: 'snow',
+            light: 'dawn',
+            mood: 'lively',
+        });
+    });
+
+    it('lists completed sets after every surface in its sources', () => {
+        const sources = roomEffectSources(
+            room({ floor: swatchRef(TIDEPOOL_FLOOR), placed: completing('cottage') }),
+        );
+        expect(sources).toEqual([TIDEPOOL_FLOOR.effects, getFurnitureSet('cottage')!.effects]);
     });
 });
 
