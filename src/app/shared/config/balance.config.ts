@@ -160,7 +160,36 @@ export const BALANCE = {
             flickerAmount: 0.015,
             flickerPeriodMs: 170,
         },
-        shadows: { colour: 0x343044, opacity: 0.28, actorWidth: 12, actorHeight: 5 },
+        /**
+         * Sun shadows (owner playtest 2026-10-06: "weird grey sharp octagonal
+         * shadow"). Each one is a baked, feathered texture rather than a flat
+         * polygon: `opacity` at the wall, falling to nothing at the tip by
+         * `falloffPower`, every edge but the contact line feathered over
+         * `penumbraPx`. The clock's vector is capped at `maxLength` world px
+         * (times the footprint's `height`), so a low sun cannot lay a block
+         * across the ground; the bake is redone only when the capped vector
+         * moves a whole pixel. The whole layer fades with the dusk grade (as
+         * its square root, so early evening keeps a readable shadow) and is
+         * gone by night: a scene lit by windows has no sun shadow.
+         */
+        shadows: {
+            colour: 0x343044, opacity: 0.38, actorWidth: 12, actorHeight: 5,
+            maxLength: 12, penumbraPx: 3, falloffPower: 1.2,
+        },
+        /**
+         * The Stadium's rig (doc 32 §7) follows its own, earlier curve: a club
+         * opens its doors as the dusk grade starts, and is at full by
+         * `fullAtDusk` of it, while every window waits for `emissionThreshold`.
+         * `doorGlow` / `signGlow` are the soft warm halos (the shared glow
+         * texture) on its threshold and behind its board: constant colour, so
+         * they never enter the rig's flash budget, and scaled by the same
+         * `lightModulation` breath as every other lamp in town.
+         */
+        club: {
+            fullAtDusk: 0.5,
+            doorGlow: { dy: 6, width: 120, height: 34, alpha: 0.9 },
+            signGlow: { width: 128, height: 44, alpha: 0.55 },
+        },
     },
     /** Defeat review: bounded history, small pages for keyboard/gamepad reading. */
     defeatLogLines: 30,
@@ -288,8 +317,8 @@ export const BALANCE = {
     /**
      * Players one party holds, self included (doc 50 §7a.7). THE party cap:
      * `PartySessionService`'s admission count, the dojo's ffa seats, the
-     * boss arena's spawn slots, the shared-cutscene barrier's roster and the
-     * mission plan's ceiling in `parse.ts` are all sized from this, and
+     * boss arena's spawn slots, the retired cutscene channel's roster parse
+     * and the mission plan's ceiling in `parse.ts` are all sized from this, and
      * `party-cap.spec.ts` fails if any wire ceiling falls below it.
      * Trystero is a full WebRTC mesh, so connections grow quadratically —
      * raise it with that in mind.
@@ -341,6 +370,28 @@ export const BALANCE = {
     /** Join attempts an issue report or a diagnostics copy carries (the event log keeps two). */
     mpDiagnosticAttemptExportCap: 4,
     mpConnectivityBreadcrumbCap: 64,
+    /**
+     * Connectivity OUTCOME telemetry (`MpEventLogService`), beside the
+     * failure warnings, so Sentry holds a failure RATE and not only failures.
+     * The share of sessions, decided once per page session, that send one
+     * info-level `Party connection paired` with the time to first peer as a
+     * bucket. Not gameplay RNG: `Math.random` decides it.
+     */
+    connectivityOutcomeSampleRate: 0.2,
+    /**
+     * A `join` attempt (never a `create`) that still has no peer this long
+     * after it began, while at least one relay socket is open, is reported
+     * as the `no-peer` failure: a wrong code, or a host that is gone, raises
+     * nothing else (Trystero's `onJoinError` needs an SDP exchange first).
+     * Telemetry only; the join dialog does not change.
+     */
+    partyJoinNoPeerMs: 30_000,
+    /**
+     * After a connected peer's link drops, how long the log waits for the
+     * same peer id to come back before it reports the drop, tagged recovered
+     * or not (and, for the floor host, how long migration took).
+     */
+    partyLinkRecoverWindowMs: 60_000,
     /**
      * The presence heartbeat: how often we re-broadcast our location and HP
      * to the party. `partyPresenceStaleMs` is three of these missed.
@@ -400,6 +451,13 @@ export const BALANCE = {
      * pulls a snapshot.
      */
     floorHashIntervalMs: 5_000,
+    /**
+     * How long our intent outbox must stay non-empty before the party
+     * sidebar shows its "Syncing…" chip (doc 39 §2.12, Q1): one full resend
+     * interval (`INTENT_RESEND_INTERVAL_MS`), so an ordinary round trip
+     * never flickers it.
+     */
+    syncChipHoldMs: 2_000,
     /**
      * The longest a closed co-op turn gate sleeps before the turn loop looks
      * again on its own (doc 51 §1). The gate WAKES the loop the moment it
@@ -2197,10 +2255,15 @@ export const BALANCE = {
      */
     fish3dEnabled: true,
     /**
-     * Second door on Spinda's Café for the 3D renderer experiment (doc 48).
-     * Off removes the walk-up entirely; the established 2D café is unchanged.
+     * The home editor's 2D/3D toggle (ticket #1583): a three.js view of the
+     * room being decorated, edited in place since step 3 (the editor docks
+     * inside it). Off removes the toggle entirely; on still needs the device
+     * to pass the capability gate (`core/services/home/home-3d-capability.ts`),
+     * and 2D stays the default until a player picks 3D. The view's own
+     * numbers live in `home-3d.config.ts`. `__pmdTestApi.home3dOverlay.enable()`
+     * forces it on for one page regardless.
      */
-    cafe3dEnabled: true,
+    home3dEnabled: true,
     /** Wait between the cast landing and the bite, min..max ms (seeded draw). */
     fishWaitMinMs: 1_800,
     fishWaitMaxMs: 6_500,
@@ -3410,6 +3473,35 @@ export const BALANCE = {
         runEndGraceMs: 2_000,
         /** Run ids this client remembers having been paid for. */
         settledRunsKept: 8,
+        /** Dancers in one run, its coordinator included (the wire's ceiling is `RHYTHM_LIMITS.capacity`). */
+        maxDancers: 8,
+        /** Every member of a lobby (two or more) is ready: its coordinator starts this much later. */
+        lobbyAllReadyDelayMs: 3_000,
+        /** A lobby with no start and no membership change for this long is cancelled. */
+        lobbyIdleMs: 120_000,
+        /** A lobby's coordinator re-advertises it this often; well inside `runStaleMs`. */
+        lobbyHeartbeatMs: 2_000,
+        /**
+         * After we join somebody's lobby, members who turn up within this long
+         * are the ones already in it answering us, not arrivals: the overlay
+         * lists them and does not announce each as "joined" (doc 26 §10.6).
+         */
+        lobbyArrivalQuietMs: 1_500,
+        /** The lobby panel's all-ready countdown redraws this often (visual only; never announced per tick). */
+        lobbyCountdownTickMs: 250,
+        /** Per peer, the most recent judged notes `peerHits` keeps (and the most one update carries). */
+        peerHitsKept: 32,
+        /** Other dancers whose hits get a preview lane beside the highway (the board still lists everybody). */
+        peerLanesShown: 3,
+        /** How far back a preview lane shows a dancer's hits, ms of song: its window is [now − this, now]. */
+        peerLaneWindowMs: 3_000,
+        /**
+         * Clock replies per second a run asks of its coordinator, all followers
+         * together: each follower's re-sample stretches past `clockResampleMs`
+         * once the run is big enough to need it. With 8 dancers that is one
+         * re-sample every ~9 s each, and the coordinator stays under 4 sends/s.
+         */
+        coordinatorClockRepliesPerSec: 0.75,
     },
     /**
      * Player trade over the party room (doc 54 §7). The commit resend reuses

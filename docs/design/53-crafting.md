@@ -228,13 +228,21 @@ penalty, and there is nothing to do with it down there.
 - The haul (§2.1) is delivered **storage-first**.
 - The craft transaction (§3.4) spends storage copies before bag copies.
 
-`ItemGrantService`'s `GrantRequest` (`core/services/grant/item-grant.service.ts:33-50`)
-gains an optional `prefer: 'storage'`. The bag → storage → owed order becomes
-storage → bag → owed for that request. The grant id, the ledger and the
-make-room panel are unchanged. A player who wants materials in the bag can
-still withdraw them. Kangaskhan caps total quantity, not slots
-(`save.service.ts:1550-1551`), so a full storage spills into the bag and then
-into "owed", exactly as a full bag does today.
+**As built (ticket #1580 part 7, 2026-10-06):** there is no `prefer` flag.
+Once home storage became its own limit of 500+ stacks (doc 57), the order
+became a property of the item rather than of the request: `grantDestination`
+(`core/services/grant/grant-space.ts`) sends every item whose `storagePoolFor`
+is `home` (furniture, materials, tools) storage → bag → owed, and every other
+item bag → storage → owed. So the haul, crafting output, fishing materials
+and furniture, yard prizes, restaurant milestones and mission rewards all
+deliver base items storage-first with no call-site change, and the make-room
+panel plans the same order (`planGrants`). The grant id and the ledger are
+unchanged. A player who wants materials in the bag can still withdraw them.
+A full home storage spills into the bag and then into "owed". A Kecleon
+purchase is not a grant and still lands in the bag, as does dungeon loot
+coming home (`returnLootToBag`). The rows that said an item went to storage
+"because the bag was full" (crafting, the pond's material and furniture
+catches) were reworded in en/es/ja.
 
 ---
 
@@ -338,7 +346,7 @@ Floor loot is also the wrong shape for the feature, for three more reasons:
 
 **Exactly once per run.** Each material is granted through the ledger with
 id `haul:<dungeonId>:<runSeed>:<itemId>`, `source: 'haul'`,
-`prefer: 'storage'` and `interactive: false`. The run-end teardown is not a
+and `interactive: false` (a material goes storage-first on its own, §1.5). The run-end teardown is not a
 place to open a modal (`item-grant.service.ts:44-49`, and the boss drop's
 comment at `dungeon.scene.ts:4855-4859`). The boss drop already uses the same
 "run seed makes it once per run" idea (`boss:${def.id}:${runSeed}`, `:4866`).
@@ -418,7 +426,7 @@ driftwood" was a sketch. The kind gains `'material'`, with one row:
   rolled for the same reason.
 - **Granting.** `FishingService.resolveJunk` (`fishing.service.ts:630`)
   grants a material with the berry branch's ledger call (`:645`), plus
-  `qty` and `prefer: 'storage'`.
+  `qty` (storage-first by its pool, §1.5).
 - **Weights.** `fishJunkWeights` (`balance.config.ts:2165`) gains
   `material: 20`. The other four weights are unchanged, so each one's share
   falls proportionally. Pearls still pay money, and materials now pay into
@@ -1158,7 +1166,7 @@ authoring grid with 16 px placement cells, using the half-cell overhang rule.
 | # | Ticket | Touches | Depends on |
 |---|---|---|---|
 | CR-1 | **Categories.** `material` and `tool`. The §1.3 sites. The Watering Can → `tool`. The generator filter (§1.4). `EXCLUDED_REWARD_CATEGORIES` (§9). The green counter's 0-Poké sell fix. The wiki table. | `item-registry.ts`, `dungeon-item-types.ts`, `storage-dialog`, `kecleon-shop*`, `wiki.content.ts`, `scripts/generate-market-items.ts`, superproject `libs/pmd-contracts/src/board-rewards.ts` | — |
-| CR-2 | **Save + service.** `pmdTownRecords` v7, `crafting`, `craftingRecordOf`, `CraftingService` (`known`, `learn`, `learnStarterSet`, `craft`). `GrantRequest.prefer`. | `database.schema.ts`, `database.service.ts`, fixture, `core/services/crafting/`, `item-grant.service.ts` | CR-1 |
+| CR-2 | **Save + service.** `pmdTownRecords` v7, `crafting`, `craftingRecordOf`, `CraftingService` (`known`, `learn`, `learnStarterSet`, `craft`). Storage-first base items (§1.5, built as pool order, not `GrantRequest.prefer`). | `database.schema.ts`, `database.service.ts`, fixture, `core/services/crafting/`, `item-grant.service.ts` | CR-1 |
 | CR-3 | **Recipes + stations.** `recipes.config.ts`, the material, tool and crafted-furniture rows (placeholders), `FurnitureDef.station`, the `craft` verb + `HOME_INTERACT` row, the `PlotScene` dispatch, `BALANCE.crafting`, the economy spec. | `shared/config/crafting/`, `furniture-registry.ts`, `home-interact.ts`, `plot.scene.ts`, `balance.config.ts` | CR-1, CR-2 |
 | CR-4 | **Crafting dialog** (§8) + `story.crafting.*` in en/es/ja | `shared/components/dialog/crafting-dialog/`, `public/i18n/*.json` | CR-3 |
 | CR-5 | **Workshop shelf** (§2.3) | `shop.config.ts`, `kecleon-shop-dialog` | CR-2, CR-3 |

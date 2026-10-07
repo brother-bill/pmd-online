@@ -18,7 +18,9 @@ import {
     type RhythmSyncStatus,
 } from '../../../../core/services/rhythm/rhythm.service';
 import { BALANCE } from '../../../config/balance.config';
+import type { Beatmap } from '../../../lib/minigames/rhythm/beatmap';
 import type { RhythmResult } from '../../../lib/minigames/rhythm/rhythm-scoring';
+import type { RhythmHit } from '../../../lib/minigames/rhythm/rhythm-sync';
 import {
     RhythmOverlayComponent,
     lateJoinTime,
@@ -100,8 +102,16 @@ function fakeRhythm() {
         syncStatus,
         close,
         activeRun: signal<RhythmActiveRun | null>(null),
+        resultRunId: signal<string | null>(null),
+        floorCompany: vi.fn(() => 0),
+        openLobby: vi.fn(async () => undefined),
         participants: signal<readonly RhythmParticipantRow[]>([]),
-        chart: signal(null),
+        peerHits: signal<ReadonlyMap<string, readonly RhythmHit[]>>(new Map()),
+        isPartyMate: (_peerId: string) => true,
+        lobby: signal(null),
+        roomRun: signal(null),
+        chartId: signal('stadium-rave'),
+        chart: signal<Beatmap | null>(null),
         notes: signal([]),
         songMs: signal(0),
         snapshot: signal(null),
@@ -626,6 +636,63 @@ describe('the Stadium overlay in a party', () => {
             expect(document.activeElement).toBe(leave);
             padDown(PAD.CANCEL);
             expect(rhythm.close).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe("the others' preview lanes", () => {
+        const CHART: Beatmap = {
+            id: 'stadium-rave',
+            track: 'custom/stadium-rave',
+            title: 'Stadium Rave',
+            durationMs: 60_000,
+            notes: [
+                { timeMs: 9_000, lane: 'left', strength: 1 },
+                { timeMs: 9_500, lane: 'up', strength: 1 },
+            ],
+        };
+
+        it('draws one strip per peer beside the board, in the stage, never for us', () => {
+            rhythm.chart.set(CHART);
+            rhythm.songMs.set(10_000);
+            rhythm.peerHits.set(new Map([['peer-a', [{ note: 0, judgement: 'perfect' }]]]));
+            dancing([SELF(), row('peer-a', { name: 'Azurill', score: 120, combo: 3 }), row('peer-b')]);
+
+            // Board and lanes share the one strip, both inside the stage.
+            const top = $('.stage > .stage-top')!;
+            expect(top.querySelector('section.party')).not.toBeNull();
+            const lanes = top.querySelector('section.peers')!;
+            expect(lanes.getAttribute('aria-hidden')).toBe('true');
+            expect($$('.peer').map(el => el.dataset['peer'])).toEqual(['peer-a', 'peer-b']);
+            expect($('.peer .peer-name')!.textContent).toBe('Azurill');
+
+            // The note was played 1 s ago: a third of the way down a 3 s window.
+            const pip = $<HTMLElement>('.peer[data-peer="peer-a"] .lane[data-lane="left"] .pip')!;
+            expect(pip.dataset['judgement']).toBe('perfect');
+            expect(parseFloat(pip.style.top)).toBeCloseTo(100 / 3, 3);
+        });
+
+        it('is not drawn solo, nor with nobody else in the run', () => {
+            rhythm.phase.set('playing');
+            render();
+            expect($('.stage-top')).toBeNull();
+
+            dancing([SELF()]);
+            expect($('section.party')).not.toBeNull();
+            expect($('section.peers')).toBeNull();
+        });
+
+        it('leaves the live region and the board sentences alone', () => {
+            dancing([SELF(), row('peer-a')]);
+            const said = live();
+            const summaries = rowSummaries();
+            rhythm.chart.set(CHART);
+            rhythm.songMs.set(10_000);
+            rhythm.peerHits.set(new Map([['peer-a', [{ note: 1, judgement: 'miss' }]]]));
+            render();
+
+            expect($('.pip[data-judgement="miss"]')).not.toBeNull();
+            expect(live()).toBe(said);
+            expect(rowSummaries()).toEqual(summaries);
         });
     });
 

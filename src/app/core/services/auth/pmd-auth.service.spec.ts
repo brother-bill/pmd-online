@@ -167,4 +167,70 @@ describe('PmdAuthService — what "signed in" means', () => {
             expect(auth.isSignedIn(), 'the account is still there').toBe(true);
         });
     });
+
+    /**
+     * `/auth/refresh` answering, but not with tokens. During an api-time
+     * outage the answer is Cloudflare's — a 502/530 HTML page, or a 503 —
+     * and the old `!res.ok → signOut()` read that as a rejected refresh
+     * token, deleting `pmd-auth-tokens` on nearly every returning visit
+     * until the player signed in with Google again. Only the server saying
+     * no (400/401/403) is being told otherwise.
+     */
+    describe('a refresh the server answers with an error', () => {
+        const EXPIRED = {
+            accessToken: `x.${btoa(JSON.stringify({ exp: 1 }))}.y`,
+            refreshToken: 'refresh-token',
+        };
+
+        beforeEach(() => {
+            localStorage.setItem('pmd-auth-tokens', JSON.stringify(EXPIRED));
+        });
+
+        /** Every fetch answers `status`; an error page's body is not JSON. */
+        function answerEverything(status: number, contentType: string) {
+            const fetchMock = vi.fn(async () =>
+                new Response(
+                    contentType === 'text/html'
+                        ? `<html><body>error code: ${status}</body></html>`
+                        : JSON.stringify({ message: 'Unauthorized' }),
+                    { status, headers: { 'Content-Type': contentType } },
+                ),
+            );
+            vi.stubGlobal('fetch', fetchMock);
+            return fetchMock;
+        }
+
+        it.each([400, 401, 403])('signs out on a %i — the refresh token was rejected', async status => {
+            const fetchMock = answerEverything(status, 'application/json');
+            const auth = inject();
+            await auth.sessionReady;
+
+            expect(fetchMock).toHaveBeenCalledWith(
+                expect.stringMatching(/\/auth\/refresh$/),
+                expect.objectContaining({ method: 'POST' }),
+            );
+            expect(auth.isSignedIn()).toBe(false);
+            expect(localStorage.getItem('pmd-auth-tokens')).toBeNull();
+        });
+
+        it.each([502, 530, 503, 500, 429])(
+            'keeps the tokens on a %i HTML error page — the server never looked at them',
+            async status => {
+                const fetchMock = answerEverything(status, 'text/html');
+                const auth = inject();
+                await auth.sessionReady;
+
+                expect(fetchMock).toHaveBeenCalledWith(
+                    expect.stringMatching(/\/auth\/refresh$/),
+                    expect.objectContaining({ method: 'POST' }),
+                );
+                expect(auth.isSignedIn(), 'an outage is not a sign-out').toBe(true);
+                expect(JSON.parse(localStorage.getItem('pmd-auth-tokens') ?? 'null')).toEqual(EXPIRED);
+                // …and the next call tries the refresh again rather than
+                // having nothing left to try with.
+                expect(await auth.getValidAccessToken()).toBeNull();
+                expect(fetchMock).toHaveBeenCalledTimes(2);
+            },
+        );
+    });
 });

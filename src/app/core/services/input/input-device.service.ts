@@ -15,6 +15,7 @@ export function padGlyph(button: number): string {
         [LibGamepadButton.LB]: 'LB', [LibGamepadButton.RB]: 'RB',
         [LibGamepadButton.LT]: 'LT', [LibGamepadButton.RT]: 'RT',
         [LibGamepadButton.SELECT]: 'SELECT', [LibGamepadButton.START]: 'START',
+        [LibGamepadButton.L3]: 'L3', [LibGamepadButton.R3]: 'R3',
         [LibGamepadButton.DPAD_UP]: '↑', [LibGamepadButton.DPAD_DOWN]: '↓',
         [LibGamepadButton.DPAD_LEFT]: '←', [LibGamepadButton.DPAD_RIGHT]: '→',
     };

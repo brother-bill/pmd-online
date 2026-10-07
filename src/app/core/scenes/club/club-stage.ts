@@ -42,6 +42,30 @@ export function resolveClubVisit(payload: { from?: string; chartId?: string } = 
 }
 
 /**
+ * What talking to the star does (doc 26 §10.6). Alone on the floor she starts
+ * the song at once, exactly as before there were lobbies — that run is still
+ * advertised, so whoever walks in can join it late. With somebody else here
+ * she offers her choices instead (`RhythmService.choose`): a lobby, the song
+ * already playing, or a dance alone.
+ */
+export function starEntry(peersOnFloor: number): 'start' | 'choose' {
+    return peersOnFloor > 0 ? 'choose' : 'start';
+}
+
+/**
+ * The star nameplate's second line: a lobby somebody ELSE is advertising, and
+ * how full it is — or null for no line. Decorative: the overlay's floor notice
+ * is the accessible version of the same news.
+ */
+export function starLobbyLine(
+    room: { phase: 'lobby' | 'playing'; hostId: string; hostName: string | null; members: number; capacity: number } | null,
+    selfId: string,
+): { name: string | null; count: number; capacity: number } | null {
+    if (!room || room.phase !== 'lobby' || room.hostId === selfId) return null;
+    return { name: room.hostName?.trim() || null, count: room.members, capacity: room.capacity };
+}
+
+/**
  * What the club puts ON THE WIRE about what you are wearing (owner 2026-09-22:
  * "Wardrobe items aren't reflected in the Stadium dance floor. Is it
  * replicated to other players for them to see too?").

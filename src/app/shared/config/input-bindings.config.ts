@@ -41,6 +41,22 @@ export const INPUT_ACTIONS = {
     HOME_ROOM_NEXT: 'home.room-next',
     HOME_UNDO: 'home.undo',
     HOME_DONE: 'home.done',
+    /**
+     * Editor: switch the room between the 2D editor and its 3D view, and
+     * back (ticket #1583). Live only while `BALANCE.home3dEnabled` is.
+     */
+    HOME_VIEW_3D: 'home.view-3d',
+    /**
+     * The home's 3D view: the camera (ticket #1583, step 3). Their own
+     * actions, never the editor's keys, so one key never does two things
+     * whichever control has focus (doc 56 §4): orbit left / right, zoom
+     * in / out and recentre. Live only while `BALANCE.home3dEnabled` is.
+     */
+    HOME_CAMERA_LEFT: 'home3d.camera-left',
+    HOME_CAMERA_RIGHT: 'home3d.camera-right',
+    HOME_CAMERA_ZOOM_IN: 'home3d.camera-zoom-in',
+    HOME_CAMERA_ZOOM_OUT: 'home3d.camera-zoom-out',
+    HOME_CAMERA_RECENTRE: 'home3d.camera-recentre',
     /** Plot: open/close the editor (the overlay owns this, see §5.5). */
     HOME_EDITOR: 'home.editor',
     /** Plot: Chansey's resident form. */
@@ -119,6 +135,24 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.HOME_ROOM_NEXT]: { keys: ['h'], buttons: [LibGamepadButton.Y] },
     [INPUT_ACTIONS.HOME_UNDO]: { keys: ['Backspace'], buttons: [LibGamepadButton.SELECT] },
     [INPUT_ACTIONS.HOME_DONE]: { keys: [], buttons: [LibGamepadButton.START] },
+    // V for View. L3 because every face button, both shoulder pairs, SELECT
+    // and START already mean something in the editor, and the 3D view keeps
+    // R3 for its camera's recentre. A finger has the button itself.
+    [INPUT_ACTIONS.HOME_VIEW_3D]: { keys: ['v'], buttons: [LibGamepadButton.L3] },
+    // The 3D camera. Not the brief's Q/E/R: Q/E are the editor's pane tabs
+    // and R turns the piece in hand, and the owner's rule (2026-10-06) is
+    // that a key never means two things depending on where focus is. Z/X
+    // sit beside each other under the left hand, C is "centre". On the pad
+    // the orbit is the RIGHT STICK (not a button: every face button, both
+    // shoulder pairs, SELECT, START and L3 already mean something in the
+    // editor), the zoom the triggers, shared with list paging by design —
+    // they zoom only while no list has focus — and R3 recentres. A finger
+    // has the camera buttons, one per command.
+    [INPUT_ACTIONS.HOME_CAMERA_LEFT]: { keys: ['z'], buttons: [] },
+    [INPUT_ACTIONS.HOME_CAMERA_RIGHT]: { keys: ['x'], buttons: [] },
+    [INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN]: { keys: ['='], buttons: [LibGamepadButton.RT] },
+    [INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT]: { keys: ['-'], buttons: [LibGamepadButton.LT] },
+    [INPUT_ACTIONS.HOME_CAMERA_RECENTRE]: { keys: ['c'], buttons: [LibGamepadButton.R3] },
     [INPUT_ACTIONS.HOME_EDITOR]: { keys: ['f'], buttons: [LibGamepadButton.Y] },
     [INPUT_ACTIONS.HOME_RESIDENTS]: { keys: ['g'], buttons: [LibGamepadButton.A] },
     [INPUT_ACTIONS.HOME_INTERACT]: { keys: ['e', ' '], buttons: [LibGamepadButton.X] },
@@ -183,6 +217,16 @@ export const HOME_EDITOR_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.HOME_UNDO,
     INPUT_ACTIONS.HOME_DONE,
     INPUT_ACTIONS.HOME_EDITOR,
+    INPUT_ACTIONS.HOME_VIEW_3D,
+];
+
+/** The home 3D view's camera, in the order its keyboard matcher resolves them. */
+export const HOME_3D_CAMERA_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.HOME_CAMERA_LEFT,
+    INPUT_ACTIONS.HOME_CAMERA_RIGHT,
+    INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN,
+    INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT,
+    INPUT_ACTIONS.HOME_CAMERA_RECENTRE,
 ];
 
 /**
@@ -245,7 +289,7 @@ export const WALK_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.SPRINT];
  */
 export const HELD_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.SPRINT];
 
-export type InputActionGroupId = 'walking' | 'homeEditor' | 'plot' | 'dialogs' | 'fishing' | 'global';
+export type InputActionGroupId = 'walking' | 'homeEditor' | 'home3d' | 'plot' | 'dialogs' | 'fishing' | 'global';
 
 /** One surface's actions — the ones that are live at the same time. */
 export interface InputActionGroup {
@@ -273,6 +317,15 @@ export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
     {
         id: 'dialogs',
         actions: [...DIALOG_TAB_ACTIONS, ...DIALOG_PAGE_ACTIONS, ...DIALOG_DETAIL_ACTIONS],
+    },
+    // The 3D view's camera is live beside the docked editor and its pane
+    // tabs and pages, so a remap is checked against all of them. After the
+    // dialogs, so the tab and page rows stay theirs and are named here in a
+    // note. The triggers are shared with paging on purpose (a shipped
+    // overlap, so not a collision): they zoom only while no list has focus.
+    {
+        id: 'home3d',
+        actions: [...HOME_3D_CAMERA_ACTIONS, ...HOME_EDITOR_ACTIONS, ...DIALOG_TAB_ACTIONS, ...DIALOG_PAGE_ACTIONS],
     },
     { id: 'fishing', actions: FISHING_ACTIONS },
     { id: 'global', actions: GLOBAL_ACTIONS },

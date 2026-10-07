@@ -15,8 +15,9 @@ sweep never forfeits a seat still in `sparArrivals`; and an unacked start
 aborts with a ticket refund and a voided pool. The shared
 `intent-seen.ts` / `intent-outbox.ts` helpers and the dungeon wiring implement
 the sequenced floor outbox, ordered watermark, dedupe, retry bound and
-host-migration state described in §2.2–§2.9. Move-path collapsing and the
-refund/UI policy (§2.12) remain follow-up scope. Measurements and
+host-migration state described in §2.2–§2.9. The §2.12 sync chip and
+give-up line (Q1, Q2) landed on 2026-10-07 — see the note at the head of
+§2.12. Move-path collapsing and the Q3 refund remain follow-up scope. Measurements and
 remaining uncertainty are recorded in
 `docs/audit/2026-09-25-coop-intent-delivery.md`.
 
@@ -654,6 +655,22 @@ nothing unusual at all, because it never left the lobby.
 ### §2.12 What the player sees (owner decisions, Q1–Q3)
 
 Three decisions, all of them "tell the player quietly, never block them".
+
+> **Built (2026-10-07), Q1 and Q2.** `FloorSyncService.outboxPending` and
+> `intentRecovering` (give-up → `finishIntentRecovery`, a desync or leaving
+> the floor) drive ONE chip in `PartySidebarComponent`'s `.turn-banner`:
+> "Syncing…" after `BALANCE.syncChipHoldMs`, "Reconnecting…" while
+> recovering. Two departures from the text below. Q2's "reconnecting"
+> is that chip's second state, not a `DungeonFloorBannerComponent` toast: it
+> lasts exactly as long as the recovery instead of a guessed ~3 s. And the
+> chip rides the banner's top border (out of the flow), because the fight
+> banner's first line is `nowrap` with an ellipsis in a 170 px rail and
+> would cut a chip placed inline after `danger-chip`. The scrollback line
+> is `dungeon.log.mp.reconnecting` (`dungeon.scene.ts`,
+> `onIntentGiveUp`). **Q3's premise has changed:** a give-up no longer
+> drops payloads — they stay in the outbox until the host's watermark
+> retires them — so "never acked" now ends in delivery or a desync, and
+> the refund needs re-deciding before it is built.
 
 **Q1 — a sync chip while the outbox is non-empty.** Option (c): a subtle
 indicator, no modal, no input gate.

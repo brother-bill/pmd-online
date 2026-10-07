@@ -192,11 +192,6 @@ import type { DungeonMissionOffer } from '../../../shared/lib/missions/run-missi
 import { everyMemberCleared } from '../../../shared/lib/dungeon/progression/first-clear-cap';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { MissionPlanAnswerService } from './mission-plan-answer';
-import type {
-    SharedCutsceneRequest,
-    SharedCutsceneSignal,
-    SharedCutsceneState,
-} from '../../../shared/lib/multiplayer/cutscene-barrier';
 import { leaveLegacyCutscene, localCutsceneForLegacyPeer } from '../../../shared/lib/multiplayer/cutscene-barrier';
 
 /**
@@ -904,17 +899,6 @@ export class PartySessionService {
     /** A peer told us where they are; the rejoiner follows it (doc 10 §2). */
     onWhereabouts?: (payload: PartyWhereabouts, fromPeerId: string) => void;
 
-    // ─── blocking shared cutscenes ───
-    /** Host-authored script/step/roster state. */
-    onCutsceneState?: (state: SharedCutsceneState, fromPeerId: string) => void;
-    /** Late joiner asks the active host to replay current state. */
-    onCutsceneRequest?: (request: SharedCutsceneRequest, fromPeerId: string) => void;
-    /** Participant dismissed, finished, or cancelled locally. */
-    onCutsceneSignal?: (signal: SharedCutsceneSignal, fromPeerId: string) => void;
-    /** Disconnect removes a participant from the active dismissal barrier. */
-    onCutscenePeerLeave?: (peerId: string) => void;
-    onCutsceneSessionLeave?: () => void;
-
     // ─── Play Yard tables (doc 26 §2) ───
     /** Table host: validate an incoming table intent. */
     onTableIntent?: (envelope: TableIntentEnvelope, fromPeerId: string) => void;
@@ -1001,9 +985,6 @@ export class PartySessionService {
     private sendChatAction?: (payload: ChatPayload) => void;
     private sendWhereRequestAction?: () => void;
     private sendWhereaboutsAction?: (payload: PartyWhereabouts, to: string) => void;
-    private sendCutsceneStateAction?: (payload: SharedCutsceneState, to?: string) => void;
-    private sendCutsceneRequestAction?: (payload: SharedCutsceneRequest) => void;
-    private sendCutsceneSignalAction?: (payload: SharedCutsceneSignal, to: string) => void;
     /** Chat said before anyone was reachable — see `sendChat`. */
     private pendingChat: { payload: ChatPayload; at: number }[] = [];
 
@@ -1511,7 +1492,6 @@ export class PartySessionService {
             this.onKitchenPeerLeave?.(peerId);
             this.onRhythmPeerLeave?.(peerId);
             this.onTradePeerLeave?.(peerId);
-            this.onCutscenePeerLeave?.(peerId);
             const next = new Map(this._peers());
             const departed = next.get(peerId);
             if (departed) {
@@ -1628,10 +1608,6 @@ export class PartySessionService {
         this.sendChatAction = undefined;
         this.sendWhereRequestAction = undefined;
         this.sendWhereaboutsAction = undefined;
-        this.onCutsceneSessionLeave?.();
-        this.sendCutsceneStateAction = undefined;
-        this.sendCutsceneRequestAction = undefined;
-        this.sendCutsceneSignalAction = undefined;
         // Nothing held for one party may reach the next one (doc 23's session
         // rule is the same reason ChatService wipes its log here).
         this.pendingChat = [];
@@ -2273,21 +2249,6 @@ export class PartySessionService {
     /** Us → one asker: where we are, and the run to follow if we are in one. */
     sendWhereabouts(payload: PartyWhereabouts, toPeerId: string): void {
         this.sendWhereaboutsAction?.(payload, toPeerId);
-    }
-
-    /** Shared cutscene host → party (or one late joiner): current barrier state. */
-    sendCutsceneState(state: SharedCutsceneState, toPeerId?: string): void {
-        this.sendCutsceneStateAction?.(state, toPeerId);
-    }
-
-    /** Late joiner → party: ask whichever peer owns this script instance. */
-    requestCutsceneState(request: SharedCutsceneRequest): void {
-        this.sendCutsceneRequestAction?.(request);
-    }
-
-    /** Participant → current cutscene host: dismissal/final/withdrawal. */
-    sendCutsceneSignal(signal: SharedCutsceneSignal, hostId: string): void {
-        this.sendCutsceneSignalAction?.(signal, hostId);
     }
 
     /**

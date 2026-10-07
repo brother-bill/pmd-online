@@ -16,7 +16,8 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 /**
  * The chrome every full-view surface shares — a game screen that covers the
  * canvas instead of sitting in a dialog (owner playtest 2026-09-27, first for
- * Whiscash Pond, then for the 3D café). It is opened through a
+ * Whiscash Pond, then for the 3D café, which is gone; the home's 3D view
+ * wears it now). It is opened through a
  * `FullViewHost` service and mounted by `phaser-game.component.html` —
  * screen space, a sibling of the canvas rather than a CDK pane — and it
  * still does what a pane did for the dialog it replaces:
@@ -40,7 +41,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
  *   the content labels it with (`labelledBy`).
  *
  * What `dismiss` MEANS is the surface's: the pond shuts an open panel first,
- * the café a panel first, and both then leave.
+ * then leaves; the home view goes back to the 2D editor.
  */
 @Component({
     selector: 'app-full-view',
@@ -94,6 +95,13 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 export class FullViewComponent {
     /** Id of the heading that names the surface. */
     readonly labelledBy = input.required<string>();
+    /**
+     * The content reads its own keys and pad (`DialogInputClaim.selfDriven`):
+     * the dialog bridges' focus walk, A click and B cancel stand down. The
+     * home's 3D view, whose docked editor drives a cursor (ticket #1583).
+     * Escape still dismisses.
+     */
+    readonly selfDriven = input(false);
     /** Escape or the pad's B, aimed at the surface. */
     readonly dismiss = output<void>();
 
@@ -112,9 +120,10 @@ export class FullViewComponent {
                 element: root,
                 cancel: () => this.dismiss.emit(),
                 guardConfirm: true,
+                selfDriven: this.selfDriven(),
             });
             // The surface first, so a reader hears its name; the content
-            // moves focus on (the lake's Cast, the café's kitchen) once its
+            // moves focus on (the lake's Cast, the home's room) once its
             // chunk has arrived.
             root.focus();
         });

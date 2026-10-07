@@ -42,6 +42,11 @@ type NoteState = 'pending' | 'hit' | 'missed' | 'skipped';
 export interface RhythmEvent {
     kind: 'hit' | 'miss' | 'stray';
     lane: RhythmLane;
+    /**
+     * The judged note's index into the chart, the same index `ActiveNote`
+     * carries — what a peer's hit pips are keyed by. Absent on a stray.
+     */
+    note?: number;
     /** Absent on a stray (there was no note to judge). */
     judgement?: RhythmJudgement;
     /** Signed error, ms — negative is early. Absent on a stray. */
@@ -147,6 +152,7 @@ export class RhythmMachine {
             const event: RhythmEvent = {
                 kind: 'miss',
                 lane: notes[index]!.lane,
+                note: index,
                 judgement: 'miss',
                 combo: 0,
                 points: 0,
@@ -216,6 +222,7 @@ export class RhythmMachine {
             const event: RhythmEvent = {
                 kind: 'miss',
                 lane,
+                note: best,
                 judgement: 'miss',
                 deltaMs,
                 combo: 0,
@@ -235,6 +242,7 @@ export class RhythmMachine {
         const event: RhythmEvent = {
             kind: 'hit',
             lane,
+            note: best,
             judgement: hit,
             deltaMs,
             combo: this.comboValue,

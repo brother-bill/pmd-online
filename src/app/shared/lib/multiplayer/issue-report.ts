@@ -19,9 +19,9 @@ import {
     type CandidateType,
     type IceRoute,
     type JoinAttemptDiagnostics,
-    type JoinFailureCategory,
     type ObservedConnectionDiagnostics,
     type PartyConnectionDiagnostics,
+    type RecordedJoinFailure,
     type RelaySocketState,
 } from './connection-diagnostics';
 import type { MpLogEntry, MpLogRoom } from './mp-event-log';
@@ -74,6 +74,23 @@ export interface IssueReportInput {
      * party or not: a failed or ended join is exactly what a report is for.
      */
     attempts?: readonly JoinAttemptDiagnostics[];
+    /** `FloorSyncService.intentDeliveryStats()`; ignored off a floor. */
+    intentDelivery?: IssueReportIntentDelivery | null;
+}
+
+/**
+ * Upstream delivery health on this floor (`FloorSyncService.
+ * intentDeliveryStats`): the intents still waiting for the host's
+ * acknowledgement, and what the resend loop has done this floor. Doc 39's
+ * audit asked for these from live sessions.
+ */
+export interface IssueReportIntentDelivery {
+    pending: number;
+    oldestAgeMs: number;
+    maxTries: number;
+    resends: number;
+    giveUps: number;
+    buffered: number;
 }
 
 /** One link: the round trip the log measured, and the ICE route it rides on. */
@@ -102,6 +119,8 @@ export interface IssueReportSummary {
     desyncs: number;
     recoveries: number;
     connectivity: IssueReportConnectivity;
+    /** Upstream intent delivery; null off a floor. */
+    intentDelivery: IssueReportIntentDelivery | null;
     /** `exportJoinAttempts`: the same snapshot Party Status copies, minus anything identifying. */
     attempts: IssueReportAttempt[];
     log: {
@@ -180,7 +199,7 @@ export interface IssueReportAttempt {
     /** How the TURN credential request ended; null when none had. */
     turn: JoinAttemptDiagnostics['turn'];
     connectedPeers: number;
-    failure: JoinFailureCategory | null;
+    failure: RecordedJoinFailure | null;
     /** False when this browser could not be watched at all — then no connection list means nothing. */
     observerAvailable: boolean;
     connections: IssueReportAttemptConnection[];
@@ -213,6 +232,18 @@ const connectivity = (facts: IssueReportConnectivity | undefined): IssueReportCo
     rejoin: typeof facts?.rejoin === 'string' && REJOIN_OUTCOME.test(facts.rejoin) ? facts.rejoin : null,
 });
 
+const intentDelivery = (stats: IssueReportIntentDelivery | null | undefined): IssueReportIntentDelivery | null =>
+    stats
+        ? {
+              pending: count(stats.pending),
+              oldestAgeMs: count(stats.oldestAgeMs),
+              maxTries: count(stats.maxTries),
+              resends: count(stats.resends),
+              giveUps: count(stats.giveUps),
+              buffered: count(stats.buffered),
+          }
+        : null;
+
 const traffic = (log: IssueReportLogFacts): IssueReportSummary['log']['traffic'] => ({
     party: { send: count(log.traffic?.party?.send), recv: count(log.traffic?.party?.recv) },
     world: { send: count(log.traffic?.world?.send), recv: count(log.traffic?.world?.recv) },
@@ -241,7 +272,7 @@ const TURN_OUTCOMES: readonly NonNullable<JoinAttemptDiagnostics['turn']>[] = [
     'timeout',
     'error',
 ];
-const FAILURES: readonly JoinFailureCategory[] = ['password', 'pairing', 'join-error', 'unavailable'];
+const FAILURES: readonly RecordedJoinFailure[] = ['password', 'pairing', 'join-error', 'unavailable'];
 const PC_LABEL = /^pc\d{1,5}$/;
 const PEER_ALIAS = /^P\d{1,4}$/;
 
@@ -399,6 +430,7 @@ export function buildIssueReportSummary(input: IssueReportInput): IssueReportSum
         desyncs: count(input.log.desyncs),
         recoveries: count(input.log.recoveries),
         connectivity: connectivity(input.log.connectivity),
+        intentDelivery: onFloor ? intentDelivery(input.intentDelivery) : null,
         attempts: exportJoinAttempts(input.attempts),
         log: {
             entries: count(input.log.entries),
@@ -409,12 +441,42 @@ export function buildIssueReportSummary(input: IssueReportInput): IssueReportSum
     };
 }
 
+/** Worst first: a relayed link is the one a report is most likely about. */
+const ROUTE_SEVERITY: readonly IceRoute[] = ['relayed', 'unknown', 'direct-nat', 'direct-lan'];
+
+/** The worst route any link reports, from the live links and the connectivity line; `none` with no link. */
+function worstRoute(summary: IssueReportSummary): IceRoute | 'none' {
+    const seen = new Set<IceRoute | null>([
+        ...summary.links.map(link => link.route),
+        ...summary.connectivity.routes.map(link => link.route),
+    ]);
+    return ROUTE_SEVERITY.find(route => seen.has(route)) ?? 'none';
+}
+
 /**
- * The searchable facts, as Sentry tags (string values). The build is the
- * event's release already; it is repeated as a tag so an unstamped build,
- * which sends no release, still says which one it was.
+ * Whether a relay candidate was gathered. With no candidate at all nothing
+ * was gathered to look at, which is `unknown` rather than `no`.
+ */
+function relayGathered(candidates: readonly CandidateType[]): 'yes' | 'no' | 'unknown' {
+    if (candidates.length === 0) return 'unknown';
+    return candidates.includes('relay') ? 'yes' : 'no';
+}
+
+/** Intents the resend loop gave up on, bucketed; `none` off a floor. */
+function giveUpBucket(delivery: IssueReportIntentDelivery | null): 'none' | '0' | '1-2' | '3+' {
+    if (!delivery) return 'none';
+    if (delivery.giveUps === 0) return '0';
+    return delivery.giveUps <= 2 ? '1-2' : '3+';
+}
+
+/**
+ * The searchable facts, as Sentry tags (string values): enums and buckets
+ * only, so every value is one of a closed set. The build is the event's
+ * release already; it is repeated as a tag so an unstamped build, which
+ * sends no release, still says which one it was.
  */
 export function issueReportTags(summary: IssueReportSummary): Record<string, string> {
+    const turn = summary.connectivity.turn;
     return {
         build: summary.build,
         'party.size': String(summary.party.size),
@@ -422,6 +484,10 @@ export function issueReportTags(summary: IssueReportSummary): Record<string, str
         location: summary.location,
         'floor.host': summary.isHost === null ? 'none' : summary.isHost ? 'me' : 'teammate',
         desyncs: String(summary.desyncs),
+        'route.worst': worstRoute(summary),
+        turn: turn === null ? 'unknown' : turn ? 'yes' : 'no',
+        relay_gathered: relayGathered(summary.connectivity.localCandidates),
+        'intent.giveups': giveUpBucket(summary.intentDelivery),
     };
 }
 

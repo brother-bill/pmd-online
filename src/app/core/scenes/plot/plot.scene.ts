@@ -3,6 +3,7 @@ import { Injector, effect, inject, signal, untracked } from '@angular/core';
 import type { EffectRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { interactInRoom, roomInteractionCell, handoffRoom } from './room-input';
+import { groundMove, visitGround } from './visit-ground';
 import { Scenes } from '../../../shared/enums/scenes';
 import {
     ROOM_ORIGIN,
@@ -50,6 +51,7 @@ import type { DialogService } from '../../services/dialog/dialog.service';
 import { HomeEditorStore } from '../../services/home/home-editor.store';
 import { HomeResidentsDialogComponent } from '../../../shared/components/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../../services/home/home-residents.service';
+import { Home3dOverlayService } from '../../services/home/home-3d-overlay.service';
 import { HomeVisitStore } from '../../services/home/home-visit.store';
 import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
 import type { HomeVisitResult } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
@@ -193,6 +195,8 @@ interface ResidentSprite {
     id: string;
     /** Species name — also the label and the `.species_<slug>` variant key. */
     name: string;
+    /** The coat it was loaded in — the 3D view draws the same one. */
+    shiny: boolean;
     cell: { x: number; y: number };
     sprite: Phaser.GameObjects.Sprite;
     /** The driver's own shadow sprite — re-sorted with the resident (D2). */
@@ -247,6 +251,7 @@ type PlotAnchorKey = 'door' | 'sign' | 'pond' | 'wares';
  */
 export class PlotScene extends DistrictScene {
     private readonly editor = inject(HomeEditorStore);
+    private readonly home3d = inject(Home3dOverlayService);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly visits = inject(HomeVisitStore);
     private readonly bindings = inject(InputBindingsService);
@@ -393,6 +398,8 @@ export class PlotScene extends DistrictScene {
     private residentSprites = new Map<string, ResidentSprite>();
     private residentTimer?: Phaser.Time.TimerEvent;
     private residentTalkBusy = false;
+    /** Withdraws this room from the home's 3D view (`Home3dOverlayService.attachScene`). */
+    private detachHome3d?: () => void;
 
     // ─── visiting (T2c) ───
     /** True while the visit dialog / a visit transition owns the scene. */
@@ -452,8 +459,7 @@ export class PlotScene extends DistrictScene {
      * base mean anything now that a base is a place rather than a layout.
      */
     private viewTerrain(): TerrainDef {
-        const snapshot = this.visits.snapshot();
-        return snapshot ? terrainFor(snapshot.terrain) : this.terrains.def();
+        return visitGround(this.visits.snapshot(), this.terrains.def());
     }
 
     /**
@@ -491,12 +497,31 @@ export class PlotScene extends DistrictScene {
      * `restaging` is what stops `onShutdown` from ending the visit it was
      * started for: a restart fires SHUTDOWN, and `leftPlot()` there would
      * hand presence back to our own plot between the two halves of one move.
+     *
+     * Two callers ask, and `groundMove` keeps them from both acting. The
+     * visit asks after its fade, and the yard watcher asks whenever the
+     * snapshot or the save moves. The watcher defers to a visit in flight
+     * (`visitBusy`), and nobody queues a second restart behind the first.
+     * Without both rules, the watcher restarted the scene under the visit's
+     * fade, or the two queued a restart each in one frame. The second stop
+     * then ended the visit, and the visitor came back up on their own camp
+     * (base-terrain e2e, red from #572 until this).
+     *
+     * True means "the ground on screen is the wrong ground, draw nothing".
      */
-    private restageForTerrain(): boolean {
-        if (this.viewTerrain().id === this.terrain.id) return false;
-        this.restaging = true;
-        this.destroyGhosts();
-        this.scene.restart({ from: this.arrivedFrom });
+    private restageForTerrain(caller: 'visit' | 'watcher'): boolean {
+        const move = groundMove({
+            onScreen: this.terrain.id,
+            wanted: this.viewTerrain().id,
+            leaving: this.restaging,
+            heldByVisit: caller === 'watcher' && this.visitBusy,
+        });
+        if (move === 'stay') return false;
+        if (move === 'restart') {
+            this.restaging = true;
+            this.destroyGhosts();
+            this.scene.restart({ from: this.arrivedFrom });
+        }
         return true;
     }
 
@@ -1327,7 +1352,7 @@ export class PlotScene extends DistrictScene {
             this.terrains.heroTent();
             this.terrains.def();
             untracked(() => {
-                if (this.restageForTerrain()) return;
+                if (this.restageForTerrain('watcher')) return;
                 const changed = this.structure?.id !== this.viewStructure().id;
                 const origin = this.yardOrigin;
                 this.refreshYardGeometry();
@@ -2221,7 +2246,7 @@ export class PlotScene extends DistrictScene {
             // §3): if their camp is not the one we are standing on, the scene
             // restarts onto it and everything below is that visit's own
             // arrival rather than this call's.
-            if (this.restageForTerrain()) return;
+            if (this.restageForTerrain('visit')) return;
             this.destroyGhosts();
             this.cameras.main.fadeIn(300, 0, 0, 0);
             await this.sayLines([this.visitArrivalKey(state.source)]);
@@ -2299,18 +2324,25 @@ export class PlotScene extends DistrictScene {
             await this.leaveInterior();
             return;
         }
-        if (this.interiorOpen) await this.leaveInterior();
-        await this.fadeOut(300);
-        this.destroyGhosts();
-        this.visits.end();
-        await this.editor.loadForView();
-        // Home may be a different camp from the one we were visiting; the
-        // line is said on the ground it is about, so it rides the restart.
-        this.pendingLineKey = lineKey;
-        if (this.restageForTerrain()) return;
-        this.pendingLineKey = undefined;
-        this.cameras.main.fadeIn(300, 0, 0, 0);
-        if (lineKey) await this.sayLines([lineKey]);
+        // A visit transition like `beginVisit`'s: it owns the move between
+        // camps, so the yard watcher waits for it (`restageForTerrain`).
+        this.visitBusy = true;
+        try {
+            if (this.interiorOpen) await this.leaveInterior();
+            await this.fadeOut(300);
+            this.destroyGhosts();
+            this.visits.end();
+            await this.editor.loadForView();
+            // Home may be a different camp from the one we were visiting; the
+            // line is said on the ground it is about, so it rides the restart.
+            this.pendingLineKey = lineKey;
+            if (this.restageForTerrain('visit')) return;
+            this.pendingLineKey = undefined;
+            this.cameras.main.fadeIn(300, 0, 0, 0);
+            if (lineKey) await this.sayLines([lineKey]);
+        } finally {
+            this.visitBusy = false;
+        }
     }
 
     /**
@@ -2377,6 +2409,17 @@ export class PlotScene extends DistrictScene {
             this.interiorOpen = true;
             this.interiorEnteredAt = Date.now();
             this.buildHouse(room);
+            // What the 3D view needs that only this scene knows: the
+            // structure's skin and where everybody is standing right now.
+            this.detachHome3d = this.home3d.attachScene(() => ({
+                style: this.homeStyle().id,
+                residents: [...this.residentSprites.values()].map(resident => ({
+                    species: resident.name,
+                    shiny: resident.shiny,
+                    x: resident.cell.x,
+                    y: resident.cell.y,
+                })),
+            }));
             this.applyRoomEffects();
             this.editor.setInsideHouse(!!saved && !this.visits.readOnly());
             await this.spawnResidents(room);
@@ -2514,6 +2557,8 @@ export class PlotScene extends DistrictScene {
         // resurrect work; the watcher can.
         this.roomWatcher?.destroy();
         this.roomWatcher = undefined;
+        this.detachHome3d?.();
+        this.detachHome3d = undefined;
         // Then effects: the ambience and the tint are drawn INTO the room,
         // and the bgm has to hand the plot's own theme back before the fade.
         this.clearRoomEffects();
@@ -3162,6 +3207,7 @@ export class PlotScene extends DistrictScene {
                 this.residentSprites.set(entry.id, {
                     id: entry.id,
                     name: entry.species,
+                    shiny: entry.shiny,
                     cell,
                     sprite: sprites.sprite,
                     shadow: sprites.shadow,

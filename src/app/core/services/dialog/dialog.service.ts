@@ -58,6 +58,18 @@ export interface DialogInputClaim {
      * next repeat and the catch card was gone before anybody read it.
      */
     readonly guardConfirm?: boolean;
+    /**
+     * The surface reads its own keys and pad, so the two bridges stand down
+     * while this claim is the one being driven: no d-pad or arrow-key focus
+     * walk, no A click, no B cancel, no trigger page. The claim still scopes
+     * `drivesInput` (and so a tab strip's shoulders) to the surface, and a
+     * CDK prompt raised over it still gets the bridges as usual.
+     *
+     * For the home editor docked in the 3D view (ticket #1583, step 3),
+     * whose d-pad already moves a cursor, A places and B goes back to 2D:
+     * with the bridges live too, one press did two things.
+     */
+    readonly selfDriven?: boolean;
 }
 
 export interface PmdDialogOptions {
@@ -212,14 +224,6 @@ export class DialogService {
     /** True while ANY dialog is open — the gameplay-input suppression gate. */
     readonly hasOpenDialogs = computed(() => this.openCount() > 0 || this.modalHolds() > 0);
 
-    /**
-     * True while a CDK dialog is open — `hasOpenDialogs` without the
-     * full-view holds. For a control INSIDE a full-view surface (the 3D
-     * café's planning dock) asking whether a prompt is over it: under the
-     * surface's own hold, `hasOpenDialogs` is always true.
-     */
-    readonly hasOpenPanes = computed(() => this.openCount() > 0);
-
     constructor() {
         this.documentRef.addEventListener('keydown', this.onKeydown, true);
         this.documentRef.addEventListener('keyup', this.onKeyup, true);
@@ -264,13 +268,13 @@ export class DialogService {
         // windowed list is not a scroller (`scroll="none"`), so `scrollPage`
         // finds nothing to move.
         const pages = this.pageInput.turns().subscribe(direction => {
-            if (this.driving()) this.scrollPage(direction);
+            if (this.driving() && !this.selfDriven()) this.scrollPage(direction);
         });
         inject(DestroyRef).onDestroy(() => pages.unsubscribe());
         this.gamepad.buttonEvents().subscribe(event => {
             const confirmAnswers =
                 event.action === PAD_ACTIONS.CONFIRM ? this.trackPadConfirm(event.type) : true;
-            if (event.type !== 'down' || !this.driving()) return;
+            if (event.type !== 'down' || !this.driving() || this.selfDriven()) return;
             switch (event.action) {
                 case PAD_ACTIONS.UP:
                     if (!this.forwardToArrowOwner('ArrowUp')) this.stepVertical(-1);
@@ -543,8 +547,8 @@ export class DialogService {
      * Is the newest claim newer than the newest dialog? A claim is usually
      * made from inside the dialog it sits over (a row menu), so it wins; but
      * a full-view surface claims the pad for as long as it is up, and a CDK
-     * prompt raised over it afterwards (the pond's make-room panel, the café
-     * planner's confirm) is on top of it on screen and must get the pad too —
+     * prompt raised over it afterwards (the pond's make-room panel) is on top
+     * of it on screen and must get the pad too —
      * before, the d-pad walked the surface underneath the prompt.
      */
     private claimOnTop(): boolean {
@@ -553,6 +557,12 @@ export class DialogService {
         const top = this.openRefs[this.openRefs.length - 1];
         if (!top) return true;
         return (this.arrival.get(claim) ?? 0) > (this.arrival.get(top) ?? 0);
+    }
+
+    /** Is the surface being driven one that reads its own input (`DialogInputClaim.selfDriven`)? */
+    private selfDriven(): boolean {
+        const claim = this.inputClaims[this.inputClaims.length - 1];
+        return !!claim?.selfDriven && this.claimOnTop();
     }
 
     /**
@@ -881,7 +891,7 @@ export class DialogService {
     };
 
     private readonly onKeydown = (event: KeyboardEvent): void => {
-        if (!this.driving()) return;
+        if (!this.driving() || this.selfDriven()) return;
         if (this.refusesConfirmKey(event)) return;
         if (this.pageKey(event)) return;
         if (this.scrollbarHomeEnd(event)) return;

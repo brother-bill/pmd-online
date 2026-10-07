@@ -1,0 +1,282 @@
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
+
+import { FURNITURE_REGISTRY, getFurnitureDef } from '../../shared/config/furniture-registry';
+import type { PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
+import type { Home3dArt, Home3dImageArt } from './home-3d-art';
+import { Home3dCursor } from './home-3d-cursor';
+import { home3dCursorRect, home3dPiece, home3dPieces, home3dShell, type Home3dPiece } from './home-3d-layout';
+import { Home3dRoom, type Home3dTextureSource } from './home-3d-room';
+
+/**
+ * What the home's 3D room is made of (ticket #1583, step 2), built in jsdom
+ * with no renderer: `Home3dRoom` is everything `Home3dScene` draws, so this
+ * is the scene spec. The renderer's lifecycle (park, dispose, context loss,
+ * wake) is the e2e's, on a real context.
+ */
+
+const wallDef = Object.values(FURNITURE_REGISTRY).find(def => def.layer === 'wall' && !def.placeholder)!;
+const rugDef = Object.values(FURNITURE_REGISTRY).find(def => def.layer === 'rug')!;
+
+let counter = 0;
+function item(furnitureId: string, x: number, y: number): PlacedItem {
+    return { instanceId: `${furnitureId}-${++counter}`, furnitureId, x, y, rot: 0, layer: getFurnitureDef(furnitureId)!.layer };
+}
+
+const ROOM: RoomLayout = {
+    id: 'main',
+    w: 8,
+    h: 6,
+    placed: [item('chair_wood', 1, 2), item('table', 4, 2), item(wallDef.id, 2, 0), item(rugDef.id, 1, 3)],
+};
+
+/** Every load resolves to a fresh texture, or fails for the arts listed. */
+function textures(failing: (art: Home3dArt) => boolean = () => false): Home3dTextureSource & { loads: Home3dArt[] } {
+    const loads: Home3dArt[] = [];
+    return {
+        loads,
+        load: art => {
+            loads.push(art);
+            return failing(art) ? Promise.reject(new Error('404')) : Promise.resolve(new THREE.Texture());
+        },
+    };
+}
+
+const SURFACE: Home3dArt = { kind: 'atlas', base: 'tilesets/TemporalTower/dungeon-atlas', frame: 'tileset_0_floor_0' };
+const WALL: Home3dArt = { kind: 'atlas', base: 'tilesets/DarknightRelic/dungeon-atlas', frame: 'tileset_0_wall_0' };
+
+function build(source = textures(), furniture?: (piece: Home3dPiece) => Home3dImageArt | null): Home3dRoom {
+    return new Home3dRoom(home3dShell(ROOM), home3dPieces(ROOM), {
+        floor: { art: SURFACE, repeatY: 1 },
+        wall: { art: WALL, repeatY: 2 },
+        trim: 0x8a6a3e,
+        furniture: furniture ?? (piece => (piece.sheet ? { kind: 'image', image: `objects/${piece.sheet}.png`, region: null } : null)),
+    }, source);
+}
+
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+function named(room: Home3dRoom, prefix: string): THREE.Mesh[] {
+    const out: THREE.Mesh[] = [];
+    room.group.traverse(child => {
+        if (child.name.startsWith(prefix)) out.push(child as THREE.Mesh);
+    });
+    return out;
+}
+
+describe('Home3dRoom — the room the 3D view draws', () => {
+    it('draws every placed piece, by kind: cards for standing pieces, decals for rugs and wall art', () => {
+        const room = build();
+        expect(room.counts()).toEqual({ furniture: 4, cards: 2, floorDecals: 1, wallDecals: 1 });
+        expect(named(room, 'home-3d-card:')).toHaveLength(2);
+        expect(named(room, 'home-3d-floor:')).toHaveLength(1);
+        expect(named(room, 'home-3d-wall:')).toHaveLength(1);
+    });
+
+    it('makes furniture cards meshes that turn about the vertical axis only — never a THREE.Sprite', () => {
+        const room = build();
+        let sprites = 0;
+        room.group.traverse(child => {
+            if (child instanceof THREE.Sprite) sprites++;
+        });
+        expect(sprites).toBe(0);
+        room.faceCamera(6, 9);
+        for (const mesh of room.cardMeshes()) {
+            expect(mesh).toBeInstanceOf(THREE.Mesh);
+            expect(mesh.rotation.x).toBe(0);
+            expect(mesh.rotation.z).toBe(0);
+            expect(mesh.rotation.y).toBeGreaterThan(0);
+            // Anchored at the bottom-centre: the geometry starts at the feet.
+            mesh.geometry.computeBoundingBox();
+            expect(mesh.geometry.boundingBox!.min.y).toBeCloseTo(0, 12);
+        }
+    });
+
+    it('lays one floor plane with its picture repeated once per cell, and a wall face repeated per column', async () => {
+        const room = build();
+        await settle();
+        const floors = named(room, 'home-3d-floor');
+        const floor = floors.find(mesh => mesh.name === 'home-3d-floor')!;
+        const floorMap = (floor.material as THREE.MeshLambertMaterial).map!;
+        expect(floorMap.wrapS).toBe(THREE.RepeatWrapping);
+        expect(floorMap.repeat.toArray()).toEqual([8, 5]);
+
+        const back = named(room, 'home-3d-back-wall')[0];
+        const materials = back.material as THREE.MeshLambertMaterial[];
+        // BoxGeometry's +z group is the face.
+        expect(materials[4].map!.repeat.toArray()).toEqual([8, 2]);
+        expect(back.geometry).toBeInstanceOf(THREE.BoxGeometry);
+        expect(named(room, 'home-3d-side-wall')).toHaveLength(2);
+    });
+
+    it('keeps a piece hidden until its picture arrives, and shows its tint if it never does', async () => {
+        const source = textures(art => art.kind === 'image' && art.image.includes('Chair_Wood'));
+        const room = build(source);
+        const chair = named(room, 'home-3d-card:').find(mesh => mesh.userData['furnitureId'] === 'chair_wood')!;
+        expect(chair.visible).toBe(false);
+        await settle();
+        expect(chair.visible).toBe(true);
+        const material = chair.material as THREE.MeshBasicMaterial;
+        expect(material.map).toBeNull();
+        expect(material.color.getHex()).toBe(getFurnitureDef('chair_wood')!.tint);
+        const table = named(room, 'home-3d-card:').find(mesh => mesh.userData['furnitureId'] === 'table')!;
+        expect((table.material as THREE.MeshBasicMaterial).map).not.toBeNull();
+    });
+
+    it('drops the contact shadows in Light and keeps the room', () => {
+        const room = build();
+        const shadows = room.group.getObjectByName('home-3d-shadows')!;
+        expect(shadows.children.length).toBeGreaterThan(0);
+        room.setShadowsVisible(false);
+        expect(shadows.visible).toBe(false);
+        expect(room.counts().furniture).toBe(4);
+    });
+
+    it('frees every geometry and material, and its own repeated textures, on dispose', async () => {
+        const room = build();
+        await settle();
+        const geometries: THREE.BufferGeometry[] = [];
+        const repeats: THREE.Texture[] = [];
+        room.group.traverse(child => {
+            const mesh = child as THREE.Mesh;
+            if (mesh.geometry) geometries.push(mesh.geometry);
+        });
+        const floor = named(room, 'home-3d-floor').find(mesh => mesh.name === 'home-3d-floor')!;
+        repeats.push((floor.material as THREE.MeshLambertMaterial).map!);
+        const disposed = vi.fn();
+        for (const geometry of geometries) geometry.addEventListener('dispose', disposed);
+        const repeatDisposed = vi.fn();
+        repeats[0].addEventListener('dispose', repeatDisposed);
+
+        room.dispose();
+        expect(disposed).toHaveBeenCalledTimes(geometries.length);
+        expect(repeatDisposed).toHaveBeenCalledOnce();
+        expect(room.group.parent).toBeNull();
+    });
+});
+
+describe('Home3dRoom — the room follows the editor (ticket #1583, step 3)', () => {
+    it('adds a placed piece and drops a removed one, keeping every piece that did not move', () => {
+        const room = build();
+        const before = named(room, 'home-3d-card:');
+        const chair = before.find(mesh => mesh.userData['furnitureId'] === 'chair_wood')!;
+        const lamp = item('chair_wood', 6, 4);
+        const next: RoomLayout = { ...ROOM, placed: [...ROOM.placed.filter(p => p.furnitureId !== 'table'), lamp] };
+        room.sync(home3dPieces(next));
+        const after = named(room, 'home-3d-card:');
+        expect(room.counts()).toEqual({ furniture: 4, cards: 2, floorDecals: 1, wallDecals: 1 });
+        expect(after).toContain(chair);
+        expect(after.some(mesh => mesh.name === `home-3d-card:${lamp.instanceId}`)).toBe(true);
+        expect(after.some(mesh => mesh.userData['furnitureId'] === 'table')).toBe(false);
+        expect(room.instanceIds()).toEqual(next.placed.map(p => p.instanceId));
+        // The cards that turn to the camera are the ones drawn.
+        expect(room.cardMeshes()).toHaveLength(2);
+    });
+
+    it('frees what a removed piece drew, its contact shadow included', () => {
+        const room = build();
+        const shadows = room.group.getObjectByName('home-3d-shadows')!;
+        const shadowCount = shadows.children.length;
+        const table = named(room, 'home-3d-card:').find(mesh => mesh.userData['furnitureId'] === 'table')!;
+        const disposed = vi.fn();
+        table.geometry.addEventListener('dispose', disposed);
+        room.sync(home3dPieces({ ...ROOM, placed: ROOM.placed.filter(p => p.furnitureId !== 'table') }));
+        expect(disposed).toHaveBeenCalledOnce();
+        expect(table.parent).toBeNull();
+        expect(shadows.children.length).toBe(shadowCount - 1);
+    });
+});
+
+describe('Home3dCursor — the editor cursor in 3D (WCAG 2.4.11, 1.4.1)', () => {
+    function cursor() {
+        const source = textures();
+        const c = new Home3dCursor(ROOM, source);
+        return { c, source };
+    }
+
+    function within(c: Home3dCursor, prefix: string): THREE.Mesh[] {
+        const out: THREE.Mesh[] = [];
+        c.group.traverse(child => {
+            if (child.name.startsWith(prefix)) out.push(child as THREE.Mesh);
+        });
+        return out;
+    }
+    const lines = (c: Home3dCursor) => within(c, 'home-3d-cursor-line:');
+    const bands = (c: Home3dCursor) => within(c, 'home-3d-cursor-band:');
+
+    it('outlines the footprint in white inside black, drawn over everything', () => {
+        const { c } = cursor();
+        c.set({ rect: home3dCursorRect(ROOM, { x: 2, y: 3 }, 2, 1), valid: true, ghost: null });
+        c.frame(0.01, 0, 5);
+        const white = lines(c).filter(mesh => mesh.visible);
+        const black = bands(c).filter(mesh => mesh.visible);
+        expect(white).toHaveLength(4);
+        expect(black).toHaveLength(4);
+        for (const mesh of white) {
+            const material = mesh.material as THREE.MeshBasicMaterial;
+            expect(material.color.getHex()).toBe(0xffffff);
+            expect(material.depthTest).toBe(false);
+        }
+        for (const mesh of black) expect((mesh.material as THREE.MeshBasicMaterial).color.getHex()).toBe(0x000000);
+        expect(Math.min(...white.map(m => m.renderOrder))).toBeGreaterThan(Math.max(...black.map(m => m.renderOrder)));
+    });
+
+    it('keeps the line 2 CSS px wide at any zoom', () => {
+        const { c } = cursor();
+        c.set({ rect: home3dCursorRect(ROOM, { x: 2, y: 3 }, 1, 1), valid: true, ghost: null });
+        c.frame(0.01, 0, 5);
+        const near = lines(c)[0].scale.z;
+        c.frame(0.04, 0, 5);
+        const far = lines(c)[0].scale.z;
+        expect(near).toBeCloseTo(0.02, 12);
+        expect(far).toBeCloseTo(0.08, 12);
+        // The black band is wider than the line on both sides.
+        expect(bands(c)[0].scale.z).toBeGreaterThan(far);
+    });
+
+    it('crosses a refused cell out, so the verdict is a shape and not only a colour', () => {
+        const { c } = cursor();
+        c.set({ rect: home3dCursorRect(ROOM, { x: 2, y: 3 }, 1, 1), valid: true, ghost: null });
+        c.frame(0.01, 0, 5);
+        expect(c.crossed).toBe(false);
+        expect(lines(c).filter(mesh => mesh.visible)).toHaveLength(4);
+        c.set({ rect: home3dCursorRect(ROOM, { x: 2, y: 3 }, 1, 1), valid: false, ghost: null });
+        c.frame(0.01, 0, 5);
+        expect(c.crossed).toBe(true);
+        expect(lines(c).filter(mesh => mesh.visible)).toHaveLength(6);
+    });
+
+    it('carries the piece in hand as a see-through ghost card, turned to the camera', () => {
+        const { c } = cursor();
+        const candidate = { ...item('chair_wood', 3, 2), instanceId: 'home-3d-ghost' };
+        const piece = home3dPiece(ROOM, candidate)!;
+        c.set({ rect: home3dCursorRect(ROOM, { x: 3, y: 2 }, 1, 1), valid: true, ghost: { piece, art: null } });
+        c.frame(0.01, 4, 6);
+        const ghost = c.ghostMesh!;
+        expect(ghost.name).toBe('home-3d-ghost');
+        const material = ghost.material as THREE.MeshBasicMaterial;
+        expect(material.transparent).toBe(true);
+        expect(material.opacity).toBeLessThan(1);
+        expect(material.depthWrite).toBe(false);
+        expect(ghost.position.x).toBeCloseTo(piece.kind === 'card' ? piece.x : 0, 12);
+        expect(ghost.rotation.y).not.toBe(0);
+        // Moving the cursor moves the same ghost; empty hands drop it.
+        const moved = home3dPiece(ROOM, { ...candidate, x: 5 })!;
+        c.set({ rect: home3dCursorRect(ROOM, { x: 5, y: 2 }, 1, 1), valid: true, ghost: { piece: moved, art: null } });
+        expect(c.ghostMesh).toBe(ghost);
+        expect(ghost.position.x).toBeCloseTo(moved.kind === 'card' ? moved.x : 0, 12);
+        c.set({ rect: home3dCursorRect(ROOM, { x: 5, y: 2 }, 1, 1), valid: true, ghost: null });
+        expect(c.ghostMesh).toBeNull();
+        expect(ghost.parent).toBeNull();
+    });
+
+    it('is hidden when the editor shows no cursor, and frees itself on dispose', () => {
+        const { c } = cursor();
+        c.set(null);
+        expect(c.group.visible).toBe(false);
+        const parent = new THREE.Group();
+        parent.add(c.group);
+        c.dispose();
+        expect(c.group.parent).toBeNull();
+    });
+});

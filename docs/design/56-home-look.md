@@ -2,7 +2,8 @@
 
 **Status 2026-10-06: DECIDED, partly built.** Written for ticket #1583
 (part 1) from the owner's playtest of 2026-10-06. Part 3 applied the audit
-(§1.3, "Applied"). Furniture "does not sit on
+(§1.3, "Applied"), and the art ticket landed 31 front-on redraws (§1.3,
+"Redrawn"). Furniture "does not sit on
 the floor", and the Driftwood Table is angled against the floor plane. This
 doc records the planning decisions for #1583. Part 1 builds only the
 projection audit in §1.3. The rest of #1583's tickets build the other
@@ -10,7 +11,8 @@ sections.
 
 Related: doc 22 (home building), doc 31 (decoration objects, especially §2.3
 feet-anchoring and §3's art spec), doc 33 (the plot and its structures),
-doc 48 (the café's 3D view, which §4 reuses).
+doc 48 (the café's 3D view, whose shared parts §4 reuses from
+`shared/lib/three/`; the café's own view was removed on 2026-10-07).
 
 ## 1. Projection
 
@@ -132,12 +134,44 @@ audit knows the new fields: (c) measures what `feet` leaves, (e) clears only
 for a `rotatedTexture`, and that rot-1 view is held to (a), (b), (c) and (f).
 A miss there is `new-art`, because the rot-1 drawing is new art.
 
-The **Driftwood Table keeps 2×2** for now. (b) would allow 2×1, but the
+The **Driftwood Table kept 2×2** in part 3. (b) would allow 2×1, but the
 table has `rotations: 2`. A 2×1 footprint is not square, so at rot 1 it
 stands on 1×2 cells and still draws its 32 px picture, a cell wider than
 the cells it now claims, over cells the shrink just freed. That adds an
 (e) finding to a row that is already `new-art`. Its redraw (the art ticket)
 is the fix, and that ticket can take the footprint to 2×1 as it lands.
+
+**Redrawn 2026-10-06** (#1583, the art ticket). 31 `new-art` pieces were
+redrawn front-on and uploaded under new keys, so the old key still serves
+a rollback (`docs/art/front-redraw-2026-10-06.json` lists them). Most are
+`<Asset>_Front.None`. Each row now draws its new key at 2/3 of the source
+to the nearest px. The chess, card and gummi tables shrank from 2×2 to
+2×1, the cells their shallower art covers. They have one rotation, so they
+never turn.
+
+The Driftwood Table and the camping tent did **not** shrink. Both have
+`rotations: 2`, so at 2×1 they would be non-square. That fails (e), as the
+paragraph above expected, and a turned one already in a save would draw
+over a neighbouring cell. The operator drew them a second time, deep
+enough for a square 2×2: `Table_Driftwood_Deep.None` (art 32×34) and
+`Tent_Camping_Tall.None` (art 32×35). They keep 2×2 and both rotations,
+and mirror at rot 1 like any square piece.
+
+The redrawn ids left `JUDGED_SIDE_FACE`, and only `kotatsu` is still
+there. The re-run reads **240 `ok`, 0 `fix-anchor`, 18 `new-art`**, and
+all 31 redraws are `ok`.
+
+Still open after the redraw:
+
+- **`kotatsu`**: two redraw attempts came out too shallow or too narrow.
+- **The three statues**, under (a). A 32 px statue on one cell needs a
+  wider footprint or a narrower drawing, and a footprint never grows
+  without a decision (§1.2).
+- **(e) only**: `tent`, `carpet_gust`, `tree_town`, `sign_crossroads`,
+  `tent_plain`, `bed`, `rug_long`, `plant_tall`, `stove`, `bench`,
+  `flowerbed`, `trophy_shelf`, `aquarium`. Each draws one art box at
+  every rotation. They need a code rule for rotation, not new art.
+- `floor_tiles` is a placeholder with no art.
 
 ## 2. Home styles
 
@@ -154,7 +188,9 @@ At **tier 0** the plot's tent is chosen by the hero's **evolution line**: it
 draws `objects/Tent_<Species>.None`. If that sheet is not in the live
 manifest, it falls back to the plain tent (`Tent.Flip`, `house-registry.ts`).
 Like every optional sheet (doc 30 §3), the manifest is asked first and a key
-it does not list is never requested.
+it does not list is never requested. **All 16 sheets are on the CDN** since
+2026-10-06 (PixelLab, 120² source drawn at the plain tent's 80²), so the
+rows no longer carry `awaitingArt` and the fallback is only a safety net.
 
 - `<Species>` is the **starter the quiz gave** (one of 16), so evolving does
   not change the tent. That is our call. The brief says "the evolution line",
@@ -175,7 +211,8 @@ it does not list is never requested.
 
 ## 4. 3D view
 
-A second renderer for the home, in the café's pattern (doc 48). It uses
+A second renderer for the home, in the pattern the 3D café set (doc 48;
+the café itself is 2D only since 2026-10-07). It uses
 **three.js**, with each furniture piece drawn as an **upright card**
 standing on a 3D floor. The camera is limited to a **front arc**, so a card
 is never seen edge-on.
@@ -183,7 +220,83 @@ is never seen edge-on.
 - **Editing works in both views** through the same `HomeEditorStore`
   (`core/services/home/home-editor.store.ts`). A placement made in 3D is the
   same `PlacedItem`, and the same rules check it.
-- **The toggle is device-local**, like `CafeRendererPreferenceService`, and
+- **The toggle is device-local**, as the café's renderer choice was, and
   **2D is the default**.
 - **Nothing is reachable only in 3D.** Every verb, station and piece works
   in 2D. The 3D view is a way of looking at the home, not a second home.
+
+**Built (2026-10-06, ticket #1583 steps 2 and 3): the view, and editing in
+it. `BALANCE.home3dEnabled` is on since step 3; 2D stays the default.**
+
+- **The toggle** is a native button in the home editor, "3D view", with
+  `aria-pressed` and its own bindable action `home.view-3d` (V / L3). The 3D
+  view's bar mirrors it with "2D view", and Escape, B and V lead back too.
+  The choice is stored in `localStorage` `pmd:home-renderer`
+  (`HomeRendererPreferenceService`), never in the save or on the wire. An
+  editor opened by a player who left it in 3D opens in 3D. On a device that
+  fails the gate (`core/services/home/home-3d-capability.ts`: save-data, or no
+  WebGL 2) the button is disabled and the reason is shown beside it. With the
+  flag off, neither the button nor its Controls row exists.
+- **The surface** is `Home3dOverlayService`, a `FullViewHost`. Its overlay's
+  `@defer` is the only import of `features/home-3d/`, which
+  `home-3d-chunk.spec.ts` holds under 155 KB gzip. The lifecycle is the
+  lake's and was the café's: Phaser's loop is parked, and on the way out everything is disposed,
+  the context is force-lost, and the loop is woken.
+- **The room** is the 2D room in world units (`home-3d-layout.ts`, three-free).
+  The floor is one plane, repeated per cell, using the room's swatch or the
+  style default. The back wall is a box extruded behind the two-cell face.
+  The side walls are low and the front is open. Standing pieces are cards
+  that turn about Y only, anchored at `propDrawBox`'s feet. Rugs and floor
+  pieces are floor decals, wall pieces are face decals, and surface items
+  stand on their host's top. Residents are `PmdBillboard`s.
+- **The camera** keeps to ±0.7 rad azimuth and 0.6–1.1 rad polar
+  (`home-3d.config.ts`; `PmdOrbitCamera` gained optional azimuth limits).
+  Reduced motion snaps it. Density is capped at 2×, or 1× in Light, through
+  the shared `ThreeQualitySettingService`.
+- **Accessibility:** the canvas is focusable, `role="img"`, and named by a
+  description of the room that does not change with the camera. It has a
+  two-tone focus ring.
+
+**Editing in 3D (step 3).** The editor is the same `HomeEditorComponent`,
+docked inside the full view with no scrim (`docked` input), so every verb,
+key and button is the 2D editor's; the 2D copy under the surface stands
+down and its live region goes quiet. No rule moved into the view.
+
+- **Picking** is `THREE.Raycaster` (`home-3d-pick.ts`), the codebase's
+  first: pointer → ray → `home3dPickCell` (three-free) → a cell for the
+  same store calls the 2D scene makes. Hover is `previewAt`; a click or a
+  one-finger tap is `placeAt` with a piece in hand and `setCursor` without.
+  A cell outside the room goes to `placeAt`, which refuses it out loud.
+- **The cursor** is a floor outline, 2 CSS px of white inside a black band,
+  drawn over everything; a refused cell is crossed out, so the verdict is
+  never colour alone (2.4.11, 1.4.1). The piece in hand is a ghost card.
+- **Input.** Arrows, W/A/S/D and the d-pad move the cursor; Enter and A
+  place. Right-button drag, two fingers and the right stick orbit; the
+  wheel, a pinch and the triggers zoom (the triggers only while no list has
+  focus to page with them). A one-finger drag does nothing. Every gesture
+  has a named camera button (2.5.7), and the touch d-pad stays.
+- **Escape and B** go back to 2D with the editor still open and the piece
+  still in hand; focus returns to the "3D view" button.
+
+**Why the camera is not on Q/E/R (owner decision, 2026-10-06).** The brief
+for step 3 asked for Q/E to rotate the camera and R to recentre it. In the
+editor those keys are taken: Q/E switch its panes (`DIALOG_TAB_*`, as in
+every tabbed dialog) and R turns the piece in hand (`HOME_ROTATE`). Giving
+them to the camera only while the canvas had focus was considered and
+rejected by the owner: **one key must never do two things depending on
+where focus is.** So the camera has its own remappable actions, listed in
+Controls under "Home in 3D" and in the docked editor's legend:
+
+| Action | Keyboard | Pad | Touch |
+| --- | --- | --- | --- |
+| `home3d.camera-left` / `-right` (orbit) | Z / X | right stick (an axis, named in Controls; not a button) | orbit buttons, two-finger drag |
+| `home3d.camera-zoom-in` / `-out` | = / - | RT / LT | zoom buttons, pinch |
+| `home3d.camera-recentre` | C | R3 | Recentre |
+
+The Controls group `home3d` holds the camera beside the editor's actions
+and the pane tabs and pages, so a remap that would give one key two
+meanings in the 3D view is refused by name — Q or E for the orbit, R for
+the recentre, and the other way round. The triggers are shared with list
+paging by design (a shipped overlap, not a collision): they zoom only while
+no list has focus. With `home3dEnabled` off, the section is not listed.
+

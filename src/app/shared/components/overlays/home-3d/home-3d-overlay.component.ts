@@ -1,0 +1,185 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject } from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
+
+import { Home3dOverlayService } from '../../../../core/services/home/home-3d-overlay.service';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
+import { Home3dViewComponent } from '../../../../features/home-3d/home-3d-view.component';
+import { FullViewComponent } from '../full-view/full-view.component';
+import { HomeEditorComponent } from '../home-editor/home-editor.component';
+
+/**
+ * The home in 3D, full view (ticket #1583) — the 3D half of the home
+ * editor's 2D/3D toggle. The same chrome as the pond's lake and the 3D café
+ * (`FullViewComponent`: the pane's zoom, the modal gate that stands the
+ * walker and the 2D editor down, the pad claim, the focus trap and its
+ * return, Escape), opened through `Home3dOverlayService`.
+ *
+ * Step 3 edits here. The editor itself is DOCKED inside the surface, as the
+ * café's planner is: no scrim, the room live beside it, and inside the
+ * focus trap, which would otherwise make it unreachable. It is the same
+ * `HomeEditorComponent` over the same `HomeEditorStore`, so every verb,
+ * key and button is the 2D editor's; the 2D copy under the surface stands
+ * down while this one is up. The surface's claim is `selfDriven`: the
+ * docked editor reads its own d-pad, A and B, as it does over the canvas.
+ *
+ * "2D view" writes the preference back to 2D and takes the surface down.
+ * Escape, the pad's B and the toggle's own binding (V / L3 by default) do
+ * the same — every route out lands in the 2D editor, still open, with the
+ * same piece in hand.
+ *
+ * The view is behind `@defer`, the only import of `features/home-3d`, so
+ * three.js is fetched when a player first switches and never before.
+ */
+@Component({
+    selector: 'app-home-3d-overlay',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [FullViewComponent, Home3dViewComponent, HomeEditorComponent],
+    host: {
+        '(document:keydown)': 'onDocumentKeydown($event)',
+    },
+    template: `
+        <app-full-view class="home3d" labelledBy="home3d-title" [selfDriven]="true" (dismiss)="to2d()">
+            <div class="bar">
+                <div class="bar-info">
+                    <h2 id="home3d-title" class="title">{{ t('story.home.view3d.title') }}</h2>
+                    <p class="intro">{{ t('story.home.view3d.intro') }}</p>
+                </div>
+                <button type="button" class="pmd-button bar-button to-2d" (click)="to2d()">
+                    @if (glyph()) {
+                        <span class="glyph" aria-hidden="true">{{ glyph() }}</span>
+                    }
+                    {{ t('story.home.view3d.to-2d') }}
+                </button>
+            </div>
+            <div class="room">
+                <!-- The one dynamic import site, so three.js stays in the
+                     home chunk and is fetched only when the toggle is used. -->
+                @defer (on immediate) {
+                    <app-home-3d-view (leave)="to2d()" />
+                } @loading (minimum 200ms) {
+                    <p class="room-status" role="status">{{ t('story.home.view3d.loading') }}</p>
+                } @error {
+                    <p class="room-status" role="alert">{{ t('story.home.view3d.load-failed') }}</p>
+                }
+                <!-- The editor, docked over the room with no scrim (the
+                     café planner's way), so the room stays live beside it. -->
+                <app-home-editor [docked]="true" />
+            </div>
+        </app-full-view>
+    `,
+    styles: [
+        `
+            /* Position, zoom and stacking are the full-view chrome's. */
+            :host {
+                display: contents;
+            }
+            .bar {
+                flex: 0 0 auto;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 4px 8px;
+                padding: 4px 8px;
+                background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
+                /* A colour, not --pmd-menu-border (a border-IMAGE value).
+                   White at 0.5 over --hud-panel-bg is >= 4.4:1 (WCAG 1.4.11). */
+                border-bottom: 1px solid rgba(255, 255, 255, 0.5);
+            }
+            .bar-info {
+                flex: 1 1 auto;
+                display: flex;
+                align-items: baseline;
+                flex-wrap: wrap;
+                gap: 2px 10px;
+                min-width: 0;
+            }
+            .title {
+                margin: 0;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+            }
+            .intro {
+                margin: 0;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+                opacity: 0.8;
+            }
+            /* Never under a 44 x 44 CSS px target for touch (2.5.8 asks 24),
+               divided by the zoom. */
+            .bar-button {
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+                padding: 4px 10px;
+                min-width: calc(44px * var(--ui-dialog-zoom-inv, 1));
+                min-height: calc(44px * var(--ui-dialog-zoom-inv, 1));
+            }
+            .glyph {
+                margin-inline-end: 4px;
+                color: var(--pmd-gold, #ffd54a);
+            }
+            .room {
+                position: relative;
+                flex: 1 1 auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+            }
+            .room > app-home-3d-view {
+                flex: 1 1 auto;
+                min-height: 0;
+            }
+            .room-status {
+                margin: 8px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+            }
+        `,
+    ],
+})
+export class Home3dOverlayComponent {
+    private readonly home3d = inject(Home3dOverlayService);
+    private readonly bindings = inject(InputBindingsService);
+    private readonly inputDevice = inject(InputDeviceService);
+    private readonly trans = inject(TranslationService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+    constructor() {
+        const detach = this.home3d.attach();
+        inject(DestroyRef).onDestroy(detach);
+    }
+
+    /** The toggle's binding on the device last touched, or '' with none bound there. */
+    protected glyph(): string {
+        return this.inputDevice.binding(INPUT_ACTIONS.HOME_VIEW_3D);
+    }
+
+    /** Back to the 2D room, remembered for next time. The view wakes Phaser on its way out. */
+    protected to2d(): Promise<void> {
+        return this.home3d.show2d();
+    }
+
+    /**
+     * The toggle's key, mirrored: the same binding that switched to 3D
+     * switches back. Only for a key aimed at the surface (or at nothing), as
+     * the chrome's Escape is — a prompt raised over it keeps its own keys.
+     */
+    protected onDocumentKeydown(event: KeyboardEvent): void {
+        if (event.defaultPrevented || event.repeat || event.isComposing) return;
+        const target = event.target as Node | null;
+        const doc = this.host.nativeElement.ownerDocument;
+        if (target && target !== doc.body && target !== doc.documentElement && !this.host.nativeElement.contains(target)) {
+            return;
+        }
+        if (this.bindings.actionFor(event, [INPUT_ACTIONS.HOME_VIEW_3D]) === null) return;
+        event.preventDefault();
+        void this.to2d();
+    }
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+}

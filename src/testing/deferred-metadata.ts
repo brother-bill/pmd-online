@@ -13,13 +13,13 @@ import {
  * `compileComponents()` that sees it runs it: a dynamic import of every
  * deferred dependency, so that `TestBed.override*` can reach them.
  * `DeferBlockBehavior.Manual` does not stop it — that only holds the block's
- * own trigger. For `Cafe3dOverlayComponent` the dependency is the kitchen
- * view, and its module graph is the save database, the party session, the
- * scene service, the dungeon registry, every restaurant panel and three.js:
- * 1.5s of imports inside the file's first test when the file runs alone, over
- * the 5s default when the full suite shares the CPUs, so that test timed out
- * (2026-09-28, after an unrelated PR added spec files and changed which
- * files share a worker).
+ * own trigger. For a full-view overlay the dependency is its three.js view,
+ * whose module graph can reach the save database, the party session, the
+ * scene service and three.js itself. For the (since removed) 3D café's
+ * overlay that was 1.5s of imports inside the file's first test when the
+ * file ran alone, over the 5s default when the full suite shared the CPUs,
+ * so that test timed out (2026-09-28, after an unrelated PR added spec files
+ * and changed which files share a worker).
  *
  * Use it only in a spec that overrides nothing inside the deferred block and
  * never renders the block's content; that spec then never loads the chunk at

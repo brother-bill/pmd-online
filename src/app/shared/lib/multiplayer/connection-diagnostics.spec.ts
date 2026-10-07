@@ -1,6 +1,8 @@
 import {
     UNKNOWN_LINK,
     connectTimeMs,
+    durationBucket,
+    linkDropCause,
     pingSpread,
     relaySocketState,
     summarizeLinkStats,
@@ -165,5 +167,47 @@ describe('connectTimeMs', () => {
     it('falls back to our join without a pairing start, and never goes negative', () => {
         expect(connectTimeMs(1_430, 1_000, null)).toBe(430);
         expect(connectTimeMs(900, 1_000, null)).toBe(0);
+    });
+});
+
+describe('durationBucket', () => {
+    it.each([
+        [0, '<1s'], [999, '<1s'],
+        [1_000, '1-3s'], [2_999, '1-3s'],
+        [3_000, '3-10s'], [9_999, '3-10s'],
+        [10_000, '10-30s'], [29_999, '10-30s'],
+        [30_000, '>30s'], [Number.MAX_SAFE_INTEGER, '>30s'],
+    ] as const)('%i ms is %s', (ms, bucket) => {
+        expect(durationBucket(ms)).toBe(bucket);
+    });
+});
+
+describe('linkDropCause', () => {
+    const at = 0;
+    const link = (...steps: [kind: 'ice' | 'connection' | 'signalling' | 'gathering', state: string][]) =>
+        ({ transitions: steps.map(([kind, state]) => ({ at, kind, state })) });
+
+    it('reads no observed connection as unknown', () => {
+        expect(linkDropCause(undefined)).toBe('unknown');
+    });
+
+    it('reads a link still connected, or connected then closed, as graceful', () => {
+        expect(linkDropCause(link(['ice', 'checking'], ['ice', 'connected'], ['connection', 'connected']))).toBe('graceful');
+        expect(linkDropCause(link(['ice', 'connected'], ['ice', 'closed'], ['connection', 'closed']))).toBe('graceful');
+        expect(linkDropCause(link())).toBe('graceful');
+    });
+
+    it('reads a failure since the last connect as ice-failed, over a disconnect', () => {
+        expect(linkDropCause(link(['ice', 'connected'], ['ice', 'disconnected'], ['ice', 'failed']))).toBe('ice-failed');
+        expect(linkDropCause(link(['ice', 'connected'], ['connection', 'failed']))).toBe('ice-failed');
+    });
+
+    it('reads a disconnect that never came back as ice-disconnected', () => {
+        expect(linkDropCause(link(['ice', 'connected'], ['ice', 'disconnected'], ['signalling', 'closed']))).toBe('ice-disconnected');
+    });
+
+    it('forgets what came before the link last connected', () => {
+        expect(linkDropCause(link(['ice', 'failed'], ['ice', 'checking'], ['ice', 'completed']))).toBe('graceful');
+        expect(linkDropCause(link(['ice', 'disconnected'], ['ice', 'connected'], ['gathering', 'complete']))).toBe('graceful');
     });
 });

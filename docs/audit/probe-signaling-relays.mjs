@@ -10,7 +10,8 @@
  *   while two players are pairing; once the WebRTC data channel is open, not
  *   one game message goes through a relay.
  * - **The data channel**: every presence heartbeat, intent and floor event
- *   after that, peer to peer (or via TURN, which we do not configure yet).
+ *   after that, peer to peer, or relayed by our coturn on hub-eu-1 for a
+ *   signed-in pair that cannot connect directly (doc 49 §5, doc 52 §2).
  *
  * This script measures the first leg from wherever it runs. For each relay it
  * opens two sockets and does what Trystero does: one subscribes to a topic,
@@ -26,15 +27,24 @@
  *
  * Nothing about the network path is printed: no IP, no port.
  *
+ * After the table comes a verdict on the list: how many distinct domains
+ * delivered every trial, and which relays delivered none. The list is
+ * healthy while at least `--min-domains` (default 3) domains delivered every
+ * trial and no relay delivered zero. With `--check` an unhealthy list exits 1,
+ * which is how the weekly `probe-signaling-relays.yml` in singularity fails
+ * and mails the owner. The verdict covers the pinned list (or `--relays`);
+ * `--all` adds the defaults to the table, not to the verdict.
+ *
  * Usage (from apps/pmd-online):
  *
  *   node docs/audit/probe-signaling-relays.mjs                 # the relays the app pins
  *   node docs/audit/probe-signaling-relays.mjs --all           # every Trystero default
  *   node docs/audit/probe-signaling-relays.mjs --relays wss://a,wss://b
  *   node docs/audit/probe-signaling-relays.mjs --trials 5 --json
+ *   node docs/audit/probe-signaling-relays.mjs --trials 5 --check --out probe.json
  */
 import { createEvent, defaultRelayUrls } from 'trystero';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { connect as tlsConnect } from 'node:tls';
 import { fileURLToPath } from 'node:url';
 
@@ -46,6 +56,8 @@ const opt = (name, fallback) => {
 };
 const TRIALS = Number(opt('--trials', '3'));
 const TIMEOUT_MS = Number(opt('--timeout', '8000'));
+const MIN_DOMAINS = Number(opt('--min-domains', '3'));
+const OUT = opt('--out', '');
 
 /** The app's pinned list, read from source so the probe cannot drift from it. */
 function pinnedRelays() {
@@ -59,11 +71,8 @@ function pinnedRelays() {
     return [...block[1].matchAll(/'(wss:\/\/[^']+)'/g)].map(m => m[1]);
 }
 
-const relays = opt('--relays', '')
-    ? opt('--relays', '').split(',')
-    : flag('--all')
-      ? [...new Set([...pinnedRelays(), ...defaultRelayUrls])]
-      : pinnedRelays();
+const judged = opt('--relays', '') ? opt('--relays', '').split(',') : pinnedRelays();
+const relays = flag('--all') ? [...new Set([...judged, ...defaultRelayUrls])] : judged;
 
 const median = xs => {
     const s = xs.filter(x => typeof x === 'number').sort((a, b) => a - b);
@@ -192,15 +201,25 @@ async function trial(url) {
     return result;
 }
 
+/**
+ * The domain a relay's operator controls: the hostname's last two labels.
+ * Six relays on one host are one point of failure, so the verdict counts
+ * domains, not URLs. Two labels is wrong for a suffix like `co.uk`, where it
+ * would merge unrelated operators and undercount, never overcount.
+ */
+const domainOf = url => new URL(url).hostname.split('.').slice(-2).join('.');
+
 const rows = [];
+const deliveredCount = new Map();
 for (const url of relays) {
     const trials = [];
     for (let i = 0; i < TRIALS; i++) trials.push(await trial(url));
     const errors = trials.filter(t => t.error).map(t => t.error);
     const good = trials.filter(t => !t.error);
+    deliveredCount.set(url, good.filter(t => t.echoMs !== null).length);
     rows.push({
         relay: url,
-        delivered: `${good.filter(t => t.echoMs !== null).length}/${TRIALS}`,
+        delivered: `${deliveredCount.get(url)}/${TRIALS}`,
         openMs: median(good.map(t => t.openMs)),
         echoMs: median(good.map(t => t.echoMs)),
         accepted: good.some(t => t.ok === true) ? 'yes' : good.some(t => t.ok === false) ? 'NO' : '-',
@@ -208,9 +227,41 @@ for (const url of relays) {
     });
 }
 
+const everyTrial = judged.filter(url => deliveredCount.get(url) === TRIALS);
+const summary = {
+    relays: judged.length,
+    domains: new Set(judged.map(domainOf)).size,
+    domainsDeliveringEveryTrial: new Set(everyTrial.map(domainOf)).size,
+    minDomains: MIN_DOMAINS,
+    relaysDeliveringNone: judged.filter(url => deliveredCount.get(url) === 0),
+};
+const problems = [];
+if (summary.domainsDeliveringEveryTrial < MIN_DOMAINS) {
+    problems.push(
+        `${summary.domainsDeliveringEveryTrial} of ${summary.domains} domains delivered every trial; at least ${MIN_DOMAINS} must`,
+    );
+}
+for (const url of summary.relaysDeliveringNone) problems.push(`${url} delivered 0/${TRIALS}`);
+summary.healthy = problems.length === 0;
+
+const report = { measuredAt: new Date().toISOString(), trials: TRIALS, rows, summary };
+if (OUT) writeFileSync(OUT, `${JSON.stringify(report, null, 2)}\n`);
+
 if (flag('--json')) {
-    console.log(JSON.stringify({ measuredAt: new Date().toISOString(), trials: TRIALS, rows }, null, 2));
+    console.log(JSON.stringify(report, null, 2));
 } else {
     console.log(`signaling relay probe — ${TRIALS} trial(s) each, medians in ms\n`);
     console.table(rows);
+    console.log(
+        `\n${summary.domainsDeliveringEveryTrial} of ${summary.domains} domains delivered every trial` +
+            ` (need ${MIN_DOMAINS}); ${summary.relaysDeliveringNone.length} relay(s) delivered none.`,
+    );
+}
+if (problems.length) {
+    // `::error::` makes each problem an annotation on the run, which is what
+    // the failure mail and the run page show first. Elsewhere it is noise.
+    const prefix = process.env.GITHUB_ACTIONS === 'true' ? '::error::' : 'UNHEALTHY: ';
+    for (const problem of problems) console.error(`${prefix}${problem}`);
+    console.error('Re-probe with --all, then prune or replace in signaling.config.ts.');
+    if (flag('--check')) process.exitCode = 1;
 }

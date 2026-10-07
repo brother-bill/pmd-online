@@ -6,6 +6,12 @@ default. Everything under §5 and §6 is a recommendation that needs an owner
 decision. Nothing in production infra was changed, since singularity-infra
 belongs to another lane._
 
+_**Status, 2026-10-06: decided, and mostly built.** The owner chose **option
+D** (coturn on Hetzner), not the C this doc recommended, and placed it in the
+EU only, on hub-eu-1 (doc 52, 2026-09-30). The diagnostics in §3 reach
+players and Sentry. §5 and §6 mark what was decided and what was built, and
+§7 records the state and the weak points on 2026-10-06 (#1579)._
+
 This doc builds on doc 10's "Signaling, ICE and region latency" section, which
 proposed a measurement matrix and had no numbers yet. The work that came
 before it (PR 383/386/389: reconnect, ordered intents, collision) made a bad
@@ -22,7 +28,7 @@ A party connection has three legs, and each fails in its own way:
 |---|---|---|---|
 | **Signaling** (finding the room, swapping SDP) | Public Nostr relays over WebSocket | How long **joining** takes, and whether it works | Removing the dependence on volunteers (§5 A/B) |
 | **ICE route**, direct | Browser to browser. STUN (Google, Cloudflare) only discovers the address | Latency **during play**, fixed by geography | Nothing. No server sits on this path |
-| **ICE route**, relayed | Nothing. **No TURN is configured**, so these pairs do not connect at all | Whether strict-NAT players can play | Adding TURN (§5 C/D) |
+| **ICE route**, relayed | coturn 4.18 on hub-eu-1 (Falkenstein) at `turn.pmd-online.com`, UDP and TCP 3478. TURN over TLS is staged off. **Signed-in players only**: api-time mints HMAC credentials on `GET /api/pmd/turn-credentials` (TTL 3600 s, bucketed, 10 a minute), and the party room passes them as `turnConfig` (doc 52 §2; `docs/audit/1406-ios-party.md` §5–§6). A guest's strict-NAT pair still does not connect | Whether strict-NAT players can play | Built: option D, EU only (§5). TLS and guests are what is left (§7) |
 
 So the free servers were **not** making play laggy. After `onPeerJoin`,
 no game message touches a relay. They **were** making joining slow and
@@ -34,7 +40,7 @@ Hosting in the EU does not make an NA player faster. A direct NA-to-NA link
 never touches our hosts. A relay's region changes only the few round trips
 of the join. A TURN server's region matters only for pairs that need TURN,
 and for those an EU TURN would *add* a transatlantic detour to an NA-to-NA
-pair (§5).
+pair (§5). That is the trade the owner accepted with option D (doc 52 §2.1).
 
 ## §2 Signaling: what was broken, and the fix
 
@@ -107,6 +113,12 @@ without it.
 Move a relay into `KNOWN_BROKEN_SIGNALING_RELAYS` only when the probe shows
 it cannot signal, not merely that it is slow.
 
+Singularity's `probe-signaling-relays.yml` runs the probe weekly, five
+trials per relay, with `--check`. It fails, and GitHub mails the owner, when
+fewer than three domains of the pinned list delivered every trial or any
+pinned relay delivered none. The run's JSON is its `signaling-probe`
+artifact. It prunes nothing: that is still the re-probe above, by hand.
+
 **Re-probe, 2026-09-30** (doc 52 §3.2 cause 5, ticket 10). Five trials per
 relay, from a US fleet box, pinned list and `--all`. Raw output, the pinned
 relays' NIP-11 `software` and a connect-probe run are in
@@ -159,8 +171,36 @@ never reads `address`, `ip`, `port`, `url`, `relatedAddress` or
 `usernameFragment`. A spec feeds it a report full of addresses and asserts
 that none of them come out.
 
-**Not wired to a surface yet** (out of this change's scope, see §6):
-the method exists and is unit-tested, but nothing calls it outside specs.
+**Wired to three surfaces** (doc 52 §4 and its ticket 9, and #1406's
+ticket 1):
+
+- **Party Status.** The Connection diagnostics view
+  (`party-diagnostics-panel.component.ts:315`) shows the snapshot and copies
+  it without the room id. **Copy connection report**
+  (`party-status-dialog.component.ts:551`) copies it with the round's game
+  state and the latest event-log entries.
+- **The issue report.** `IssueReportService.prepare` reads it
+  (`issue-report.service.ts:55`), and the send attaches `issue-summary.json`
+  and `mp-event-log.json` (`issue-report.ts:429-437`).
+- **Sentry, sent without asking.** A failed join raises one
+  `party/connectivity` warning, `Party connection failed: <category>`
+  (`mp-event-log.service.ts:188-195`, `pairingFailure`). It is tagged by
+  `failureTags` (`:202-215`) with enums only: `turn`, `intent`,
+  `relay_gathered`, `local_types` and `sockets_open`. §7.3 says how to read
+  them. A `join` that reaches a relay and finds nobody within
+  `BALANCE.partyJoinNoPeerMs` (30 s) is the `no-peer` category (#1627).
+- **Sentry outcomes (#1627).** One session in five
+  (`BALANCE.connectivityOutcomeSampleRate`) sends an info-level
+  `Party connection paired`, tagged `ttfp` (the attempt's first
+  `onPeerJoin` since `beginAttempt`, bucketed), `route` and the failure tags
+  minus `sockets_open`. A connected peer that leaves is logged as
+  `link-drop` (`graceful`, `ice-disconnected`, `ice-failed`, or `unknown`
+  with no observed connection), and `link-recovered` if the same id is back
+  within `BALANCE.partyLinkRecoverWindowMs` (60 s). When that window closes
+  the drop is sent as a `Party link dropped: <cause>` warning tagged
+  `route`, `turn`, `recovered`, `recover_ms`, `was_host` and, for the floor
+  host, `migration_ms`. Every tag is an enum or a bucket
+  (`durationBucket`: `<1s`, `1-3s`, `3-10s`, `10-30s`, `>30s`).
 
 ## §4 Time-to-connect, measured end to end
 
@@ -203,12 +243,33 @@ an EU location.
 What STUN already gives: the four configured STUN servers are only asked
 for an address, never relay traffic, and are fine as they are.
 
+**Decided, 2026-09-30 (doc 52).** The table above is the option set as it
+was proposed. What each option came to:
+
+- **A: shipped, and still the signaling.** The 2026-09-30 re-probe found all
+  six pinned relays delivering 5/5 (§2).
+- **B and B': not built.** Nothing has needed them yet.
+- **C: not chosen.** Doc 52 §6 keeps the swap cheap: only api-time's
+  minting would change.
+- **D: chosen and built, in the EU only.** coturn runs on hub-eu-1, not a
+  new box, with no NA box. hub-eu-1's firewall now carries TURN rules beside
+  its operator-only SSH rule, so the "nothing public" constraint above no
+  longer holds (doc 52 §2.2). §7.1 has the configuration.
+
 ## §6 Recommendation and follow-ups
+
+Each item is marked with what became of it by 2026-10-06.
 
 1. **Done here:** pin the relays (§2), a reproducible probe
    (`probe:signaling`, `probe-party-connect.mjs`), and the sanitized
    diagnostics model and method (§3).
-2. **Measure before buying TURN.** Wire `connectionDiagnostics()` to
+2. _**Decided and built, but the measurement was not run.** The hook
+   lives in both candidate places. `__pmdTestApi.partyConnectivity()` sits
+   behind the debug-hooks gate (#1406), and Party Status has its diagnostics
+   view and Copy connection report (§3). The owner bought TURN on
+   2026-09-30 without waiting for the matrix, and doc 10's matrix has still
+   not been run (§7.2, item 1)._
+   **Measure before buying TURN.** Wire `connectionDiagnostics()` to
    something a real player can trigger and send us. Then run doc 10's
    matrix (NA-NA, EU-EU, NA-EU; 50 cold joins each) and count
    `route: unknown` joins that never paired, which is the TURN-shaped
@@ -217,21 +278,229 @@ for an address, never relay traffic, and are fine as they are.
    outside this change's file lease, reachable only behind `?debug`), or a
    "copy connection report" row on the #819 party status screen (a UI
    change, with i18n).
-3. **If more than a few percent of joins fail on route:** option **C**
+3. _**Superseded.** The owner chose D, not C (§5). The rest of this item
+   was built as written: `turnConfig` carries the TURN entry and Trystero's
+   STUN stays (`party-session.service.ts:1027-1037`), and the ICE policy is
+   the default._
+   **If more than a few percent of joins fail on route:** option **C**
    (Cloudflare TURN via an api-time credentials endpoint) before D. It is
    pay-per-GB, needs no public ports and no region choice, and costs cents
    at this traffic. Pass it through `turnConfig`, which keeps Trystero's
    STUN, and never force relay-only.
-4. **If public relays keep rotting:** option **B**, one strfry with an
+4. _**Not needed so far.** The 2026-09-30 re-probe pruned nothing (§2).
+   #1630 runs that probe weekly in CI, so the next rot shows up there._
+   **If public relays keep rotting:** option **B**, one strfry with an
    ephemeral-only write policy, placed behind the tunnel on the k3s cluster
    rather than on the prod cpx11. Add it to `PARTY_SIGNALING_RELAYS`
    alongside the public ones, never instead of them.
-5. **For #819:** the status screen's `unavailable` state reads
+5. _**Half done.** The diagnostics view and the connection report name the
+   route (direct LAN, direct through NAT, relayed). `unavailable` is still
+   set only when `joinRoom` throws (`party-session.service.ts:1047-1052`).
+   A join that never pairs raises no callback at all, and only the probe's
+   per-side diagnosis tells `no-pairing` from `no-signalling`
+   (`docs/audit/1406-ios-party.md` §3.2, §5). In the app the player still
+   just waits, with no error shown._
+   **For #819:** the status screen's `unavailable` state reads
    `signalingUnavailable`, which today is set only when `joinRoom` throws.
    Do not derive it from "relay sockets open", because §4 shows sockets can
    be open and useless. A useful signal is "no peer within
    `partyRejoinPeerWaitMs` while the room is expected to be occupied". Show
    `route` as Direct/Relayed once TURN exists.
-6. **Trystero upgrade:** 0.25.4 is now safe for relay selection, since the
+6. _**Not done.** The lockfile still resolves Trystero 0.25.2._
+   **Trystero upgrade:** 0.25.4 is now safe for relay selection, since the
    list is ours. Its STUN defaults and `getRelays` are byte-identical to
    0.25.2.
+
+## §7 State on 2026-10-06 (#1579)
+
+_Written 2026-10-06 for #1579, docs only. The infra facts are singularity-infra
+`main` at `ec669c4`, as `docs/audit/1406-ios-party.md` §5–§6 read them on
+2026-10-04; the infra repo was not re-read for this section. Code lines are
+pmd-online at `fa44aa44`, and Trystero's are `@trystero-p2p/core` 0.25.2's
+`dist/`._
+
+### §7.1 What is configured
+
+| | State | Source |
+|---|---|---|
+| Relay | coturn 4.18 (`coturn/coturn:4.18.0`) on hub-eu-1, the Hetzner cx33 in Falkenstein. It shares the box with the k3s control plane, Flux, CNPG and the CI runner. Reached at `turn.pmd-online.com`, a DNS-only record | audit §6; doc 52 §2.1–§2.2 |
+| Listeners | UDP 3478 and TCP 3478. TURNS (5349, and 443 through `aux-server`) is merged but staged off with `tls.enabled: false` | audit §5; doc 52 §2.2 |
+| Relay range | **49152–50151, 1,000 ports.** Terraform defines 49152–59151, but that apply is pending, and `relayPorts.max: 50151` holds coturn to the live rule. That is about **25 signed-in party clients at once** (§7.2, item 7) | audit §5–§6; doc 52 §2.2 |
+| Quotas | `user-quota` 120, `total-quota` 9000. `max-bps` is 262,144 B/s per allocation and `bps-capacity` is 6,250,000 B/s for the server. Both are provisional, because relayed traffic has never been measured | audit §5–§6 |
+| Credentials | `GET /api/pmd/turn-credentials` on api-time, bearer only. HMAC-SHA1 TURN REST credentials with a 3600 s TTL. The expiry is bucketed to TTL/4, so a re-fetch inside a bucket reuses the username, and the route allows 10 a minute per user. The client answers within 1.5 s and lets the fetch run on to 8 s. It refreshes at 75% of the TTL and retries every 60 s (`balance.config.ts:360-363`) | doc 52 §2.4; `turn-credentials.service.ts` |
+| Client | `turnConfig: [turnServerOf(turn)]` beside the pinned `relayConfig`, under the default ICE policy (`party-session.service.ts:1027-1037`). A late or refreshed set goes in through `applyTurnCredentials` (`:490-492`) | doc 52 §2.4 |
+| Runbook | Checks A–D have empty result rows: A is the `turnutils_uclient` smoke, then the denied-private-peer and expiry checks, and D is TLS. Recording them is #1626 | audit §5–§6; doc 52 header |
+| Production | **The owner's connection report on 2026-10-06 read `turn: ok` on a direct route.** api-time production therefore mints credentials, which answers the audit's open "200 or `503 turn_unconfigured`" question (§5). ICE chose a direct pair because one existed, as designed. No relayed pair has been seen in production yet | the owner's report, in #1579 |
+
+### §7.2 The weak points
+
+1. **Time to first peer is unmeasured in production.** The only numbers are
+   from the lab. On one machine, the pinned relays pair in 0.26 s (§4).
+   WebKit over a TURN-only relay pairs in 1.39–1.43 s (audit §3.3). A reload
+   gets back to a link in 9.7 s (audit §3.5). `firstPeerAfterJoinMs` exists
+   (§3), but it leaves a device only when a player copies or sends a report.
+   Sentry hears only about failures (§7.3). So the join time and the share
+   of relayed pairs have no production sample at all, and a failure count
+   has no denominator. #1627 adds the telemetry, and #1632 reads it.
+2. **Guests have no relay.** `TurnCredentialsService` returns `signed-out`
+   before it fetches (`turn-credentials.service.ts:111-112`), and the
+   endpoint is bearer-only by design (doc 52 §2.4). Party play needs no
+   sign-in. A guest's strict-NAT pair therefore gathers 0 relay candidates
+   and fails exactly as it did before TURN. Every player in the #1406 e2e
+   runs read `turn: signed-out` (audit §4). Opening TURN to guests means a
+   `@Public()` route with a per-IP throttle. That is a product and cost call
+   (doc 52 §6; audit §8), and it is #1633, which waits for #1632's numbers.
+3. **TLS is off.** There are 0 TURNS listeners. A network that blocks UDP
+   and TCP 3478 but allows 443 gets no relay, even for a signed-in player.
+   The chart, the Secret name and the 443 aux listener are all merged. What
+   is missing is the certificate (its Cloudflare DNS-01 token) and the
+   switch. That is #1631, the owner's infra step after #1626.
+4. **Late credentials miss the 20-offer pool.** Trystero builds 20 pooled
+   offers at warmup, using the config of that moment (`offer-pool.mjs:5`,
+   `poolSize = 20`). A set that lands after the 1.5 s answer bound reaches
+   `config.turnConfig` and the connected peers only
+   (`party-session.service.ts:473-489`). Under a forced-relay diagnostic,
+   4/4 joins failed whenever the late side's pooled offer was the one used
+   (audit §3.4). Under the default policy this needs the far side to have no
+   relay either (a guest, item 2), and that case is unmeasured (audit §8,
+   E3). #1625 prefetches the credentials before the join, so the pool is
+   built with a relay.
+5. **No ICE restart.** Trystero closes a connection 5 s after it reads
+   `disconnected` (`peer.mjs:4`, `disconnectedCloseDelayMs = 5e3`;
+   `:185-189`), and nothing in the app calls `restartIce()`. A Wi-Fi to
+   cellular hand-off or a NAT rebinding therefore loses the link. The party
+   gets it back only by a fresh pairing inside the rejoin window
+   (`partyRejoinWindowMs`, 45 s, `balance.config.ts:283`), never by
+   renegotiating the same connection. The refreshed TURN set that
+   `setConfiguration` installs for an ICE restart (doc 52 §2.4) has no
+   restart to serve.
+6. **Election waits on `onPeerLeave`.** The floor host is the lowest id
+   among the peers on the floor (`floor-sync.service.ts:2460-2489`).
+   `peersOnFloor()` reads `peers()` (`party-session.service.ts:2433-2437`),
+   and a peer leaves that map only in `onPeerLeave` (`:1489`, deleted at
+   `:1509-1510`). Stale presence (`partyPresenceStaleMs`, 10 s,
+   `balance.config.ts:323`) only marks HP as last-known. A host whose link
+   has died keeps the floor until Trystero gives up on it. That takes the
+   5 s close in item 5, after however long ICE takes to call the link
+   `disconnected`.
+7. **The hard-coded pool costs 40 allocations per client.** That is 20
+   pooled offers × 2 TURN URLs, flat across party sizes 1, 2 and 4 (measured
+   2026-09-30, audit §6). `poolSize` is a module constant, and Trystero
+   exposes no option for it. The live 1,000 ports therefore hold about 25
+   signed-in clients in party rooms at once, whatever `total-quota: 9000`
+   says. A third URL (`turns:`, once TLS is on) makes it 60 per client,
+   which is about 16 clients on the live range. The 10,000-port range
+   #1626 opens holds about 166 (the chart assumes 150).
+8. **One-shot upstream actions.** These are peer-to-host game messages,
+   each sent once, with no sequence number, no ack and no resend. Doc 39
+   covers this class. Each one is a bare `void x.send(...)` in
+   `party-session.service.ts`:
+   - `runStart` (`:1075`, `:1081`) and `missionReq` (`:1160`, `:1162`);
+   - `stairsVote` and `stairsRdy` (`:1246-1249`);
+   - `sparBets` (`:1271-1272`) and `homeSnap` (`:1401-1403`);
+   - `emote` (`:1262-1263`) and `chat` (`:1410-1411`).
+
+   A frame lost on a link that drops (item 5), or sent to a host that has
+   already gone (item 6), is simply gone, and neither side notices. TURN
+   does not change this. A data channel retransmits while its link lives,
+   relayed or not, and loses what it held when the link closes.
+
+The owner's infra steps are tickets, not weak points: #1626 (the full relay
+range, and runbook checks A–D, including credential expiry) and #1631 (TURN
+over TLS). api-time's
+`PMD_TURN_SECRET` and `PMD_TURN_URLS` are done: the owner's report read
+`turn: ok` (§7.1).
+
+### §7.3 What to measure from Sentry, and how
+
+The only production signal sent without asking is the `party/connectivity`
+warning (§3). It comes from `captureDegradation`
+(`crash-report.service.ts:327-339`), with fingerprint `[where, message]`, so
+each failure category is one issue: `Party connection failed: pairing`,
+`password`, `join-error`, `unavailable` or `no-peer`. One device sends each category at
+most once per session, within the cap of 20 distinct reports a session.
+Since #1627 the same path carries the sampled info-level
+`Party connection paired` and the `Party link dropped: <cause>` warnings
+(§3), each once per session per message.
+
+**How.** In the `pmd-online` project, search `where:party/connectivity`. In
+Discover, put `count()` against `message`, `turn`, `relay_gathered`,
+`local_types`, `sockets_open`, `intent`, `browser.name`, `os.name` and
+`release`. Use only releases that carry the tags (`failureTags`, #1406's
+ticket 1). No user is ever set, so count events, never users. `turn` is
+the outcome of the page's latest credential fetch
+(`mp-event-log.service.ts:480-484`), so a join served from the cache carries
+the outcome of the fetch that filled it.
+
+**How to read it:**
+
+| Tags | Means | Cure |
+|---|---|---|
+| `sockets_open: 0` | Signaling never opened | §2, not TURN |
+| `turn: signed-out` | A guest | None as deployed (item 2). This count is the size of the guest question |
+| `turn: ok`, `relay_gathered: no` | Credentials present, but no relay candidate: 3478 blocked, or an allocation refused because the ports or quota ran out | TLS (item 3, #1631), or the relay range (item 7, #1626) |
+| `turn: ok`, `relay_gathered: yes`, `pairing` | A relay was gathered and the pair still failed | Look at the far side, then the pool (item 4) |
+| `turn: none` (no fetch had ended when the join failed) or `timeout` (no answer within 8 s) | Late or missing credentials | Item 4; run audit E3 |
+| `turn: unconfigured` or `error` | api-time | The api-time env |
+
+**What Sentry can answer since #1627.** A failure rate is
+`count(Party connection failed: *)` against `count(Party connection paired) / 0.2`
+(the paired event is sampled, the failures are not). `ttfp` gives the
+production join time (item 1) and `route` the share of relayed pairs. A wrong
+code or dead hosts read as `no-peer`. Link drops read by cause, with
+`recovered` and, for a host, `migration_ms`. A drop and a paired event are
+each sent once per session, so they count sessions that saw one, not drops.
+Breadcrumbs still carry only `{event, attempt}`. #1628 makes the
+issue report's connectivity facts searchable tags, and adds intent-delivery
+counts. #1632 reads two weeks of both into this section. Until then, the
+two-phone matrix (audit §8, E2) is the only way to see a relayed pair work.
+
+### §7.4 Why pmd-world does not carry dungeon parties
+
+The world relay already reaches every signed-in player over 443, so it looks
+like a fallback for a pair ICE cannot connect. It is the wrong one:
+
+- **It has the same sign-in gate as TURN.** A world ticket needs a bearer
+  (doc 50 §8, `:727`). "Guests have no account and so cannot enter. They
+  keep P2P parties" (doc 50 `:740`). The players TURN cannot reach (item 2)
+  are the ones pmd-world cannot reach either.
+- **It is EU-only.** It runs as one replica on hub-eu-1 (doc 50 `:144`). A
+  US player is 90–150 ms each way, which doc 50 itself calls not fine for
+  combat, and "one more reason dungeons stay P2P" (`:147-151`). TURN puts
+  that detour only on the pairs that need it. A world relay would put it on
+  every pair.
+- **Its frames are 4 KB.** A bigger frame is dropped with a strike
+  (`WORLD_MAX_FRAME_BYTES = 4096`, doc 50 §10.1, `:764`). The relay fans out
+  only the `WORLD_ACTIONS` allow-list (presence, chat, emote, the two invite
+  actions and rhythm; `libs/pmd-contracts/src/world.ts:167-176` in the
+  superproject). Floor sync, snapshots and combat
+  outcomes are none of those. Carrying them would take chunking and a new
+  allow-list on a server whose design is that it never simulates the game.
+- **Doc 50 lists it as "Not planned".** "A party larger than 8: the party
+  itself on a relay" (§15, `:941`).
+- **TURN over TLS on 443 is the cheaper cure** for the case the world relay
+  would fix: a network that allows only 443. It is merged and staged off
+  (item 3), and turning it on is #1631. It needs a certificate and a values change, not a new transport.
+
+### §7.5 Children of #1579
+
+| Ticket | What | Weak point | After |
+|---|---|---|---|
+| #1624 | Bring doc 49 up to date: this section | — | — |
+| #1625 | Prefetch TURN credentials before a party join, so the offer pool is built with a relay | 4 | — |
+| #1626 | TURN relay: open the full 49152–59151 port range, and record runbook checks A–D, including credential expiry. The owner's infra step | 7 | — |
+| #1627 | Connectivity outcome telemetry: sampled success, no-peer, time to first peer, link drops and host migration | 1 | — |
+| #1628 | Issue report: intent-delivery counts and searchable connectivity tags | 1, 8 | — |
+| #1629 | Co-op: a quiet sync chip while intents are unacknowledged, and a notice when delivery gives up (doc 39 §2.12) | 8 | — |
+| #1630 | Run the signaling-relay probe weekly in CI, and fail when the pinned list rots (§2) | — | — |
+| #1631 | TURN over TLS (phase B): TURNS on 5349 and 443. The owner's infra step | 3 | #1626 |
+| #1632 | Read two weeks of connectivity telemetry from Sentry into this section, and decide the next relay steps | 1 | #1627 |
+| #1633 | Guest TURN: relay credentials for signed-out players | 2 | #1632 |
+
+**Known weak points with no ticket, waiting for #1632's data:**
+
+- an ICE restart before Trystero's 5 s close (item 5);
+- the floor election dropping a host whose presence is stale, rather than
+  waiting for `onPeerLeave` (item 6);
+- the 20-offer pool (item 7). It is hard-coded in Trystero 0.25.2, so
+  changing it needs an upstream change.

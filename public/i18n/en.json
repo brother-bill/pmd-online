@@ -1190,7 +1190,7 @@
             },
             "announce": {
                 "bag": "Crafted {{qty}} {{item}}.",
-                "storage": "Crafted {{qty}} {{item}}. Your bag is full, so it went to storage.",
+                "storage": "Crafted {{qty}} {{item}}. It went to storage.",
                 "owed": "Crafted {{qty}} {{item}}. There is no room for it yet; it will be waiting when you are back in town.",
                 "declined": "Crafted {{qty}} {{item}}, and left it behind.",
                 "wardrobe": "Crafted {{item}}. It is in your wardrobe now."
@@ -3202,7 +3202,8 @@
                     "pick-up": "Pick up",
                     "undo": "Undo",
                     "done": "Done",
-                    "decorate": "Decorate"
+                    "decorate": "Decorate",
+                    "view-3d": "3D view"
                 },
                 "hint": {
                     "touch": "Tap a square to move the cursor, then use the buttons below."
@@ -3233,7 +3234,14 @@
                     "room": "Next room",
                     "back": "Back",
                     "put-back": "Put back",
-                    "close": "Close"
+                    "close": "Close",
+                    "orbit": "Orbit",
+                    "zoom": "Zoom",
+                    "recentre": "Recentre"
+                },
+                "view-3d-off": {
+                    "save-data": "The 3D view is off because this browser asked to save data.",
+                    "no-webgl": "The 3D view needs WebGL 2, which this device does not offer."
                 }
             },
             "deed": {
@@ -3524,6 +3532,29 @@
                 "tent_phanpy": {
                     "name": "Phanpy Tent"
                 }
+            },
+            "view3d": {
+                "title": "Your home in 3D",
+                "intro": "Decorate your room in 3D. Everything you place here is in the 2D view too.",
+                "to-2d": "2D view",
+                "loading": "Building the room.",
+                "load-failed": "The 3D view could not load. The 2D view still works.",
+                "interrupted": "The 3D view stopped because the graphics device was reset.",
+                "recentre": "Recentre camera",
+                "controls": "Aim with the arrow keys, W A S D or the d-pad, or point at the room; Enter, A, a click or a tap places. Orbit with {{orbit}}, a right-button drag, two fingers or the right stick. Zoom with {{zoom}}, the wheel, a pinch or {{zoomPad}}. {{recentre}} recentres. Escape or B goes back to 2D.",
+                "description": "{{room}} in three dimensions, {{w}} by {{h}} squares. Furniture: {{pieces}}. Residents: {{residents}}.",
+                "several": "{{item}} ({{count}})",
+                "none": "none",
+                "no-room": "There is no room to show in 3D.",
+                "camera": {
+                    "label": "Camera",
+                    "orbit-left": "Orbit the camera left",
+                    "orbit-right": "Orbit the camera right",
+                    "raise": "Raise the camera",
+                    "lower": "Lower the camera",
+                    "zoom-in": "Zoom in",
+                    "zoom-out": "Zoom out"
+                }
             }
         },
         "fishing": {
@@ -3563,11 +3594,11 @@
                 "berryStored": "You fished up a {{item}}! The bag is full, so it goes to Kangaskhan Storage.",
                 "furniture": {
                     "hauled": "You haul up a {{item}} — waterlogged but sound. Whiscash dries it off and it goes in your bag.",
-                    "stored": "You haul up a {{item}} — waterlogged but sound. Your bag is full, so Whiscash dries it off and sends it to Kangaskhan Storage."
+                    "stored": "You haul up a {{item}} — waterlogged but sound. Whiscash dries it off and sends it to Kangaskhan Storage."
                 },
                 "furnitureDup": "More flotsam you already own — Whiscash trades it for {{n}} Poké.",
                 "material": "Flotsam for the workbench! You fish up {{item}} ×{{n}}. It goes in the bag.",
-                "materialStored": "Flotsam for the workbench! You fish up {{item}} ×{{n}}. The bag is full, so it goes to Kangaskhan Storage.",
+                "materialStored": "Flotsam for the workbench! You fish up {{item}} ×{{n}}. It goes to Kangaskhan Storage.",
                 "lines": "A tangle of old line — one of Whiscash's! ({{n}}/{{total}} found)",
                 "held": "You fished up a {{item}}, but your bag and storage are both full — Whiscash is holding it for you. Make room and it's yours."
             },
@@ -3888,6 +3919,9 @@
             },
             "enemy-near": "⚔ enemy near",
             "enemy-near-label": "Enemy in combat range",
+            "syncing": "Syncing…",
+            "syncing-label": "Sync with your party",
+            "reconnecting": "Reconnecting…",
             "floor-host-label": "Floor host",
             "you-host": "You host this floor",
             "mute": "Mute {{name}} in chat",
@@ -4949,6 +4983,60 @@
                 "clockRefused": "Couldn't match the beat with your party, so this dance is yours alone.",
                 "failed": "The music stopped for too long, so your dance was scored where it stopped.",
                 "settled": "You already danced to this song with your party. Here is how it went."
+            },
+            "lobby": {
+                "chooseTitle": "Dance with the star",
+                "chooseBody": "Other dancers are on the floor. Dance together, or on your own?",
+                "open": "Open a dance lobby",
+                "joinLobby": "Join {{name}}'s lobby",
+                "joinSong": "Join the song",
+                "alone": "Dance alone",
+                "title": "Dance lobby",
+                "count": "{{count}} of {{capacity}} dancers",
+                "host": "Host",
+                "statusReady": "Ready",
+                "statusWaiting": "Not ready",
+                "ready": "Ready",
+                "start": "Start",
+                "readyHint": "The song starts when everyone is ready, or when the host starts it.",
+                "countdown": "Everyone's ready! Starting in {{sec}}…",
+                "started": "The song started — join now?",
+                "full": "That lobby is full. Dance alone instead?",
+                "incompatible": "That lobby is dancing to a different version of this song.",
+                "closed": "The lobby closed.",
+                "fullSolo": "That dance was full, so this one is yours alone.",
+                "opened": "You opened a dance lobby.",
+                "joined": "You joined {{name}}'s lobby.",
+                "memberJoined": "{{name}} joined the lobby.",
+                "memberJoinedMany": "{{count}} dancers joined the lobby.",
+                "memberReady": "{{name}} is ready.",
+                "memberReadyMany": "{{count}} dancers are ready.",
+                "memberLeft": "{{name}} left the lobby.",
+                "memberLeftMany": "{{count}} dancers left the lobby.",
+                "startingIn": "Starting in {{sec}}.",
+                "startedWithoutYou": "The song started without you.",
+                "floorNotice": "{{name}} opened a dance lobby — talk to the star to join.",
+                "nameplate": "{{name}}'s lobby · {{count}}/{{capacity}}"
+            },
+            "standings": {
+                "title": "Standings",
+                "col": {
+                    "rank": "Place",
+                    "name": "Dancer",
+                    "score": "Score",
+                    "notes": "Notes",
+                    "combo": "Best combo",
+                    "status": "Status"
+                },
+                "dancing": "Still dancing",
+                "cameIn": "came in at {{time}}",
+                "selfReported": "Scores are reported by each player's game.",
+                "placed": {
+                    "one": "You placed {{rank}}st of {{count}}.",
+                    "two": "You placed {{rank}}nd of {{count}}.",
+                    "few": "You placed {{rank}}rd of {{count}}.",
+                    "other": "You placed {{rank}}th of {{count}}."
+                }
             }
         },
         "relearner": {
@@ -5206,54 +5294,6 @@
             }
         },
         "restaurant": {
-            "cafe3d": {
-                "door": "Spinda's Café — 3D door",
-                "title": "Spinda's Café in 3D",
-                "intro": "A playable preview of the same kitchen from a new angle.",
-                "loading": "Setting up the kitchen…",
-                "loadFailed": "The 3D café could not be loaded. Leave the café and try again.",
-                "leave": "Leave café",
-                "recentre": "Recentre camera",
-                "day": "Day lighting",
-                "night": "Night lighting",
-                "move": "Move chef",
-                "moveUp": "Move up",
-                "moveDown": "Move down",
-                "moveLeft": "Move left",
-                "moveRight": "Move right",
-                "interact": "Pick up or put down",
-                "work": "Work",
-                "controls": "Keyboard: arrows or WASD move; Space works; Enter interacts; Q zooms out and E zooms in; R or C recentres; Escape opens the solo pause, or leaves the café in a party. Gamepad: the left stick moves, the right stick orbits, X works, triggers zoom, A interacts, Start opens the solo pause and B leaves the café. Touch: use the direction, Work and Interact buttons; drag or pinch the scene to orbit and zoom.",
-                "interrupted": "The 3D café was interrupted. Return to the Guild Grounds and try again.",
-                "sceneDay": "A bright three-dimensional kitchen with the chef in the centre.",
-                "sceneNight": "A softly lit three-dimensional kitchen at night with the chef in the centre.",
-                "handsEmpty": "The chef's paws are empty.",
-                "holdingIngredient": "The chef is holding an ingredient.",
-                "pickedUp": "Ingredient picked up.",
-                "putDown": "Ingredient put down.",
-                "target": {
-                    "floor": "Target: kitchen floor. Nothing to interact with here.",
-                    "station": "Target: {{station}}. {{action}}.",
-                    "stationAction": "Target: {{station}}. {{verb}} — {{detail}}.",
-                    "stationState": "Target: {{station}}. {{state}}.",
-                    "workInProgress": "Work in progress",
-                    "progress": "({{done}} of {{need}} strokes)",
-                    "stationIdle": "Target: {{station}}. No action is available yet."
-                },
-                "cue": {
-                    "none": "No customer or work cue needs attention.",
-                    "work": "Working at {{station}}.",
-                    "customers": "{{count}} customer(s) need attention."
-                },
-                "quality": {
-                    "label": "Detail",
-                    "auto": "Auto",
-                    "full": "Full",
-                    "light": "Light",
-                    "hint": "Auto measures this device at startup. Full keeps every café detail; Light removes decoration and lowers pixel density.",
-                    "autoPicked": "Auto chose {{mode}} for this session."
-                }
-            },
             "dish": {
                 "apple_slices": "Apple Slices",
                 "oran_stew": "Oran Stew",
@@ -6140,7 +6180,8 @@
                 "plot": "Home plot",
                 "dialogs": "Menus and dialogs",
                 "fishing": "Fishing",
-                "global": "Everywhere"
+                "global": "Everywhere",
+                "home3d": "Home in 3D"
             },
             "action": {
                 "homeUp": "Move up",
@@ -6165,7 +6206,13 @@
                 "fishingStrike": "Strike",
                 "fishingLeave": "Leave the lake",
                 "issueReport": "Send a report",
-                "sprint": "Sprint (hold)"
+                "sprint": "Sprint (hold)",
+                "homeView3d": "Switch between the 2D and 3D view",
+                "homeCameraLeft": "3D camera: orbit left",
+                "homeCameraRight": "3D camera: orbit right",
+                "homeCameraZoomIn": "3D camera: zoom in",
+                "homeCameraZoomOut": "3D camera: zoom out",
+                "homeCameraRecentre": "3D camera: recentre"
             },
             "key": {
                 "arrowUp": "Up Arrow",
@@ -6204,7 +6251,9 @@
                 "dpadDown": "D-pad down",
                 "dpadLeft": "D-pad left",
                 "dpadRight": "D-pad right",
-                "other": "Button {{n}}"
+                "other": "Button {{n}}",
+                "rightStickLeft": "Right stick left",
+                "rightStickRight": "Right stick right"
             }
         },
         "partner_select": {
@@ -6996,7 +7045,8 @@
                 "recovered": "Multiplayer history recovered — resuming floor.",
                 "desync": "Multiplayer desync — floor paused: {{reason}}",
                 "resynced": "Multiplayer floor resynced from the host — resuming.",
-                "rejoin-hint": "This floor is still out of sync. Reload the page to rejoin your party."
+                "rejoin-hint": "This floor is still out of sync. Reload the page to rejoin your party.",
+                "reconnecting": "Your actions haven't reached the host yet — reconnecting…"
             },
             "rescue": {
                 "sos-failed": "The SOS couldn't be sent — the collapse stands.",

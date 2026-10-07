@@ -28,7 +28,16 @@ const APP_ROOT = ['.', 'apps/pmd-online']
     .map(path => join(process.cwd(), path))
     .find(root => existsSync(join(root, 'src/app/features/fishing-3d')))!;
 const FEATURE_DIR = join(APP_ROOT, 'src/app/features/fishing-3d');
-const CAFE_FEATURE_DIR = join(APP_ROOT, 'src/app/features/cafe-3d');
+const HOME_FEATURE_DIR = join(APP_ROOT, 'src/app/features/home-3d');
+/** Every lazy 3D feature: the only folders outside the lib that may hold three. */
+const LAZY_3D_DIRS = [FEATURE_DIR, HOME_FEATURE_DIR];
+/**
+ * Main-chunk capability gates: each may read `three-view-capability` (which
+ * imports nothing) and nothing else from the lib. The lake's lives in its
+ * feature folder; the home's in `core/services/home`, because the home
+ * chunk's `@defer` is the only import of `features/home-3d` (ticket #1583).
+ */
+const MAIN_CHUNK_GATES = [join(APP_ROOT, 'src/app/core/services/home/home-3d-capability.ts')];
 /** The three.js half of the shared lib (F3D-2): lazy with the view, never main. */
 const THREE_LIB_DIR = join(APP_ROOT, 'src/app/shared/lib/three');
 const ENTRY = join(FEATURE_DIR, 'lakeside-view.component.ts');
@@ -119,7 +128,7 @@ describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
         const appDir = join(APP_ROOT, 'src');
         const importsThree = /from\s+['"]three(?:\/[^'"]*)?['"]|import\(\s*['"]three/;
         const offenders = sourceFiles(appDir)
-            .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(CAFE_FEATURE_DIR + sep) && !path.startsWith(THREE_LIB_DIR + sep))
+            .filter(path => !LAZY_3D_DIRS.some(dir => path.startsWith(dir + sep)) && !path.startsWith(THREE_LIB_DIR + sep))
             .filter(path => importsThree.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
         expect(offenders).toEqual([]);
@@ -129,10 +138,27 @@ describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
         const appDir = join(APP_ROOT, 'src');
         const importsLib = /from\s+['"][^'"]*\/lib\/three\/[^'"]*['"]|import\(\s*['"][^'"]*\/lib\/three\//;
         const offenders = sourceFiles(appDir)
-            .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(CAFE_FEATURE_DIR + sep) && !path.startsWith(THREE_LIB_DIR + sep))
+            .filter(path => !LAZY_3D_DIRS.some(dir => path.startsWith(dir + sep)) && !path.startsWith(THREE_LIB_DIR + sep))
+            .filter(path => !MAIN_CHUNK_GATES.includes(path))
             .filter(path => importsLib.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
         expect(offenders).toEqual([]);
+    });
+
+    it('the one lib file the main chunk reads, the capability gate, imports nothing', () => {
+        // The pond overlay (main) reads `lakeside-capability`, which reads
+        // `three-view-capability` — so that file lands in the main chunk,
+        // and anything it imported would land there with it.
+        const gate = readFileSync(join(THREE_LIB_DIR, 'three-view-capability.ts'), 'utf-8');
+        expect(gate).not.toMatch(/^\s*import\b/m);
+        const lakeGate = readFileSync(join(FEATURE_DIR, 'lakeside-capability.ts'), 'utf-8');
+        const libImports = [...lakeGate.matchAll(/from\s+['"]([^'"]*\/lib\/three\/[^'"]*)['"]/g)].map(m => m[1]);
+        expect(libImports).toEqual(['../../shared/lib/three/three-view-capability']);
+        for (const gate of MAIN_CHUNK_GATES) {
+            const source = readFileSync(gate, 'utf-8');
+            const imports = [...source.matchAll(/from\s+['"]([^'"]*\/lib\/three\/[^'"]*)['"]/g)].map(m => m[1]);
+            expect(imports, relative(APP_ROOT, gate)).toEqual(['../../../shared/lib/three/three-view-capability']);
+        }
     });
 
     it('the view is imported by the pond overlay alone, which keeps it inside @defer', () => {

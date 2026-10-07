@@ -264,8 +264,10 @@ selected ICE candidate pair; they do **not** travel through a Nostr relay.
 The installed Trystero source is the evidence: `nostr/dist/index.mjs` sets
 `defaultRedundancy = 5`, core's `utils.mjs#getRelays` derives the selection
 from the app id, and `peer.mjs` constructs the `RTCPeerConnection` with three
-Google STUN endpoints plus Cloudflare STUN. This app supplies neither
-`relayConfig` nor `turnConfig`.
+Google STUN endpoints plus Cloudflare STUN. At the time, this app supplied
+neither `relayConfig` nor `turnConfig`. It now supplies both: a pinned relay
+list, and TURN on hub-eu-1 for signed-in players. Doc 49 §7 has the state on
+2026-10-06.
 
 Therefore an owned EU/NA **signaling** service can reduce discovery variance
 and reconnect failures, but cannot improve steady-state NA gameplay latency:

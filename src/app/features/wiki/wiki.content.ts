@@ -6,6 +6,7 @@ import {
     bossLevel, dungeonLevel, enemyLevelForFloor, floorsForDungeon, rankBand,
 } from '../../shared/config/dungeon-registry';
 import { FLOWER_SPECIES_DEFS } from '../../shared/config/flower-genetics';
+import { HOME_TIERS } from '../../shared/config/home.config';
 import type { ItemDef } from '../../shared/config/item-registry';
 import { ITEM_REGISTRY, describeItem, getItemDef } from '../../shared/config/item-registry';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_SEGMENT_FLOORS } from '../../shared/config/pit-config';
@@ -25,6 +26,8 @@ import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
+import { countsByStack } from '../../shared/lib/items/storage-pools';
+import { lostLimit } from '../../shared/lib/kitchen/kitchen-run';
 import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
 import type { WikiSection, WikiTable } from './wiki.models';
 
@@ -540,11 +543,24 @@ function recoveryItem(id: string): readonly string[] {
     return [item.name, description];
 }
 
+// ─── Storage limits (doc 57) ───
+
+/** The throwables Kangaskhan counts one per stack, by name, from the registry. */
+const STACKED_THROWABLES = Object.values(ITEM_REGISTRY)
+    .filter(item => item.category === 'throwable' && countsByStack(item.id))
+    .map(item => item.name)
+    .sort((a, b) => a.localeCompare(b));
+
+/** "500 at the Campsite, … 2,000 at the Yard": the home limit by house tier. */
+const HOME_STORAGE_BY_TIER = HOME_TIERS.map(
+    tier => `${BALANCE.homeStorageStacksByTier[tier.tier].toLocaleString('en')} at the ${tier.id.charAt(0).toUpperCase()}${tier.id.slice(1)}`,
+).join(', ');
+
 // ─── Team rank ───
 
 export const RANK_TABLE: WikiTable = {
     caption: 'The rank ladder (read from the game data)',
-    headings: ['Rank', 'Rank points', 'Bag slots', 'Storage', 'Recruit bonus', 'Trade Post stalls', 'Reward for reaching it'],
+    headings: ['Rank', 'Rank points', 'Bag slots', 'Kangaskhan storage', 'Recruit bonus', 'Trade Post stalls', 'Reward for reaching it'],
     rows: RANK_TIERS.map(tier => {
         const rewards: string[] = [];
         if (tier.rewardMoney > 0) rewards.push(`${tier.rewardMoney.toLocaleString('en')} Poké`);
@@ -662,6 +678,18 @@ function gateText(gate: {
         case 'any': return (gate.of ?? []).map(g => gateText(g as { kind: string })).join(' or ');
         default: return gate.kind;
     }
+}
+
+const CAFE = BALANCE.restaurant;
+
+/** The groove tolerance, in ms rather than machine ticks. */
+function cafeGrooveMs(): number {
+    return Math.round((CAFE.grooveToleranceTicks * 1000) / CAFE.tickHz);
+}
+
+/** An assist table as the lobby labels it: "×1, ×1.5, ×2", with 0 named by `zero`. */
+function cafeAssistList(values: readonly number[], zero = '0'): string {
+    return values.map(value => (value === 0 ? zero : `×${value}`)).join(', ');
 }
 
 /** Player-facing names for the town-feature ids; keyed so a new id fails loudly. */
@@ -988,6 +1016,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/dungeon/turn-system/item-use-handler.ts',
             'src/app/shared/lib/dungeon/turn-system/item-throw-path.ts',
             'src/app/shared/lib/items/item-stacking.ts',
+            'src/app/shared/lib/items/storage-pools.ts',
             'src/app/shared/lib/dungeon/turn-system/turn-engine.ts',
         ],
         topics: [
@@ -999,6 +1028,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The same trap can glue on what a Pokémon is HOLDING instead. Only the leader carries the bag, so a partner who steps on one risks its held item and nothing else; a stuck held item cannot be taken back, swapped, given away or even shaken loose by a Trip Trap, and it rides home with its holder. Again the Cleanse Orb is the only cure — and it frees the team as well as the bag.',
                 `A team collapse costs you all the Poké you were carrying — money banked with Persian is safe — and about ${percent(BALANCE.collapseItemLossPct)} of what was in the bag.`,
                 'Kangaskhan Storage and the Kecleon counter show their stock as a grid of item icons rather than a list of names. Move the cursor over a cell and its name is read out; press it and what you can do with that item opens as a small panel over the grid, so the grid never scrolls away underneath you.',
+            ] },
+            { title: 'Storage limits', bullets: [
+                'What you deposit with Kangaskhan is held to two limits, and which one an item counts toward depends only on what it is. Her screen shows the bag’s slots on the bag tab and both storage limits on the storage tab; the Base & garden filter shows home storage and the other filters show Kangaskhan’s.',
+                `Kangaskhan’s limit is set by team rank, from ${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap}. It counts every dungeon item one per copy, except the throwables that stack (${STACKED_THROWABLES.join(', ')}): those count one per stack of up to ${BALANCE.itemStackCap}, so a pile of 22 Gravelerocks takes one space.`,
+                `Base items (furniture, crafting materials and tools) use home storage instead, counted one per stack of up to ${BALANCE.itemStackCap}, with a piece that does not stack counting as one. It is sized by your house tier: ${HOME_STORAGE_BY_TIER} stacks. Before you have a home you get the Campsite’s amount.`,
+                'Loot that arrives when a limit is full is not lost. Run loot the bag cannot take goes to storage, and the results screen names the limit it went to. What arrives past a limit waits, locked, until you free up space, and each counter shows how much is waiting.',
             ] },
             { title: 'Recovery and vitamins', table: {
                 caption: 'Common recovery items (amounts read from the item registry)',
@@ -1065,7 +1100,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Crafting materials and tools', paragraphs: [
                 `A material is crafting stock: wood, string, ore and the like, made to be spent on something else. It stacks to ${BALANCE.itemStackCap} in a slot like any other pile.`,
                 'A tool is kept, never used up. The Watering Can is one: it is what lets you water a flower, and owning it is the whole of what it does. A tool never stacks, because a second copy does nothing the first does not.',
-                'Neither is ever found on a dungeon floor or rolled into a Kecleon counter’s daily stock, and neither can be listed at Pelipper’s Trade Post. Kangaskhan files both under Base & garden, and the green Kecleon buys them back — except the Watering Can, which is worth nothing to anyone but you.',
+                'Neither is ever found on a dungeon floor or rolled into a Kecleon counter’s daily stock, and neither can be listed at Pelipper’s Trade Post. Kangaskhan files both under Base & garden and stores them in home storage rather than her own limit, and the green Kecleon buys them back — except the Watering Can, which is worth nothing to anyone but you.',
             ], table: MATERIAL_TABLE, extraTable: TOOL_TABLE },
         ],
     },
@@ -1252,7 +1287,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Live visits show the host’s home. Visitors cannot edit the owner’s layout or water their flowers; those changes belong to the owner.',
             ] },
             { title: 'Growing the house', paragraphs: [
-                `Your plot starts as a tent and grows through tiers paid for with Persian’s loans — ${[BALANCE.homeLoanTier1, BALANCE.homeLoanTier2, BALANCE.homeLoanTier3, BALANCE.homeLoanTier4].map(n => n.toLocaleString('en')).join(', ')} Poké. Each tier adds placement slots inside and out, a bigger yard, and room for more residents.`,
+                `Your plot starts as a tent and grows through tiers paid for with Persian’s loans — ${[BALANCE.homeLoanTier1, BALANCE.homeLoanTier2, BALANCE.homeLoanTier3, BALANCE.homeLoanTier4].map(n => n.toLocaleString('en')).join(', ')} Poké. Each tier adds placement slots inside and out, a bigger yard, and room for more residents, and home storage for furniture, materials and tools grows with the house too (Items & effects has the numbers).`,
                 'Buying a deed cannot cost you the money and leave you in the old house. The payment writes its own receipt in the same breath it takes the loan, so a tab closed, a crash or a machine losing power in the middle of the purchase leaves proof of what happened. The next time you walk into town the game reads the receipt against the house you actually live in and settles it: either the deed is finished, or the loan goes back into the vault. It never pays twice and never refunds twice.',
                 'Wallpapers and floors are chosen in the editor rather than placed; both come from the dungeon tilesets, so a room can be dressed as any place you have been.',
             ] },
@@ -1353,6 +1388,38 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Bellossom keeps the Stadium on the Guild Grounds — a rave with a rhythm game in it. The dancing is yours alone, but the floor is shared with your party: you can see each other move, in whatever you happen to be wearing. On a phone there is a Leave control, and the pad\'s START does the same.',
                 `Sparring at the dojo caps the level and nothing else. Money staked on a spar is held in a pool for ${Math.round(BALANCE.casino.sparPoolLifetimeMs / 60000)} minutes and settled when the bout ends.`,
             ], note: 'The Stadium\'s rhythm game is yours alone even though the room is not: your party can watch you dance, but nobody plays the chart with you. That is the current scope, not a bug.' },
+        ],
+    },
+    {
+        id: 'cafe', title: 'Spinda’s Café',
+        summary: 'A cooking game on the Guild Grounds: run Spinda’s kitchen for a ten-day run, on your own or with your party.',
+        sources: [
+            'docs/design/45-restaurant.md',
+            'src/app/shared/config/balance.config.ts',
+            'src/app/shared/lib/kitchen/kitchen-machine.ts',
+            'src/app/shared/lib/kitchen/kitchen-work.ts',
+            'src/app/shared/lib/kitchen/kitchen-run.ts',
+            'src/app/core/scenes/restaurant/restaurant.scene.ts',
+            'src/app/core/services/restaurant/restaurant-session.service.ts',
+        ],
+        topics: [
+            { title: 'The kitchen', paragraphs: [
+                `The café’s double door on the Guild Grounds leads into one kitchen, drawn in 2D like the rest of the town. Cook on your own or with up to ${CAFE.maxChefs} chefs from your party; anyone else in the party can watch.`,
+                `A run is ${CAFE.run.days} days. A day is lost once ${lostLimit(1)} customers have walked out when you cook alone, one more for each extra chef (${lostLimit(CAFE.maxChefs)} with ${CAFE.maxChefs}). With relaxed patience nobody walks out, so no day is lost.`,
+                'There is one café. An experimental 3D door stood beside the main one for a while; it was taken out in October 2026, and the timings on this page are tuned for the 2D kitchen.',
+            ] },
+            { title: 'Timing', bullets: [
+                `Chopping is counted in strokes, one every ${CAFE.strokeSeconds} seconds. Holding the work button chops at exactly that rate. Strokes in a steady rhythm, each gap within ${cafeGrooveMs()} ms of the one before, count as ${CAFE.grooveQuarters / 4} strokes.`,
+                `A finished pot waits ${CAFE.potDoneWindowSeconds} seconds on the stove before it burns, and a pan ${CAFE.panDoneWindowSeconds}. The warning starts when ${Math.round((1 - CAFE.doneWarnFraction) * 100)}% of that time is left.`,
+                `At normal patience, customers wait ${CAFE.patience.queue} seconds in the queue, ${CAFE.patience.order} to order and ${CAFE.patience.food} for their food, plus ${CAFE.patience.foodPerTier} for each step up in the dish they ordered.`,
+            ] },
+            { title: 'Assists', paragraphs: [
+                `The lobby sets three assists for the whole kitchen: customer patience (${cafeAssistList(CAFE.assist.patience, 'relaxed, where nobody walks out')}), kitchen speed (${cafeAssistList(CAFE.assist.speed)}) and burn grace (${cafeAssistList(CAFE.assist.burn, 'off')}). The star thresholds rise with the assists, so a three-star record means the same under any setting.`,
+            ] },
+            { title: 'Playing together', paragraphs: [
+                'Every chef sees the same kitchen. The host keeps the clock and every player applies the same moves in the same order. If the host leaves, the next player carries on with the same run.',
+                `A chef who drops out is held for ${CAFE.leaveGraceMs / 1000} seconds. After that, whatever they were carrying is put down on a counter.`,
+            ] },
         ],
     },
     {

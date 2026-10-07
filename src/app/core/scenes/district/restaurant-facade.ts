@@ -63,7 +63,7 @@ import { WALKER_FEET_DY, districtPropDepth } from './district-plumbing';
 export const RESTAURANT_FACADE = {
     /** The front's ground line, px below the anchor (Spinda's post, in the doorway). */
     baseDy: 2,
-    /** Half-width after doc 48 added a second door on the right. */
+    /** Half the front's width: the painting's 120 px less the roof's overhang, wide enough for a double door. */
     halfWidth: 56,
     /** Ground floor: from the ground line up to the eaves (room for the menu board over the door). */
     wallHeight: 48,
@@ -77,10 +77,13 @@ export const RESTAURANT_FACADE = {
     /** The awning over the whole frontage. */
     awningHeight: 7,
     awningStripes: 8,
-    /** The original door, the 3D door to its right, and two windows. */
+    /**
+     * The double door — the door over Spinda's post and its other leaf to the
+     * right, both into the one café, as the painting has them — and two windows.
+     */
     doorWidth: 20,
     doorHeight: 26,
-    cafe3dDoorDx: 24,
+    secondDoorDx: 24,
     windowLeftDx: -38,
     windowRightDx: 46,
     windowWidth: 16,
@@ -208,7 +211,8 @@ export interface FacadeLayout {
     flue: MapPoint;
     awning: Rect;
     door: Rect;
-    cafe3dDoor: Rect;
+    /** The double door's right leaf; `door` is the one over the anchor. */
+    secondDoor: Rect;
     windows: [Rect, Rect];
     sign: Rect;
     signText: MapPoint;
@@ -252,7 +256,7 @@ export function facadeLayout(anchor: MapPoint, def = RESTAURANT_FACADE): FacadeL
         w: def.doorWidth,
         h: def.doorHeight,
     };
-    const cafe3dDoor = { ...door, x: door.x + def.cafe3dDoorDx };
+    const secondDoor = { ...door, x: door.x + def.secondDoorDx };
     const windowAt = (dx: number): Rect => ({
         x: anchor.x + dx - def.windowWidth / 2,
         y: baseY - def.windowDy - def.windowHeight,
@@ -301,7 +305,7 @@ export function facadeLayout(anchor: MapPoint, def = RESTAURANT_FACADE): FacadeL
         flue,
         awning,
         door,
-        cafe3dDoor,
+        secondDoor,
         windows: [windowAt(def.windowLeftDx), windowAt(def.windowRightDx)],
         sign,
         // Centred on the board right of the spiral.
@@ -706,7 +710,7 @@ export class RestaurantFacade {
 
     /** The stand-in building, drawn ONCE when the painting did not load. Everything per-frame is on `smoke`. */
     private drawFront(): void {
-        const { wall, roof, chimney, awning, door, cafe3dDoor, windows, sign, board } = this.layout;
+        const { wall, roof, chimney, awning, door, secondDoor, windows, sign, board } = this.layout;
         const def = this.def;
         const g = this.front;
         const open = this.open;
@@ -754,7 +758,7 @@ export class RestaurantFacade {
             );
             g.fillStyle(colour(def.frameColour), 1).fillRect(pane.x + pane.w / 2 - 0.5, pane.y, 1, pane.h);
         }
-        for (const entry of [door, cafe3dDoor]) {
+        for (const entry of [door, secondDoor]) {
             g.fillStyle(colour(def.frameColour), 1).fillRect(entry.x - 2, entry.y - 2, entry.w + 4, entry.h + 2);
             g.fillStyle(open ? def.doorwayLitColour : colour(def.doorColour), 1).fillRect(entry.x, entry.y, entry.w, entry.h);
         }

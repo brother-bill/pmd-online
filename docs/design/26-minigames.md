@@ -1362,6 +1362,156 @@ Proving it needs two browsers, so it is a harness scenario rather than a spec:
 compares what A wears against what B *draws* — equipped outside, changed
 inside, and across a reload→rejoin. It exits non-zero, like `--items`.
 
+### The lobby, the dancer cap and the hit relay (2026-10-06)
+
+Session logic only so far (`RhythmSessionService`, spec `rhythm-lobby.spec.ts`);
+the panel is ticket 7 and `RhythmService` is wired by ticket 6. `enter()` is
+unchanged: it is "Dance now", for when nobody else is there.
+
+- **A lobby is a run in its `lobby` phase.** `openLobby()` joins the one the
+  room advertises or proposes one (simultaneous openers resolve like
+  `enter()`'s proposals). Members are the ordinary participant rows, `waiting`
+  or `ready`, so departure, sequence binding and handover come with them.
+- **Start.** The coordinator's `startLobby()` (which counts as its Ready), or
+  every member, two or more, ready for `lobbyAllReadyDelayMs`. A single
+  un-ready cancels that wait. The count-in is published at once in the run's
+  time base. Only `ready` members go in. A `waiting` member is never pulled
+  into a song (WCAG 2.2.1): its lobby reads "started", and `enter()` joins it
+  late. A lobby with no start and no membership change for `lobbyIdleMs`
+  ends `cancelled`. A host who leaves hands it over, and the last one out ends it.
+- **Cap.** `maxDancers` seats a run, the coordinator included. A joiner in a
+  room with fewer peers than seats cannot meet a full run and just announces
+  itself. Otherwise its first update goes to the coordinator ALONE, and the
+  reply is the seat, or a targeted `reject 'full'`. Nobody else ever draws a
+  row for a joiner who was turned away. Only one run is discoverable per club,
+  so a full run leaves "Dance alone".
+- **Hits.** `report(progress, hits)` buffers `{ note, judgement }`, and the
+  next participant update (still every `scoreIntervalMs`) carries them as
+  `hits`. `peerHits` keeps the last `peerHitsKept` per sender, bound to the
+  transport sender like the rows. A lost update loses pips, nothing more.
+- **Budget.** Eight dancers over a 60 s song: on the server time base the
+  coordinator sends 3/s and everybody else 2/s. On clock samples, followers
+  stretch their re-samples (`coordinatorClockRepliesPerSec`) so the
+  coordinator stays at ~3.8/s, inside the relay's 6/s.
+
+**`RhythmService` in the lobby (ticket 6).** The run orchestrator follows the
+session's lobby; the star reaches it through the choices below (ticket 7).
+Spec: `rhythm-lobby-run.spec.ts`.
+
+- `openLobby(chartId)` loads and clips the chart, fingerprints it and starts
+  `prepareSynced` BEFORE asking the session, so the count-in waits on nothing.
+  Phase `lobby` while we are in it; `holdsMusic` stays false there, so the club
+  keeps its ambience. Outside a party it is an ordinary solo run, like `start()`.
+- When the lobby starts and we were ready, the join is `start()`'s own from
+  the prepare onward (`joinSynced`): the session hands `enter()` the started
+  run. Waiting, we stay in `lobby` with `syncStatus` `lobby-started`, and
+  `start()` is the late join. A seat refused surfaces as `refused: 'full'`.
+- `danceAlone(chartId)` is the private solo run: no discovery, nothing on the
+  wire, so nobody can late-join it.
+- `RhythmEvent.note` (the chart index, on a hit or a miss) is what `judge()`
+  forwards as `{ note, judgement }` through `session.report` in a synced run.
+  The payout is unchanged: our own machine, once per `runId`.
+
+**The lobby panel and the star's choices (ticket 7, 2026-10-06).** Specs:
+`rhythm-lobby-panel.spec.ts` (the panel per mode, the live region, the pad),
+`club-lobby.spec.ts` (the star's choice), and the `roomRun` / `choose` blocks
+of `rhythm-lobby.spec.ts` / `rhythm-lobby-run.spec.ts`.
+
+- **The star.** `ClubScene.startRun` asks `starEntry(peersHere().length)`.
+  Alone on the floor (muted strangers do not count) it is the old immediate
+  `start()`, still advertised and joinable late. With company it is
+  `RhythmService.choose()`: phase `choose`, nothing loaded and nothing sent
+  until a choice. The choices are ONE of "Open a dance lobby" (nothing
+  advertised), "Join <host>'s lobby" (a lobby advertised) or "Join the song"
+  (a run playing), then "Dance alone" and Leave. "Open" is not offered beside
+  an advertised lobby, because `openLobby()` would join that lobby anyway (one
+  discoverable run per club).
+- **What the floor knows** is `RhythmSessionService.roomRun`: `selectRun()`'s
+  run as `lobby` or `playing`, its host by the party's name, and a lobby's
+  member count as this client has heard it. A lobby member answers a
+  newcomer's first hello with a targeted participant update, so somebody who
+  walks in after the lobby filled still counts it right. No wire change.
+- **`RhythmLobbyPanelComponent`** is display-only and owns its own styles
+  (the overlay's 12 kB budget). The overlay hands it a `RhythmLobbyView` and
+  answers its `RhythmLobbyAction`s. Its modes: `choose`, `open` (members with
+  "Ready" / "Not ready" and "Host" as text, Ready as `aria-pressed`, Start
+  for the host only, the all-ready countdown), `started` ("The song started —
+  join now?"), `full` and `incompatible` (Dance alone first), and `closed`
+  (the lobby ended idle).
+- **Input.** The overlay's `.panel` wrapper is the `claimInput` element with
+  `guardConfirm`, because the panel opens under the press that asked for it.
+  Every control is a real button. Escape and Ⓑ are `close()`, which leaves the
+  lobby. Focus goes to the first control when the panel appears (always the
+  player's own doing) and never moves for anybody else's.
+- **The live region** (the overlay's one polite region) says: opened or joined
+  once per lobby; "<name> joined / is ready / left", several at once as one
+  count per kind; "Starting in 3" once; "The song started without you"; the
+  refusals. The members who answer a fresh join inside
+  `lobbyArrivalQuietMs` are listed, not announced as arrivals. The countdown's
+  ticks (`lobbyCountdownTickMs`) redraw the number and are never announced,
+  and under reduced motion it does not pulse.
+- **The floor notice** is a second small polite region outside the overlay's
+  active block: "<name> opened a dance lobby — talk to the star to join", once
+  per lobby while we are on the floor. The star's canvas nameplate shows the
+  same news with the count (`starLobbyLine`), which is decorative.
+- `syncNotice` has `refused-full` now. A full lobby is the panel's `full`
+  mode. A solo run after a full `enter()` says "That dance was full" rather
+  than the incompatible-chart line every refusal used to get.
+
+**The others' preview lanes (2026-10-06).** `RhythmPeerLanesComponent`,
+fed by `peerHits` and `participants`; spec `rhythm-peer-lanes.spec.ts`.
+
+- Up to `peerLanesShown` (3) other dancers get a strip: name, score and
+  combo, and the four lanes with their recent judgements as pips. Party mates
+  come first (`RhythmService.isPartyMate`: still in the party room), then
+  join order (`joinPositionMs`, then the order the session heard them). It
+  never reorders on a score. The board still lists everybody.
+- A pip sits at its NOTE's chart time on our song clock, in the window
+  [now − `peerLaneWindowMs`, now]. It falls from the lane glyph the way a
+  note falls past the hit line, so the hit relay's ~0.5–0.8 s delay places it
+  correctly instead of late. Under reduced motion nothing slides: each lane
+  shows its latest hit on the now edge until it ages out.
+- Not colour-only: perfect is a diamond, great a dot, good a ring, a miss a
+  cross. A lane is its position and its `LANE_GLYPH`. The strip is
+  `aria-hidden` and announces nothing, because the board's rows already carry a
+  sentence per dancer, and the player's own feedback and live region are
+  unchanged.
+- Placement: on a wide box it is the stage's right gutter, mirroring the
+  board's left one. On a narrow box it sits beside the board in the overlay's
+  `.stage-top` strip, so a party costs the highway one strip's height (capped
+  at 42%), never the receptors, Leave or the results.
+
+**The results' standings, and Again (2026-10-06).** `RhythmStandingsComponent`,
+fed by `participants` for the run `RhythmService.resultRunId` names; specs
+`rhythm-standings.spec.ts`, `rhythm-results-input.spec.ts`.
+
+- A shared run's results panel adds a table under the payout: place, name
+  (ours is "You", in gold), score, notes (`judged/accountable`), best combo
+  and state, plus "came in at m:ss" under a late joiner's name. It is drawn
+  only when the result is from a shared run and somebody else has a row: a
+  solo result never shows the previous run's dancers, which the session keeps.
+- Ranked by score, ties sharing a place (1, 2, 2, 4), the peer id ordering a
+  tie. A dancer still going reads "Still dancing" and the table follows their
+  score live, so rows can move. Nothing in it is focusable: focus stays on
+  Again. Final rows use the board's words (Finished, Left, Dropped).
+- When we walked out or dropped, the session no longer has our row, so the
+  overlay rebuilds it from our own result and snapshot.
+- The column says "Notes", not accuracy. A participant update carries
+  `judged`/`accountable` but no tally, and a finisher has judged every note it
+  was accountable for, so that ratio is coverage and not accuracy. Weighted
+  accuracy for others would need the tally on the wire.
+- One line under it: "Scores are reported by each player's game." The scores
+  are cosmetic, and they come from the other dancers' own clients.
+- The live region says "You placed 2nd of 4." once, when nobody is still
+  dancing. That happens in the same line as the summary when everybody was
+  already done, and on its own when the last final row arrives. No other
+  standings update is announced.
+- Again: with anybody else on the club floor (the club's `peersHere`, passed
+  in through `RhythmService.setFloorCompany`, the same rule the star uses),
+  it calls `openLobby` on the same chart, which joins their lobby if they
+  opened one first. Alone, it starts the song at once as before. The pad claim
+  and the Again → Leave walk are unchanged.
+
 ### What is still deferred, and why it is cheap
 
 The shape that makes the scoreboard a bolt-on is one sentence: **every

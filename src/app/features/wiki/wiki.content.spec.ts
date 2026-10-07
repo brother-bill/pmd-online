@@ -324,6 +324,25 @@ describe('player wiki derived tables', () => {
         expect(RANK_TABLE.rows[0][2]).toBe(String(RANK_TIERS[0].bagSlots));
     });
 
+    it('states both storage limits: throwables per stack, base items in home storage by house tier', () => {
+        const topic = WIKI_SECTIONS.find(section => section.id === 'items')!
+            .topics.find(t => t.title === 'Storage limits');
+        const text = (topic?.bullets ?? []).join(' ');
+        // Every stackable throwable is named, and only those.
+        const stacked = Object.values(ITEM_REGISTRY)
+            .filter(item => item.category === 'throwable' && item.stackable)
+            .map(item => item.name);
+        expect(stacked.length).toBeGreaterThan(0);
+        for (const name of stacked) expect(text).toContain(name);
+        expect(text).toMatch(/one per stack/);
+        // The home limit, read from BALANCE, tier by tier.
+        expect(BALANCE.homeStorageStacksByTier).toEqual([500, 500, 1000, 2000, 2000]);
+        expect(text).toContain(
+            '500 at the Campsite, 500 at the Cabin, 1,000 at the House, 2,000 at the Extension, 2,000 at the Yard stacks',
+        );
+        expect(RANK_TABLE.headings[3]).toBe('Kangaskhan storage');
+    });
+
     it('quotes the Trade Post\'s own stall-slot rule, not a client copy of it', () => {
         const stalls = RANK_TABLE.headings.indexOf('Trade Post stalls');
         expect(RANK_TABLE.rows.map(row => row[stalls]))

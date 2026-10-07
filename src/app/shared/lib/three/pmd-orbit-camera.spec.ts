@@ -1,0 +1,158 @@
+import { LibGamepadButton } from '@singularity/ngx-ui';
+import { describe, expect, it } from 'vitest';
+
+import { FISHING_3D } from '../../config/fishing-3d.config';
+import { PmdOrbitCamera, type OrbitConfig } from './pmd-orbit-camera';
+
+/**
+ * The orbit's numbers are the view's, handed in: a camera built with one
+ * config never reads another's. `lakeside-camera.spec.ts` covers the input
+ * model itself on the lake's config; this pins only the injection.
+ */
+const CUSTOM: OrbitConfig = {
+    startAzimuth: -1,
+    startPolar: 0.9,
+    startDistance: 5,
+    minDistance: 2,
+    maxDistance: 6,
+    minPolar: 0.5,
+    maxPolar: 1.1,
+    dragRadPerPx: 0.01,
+    stickRadPerSec: 3,
+    keyRadPerSec: 1,
+    stickDeadzone: 0.4,
+    zoomPerWheelPx: 0.002,
+    zoomPerSec: 4,
+    damping: 6,
+};
+
+function camera(orbit: OrbitConfig, reducedMotion = true): PmdOrbitCamera {
+    return new PmdOrbitCamera({ reducedMotion, orbit });
+}
+
+function trigger(index: number, value: number): Gamepad {
+    const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === index && value > 0.5, touched: false, value: i === index ? value : 0 }));
+    return { id: 'spec-pad', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons } as unknown as Gamepad;
+}
+
+describe('PmdOrbitCamera — an injected orbit config', () => {
+    it('starts, and recentres, at the config it was given', () => {
+        const cam = camera(CUSTOM);
+        expect(cam.step(0)).toEqual({ az: -1, polar: 0.9, dist: 5 });
+        cam.keyDown('ArrowLeft');
+        cam.step(1);
+        cam.keyUp('ArrowLeft');
+        cam.recentre();
+        expect(cam.step(0)).toEqual({ az: -1, polar: 0.9, dist: 5 });
+    });
+
+    it('clamps distance and polar to the given limits', () => {
+        const cam = camera(CUSTOM);
+        cam.wheel(100_000);
+        expect(cam.step(0).dist).toBe(CUSTOM.maxDistance);
+        cam.wheel(-100_000);
+        expect(cam.step(0).dist).toBe(CUSTOM.minDistance);
+        cam.pointerDown(1, 0, 0);
+        cam.pointerMove(1, 0, -10_000);
+        expect(cam.step(0).polar).toBe(CUSTOM.maxPolar);
+        cam.pointerMove(1, 0, 10_000);
+        expect(cam.step(0).polar).toBe(CUSTOM.minPolar);
+    });
+
+    it('turns at the given rates', () => {
+        const drag = camera(CUSTOM);
+        drag.pointerDown(1, 0, 0);
+        drag.pointerMove(1, 20, 0);
+        expect(drag.step(0).az).toBeCloseTo(CUSTOM.startAzimuth - 20 * CUSTOM.dragRadPerPx, 12);
+
+        const keys = camera(CUSTOM);
+        keys.keyDown('d');
+        expect(keys.step(0.5).az).toBeCloseTo(CUSTOM.startAzimuth - 0.5 * CUSTOM.keyRadPerSec, 12);
+
+        const zoom = camera(CUSTOM);
+        zoom.keyDown('q');
+        expect(zoom.step(0.25).dist).toBeCloseTo(CUSTOM.startDistance + 0.25 * CUSTOM.zoomPerSec, 12);
+    });
+
+    it('reads the trigger deadzone from the config', () => {
+        // 0.3 of travel is past the lake's 0.15 deadzone but inside this one's 0.4.
+        const pad = trigger(LibGamepadButton.LT, 0.3);
+        expect(camera(CUSTOM).step(0.5, pad).dist).toBe(CUSTOM.startDistance);
+        expect(camera(FISHING_3D.orbit).step(0.5, pad).dist).toBeGreaterThan(FISHING_3D.orbit.startDistance);
+    });
+
+    it('eases at the given damping when motion is not reduced', () => {
+        const cam = camera(CUSTOM, false);
+        cam.goal.dist = CUSTOM.startDistance + 1;
+        const k = 1 - Math.exp(-CUSTOM.damping * 0.1);
+        expect(cam.step(0.1).dist).toBeCloseTo(CUSTOM.startDistance + k, 12);
+    });
+
+    it('two cameras on two configs do not share a pose', () => {
+        const lake = camera(FISHING_3D.orbit);
+        const other = camera(CUSTOM);
+        other.wheel(500);
+        expect(lake.step(0)).toEqual({
+            az: FISHING_3D.orbit.startAzimuth,
+            polar: FISHING_3D.orbit.startPolar,
+            dist: FISHING_3D.orbit.startDistance,
+        });
+    });
+
+    it('keeps a bounded azimuth inside its arc, whatever drives it', () => {
+        const arc: OrbitConfig = { ...CUSTOM, startAzimuth: 0, minAzimuth: -0.7, maxAzimuth: 0.7 };
+        const drag = camera(arc);
+        drag.pointerDown(1, 0, 0);
+        drag.pointerMove(1, -10_000, 0);
+        expect(drag.step(0).az).toBe(0.7);
+        drag.pointerMove(1, 10_000, 0);
+        expect(drag.step(0).az).toBe(-0.7);
+
+        const keys = camera(arc);
+        keys.keyDown('ArrowLeft');
+        expect(keys.step(60).az).toBe(0.7);
+        keys.keyUp('ArrowLeft');
+        keys.recentre();
+        expect(keys.step(0).az).toBe(0);
+    });
+
+    it('leaves an unbounded azimuth free to go round', () => {
+        const cam = camera(CUSTOM);
+        cam.keyDown('ArrowLeft');
+        expect(cam.step(10).az).toBeCloseTo(CUSTOM.startAzimuth + 10 * CUSTOM.keyRadPerSec, 12);
+    });
+
+    it('turns and zooms on a view\'s own commands, inside the same clamps', () => {
+        const arc: OrbitConfig = { ...CUSTOM, startAzimuth: 0, minAzimuth: -0.7, maxAzimuth: 0.7 };
+        const cam = camera(arc);
+        cam.turn(-0.3, 0);
+        expect(cam.step(0).az).toBeCloseTo(0.3, 12);
+        cam.turn(-5, 5);
+        const pose = cam.step(0);
+        expect(pose.az).toBe(0.7);
+        expect(pose.polar).toBe(arc.minPolar);
+        cam.zoom(-100);
+        expect(cam.step(0).dist).toBe(arc.minDistance);
+        cam.zoom(100);
+        expect(cam.step(0).dist).toBe(arc.maxDistance);
+    });
+
+    it('leaves the left stick and the triggers alone when the config says they are not the camera\'s', () => {
+        const axes = [1, 0, 0, 0];
+        const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
+        buttons[LibGamepadButton.LT] = { pressed: true, touched: true, value: 1 };
+        const pad = { axes, buttons } as unknown as Gamepad;
+        const free = camera(CUSTOM);
+        const moved = free.step(1, pad);
+        expect(moved.az).not.toBe(CUSTOM.startAzimuth);
+        expect(moved.dist).not.toBe(CUSTOM.startDistance);
+
+        const held = camera({ ...CUSTOM, leftStickOrbits: false, triggersZoom: false });
+        const still = held.step(1, pad);
+        expect(still.az).toBe(CUSTOM.startAzimuth);
+        expect(still.dist).toBe(CUSTOM.startDistance);
+        // The right stick still orbits.
+        const right = held.step(1, { axes: [0, 0, 1, 0], buttons } as unknown as Gamepad);
+        expect(right.az).not.toBe(CUSTOM.startAzimuth);
+    });
+});

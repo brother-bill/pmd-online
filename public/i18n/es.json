@@ -305,7 +305,7 @@
             },
             "announce": {
                 "bag": "Fabricaste {{qty}} {{item}}.",
-                "storage": "Fabricaste {{qty}} {{item}}. Tu bolsa está llena, así que fue al almacén.",
+                "storage": "Fabricaste {{qty}} {{item}}. Fue al almacén.",
                 "owed": "Fabricaste {{qty}} {{item}}. Aún no hay sitio; te esperará cuando vuelvas al pueblo.",
                 "declined": "Fabricaste {{qty}} {{item}} y lo dejaste atrás.",
                 "wardrobe": "Fabricaste {{item}}. Ya está en tu vestuario."
@@ -2313,7 +2313,8 @@
                     "pick-up": "Recoger",
                     "undo": "Deshacer",
                     "done": "Listo",
-                    "decorate": "Decorar"
+                    "decorate": "Decorar",
+                    "view-3d": "Vista 3D"
                 },
                 "hint": {
                     "touch": "Toca una casilla para mover el cursor y luego usa los botones de abajo."
@@ -2348,7 +2349,14 @@
                     "room": "Otra sala",
                     "back": "Atrás",
                     "put-back": "Devolver",
-                    "close": "Cerrar"
+                    "close": "Cerrar",
+                    "orbit": "Girar",
+                    "zoom": "Zoom",
+                    "recentre": "Centrar"
+                },
+                "view-3d-off": {
+                    "save-data": "La vista 3D está desactivada porque este navegador pidió ahorrar datos.",
+                    "no-webgl": "La vista 3D necesita WebGL 2, y este dispositivo no lo ofrece."
                 }
             },
             "deed": {
@@ -2639,6 +2647,29 @@
                 "tent_phanpy": {
                     "name": "Tienda de Phanpy"
                 }
+            },
+            "view3d": {
+                "title": "Tu casa en 3D",
+                "intro": "Decora tu habitación en 3D. Todo lo que coloques aquí también está en la vista 2D.",
+                "to-2d": "Vista 2D",
+                "loading": "Construyendo la habitación.",
+                "load-failed": "No se pudo cargar la vista 3D. La vista 2D sigue funcionando.",
+                "interrupted": "La vista 3D se detuvo porque se reinició el dispositivo gráfico.",
+                "recentre": "Centrar la cámara",
+                "controls": "Apunta con las flechas, W A S D o la cruceta, o señala la habitación; Intro, A, un clic o un toque coloca. Gira la cámara con {{orbit}}, arrastrando con el botón derecho, con dos dedos o con el stick derecho. Zoom con {{zoom}}, la rueda, pellizcando o con {{zoomPad}}. {{recentre}} centra la cámara. Esc o B vuelve a 2D.",
+                "description": "{{room}} en tres dimensiones, {{w}} por {{h}} casillas. Muebles: {{pieces}}. Residentes: {{residents}}.",
+                "several": "{{item}} ({{count}})",
+                "none": "ninguno",
+                "no-room": "No hay ninguna habitación que mostrar en 3D.",
+                "camera": {
+                    "label": "Cámara",
+                    "orbit-left": "Girar la cámara a la izquierda",
+                    "orbit-right": "Girar la cámara a la derecha",
+                    "raise": "Subir la cámara",
+                    "lower": "Bajar la cámara",
+                    "zoom-in": "Acercar",
+                    "zoom-out": "Alejar"
+                }
             }
         },
         "fishing": {
@@ -2678,11 +2709,11 @@
                 "berryStored": "¡Has pescado: {{item}}! La bolsa está llena, así que va al Almacén de Kangaskhan.",
                 "furniture": {
                     "hauled": "Sacas del agua: {{item}}. Empapado, pero entero. Whiscash lo seca y va a tu bolsa.",
-                    "stored": "Sacas del agua: {{item}}. Empapado, pero entero. Tu bolsa está llena, así que Whiscash lo seca y lo envía al Almacén de Kangaskhan."
+                    "stored": "Sacas del agua: {{item}}. Empapado, pero entero. Whiscash lo seca y lo envía al Almacén de Kangaskhan."
                 },
                 "furnitureDup": "Más restos que ya tienes: Whiscash te los cambia por {{n}} Poké.",
                 "material": "¡Restos para el taller! Has pescado: {{item}} ×{{n}}. Va a la bolsa.",
-                "materialStored": "¡Restos para el taller! Has pescado: {{item}} ×{{n}}. La bolsa está llena, así que va al Almacén de Kangaskhan.",
+                "materialStored": "¡Restos para el taller! Has pescado: {{item}} ×{{n}}. Va al Almacén de Kangaskhan.",
                 "lines": "Un enredo de sedal viejo: ¡uno de los de Whiscash! ({{n}}/{{total}} encontrados)",
                 "held": "Has pescado: {{item}}, pero tu bolsa y el almacén están llenos. Whiscash te lo guarda. Haz sitio y será tuyo."
             },
@@ -3003,6 +3034,9 @@
             },
             "enemy-near": "⚔ enemigo cerca",
             "enemy-near-label": "Enemigo al alcance de combate",
+            "syncing": "Sincronizando…",
+            "syncing-label": "Sincronización con tu grupo",
+            "reconnecting": "Reconectando…",
             "floor-host-label": "Anfitrión del piso",
             "you-host": "Eres el anfitrión de este piso",
             "mute": "Silenciar a {{name}} en el chat",
@@ -4064,6 +4098,60 @@
                 "clockRefused": "No se pudo sincronizar el ritmo con tu grupo, así que este baile es solo tuyo.",
                 "failed": "La música se detuvo demasiado tiempo, así que tu baile se puntuó hasta donde llegó.",
                 "settled": "Ya bailaste esta canción con tu grupo. Así te fue."
+            },
+            "lobby": {
+                "chooseTitle": "Baila con la estrella",
+                "chooseBody": "Hay más gente en la pista. ¿Bailas en grupo o por tu cuenta?",
+                "open": "Abrir una sala de baile",
+                "joinLobby": "Unirse a la sala de {{name}}",
+                "joinSong": "Unirse a la canción",
+                "alone": "Bailar por tu cuenta",
+                "title": "Sala de baile",
+                "count": "{{count}} de {{capacity}} bailarines",
+                "host": "Organiza",
+                "statusReady": "Listo",
+                "statusWaiting": "Esperando",
+                "ready": "Listo",
+                "start": "Empezar",
+                "readyHint": "La canción empieza cuando todo el mundo marca Listo, o cuando quien organiza la inicia.",
+                "countdown": "¡Todo el mundo listo! Empieza en {{sec}}…",
+                "started": "La canción empezó. ¿Te unes ya?",
+                "full": "Esa sala está llena. ¿Bailas por tu cuenta?",
+                "incompatible": "Esa sala baila otra versión de esta canción.",
+                "closed": "La sala se cerró.",
+                "fullSolo": "Ese baile estaba lleno, así que este es solo tuyo.",
+                "opened": "Abriste una sala de baile.",
+                "joined": "Te uniste a la sala de {{name}}.",
+                "memberJoined": "{{name}} se unió a la sala.",
+                "memberJoinedMany": "{{count}} bailarines se unieron a la sala.",
+                "memberReady": "{{name}} marcó Listo.",
+                "memberReadyMany": "{{count}} bailarines marcaron Listo.",
+                "memberLeft": "{{name}} dejó la sala.",
+                "memberLeftMany": "{{count}} bailarines dejaron la sala.",
+                "startingIn": "Empieza en {{sec}}.",
+                "startedWithoutYou": "La canción empezó sin ti.",
+                "floorNotice": "{{name}} abrió una sala de baile: habla con la estrella para unirte.",
+                "nameplate": "Sala de {{name}} · {{count}}/{{capacity}}"
+            },
+            "standings": {
+                "title": "Clasificación",
+                "col": {
+                    "rank": "Puesto",
+                    "name": "Bailarín",
+                    "score": "Puntuación",
+                    "notes": "Notas",
+                    "combo": "Mejor combo",
+                    "status": "Estado"
+                },
+                "dancing": "Sigue bailando",
+                "cameIn": "entró en {{time}}",
+                "selfReported": "Las puntuaciones las comunica el juego de cada jugador.",
+                "placed": {
+                    "one": "Quedaste en el puesto {{rank}} de {{count}}.",
+                    "two": "Quedaste en el puesto {{rank}} de {{count}}.",
+                    "few": "Quedaste en el puesto {{rank}} de {{count}}.",
+                    "other": "Quedaste en el puesto {{rank}} de {{count}}."
+                }
             }
         },
         "relearner": {
@@ -4321,54 +4409,6 @@
             }
         },
         "restaurant": {
-            "cafe3d": {
-                "door": "Café de Spinda — puerta 3D",
-                "title": "Café de Spinda en 3D",
-                "intro": "Una muestra jugable de la misma cocina desde otro ángulo.",
-                "loading": "Preparando la cocina…",
-                "loadFailed": "No se pudo cargar el café 3D. Sal del café e inténtalo de nuevo.",
-                "leave": "Salir del café",
-                "recentre": "Centrar la cámara",
-                "day": "Luz diurna",
-                "night": "Luz nocturna",
-                "move": "Mover al chef",
-                "moveUp": "Mover arriba",
-                "moveDown": "Mover abajo",
-                "moveLeft": "Mover a la izquierda",
-                "moveRight": "Mover a la derecha",
-                "interact": "Recoger o soltar",
-                "work": "Trabajar",
-                "controls": "Teclado: las flechas o WASD mueven; Espacio trabaja; Intro interactúa; Q aleja y E acerca; R o C recentran; Escape abre la pausa en solitario, o sale del café en grupo. Mando: el stick izquierdo mueve, el derecho gira, X trabaja, los gatillos hacen zoom, A interactúa, Start abre la pausa en solitario y B sale del café. Táctil: usa los botones de dirección, Trabajar e Interactuar; arrastra o pellizca la escena para girar y hacer zoom.",
-                "interrupted": "El café 3D se ha interrumpido. Vuelve a los terrenos del gremio e inténtalo de nuevo.",
-                "sceneDay": "Una cocina tridimensional luminosa con el chef en el centro.",
-                "sceneNight": "Una cocina tridimensional iluminada suavemente de noche con el chef en el centro.",
-                "handsEmpty": "El chef no lleva nada en las patas.",
-                "holdingIngredient": "El chef lleva un ingrediente.",
-                "pickedUp": "Ingrediente recogido.",
-                "putDown": "Ingrediente soltado.",
-                "target": {
-                    "floor": "Objetivo: suelo de la cocina. Aquí no hay nada con lo que interactuar.",
-                    "station": "Objetivo: {{station}}. {{action}}.",
-                    "stationAction": "Objetivo: {{station}}. {{verb}}: {{detail}}.",
-                    "stationState": "Objetivo: {{station}}. {{state}}.",
-                    "workInProgress": "Trabajo en curso",
-                    "progress": "({{done}} de {{need}} golpes)",
-                    "stationIdle": "Objetivo: {{station}}. Todavía no hay ninguna acción disponible."
-                },
-                "cue": {
-                    "none": "Ningún cliente ni trabajo necesita atención.",
-                    "work": "Trabajando en {{station}}.",
-                    "customers": "{{count}} cliente(s) necesitan atención."
-                },
-                "quality": {
-                    "label": "Detalle",
-                    "auto": "Automático",
-                    "full": "Completo",
-                    "light": "Ligero",
-                    "hint": "Auto mide este dispositivo al iniciar. Completo conserva todos los detalles; Ligero quita decoración y reduce la densidad de píxeles.",
-                    "autoPicked": "Auto eligió {{mode}} para esta sesión."
-                }
-            },
             "dish": {
                 "apple_slices": "Rodajas de manzana",
                 "oran_stew": "Guiso de baya Aranja",
@@ -5255,7 +5295,8 @@
                 "plot": "Parcela de casa",
                 "dialogs": "Menús y diálogos",
                 "fishing": "Pesca",
-                "global": "En todas partes"
+                "global": "En todas partes",
+                "home3d": "Casa en 3D"
             },
             "action": {
                 "homeUp": "Mover arriba",
@@ -5280,7 +5321,13 @@
                 "fishingStrike": "Tirar",
                 "fishingLeave": "Salir del lago",
                 "issueReport": "Enviar un informe",
-                "sprint": "Correr (mantener)"
+                "sprint": "Correr (mantener)",
+                "homeView3d": "Cambiar entre la vista 2D y la 3D",
+                "homeCameraLeft": "Cámara 3D: girar a la izquierda",
+                "homeCameraRight": "Cámara 3D: girar a la derecha",
+                "homeCameraZoomIn": "Cámara 3D: acercar",
+                "homeCameraZoomOut": "Cámara 3D: alejar",
+                "homeCameraRecentre": "Cámara 3D: centrar"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -5319,7 +5366,9 @@
                 "dpadDown": "Cruceta abajo",
                 "dpadLeft": "Cruceta izquierda",
                 "dpadRight": "Cruceta derecha",
-                "other": "Botón {{n}}"
+                "other": "Botón {{n}}",
+                "rightStickLeft": "Stick derecho a la izquierda",
+                "rightStickRight": "Stick derecho a la derecha"
             }
         },
         "partner_select": {
@@ -6994,7 +7043,8 @@
                 "recovered": "Historial multijugador recuperado: se reanuda el piso.",
                 "desync": "Desincronización multijugador; piso en pausa: {{reason}}",
                 "resynced": "Piso multijugador resincronizado desde el anfitrión: se reanuda.",
-                "rejoin-hint": "Este piso sigue desincronizado. Recarga la página para volver con tu grupo."
+                "rejoin-hint": "Este piso sigue desincronizado. Recarga la página para volver con tu grupo.",
+                "reconnecting": "Tus acciones aún no han llegado al anfitrión: reconectando…"
             },
             "rescue": {
                 "sos-failed": "No se pudo enviar el SOS: el derrumbe sigue en pie.",

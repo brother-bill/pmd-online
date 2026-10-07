@@ -1128,8 +1128,9 @@ Palette: warm wood ramp with iron dark straps and interior, cream #FFFFC7
 ```
 
 The façade remains a separate painted district asset: cream-and-red Spinda café,
-striped awning, two warm windows, the current adjacent 2D and 3D doors (main
-door centered, second 24 world px to its right), empty sign panel for
+striped awning, two warm windows, a double door (main leaf centered, second
+24 world px to its right — both into the one café since the 3D door was
+removed on 2026-10-07), empty sign panel for
 crisp runtime text. Keep the existing next-door Shuckle placement and all door
 and collision geometry. Smoke and lights remain runtime effects.
 

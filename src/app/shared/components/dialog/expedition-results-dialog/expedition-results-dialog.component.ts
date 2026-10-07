@@ -1,8 +1,23 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { TranslateService } from '@ngx-translate/core';
 import type { Mission } from '@singularity/pmd-contracts';
 import { getItemDef } from '../../../config/item-registry';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import {
+    STORAGE_POOLS,
+    storagePoolFor,
+    type StoragePool,
+    type StorageUsage,
+} from '../../../lib/items/storage-pools';
+
+/** Each limit's counter keys: the short form shown, and the sentence read out. */
+const LIMIT_KEYS: Readonly<Record<StoragePool, { label: string; aria: string }>> = {
+    kangaskhan: { label: 'capacity.kangaskhan', aria: 'capacity.aria.kangaskhan' },
+    home: { label: 'capacity.home', aria: 'capacity.aria.home' },
+};
 
 /** One-line credit for a mission completed during the run. */
 export function missionResultLabel(mission: Mission): string {
@@ -130,16 +145,24 @@ export interface ExpeditionResultsData {
                 </li>
                 }
                 @if ((data.lootStored ?? []).length > 0) {
-                <li>
-                    📦 Bag was full — sent to storage:
+                <li class="stored">
+                    {{ t('story.results.lootStored') }}
                     @for (entry of data.lootStored ?? []; track entry.itemId; let last = $last) {
                     {{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {, }
+                    }
+                    <!-- The limit (doc 57) each stored item now counts
+                         toward, read after it landed. -->
+                    @for (limit of storedLimits(); track limit.pool) {
+                    <span class="limit" [attr.data-pool]="limit.pool">
+                        <span aria-hidden="true">{{ limit.label }}</span>
+                        <span class="sr-only">{{ limit.aria }}</span>
+                    </span>
                     }
                 </li>
                 }
                 @if ((data.lootOwed ?? []).length > 0) {
-                <li>
-                    🧺 No room left — waiting for you in the square:
+                <li class="owed">
+                    {{ t('story.results.lootOwed') }}
                     @for (entry of data.lootOwed ?? []; track entry.itemId; let last = $last) {
                     {{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {, }
                     }
@@ -215,6 +238,23 @@ export interface ExpeditionResultsData {
                 color: #ff8a80;
             }
 
+            .limit {
+                display: block;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                color: var(--pmd-info);
+            }
+
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                padding: 0;
+                margin: -1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+            }
+
             .party {
                 margin-top: 10px;
                 border-top: 1px solid rgba(255, 255, 255, 0.25);
@@ -287,6 +327,46 @@ export interface ExpeditionResultsData {
 export class ExpeditionResultsDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly data = inject<ExpeditionResultsData>(DIALOG_DATA);
+    private readonly trans = inject(TranslateService);
+    private readonly save = inject(SaveService);
+    private readonly crashReports = inject(CrashReportService);
+
+    /** Both limits as they stand now the haul has landed; null until read. */
+    private readonly usage = signal<StorageUsage | null>(null);
+
+    /**
+     * The limits the stored loot went to, in counter order — both when the
+     * overspill mixed a berry and a chair. Nothing until the usage is read,
+     * and nothing when the bag took everything.
+     */
+    protected readonly storedLimits = computed(() => {
+        const usage = this.usage();
+        if (!usage) return [];
+        const pools = new Set((this.data.lootStored ?? []).map(entry => storagePoolFor(entry.itemId)));
+        return STORAGE_POOLS.filter(pool => pools.has(pool)).map(pool => {
+            const params = { used: usage[pool].used, max: usage[pool].cap };
+            return {
+                pool,
+                label: this.t(LIMIT_KEYS[pool].label, params),
+                aria: this.t(LIMIT_KEYS[pool].aria, params),
+            };
+        });
+    });
+
+    constructor() {
+        // The scene banks the haul before it opens this dialog, so the
+        // numbers read here already count what was sent to storage.
+        if ((this.data.lootStored ?? []).length > 0) {
+            this.save
+                .getStorageUsage()
+                .then(usage => this.usage.set(usage))
+                .catch(this.crashReports.reportRejection('ExpeditionResultsDialogComponent.storageUsage'));
+        }
+    }
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        return this.trans.instant(key, params) as string;
+    }
 
     protected get heading(): string {
         switch (this.data.outcome) {

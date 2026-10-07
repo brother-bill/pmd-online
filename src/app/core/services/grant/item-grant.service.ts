@@ -267,7 +267,9 @@ export class ItemGrantService {
     }
 
     /**
-     * Bag first (it is where a prize is looked for), storage second.
+     * Bag first (it is where a prize is looked for), storage second —
+     * except a base item (furniture, material, tool), which tries home
+     * storage first (`grantDestination`, doc 53 §1.5).
      *
      * The row is claimed with the expected post-write stack size BEFORE the
      * item is written, so a tab that dies between the two writes leaves

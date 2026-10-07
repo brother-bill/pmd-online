@@ -1,9 +1,16 @@
+import { FISHING_3D } from '../../shared/config/fishing-3d.config';
+import { PmdOrbitCamera } from '../../shared/lib/three/pmd-orbit-camera';
+
 /**
- * Compatibility name for the lake. The implementation is shared with Café
- * 3D so orbit, zoom, pointer, pad and reduced-motion behaviour cannot drift.
+ * The lake's camera: the shared orbit with the lake's numbers
+ * (`FISHING_3D.orbit`) bound in. The implementation is shared with the
+ * home's 3D view so orbit, zoom, pointer, pad and reduced-motion behaviour
+ * cannot drift.
  */
-export {
-    LAKE_KEYS,
-    PmdOrbitCamera as LakesideCamera,
-    type OrbitPose,
-} from '../../shared/lib/three/pmd-orbit-camera';
+export class LakesideCamera extends PmdOrbitCamera {
+    constructor(options: { reducedMotion: boolean }) {
+        super({ reducedMotion: options.reducedMotion, orbit: FISHING_3D.orbit });
+    }
+}
+
+export { LAKE_KEYS, type OrbitPose } from '../../shared/lib/three/pmd-orbit-camera';

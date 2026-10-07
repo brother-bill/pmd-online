@@ -3839,12 +3839,18 @@ export class DungeonScene extends BaseScene {
             // calc, so every copy of an enemy must carry the same debuffs
             this.turnEngine.onEnemyEffectApplied = (enemyId, status, boosts) =>
                 this.floorSync.reportEnemyEffect(enemyId, status, boosts);
-            this.floorSync.onEnemyEffect = e =>
+            this.floorSync.onEnemyEffect = e => {
                 this.turnEngine?.applyReplicatedEnemyEffect(
                     e.enemyId,
                     e.status ?? [],
                     e.boosts ?? {},
                 );
+                if (e.ended) this.turnEngine?.endReplicatedEnemyStatuses(e.enemyId, e.ended);
+            };
+            // …and the host's own expiries: only its engine ticks an enemy's
+            // statuses, so a sleep or a hold it wore off has to be sent.
+            this.turnEngine.onEnemyStatusesEnded = (enemyId, statuses) =>
+                this.floorSync.hostEndEnemyStatuses(enemyId, statuses);
             this.floorSync.onEnemyDamageIntent = (enemyId, damage, fromPeerId) =>
                 this.applyTeammateEnemyDamage(enemyId, damage, fromPeerId);
             // Host-authoritative combat (doc 55 §4.3): a teammate's strike is
@@ -3923,6 +3929,12 @@ export class DungeonScene extends BaseScene {
                         ? 'dungeon.log.mp.recovering'
                         : 'dungeon.log.mp.recovered',
                 );
+            };
+            // Delivery gave up on one of our actions (doc 39 §2.12, Q2). The
+            // sidebar's chip says "Reconnecting…" while it lasts; this line
+            // is what is still there to read once it has gone.
+            this.floorSync.onIntentGiveUp = () => {
+                this.dungeonTurnStore.addMessage('dungeon.log.mp.reconnecting');
             };
             // A desync is never a silent freeze (owner playtest 2026-10-06).
             // The engine is NOT halted any more — a halted engine locks input

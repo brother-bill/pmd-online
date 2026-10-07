@@ -305,7 +305,7 @@
             },
             "announce": {
                 "bag": "{{item}}を {{qty}}こ つくった!",
-                "storage": "{{item}}を {{qty}}こ つくった! バッグが いっぱいなので そうこに おくった。",
+                "storage": "{{item}}を {{qty}}こ つくった! そうこに おくった。",
                 "owed": "{{item}}を {{qty}}こ つくった! いまは おく ばしょが ない。まちに もどったら うけとれる。",
                 "declined": "{{item}}を {{qty}}こ つくったが、おいていった。",
                 "wardrobe": "{{item}}を つくった! アクセサリーに くわわった。"
@@ -2313,7 +2313,8 @@
                     "pick-up": "しまう",
                     "undo": "取り消す",
                     "done": "完了",
-                    "decorate": "模様替え"
+                    "decorate": "模様替え",
+                    "view-3d": "3D表示"
                 },
                 "hint": {
                     "touch": "マスをタップしてカーソルを動かし、下のボタンを使ってください。"
@@ -2348,7 +2349,14 @@
                     "room": "次の部屋",
                     "back": "戻る",
                     "put-back": "しまう",
-                    "close": "閉じる"
+                    "close": "閉じる",
+                    "orbit": "回す",
+                    "zoom": "ズーム",
+                    "recentre": "もどす"
+                },
+                "view-3d-off": {
+                    "save-data": "このブラウザがデータ節約を求めているため、3D表示はオフです。",
+                    "no-webgl": "3D表示にはWebGL 2が必要ですが、このデバイスでは使えません。"
                 }
             },
             "deed": {
@@ -2639,6 +2647,29 @@
                 "tent_phanpy": {
                     "name": "ゴマゾウのテント"
                 }
+            },
+            "view3d": {
+                "title": "3Dで見るおうち",
+                "intro": "3Dで部屋をもようがえできます。ここで置いたものは2D表示にも置かれます。",
+                "to-2d": "2D表示",
+                "loading": "部屋をつくっています。",
+                "load-failed": "3D表示を読みこめませんでした。2D表示はそのまま使えます。",
+                "interrupted": "グラフィックスがリセットされたため、3D表示がとまりました。",
+                "recentre": "カメラをもどす",
+                "controls": "ねらう: 矢印キー、W A S D、十字ボタン、または部屋をさす。置く: Enter、A、クリック、タップ。カメラを回す: {{orbit}}、右ボタンドラッグ、2本指、右スティック。ズーム: {{zoom}}、ホイール、ピンチ、{{zoomPad}}。{{recentre}}でカメラをもどします。EscかBで2D表示にもどります。",
+                "description": "{{room}}の3D表示、{{w}}×{{h}}マス。家具: {{pieces}}。住人: {{residents}}。",
+                "several": "{{item}}({{count}})",
+                "none": "なし",
+                "no-room": "3Dで表示できる部屋がありません。",
+                "camera": {
+                    "label": "カメラ",
+                    "orbit-left": "カメラを左に回す",
+                    "orbit-right": "カメラを右に回す",
+                    "raise": "カメラを上げる",
+                    "lower": "カメラを下げる",
+                    "zoom-in": "ズームイン",
+                    "zoom-out": "ズームアウト"
+                }
             }
         },
         "fishing": {
@@ -2678,11 +2709,11 @@
                 "berryStored": "{{item}}を つりあげた！ バッグが いっぱいなので ガルーラの そうこへ おくった。",
                 "furniture": {
                     "hauled": "{{item}}を ひきあげた——みずびたしだけど こわれていない。ナマズンが かわかして バッグに いれてくれた。",
-                    "stored": "{{item}}を ひきあげた——みずびたしだけど こわれていない。バッグが いっぱいなので、ナマズンが かわかして ガルーラの そうこへ おくってくれた。"
+                    "stored": "{{item}}を ひきあげた——みずびたしだけど こわれていない。ナマズンが かわかして ガルーラの そうこへ おくってくれた。"
                 },
                 "furnitureDup": "もう もっている ひょうりゅうぶつだ——ナマズンが {{n}}ポケと こうかんしてくれた。",
                 "material": "クラフトに つかえる ひょうりゅうぶつだ！ {{item}} ×{{n}}を つりあげた。バッグに いれた。",
-                "materialStored": "クラフトに つかえる ひょうりゅうぶつだ！ {{item}} ×{{n}}を つりあげた。バッグが いっぱいなので ガルーラの そうこへ おくった。",
+                "materialStored": "クラフトに つかえる ひょうりゅうぶつだ！ {{item}} ×{{n}}を つりあげた。ガルーラの そうこへ おくった。",
                 "lines": "からまった ふるい つりいと——ナマズンの ものだ！（{{n}}/{{total}} みつけた）",
                 "held": "{{item}}を つりあげたけど、バッグも そうこも いっぱいだ——ナマズンが あずかってくれている。あきを つくれば うけとれる。"
             },
@@ -3003,6 +3034,9 @@
             },
             "enemy-near": "⚔ てきが ちかい",
             "enemy-near-label": "てきが せんとうはんいに います",
+            "syncing": "どうき中…",
+            "syncing-label": "なかまとの どうき",
+            "reconnecting": "さいせつぞく中…",
             "floor-host-label": "この かいの ホスト",
             "you-host": "あなたが この かいの ホストです",
             "mute": "{{name}}のチャットを ミュート",
@@ -4064,6 +4098,60 @@
                 "clockRefused": "パーティーとリズムを合わせられなかったため、このダンスはひとりで踊ります。",
                 "failed": "音楽が長く止まったため、止まった時点までで採点しました。",
                 "settled": "この曲はもうパーティーと踊りました。結果はこちらです。"
+            },
+            "lobby": {
+                "chooseTitle": "スターと踊る",
+                "chooseBody": "フロアにほかのダンサーがいます。いっしょに踊りますか？ひとりで踊りますか？",
+                "open": "ダンスロビーを開く",
+                "joinLobby": "{{name}}のロビーに参加",
+                "joinSong": "曲に参加",
+                "alone": "ひとりで踊る",
+                "title": "ダンスロビー",
+                "count": "{{count}}/{{capacity}}人",
+                "host": "ホスト",
+                "statusReady": "準備OK",
+                "statusWaiting": "準備中",
+                "ready": "準備OK",
+                "start": "スタート",
+                "readyHint": "全員の準備ができるか、ホストがスタートすると曲が始まります。",
+                "countdown": "全員準備OK！{{sec}}秒後にスタート…",
+                "started": "曲が始まりました。今から参加しますか？",
+                "full": "このロビーは満員です。ひとりで踊りますか？",
+                "incompatible": "このロビーは別バージョンの曲で踊っています。",
+                "closed": "ロビーが閉じました。",
+                "fullSolo": "ダンスが満員だったため、このダンスはひとりで踊ります。",
+                "opened": "ダンスロビーを開きました。",
+                "joined": "{{name}}のロビーに参加しました。",
+                "memberJoined": "{{name}}がロビーに参加しました。",
+                "memberJoinedMany": "{{count}}人がロビーに参加しました。",
+                "memberReady": "{{name}}の準備ができました。",
+                "memberReadyMany": "{{count}}人の準備ができました。",
+                "memberLeft": "{{name}}がロビーを抜けました。",
+                "memberLeftMany": "{{count}}人がロビーを抜けました。",
+                "startingIn": "{{sec}}秒後にスタート。",
+                "startedWithoutYou": "あなたを待たずに曲が始まりました。",
+                "floorNotice": "{{name}}がダンスロビーを開きました。スターに話しかけると参加できます。",
+                "nameplate": "{{name}}のロビー · {{count}}/{{capacity}}"
+            },
+            "standings": {
+                "title": "順位表",
+                "col": {
+                    "rank": "順位",
+                    "name": "ダンサー",
+                    "score": "スコア",
+                    "notes": "ノーツ",
+                    "combo": "最大コンボ",
+                    "status": "状態"
+                },
+                "dancing": "ダンス中",
+                "cameIn": "{{time}}から参加",
+                "selfReported": "スコアは各プレイヤーのゲームが報告したものです。",
+                "placed": {
+                    "one": "{{count}}人中{{rank}}位でした。",
+                    "two": "{{count}}人中{{rank}}位でした。",
+                    "few": "{{count}}人中{{rank}}位でした。",
+                    "other": "{{count}}人中{{rank}}位でした。"
+                }
             }
         },
         "relearner": {
@@ -4321,54 +4409,6 @@
             }
         },
         "restaurant": {
-            "cafe3d": {
-                "door": "パッチールのカフェ — 3Dのとびら",
-                "title": "3D パッチールのカフェ",
-                "intro": "おなじキッチンを ちがうかくどで あそべる プレビュー。",
-                "loading": "キッチンを じゅんびしています…",
-                "loadFailed": "3Dカフェを よみこめませんでした。カフェをでて もういちど ためしてください。",
-                "leave": "カフェをでる",
-                "recentre": "カメラをもどす",
-                "day": "ひるのあかり",
-                "night": "よるのあかり",
-                "move": "シェフをうごかす",
-                "moveUp": "うえへうごく",
-                "moveDown": "したへうごく",
-                "moveLeft": "ひだりへうごく",
-                "moveRight": "みぎへうごく",
-                "interact": "もつ・おく",
-                "work": "しごと",
-                "controls": "キーボード：矢印キーかWASDでいどう、スペースでしごと、Enterでしらべる、QとEでズーム、RかCでカメラをもどす、Escapeでひとりプレイのポーズ（パーティではカフェをでる）。ゲームパッド：ひだりスティックでいどう、みぎスティックでカメラ、Xでしごと、トリガーでズーム、Aでしらべる、Startでひとりプレイのポーズ、Bでカフェをでる。タッチ：いどう・しごと・しらべるボタンをつかい、シーンをドラッグかピンチしてカメラとズーム。",
-                "interrupted": "3Dカフェが とまりました。ギルドのひろばへ もどって もういちど ためしてください。",
-                "sceneDay": "あかるい3Dキッチンの まんなかに シェフがいる。",
-                "sceneNight": "よるのやわらかな あかりの3Dキッチンの まんなかに シェフがいる。",
-                "handsEmpty": "シェフは なにも もっていない。",
-                "holdingIngredient": "シェフは しょくざいを もっている。",
-                "pickedUp": "しょくざいを もった。",
-                "putDown": "しょくざいを おいた。",
-                "target": {
-                    "floor": "めあて：キッチンの ゆか。ここでは なにも できない。",
-                    "station": "めあて：{{station}}。{{action}}。",
-                    "stationAction": "めあて：{{station}}。{{verb}}：{{detail}}。",
-                    "stationState": "めあて：{{station}}。{{state}}。",
-                    "workInProgress": "しごとちゅう",
-                    "progress": "（{{need}}回中 {{done}}回）",
-                    "stationIdle": "めあて：{{station}}。いまは できることが ない。"
-                },
-                "cue": {
-                    "none": "おきゃくさんも しごとも、いそぐものは ない。",
-                    "work": "{{station}}で しごとちゅう。",
-                    "customers": "{{count}}にんの おきゃくさんに ちゅうい。"
-                },
-                "quality": {
-                    "label": "がしつ",
-                    "auto": "じどう",
-                    "full": "フル",
-                    "light": "かるい",
-                    "hint": "じどうは きどうじに このききを はかります。フルは すべての てんじを つかい、かるいは かざりと ピクセルみつどを へらします。",
-                    "autoPicked": "じどうが このセッションに {{mode}}を えらびました。"
-                }
-            },
             "dish": {
                 "apple_slices": "リンゴのスライス",
                 "oran_stew": "オレンシチュー",
@@ -5255,7 +5295,8 @@
                 "plot": "ハウスの敷地",
                 "dialogs": "メニューとダイアログ",
                 "fishing": "つり",
-                "global": "どこでも"
+                "global": "どこでも",
+                "home3d": "3Dのハウス"
             },
             "action": {
                 "homeUp": "上に移動",
@@ -5280,7 +5321,13 @@
                 "fishingStrike": "あわせる",
                 "fishingLeave": "湖から出る",
                 "issueReport": "報告を送る",
-                "sprint": "ダッシュ（長押し）"
+                "sprint": "ダッシュ（長押し）",
+                "homeView3d": "2Dと3Dの表示をきりかえる",
+                "homeCameraLeft": "3Dカメラ: 左に回す",
+                "homeCameraRight": "3Dカメラ: 右に回す",
+                "homeCameraZoomIn": "3Dカメラ: ズームイン",
+                "homeCameraZoomOut": "3Dカメラ: ズームアウト",
+                "homeCameraRecentre": "3Dカメラ: もとにもどす"
             },
             "key": {
                 "arrowUp": "上矢印",
@@ -5319,7 +5366,9 @@
                 "dpadDown": "十字キー下",
                 "dpadLeft": "十字キー左",
                 "dpadRight": "十字キー右",
-                "other": "ボタン{{n}}"
+                "other": "ボタン{{n}}",
+                "rightStickLeft": "右スティック左",
+                "rightStickRight": "右スティック右"
             }
         },
         "partner_select": {
@@ -6994,7 +7043,8 @@
                 "recovered": "マルチプレイの りれきを ふくげんした — フロアを さいかいします。",
                 "desync": "マルチプレイの どうきが ずれた — フロアを ていし中：{{reason}}",
                 "resynced": "ホストから マルチプレイの フロアを どうきしなおした — さいかいします。",
-                "rejoin-hint": "この フロアは まだ どうきが ずれています。ページを よみこみなおして なかまの ところへ もどってね。"
+                "rejoin-hint": "この フロアは まだ どうきが ずれています。ページを よみこみなおして なかまの ところへ もどってね。",
+                "reconnecting": "きみの こうどうが まだ ホストに とどいていない — さいせつぞく中…"
             },
             "rescue": {
                 "sos-failed": "SOSを おくれなかった — たおれた ままだ。",

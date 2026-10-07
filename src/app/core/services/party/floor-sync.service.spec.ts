@@ -834,6 +834,56 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         } finally { error.mockRestore(); }
     });
 
+    it('reports a pending outbox and a delivery give-up as signals, never through the turn gate (doc 39 §2.12)', async () => {
+        followFloor('aaa-host');
+        const giveUp = vi.fn();
+        sync.onIntentGiveUp = giveUp;
+        expect(sync.outboxPending()).toBe(false);
+        expect(sync.intentRecovering()).toBe(false);
+
+        sync.submitIntent({ kind: 'wait' });
+        expect(sync.outboxPending()).toBe(true);
+        expect(sync.intentRecovering()).toBe(false);
+
+        // Exhaust every try: recovery starts, once, and the payload stays.
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS * INTENT_RESEND_MAX_TRIES);
+        expect(sync.intentRecovering()).toBe(true);
+        expect(sync.outboxPending()).toBe(true);
+        expect(giveUp).toHaveBeenCalledOnce();
+
+        // The host's snapshot ends the recovery; its watermark drains the box.
+        session.onSnapshot!(initialFloorState(1, 'aaa-host'), 'aaa-host');
+        expect(sync.intentRecovering()).toBe(false);
+        expect(sync.outboxPending()).toBe(true);
+        session.onFloorEvent!({ seq: 1, floor: 1,
+            body: { kind: 'intentsSeen', through: { [SELF]: 1 } } }, 'aaa-host');
+        expect(sync.outboxPending()).toBe(false);
+        expect(giveUp).toHaveBeenCalledOnce();
+    });
+
+    it('ends intent recovery on a desync', async () => {
+        followFloor('aaa-host');
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            sync.submitIntent({ kind: 'wait' });
+            await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS * INTENT_RESEND_MAX_TRIES);
+            expect(sync.intentRecovering()).toBe(true);
+            await vi.advanceTimersByTimeAsync(INTENT_RESEND_INTERVAL_MS * INTENT_RESEND_MAX_TRIES);
+            expect(sync.desync()).toContain('unacknowledged actions');
+            expect(sync.intentRecovering()).toBe(false);
+        } finally { error.mockRestore(); }
+    });
+
+    it('clears both delivery signals when the floor is left', async () => {
+        followFloor('aaa-host');
+        sync.submitIntent({ kind: 'wait' });
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS * INTENT_RESEND_MAX_TRIES);
+        expect(sync.intentRecovering()).toBe(true);
+        sync.stopFloor();
+        expect(sync.outboxPending()).toBe(false);
+        expect(sync.intentRecovering()).toBe(false);
+    });
+
     it('bounds jittered payloads together with their seq window and recovers evicted arrivals', () => {
         hostFloor();
         const damage = vi.fn();

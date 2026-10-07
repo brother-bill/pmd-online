@@ -24,9 +24,10 @@ a one-line pointer and are otherwise as written._
 > tickets were built from the same day: R1 `10a7562c` (2026-09-23, the pure
 > machine in `shared/lib/kitchen/`), R2 `a0a002f3` (2026-09-23, the scene in
 > `core/scenes/restaurant/`, the hub station, facade and `TOWN_FEATURES`
-> gate), a 3D café view in `features/cafe-3d/` (`1a93b9bc`, 2026-09-25), and
-> commit subjects run through R24. R18 below carries its own "shipped". Read
-> §1–§17 as the design that was built, with the code as the authority where
+> gate), a 3D café view in `features/cafe-3d/` (`1a93b9bc`, 2026-09-25,
+> **removed 2026-10-07 — the café is 2D only, see §18**), and commit
+> subjects run through R24. R18 below carries its own "shipped". Read
+> §1–§18 as the design that was built, with the code as the authority where
 > they differ.
 
 _Status (2026-09-28): the owner's decisions D1–D5 have no recorded ruling in
@@ -2527,3 +2528,72 @@ name**, which is a translated string and so is never stored or synced.
 - **R2 is in progress and is not amended.** R10–R16's scene layers
   (`planning/`, `radio/`, `modifiers/`, `cosmetics/`) are each mounted by one
   line in R2's layer-slot list, added by the ticket that owns the layer.
+
+---
+
+## §18 2D only (owner, 2026-10-06; built 2026-10-07)
+
+> "Once what the 3D café taught us has been reused for home decorating …
+> remove the café's 3D entirely — it is odd and clunky for a quick-time game
+> — and balance Spinda's Café around the 2D version only." — owner,
+> 2026-10-06
+
+**The precondition held.** Ticket #1592 (`a3804228`, 2026-10-06) moved
+everything the café's view shared with the lake into `shared/lib/three/`
+(the orbit camera, orbit input, billboards, sprite sheets, asset textures,
+`PhaserLoopPark`, `ThreeAutoQuality`, `disposeObject`, `grid-world`, the
+capability gate and the quality setting), and the home's 3D view (doc 56 §4,
+#1583) is built on those. Nothing under `features/home-3d/` or
+`core/services/home/` imported `features/cafe-3d/` or a café-3D service.
+
+**What was removed.** `features/cafe-3d/` (the view, scene, session adapter,
+work input, cues, interpolation, bench and their specs, the chunk spec
+included), `Cafe3dOverlayComponent` and `Cafe3dOverlayService`,
+`CafeRendererPreferenceService` (the `pmd:cafe-renderer` key is no longer
+read or written; a stale value in a browser is harmless), `cafe-3d.config.ts`,
+`BALANCE.cafe3dEnabled`, the `restaurant-3d` station and its `north.json`
+anchor, the `story.restaurant.cafe3d.*` keys in en/es/ja, the
+`__pmdTestApi` hooks (`cafe3dOverlay`, `openHubStation('restaurant-3d')`),
+the `cafe-3d` e2e spec and the mixed-renderer case in
+`restaurant-sync.spec.ts`. Two pieces of shared plumbing existed only for
+it and went with it: `FullViewPanels` (dialog-shaped components as panels
+over a full-view surface — only the café provided it, so the Options and
+issue-report dialogs' panel branches, the planning dock's and
+`DialogService.hasOpenPanes` were dead), and `bindOrbitInput`'s
+`wheelInPixels: false` (only the café zoomed by the raw wheel delta).
+`FullViewHost` / `FullViewComponent` stay: the pond and the home wear them.
+
+**The building keeps its painting.** The owner-approved facade (§5.4,
+120×80) has two open doorways, so the café now reads as one double door:
+`facadeLayout`'s second leaf is `secondDoor` (was `cafe3dDoor`), same
+geometry and lighting, and the one `restaurant` station over Spinda's post
+serves both leaves (the right leaf is 24 px from it, inside the 56 px
+walk-up radius). Repainting a single door is an art call, not this
+ticket's.
+
+**The balance re-check.** Every number in `BALANCE.restaurant` was read
+again against "2D is the only mode". **None changed**, for these reasons:
+
+| Area | Numbers | Why they stay |
+|---|---|---|
+| Timing windows | `strokeSeconds` 0.25, `minStrokeTicks` 5, `strokeQueueMax` 2, `grooveToleranceTicks` 2 (±100 ms), `grooveQuarters` 5, `potDoneWindowSeconds` 10, `panDoneWindowSeconds` 7, `doneWarnFraction` 0.6, `cookAfterAddSeconds` 2 | All were set for the 2D café (R13's widening, the 2026-09-27 playtest). The 3D view drew from the same `interpolation()` one tick behind the machine, as the 2D does, and sent the same `st` / `wk` intents with the same sender-measured gap, so no window was ever widened or narrowed for it. |
+| Movement and reach | `chefSpeedStraight` / `Diagonal` (derived from the district walker), `chefHalfBody` 64, `reachCells` 1 | Derived from the 2D walker by design; the 3D view never sent camera-relative moves. |
+| Difficulty | `arrivalCurve`, `arrivalChef*`, `patience.*`, `eatSeconds`, `run.lostToFail*`, the ten days in `days.config.ts`, the assist tables | Tuned against the 2D tutorial shift, the solo goldens and the playtests; renderer-free. |
+| Co-op sync | `tickHz` 20, `maxCatchUpTicks` 4, `hashEveryTicks` 20, `keyframeEveryTicks` 200, `journalFrames` 400, `seenAheadMax` 16, `outboxIntervalMs` 150 / `outboxMaxTries` 20, `leaveGraceMs` 15 000 | The protocol never carried a renderer: a 2D and a 3D chef exchanged the same frames and intents (doc 48 §Multiplayer). Removing the 3D client removes no message, field or hash input. |
+
+Evidence: of the 24 commits in `git log -- src/app/features/cafe-3d
+src/app/shared/components/overlays/cafe-3d` (2026-09-25 → 2026-10-06), none
+changed a number in `BALANCE.restaurant` or a line of `shared/lib/kitchen/`
+or `shared/config/restaurant/` (the one that touched café config,
+`773a878d`, is the cross-cutting game-day clock change and only reworded
+"UTC day" comments), so nothing there was ever bent for 3D; the kitchen goldens (`kitchen-golden`, `kitchen-run.golden`)
+and `restaurant-sync.spec.ts` pass unchanged; and `pnpm run measure:kitchen`
+on 2026-10-07 gave the same shape as §3.2/§3.7: p99 `stepKitchen` 61 µs
+(0.12% of the 50 ms tick), host → each guest 2.72 KB/s, each chef → host
+0.44 KB/s, hashes agreeing with 0 desyncs over 4 860 ticks at 60 ms one way.
+(That wire run's crews served 0 dishes, which is §3.7's known bot-steering
+lag, not a sync fault; its tick run served 11.)
+
+**What would justify a change** is a 2D playtest saying a window is wrong,
+not the 3D view's departure. The places to tune are the rows above, all in
+`BALANCE.restaurant`; the wiki's "Spinda's Café" section reads them live.

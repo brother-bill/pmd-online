@@ -17,6 +17,7 @@ import { SaveService } from '../save/save.service';
 import { PartyInviteService } from './party-invite.service';
 import { JOIN_ROOM, PartySessionService, WORLD_ROOM } from './party-session.service';
 import { TableSessionService } from './table-session.service';
+import { TurnCredentialsService } from './turn-credentials.service';
 
 /**
  * Party invites in Zosma (doc 50 §7a.2, §10.3), both ends, over the real
@@ -389,6 +390,20 @@ describe('PartyInviteService (doc 50 §7a.2)', () => {
             });
             expect(prompt.options).toEqual({ prompt: true });
             expect(h.repliesSent()).toEqual([]);
+        });
+
+        it('starts fetching the TURN set while the prompt is up, so an accept joins with a relay', async () => {
+            const h = harness();
+            const prefetch = vi.spyOn(TestBed.inject(TurnCredentialsService), 'prefetch');
+            await h.enterWorld();
+            expect(prefetch).not.toHaveBeenCalled();
+            h.inviteFrom('w-eve', 'QK7PW3');
+            expect(h.prompts).toHaveLength(1);
+            expect(prefetch).toHaveBeenCalledTimes(1);
+            // …and only for a prompt: an invite answered without one asks for nothing.
+            h.muted.add(BOB.alias);
+            h.inviteFrom('w-bob', 'ZZ9ZZ9');
+            expect(prefetch).toHaveBeenCalledTimes(1);
         });
 
         it("warns that accepting leaves the party we are in", async () => {

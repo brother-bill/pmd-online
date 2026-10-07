@@ -51,7 +51,7 @@ describe('party cap (BALANCE.partyMaxPlayers)', () => {
         }
     });
 
-    it('lets a full party into one shared cutscene', () => {
+    it('parses an older host’s full-party cutscene state', () => {
         const state = {
             instanceId: 'cutscene-1',
             scriptId: 'boss-intro',

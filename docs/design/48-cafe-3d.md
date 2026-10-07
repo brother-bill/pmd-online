@@ -1,5 +1,14 @@
 # 48 — Café 3D: a second renderer for Spinda's kitchen
 
+> **RETIRED 2026-10-07 — the café is 2D only.** The owner (2026-10-06):
+> remove the café's 3D "entirely — it is odd and clunky for a quick-time
+> game". What it taught lives on in `shared/lib/three/` (moved there by
+> #1592, `a3804228`) and in the home's 3D view (doc 56 §4); everything the
+> café owned — `features/cafe-3d/`, its overlay, door, flag, setting,
+> strings, test hooks and specs — is deleted. Doc 45 §18 lists what went,
+> what stayed, and the balance re-check. This document is kept as the
+> record of how the view worked; nothing below describes the code any more.
+
 _Owner brief, 2026-09-25. This document follows [doc 44](44-fishing-3d.md),
 whose lake established the three.js lifecycle and camera, and
 [doc 45](45-restaurant.md), whose pure 20 Hz kitchen is the game. The first
@@ -171,7 +180,16 @@ geometry/material/texture and sprite registry, forces context loss, and wakes
 the exact Phaser loop it parked. This is the lake lifecycle, including
 context-loss handling. `PmdOrbitCamera`, `PmdBillboard`, `PmdSpriteSheets` and
 the shared texture registry live under `shared/lib/three/`; the café does not
-copy them.
+copy them. Nor does it copy the view plumbing the lake shares with it (#1583,
+step 1): `PhaserLoopPark` (park / wake), `bindOrbitInput` (pointers, wheel and
+keys to the camera, the view's own keys first), `ThreeAutoQuality` (Auto's
+one bench per session), `disposeObject`, `placeOrbitCamera` /
+`orbitPosition`, and the room's grid mapping, `grid-world.ts`
+(`cellCentre` / `gridToWorld` and the inverse `worldToGrid` / `worldToCell`).
+`PmdOrbitCamera` takes its numbers as an `OrbitConfig`: the café passes
+`CAFE_3D.orbit`, which is the lake's `FISHING_3D.orbit` until it wants its
+own. The device half of a view's gate is `threeViewAvailable(enabled)`
+(`three-view-capability.ts`, import-free because the main chunk reads it).
 
 ## Performance budget
 
