@@ -4,6 +4,7 @@ import type {
     PeerDiagnostics,
 } from './connection-diagnostics';
 import { UNKNOWN_LINK, pingSpread } from './connection-diagnostics';
+import type { IceRoute } from './connection-diagnostics';
 import {
     buildIssueReportSummary,
     exportJoinAttempts,
@@ -11,7 +12,9 @@ import {
     formatIssueReportText,
     issueReportAttachments,
     issueReportTags,
+    type IssueReportConnectivity,
     type IssueReportInput,
+    type IssueReportIntentDelivery,
     type IssueReportLogFacts,
 } from './issue-report';
 import { PeerAliases, payloadFacts, type MpLogEntry } from './mp-event-log';
@@ -197,6 +200,8 @@ describe('issue report', () => {
             recoveries: 1,
             // Nothing known: the log was handed no connectivity line.
             connectivity: { routes: [], localCandidates: [], turn: null, rejoin: null },
+            // On a floor, but no delivery counts handed over.
+            intentDelivery: null,
             // No attempts handed over: an empty list, not a guess.
             attempts: [],
             log: {
@@ -426,5 +431,141 @@ describe('issue report', () => {
             expect(out).not.toContain(ROOM_ID);
             expect(out).not.toContain(CODE);
         }
+    });
+
+    describe('upstream intent delivery and the connectivity tags', () => {
+        const DELIVERY: IssueReportIntentDelivery = {
+            pending: 2,
+            oldestAgeMs: 1_840,
+            maxTries: 3,
+            resends: 7,
+            giveUps: 1,
+            buffered: 4,
+        };
+
+        /** The scene's dungeon floor, with no live links unless a test adds them. */
+        function onFloor(patch: Partial<IssueReportInput> = {}, line?: IssueReportConnectivity) {
+            const { input } = scene();
+            return buildIssueReportSummary({
+                ...input,
+                diagnostics: null,
+                log: facts({ host: 'me', connectivity: line }),
+                ...patch,
+            });
+        }
+
+        const line = (patch: Partial<IssueReportConnectivity> = {}): IssueReportConnectivity => ({
+            routes: [],
+            localCandidates: [],
+            turn: null,
+            rejoin: null,
+            ...patch,
+        });
+
+        it('carries the delivery counts on a floor', () => {
+            expect(onFloor({ intentDelivery: DELIVERY }).intentDelivery).toEqual(DELIVERY);
+        });
+
+        it('carries no delivery counts off a floor, even when handed some', () => {
+            for (const where of [
+                { location: 'hub' as const, floor: 0 },
+                { location: 'dungeon' as const, floor: 0 },
+            ]) {
+                const summary = onFloor({ ...where, intentDelivery: DELIVERY });
+                expect(summary.intentDelivery).toBeNull();
+                expect(issueReportTags(summary)['intent.giveups']).toBe('none');
+            }
+        });
+
+        it('copies the delivery counts as whole non-negative numbers and nothing else', () => {
+            const summary = onFloor({
+                intentDelivery: {
+                    ...DELIVERY,
+                    pending: -1,
+                    oldestAgeMs: 12.6,
+                    resends: Number.NaN,
+                    giveUps: 'lots' as never,
+                    roomId: ROOM_ID,
+                } as IssueReportIntentDelivery,
+            });
+            expect(summary.intentDelivery).toEqual({
+                pending: 0,
+                oldestAgeMs: 13,
+                maxTries: 3,
+                resends: 0,
+                giveUps: 0,
+                buffered: 4,
+            });
+            expect(JSON.stringify(summary)).not.toContain(ROOM_ID);
+        });
+
+        it('buckets the give-ups: 0, 1-2, 3+', () => {
+            const bucket = (giveUps: number) =>
+                issueReportTags(onFloor({ intentDelivery: { ...DELIVERY, giveUps } }))['intent.giveups'];
+            expect([0, 1, 2, 3, 40].map(bucket)).toEqual(['0', '1-2', '1-2', '3+', '3+']);
+        });
+
+        it('names the worst route: relayed, then unknown, then direct-nat, then direct-lan', () => {
+            const worst = (routes: IceRoute[]) =>
+                issueReportTags(onFloor({}, line({ routes: routes.map((route, i) => ({ peer: `P${i + 1}`, route })) })))[
+                    'route.worst'
+                ];
+            expect(worst(['direct-lan', 'relayed', 'direct-nat', 'unknown'])).toBe('relayed');
+            expect(worst(['direct-lan', 'unknown', 'direct-nat'])).toBe('unknown');
+            expect(worst(['direct-lan', 'direct-nat'])).toBe('direct-nat');
+            expect(worst(['direct-lan'])).toBe('direct-lan');
+            expect(worst([])).toBe('none');
+        });
+
+        it('reads the worst route from the live links as well as the connectivity line', () => {
+            const { input } = scene();
+            const summary = buildIssueReportSummary({
+                ...input,
+                diagnostics: { peers: [peer(BOB, { route: 'relayed' })] },
+                log: facts({ connectivity: line({ routes: [{ peer: 'P1', route: 'direct-lan' }] }) }),
+            });
+            expect(issueReportTags(summary)['route.worst']).toBe('relayed');
+            // The Zosma relay's link has no route; it is not a peer link.
+            const world = buildIssueReportSummary({
+                ...input,
+                diagnostics: null,
+                log: facts({ rtt: [{ room: 'world', peer: 'relay', samples: 1, medianMs: 30, jitterMs: 1 }] }),
+            });
+            expect(issueReportTags(world)['route.worst']).toBe('none');
+        });
+
+        it('says whether TURN credentials were present: yes, no or unknown', () => {
+            const turn = (value: boolean | null) => issueReportTags(onFloor({}, line({ turn: value })))['turn'];
+            expect([true, false, null].map(turn)).toEqual(['yes', 'no', 'unknown']);
+        });
+
+        it('says whether a relay candidate was gathered, and unknown when nothing was', () => {
+            const gathered = (localCandidates: IssueReportConnectivity['localCandidates']) =>
+                issueReportTags(onFloor({}, line({ localCandidates })))['relay_gathered'];
+            expect(gathered(['host', 'srflx', 'relay'])).toBe('yes');
+            expect(gathered(['host', 'srflx'])).toBe('no');
+            expect(gathered([])).toBe('unknown');
+        });
+
+        it('every tag is a string from a closed set, out of a hostile input too', () => {
+            const summary = onFloor(
+                { intentDelivery: { ...DELIVERY, giveUps: 9 } },
+                {
+                    routes: [{ peer: BOB, route: RELAY_URL as never }],
+                    localCandidates: [RELAY_URL as never],
+                    turn: RELAY_URL as never,
+                    rejoin: CODE,
+                },
+            );
+            const tags = issueReportTags(summary);
+            expect(tags).toMatchObject({
+                'route.worst': 'unknown',
+                turn: 'unknown',
+                relay_gathered: 'unknown',
+                'intent.giveups': '3+',
+            });
+            const text = JSON.stringify(tags);
+            for (const secret of [BOB, RELAY_URL, CODE]) expect(text).not.toContain(secret);
+        });
     });
 });
