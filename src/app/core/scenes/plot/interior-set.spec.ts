@@ -20,7 +20,7 @@ import {
 import OBJECTS_MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import { CELL_PX, WALL_FACE_PX } from '../../../shared/lib/home/furniture-draw';
+import { CELL_PX, WALL_FACE_PX, propDepth } from '../../../shared/lib/home/furniture-draw';
 import { roomDoor } from '../../../shared/lib/home/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
 import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-registry';
@@ -183,6 +183,18 @@ beforeEach(() => {
 });
 
 describe('interior placement redraw', () => {
+    it.each([1, 2])('draws an implicit box surface item on row %s at the host bottom-row depth', y => {
+        // Turning this 2×1 box makes a two-row host; row 1 is its back cell.
+        const host = { ...at('bookcase_wide', 1, 1), rot: 1 as const };
+        const vase = at('vase', 1, y);
+        expect(getFurnitureDef(host.furnitureId)!.surfaceSlots).toBeUndefined();
+        const { added } = build(room({ placed: [host, vase] }), { textures: ['furniture-vase'] });
+        const piece = added.find(object => object.kind === 'image' && object.args[0] === 'furniture-vase')!;
+        expect(piece).toBeDefined();
+        expect(piece.depth).toBe(propDepth(INTERIOR_DEPTHS.surface, 2));
+        if (y === 1) expect(piece.depth).not.toBe(propDepth(INTERIOR_DEPTHS.surface, y));
+    });
+
     it.each([true, false])('draws the committed piece at its cell, with art loaded: %s', loaded => {
         const item = at('chest', 2, 1);
         const { set, added } = build(room(), { textures: loaded ? ['furniture-chest'] : [] });

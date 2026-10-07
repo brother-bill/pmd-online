@@ -3,6 +3,7 @@ import { clampHomeTier } from '../../config/home.config';
 import { getFurnitureDef, rotatedFootprint } from '../../config/furniture-registry';
 import type { FurnitureDef, FurnitureLayer } from '../../config/furniture-registry';
 import type { SwatchRef } from '../../config/swatch-registry';
+import { furniture3dKind } from './furniture-3d-kind';
 
 /**
  * Home placement rules (design doc 22 §5.4, T2b) — a PURE module.
@@ -390,6 +391,12 @@ export function validatePlacement(
     return OK;
 }
 
+/** Explicit capacity wins; otherwise every box holds one item per footprint cell. */
+export function surfaceSlotsOf(def: FurnitureDef): number {
+    if (def.surfaceSlots !== undefined) return def.surfaceSlots;
+    return furniture3dKind(def) === 'box' ? def.footprint.w * def.footprint.h : 0;
+}
+
 /** The object under a cell that can hold surface items. */
 export function surfaceHostAt(
     room: RoomLayout,
@@ -399,7 +406,8 @@ export function surfaceHostAt(
     const objects = layerOccupancy(room.placed, 'object', ignoreInstanceId);
     const host = objects.get(cellKey(cell.x, cell.y));
     if (!host) return undefined;
-    return getFurnitureDef(host.furnitureId)?.surfaceSlots ? host : undefined;
+    const def = getFurnitureDef(host.furnitureId);
+    return def && surfaceSlotsOf(def) > 0 ? host : undefined;
 }
 
 /** Slots left on a host after the surface items already sitting on it. */
@@ -409,7 +417,9 @@ export function surfaceSlotsFree(
     ignoreInstanceId?: string,
 ): number {
     const hostDef = getFurnitureDef(host.furnitureId);
-    if (!hostDef?.surfaceSlots) return 0;
+    if (!hostDef) return 0;
+    const capacity = surfaceSlotsOf(hostDef);
+    if (capacity <= 0) return 0;
     const hostCells = new Set(footprintCells(hostDef, host).map(c => cellKey(c.x, c.y)));
     let used = 0;
     for (const item of room.placed) {
@@ -418,7 +428,7 @@ export function surfaceSlotsFree(
         if (!def) continue;
         if (footprintCells(def, item).some(c => hostCells.has(cellKey(c.x, c.y)))) used++;
     }
-    return hostDef.surfaceSlots - used;
+    return capacity - used;
 }
 
 /**
