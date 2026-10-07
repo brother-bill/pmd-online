@@ -978,6 +978,37 @@ Rules:
   k3s equivalent. Those commands mutate production: point the user at them,
   never run them.
 
+## Backend deploy refused: "another deploy-api-time.sh is changing /opt/tahatime"
+
+**Known fault, 2026-10-07, until ticket #1648 is merged AND delivered to
+`tahatime-prod`.** Every `deploy.api-time` after the first one fails in its
+first second with:
+
+```
+error: another deploy-api-time.sh is changing /opt/tahatime right now; wait for it, then re-run
+```
+
+Nothing else is deploying and nothing was changed: production keeps running
+the previous build. The deploy script takes its lock as fd 9 on
+`/opt/tahatime`; the 1Password CLI it calls forks a long-lived `op daemon`
+that inherits that fd, so the lock outlives the script for as long as the
+daemon does. **Each successful deploy starts a new daemon, so each one blocks
+the next.** Do not retry in a loop, and do not look for a second deploy.
+
+Confirm it (read-only):
+
+```bash
+ssh tahatime-prod 'for p in /proc/[0-9]*; do for f in $p/fd/*; do
+  [ "$(readlink $f 2>/dev/null)" = /opt/tahatime ] && ps -o pid,etimes,cmd -p ${p#/proc/} | tail -1
+done; done 2>/dev/null'
+```
+
+A line ending in `op daemon` is the holder. Stopping it is a change on the
+production host, so under the rules above **the owner runs it**, with the pid
+that command printed: `ssh tahatime-prod 'kill <pid>'`. It is a credential
+cache; nothing is lost. Then retry the deploy job (`fleet retry <job>`,
+approve). Remove this section when the fixed script is on the host.
+
 ## Prod Error Monitoring (Sentry, read-only)
 
 A user-scoped Sentry API token is stored at `~/.config/sentry/token` (mode
@@ -1342,11 +1373,14 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `.catch(crashReports.reportRejection('<where>'))`
   (`CrashReportService`); anything else uncaught already reaches it through
   `CrashReportingErrorHandler`. In the production build it goes to the
-  `pmd-online` Sentry project (Loader Script, fetched on the first report),
-  ERRORS ONLY for the free tier: `sentryInitOptions` zeroes tracing and
-  replay, which the loader otherwise defaults ON, and drops the SDK's own
-  window/timer capture so the dedupe and per-session cap stay the only
-  gate. Never install `@sentry/angular`; never `setUser`.
+  `pmd-online` Sentry project, ERRORS ONLY for the free tier. The SDK is
+  `@sentry/browser`, bundled as a lazy chunk (`sentry-sdk.ts`, fetched
+  from the game's own origin on the first report). It uploads through
+  api-time's `/api/pmd/issues` tunnel (`environment.sentryTunnel`), not
+  Sentry's ingest host, so an ad blocker stops neither (cea3cee5, #1569).
+  `sentryInitOptions` keeps tracing and replay at an explicit 0 and drops
+  the SDK's own window/timer capture, so the dedupe and per-session cap
+  stay the only gate. Never install `@sentry/angular`; never `setUser`.
 - Town features: `FeatureGateService.isRemembered(id)` is THE door read for a
   Charter feature (`TOWN_FEATURES`: chat, pond, yard, dojo, restaurant …),
   so a door and its Charter row cannot disagree. Story beats in a scene are
