@@ -2266,6 +2266,14 @@
                 "spooky": "Salón encantado",
                 "winter": "Refugio invernal"
             },
+            "set-effects": {
+                "cottage": "ahora revolotean luciérnagas",
+                "cafe": "ahora la luz del alba llena la sala",
+                "crystal": "ahora la sala brilla a la luz de la luna",
+                "music": "ahora suena música aquí",
+                "spooky": "ahora un silencio cae sobre la sala",
+                "winter": "ahora nieva a la luz de las velas"
+            },
             "editor": {
                 "title": "Editor de la casa",
                 "opened": "Editor de la casa abierto. Las flechas mueven el cursor.",
@@ -2287,6 +2295,17 @@
                 "pick-something": "Elige una pieza de la paleta para colocarla.",
                 "selected": "{{item}} en la mano.",
                 "placed": "{{item}}: colocado.",
+                "set-complete": "Conjunto completo: {{set}} — {{effect}}",
+                "sets": {
+                    "progress": "{{placed}} / {{needed}}",
+                    "missing": "Faltan: {{items}}",
+                    "separator": ", ",
+                    "complete": "Completo — {{effect}}",
+                    "action": "Colocar {{item}}",
+                    "row-label": "{{set}}, {{progress}}, {{detail}}",
+                    "all-placed": "Todas las piezas de {{set}} ya están en esta sala.",
+                    "none-owned": "No tienes en el almacén ni en la bolsa ninguna pieza que le falte a {{set}}."
+                },
                 "picked-up": "{{item}}: recogido y guardado.",
                 "rotated": "{{item}}: girado.",
                 "no-rotation": "{{item}} solo puede mirar hacia un lado.",
@@ -2309,7 +2328,8 @@
                 "tab": {
                     "cursor": "Cursor",
                     "palette": "Muebles",
-                    "swatches": "Muestras"
+                    "swatches": "Muestras",
+                    "sets": "Conjuntos"
                 },
                 "section": {
                     "wall": "Papel pintado",

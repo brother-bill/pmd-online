@@ -360,9 +360,13 @@ const realTranslate = {
     },
 };
 
-async function setupWithEnglish(stocked: { itemId: string; qty: number }[] = []) {
+async function setupWithEnglish(
+    stocked: { itemId: string; qty: number }[] = [],
+    home?: Record<string, unknown>,
+) {
     const save = new FakeSave();
     for (const row of stocked) save.storage.push({ ...row, lockedQty: 0 });
+    if (home) save.home = home;
     TestBed.configureTestingModule({
         imports: [HomeEditorComponent],
         providers: [
@@ -385,6 +389,7 @@ async function setupWithEnglish(stocked: { itemId: string; qty: number }[] = [])
     return {
         fixture,
         store,
+        save,
         root: fixture.nativeElement as HTMLElement,
         sync: () => fixture.detectChanges(),
     };
@@ -472,12 +477,13 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
     it('keeps a control list on every pane, in that pane\'s own verbs', async () => {
         const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
         const seen: Record<string, string[]> = {};
-        for (const pane of ['palette', 'cursor', 'swatches'] as const) {
+        for (const pane of ['palette', 'cursor', 'swatches', 'sets'] as const) {
             ui.fixture.componentInstance['activePane'].set(pane);
             ui.sync();
             seen[pane] = legendOf(ui.root);
         }
         expect(seen['palette']).toContain('Enter Take');
+        expect(seen['sets']).toContain('Enter Take');
         expect(seen['swatches']).toContain('Enter Apply');
         expect(seen['cursor']).toEqual([
             '↑↓←→ Move',
@@ -687,8 +693,9 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
         expect(pane()).toBe('palette');
         expect(shoulder(LibGamepadButton.RB)).toBe('cursor');
         expect(shoulder(LibGamepadButton.RB)).toBe('swatches');
+        expect(shoulder(LibGamepadButton.RB)).toBe('sets');
         expect(shoulder(LibGamepadButton.RB)).toBe('palette');
-        expect(shoulder(LibGamepadButton.LB)).toBe('swatches');
+        expect(shoulder(LibGamepadButton.LB)).toBe('sets');
 
         // RB used to be undo. It is not any more, and nothing else answers it.
         const undo = vi.spyOn(ui.store, 'undo');
@@ -1158,7 +1165,7 @@ describe('HomeEditorComponent — a refusal reaches the screen, not only the rea
 
     it('is a live region AND visible, on whichever pane is showing', async () => {
         const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
-        for (const pane of ['palette', 'cursor', 'swatches'] as const) {
+        for (const pane of ['palette', 'cursor', 'swatches', 'sets'] as const) {
             ui.fixture.componentInstance['activePane'].set(pane);
             ui.sync();
             const line = announce(ui.root);
@@ -1705,5 +1712,172 @@ describe('HomeEditorComponent — the first-time tip names the device in hand', 
         TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.HOME_CONTROLS, { buttons: [LibGamepadButton.R3] });
         ui.sync();
         expect(tip()).toBe(said(padGlyph(LibGamepadButton.R3)));
+    });
+});
+
+describe('HomeEditorComponent — the Sets pane (doc 58 §4.2.1)', () => {
+    /** A cabin with three Woodland Cottage pieces down and the Music Room finished. */
+    const HOME = {
+        id: 'main',
+        tier: 1,
+        rooms: [{
+            id: 'main', w: 8, h: 6,
+            placed: [
+                ...['cottage_acorn_lamp', 'cottage_birdhouse', 'cottage_fern'].map((id, i) => (
+                    { instanceId: `${id}-${i + 1}`, furnitureId: id, x: 1 + i, y: 2, rot: 0 })),
+                ...['music_drum', 'music_gramophone', 'music_guitar', 'music_harp'].map((id, i) => (
+                    { instanceId: `${id}-${i + 4}`, furnitureId: id, x: 1 + i, y: 4, rot: 0 })),
+            ],
+        }],
+    };
+    const setRows = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>('li.row[aria-posinset]'));
+    const text = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+    it('draws one cursor-list row per set: name, progress, and what is missing or what it gives', async () => {
+        const ui = await setupWithEnglish([], HOME);
+        ui.fixture.componentInstance['activePane'].set('sets');
+        ui.sync();
+        await ui.fixture.whenStable();
+
+        const tab = ui.root.querySelector('[role="tab"][aria-selected="true"]');
+        expect(text(tab!)).toContain(lookupEn('story.home.editor.tab.sets'));
+        const rows = setRows(ui.root);
+        // pageSize="auto" cannot measure in jsdom, so this is the window it
+        // drew; the set size is the whole table either way.
+        expect(rows.length).toBeGreaterThan(0);
+        expect(rows[0].getAttribute('aria-posinset')).toBe('1');
+        expect(rows[0].getAttribute('aria-setsize')).toBe('6');
+
+        const cottage = rows[0];
+        expect(text(cottage)).toContain('Woodland Cottage');
+        expect(text(cottage.querySelector('.row-count')!)).toBe('3 / 4');
+        expect(text(cottage.querySelector('.row-set-detail')!)).toBe('Missing: Honey Pot, Log Stool, Mushroom Stool');
+        expect(cottage.classList).not.toContain('complete');
+        // The control carries the whole row, because its aria-label replaces
+        // what is inside it for a screen reader.
+        expect(cottage.querySelector('button')!.getAttribute('aria-label')).toBe(
+            'Woodland Cottage, 3 / 4, Missing: Honey Pot, Log Stool, Mushroom Stool',
+        );
+
+        const music = rows.find(row => text(row).includes('Music Room'));
+        expect(music).toBeDefined();
+        // Complete is WORDS, not only the green.
+        expect(music!.classList).toContain('complete');
+        expect(text(music!.querySelector('.row-count')!)).toBe('4 / 4');
+        expect(text(music!.querySelector('.row-set-detail')!)).toBe(
+            `Complete — ${lookupEn('story.home.set-effects.music')}`,
+        );
+    });
+
+    it('keeps one tab stop, takes focus when the pane opens, and moves it with the arrows', async () => {
+        const ui = await setup();
+        const pane = () => ui.fixture.componentInstance['activePane']();
+        for (const key of ['e', 'e', 'e']) {
+            ui.press(key);
+            await ui.fixture.whenStable();
+        }
+        expect(pane()).toBe('sets');
+        const buttons = ui.rows();
+        expect(buttons.length).toBeGreaterThan(1);
+        expect(buttons.filter(b => b.getAttribute('tabindex') === '0')).toHaveLength(1);
+        // Focus followed the switch onto the cursor row …
+        expect(document.activeElement).toBe(ui.rows()[0]);
+        expect(ui.rows()[0].getAttribute('aria-current')).toBe('true');
+        // … and the next one steps, carrying the single tab stop along.
+        ui.press('ArrowDown');
+        expect(document.activeElement).toBe(ui.rows()[1]);
+        expect(ui.rows()[1].getAttribute('tabindex')).toBe('0');
+        expect(ui.rows()[0].getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('takes a missing piece the player owns on Enter, pad A or a tap, and carries it to the room', async () => {
+        const ui = await setup([{ itemId: 'cottage_fern', qty: 1 }, { itemId: 'winter_cocoa', qty: 1 }]);
+        const pane = () => ui.fixture.componentInstance['activePane']();
+        const toSets = async () => {
+            ui.store.cancelHeld();
+            ui.fixture.componentInstance['showPane']('sets');
+            ui.fixture.detectChanges();
+            await ui.fixture.whenStable();
+        };
+
+        await toSets();
+        ui.press('Enter'); // keyboard: the cursor row is Woodland Cottage
+        expect(ui.store.heldFurnitureId()).toBe('cottage_fern');
+        expect(pane()).toBe('cursor');
+
+        await toSets();
+        ui.pad.press(LibGamepadButton.A); // pad
+        ui.fixture.detectChanges();
+        expect(ui.store.heldFurnitureId()).toBe('cottage_fern');
+        expect(pane()).toBe('cursor');
+
+        await toSets();
+        // Winter Lodge is the sixth set, and a tap needs nothing focused first.
+        const winter = (ui.fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[aria-posinset="6"] .row-button');
+        expect(winter).not.toBeNull();
+        winter!.click(); // touch
+        ui.fixture.detectChanges();
+        expect(ui.store.heldFurnitureId()).toBe('winter_cocoa');
+        expect(pane()).toBe('cursor');
+    });
+
+    it('stays on the row and says why when there is nothing to take', async () => {
+        const ui = await setup();
+        ui.fixture.componentInstance['showPane']('sets');
+        ui.fixture.detectChanges();
+        await ui.fixture.whenStable();
+        ui.press('Enter');
+        expect(ui.store.heldFurnitureId()).toBeNull();
+        expect(ui.fixture.componentInstance['activePane']()).toBe('sets');
+        expect(ui.store.announcement()?.key).toBe('story.home.editor.sets.none-owned');
+        expect(document.activeElement).toBe(ui.rows()[0]);
+    });
+
+    it('speaks a completion with the set and its effect in the reader\'s language', async () => {
+        const ui = await setupWithEnglish(
+            [{ itemId: 'cottage_honey_pot', qty: 1 }],
+            HOME,
+        );
+        ui.store.select('cottage_honey_pot');
+        expect(await ui.store.placeAt({ x: 5, y: 3 })).toBe(true);
+        ui.sync();
+        const line = text(ui.root.querySelector('.announce')!).replace(/\u200B/g, '');
+        expect(line).toBe(`Set complete: Woodland Cottage — ${lookupEn('story.home.set-effects.cottage')}`);
+        expect(line).toBe('Set complete: Woodland Cottage — fireflies drift here now');
+    });
+
+    it('names the piece a row will put in hand, on the cursor row only', async () => {
+        const ui = await setupWithEnglish([{ itemId: 'cottage_honey_pot', qty: 1 }], HOME);
+        ui.fixture.componentInstance['showPane']('sets');
+        ui.sync();
+        await ui.fixture.whenStable();
+        ui.sync();
+        const rows = setRows(ui.root);
+        const badges = () => Array.from(ui.root.querySelectorAll('.row-action')).map(text);
+        const press = (key: string) => {
+            (document.activeElement ?? document.body).dispatchEvent(
+                new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+            );
+            ui.sync();
+        };
+        // The cottage row is the cursor row, and the Honey Pot is the first
+        // missing piece owned: one badge, before anything is pressed.
+        expect(badges()).toEqual(['Place Honey Pot']);
+        expect(rows[0].querySelector('.row-action')).not.toBeNull();
+        // A reader hears it in the row's name, which replaces the badge.
+        expect(rows[0].querySelector('button')!.getAttribute('aria-label')).toBe(
+            'Woodland Cottage, 3 / 4, Missing: Honey Pot, Log Stool, Mushroom Stool, Place Honey Pot',
+        );
+
+        // A row whose "yes" would refuse promises nothing, highlighted or not.
+        press('ArrowDown');
+        expect(document.activeElement).toBe(rows[1].querySelector('button'));
+        expect(badges()).toEqual([]);
+        expect(rows[1].querySelector('button')!.getAttribute('aria-label')).not.toContain('Place');
+
+        // And what it named is what the press takes.
+        press('ArrowUp');
+        ui.fixture.componentInstance['takeSetRow']('cottage');
+        expect(ui.store.heldFurnitureId()).toBe('cottage_honey_pot');
     });
 });
