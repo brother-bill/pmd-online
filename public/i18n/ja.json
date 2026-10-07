@@ -263,6 +263,9 @@
             }
         },
         "crafting": {
+            "haul": {
+                "learned": "📜 覚えたレシピ：{{name}}"
+            },
             "title": "クラフト",
             "stations": "クラフトの せつび",
             "station": {
