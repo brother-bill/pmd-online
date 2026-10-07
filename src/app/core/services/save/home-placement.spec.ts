@@ -1,3 +1,10 @@
+import { HomeEditorStore } from '../home/home-editor.store';
+import { HomeService } from '../home/home.service';
+import { HomeVisitStore } from '../home/home-visit.store';
+import { SyncService } from '../sync/sync.service';
+import { DailyCycleService } from '../daily/daily-cycle.service';
+import { FurnitureTransferRecovery } from '../home/furniture-transfer.recovery';
+import { LoggerService } from '../logger/logger.service';
 import { TestBed } from '@angular/core/testing';
 import { SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
@@ -23,6 +30,7 @@ function setup(source: 'storage' | 'bag' = 'storage', home = true) {
         ]),
     };
     TestBed.configureTestingModule({ providers: [
+        { provide: LoggerService, useValue: { warn: vi.fn() } },
         { provide: DatabaseService, useValue: { collections: async () => collections } },
     ] });
     return {
@@ -180,5 +188,58 @@ describe('SaveService — the transfer ledger (doc 22 §5.4)', () => {
         await save.updateHome({ visibility: 'public' });
         await save.takeHomeItem('lamp', { rooms: [ROOM] });
         expect(transfers()).toEqual([]);
+    });
+});
+
+
+describe('sequential reconciliation transfers', () => {
+    it('journals each removal separately and recovers an interrupted second return without duplicate credit', async () => {
+        const { save, collections, transfers } = setup();
+        const second = { ...PLACED, instanceId: 'lamp-2' };
+        collections.pmdHome.rows[0]['rooms'] = [{ ...ROOM, placed: [PLACED, second] }];
+        expect(await save.takeHomeItem('lamp', { rooms: [{ ...ROOM, placed: [second] }] })).toBe(true);
+        // Credit lands, but the layout write never does: the journal stays open.
+        vi.spyOn(collections.pmdHome, 'upsert').mockRejectedValueOnce(new Error('tab closed'));
+        await expect(save.takeHomeItem('lamp', { rooms: [ROOM] })).rejects.toThrow('tab closed');
+        expect(transfers()).toEqual([
+            expect.objectContaining({ instanceId: 'lamp-1', status: 'settled', expectOwned: 4 }),
+            expect.objectContaining({ instanceId: 'lamp-2', status: 'open', expectOwned: 5 }),
+        ]);
+        expect(collections.pmdStorage.rows[0].qty).toBe(3);
+        const recovery = TestBed.inject(FurnitureTransferRecovery);
+        expect(await recovery.recover()).toBe(1);
+        expect((await save.getHome()).rooms?.[0]['placed']).toEqual([]);
+        expect(collections.pmdStorage.rows[0].qty).toBe(3);
+        expect(transfers()[1]).toMatchObject({ status: 'settled', outcome: 'unplaced' });
+        expect(await recovery.recover()).toBe(0);
+        expect(collections.pmdStorage.rows[0].qty).toBe(3);
+    });
+});
+
+
+describe('reconciliation identity integrity with the real save and journal', () => {
+    it.each(['kept', 'unrelated', 'missing'] as const)('refuses %s identities without a journal row or inventory credit', async kind => {
+        TestBed.configureTestingModule({ providers: [
+            { provide: HomeService, useValue: { markDirty: vi.fn() } },
+            { provide: HomeVisitStore, useValue: { readOnly: () => false, notifyHomeChanged: vi.fn() } },
+            { provide: SyncService, useValue: { markDirty: vi.fn() } },
+            { provide: DailyCycleService, useValue: {} },
+        ] });
+        const { collections, snapshot, transfers } = setup();
+        const eviction = { ...PLACED, x: 99, ...(kind === 'missing' ? { instanceId: undefined } : {}) };
+        collections.pmdHome.rows[0]['rooms'] = [
+            { ...ROOM, placed: kind === 'kept' ? [PLACED, eviction] : [eviction] },
+            { id: 'yard', w: 5, h: 5, placed: [] },
+            ...(kind === 'unrelated' ? [{ id: 'future', w: 8, h: 6, placed: [PLACED] }] : []),
+        ];
+        const before = snapshot();
+        const store = TestBed.inject(HomeEditorStore);
+        await store.loadForView();
+        expect(snapshot()).toEqual(before);
+        expect(transfers()).toEqual([]);
+        expect(store.announcement()?.key).toBe('story.home.editor.reconcile-refused');
+        expect(store.reconciliationNotice()).toBeNull();
+        await store.loadForView();
+        expect(snapshot()).toEqual(before); expect(transfers()).toEqual([]);
     });
 });
