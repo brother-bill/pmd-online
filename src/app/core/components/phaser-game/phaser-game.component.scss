@@ -92,3 +92,6 @@
         aspect-ratio: auto;
     }
 }
+
+/* The walk renderer shares the canvas box; the existing HUD stays above it. */
+app-home-3d-walk-host { z-index: 1; }

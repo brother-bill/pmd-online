@@ -1,5 +1,10 @@
 <div id="game-container">
     <!-- Canvas Injected Here -->
+    @if (home3dWalk.isOpen()) {
+        <app-home-3d-walk-host />
+    } @else if (home3dWalk.interrupted()) {
+        <app-home-3d-walk-host />
+    }
     <app-ui-overlay *ngIf="uiOverlayReady$ | async"></app-ui-overlay>
     <!-- The intro film (doc 40 §3). Declared here so this file stays the
          one place that says what sits above the canvas; the <video> inside

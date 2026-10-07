@@ -1,0 +1,150 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { home3dWalkFollowX } from '../../../shared/config/home-3d-walk.config';
+import { HOME_3D_DEVICE, type Home3dDeviceBlock } from './home-3d-capability';
+import { Home3dOverlayService } from './home-3d-overlay.service';
+import { Home3dWalkService } from './home-3d-walk.service';
+import { HomeEditorStore } from './home-editor.store';
+import { HomeRendererPreferenceService } from './home-renderer-preference.service';
+
+function setup(block: Home3dDeviceBlock | null = null) {
+    const editorOpen = signal(false);
+    const room = signal({ id: 'main', w: 8, h: 6, placed: [] });
+    const device = vi.fn(() => block);
+    TestBed.configureTestingModule({ providers: [
+        { provide: HomeEditorStore, useValue: { open: editorOpen, room } },
+        { provide: HOME_3D_DEVICE, useValue: device },
+    ] });
+    const walk = TestBed.inject(Home3dWalkService);
+    const overlay = TestBed.inject(Home3dOverlayService);
+    overlay.setForced(true);
+    const preference = TestBed.inject(HomeRendererPreferenceService);
+    const flush = () => TestBed.tick();
+    return { walk, overlay, preference, editorOpen, room, device, flush };
+}
+
+describe('Home3dWalkService', () => {
+    beforeEach(() => TestBed.resetTestingModule());
+
+    it('opens only on entering a room, with the default 3D preference', async () => {
+        const { walk, flush, device } = setup();
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        walk.enterRoom();
+        flush();
+        expect(walk.isOpen()).toBe(true);
+        expect(device).toHaveBeenCalledTimes(1);
+        await walk.leaveRoom();
+        flush();
+        expect(walk.isOpen()).toBe(false);
+    });
+
+    it.each(['save-data', 'no-webgl'] as const)('stays in 2D when the device says %s', block => {
+        const { walk, preference, flush } = setup(block);
+        walk.enterRoom();
+        flush();
+        walk.toggle();
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        expect(preference.renderer()).toBe('3d');
+    });
+
+    it('never mounts the yard pane', () => {
+        const { walk, room, flush } = setup();
+        room.set({ id: 'yard', w: 8, h: 6, placed: [] });
+        walk.enterRoom();
+        flush();
+        expect(walk.isOpen()).toBe(false);
+    });
+
+    it('honours 2D and remembers both toggle directions; ignores the plot', () => {
+        const { walk, preference, flush } = setup();
+        preference.setRenderer('2d');
+        walk.toggle();
+        expect(preference.renderer()).toBe('2d');
+        walk.enterRoom();
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        walk.toggle();
+        flush();
+        expect(walk.isOpen()).toBe(true);
+        walk.toggle();
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        expect(localStorage.getItem('pmd:home-renderer')).toBe('2d');
+    });
+
+    it('hands off to the full-view editor and remounts when it closes', async () => {
+        const { walk, editorOpen, overlay, flush } = setup();
+        walk.enterRoom();
+        flush();
+        editorOpen.set(true);
+        void overlay.show3d();
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        editorOpen.set(false);
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        await overlay.close();
+        flush();
+        expect(walk.isOpen()).toBe(true);
+    });
+
+    it('closing a 2D editor after its 3D button lands in walk mode', async () => {
+        const { walk, preference, editorOpen, overlay, flush } = setup();
+        preference.setRenderer('2d');
+        walk.enterRoom();
+        editorOpen.set(true);
+        flush();
+        void overlay.show3d();
+        flush();
+        editorOpen.set(false);
+        await overlay.close();
+        flush();
+        expect(walk.isOpen()).toBe(true);
+    });
+
+    it('waits for the mounted renderer to dispose before leaving the room', async () => {
+        const { walk, flush } = setup();
+        walk.enterRoom();
+        flush();
+        const detach = walk.attach();
+        const settled = vi.fn();
+        const leaving = walk.leaveRoom().then(settled);
+        flush();
+        await Promise.resolve();
+        expect(walk.isOpen()).toBe(false);
+        expect(settled).not.toHaveBeenCalled();
+        detach();
+        await leaving;
+        expect(settled).toHaveBeenCalledOnce();
+    });
+
+    it('a lost context returns to 2D with an alert and can be dismissed', () => {
+        const { walk, preference, flush } = setup();
+        walk.enterRoom();
+        flush();
+        walk.contextLost();
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        expect(preference.renderer()).toBe('2d');
+        expect(walk.interrupted()).toBe(true);
+        walk.to2d();
+        expect(walk.interrupted()).toBe(false);
+    });
+});
+
+
+describe('walk camera follow', () => {
+    it('centres a room that fits, clamps the side edges, and damps movement', () => {
+        expect(home3dWalkFollowX(0, 2, 3, 4, 1, false)).toBe(0);
+        expect(home3dWalkFollowX(0, 20, 3, 1, 1, true)).toBe(2);
+        expect(home3dWalkFollowX(0, -20, 3, 1, 1, true)).toBe(-2);
+        const moving = home3dWalkFollowX(0, 2, 3, 1, 0.1, false);
+        expect(moving).toBeGreaterThan(0);
+        expect(moving).toBeLessThan(2);
+        expect(home3dWalkFollowX(moving, 2, 3, 1, 0.1, false)).toBeGreaterThan(moving);
+    });
+});
