@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { gameDayKey, healGameDayStamp } from '@singularity/pmd-contracts';
+import { gameDayKey, healGameDayStamp, parseDayKey } from '@singularity/pmd-contracts';
 import { SaveService } from '../save/save.service';
 import type { PmdTownRecords } from '../database/database.service';
 import { ServerClock } from '../clock/server-clock.service';
@@ -27,8 +27,9 @@ import {
     type DailyDigOutcome,
     type PmdDailyRecord,
 } from '../../../shared/lib/economy/daily-records';
-import { emptyGardenRecord } from '../../../shared/lib/home/garden';
+import { daysBetweenKeys, emptyGardenRecord } from '../../../shared/lib/home/garden';
 import type { PmdGardenRecord } from '../../../shared/lib/home/garden';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { DOJO_BELTS } from '../../../shared/config/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo.config';
 
@@ -307,6 +308,10 @@ export class TownRecordsService {
      * not a second night, and `advanced: false` is what lets the scene say so
      * instead of quietly pretending time passed twice. D4's growth tick reads
      * the stamp, so a lie here would be a garden that grows by pressing a key.
+     *
+     * A night that advanced also marks the player Well rested (doc 58 §4.2,
+     * item 5), in the same mutation: `home.rested = { day }`, spent by
+     * `takeRested`. The nap guard above is the whole guard on that, too.
      */
     async recordHomeSleep(): Promise<{ sleptDay: string; advanced: boolean }> {
         const sleptDay = gameDayKey(this.clock.now());
@@ -314,7 +319,33 @@ export class TownRecordsService {
             const advanced = healGameDayStamp(current.home?.sleptDay, sleptDay) !== sleptDay;
             // An unchanged mutation writes nothing at all, not even a fresh
             // `updatedAt` (see `commitTownRecords`).
-            return { patch: homeSleepWrite(current, sleptDay), result: { sleptDay, advanced } };
+            const patch = advanced
+                ? { home: { ...(current.home ?? {}), sleptDay, rested: { day: sleptDay } } }
+                : homeSleepWrite(current, sleptDay);
+            return { patch, result: { sleptDay, advanced } };
+        });
+    }
+
+    /**
+     * Spend Well rested (doc 58 §4.2, item 5): true once, when the last real
+     * night in the player's own bed was on today's game day or within
+     * `BALANCE.home.restedValidGameDays` of it, and the stamp is cleared in
+     * the same mutation — one run per night, nothing carries over. A stamp
+     * past its window is cleared too, and reports false.
+     *
+     * The day is `ServerClock.now()`'s, trusted or not, exactly as
+     * `recordHomeSleep` stamps it: the stamp and its expiry read one clock. A
+     * stamp ahead of today (a clock wound back since) is healed onto today,
+     * as `sleptDay` is.
+     */
+    async takeRested(): Promise<boolean> {
+        const today = gameDayKey(this.clock.now());
+        return this.save.mutateTownRecords(current => {
+            const rested = current.home?.rested;
+            if (!rested) return { patch: {}, result: false };
+            const home = { ...current.home };
+            delete home.rested;
+            return { patch: { home }, result: restedHolds(rested.day, today) };
         });
     }
 
@@ -430,6 +461,19 @@ export class TownRecordsService {
 /** The stored dojo record with every field defaulted, as the rules read it. */
 function storedDojo(records: PmdTownRecords): PmdDojoRecord {
     return { ...emptyDojoRecord(), ...(records.dojo ?? {}) };
+}
+
+/**
+ * Whether a rested stamp still counts on `today`: no older than
+ * `BALANCE.home.restedValidGameDays - 1` game days once healed. An
+ * unparseable stamp never counts.
+ */
+function restedHolds(day: string | undefined, today: string): boolean {
+    // Parsed BEFORE the heal: the heal compares strings, so garbage that
+    // sorts after a digit would be clamped onto today and honoured.
+    if (!day || !parseDayKey(day)) return false;
+    const healed = healGameDayStamp(day, today) ?? day;
+    return daysBetweenKeys(healed, today) < BALANCE.home.restedValidGameDays;
 }
 
 /** The patch that stamps `sleptDay`, or none when the stamp already says it. */

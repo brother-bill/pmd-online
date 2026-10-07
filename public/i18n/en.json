@@ -2981,6 +2981,7 @@
                 "flowers_pansy_wild": "Wild Pansy",
                 "flowers_hibiscus_wild": "Wild Hibiscus",
                 "flowers_lily_wild": "Wild Lily",
+                "crop_bed_reviver": "Reviver Seed Bed",
                 "arcade_cabinet": "Arcade Cabinet",
                 "bathtub": "Clawfoot Tub",
                 "bed_double": "Double Bed",
@@ -3404,7 +3405,8 @@
                     "no": "Not yet"
                 },
                 "slept": "You wake feeling rested. The garden keeps its own daily rhythm.",
-                "slept-already": "You doze for a while and wake in the same afternoon. One night to a day — the next one is not here yet."
+                "slept-already": "You doze for a while and wake in the same afternoon. One night to a day — the next one is not here yet.",
+                "well-rested": "You feel well rested. Your next expedition starts with a bigger Belly."
             },
             "garden": {
                 "species": {

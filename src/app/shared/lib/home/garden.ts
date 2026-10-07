@@ -19,6 +19,8 @@ import type {
     FlowerStage,
 } from '../../config/flower-genetics';
 import { getFurnitureDef } from '../../config/furniture-registry';
+import { CROPS, cropOf } from '../../config/crops.config';
+import type { CropId } from '../../config/crops.config';
 import { chance, pick } from '../dungeon/rng';
 import { chebyshev } from '../dungeon/grid-util';
 import { EXTERIOR_ID, cellKey, footprintCells, isWallCell, roomBlocked, slotCap } from './placement';
@@ -59,6 +61,17 @@ import type { Cell, PlacedItem, RoomLayout } from './placement';
  * ten beds are also ORNAMENTS somebody bought to decorate a yard, and a
  * decoration that silently turns into weeds while you are in a dungeon is a
  * punishment nobody agreed to. The one-day grace is the whole difference.
+ *
+ * ## Crops (doc 58 §4.2, item 4)
+ *
+ * A crop bed (`CROPS`, crops.config.ts) is a bed that grows an ITEM. It rides
+ * the flower's own state — `genes: '000'`, a stage, the water and birth
+ * stamps — so the contract, the snapshot clamp and the editor carry it with
+ * no change, and it climbs the same ladder on the same roll, rain included:
+ * seed → sprout → bud → `bloom`, which for a crop means RIPE. Everything
+ * else a flower does, a crop does not: it never pollinates, never wilts and
+ * never turns to weeds, and `asFlower` refuses it, so neither the breeding
+ * code nor the Ledger can ever see one. A dry crop just waits.
  */
 
 // ─── state on a placement ───
@@ -105,6 +118,9 @@ export function initialFlowerState(
     furnitureId: string,
     dayKey: string,
 ): FlowerState | undefined {
+    // A crop is PLANTED, not bought grown: it starts as a seed, and unwatered
+    // — the first watering is the player's, or the first rain's.
+    if (cropOf(furnitureId)) return { genes: CROP_GENES, stage: 'seed', birthDay: dayKey };
     const species = flowerSpeciesOf(furnitureId);
     if (!species) return undefined;
     return {
@@ -147,6 +163,28 @@ export function asFlower(item: PlacedItem): Flower | undefined {
     return { item, species, state, colour: flowerColour(species, state.genes) };
 }
 
+/** A placement that is a crop bed, with its state resolved. */
+export interface Crop {
+    item: PlacedItem;
+    crop: CropId;
+    state: FlowerState;
+}
+
+/** A crop's genotype: always this, because a crop has none. */
+export const CROP_GENES = '000';
+
+/** The rung a crop is ripe on — the ladder's top, which a flower calls bloom. */
+export const CROP_RIPE_STAGE: FlowerStage = 'bloom';
+
+/** The crop a placement is, or undefined. Like `asFlower`, stateless is not one. */
+export function asCrop(item: PlacedItem): Crop | undefined {
+    const crop = cropOf(item.furnitureId);
+    if (!crop) return undefined;
+    const state = sanitizeFlowerState(item.state, item.furnitureId);
+    if (!state) return undefined;
+    return { item, crop, state };
+}
+
 /** Every flower in a room, in `placed` order (which is stable across saves). */
 export function flowersIn(room: RoomLayout): Flower[] {
     const out: Flower[] = [];
@@ -158,6 +196,8 @@ export function flowersIn(room: RoomLayout): Flower[] {
 }
 
 const STAGES = new Set<string>([...FLOWER_STAGE_LADDER, 'wilted']);
+/** A crop never wilts, so `wilted` on one is as unknown as any other stage. */
+const CROP_STAGES = new Set<string>(FLOWER_STAGE_LADDER);
 
 /**
  * Clamp anything at all into a `FlowerState`, or null.
@@ -171,22 +211,27 @@ const STAGES = new Set<string>([...FLOWER_STAGE_LADDER, 'wilted']);
  * sender a free ledger entry); day keys are length-bounded strings and are
  * never parsed here.
  *
- * A row whose furniture is not a flower loses its state entirely: state is a
- * fact about a flower, and a sofa carrying one is a payload, not a sofa.
+ * A row whose furniture is neither a flower nor a crop loses its state
+ * entirely: state is a fact about a plant, and a sofa carrying one is a
+ * payload, not a sofa. A crop's genes are always `CROP_GENES`, whatever was
+ * sent, and its stages stop at the ripe rung — a crop never wilts.
  */
 export function sanitizeFlowerState(
     value: unknown,
     furnitureId: string,
 ): FlowerState | null {
-    if (!flowerSpeciesOf(furnitureId)) return null;
-    if (typeof value !== 'object' || value === null) return null;
+    const crop = !!cropOf(furnitureId);
+    if (!crop && !flowerSpeciesOf(furnitureId)) return null;
+    // An array is an object too, and a crop never reads its genes to refuse one.
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
     const raw = value as Record<string, unknown>;
 
-    const genes = typeof raw['genes'] === 'string' ? raw['genes'] : '';
+    const genesRaw = typeof raw['genes'] === 'string' ? raw['genes'] : '';
+    const genes = crop ? CROP_GENES : genesRaw;
     if (!/^[0-2]{3}$/.test(genes)) return null;
 
     const stageRaw = raw['stage'];
-    const stage = (typeof stageRaw === 'string' && STAGES.has(stageRaw)
+    const stage = (typeof stageRaw === 'string' && (crop ? CROP_STAGES : STAGES).has(stageRaw)
         ? stageRaw
         : 'seed') as FlowerStage;
 
@@ -529,6 +574,9 @@ export interface GardenRollOptions {
  *  4. **Thirst.** Dryness is re-measured against the new day: three dry days
  *     wilts a bloom, four turns it into weeds.
  *
+ * A crop takes step 2 only (`growCrop`), and raises no event: a
+ * `GardenEvent` names a flower species, and its `bloomed` feeds the Ledger.
+ *
  * Returns the same `room` object when nothing at all moved, so a caller can
  * skip the write (and the sync, and the visitor notify) on the overwhelmingly
  * common "nothing has changed" path.
@@ -573,6 +621,11 @@ export function rollGarden(options: GardenRollOptions): GardenRollResult {
 
         const grown: PlacedItem[] = [];
         for (const item of placed) {
+            const crop = asCrop(item);
+            if (crop) {
+                grown.push(growCrop(crop, ending, drank));
+                continue;
+            }
             const flower = asFlower(item);
             if (!flower || (flower.state.birthDay && flower.state.birthDay > ending)) {
                 grown.push(item);
@@ -660,6 +713,56 @@ export function rollGarden(options: GardenRollOptions): GardenRollResult {
         events,
         rainDays,
     };
+}
+
+/**
+ * One crop across one boundary: a rung up if it drank, and nothing else.
+ *
+ * The water stamp is written for the same reason a flower's is — rain waters
+ * without anybody stamping it — but no thirst follows from it: a crop has no
+ * wilt and no weeds, so a dry crop is returned untouched and simply waits.
+ */
+function growCrop(crop: Crop, ending: string, drank: (state: FlowerState) => boolean): PlacedItem {
+    // `drank` also refuses a crop planted after this boundary.
+    if (!drank(crop.state)) return crop.item;
+    return {
+        ...crop.item,
+        state: { ...crop.state, stage: advanceStage(crop.state.stage), wateredDay: ending },
+    };
+}
+
+// ─── harvest ───
+
+/** What one ripe bed of each crop pays (doc 58 §4.2). */
+const CROP_YIELD: Record<CropId, number> = {
+    reviver: BALANCE.homeCrops.reviverYield,
+};
+
+export interface CropHarvest {
+    /** The room with the harvested bed back at `seed`. */
+    room: RoomLayout;
+    itemId: string;
+    qty: number;
+}
+
+/**
+ * Harvest a ripe crop: what it pays, and the room with the bed replanted.
+ *
+ * Null when the placement is missing, is not a crop or is not ripe — nothing
+ * to harvest is not an error. The reset drops the water stamp (a fresh seed
+ * waits for its first watering) and keeps the birth day. The daily cap and
+ * the grant are the caller's (doc 58 §4.2: `home.harvest`, the grant
+ * ledger); this is only the rule.
+ */
+export function harvestCrop(room: RoomLayout, instanceId: string): CropHarvest | null {
+    const index = room.placed.findIndex(item => item.instanceId === instanceId);
+    const crop = index >= 0 ? asCrop(room.placed[index]) : undefined;
+    if (!crop || crop.state.stage !== CROP_RIPE_STAGE) return null;
+
+    const state: FlowerState = { genes: CROP_GENES, stage: 'seed' };
+    if (crop.state.birthDay) state.birthDay = crop.state.birthDay;
+    const placed = room.placed.map((item, at) => (at === index ? { ...item, state } : item));
+    return { room: { ...room, placed }, itemId: CROPS[crop.crop].itemId, qty: CROP_YIELD[crop.crop] };
 }
 
 // ─── pollination ───
