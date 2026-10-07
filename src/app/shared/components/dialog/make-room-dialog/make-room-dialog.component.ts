@@ -78,6 +78,7 @@ const SOURCE_KEYS: Record<string, string> = {
     mission: 'story.grant.from.mission',
     bonus: 'story.grant.from.bonus',
     dig: 'story.grant.from.dig',
+    harvest: 'story.grant.from.harvest',
     boss: 'story.grant.from.boss',
     haul: 'story.grant.from.haul',
     clear: 'story.grant.from.clear',
