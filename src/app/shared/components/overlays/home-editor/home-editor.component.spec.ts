@@ -1,4 +1,4 @@
-import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { InputDeviceService, padGlyph } from '../../../../core/services/input/input-device.service';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Provider } from '@angular/core';
@@ -72,7 +72,7 @@ async function setup(stocked: { itemId: string; qty: number }[] = [], options: S
             { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
             { provide: LibGamepadService, useValue: pad },
             { provide: TranslationService, useValue: fakeTranslate },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn() } },
             { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
             ...(options.providers ?? []),
@@ -275,7 +275,7 @@ describe('HomeEditorComponent — the palette without a mouse (WCAG 2.1.1)', () 
             { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
                 { provide: LibGamepadService, useValue: pad },
                 { provide: TranslationService, useValue: fakeTranslate },
-                { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
+                { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn() } },
                 { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
                 { provide: LibSoundFxService, useValue: { play: vi.fn() } },
                 { provide: InputDeviceService, useFactory: () => {
@@ -372,7 +372,7 @@ async function setupWithEnglish(stocked: { itemId: string; qty: number }[] = [])
             { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
             { provide: LibGamepadService, useValue: new FakePad() },
             { provide: TranslationService, useValue: realTranslate },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn() } },
             { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
         ],
@@ -888,7 +888,7 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
                 { provide: SyncService, useValue: { markDirty: () => undefined } },
             { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
                 { provide: TranslationService, useValue: fakeTranslate },
-                { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
+                { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn() } },
                 { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
                 { provide: LibSoundFxService, useValue: { play: vi.fn() } },
                 { provide: InputDeviceService, useFactory: () => {
@@ -1599,5 +1599,111 @@ describe('HomeEditorComponent — the Controls entry', () => {
             expect(tip(root)).toBeNull();
             expect(TestBed.inject(HomeEditorControlsHintService).visible()).toBe(false);
         });
+    });
+});
+
+/**
+ * B with START on Controls (owner, 2026-10-07): B is the pad's way to Done,
+ * and it must stay ONE step back — never out of the editor while a piece is
+ * in hand, from the room, or while a panel is up over it, including on the
+ * very press that closed that panel.
+ */
+describe('HomeEditorComponent — B backs out one step, and only then leaves', () => {
+    /** A dialog layer whose state the test sets: open or not, and whether it took this press. */
+    function dialogLayer() {
+        const layer = { open: false, tookPress: false };
+        return {
+            layer,
+            provider: {
+                provide: DialogService,
+                useValue: {
+                    hasOpenDialogs: () => layer.open,
+                    handledPadPress: () => layer.tookPress,
+                    open: vi.fn(),
+                },
+            },
+        };
+    }
+
+    it('puts a held piece back on the palette and stays open', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+        ui.store.select('table');
+        ui.fixture.detectChanges();
+        ui.pad.press(LibGamepadButton.B);
+        expect(ui.store.heldFurnitureId()).toBeNull();
+        expect(ui.store.open()).toBe(true);
+    });
+
+    it('from the room, with a piece in hand, goes back to the palette and stays open', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+        ui.pad.press(LibGamepadButton.DPAD_DOWN);
+        ui.fixture.detectChanges();
+        ui.pad.press(LibGamepadButton.A);
+        ui.fixture.detectChanges();
+        expect(ui.fixture.componentInstance['activePane']()).toBe('cursor');
+        ui.pad.press(LibGamepadButton.B);
+        expect(ui.fixture.componentInstance['activePane']()).toBe('palette');
+        expect(ui.store.open()).toBe(true);
+    });
+
+    it('from the room with empty hands, goes back to the palette and stays open', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+        ui.fixture.componentInstance['showPane']('cursor');
+        ui.fixture.detectChanges();
+        ui.pad.press(LibGamepadButton.B);
+        expect(ui.fixture.componentInstance['activePane']()).toBe('palette');
+        expect(ui.store.open()).toBe(true);
+    });
+
+    it('does nothing while a panel is open over the editor — nor on the press that closed it', async () => {
+        const { layer, provider } = dialogLayer();
+        const ui = await setup([{ itemId: 'table', qty: 1 }], { providers: [provider] });
+        layer.open = true;
+        ui.pad.press(LibGamepadButton.B);
+        expect(ui.store.open()).toBe(true);
+        // The B that closed the Controls dialog: the layer is shut by the
+        // time the editor hears it, and the layer says it took the press.
+        layer.open = false;
+        layer.tookPress = true;
+        ui.pad.press(LibGamepadButton.B);
+        expect(ui.store.open()).toBe(true);
+        // …and the same for the keyboard: CDK closes on Escape and marks it.
+        const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        escape.preventDefault();
+        document.body.dispatchEvent(escape);
+        expect(ui.store.open()).toBe(true);
+        // The next B, aimed at the editor itself, is Done.
+        layer.tookPress = false;
+        ui.pad.press(LibGamepadButton.B);
+        expect(ui.store.open()).toBe(false);
+    });
+});
+
+describe('HomeEditorComponent — the first-time tip names the device in hand', () => {
+    afterEach(() => localStorage.removeItem(HOME_EDITOR_CONTROLS_HINT_KEY));
+
+    it('says ? on a keyboard, START on a pad, and the button on touch', async () => {
+        const ui = await setupWithEnglish();
+        const input = TestBed.inject(InputDeviceService);
+        const tip = () => ui.root.querySelector('.controls-hint-text')?.textContent?.trim();
+        const said = (key: string) => lookupEn('story.home.editor.controls-hint').replace('{{key}}', key);
+
+        input.use('keyboard');
+        ui.sync();
+        expect(tip()).toBe(said('?'));
+
+        input.use('gamepad');
+        ui.sync();
+        expect(tip()).toBe(said(padGlyph(LibGamepadButton.START)));
+
+        input.use('touch');
+        ui.sync();
+        expect(tip()).toBe(lookupEn('story.home.editor.controls-hint-touch'));
+
+        // A remap is the player's button, not START.
+        input.use('gamepad');
+        TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.HOME_CONTROLS, { buttons: [LibGamepadButton.R3] });
+        ui.sync();
+        expect(tip()).toBe(said(padGlyph(LibGamepadButton.R3)));
     });
 });

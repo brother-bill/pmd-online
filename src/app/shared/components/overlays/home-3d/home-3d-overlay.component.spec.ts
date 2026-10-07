@@ -58,6 +58,7 @@ function fakeDialogs() {
             }),
             drivesInput: () => false,
             hasOpenDialogs: () => true,
+            handledPadPress: () => false,
         },
     };
 }

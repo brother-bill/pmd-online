@@ -444,7 +444,12 @@ missing — see §11; `__pmdTestApi.remapInput()` is the only way in today.)
   (it was RB until the shoulders became the tab pair), START opens Controls
   at the editor's section. START was Done until 2026-10-07; Done is B from
   an empty palette (everything saves as it goes) and the named button, and
-  `home.done` stays bindable.
+  `home.done` stays bindable: Controls lists it as "Controller: none". Every
+  pad button is spoken for in the 3D editor, so giving Done one means
+  freeing it first; Controls refuses it by naming the holder. B never leaves
+  in one press from a held piece, the Cursor pane, or a panel over the
+  editor, including the B (or Escape) that closed that panel
+  (`DialogService.handledPadPress`).
 - **Touch**: every verb is a named button in the editor's action bar or a
   tappable tab / room, and the deck's buttons send the pad's. SELECT is the
   one editor default the deck does not render; the Undo button is its twin.

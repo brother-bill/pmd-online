@@ -1408,6 +1408,9 @@ export class HomeEditorComponent {
                 const repeat = this.padHeld.has(event.action);
                 this.padHeld.add(event.action);
                 if (repeat && !REPEATING_ACTIONS.has(event.action as InputAction)) return;
+                // The press that just closed a dialog over the editor (B, or
+                // A on its Done) is that dialog's, not a second command here.
+                if (this.dialogService.handledPadPress(event)) return;
                 // A confirm dialog on top owns the pad while it is up
                 if (!this.inputLive()) return;
                 // Our registrations carry no keyboard keys — the keydown
@@ -1488,9 +1491,12 @@ export class HomeEditorComponent {
     @HostListener('document:keydown', ['$event'])
     onKeydown(event: KeyboardEvent): void {
         if (!this.inputLive()) return;
-        // Docked, the surface's own Escape and toggle key run first and
-        // say so; the same press must not go back to 2D twice.
-        if (this.docked() && event.defaultPrevented) return;
+        // A key something already acted on is not ours. Docked, the
+        // surface's own Escape and toggle key run first and say so, and the
+        // same press must not go back to 2D twice; in 2D, the Escape that
+        // just closed a dialog over the editor (CDK closes on the body,
+        // before this document listener) must not back out of it too.
+        if (event.defaultPrevented) return;
         const action = this.bindings.actionFor(event, HOME_EDITOR_ACTIONS) ?? this.walkerDirection(event);
         if (action === null) return;
         // Enter belongs to whatever the player has TABBED to — a focused

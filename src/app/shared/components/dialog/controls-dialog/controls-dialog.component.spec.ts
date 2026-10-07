@@ -588,6 +588,23 @@ describe('ControlsDialogComponent', () => {
             expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.HOME_CONTROLS, { key: '?' })).toBeNull();
         });
 
+        it('lists Done with no controller button by default, rather than leaving it out', () => {
+            h = render();
+            const row = h.row(lookup('story.controls.action.homeDone'));
+            expect(row.textContent).toContain(
+                lookup('story.controls.controller').replace('{{buttons}}', lookup('story.controls.none')),
+            );
+            // …and it is a real row a player can bind. Every pad button is
+            // spoken for in the 3D editor, so a pad button is refused BY NAME
+            // until the player frees one; a free key goes straight in.
+            startCapture(h, lookup('story.controls.action.homeDone'));
+            h.pad(LibGamepadButton.R3);
+            expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_DONE)).toEqual([]);
+            expect(h.notice()).toContain(lookup('story.controls.action.homeCameraRecentre'));
+            h.press('k');
+            expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_DONE)).toEqual(['k']);
+        });
+
         it('is opened with the section as data and CDK autofocus off', () => {
             const open = vi.fn();
             openControlsDialog({ open } as unknown as DialogService, 'home3d');
