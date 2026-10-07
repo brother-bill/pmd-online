@@ -1,3 +1,4 @@
+import { boxView } from './box-views';
 import type { FurnitureDef } from '../../config/furniture-registry';
 import type { RgbaImage } from '../wardrobe/wardrobe-art';
 
@@ -146,6 +147,7 @@ export type ProjectionRow = Pick<
     | 'rotations'
     | 'placeholder'
     | 'animated'
+    | 'boxTop'
 >;
 
 export interface Size {
@@ -223,7 +225,11 @@ export function rotatedFootprintOf(row: Pick<ProjectionRow, 'footprint'>, rot: n
 }
 
 /** `artSize()` from `furniture-draw.ts`: `artRot` at rot 1/3, declared art as is, else the rotated footprint. */
-export function drawnArtOf(row: Pick<ProjectionRow, 'footprint' | 'art' | 'artRot'>, rot: number): Size {
+export function drawnArtOf(row: Pick<ProjectionRow, 'footprint' | 'art' | 'artRot' | 'boxTop' | 'feet'>, rot: number): Size {
+    if (row.boxTop !== undefined && rot > 0) {
+        const view = boxView(row, rot);
+        return { w: view.w, h: view.h };
+    }
     if (rot % 2 === 1 && row.artRot) return { w: row.artRot.w, h: row.artRot.h };
     if (row.art) return { w: row.art.w, h: row.art.h };
     const footprint = rotatedFootprintOf(row, rot);
@@ -445,7 +451,7 @@ export function auditRow(
     const turns = row.rotations > 1 && !square;
 
     // (e) one picture for every rotation of a non-square footprint.
-    if (turns && !row.rotatedTexture) {
+    if (turns && !row.rotatedTexture && row.boxTop === undefined) {
         const turned = rotatedFootprintOf(row, 1);
         const drawn = drawnArtOf(row, 1);
         findings.push({
@@ -467,10 +473,11 @@ export function auditRow(
         const footprint = rotatedFootprintOf(row, rot);
         const drawn = drawnArtOf(row, rot);
         const key = `${fmt(footprint)} ${fmt(drawn)}`;
-        if ((rot % 2 === 1 && !square) || checked.has(key)) continue;
+        if ((rot % 2 === 1 && !square && row.boxTop === undefined) || checked.has(key)) continue;
         checked.add(key);
         push(widthFinding(footprint, drawn));
-        if (frame) push(aspectFinding(drawn, frame));
+        // Composed box views have their own aspect, derived from the cut.
+        if (frame && (row.boxTop === undefined || rot === 0)) push(aspectFinding(drawn, frame));
     }
 
     // (b) a top face shallower than the floor it claims.
