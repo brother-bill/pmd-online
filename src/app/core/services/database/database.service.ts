@@ -507,9 +507,15 @@ export interface PmdTownRecords {
  * new top-level town-records field, which is exactly what `home` was made
  * free-form for (see the schema's own comment) — so the whole garden ships
  * with no RxDB version bump.
+ *
+ * `rested` is Well rested (doc 58 §4.2, item 5), the same way: the game day
+ * of the last night that ADVANCED `sleptDay` (never a nap), written in the
+ * same mutation, and cleared by `TownRecordsService.takeRested` when an
+ * expedition spends it.
  */
 export interface PmdHomeRecord {
     sleptDay?: string;
+    rested?: { day: string };
     garden?: PmdGardenRecord;
 }
 

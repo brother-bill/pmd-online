@@ -2348,7 +2348,8 @@ export const BALANCE = {
      * room being decorated, edited in place since step 3 (the editor docks
      * inside it). Off removes the toggle entirely; on still needs the device
      * to pass the capability gate (`core/services/home/home-3d-capability.ts`),
-     * and 2D stays the default until a player picks 3D. The view's own
+     * and 3D is the default until a player picks 2D (owner playtest
+     * 2026-10-07). The view's own
      * numbers live in `home-3d.config.ts`. `__pmdTestApi.home3dOverlay.enable()`
      * forces it on for one page regardless.
      */
@@ -2579,6 +2580,21 @@ export const BALANCE = {
         marginPx: 32,
         veil: { colour: 0x000000, alpha: 0.35 },
         grass: 0x78d870,
+    },
+    /**
+     * Well rested (doc 58 §4.2, item 5): a night in your own bed — a sleep
+     * that advanced the game day — raises the next expedition's max belly.
+     *
+     *  - `restedMaxBellyBonus`: added to that run's max belly, which it
+     *    starts full at. A run that is not rested gets 0, so the combat
+     *    goldens hold.
+     *  - `restedValidGameDays`: how many game days the stamp counts on,
+     *    the night's own day included — 2 is "that game day or the next".
+     *    One run per night either way: `takeRested` spends it.
+     */
+    home: {
+        restedMaxBellyBonus: 20,
+        restedValidGameDays: 2,
     },
     // ─── Home visiting (doc 22 §6, T2c) ───
     /**

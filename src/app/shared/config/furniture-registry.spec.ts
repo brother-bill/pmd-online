@@ -25,6 +25,7 @@ import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.jso
 import PROJECTION_AUDIT from '../../../../docs/art/furniture-projection-audit.json';
 import OBJECTS_MANIFEST from '../../../testing/fixtures/objects-manifest.json';
 import { artSize } from '../lib/home/furniture-draw';
+import { furniture3dKind } from '../lib/home/furniture-3d-kind';
 import { JUDGED_SIDE_FACE } from '../lib/home/projection-audit';
 import { FRONT_REDRAWS, landedArt } from '../../../testing/front-redraw';
 
@@ -345,9 +346,17 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
         expect([...audited.keys()], RERUN).toEqual(all.map(def => def.id));
         for (const def of all) {
             const row = audited.get(def.id)!;
-            const drawn = { footprint: def.footprint, rotations: def.rotations, art: artSize(def, 0), sheet: def.baseTexture };
-            expect({ footprint: row.footprint, rotations: row.rotations, art: row.art, sheet: row.sheet }, `${def.id}: ${RERUN}`)
-                .toEqual(drawn);
+            // `kind3d` is doc 58 §2.4's column: a row given a `boxTop` or a
+            // turnaround is not a card any more, and the JSON has to say so.
+            const drawn = {
+                footprint: def.footprint,
+                rotations: def.rotations,
+                art: artSize(def, 0),
+                sheet: def.baseTexture,
+                kind3d: furniture3dKind(def),
+            };
+            const { footprint, rotations, art, sheet, kind3d } = row;
+            expect({ footprint, rotations, art, sheet, kind3d }, `${def.id}: ${RERUN}`).toEqual(drawn);
         }
     });
 

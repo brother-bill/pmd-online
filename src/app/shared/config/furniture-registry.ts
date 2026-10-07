@@ -156,6 +156,31 @@ export interface FurnitureDef extends ObjectConfig {
     artRot?: { w: number; h: number; feet?: number };
     /** `objects/` key of the rot-1/rot-3 drawing (a still); it needs `artRot`. */
     rotatedTexture?: string;
+    /**
+     * How the home's 3D view draws this piece, forced (doc 58 §2.4). Absent
+     * means the rule decides (`furniture3dKind`), which is what almost every
+     * row wants. It is the escape hatch: `'box'` needs a `boxTop` and
+     * `'turnaround'` needs a `turnaround`, and `furniture-3d-kind.spec.ts`
+     * fails a row that names a kind it gives no art for. Only an `object`
+     * row reads it; a decal or a surface item stays what its layer makes it.
+     */
+    view3d?: 'card' | 'box' | 'turnaround';
+    /**
+     * Display px of the TOP face at the top of the picture (doc 58 §2.3): the
+     * 3D box samples `[0, boxTop)` for its top and the rest, down to `feet`,
+     * for its front. Half px steps, like `feet`. Declared, never derived — the
+     * art foreshortens its tops, so `art.h - footprint.h × 16` is a bound, not
+     * the cut. The number comes from the audit's measured proposal, confirmed
+     * on the contact sheet. Setting it makes the piece a box in 3D.
+     */
+    boxTop?: number;
+    /**
+     * The eight-view sheet the 3D view turns this piece with (doc 58 §2.5):
+     * `sheet` is its `objects/` key, `art` the display box a view draws at
+     * (so it stands on its footprint at the 2D piece's size) and `feet` that
+     * sheet's own drop. 3D only — the 2D room keeps the front-on art.
+     */
+    turnaround?: { sheet: string; art: { w: number; h: number }; feet?: number };
     layer: FurnitureLayer;
     /** How many distinct orientations exist: 1, 2 (h/v) or 4. */
     rotations: 1 | 2 | 4;

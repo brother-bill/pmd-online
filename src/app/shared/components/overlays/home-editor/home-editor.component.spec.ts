@@ -1,4 +1,4 @@
-import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { InputDeviceService, padGlyph } from '../../../../core/services/input/input-device.service';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Provider } from '@angular/core';
@@ -20,6 +20,11 @@ import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../../../core/service
 import { Home3dOverlayService } from '../../../../core/services/home/home-3d-overlay.service';
 import { HOME_RENDERER_STORAGE_KEY } from '../../../../core/services/home/home-renderer-preference.service';
 import { FakeHomeSave as FakeSave, FakeEditorPad as FakePad } from '../../../../../testing/home-editor-fakes';
+import { ControlsDialogComponent } from '../../dialog/controls-dialog/controls-dialog.component';
+import {
+    HOME_EDITOR_CONTROLS_HINT_KEY,
+    HomeEditorControlsHintService,
+} from '../../../../core/services/home/home-editor-controls-hint.service';
 
 /**
  * The editor's palette used to have exactly ONE route into
@@ -67,7 +72,7 @@ async function setup(stocked: { itemId: string; qty: number }[] = [], options: S
             { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
             { provide: LibGamepadService, useValue: pad },
             { provide: TranslationService, useValue: fakeTranslate },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn() } },
             { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
             ...(options.providers ?? []),
@@ -270,7 +275,7 @@ describe('HomeEditorComponent — the palette without a mouse (WCAG 2.1.1)', () 
             { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
                 { provide: LibGamepadService, useValue: pad },
                 { provide: TranslationService, useValue: fakeTranslate },
-                { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
+                { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn() } },
                 { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
                 { provide: LibSoundFxService, useValue: { play: vi.fn() } },
                 { provide: InputDeviceService, useFactory: () => {
@@ -367,7 +372,7 @@ async function setupWithEnglish(stocked: { itemId: string; qty: number }[] = [])
             { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
             { provide: LibGamepadService, useValue: new FakePad() },
             { provide: TranslationService, useValue: realTranslate },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn() } },
             { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
         ],
@@ -386,20 +391,26 @@ async function setupWithEnglish(stocked: { itemId: string; qty: number }[] = [])
 }
 
 describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () => {
-    it('updates visible hints immediately for pad, keyboard remaps and touch', async () => {
+    it('re-labels the Controls cap and the reader\'s legend at once for pad, keyboard remaps and touch', async () => {
         const ui = await setupWithEnglish();
         const input = TestBed.inject(InputDeviceService);
+        const cap = () => ui.root.querySelector('.controls-button .glyph')?.textContent?.trim();
         input.use('gamepad');
         ui.sync();
         expect(legendOf(ui.root)).toContain('Ⓐ Take');
-        expect(ui.root.querySelector('.hint')?.textContent).not.toContain('Enter');
+        expect(cap()).toBe(input.binding(INPUT_ACTIONS.HOME_CONTROLS));
         input.use('keyboard');
         TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.HOME_CONFIRM, { keys: ['k'] });
         ui.sync();
         expect(legendOf(ui.root)).toContain('K Take');
+        expect(cap()).toBe('?');
         input.use('touch');
         ui.sync();
-        expect(ui.root.querySelector('.hint')?.textContent).toContain(lookupEn('story.home.editor.hint.touch'));
+        // A finger has no key: the cap is the help mark, the tip says "tap".
+        expect(cap()).toBe('?');
+        expect(ui.root.querySelector('.controls-hint')?.textContent).toContain(
+            lookupEn('story.home.editor.controls-hint-touch'),
+        );
         expect(ui.root.querySelectorAll('.touch-dpad .pad')).toHaveLength(4);
     });
 
@@ -426,12 +437,26 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         expect(buttons()[1].textContent?.trim()).toBe('story.home.residents.title');
     });
 
-    it('explains the loop and the controls on the pane the editor opens on', async () => {
+    /**
+     * Owner playtest 2026-10-07: the controls "should be in an options menu
+     * and not clog up the space for the UI — the home editor is already
+     * overwhelming". The "what for" sentence and the key list are the
+     * Controls dialog's now; the editor keeps one labelled button for it,
+     * and a reader keeps the legend.
+     */
+    it('keeps the loop and the key list off the surface, behind one Controls button', async () => {
         const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
-        // Palette is the opening pane…
         expect(ui.fixture.componentInstance['activePane']()).toBe('palette');
-        // …and both the "what for" line and the key list are legible from it.
-        expect(ui.root.textContent).toContain(lookupEn('story.home.editor.how'));
+        expect(ui.root.textContent).not.toContain(lookupEn('story.home.editor.how'));
+        expect(ui.root.querySelector('.how')).toBeNull();
+        const controls = ui.root.querySelector<HTMLButtonElement>('.controls-button')!;
+        expect(controls.closest('.frame-head'), 'the Controls button is in the header').not.toBeNull();
+        expect(controls.textContent).toContain(lookupEn('story.home.editor.action.controls'));
+        // The legend is a reader's only: hidden, and the Controls button's
+        // description (a hidden node aria-describedby names is still read).
+        const legend = ui.root.querySelector<HTMLElement>('.legend')!;
+        expect(legend.hidden).toBe(true);
+        expect(controls.getAttribute('aria-describedby')).toBe(legend.id);
         expect(legendOf(ui.root)).toEqual([
             '↑↓ Choose',
             'Enter Take',
@@ -543,7 +568,9 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
         ui.fixture.detectChanges();
         expect(pane()).toBe('palette');
 
-        ui.pad.press(LibGamepadButton.START); // done
+        // Done, from the pad: B with empty hands on the palette (START is
+        // the editor's Controls since 2026-10-07).
+        ui.pad.press(LibGamepadButton.B);
         expect(ui.store.open()).toBe(false);
     });
 
@@ -736,7 +763,12 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
         ui.fixture.detectChanges();
         const root = ui.fixture.nativeElement as HTMLElement;
         expect(legendOf(root)).toContain('SELECT story.home.editor.action.undo');
-        expect(legendOf(root)).toContain('START story.home.editor.action.done');
+        // Done has no pad button by default since 2026-10-07: no blank chip.
+        expect(legendOf(root).some(line => line.endsWith('action.done'))).toBe(false);
+        ui.bindings.setBinding(INPUT_ACTIONS.HOME_DONE, { buttons: [LibGamepadButton.R3] });
+        ui.fixture.detectChanges();
+        expect(legendOf(root)).toContain('R3 story.home.editor.action.done');
+        ui.bindings.reset(INPUT_ACTIONS.HOME_DONE);
 
         ui.bindings.setBinding(INPUT_ACTIONS.HOME_UNDO, { buttons: [LibGamepadButton.LT] });
         ui.bindings.setBinding(INPUT_ACTIONS.HOME_CONFIRM, { buttons: [LibGamepadButton.RT] });
@@ -856,7 +888,7 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
                 { provide: SyncService, useValue: { markDirty: () => undefined } },
             { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
                 { provide: TranslationService, useValue: fakeTranslate },
-                { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
+                { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn() } },
                 { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
                 { provide: LibSoundFxService, useValue: { play: vi.fn() } },
                 { provide: InputDeviceService, useFactory: () => {
@@ -883,7 +915,11 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
         tap(LibGamepadButton.A);
         expect(store.heldFurnitureId()).toBe('table');
 
-        tap(LibGamepadButton.START);
+        // B puts the piece back, and with empty hands on the palette leaves.
+        tap(LibGamepadButton.B);
+        expect(store.heldFurnitureId()).toBeNull();
+        await fixture.whenStable();
+        tap(LibGamepadButton.B);
         expect(store.open()).toBe(false);
     });
 });
@@ -1001,27 +1037,25 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
         // given, and `normal` is re-resolved per font and per used size. The
         // hint's separators (·) come from the FALLBACK face, so
         // UI_FONT_LINE_HEIGHT's 0.625 is the wrong number for them.
-        for (const selector of ['.title', '.status', '.how', '.announce']) {
+        for (const selector of ['.title', '.status', '.cursor-pos', '.announce', '.controls-hint']) {
             expect(rule(selector), `${selector} leaves its line box to normal`).toMatch(
                 /line-height:\s*[\d.]+/,
             );
         }
-        expect(/\n\s*\.hint,\s*\n\s*\.cursor-pos\s*\{([^}]*)\}/.exec(EDITOR_SOURCE)![1]).toMatch(
-            /line-height:\s*[\d.]+/,
-        );
     });
 
-    it('keeps the explanation line OUT of the capped header, so it cannot clip', async () => {
+    it('keeps prose OUT of the capped header, so nothing there can clip', async () => {
         // The header is `flex: 0 0 auto` + max-height + overflow: clip, so a
         // sentence that wraps in there is a sentence cut off at whatever line
-        // the cap lands on. In the body it is a flex item that yields to the
-        // list instead.
+        // the cap lands on. It holds the title, the Controls button and the
+        // tabs — no paragraph at all (the room/slots line is the Cursor
+        // pane's since 2026-10-07).
         const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
-        const how = ui.root.querySelector('.how')!;
-        expect(how, 'the explanation line is gone').not.toBeNull();
-        expect(how.closest('.frame-head')).toBeNull();
-        expect(how.closest('.frame-body')).not.toBeNull();
-        expect(rule('.how')).toMatch(/flex:\s*0\s+1\s+auto/);
+        const head = ui.root.querySelector('.frame-head')!;
+        // (The strip's own sr-only cue sentence is the strip's.)
+        expect([...head.querySelectorAll('p')].filter(p => !p.closest('app-pmd-tab-strip'))).toEqual([]);
+        // The first-time tip yields before the buttons do.
+        expect(rule('.controls-hint')).toMatch(/flex:\s*0\s+1\s+auto/);
         // …and the buttons in the footer are the last thing to give.
         expect(
             /\n\s*\.actions,\s*\n\s*\.rooms\s*\{([^}]*)\}/.exec(EDITOR_SOURCE)![1],
@@ -1039,14 +1073,10 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
             EDITOR_SOURCE,
         );
         expect(short, 'no short-box rule').not.toBeNull();
-        // What it gives up, in order of what a short box can spare: the
-        // explanation, the key list, and the chat widget's reserve (the
-        // widget is outside the design box at that shape).
-        expect(short![1]).toMatch(/\.how\s*\{[^}]*display:\s*none/);
-        expect(short![1]).toMatch(/\.hint\s*\{[^}]*display:\s*none/);
-        // …including when the key list is the LEGEND, whose own later
-        // display: flex beat a one-class .hint rule and kept it on a phone.
-        expect(short![1]).toMatch(/\.footer \.legend\s*\{[^}]*display:\s*none/);
+        // What it gives up: the chat widget's reserve (the widget is outside
+        // the design box at that shape). The explanation and the key list it
+        // used to drop here are not on the surface at any size since
+        // 2026-10-07.
         expect(short![1]).toMatch(/\.palette-frame\s*\{[^}]*bottom:\s*16px/);
     });
 
@@ -1267,8 +1297,14 @@ describe('HomeEditorComponent — a refusal reaches the screen, not only the rea
 describe('HomeEditorComponent — the 2D/3D toggle', () => {
     const SHIPPED_HOME_3D = BALANCE.home3dEnabled;
 
-    async function setup3d(opts: { enabled?: boolean; block?: Home3dDeviceBlock | null; stored?: '2d' | '3d' } = {}) {
-        if (opts.stored) localStorage.setItem(HOME_RENDERER_STORAGE_KEY, opts.stored);
+    /**
+     * `stored` defaults to '2d' — a player who chose 2D, which is where the
+     * toggle's own tests start. `null` is a player who never chose, who gets
+     * the default (3D, on a device that can).
+     */
+    async function setup3d(opts: { enabled?: boolean; block?: Home3dDeviceBlock | null; stored?: '2d' | '3d' | null } = {}) {
+        const stored = opts.stored === undefined ? '2d' : opts.stored;
+        if (stored) localStorage.setItem(HOME_RENDERER_STORAGE_KEY, stored);
         // The flag ships on (step 3); "off" is the balance knob turned down for one test.
         (BALANCE as { home3dEnabled: boolean }).home3dEnabled = opts.enabled ?? true;
         const device = vi.fn(() => opts.block ?? null);
@@ -1380,11 +1416,61 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
 
         const blocked = await setup3d({ stored: '3d', block: 'no-webgl' });
         expect(blocked.home3d.isOpen()).toBe(false);
-        TestBed.resetTestingModule();
-        localStorage.removeItem(HOME_RENDERER_STORAGE_KEY);
+    });
 
-        const fresh = await setup3d();
-        expect(fresh.home3d.isOpen()).toBe(false);
+    /**
+     * The default view (owner playtest 2026-10-07: "the 3D view should be
+     * the DEFAULT view"). Three players: one who never chose, one who chose
+     * 2D, one whose device cannot draw 3D.
+     */
+    describe('the default view', () => {
+        it('opens in 3D for a player who never chose, without storing a choice for them', async () => {
+            const ui = await setup3d({ stored: null });
+            expect(ui.home3d.isOpen()).toBe(true);
+            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
+            // 2D is one press away on the same labelled toggle — and THAT
+            // press is the choice, remembered from then on.
+            expect(ui.button()!.getAttribute('aria-pressed')).toBe('true');
+            expect(ui.button()!.disabled).toBe(false);
+            ui.fixture.detectChanges();
+            // (This copy is the 2D editor UNDER the surface; the route out is
+            // the surface's "2D view", which is `show2d`.)
+            await ui.home3d.show2d();
+            expect(ui.home3d.isOpen()).toBe(false);
+            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+        });
+
+        it('opens in 2D for a player who chose 2D', async () => {
+            const ui = await setup3d({ stored: '2d' });
+            expect(ui.home3d.isOpen()).toBe(false);
+            expect(ui.button()!.getAttribute('aria-pressed')).toBe('false');
+            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+        });
+
+        it('opens in 2D, with the reason shown, on a device with no WebGL 2', async () => {
+            const ui = await setup3d({ stored: null, block: 'no-webgl' });
+            expect(ui.home3d.isOpen()).toBe(false);
+            expect(ui.button()!.disabled).toBe(true);
+            expect(ui.root.querySelector('.view-reason')?.textContent?.trim()).toBe(
+                'story.home.editor.view-3d-off.no-webgl',
+            );
+            // Nothing stored: the same player on a device that can gets 3D.
+            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
+        });
+
+        it('does not open the 3D view (or fetch its chunk) before the editor opens', async () => {
+            const ui = await setup([], {
+                open: false,
+                providers: [{ provide: HOME_3D_DEVICE, useValue: () => null }],
+            });
+            ui.store.setInsideHouse(true);
+            ui.fixture.detectChanges();
+            // The overlay that @defers the chunk mounts only while isOpen().
+            expect(TestBed.inject(Home3dOverlayService).isOpen()).toBe(false);
+            await ui.store.openEditor();
+            ui.fixture.detectChanges();
+            expect(TestBed.inject(Home3dOverlayService).isOpen()).toBe(true);
+        });
     });
 
     it('takes the 3D view down with the editor it is a view of', async () => {
@@ -1394,5 +1480,230 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         ui.store.setInsideHouse(false);
         ui.fixture.detectChanges();
         expect(ui.home3d.isOpen()).toBe(false);
+    });
+});
+
+/**
+ * The Controls entry (owner playtest 2026-10-07: the controls "should be in
+ * an options menu and not clog up the space for the UI"). ONE labelled
+ * button in the header, `?` and START, all opening the Controls dialog at the
+ * home's section; and a one-line tip, once per device.
+ */
+describe('HomeEditorComponent — the Controls entry', () => {
+    const header = (root: HTMLElement) => root.querySelector('.frame-head')!;
+    const button = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('.controls-button')!;
+    const opened = () => vi.mocked(TestBed.inject(DialogService).open);
+
+    afterEach(() => localStorage.removeItem(HOME_EDITOR_CONTROLS_HINT_KEY));
+
+    it('is one native, named button in the header, with a 24 px target and its key exposed', async () => {
+        const ui = await setup();
+        const root: HTMLElement = ui.fixture.nativeElement;
+        expect(header(root).querySelectorAll('.controls-button')).toHaveLength(1);
+        const controls = button(root);
+        expect(controls.tagName).toBe('BUTTON');
+        expect(controls.type).toBe('button');
+        expect(controls.disabled).toBe(false);
+        // The glyph is decoration; the WORD is the name (2.5.3, 4.1.2).
+        expect(controls.querySelector('.glyph')!.getAttribute('aria-hidden')).toBe('true');
+        expect(controls.textContent).toContain('story.home.editor.action.controls');
+        expect(controls.getAttribute('aria-keyshortcuts')).toBe('?');
+        // Design space: 24 CSS px is 24.5 design px over --ui-scale (2.5.8),
+        // as the tabs state it; the focus ring is the global .pmd-button one.
+        const rule = /\n\s*\.controls-button,\s*\n\s*\.hint-dismiss\s*\{([^}]*)\}/.exec(EDITOR_SOURCE)![1];
+        expect(rule).toMatch(/min-width:\s*calc\(24\.5px \/ var\(--ui-scale, 1\)\)/);
+        expect(rule).toMatch(/min-height:\s*calc\(24\.5px \/ var\(--ui-scale, 1\)\)/);
+        expect(controls.classList).toContain('pmd-button');
+    });
+
+    it('opens the Controls dialog at the "Home editor" section by click, ? and START', async () => {
+        const ui = await setup();
+        const root: HTMLElement = ui.fixture.nativeElement;
+        const expected = [ControlsDialogComponent, { data: { section: 'homeEditor' }, autoFocus: false }];
+
+        button(root).click();
+        expect(opened()).toHaveBeenLastCalledWith(...expected);
+
+        // `?` as a browser sends it: Shift held, key '?'.
+        const event = ui.press('?', { shiftKey: true });
+        expect(event.defaultPrevented).toBe(true);
+        expect(opened()).toHaveBeenCalledTimes(2);
+        expect(opened()).toHaveBeenLastCalledWith(...expected);
+
+        ui.pad.press(LibGamepadButton.START);
+        expect(opened()).toHaveBeenCalledTimes(3);
+        expect(opened()).toHaveBeenLastCalledWith(...expected);
+        // START no longer closes the editor; the editor is still there behind it.
+        expect(ui.store.open()).toBe(true);
+    });
+
+    it('follows a remap of its key', async () => {
+        const ui = await setup([], { remap: bindings => bindings.setBinding(INPUT_ACTIONS.HOME_CONTROLS, { keys: ['k'] }) });
+        expect(ui.press('?', { shiftKey: true }).defaultPrevented).toBe(false);
+        ui.press('k');
+        expect(opened()).toHaveBeenCalledTimes(1);
+        expect(button(ui.fixture.nativeElement).getAttribute('aria-keyshortcuts')).toBe('K');
+    });
+
+    it('opens the "Home in 3D" section from the editor docked in the 3D view', async () => {
+        const ui = await setup([], { open: false });
+        ui.fixture.componentRef.setInput('docked', true);
+        await ui.store.openEditor();
+        ui.fixture.detectChanges();
+        button(ui.fixture.nativeElement).click();
+        expect(opened()).toHaveBeenLastCalledWith(ControlsDialogComponent, {
+            data: { section: 'home3d' },
+            autoFocus: false,
+        });
+    });
+
+    describe('the first-time tip', () => {
+        const tip = (root: HTMLElement) => root.querySelector<HTMLElement>('.controls-hint');
+
+        it('is one line, once per device: shown on the first visit, not on the next', async () => {
+            const ui = await setup();
+            const root: HTMLElement = ui.fixture.nativeElement;
+            expect(tip(root)?.textContent).toContain('story.home.editor.controls-hint');
+            expect(tip(root)!.querySelectorAll('p, ul, ol')).toHaveLength(0);
+            expect(localStorage.getItem(HOME_EDITOR_CONTROLS_HINT_KEY)).not.toBeNull();
+
+            ui.store.close();
+            ui.fixture.detectChanges();
+            await ui.store.openEditor();
+            ui.fixture.detectChanges();
+            expect(tip(root)).toBeNull();
+
+            // …and a fresh session on the same device does not show it either.
+            TestBed.resetTestingModule();
+            const again = await setup();
+            expect(tip(again.fixture.nativeElement)).toBeNull();
+        });
+
+        it('has a named dismiss button that takes it away', async () => {
+            const ui = await setup();
+            const root: HTMLElement = ui.fixture.nativeElement;
+            const dismiss = tip(root)!.querySelector<HTMLButtonElement>('button')!;
+            expect(dismiss.type).toBe('button');
+            expect(dismiss.getAttribute('aria-label')).toBe('story.home.editor.controls-hint-dismiss');
+            dismiss.click();
+            ui.fixture.detectChanges();
+            expect(tip(root)).toBeNull();
+        });
+
+        it('goes once the player opens Controls — it has done its job', async () => {
+            const ui = await setup();
+            const root: HTMLElement = ui.fixture.nativeElement;
+            expect(tip(root)).not.toBeNull();
+            button(root).click();
+            ui.fixture.detectChanges();
+            expect(tip(root)).toBeNull();
+            expect(TestBed.inject(HomeEditorControlsHintService).visible()).toBe(false);
+        });
+    });
+});
+
+/**
+ * B with START on Controls (owner, 2026-10-07): B is the pad's way to Done,
+ * and it must stay ONE step back — never out of the editor while a piece is
+ * in hand, from the room, or while a panel is up over it, including on the
+ * very press that closed that panel.
+ */
+describe('HomeEditorComponent — B backs out one step, and only then leaves', () => {
+    /** A dialog layer whose state the test sets: open or not, and whether it took this press. */
+    function dialogLayer() {
+        const layer = { open: false, tookPress: false };
+        return {
+            layer,
+            provider: {
+                provide: DialogService,
+                useValue: {
+                    hasOpenDialogs: () => layer.open,
+                    handledPadPress: () => layer.tookPress,
+                    open: vi.fn(),
+                },
+            },
+        };
+    }
+
+    it('puts a held piece back on the palette and stays open', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+        ui.store.select('table');
+        ui.fixture.detectChanges();
+        ui.pad.press(LibGamepadButton.B);
+        expect(ui.store.heldFurnitureId()).toBeNull();
+        expect(ui.store.open()).toBe(true);
+    });
+
+    it('from the room, with a piece in hand, goes back to the palette and stays open', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+        ui.pad.press(LibGamepadButton.DPAD_DOWN);
+        ui.fixture.detectChanges();
+        ui.pad.press(LibGamepadButton.A);
+        ui.fixture.detectChanges();
+        expect(ui.fixture.componentInstance['activePane']()).toBe('cursor');
+        ui.pad.press(LibGamepadButton.B);
+        expect(ui.fixture.componentInstance['activePane']()).toBe('palette');
+        expect(ui.store.open()).toBe(true);
+    });
+
+    it('from the room with empty hands, goes back to the palette and stays open', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+        ui.fixture.componentInstance['showPane']('cursor');
+        ui.fixture.detectChanges();
+        ui.pad.press(LibGamepadButton.B);
+        expect(ui.fixture.componentInstance['activePane']()).toBe('palette');
+        expect(ui.store.open()).toBe(true);
+    });
+
+    it('does nothing while a panel is open over the editor — nor on the press that closed it', async () => {
+        const { layer, provider } = dialogLayer();
+        const ui = await setup([{ itemId: 'table', qty: 1 }], { providers: [provider] });
+        layer.open = true;
+        ui.pad.press(LibGamepadButton.B);
+        expect(ui.store.open()).toBe(true);
+        // The B that closed the Controls dialog: the layer is shut by the
+        // time the editor hears it, and the layer says it took the press.
+        layer.open = false;
+        layer.tookPress = true;
+        ui.pad.press(LibGamepadButton.B);
+        expect(ui.store.open()).toBe(true);
+        // …and the same for the keyboard: CDK closes on Escape and marks it.
+        const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        escape.preventDefault();
+        document.body.dispatchEvent(escape);
+        expect(ui.store.open()).toBe(true);
+        // The next B, aimed at the editor itself, is Done.
+        layer.tookPress = false;
+        ui.pad.press(LibGamepadButton.B);
+        expect(ui.store.open()).toBe(false);
+    });
+});
+
+describe('HomeEditorComponent — the first-time tip names the device in hand', () => {
+    afterEach(() => localStorage.removeItem(HOME_EDITOR_CONTROLS_HINT_KEY));
+
+    it('says ? on a keyboard, START on a pad, and the button on touch', async () => {
+        const ui = await setupWithEnglish();
+        const input = TestBed.inject(InputDeviceService);
+        const tip = () => ui.root.querySelector('.controls-hint-text')?.textContent?.trim();
+        const said = (key: string) => lookupEn('story.home.editor.controls-hint').replace('{{key}}', key);
+
+        input.use('keyboard');
+        ui.sync();
+        expect(tip()).toBe(said('?'));
+
+        input.use('gamepad');
+        ui.sync();
+        expect(tip()).toBe(said(padGlyph(LibGamepadButton.START)));
+
+        input.use('touch');
+        ui.sync();
+        expect(tip()).toBe(lookupEn('story.home.editor.controls-hint-touch'));
+
+        // A remap is the player's button, not START.
+        input.use('gamepad');
+        TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.HOME_CONTROLS, { buttons: [LibGamepadButton.R3] });
+        ui.sync();
+        expect(tip()).toBe(said(padGlyph(LibGamepadButton.R3)));
     });
 });
