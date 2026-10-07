@@ -121,7 +121,13 @@ export interface Home3dBox extends Home3dPieceBase {
     readonly shadow: Home3dCard['shadow'];
 }
 
-export type Home3dPiece = Home3dCard | Home3dBox | Home3dFloorDecal | Home3dWallDecal;
+/** A camera-facing card whose strip view is fixed by placement rotation. */
+export interface Home3dTurnaround extends Omit<Home3dCard, 'kind'> {
+    readonly kind: 'turnaround';
+    readonly rot: PlacedItem['rot'];
+}
+
+export type Home3dPiece = Home3dTurnaround | Home3dCard | Home3dBox | Home3dFloorDecal | Home3dWallDecal;
 
 /** Where a piece's row comes from: the registry, or a spec's fixture rows. */
 export type Home3dDefLookup = (furnitureId: string) => FurnitureDef | undefined;
@@ -309,6 +315,24 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
     const grid = homeGrid(room);
     const boxTop = def.layer === 'object' ? boxTopOf(def) : null;
     if (boxTop !== null) return home3dBox(grid, def, item, boxTop);
+    if (furniture3dKind(def) === 'turnaround' && def.turnaround) {
+        const { sheet, art, feet = 0 } = def.turnaround;
+        const footprint = rotatedFootprint(def, item.rot);
+        const at = gridToWorld(grid, item.x + footprint.w / 2, item.y + footprint.h);
+        const turned = item.rot % 2 === 1;
+        return {
+            instanceId: item.instanceId, furnitureId: item.furnitureId,
+            kind: 'turnaround', sheet, animated: true, flipX: false, tint: def.tint,
+            w: (turned ? art.h : art.w) * HOME_3D_WORLD_PER_PX,
+            h: (turned ? art.w : art.h) * HOME_3D_WORLD_PER_PX,
+            x: at.x, y: -feet * HOME_3D_WORLD_PER_PX, z: at.z,
+            rot: item.rot, surface: false,
+            shadow: castsShadow(def) ? {
+                x: at.x, z: at.z - footprint.h * HOME_3D.cellWorld / 2,
+                w: footprint.w * HOME_3D.cellWorld, d: footprint.h * HOME_3D.cellWorld,
+            } : null,
+        };
+    }
     const box = propDrawBox(def, item, ORIGIN);
     const shared = base(def, item, box);
     // The contact line: `y` is the art's bottom, `feet` px below the floor

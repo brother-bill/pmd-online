@@ -604,7 +604,7 @@ function verdictOf(findings: readonly ProjectionFinding[], outcome: FixOutcome):
  */
 export type BoxCandidateRow = Pick<
     FurnitureDef,
-    'id' | 'layer' | 'category' | 'surfaceSlots' | 'table' | 'station' | 'interact' | 'turnaround'
+    'id' | 'layer' | 'category' | 'surfaceSlots' | 'table' | 'station' | 'interact' | 'turnaround' | 'boxTop'
 >;
 
 /**
@@ -649,6 +649,7 @@ export const NOT_A_BOX: Readonly<Record<string, string>> = {
  * wait for their own views. Row 0, the Driftwood Table, stays a box
  * candidate (the pilot shows the owner both looks). A row leaves this set
  * when its `turnaround` lands — the field excludes it from then on.
+ * The pilot alone keeps its confirmed box cut for comparison.
  */
 export const PLANNED_TURNAROUNDS: ReadonlySet<string> = new Set([
     'bed', 'bunk_bed', 'bench', 'sofa_cozy', 'bed_double', 'bed_canopy', 'patchwork_quilt_bed', 'bathtub',
@@ -656,9 +657,15 @@ export const PLANNED_TURNAROUNDS: ReadonlySet<string> = new Set([
     'hammock', 'spinning_wheel', 'potters_wheel', 'anvil', 'loom', 'sewing_machine', 'bath_toilet',
 ]);
 
-/** Doc 58 §2.4: what holds or stores things, less round shapes and turnarounds. */
+/** Doc 58 §2.4: what holds or stores things, including the pilot's retained cut. */
 export function isBoxCandidate(row: BoxCandidateRow): boolean {
-    if (row.layer !== 'object' || row.turnaround || PLANNED_TURNAROUNDS.has(row.id) || row.id in NOT_A_BOX) {
+    const retainedPilotCut = row.id === 'driftwood_table' && row.boxTop !== undefined;
+    if (
+        row.layer !== 'object' ||
+        (row.turnaround && !retainedPilotCut) ||
+        PLANNED_TURNAROUNDS.has(row.id) ||
+        row.id in NOT_A_BOX
+    ) {
         return false;
     }
     if (row.id in BOX_BY_NAME) return true;

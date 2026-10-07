@@ -82,8 +82,9 @@ export class Home3dCursor {
         this.state = state;
         this.group.visible = state !== null;
         const ghost = state?.ghost ?? null;
-        // A box's turn is in its vertices, so a turned box is a new ghost.
-        const turn = ghost?.piece.kind === 'box' ? `:r${ghost.piece.rot}` : '';
+        // A box turns its vertices; a turnaround selects a different strip
+        // frame. Both need a new ghost even with a square footprint.
+        const turn = ghost && (ghost.piece.kind === 'box' || ghost.piece.kind === 'turnaround') ? `:r${ghost.piece.rot}` : '';
         const key = ghost ? `${ghost.piece.furnitureId}:${ghost.piece.kind}:${ghost.piece.w}x${ghost.piece.h}:${ghost.piece.flipX}${turn}` : '';
         if (key !== this.ghostKey) {
             if (this.ghost) disposeObject(this.ghost);
@@ -116,7 +117,7 @@ export class Home3dCursor {
     /**
      * Lay the lines out for this frame: `worldPerPx` is how many world units
      * one CSS px spans at the cursor, so a line is the same width on screen
-     * near and far. The ghost card turns to the camera.
+     * near and far. The ghost card or turnaround turns to the camera.
      */
     frame(worldPerPx: number, cameraX: number, cameraZ: number): void {
         const state = this.state;
@@ -140,7 +141,7 @@ export class Home3dCursor {
         const cross = !state.valid;
         this.place(this.bars[4], rect.surface, midU, midV, diagonal, line, slope, cross);
         this.place(this.bars[5], rect.surface, midU, midV, diagonal, line, -slope, cross);
-        if (this.ghost && this.ghostPiece?.kind === 'card') {
+        if (this.ghost && this.ghostPiece && ['card', 'turnaround'].includes(this.ghostPiece.kind)) {
             this.ghost.rotation.y = cardYaw(this.ghostPiece.x, this.ghostPiece.z, cameraX, cameraZ);
         }
     }
