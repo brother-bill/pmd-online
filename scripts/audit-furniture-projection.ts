@@ -68,6 +68,7 @@ import { join } from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import { FURNITURE_REGISTRY, allowedRotations } from '../src/app/shared/config/furniture-registry.ts';
 import type { FurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
+import { composeBoxView } from '../src/app/shared/lib/home/box-views.ts';
 import { CELL_PX, propDrawBox } from '../src/app/shared/lib/home/furniture-draw.ts';
 import { furniture3dKind } from '../src/app/shared/lib/home/furniture-3d-kind.ts';
 import type { Furniture3dKind } from '../src/app/shared/lib/home/furniture-3d-kind.ts';
@@ -354,7 +355,12 @@ function drawTile(canvas: Canvas, tile: Tile, x0: number, y0: number): void {
     const box = propDrawBox(piece.def, { x: 0, y: 0, rot }, { x: ox, y: oy });
     const art = box.sheet === piece.def.baseTexture ? piece.art : piece.rotated;
     if (art) {
-        const { image, frame } = art;
+        let { image, frame } = art;
+        if (piece.def.boxTop !== undefined && rot > 0) {
+            // Box rows are stills: their cut is into the whole source picture.
+            image = composeBoxView(piece.def, image, rot);
+            frame = { x: 0, y: 0, w: image.width, h: image.height };
+        }
         const left = Math.round(box.x - box.w / 2);
         const top = Math.round(box.y - box.h);
         for (let j = 0; j < box.h; j++) {

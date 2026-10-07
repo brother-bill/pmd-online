@@ -86,7 +86,9 @@ function textures(failing: (art: Home3dArt) => boolean = () => false): Home3dTex
         loads,
         load: art => {
             loads.push(art);
-            return failing(art) ? Promise.reject(new Error('404')) : Promise.resolve(new THREE.Texture());
+            const texture = new THREE.DataTexture(new Uint8Array(32 * 32 * 4).fill(255), 32, 32);
+            texture.flipY = true;
+            return failing(art) ? Promise.reject(new Error('404')) : Promise.resolve(texture);
         },
     };
 }
@@ -358,7 +360,7 @@ describe('Home3dRoom — a boxy piece is one box mesh (doc 58 §2.3)', () => {
         expect(room.cardMeshes().map(mesh => mesh.userData['furnitureId'])).toEqual([CARD.id]);
     });
 
-    it('is one mesh of four quads, one material and one texture: still one draw call per piece', async () => {
+    it('is one mesh of five quads, one material and one texture: still one draw call per piece', async () => {
         const source = textures();
         const room = buildBoxes(ROOM, source);
         await settle();
@@ -368,9 +370,9 @@ describe('Home3dRoom — a boxy piece is one box mesh (doc 58 §2.3)', () => {
         const box = named(room, 'home-3d-box:')[0];
         expect(box.userData['furnitureId']).toBe(CARD_TABLE.id);
         expect(box.geometry).toBeInstanceOf(THREE.BufferGeometry);
-        expect(box.geometry.getAttribute('position').count).toBe(16);
-        expect(box.geometry.getAttribute('uv').count).toBe(16);
-        expect(box.geometry.getIndex()!.count).toBe(4 * 6);
+        expect(box.geometry.getAttribute('position').count).toBe(20);
+        expect(box.geometry.getAttribute('uv').count).toBe(20);
+        expect(box.geometry.getIndex()!.count).toBe(5 * 6);
         expect(Array.isArray(box.material)).toBe(false);
         const material = box.material as THREE.MeshBasicMaterial;
         expect(material.vertexColors).toBe(true);
@@ -381,9 +383,39 @@ describe('Home3dRoom — a boxy piece is one box mesh (doc 58 §2.3)', () => {
         expect(source.loads.filter(art => art.kind === 'image' && art.image === `objects/${TABLE.baseTexture}.png`)).toHaveLength(1);
         // The shade is in the vertex colours: the right side's four corners at 0.8.
         const colours = Array.from(box.geometry.getAttribute('color').array as Float32Array);
-        const shades = Array.from({ length: 16 }, (_, i) => colours[i * 3]);
+        const shades = Array.from({ length: 20 }, (_, i) => colours[i * 3]);
         expect(shades.filter(v => Math.abs(v - HOME_3D.boxShade) < 1e-6)).toHaveLength(4);
-        expect(shades.filter(v => v === 1)).toHaveLength(12);
+        expect(shades.filter(v => v === 1)).toHaveLength(16);
+    });
+
+    it('disposes the generated atlas when a placed box leaves the room', async () => {
+        const source = new THREE.DataTexture(new Uint8Array(32 * 32 * 4).fill(255), 32, 32);
+        const cachedDisposed = vi.spyOn(source, 'dispose');
+        const room = buildBoxes(ROOM, { loads: [], load: () => Promise.resolve(source) });
+        await settle();
+        const box = named(room, 'home-3d-box:')[0];
+        const material = box.material as THREE.MeshBasicMaterial;
+        const atlasDisposed = vi.spyOn(material.map!, 'dispose');
+        room.sync(home3dPieces({ ...ROOM, placed: ROOM.placed.filter(p => p !== table) }, defs));
+        expect(atlasDisposed).toHaveBeenCalledOnce();
+        expect(cachedDisposed).not.toHaveBeenCalled();
+        room.dispose();
+        expect(atlasDisposed).toHaveBeenCalledOnce();
+        source.dispose();
+    });
+
+    it('disposes a textured ghost’s atlas when the cursor clears', async () => {
+        const c = new Home3dCursor(ROOM, textures());
+        const piece = home3dPiece(ROOM, table, defs)!;
+        c.set({ rect: home3dCursorRect(ROOM, { x: 4, y: 2 }, 2, 2), valid: true,
+            ghost: { piece, art: { kind: 'image', image: 'fixture.png', region: null } } });
+        await settle();
+        const material = c.ghostMesh!.material as THREE.MeshBasicMaterial;
+        const atlasDisposed = vi.spyOn(material.map!, 'dispose');
+        c.set(null);
+        expect(atlasDisposed).toHaveBeenCalledOnce();
+        c.dispose();
+        expect(atlasDisposed).toHaveBeenCalledOnce();
     });
 
     it('stands on its footprint and never turns to the camera', () => {
@@ -416,7 +448,7 @@ describe('Home3dRoom — a boxy piece is one box mesh (doc 58 §2.3)', () => {
         c.set({ rect: home3dCursorRect(ROOM, { x: 1, y: 3 }, 2, 2), valid: true, ghost: { piece, art: null } });
         c.frame(0.01, 4, 6);
         const ghost = c.ghostMesh!;
-        expect(ghost.geometry.getAttribute('position').count).toBe(16);
+        expect(ghost.geometry.getAttribute('position').count).toBe(20);
         const material = ghost.material as THREE.MeshBasicMaterial;
         expect(material.transparent).toBe(true);
         expect(material.opacity).toBe(HOME_3D.cursor.ghostOpacity);
@@ -425,7 +457,7 @@ describe('Home3dRoom — a boxy piece is one box mesh (doc 58 §2.3)', () => {
         const turned = home3dPiece(ROOM, { ...candidate, rot: 1 }, defs)!;
         c.set({ rect: home3dCursorRect(ROOM, { x: 1, y: 3 }, 2, 2), valid: true, ghost: { piece: turned, art: null } });
         expect(c.ghostMesh).not.toBe(ghost);
-        expect(c.ghostMesh!.geometry.getAttribute('position').count).toBe(16);
+        expect(c.ghostMesh!.geometry.getAttribute('position').count).toBe(20);
         c.dispose();
     });
 });

@@ -59,8 +59,8 @@ export function home3dFiveFaceBoxGeometry(box: Home3dBox, sourceHeight: number):
     return geometry;
 }
 
-/** The renderer can use this for the opaque piece or its transparent ghost. */
-export function home3dFiveFaceBoxMesh(box: Home3dBox, image: RgbaImage, opacity = 1): THREE.Mesh {
+/** One atlas texture, owned by the mesh rather than the shared asset cache. */
+export function home3dBoxTexture(box: Home3dBox, image: RgbaImage): THREE.DataTexture {
     const atlas = home3dBoxAtlas(box, image);
     // DataTexture rows start at v=0; the source PNG starts at the top (v=1).
     const pixels = new Uint8Array(atlas.data.length);
@@ -74,10 +74,31 @@ export function home3dFiveFaceBoxMesh(box: Home3dBox, image: RgbaImage, opacity 
     texture.minFilter = THREE.NearestFilter;
     texture.generateMipmaps = false;
     texture.needsUpdate = true;
-    const material = new THREE.MeshBasicMaterial({ map: texture, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.5, opacity, transparent: opacity < 1, depthWrite: opacity === 1 });
-    const mesh = new THREE.Mesh(home3dFiveFaceBoxGeometry(box, image.height), material);
-    mesh.position.set(box.x, box.y, box.z);
-    mesh.name = `home-3d-box:${box.instanceId}`;
-    mesh.userData['furnitureId'] = box.furnitureId;
-    return mesh;
+    return texture;
+}
+
+/** Read the loaded source in PNG row order before composing the atlas. */
+export function home3dBoxPixels(texture: THREE.Texture): RgbaImage {
+    if (texture instanceof THREE.DataTexture) {
+        const image = texture.image as { width: number; height: number; data: Uint8Array };
+        const data = new Uint8Array(image.data.length);
+        const stride = image.width * 4;
+        for (let y = 0; y < image.height; y++) {
+            const sourceY = texture.flipY ? y : image.height - 1 - y;
+            data.set(image.data.subarray(sourceY * stride, (sourceY + 1) * stride), y * stride);
+        }
+        return { width: image.width, height: image.height, data };
+    }
+    const image = texture.image as HTMLImageElement | HTMLCanvasElement | ImageBitmap;
+    const width = 'naturalWidth' in image ? image.naturalWidth : image.width;
+    const height = 'naturalHeight' in image ? image.naturalHeight : image.height;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('2D canvas is unavailable');
+    context.imageSmoothingEnabled = false;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, width, height);
+    return { width, height, data: new Uint8Array(pixels.data) };
 }
