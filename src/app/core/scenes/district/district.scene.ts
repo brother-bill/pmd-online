@@ -1,7 +1,7 @@
 import type { DistrictWorldArt } from './district-descriptor';
 import { DistrictLighting, DistrictLightingVisit } from './district-lighting';
 import { TownLightingService } from '../../services/town-lighting/town-lighting.service';
-import type { LightingTarget, LightingRegistration, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
+import type { LightingProfile, LightingTarget, LightingRegistration, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
 import { setPokemonBaseTint } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
 import { overheadStackFor, type OverheadStack } from '../../../shared/lib/chat/overhead-stack';
@@ -387,8 +387,11 @@ export abstract class DistrictScene extends BaseScene {
      * it will not do is tell `create` to wait. So this returns a promise on
      * `COMPLETE` — and resolves immediately when nothing was queued, which is
      * the second and every later visit to the same terrain.
+     *
+     * Protected for the home room, which draws a camp it is not standing on
+     * (the yard pane's ground, owner playtest 2026-10-07).
      */
-    private ensureDistrictAssets(descriptor: DistrictDescriptor): Promise<void> {
+    protected ensureDistrictAssets(descriptor: DistrictDescriptor): Promise<void> {
         this.queueDistrictAssets(descriptor);
         if (this.load.list.size === 0) return Promise.resolve();
         return new Promise<void>(resolve => {
@@ -417,6 +420,19 @@ export abstract class DistrictScene extends BaseScene {
         this.districtLighting?.tileWindows(layers, seeds, depth);
     }
     protected suspendOutdoorLighting(): void { this.districtLighting?.suspend(); }
+    /**
+     * Put up (or, with `undefined`, take down) the town lighting on a scene
+     * whose own map has none: the home room while it shows the YARD, which is
+     * outdoors (owner playtest 2026-10-07). Art registered after this —
+     * `registerDistrictArt` included — joins it; anything lit before is let
+     * go with the old one.
+     */
+    protected adoptOutdoorLighting(profile: LightingProfile | undefined): void {
+        this.districtLighting?.destroy();
+        this.districtLighting = profile
+            ? DistrictLighting.create(this, { lighting: profile }, this.lightingClock)
+            : undefined;
+    }
     protected resumeOutdoorLighting(): void { this.districtLighting?.resume(); }
 
     override async onCreate(data?: object): Promise<void> {

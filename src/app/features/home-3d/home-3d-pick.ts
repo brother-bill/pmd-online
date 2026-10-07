@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
-import type { Cell, RoomLayout } from '../../shared/lib/home/placement';
+import type { Cell } from '../../shared/lib/home/placement';
 import { gridToWorld } from '../../shared/lib/three/grid-world';
-import { home3dPickCell, home3dShell } from './home-3d-layout';
+import { home3dPickCell, home3dShell, type Home3dRoomShape } from './home-3d-layout';
 
 /** A client-px box: the canvas's `getBoundingClientRect()`. */
 export interface Home3dViewRect {
@@ -25,7 +25,7 @@ export class Home3dPicker {
     private readonly point = new THREE.Vector3();
 
     /** The cell under client point (x, y) on a canvas at `rect`, or null. */
-    pick(camera: THREE.Camera, room: Pick<RoomLayout, 'w' | 'h'>, rect: Home3dViewRect, clientX: number, clientY: number): Cell | null {
+    pick(camera: THREE.Camera, room: Home3dRoomShape, rect: Home3dViewRect, clientX: number, clientY: number): Cell | null {
         if (rect.width <= 0 || rect.height <= 0) return null;
         this.ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -(((clientY - rect.top) / rect.height) * 2 - 1));
         this.raycaster.setFromCamera(this.ndc, camera);
@@ -37,9 +37,9 @@ export class Home3dPicker {
      * the e2e seam (`__pmdTestApi.home3d.cellToClient`), which clicks a cell
      * the way a player would. The wall row's centre is half way up its face.
      */
-    project(camera: THREE.Camera, room: Pick<RoomLayout, 'w' | 'h'>, rect: Home3dViewRect, cell: Cell): { x: number; y: number } {
+    project(camera: THREE.Camera, room: Home3dRoomShape, rect: Home3dViewRect, cell: Cell): { x: number; y: number } {
         const shell = home3dShell(room);
-        if (cell.y <= 0) {
+        if (cell.y <= 0 && !shell.outdoors) {
             const at = gridToWorld(shell.grid, cell.x + 0.5, 0);
             this.point.set(at.x, shell.faceHeight / 2, shell.wallZ);
         } else {

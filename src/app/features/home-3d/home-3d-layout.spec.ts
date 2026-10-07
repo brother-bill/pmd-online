@@ -4,15 +4,20 @@ import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../sh
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { HOME_STYLES } from '../../shared/config/home-style.config';
 import { CELL_PX, propDrawBox } from '../../shared/lib/home/furniture-draw';
-import type { PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
+import { BALANCE } from '../../shared/config/balance.config';
+import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
+import { yardGroundCut } from '../../shared/lib/home/yard-ground';
 import { home3dFurnitureArt, home3dSurfaceArt, type Home3dSheetLookup } from './home-3d-art';
 import {
     HOME_3D_WORLD_PER_PX,
     cardYaw,
+    home3dCursorRect,
+    home3dPickCell,
     home3dPiece,
     home3dPieces,
     home3dResidentSpots,
     home3dShell,
+    home3dYardShell,
     type Home3dCard,
 } from './home-3d-layout';
 
@@ -201,5 +206,49 @@ describe('home 3D art', () => {
         expect(home3dFurnitureArt('Flowers_Town_1.Flip', true, () => ({ image: 'f.png', frame_width: 32, frame_height: 32, rows: 1 })))
             .toEqual({ kind: 'image', image: 'objects/f.png', region: { x: 0, y: 0, w: 32, h: 32 } });
         expect(home3dFurnitureArt(null, false, empty)).toBeNull();
+    });
+});
+
+describe('the yard in 3D is outdoors (owner playtest 2026-10-07)', () => {
+    const YARD: RoomLayout = { id: EXTERIOR_ID, w: 5, h: 5, placed: [] };
+    const MARGIN = BALANCE.homeYard.marginPx;
+
+    it('has ground on every row, row 0 included, and no wall face', () => {
+        const shell = home3dShell(YARD);
+        expect(shell.outdoors).toBe(true);
+        expect(shell.faceHeight).toBe(0);
+        expect(shell.floor.cells).toEqual({ w: 5, h: 5 });
+        expect(shell.floor.d).toBeCloseTo(5 * CELL, 12);
+        // A room still has its wall row.
+        expect(home3dShell({ ...YARD, id: 'main' }).outdoors).toBe(false);
+        expect(home3dShell({ w: 5, h: 5 }).outdoors).toBe(false);
+    });
+
+    it('aims at row 0 on the ground and outlines it there — the yard has no wall to hang on', () => {
+        const rect = home3dCursorRect(YARD, { x: 1, y: 0 }, 1, 1);
+        expect(rect.surface).toBe('floor');
+        // A ray straight down through row 0's centre is row 0, not "the wall".
+        const at = { x: (1.5 - 2.5) * CELL, z: (0.5 - 2.5) * CELL };
+        expect(home3dPickCell(YARD, { origin: { x: at.x, y: 5, z: at.z }, direction: { x: 0, y: -1, z: 0 } })).toEqual({ x: 1, y: 0 });
+        expect(home3dCursorRect({ ...YARD, id: 'main' }, { x: 1, y: 0 }, 1, 1).surface).toBe('wall');
+    });
+
+    it('lays the camp painting where the 2D yard pane draws it, the grass and the veil round it', () => {
+        const cut = yardGroundCut({ x: 180, y: 156 }, YARD, { w: 504, h: 552 })!;
+        const shell = home3dYardShell(YARD, cut, null);
+        const side = (5 * CELL_PX + 2 * MARGIN) * HOME_3D_WORLD_PER_PX;
+        // Grid and margin both centred on the yard's middle.
+        expect(shell.pane).toEqual({ x: 0, z: 0, w: side, d: side });
+        expect(shell.ground!.x).toBeCloseTo(0, 12);
+        expect(shell.ground!.z).toBeCloseTo(0, 12);
+        expect(shell.ground!.w).toBeCloseTo(side, 12);
+        expect(shell.bands).toHaveLength(4);
+        expect(shell.house).toBeNull();
+        expect(home3dYardShell(YARD, null, null).ground).toBeNull();
+    });
+
+    it("stands the structure's facade on its door point, at its art size", () => {
+        const shell = home3dYardShell(YARD, null, { w: 112, h: 112, door: { x: 40, y: 40 } });
+        expect(shell.house).toEqual({ x: 0, z: 0, w: 112 * HOME_3D_WORLD_PER_PX, h: 112 * HOME_3D_WORLD_PER_PX });
     });
 });
