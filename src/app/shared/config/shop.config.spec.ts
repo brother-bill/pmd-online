@@ -272,6 +272,21 @@ describe('workshopShelf — the Workshop shelf at Kecleon Wares (doc 53 §2.3)',
         expect([...seen].sort()).toEqual(scrollRecipes.map(recipe => scrollWareId(recipe.id)).sort());
     });
 
+    it('rotates the Reviver bed scroll, removes it once learned, and never sells the bed as Wares', () => {
+        const id = 'crop_bed_reviver';
+        const ware = scrollWareId(id);
+        const cycle = Math.ceil(scrollRecipes.length / BALANCE.crafting.workshopScrolls);
+        const start = Date.parse(`${DAY}T00:00:00Z`);
+        const offered: string[] = [];
+        for (let d = 0; d < 2 * cycle; d++) {
+            const day = new Date(start + d * 86_400_000).toISOString().slice(0, 10);
+            if (fresh({ dateUtc: day }).some(row => row.itemKey === ware)) offered.push(day);
+            expect(fresh({ dateUtc: day, known: new Set([id]) }).map(row => row.itemKey)).not.toContain(ware);
+            expect(dailyShopStock(day, 20, 'wares').map(row => row.itemKey)).not.toContain(id);
+        }
+        expect(offered.length).toBeGreaterThan(0);
+    });
+
     it('drops a known recipe after the roll, without changing the others', () => {
         const today = scrolls(fresh());
         const learned = scrollWareRecipe(today[0].itemKey)!.id;
