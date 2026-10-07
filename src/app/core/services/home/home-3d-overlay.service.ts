@@ -27,7 +27,7 @@ export interface Home3dSceneFacts {
 /**
  * The home's 3D view (ticket #1583, step 2): whether it is up, and the one
  * way to put it up or take it down — the same `FullViewHost` as the pond's
- * lake and the 3D café, mounted by `phaser-game.component.html` while
+ * lake, mounted by `phaser-game.component.html` while
  * `isOpen()`. Its view parks Phaser's loop while it draws and wakes it on
  * the way out, so `close()` resolves with the room scene running again.
  *

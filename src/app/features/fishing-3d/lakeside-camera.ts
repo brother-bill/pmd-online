@@ -3,8 +3,9 @@ import { PmdOrbitCamera } from '../../shared/lib/three/pmd-orbit-camera';
 
 /**
  * The lake's camera: the shared orbit with the lake's numbers
- * (`FISHING_3D.orbit`) bound in. The implementation is shared with Café 3D
- * so orbit, zoom, pointer, pad and reduced-motion behaviour cannot drift.
+ * (`FISHING_3D.orbit`) bound in. The implementation is shared with the
+ * home's 3D view so orbit, zoom, pointer, pad and reduced-motion behaviour
+ * cannot drift.
  */
 export class LakesideCamera extends PmdOrbitCamera {
     constructor(options: { reducedMotion: boolean }) {

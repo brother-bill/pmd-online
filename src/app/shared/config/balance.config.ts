@@ -2255,11 +2255,6 @@ export const BALANCE = {
      */
     fish3dEnabled: true,
     /**
-     * Second door on Spinda's Café for the 3D renderer experiment (doc 48).
-     * Off removes the walk-up entirely; the established 2D café is unchanged.
-     */
-    cafe3dEnabled: true,
-    /**
      * The home editor's 2D/3D toggle (ticket #1583): a three.js view of the
      * room being decorated, edited in place since step 3 (the editor docks
      * inside it). Off removes the toggle entirely; on still needs the device

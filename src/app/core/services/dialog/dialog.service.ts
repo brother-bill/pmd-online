@@ -224,14 +224,6 @@ export class DialogService {
     /** True while ANY dialog is open — the gameplay-input suppression gate. */
     readonly hasOpenDialogs = computed(() => this.openCount() > 0 || this.modalHolds() > 0);
 
-    /**
-     * True while a CDK dialog is open — `hasOpenDialogs` without the
-     * full-view holds. For a control INSIDE a full-view surface (the 3D
-     * café's planning dock) asking whether a prompt is over it: under the
-     * surface's own hold, `hasOpenDialogs` is always true.
-     */
-    readonly hasOpenPanes = computed(() => this.openCount() > 0);
-
     constructor() {
         this.documentRef.addEventListener('keydown', this.onKeydown, true);
         this.documentRef.addEventListener('keyup', this.onKeyup, true);
@@ -555,8 +547,8 @@ export class DialogService {
      * Is the newest claim newer than the newest dialog? A claim is usually
      * made from inside the dialog it sits over (a row menu), so it wins; but
      * a full-view surface claims the pad for as long as it is up, and a CDK
-     * prompt raised over it afterwards (the pond's make-room panel, the café
-     * planner's confirm) is on top of it on screen and must get the pad too —
+     * prompt raised over it afterwards (the pond's make-room panel) is on top
+     * of it on screen and must get the pad too —
      * before, the d-pad walked the surface underneath the prompt.
      */
     private claimOnTop(): boolean {
