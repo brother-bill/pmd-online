@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { AssetService } from '../../core/services/asset.service';
 import { FurnitureTransferRecovery } from '../../core/services/home/furniture-transfer.recovery';
 import { HOME_3D_DEVICE } from '../../core/services/home/home-3d-capability';
-import { Home3dOverlayService } from '../../core/services/home/home-3d-overlay.service';
+import { Home3dOverlayService, type Home3dRoomFrame } from '../../core/services/home/home-3d-overlay.service';
 import { HomeEditorStore } from '../../core/services/home/home-editor.store';
 import { HOME_RENDERER_STORAGE_KEY } from '../../core/services/home/home-renderer-preference.service';
 import { SaveService } from '../../core/services/save/save.service';
@@ -20,6 +20,10 @@ import { HomeEditorComponent } from '../../shared/components/overlays/home-edito
 import { SheetLoaderService } from '../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { skipDeferredMetadata } from '../../../testing/deferred-metadata';
 import { FakeEditorPad, FakeHomeSave } from '../../../testing/home-editor-fakes';
+import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
+import { bindHome3dInput, home3dCameraKeyGate } from './home-3d-input';
+import { HOME_3D_WORLD_PER_PX } from './home-3d-layout';
+import { HOME_3D } from '../../shared/config/home-3d.config';
 import { Home3dViewComponent } from './home-3d-view.component';
 
 /**
@@ -170,6 +174,86 @@ describe('The home in 3D — accessibility', () => {
             expect(keys).toContain('K');
             expect(keys).not.toContain('Z');
             expect(el.querySelector('#home3d-controls')?.textContent).toContain('"place":"P"');
+        });
+
+        it('walk mode names the leader and prompt without a second announcement or a camera-dependent name', async () => {
+            const { fixture, el, canvas } = await view();
+            fixture.componentRef.setInput('walk', true);
+            const component = fixture.componentInstance as unknown as {
+                updateWalkFrame(frame: Home3dRoomFrame | null): void;
+                scene: { cameraState(): { x: number; y: number; z: number }; dispose(): void; setCursor(): void } | null;
+                cameraFrame(dt: number): unknown;
+                followX: number;
+                aspect: number;
+            };
+            const leader = { species: 'Pikachu', variant: {}, x: 32, y: 48, dir: 'down' as const, moving: false, running: false, sitting: false };
+            const frame: Home3dRoomFrame = { roomId: 'main', leader, residents: [], ghosts: [], prompt: { text: '[E] Crafting Table', x: 48, y: 48 } };
+            // A camera boundary, without requiring WebGL in jsdom.
+            component.scene = { cameraState: () => ({ x: 0, y: 4, z: 5 }), dispose: vi.fn(), setCursor: vi.fn() };
+            Object.defineProperty(canvas, 'clientWidth', { configurable: true, value: 800 });
+            Object.defineProperty(canvas, 'clientHeight', { configurable: true, value: 600 });
+            component.updateWalkFrame(frame);
+            fixture.detectChanges();
+            const name = canvas.getAttribute('aria-label');
+            expect(name).toContain('"x":3,"y":4');
+            expect(name).toContain('[E] Crafting Table');
+            const chip = el.querySelector<HTMLElement>('.prompt-chip')!;
+            expect(chip.textContent).toBe('[E] Crafting Table');
+            expect(chip.getAttribute('aria-hidden')).toBe('true');
+            expect(chip.hasAttribute('aria-live')).toBe(false);
+            expect(chip.hasAttribute('role')).toBe(false);
+            expect(canvas.tabIndex).toBe(-1);
+            const left = chip.style.left;
+            component.scene = { cameraState: () => ({ x: 2, y: 4, z: 5 }), dispose: vi.fn(), setCursor: vi.fn() };
+            component.updateWalkFrame(frame);
+            fixture.detectChanges();
+            expect(chip.style.left).not.toBe(left);
+            expect(canvas.getAttribute('aria-label')).toBe(name);
+            component.updateWalkFrame({ ...frame, prompt: null });
+            fixture.detectChanges();
+            expect(el.querySelector('.prompt-chip')).toBeNull();
+            expect(canvas.getAttribute('aria-label')).not.toContain('[E] Crafting Table');
+            component.updateWalkFrame(null);
+            fixture.detectChanges();
+            expect(canvas.getAttribute('aria-label')).not.toContain('walk-position');
+            component.scene = null;
+        });
+
+        it('walk movement keys reach window and Tab keeps its browser action', async () => {
+            const { fixture, canvas } = await view();
+            fixture.componentRef.setInput('walk', true);
+            fixture.detectChanges();
+            const bindings = TestBed.inject(InputBindingsService);
+            const unbind = bindHome3dInput(canvas, fixture.componentInstance.controls, home3dCameraKeyGate(bindings, () => true));
+            const received = vi.fn();
+            window.addEventListener('keydown', received);
+            try {
+                for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'Tab']) {
+                    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+                    canvas.dispatchEvent(event);
+                    expect(event.defaultPrevented).toBe(false);
+                    expect(received).toHaveBeenLastCalledWith(event);
+                }
+            } finally {
+                window.removeEventListener('keydown', received);
+                unbind();
+            }
+        });
+
+        it('the view wires reduced motion to a snapping walk follow', async () => {
+            const { fixture, store } = await view();
+            fixture.componentRef.setInput('walk', true);
+            TestBed.inject(UiSettingsService).setReduceMotion(true);
+            fixture.detectChanges();
+            const frame = { leader: { x: 10000 } } as Home3dRoomFrame;
+            vi.spyOn(TestBed.inject(Home3dOverlayService), 'roomFrame').mockReturnValue(frame);
+            const component = fixture.componentInstance as unknown as { cameraFrame(dt: number): { dist: number }; followX: number; aspect: number };
+            component.aspect = 0.1;
+            const pose = component.cameraFrame(0.01);
+            const halfWidth = store.room()!.w * HOME_3D.cellWorld / 2;
+            const visible = pose.dist * Math.tan(HOME_3D.cameraFovDeg * Math.PI / 180 / 2) * component.aspect;
+            expect(component.followX).toBe(halfWidth - visible);
+            expect(frame.leader.x * HOME_3D_WORLD_PER_PX).toBeGreaterThan(halfWidth);
         });
 
         it('every camera button has a name of its own, in a named group', async () => {
