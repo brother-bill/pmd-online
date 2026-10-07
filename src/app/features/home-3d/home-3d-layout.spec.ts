@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { HOME_STYLES } from '../../shared/config/home-style.config';
+import { furniture3dKind } from '../../shared/lib/home/furniture-3d-kind';
 import { CELL_PX, propDrawBox } from '../../shared/lib/home/furniture-draw';
 import { BALANCE } from '../../shared/config/balance.config';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
@@ -32,6 +33,19 @@ import {
  */
 
 const CELL = HOME_3D.cellWorld;
+
+// Keep the real host id for surfaceHostAt, but pin the art and kind under test.
+const CARD_TABLE: FurnitureDef = {
+    ...getFurnitureDef('table')!,
+    footprint: { w: 2, h: 2 },
+    art: { w: 32, h: 32 },
+    feet: 0,
+    artRot: undefined,
+    view3d: 'card',
+    boxTop: undefined,
+    turnaround: undefined,
+};
+const cardDefs: Home3dDefLookup = id => (id === CARD_TABLE.id ? CARD_TABLE : getFurnitureDef(id));
 
 function firstDef(match: (def: FurnitureDef) => boolean): FurnitureDef {
     const def = Object.values(FURNITURE_REGISTRY).find(match);
@@ -75,10 +89,10 @@ describe('home 3D shell', () => {
 
 describe('home 3D pieces', () => {
     it('stands an object card on its footprint bottom-centre with propDrawBox art size and feet', () => {
-        const chair = getFurnitureDef('chair_wood')!;
-        const placed = item('chair_wood', 3, 2);
+        const chair = firstDef(d => d.layer === 'object' && furniture3dKind(d) === 'card' && !d.placeholder);
+        const placed = item(chair.id, 3, 2);
         const r = room([placed]);
-        const card = home3dPiece(r, placed) as Home3dCard;
+        const card = home3dPiece(r, placed, cardDefs) as Home3dCard;
         const box = propDrawBox(chair, placed, { x: 0, y: 0 });
         expect(card.kind).toBe('card');
         expect(card.surface).toBe(false);
@@ -88,13 +102,13 @@ describe('home 3D pieces', () => {
         expect(card.z).toBeCloseTo(feet.z, 12);
         // The art's own size, never the footprint's.
         expect(card.w).toBeCloseTo(box.w * HOME_3D_WORLD_PER_PX, 12);
-        expect(card.h).toBeCloseTo(24 * HOME_3D_WORLD_PER_PX, 12);
+        expect(card.h).toBeCloseTo(box.h * HOME_3D_WORLD_PER_PX, 12);
         expect(card.y).toBeCloseTo(-box.feet * HOME_3D_WORLD_PER_PX, 12);
         expect(card.shadow).not.toBeNull();
     });
 
     it('drops a card by its feet, so the feet and not the padding meet the floor', () => {
-        const def = firstDef(d => d.layer === 'object' && (d.feet ?? 0) > 0 && !d.artRot);
+        const def = firstDef(d => d.layer === 'object' && furniture3dKind(d) === 'card' && (d.feet ?? 0) > 0 && !d.artRot);
         const placed = item(def.id, 1, 2);
         const card = home3dPiece(room([placed]), placed) as Home3dCard;
         expect(card.y).toBeCloseTo(-def.feet! * HOME_3D_WORLD_PER_PX, 12);
@@ -145,8 +159,8 @@ describe('home 3D pieces', () => {
         const host = item('table', 2, 2);
         const vase = item(def.id, 2, 2);
         const r = room([host, vase]);
-        const hostCard = home3dPiece(r, host) as Home3dCard;
-        const card = home3dPiece(r, vase) as Home3dCard;
+        const hostCard = home3dPiece(r, host, cardDefs) as Home3dCard;
+        const card = home3dPiece(r, vase, cardDefs) as Home3dCard;
         expect(card.kind).toBe('card');
         expect(card.surface).toBe(true);
         expect(card.y).toBeGreaterThan(0);
@@ -172,16 +186,15 @@ describe('home 3D pieces', () => {
 });
 
 /**
- * Boxes (doc 58 §2.3, ticket H58-F2). No registry row carries a `boxTop`
- * until the box cuts are measured (H58-F1b), so these stand on fixture
- * rows: the real `table` with a cut (so it is still a surface host to
+ * Boxes (doc 58 §2.3, ticket H58-F2). Fixture rows pin the art and cuts
+ * independently of registry updates: a `table` with a cut (still a host to
  * `surfaceHostAt`), and a 2×1 cupboard with feet, which the turn tests need.
  */
 describe('home 3D boxes (doc 58 §2.3)', () => {
     const PX = HOME_3D_WORLD_PER_PX;
-    const TABLE: FurnitureDef = { ...getFurnitureDef('table')!, boxTop: 10 };
+    const TABLE: FurnitureDef = { ...CARD_TABLE, view3d: undefined, boxTop: 10 };
     const CUPBOARD: FurnitureDef = {
-        ...getFurnitureDef('table')!,
+        ...TABLE,
         id: 'fixture_cupboard',
         footprint: { w: 2, h: 1 },
         art: { w: 30, h: 28 },
@@ -217,9 +230,18 @@ describe('home 3D boxes (doc 58 §2.3)', () => {
         return { x: span('x'), y: span('y'), z: span('z') };
     }
 
-    it('is a card until a row is cut: the registry carries no boxTop today', () => {
-        const placed = item('table', 2, 2);
-        expect(home3dPiece(room([placed]), placed)!.kind).toBe('card');
+    it('draws every cut standing registry row as a box and the other standing rows as cards', () => {
+        for (const def of Object.values(FURNITURE_REGISTRY).filter(d => d.layer === 'object')) {
+            const placed = item(def.id, 2, 2);
+            expect(home3dPiece(room([placed]), placed)!.kind, def.id).toBe(def.boxTop !== undefined ? 'box' : 'card');
+        }
+    });
+
+    it('draws the same fixture as a card without a cut and a box with one', () => {
+        const placed = fixture('table', 2, 2);
+        const r = room([placed]);
+        expect(home3dPiece(r, placed, cardDefs)!.kind).toBe('card');
+        expect(home3dPiece(r, placed, defs)!.kind).toBe('box');
     });
 
     it("is the art's width, the footprint's depth and the front strip's height, standing on the footprint", () => {
@@ -241,7 +263,7 @@ describe('home 3D boxes (doc 58 §2.3)', () => {
         expect(b.z.max - b.z.min).toBeCloseTo(box.depth, 12);
         expect(b.y).toEqual({ min: 0, max: box.height });
         // The front stands where the card stood: on the footprint's front edge.
-        const card = home3dPiece(r, placed) as Home3dCard;
+        const card = home3dPiece(r, placed, cardDefs) as Home3dCard;
         expect(box.z + face(box, 'front').corners[0].z).toBeCloseTo(card.z, 12);
         expect(box.shadow).not.toBeNull();
     });
@@ -334,7 +356,7 @@ describe('home 3D boxes (doc 58 §2.3)', () => {
         expect(card.x).toBeCloseTo(cell.x, 12);
         expect(card.z).toBeCloseTo(cell.z, 12);
         // A card host still guesses its top from its picture's height.
-        const onCard = home3dPiece(r, vase) as Home3dCard;
+        const onCard = home3dPiece(r, vase, cardDefs) as Home3dCard;
         expect(onCard.y).toBeCloseTo(32 * PX * HOME_3D.surfaceTopFraction - (vaseDef.feet ?? 0) * PX, 12);
     });
 });
