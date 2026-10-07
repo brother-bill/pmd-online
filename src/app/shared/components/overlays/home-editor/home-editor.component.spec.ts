@@ -1881,3 +1881,41 @@ describe('HomeEditorComponent — the Sets pane (doc 58 §4.2.1)', () => {
         expect(ui.store.heldFurnitureId()).toBe('cottage_honey_pot');
     });
 });
+
+describe('reconciliation notice', () => {
+    it('translates the count with the editor closed, retains it on opening, and only one copy speaks', async () => {
+        const ui = await setup([], { open: false, providers: [
+            { provide: TranslationService, useValue: {
+                instant: (key: string, params?: Record<string, string>) => key === 'story.home.editor.reconciled'
+                    ? `${params?.['count']} pieces went back to storage` : key,
+            } },
+        ] });
+        ui.save.home = { ...ui.save.home, rooms: [{ id: 'main', w: 8, h: 6, placed: [
+            { instanceId: 'outside-1', furnitureId: 'lamp', x: 99, y: 2, rot: 0, layer: 'object' },
+            { instanceId: 'outside-2', furnitureId: 'lamp', x: 99, y: 2, rot: 0, layer: 'object' },
+        ] }] };
+        await ui.store.loadForView();
+        ui.fixture.detectChanges();
+        const root: HTMLElement = ui.fixture.nativeElement;
+        const notice = () => root.querySelector<HTMLElement>('.reconciliation-notice')!;
+        expect(ui.store.open()).toBe(false);
+        expect(notice().textContent).toContain('2 pieces went back to storage');
+        expect(notice().getAttribute('role')).toBe('status');
+        await ui.store.openEditor();
+        ui.fixture.detectChanges();
+        expect(notice().textContent).toContain('2 pieces went back to storage');
+        expect(ui.store.announcement()?.key).toBe('story.home.editor.opened');
+        const docked = TestBed.createComponent(HomeEditorComponent);
+        docked.componentRef.setInput('docked', true);
+        const home3d = TestBed.inject(Home3dOverlayService);
+        void home3d.open();
+        ui.fixture.detectChanges(); docked.detectChanges();
+        const dockedRoot: HTMLElement = docked.nativeElement;
+        const copies = [notice(), dockedRoot.querySelector<HTMLElement>('.reconciliation-notice')!];
+        expect(copies.every(copy => copy.textContent?.includes('2 pieces went back to storage'))).toBe(true);
+        expect(copies.filter(copy => copy.getAttribute('aria-live') === 'polite')).toHaveLength(1);
+        expect(copies.filter(copy => copy.getAttribute('role') === 'status')).toHaveLength(1);
+        docked.destroy();
+        await home3d.close();
+    });
+});

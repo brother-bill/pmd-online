@@ -277,11 +277,10 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
         for (const def of derived) {
             const sheet = SHEETS.get(def.baseTexture);
             expect(sheet, `${def.id} → ${def.baseTexture}`).toBeDefined();
-            // The statues are doc 31 §4 D1's one stated exception: 32² art
-            // on a 1×1 base, because you walk PAST a statue rather than
-            // around a two-cell plinth. D2's feet-anchoring is the fix.
+            // Doc 58 §2.6: statues keep their 32² art on an explicit 2×1
+            // footprint, with height above the floor rather than a second row.
             if (def.id.startsWith('statue_')) {
-                expect(def.footprint, def.id).toEqual({ w: 1, h: 1 });
+                expect(def.footprint, def.id).toEqual({ w: 2, h: 1 });
                 continue;
             }
             expect(def.footprint, def.id).toEqual({

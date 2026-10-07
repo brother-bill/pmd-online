@@ -169,6 +169,11 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             </button>
         </div>
         }
+        @if (store.reconciliationNotice()) {
+        <p class="announce reconciliation-notice"
+            [attr.role]="speaks() ? 'status' : null"
+            [attr.aria-live]="speaks() ? 'polite' : 'off'">{{ reconciliationNotice() }}</p>
+        }
         @if (store.open()) {
         <div class="editor-root">
             <app-pmd-dialog-frame
@@ -1087,6 +1092,18 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 line-height: 1.3;
             }
 
+            .reconciliation-notice {
+                position: absolute;
+                left: 16px;
+                top: 16px;
+                max-width: calc(var(--ui-box-w) - 32px);
+                padding: 8px 12px;
+                background: var(--hud-panel-bg);
+                color: var(--pmd-ok);
+                z-index: 41;
+                pointer-events: none;
+            }
+
             .announce.bad {
                 color: #ff9a8f;
             }
@@ -1272,6 +1289,11 @@ export class HomeEditorComponent {
      * moves the WINDOW, which is what this pane gained.
      */
     protected readonly highlight = computed(() => this.list()?.cursor() ?? 0);
+
+    protected readonly reconciliationNotice = computed(() => {
+        const notice = this.store.reconciliationNotice();
+        return notice ? this.t(notice.key, notice.params) : '';
+    });
 
     /**
      * The editor's last word, for the one line that is both the visible

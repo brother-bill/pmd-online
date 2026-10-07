@@ -163,12 +163,12 @@ describe('the yard draws its placed pieces on the outdoor map (doc 31 §2.3)', (
         ]);
         const sprite = added.find(a => a.kind === 'image' && a.args[0] === 'furniture-statue_guild');
         expect(sprite, 'the statue was not drawn at all').toBeDefined();
-        // Feet-anchored on the bottom of cell (2,1): the whole point of D2.
+        // Centered on cells (2,1)–(3,1), with three padding pixels below the feet.
         expect(sprite!.originX).toBe(0.5);
         expect(sprite!.originY).toBe(1);
-        expect(sprite!.x).toBe(ORIGIN.x + 2.5 * CELL_PX);
-        expect(sprite!.y).toBe(ORIGIN.y + 2 * CELL_PX);
-        // …at its declared art size, not squashed into the one cell it takes.
+        expect(sprite!.x).toBe(ORIGIN.x + 3 * CELL_PX);
+        expect(sprite!.y).toBe(ORIGIN.y + 2 * CELL_PX + 3);
+        // At its declared 32² art size across the two-cell footprint.
         expect({ w: sprite!.w, h: sprite!.h }).toEqual({ w: 32, h: 32 });
     });
 
