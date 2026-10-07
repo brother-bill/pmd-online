@@ -16,6 +16,9 @@ import {
     safeRoomCell,
     tentRoom,
 } from './room-map';
+import { roomFrame, roomPeers } from './room-frame';
+import type { RoomPeerFilter } from './room-frame';
+import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import { buildColliders, followWithFixedZoom } from '../district/district-plumbing';
 import { interactCells } from '../../../shared/lib/home/home-interact';
 import type { PmdRosterEntry } from '../../services/database/database.service';
@@ -118,7 +121,7 @@ import {
 } from './interior-set';
 import type { InteriorSet, YardGroundArt } from './interior-set';
 import { isOutdoorRoom, yardGroundCut } from '../../../shared/lib/home/yard-ground';
-import type { Home3dYardFacts } from '../../services/home/home-3d-overlay.service';
+import type { Home3dRoomFrame, Home3dYardFacts } from '../../services/home/home-3d-overlay.service';
 import { buildYardSet, yardStructureDepth, yardWalkerDepth } from './yard-set';
 import type { YardSet } from './yard-set';
 import type { ShadowArt } from './placed-props';
@@ -203,6 +206,8 @@ interface ResidentSprite {
     /** The coat it was loaded in — the 3D view draws the same one. */
     shiny: boolean;
     cell: { x: number; y: number };
+    /** The way it last turned — the 3D view faces its billboard the same way. */
+    dir: Direction8;
     sprite: Phaser.GameObjects.Sprite;
     /** The driver's own shadow sprite — re-sorted with the resident (D2). */
     shadow: Phaser.GameObjects.Sprite;
@@ -2420,17 +2425,21 @@ export class PlotScene extends DistrictScene {
             this.interiorEnteredAt = Date.now();
             this.buildHouse(room);
             // What the 3D view needs that only this scene knows: the
-            // structure's skin and where everybody is standing right now.
-            this.detachHome3d = this.home3d.attachScene(() => ({
-                style: this.homeStyle().id,
-                yard: this.home3dYardFacts(),
-                residents: [...this.residentSprites.values()].map(resident => ({
-                    species: resident.name,
-                    shiny: resident.shiny,
-                    x: resident.cell.x,
-                    y: resident.cell.y,
-                })),
-            }));
+            // structure's skin and where everybody is standing — once when
+            // the view opens, and every frame while it draws (doc 58 §1.2).
+            this.detachHome3d = this.home3d.attachScene({
+                facts: () => ({
+                    style: this.homeStyle().id,
+                    yard: this.home3dYardFacts(),
+                    residents: [...this.residentSprites.values()].map(resident => ({
+                        species: resident.name,
+                        shiny: resident.shiny,
+                        x: resident.cell.x,
+                        y: resident.cell.y,
+                    })),
+                }),
+                frame: () => this.home3dFrame(),
+            });
             this.applyRoomEffects();
             this.editor.setInsideHouse(!!saved && !this.visits.readOnly());
             await this.spawnResidents(room);
@@ -3324,6 +3333,7 @@ export class PlotScene extends DistrictScene {
                     name: entry.species,
                     shiny: entry.shiny,
                     cell,
+                    dir: 'down',
                     sprite: sprites.sprite,
                     shadow: sprites.shadow,
                     driver,
@@ -3415,12 +3425,13 @@ export class PlotScene extends DistrictScene {
                     const next = free[Math.floor(Math.random() * free.length)];
                     taken.delete(`${resident.cell.x},${resident.cell.y}`);
                     taken.add(`${next.x},${next.y}`);
-                    const dir = next.x === resident.cell.x
+                    const dir: Direction8 = next.x === resident.cell.x
                         ? next.y > resident.cell.y ? 'down' : 'up'
                         : next.x > resident.cell.x ? 'right' : 'left';
                     resident.cell = next;
+                    resident.dir = dir;
                     const world = cellToWorld(this.houseOrigin, next.x, next.y);
-                    this.idleResident(resident.driver, dir as Direction8);
+                    this.idleResident(resident.driver, dir);
                     // A step is a row change: re-sort against the furniture
                     // before the tween starts, or a resident walks through a
                     // shelf it has just stepped behind.
@@ -3495,7 +3506,12 @@ export class PlotScene extends DistrictScene {
      * one value, two readers.
      */
     protected override presenceExtras(): Record<string, string | number> {
-        return { homeOwner: this.visits.plotKey(), homeRoom: this.roomScene ? (this.viewRoom()?.id ?? 'tent') : '' };
+        return { homeOwner: this.visits.plotKey(), homeRoom: this.presenceRoom() };
+    }
+
+    /** Which room presence says we are in: a saved room's id, 'tent', or '' (the yard). */
+    private presenceRoom(): string {
+        return this.roomScene ? (this.viewRoom()?.id ?? 'tent') : '';
     }
 
     /**
@@ -3515,10 +3531,49 @@ export class PlotScene extends DistrictScene {
     }
 
     protected override peersHere() {
-        return this.session
-            .peersOnPlot(this.visits.plotKey())
-            .filter(peer => peer.peerId !== this.session.selfId &&
-                (peer.homeRoom ?? '') === (this.roomScene ? (this.viewRoom()?.id ?? 'tent') : ''));
+        return roomPeers(this.session.peers(), this.peerFilter());
+    }
+
+    /** Whose plot, which room, and who we are — what `roomPeers` filters on. */
+    private peerFilter(): RoomPeerFilter {
+        return { plotKey: this.visits.plotKey(), selfId: this.session.selfId, roomKey: this.presenceRoom() };
+    }
+
+    /**
+     * The room as the 3D view draws it this frame (doc 58 §1.2): our walker,
+     * the ghosts `peersHere` draws, the residents mid-wander and the prompt
+     * `updatePrompt` left showing. Null with no walker to report.
+     */
+    private home3dFrame(): Home3dRoomFrame | null {
+        const sprite = this.player?.sprite;
+        if (!sprite) return null;
+        const prompt = this.interactPrompt;
+        return roomFrame({
+            ...this.peerFilter(),
+            leader: {
+                species: this.leader?.species ?? '',
+                variant: spriteVariantFor(this.leader),
+                x: sprite.x,
+                y: sprite.y,
+                dir: this.player.direction,
+                moving: this.player.isMoving,
+                running: this.player.running,
+                sitting: !!this.sitting,
+            },
+            peers: this.session.peers(),
+            residents: [...this.residentSprites.values()].map(resident => ({
+                id: resident.id,
+                species: resident.name,
+                variant: spriteVariantFor({ species: resident.name, shiny: resident.shiny }),
+                x: resident.sprite.x,
+                y: resident.sprite.y,
+                dir: resident.dir,
+                moving: this.tweens.isTweening(resident.sprite),
+            })),
+            prompt: prompt
+                ? { text: prompt.text, visible: prompt.visible, anchor: this.promptAnchor }
+                : null,
+        });
     }
 
     // ─── helpers ───
