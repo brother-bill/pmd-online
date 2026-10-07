@@ -13,11 +13,12 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
+import * as THREE from 'three';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { AssetService } from '../../core/services/asset.service';
 import { DialogService } from '../../core/services/dialog/dialog.service';
-import { Home3dOverlayService } from '../../core/services/home/home-3d-overlay.service';
+import { Home3dOverlayService, type Home3dRoomFrame } from '../../core/services/home/home-3d-overlay.service';
 import { HomeEditorStore } from '../../core/services/home/home-editor.store';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { SceneService } from '../../core/services/scene/scene.service';
@@ -133,6 +134,11 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
             @if (walk()) {
                 <button type="button" class="pmd-button walk-toggle" (click)="close()">{{ t('story.home.view3d.to-2d') }}</button>
             }
+            @if (walk() && promptChip(); as prompt) {
+                <!-- The 2D Phaser text has no live region. The canvas names
+                     the prompt; this visual twin must not announce it again. -->
+                <span class="prompt-chip" aria-hidden="true" [style.left.px]="prompt.x" [style.top.px]="prompt.y">{{ prompt.text }}</span>
+            }
             <div class="stage-tools" role="group" [attr.aria-label]="t('story.home.view3d.camera.label')">
                 @for (button of visibleCameraButtons(); track button.command) {
                     <button
@@ -180,6 +186,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
         /* Top LEFT: the docked editor takes the right-hand side. */
         .stage-tools { position: absolute; top: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); left: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); z-index: 3; display: flex; flex-wrap: wrap; max-width: 45%; gap: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)); }
         .stage-tools .pmd-button { min-width: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(4px * var(--ui-dialog-zoom-inv, 0.3333)) calc(10px * var(--ui-dialog-zoom-inv, 0.3333)); background: #101722; border: 2px solid #fff; line-height: 1.35; }
+        .prompt-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; padding: 6px 10px; background: var(--hud-panel-bg); color: var(--pmd-gold); border: var(--hud-panel-border); line-height: 1.35; }
         .walk-toggle { position: absolute; right: 8px; bottom: 8px; min-width: 44px; min-height: 44px; line-height: 1.35; }
         .interrupted { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; gap: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); text-align: center; background: #17130f; }
         .interrupted p { margin: 0; line-height: 1.35; }
@@ -270,7 +277,15 @@ export class Home3dViewComponent {
     );
 
     /** The canvas's name: the room as it stands, never the camera — it does not change while you look around. */
-    protected readonly description = computed(() => this.describe(this.editor.room()));
+    protected readonly description = computed(() => {
+        const room = this.describe(this.editor.room());
+        const position = this.walkPosition();
+        return this.walk() && position ? `${room} ${position}` : room;
+    });
+    protected readonly promptChip = signal<{ text: string; x: number; y: number } | null>(null);
+    private readonly walkPosition = signal('');
+    private readonly promptCamera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, 1, HOME_3D.cameraNear, HOME_3D.cameraFar);
+    private readonly promptPoint = new THREE.Vector3();
 
     /** The editor's cursor, footprint, verdict and piece in hand, as the 3D cursor draws them. */
     private readonly cursorState = computed<Home3dCursorState | null>(() => {
@@ -398,7 +413,11 @@ export class Home3dViewComponent {
                 room,
                 {
                     resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
-                    frame: () => this.overlay.roomFrame(),
+                    frame: () => {
+                        const frame = this.overlay.roomFrame();
+                        this.updateWalkFrame(frame);
+                        return frame;
+                    },
                     camera,
                     onContextLost: () => this.interrupt(),
                     reducedMotion: this.ui.reduceMotion(),
@@ -516,6 +535,41 @@ export class Home3dViewComponent {
         return pose;
     }
 
+    /** Semantic position is independent of the camera; only the visual chip is projected. */
+    private updateWalkFrame(frame: Home3dRoomFrame | null): void {
+        const room = this.editor.room();
+        if (!this.walk() || !frame || !room) {
+            this.walkPosition.set('');
+            this.promptChip.set(null);
+            return;
+        }
+        const cellPx = HOME_3D.cellWorld / HOME_3D_WORLD_PER_PX;
+        this.walkPosition.set(this.t('story.home.view3d.walk-position', {
+            x: Math.floor(frame.leader.x / cellPx) + 1,
+            y: Math.floor(frame.leader.y / cellPx) + 1,
+            prompt: frame.prompt?.text ?? this.t('story.home.view3d.none'),
+        }));
+        const prompt = frame.prompt;
+        const at = this.scene?.cameraState();
+        if (!prompt || !at) {
+            this.promptChip.set(null);
+            return;
+        }
+        const canvas = this.canvas().nativeElement;
+        const centre = home3dShell(room).centre;
+        this.promptCamera.aspect = this.aspect;
+        this.promptCamera.position.set(at.x, at.y, at.z);
+        this.promptCamera.lookAt(this.followX, centre.y, centre.z);
+        this.promptCamera.updateProjectionMatrix();
+        this.promptCamera.updateMatrixWorld();
+        this.promptPoint.set(prompt.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2,
+            0, prompt.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2).project(this.promptCamera);
+        // CSS px inside the stage, including when an ancestor applies zoom.
+        this.promptChip.set({ text: prompt.text,
+            x: (this.promptPoint.x + 1) / 2 * canvas.clientWidth,
+            y: (1 - this.promptPoint.y) / 2 * canvas.clientHeight });
+    }
+
     /** Is this surface the thing input is for (no prompt raised over it)? */
     private driving(): boolean {
         return this.walk() ? !this.dialogs.hasOpenDialogs() : this.dialogs.drivesInput(this.host.nativeElement);
@@ -599,6 +653,7 @@ export class Home3dViewComponent {
     private installProbe(): () => void {
         const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
         if (!api) return () => undefined;
+        const benchPark = new PhaserLoopPark();
         const probe = {
             state: () => {
                 const room = this.editor.room();
@@ -619,10 +674,19 @@ export class Home3dViewComponent {
                 const rect = this.canvasRect();
                 return rect && this.scene ? this.scene.cellToClient(rect, { x, y }) : null;
             },
-            bench: (ms = 500) => this.scene?.bench(ms) ?? Promise.resolve(null),
+            /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
+            bench: async (ms = 500, phaserParked = false) => {
+                if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);
+                try {
+                    return await (this.scene?.bench(ms) ?? Promise.resolve(null));
+                } finally {
+                    benchPark.wake();
+                }
+            },
         };
         api['home3d'] = probe;
         return () => {
+            benchPark.wake();
             if (api['home3d'] === probe) delete api['home3d'];
         };
     }
