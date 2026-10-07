@@ -396,8 +396,8 @@ export class Home3dViewComponent {
     private artFor(room: RoomLayout): Home3dRoomArt {
         const surfaces = roomSurfaces(room, this.style);
         return {
-            floor: home3dSurfaceArt(surfaces.floor, 'floor', false, this.lookup),
-            wall: home3dSurfaceArt(surfaces.wall, 'wall', surfaces.wallIsFace, this.lookup),
+            floor: surfaces ? home3dSurfaceArt(surfaces.floor, 'floor', false, this.lookup) : { art: null, repeatY: 1 },
+            wall: surfaces ? home3dSurfaceArt(surfaces.wall, 'wall', surfaces.wallIsFace, this.lookup) : { art: null, repeatY: 1 },
             trim: homeStyleTrim(this.style.id),
             furniture: piece => home3dFurnitureArt(piece.sheet, piece.animated, this.lookup),
         };
