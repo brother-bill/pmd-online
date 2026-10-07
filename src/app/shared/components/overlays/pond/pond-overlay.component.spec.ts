@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { PondOverlayComponent } from './pond-overlay.component';
 import {
@@ -108,8 +108,9 @@ async function render(opts: { lakeAvailable?: boolean } = {}) {
     dialogs = fakeDialogs();
     await TestBed.configureTestingModule({
         imports: [PondOverlayComponent],
-        // Manual: the lake's chunk is three.js and a WebGL canvas, neither of
-        // which this surface's spec is about — the view has its own.
+        // Manual: the lake is three.js and a WebGL canvas, neither of which
+        // this surface's spec is about — the view has its own. (Its MODULE
+        // still loads: see the beforeAll below.)
         deferBlockBehavior: DeferBlockBehavior.Manual,
         providers: [
             { provide: TranslationService, useValue: transStub },
@@ -142,6 +143,17 @@ async function render(opts: { lakeAvailable?: boolean } = {}) {
 }
 
 describe('Whiscash Pond — the lake in full view', () => {
+    // The @defer makes the pond's class metadata async, and compileComponents()
+    // resolves it by running the block's own import() of the lake's chunk,
+    // even under DeferBlockBehavior.Manual. Cold, that is a module fetch and
+    // transform through vitest's main process, and the FIRST test paid for it
+    // inside its 5 s budget: it timed out at load average ~80 (2026-10-05)
+    // while passing in 280 ms on an idle box. Load the module here, so every
+    // compileComponents() resolves it from the module cache.
+    beforeAll(async () => {
+        await import('../../../../features/fishing-3d/lakeside-view.component');
+    });
+
     afterEach(() => {
         TestBed.resetTestingModule();
         held = [];
