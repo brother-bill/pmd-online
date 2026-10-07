@@ -1363,6 +1363,14 @@ export class TestApiService {
                 close: () => this.pond.close(),
                 isOpen: () => this.pond.isOpen(),
             },
+            /** Fresh-device coverage only; ordinary resetGame still chooses 2D. */
+            homeRendererPreference: {
+                clear: () => this.homeRenderer.clearChoice(),
+                state: () => ({
+                    choice: this.homeRenderer.choice(),
+                    renderer: this.homeRenderer.renderer(),
+                }),
+            },
             /**
              * The home editor's 3D view (ticket #1583). `enable()` turns the
              * feature on for THIS page — `BALANCE.home3dEnabled` ships off,

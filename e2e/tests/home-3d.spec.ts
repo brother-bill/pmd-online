@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
+import { openApp, playFromMenu } from '../helpers/boot';
 import { leanInto, requirePlayerPos } from '../helpers/walk';
 
 /**
@@ -64,6 +65,52 @@ async function distinctColours(page: Page, shot: Buffer): Promise<number> {
         return colours.size;
     }, shot.toString('base64'));
 }
+
+test('a fresh renderer preference survives reload and opens a real 3D canvas on house entry', async ({ game }) => {
+    const { page } = game;
+    await game.skipWithoutAssets();
+    // The shared fixture deliberately chose 2D. Only this fresh-device test
+    // clears that choice; removing storage alone would leave its live signal.
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.state()))
+        .toEqual({ choice: '2d', renderer: '2d' });
+    await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.clear());
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.state()))
+        .toEqual({ choice: null, renderer: '3d' });
+    expect(await page.evaluate(() => localStorage.getItem('pmd:home-renderer'))).toBeNull();
+
+    // A real reload must reconstruct the default, without the fixture's reset
+    // writing 2D again. openApp owns the boot and waits for the debug API.
+    await openApp(page);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.state()))
+        .toEqual({ choice: null, renderer: '3d' });
+    expect(await page.evaluate(() => localStorage.getItem('pmd:home-renderer'))).toBeNull();
+    await playFromMenu(page);
+
+    // The production device gate decides capability: no WebGL stub, forced
+    // feature flag, editor open or V press may manufacture this canvas.
+    await page.evaluate(() => (window as any).__pmdTestApi.setHomeTier(1));
+    await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
+    await page.waitForFunction(
+        () => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && !!(window as any).__pmdTestApi.playerPos(),
+        undefined,
+        { timeout: 60_000 },
+    );
+    await expect(async () => {
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.openPlotHouse())).toBe(true);
+    }).toPass({ timeout: 60_000 });
+    const canvas = page.locator('app-home-3d-walk-host canvas');
+    await expect(canvas).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d?.state().frames ?? 0)).toBeGreaterThan(1);
+    await expect.poll(async () => distinctColours(page, await canvas.screenshot()), {
+        message: 'automatic house entry draws a non-blank WebGL canvas',
+    }).toBeGreaterThan(32);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('HomeRoomScene');
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().open)).toBe(false);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.state()))
+        .toEqual({ choice: null, renderer: '3d' });
+    expect(await page.evaluate(() => localStorage.getItem('pmd:home-renderer'))).toBeNull();
+});
 
 test('the editor shows the room in 3D and comes back to 2D with Phaser awake', async ({ game }) => {
     const { page } = game;
