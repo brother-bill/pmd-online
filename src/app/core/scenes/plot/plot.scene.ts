@@ -24,8 +24,10 @@ import type { DistrictPromptTarget } from '../district/district.scene';
 import type { GhostLabelView } from '../district/town-peers';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import { PMD_INFO } from '../../../shared/config/ui-colours.config';
+import { belowTextureKey, districtCacheKey } from '../district/district-descriptor';
 import type { DistrictDescriptor } from '../district/district-descriptor';
-import type { DistrictMapData, MapPoint, MapRect } from '../district/district-map';
+import { readDistrictMap } from '../district/district-map';
+import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from '../district/district-map';
 import type { DistrictPropSet } from '../district/district-props';
 import { mountMapDecorations } from '../district/district-props';
 import { DISTRICT_DEPTHS } from '../district/district-plumbing';
@@ -114,7 +116,9 @@ import {
     residentDepth,
     worldToCell,
 } from './interior-set';
-import type { InteriorSet } from './interior-set';
+import type { InteriorSet, YardGroundArt } from './interior-set';
+import { isOutdoorRoom, yardGroundCut } from '../../../shared/lib/home/yard-ground';
+import type { Home3dYardFacts } from '../../services/home/home-3d-overlay.service';
 import { buildYardSet, yardStructureDepth, yardWalkerDepth } from './yard-set';
 import type { YardSet } from './yard-set';
 import type { ShadowArt } from './placed-props';
@@ -134,7 +138,7 @@ import { CraftingDialogComponent } from '../../../shared/components/dialog/craft
 import type { CraftingDialogData } from '../../../shared/components/dialog/crafting-dialog/crafting-dialog.component';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { districtArtVisit } from '../district/district-lighting';
-import { litPlotDescriptor, plotStructureTarget } from './plot-lighting';
+import { PLOT_LIGHTING, litPlotDescriptor, plotStructureTarget } from './plot-lighting';
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { ServerClock } from '../../services/clock/server-clock.service';
 
@@ -2419,6 +2423,7 @@ export class PlotScene extends DistrictScene {
             // structure's skin and where everybody is standing right now.
             this.detachHome3d = this.home3d.attachScene(() => ({
                 style: this.homeStyle().id,
+                yard: this.home3dYardFacts(),
                 residents: [...this.residentSprites.values()].map(resident => ({
                     species: resident.name,
                     shiny: resident.shiny,
@@ -2563,6 +2568,7 @@ export class PlotScene extends DistrictScene {
         // resurrect work; the watcher can.
         this.roomWatcher?.destroy();
         this.roomWatcher = undefined;
+        this.adoptOutdoorLighting(undefined);
         this.detachHome3d?.();
         this.detachHome3d = undefined;
         // Then effects: the ambience and the tint are drawn INTO the room,
@@ -2684,6 +2690,11 @@ export class PlotScene extends DistrictScene {
         this.cursorRect?.destroy();
         this.cursorLabel?.destroy();
         this.stagedRoom = { id: room.id, w: room.w, h: room.h };
+        // The yard is outdoors (owner playtest 2026-10-07): the camp's own
+        // day/night, put up BEFORE the set so its ground, its structure and
+        // its pieces all register with it as they are drawn. A room has none
+        // and keeps its style's ambient (`applyRoomLight`).
+        this.adoptOutdoorLighting(isOutdoorRoom(room) ? PLOT_LIGHTING[this.viewTerrain().id] : undefined);
 
         this.houseOrigin = { ...ROOM_ORIGIN };
         this.refreshRoomPhysics(room, true);
@@ -2704,6 +2715,7 @@ export class PlotScene extends DistrictScene {
             shadow: this.shadowArt,
             gardenDay: () => this.gardenDay,
             glintArt: () => this.glintArt,
+            yardGround: () => this.yardGroundArt(this.viewRoom() ?? room),
         });
 
         // The cells you are placing ON, drawn only while the editor is open.
@@ -2785,7 +2797,9 @@ export class PlotScene extends DistrictScene {
         this.lightOverlay?.destroy();
         this.lightOverlay = undefined;
         const room = this.viewRoom() ?? (this.houseSet ? tentRoom() : undefined);
-        if (!room) return;
+        // The yard is lit by the town's day and night (`stageRoom`), never by
+        // a room's lamp or a style's warmth.
+        if (!room || isOutdoorRoom(room)) return;
         const tint = effects.light ? LIGHT_TINT[effects.light] : homeStyleAmbient(this.homeStyle().id);
         if (tint.alpha <= 0) return;
         const faceAbove = WALL_FACE_PX - CELL_PX;
@@ -2950,7 +2964,102 @@ export class PlotScene extends DistrictScene {
         // short-circuit the fetch the other half still has to do.
         const sheets = await this.loadSwatchSheets(room);
         const atlases = await this.loadSwatchAtlases(room);
-        return sheets || atlases || loadedAny;
+        const yard = isOutdoorRoom(room) && (await this.loadYardArt());
+        return sheets || atlases || yard || loadedAny;
+    }
+
+    // ─── the yard pane: the editor's yard, drawn in the room (owner playtest 2026-10-07) ───
+
+    /**
+     * What the yard pane draws besides its pieces: the camp on screen's map
+     * (for the door) and painting (the ground), and the structure's sheet.
+     * The plot loaded all three on the way in and Phaser's caches are the
+     * game's, so this is nearly always free; a miss is a load, and a failure
+     * leaves the yard on generic grass. True when something landed — the
+     * caller redraws, as for an animated prop.
+     */
+    private async loadYardArt(): Promise<boolean> {
+        const descriptor = this.viewTerrain().descriptor;
+        const house = this.viewStructure();
+        const houseKey = this.sheetLoader.textureKey('objects', house.sheet);
+        const had = this.textures.exists(belowTextureKey(descriptor)) && this.textures.exists(houseKey);
+        try {
+            await this.ensureDistrictAssets(descriptor);
+            if (this.scene.isActive() && this.sheetLoader.exists('objects', house.sheet)) {
+                await this.sheetLoader.ensureLoaded(this, 'objects', house.sheet, 1, 0);
+            }
+        } catch (error) {
+            console.warn('[Plot] the yard pane could not load its camp; it draws generic grass', error);
+        }
+        return !had && this.textures.exists(belowTextureKey(descriptor));
+    }
+
+    /**
+     * Where the yard sits on its camp, in the camp painting's pixels: the
+     * door off the map's own "Stations" layer, and the grid centred on it
+     * (`yardOrigin`) — the same answer the plot gave outside, asked of the
+     * cached map because the room scene never mounted it. Undefined without
+     * the map.
+     */
+    private yardOnCamp(room: RoomLayout): { descriptor: DistrictDescriptor; door: MapPoint; origin: MapPoint } | undefined {
+        const descriptor = this.viewTerrain().descriptor;
+        const entry = this.cache.tilemap.get(districtCacheKey(descriptor)) as { data?: TiledMapJson } | undefined;
+        const station = entry?.data ? readDistrictMap(entry.data).stations.find(point => point.name === 'house') : undefined;
+        if (!station) return undefined;
+        const door = { x: station.x, y: station.y };
+        return { descriptor, door, origin: yardOrigin(door, this.editor.tier(), { w: room.w, h: room.h }) };
+    }
+
+    /** The cut of the camp painting under this yard, or null to draw generic grass. */
+    private yardCut(room: RoomLayout, descriptor: DistrictDescriptor, origin: MapPoint) {
+        const key = belowTextureKey(descriptor);
+        if (!this.textures.exists(key)) return null;
+        const source = this.textures.get(key).source[0];
+        return source ? yardGroundCut(origin, room, { w: source.width, h: source.height }) : null;
+    }
+
+    /** The yard pane's ground and structure, for `interior-set.ts`. */
+    private yardGroundArt(room: RoomLayout): YardGroundArt {
+        const camp = this.yardOnCamp(room);
+        if (!camp) return { ground: null, house: null };
+        const cut = this.yardCut(room, camp.descriptor, camp.origin);
+        const house = this.viewStructure();
+        const texture = this.sheetLoader.textureKey('objects', house.sheet);
+        return {
+            ground: cut ? { texture: belowTextureKey(camp.descriptor), cut } : null,
+            house: this.textures.exists(texture)
+                ? {
+                    def: house,
+                    texture,
+                    frame: stillFrameName(house.sheet),
+                    door: { x: camp.door.x - camp.origin.x, y: camp.door.y - camp.origin.y },
+                }
+                : null,
+        };
+    }
+
+    /**
+     * The same yard for the 3D view, as CDN paths: the camp's painting and
+     * the cut of it, and the structure's sheet, size and door. Null while
+     * visiting, where the yard pane is never shown, or without a yard.
+     */
+    private home3dYardFacts(): Home3dYardFacts | null {
+        const room = this.visits.readOnly() ? undefined : this.yardRoom();
+        const camp = room ? this.yardOnCamp(room) : undefined;
+        if (!room || !camp) return null;
+        const cut = this.yardCut(room, camp.descriptor, camp.origin);
+        const house = this.viewStructure();
+        return {
+            ground: cut && camp.descriptor.image ? { image: camp.descriptor.image, cut } : null,
+            house: this.sheetLoader.exists('objects', house.sheet)
+                ? {
+                    sheet: house.sheet,
+                    w: house.art.w,
+                    h: house.art.h,
+                    door: { x: camp.door.x - camp.origin.x, y: camp.door.y - camp.origin.y },
+                }
+                : null,
+        };
     }
 
     /**
@@ -3031,7 +3140,7 @@ export class PlotScene extends DistrictScene {
      */
     private surfaceRefs(room: RoomLayout): SwatchRef[] {
         const surfaces = roomSurfaces(room, this.homeStyle());
-        return [surfaces.wall, surfaces.floor];
+        return surfaces ? [surfaces.wall, surfaces.floor] : [];
     }
 
     /** The handle an animated swatch draws its cells from, or null. */

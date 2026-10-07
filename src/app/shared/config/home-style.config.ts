@@ -1,3 +1,4 @@
+import { isOutdoorRoom } from '../lib/home/yard-ground';
 import { BALANCE } from './balance.config';
 import type { RoomLightTint } from './room-effects.config';
 import { DEFAULT_SWATCH_FPS } from './swatch-registry';
@@ -143,10 +144,19 @@ export interface RoomSurfaces {
     wallIsFace: boolean;
 }
 
+/**
+ * Null for the YARD, whatever it stores (owner playtest 2026-10-07: "is the
+ * yard supposed to have the same tiling as the room?"). The yard is outdoors:
+ * its ground is the camp's (`yard-ground.ts`) and it has no wall, so neither
+ * the style's default nor a swatch saved on it before the store refused them
+ * (`no-swatch-outdoors`) may paint it. Null rather than a third shape so every
+ * caller has to say what an outdoor room draws instead.
+ */
 export function roomSurfaces(
-    room: { wallpaper?: SwatchRef; floor?: SwatchRef },
+    room: { id: string; wallpaper?: SwatchRef; floor?: SwatchRef },
     style: HomeStyleDef,
-): RoomSurfaces {
+): RoomSurfaces | null {
+    if (isOutdoorRoom(room)) return null;
     return {
         wall: room.wallpaper ?? style.wall,
         floor: room.floor ?? style.floor,

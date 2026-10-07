@@ -9,6 +9,13 @@ import {
 } from '../../shared/lib/home/furniture-draw';
 import { roomDoor, surfaceHostAt, type Cell, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
 import { gridToWorld, worldToGrid, type WorldGrid } from '../../shared/lib/three/grid-world';
+import {
+    isOutdoorRoom,
+    yardMarginBands,
+    yardPaneRect,
+    type YardGroundCut,
+    type YardRect,
+} from '../../shared/lib/home/yard-ground';
 
 /**
  * The home's room in world units (ticket #1583, step 2) — THREE-FREE, so a
@@ -29,6 +36,11 @@ import { gridToWorld, worldToGrid, type WorldGrid } from '../../shared/lib/three
  *  - `floor` and `rug`: decals flat on the floor, the art's bottom edge on
  *    the footprint's front edge, as the 2D picture's is;
  *  - `wall`: a decal on the wall face, at the height the 2D room hangs it.
+ *
+ * THE YARD IS NOT A ROOM (owner playtest 2026-10-07). It has no wall row, so
+ * its ground is every row, 0 included, and it has no face (`outdoors`,
+ * `faceHeight` 0): a pick or a cursor on row 0 is on the ground. What it
+ * stands on is `home3dYardShell`'s — the camp's own ground, not a floor.
  */
 
 /** World units per 2D world pixel. */
@@ -83,7 +95,9 @@ export type Home3dPiece = Home3dCard | Home3dFloorDecal | Home3dWallDecal;
 /** The room's shell, world units. */
 export interface Home3dShell {
     readonly grid: WorldGrid;
-    /** The floor: rows 1 and down. Centre and size; `cells` is its repeat count. */
+    /** The yard: ground on every row, no wall face (`faceHeight` is 0). */
+    readonly outdoors: boolean;
+    /** The floor: rows 1 and down (every row outdoors). Centre and size; `cells` is its repeat count. */
     readonly floor: {
         readonly x: number;
         readonly z: number;
@@ -113,10 +127,19 @@ export function homeGrid(room: Pick<RoomLayout, 'w' | 'h'>): WorldGrid {
     return { w: room.w, h: room.h, cellWorld: HOME_3D.cellWorld };
 }
 
-export function home3dShell(room: Pick<RoomLayout, 'w' | 'h'>): Home3dShell {
+/** A room's size, and its id when the caller has it — the yard is told apart by id. */
+export type Home3dRoomShape = Pick<RoomLayout, 'w' | 'h'> & Partial<Pick<RoomLayout, 'id'>>;
+
+function outdoors(room: Home3dRoomShape): boolean {
+    return room.id !== undefined && isOutdoorRoom({ id: room.id });
+}
+
+export function home3dShell(room: Home3dRoomShape): Home3dShell {
     const grid = homeGrid(room);
-    const floorRows = Math.max(1, room.h - 1);
-    const back = gridToWorld(grid, 0, 1);
+    const open = outdoors(room);
+    const firstRow = open ? 0 : 1;
+    const floorRows = Math.max(1, room.h - firstRow);
+    const back = gridToWorld(grid, 0, firstRow);
     const front = gridToWorld(grid, room.w, room.h);
     const door = roomDoor(room);
     const doorAt = gridToWorld(grid, door.x + 0.5, door.y + 0.5);
@@ -124,9 +147,10 @@ export function home3dShell(room: Pick<RoomLayout, 'w' | 'h'>): Home3dShell {
     const d = front.z - back.z;
     return {
         grid,
+        outdoors: open,
         floor: { x: (back.x + front.x) / 2, z: (back.z + front.z) / 2, w, d, cells: { w: room.w, h: floorRows } },
         wallZ: back.z,
-        faceHeight: WALL_FACE_PX * HOME_3D_WORLD_PER_PX,
+        faceHeight: open ? 0 : WALL_FACE_PX * HOME_3D_WORLD_PER_PX,
         centre: { x: (back.x + front.x) / 2, y: HOME_3D.pivotRise, z: (back.z + front.z) / 2 },
         door: doorAt,
         span: Math.max(w, d),
@@ -136,6 +160,54 @@ export function home3dShell(room: Pick<RoomLayout, 'w' | 'h'>): Home3dShell {
 /** Where a cell-space pixel point (origin at the room's corner) lands on the ground. */
 function ground(grid: WorldGrid, px: number, py: number): { x: number; z: number } {
     return gridToWorld(grid, px / CELL_PX, py / CELL_PX);
+}
+
+/** A flat rectangle on the ground, world units: centre and size (`d` runs along z). */
+export interface Home3dGroundRect {
+    readonly x: number;
+    readonly z: number;
+    readonly w: number;
+    readonly d: number;
+}
+
+function groundRect(grid: WorldGrid, rect: YardRect): Home3dGroundRect {
+    const centre = ground(grid, rect.x + rect.w / 2, rect.y + rect.h / 2);
+    return { ...centre, w: rect.w * HOME_3D_WORLD_PER_PX, d: rect.h * HOME_3D_WORLD_PER_PX };
+}
+
+/**
+ * What the yard stands on, world units (owner playtest 2026-10-07) — the 2D
+ * yard pane's pictures, laid on the ground plane where the 2D pane draws
+ * them, so the two views of one yard cannot disagree:
+ *
+ *  - `pane`: generic grass under the grid and its margin (`yardPaneRect`);
+ *  - `ground`: the camp painting's cut, where `cut.at` puts it, or null;
+ *  - `bands`: the margin's four bands, which the view dims — the open plot;
+ *  - `house`: the structure's facade, its bottom edge on the door point, as
+ *    the plot stands its sprite; null without one.
+ */
+export interface Home3dYardShell {
+    readonly pane: Home3dGroundRect;
+    readonly ground: Home3dGroundRect | null;
+    readonly bands: readonly Home3dGroundRect[];
+    readonly house: { readonly x: number; readonly z: number; readonly w: number; readonly h: number } | null;
+}
+
+export function home3dYardShell(
+    room: Pick<RoomLayout, 'w' | 'h'>,
+    cut: YardGroundCut | null,
+    house: { readonly w: number; readonly h: number; readonly door: { readonly x: number; readonly y: number } } | null,
+): Home3dYardShell {
+    const grid = homeGrid(room);
+    const door = house ? ground(grid, house.door.x, house.door.y) : null;
+    return {
+        pane: groundRect(grid, yardPaneRect(room)),
+        ground: cut ? groundRect(grid, { x: cut.at.x, y: cut.at.y, w: cut.region.w, h: cut.region.h }) : null,
+        bands: yardMarginBands(room).map(band => groundRect(grid, band)),
+        house: house && door
+            ? { x: door.x, z: door.z, w: house.w * HOME_3D_WORLD_PER_PX, h: house.h * HOME_3D_WORLD_PER_PX }
+            : null,
+    };
 }
 
 function base(def: FurnitureDef, item: PlacedItem, box: ReturnType<typeof propDrawBox>): Home3dPieceBase {
@@ -285,7 +357,7 @@ const EPSILON = 1e-9;
  * outside the room: the store refuses that out loud (`placeAt`). Null only
  * for a ray that meets neither plane in front of the camera.
  */
-export function home3dPickCell(room: Pick<RoomLayout, 'w' | 'h'>, ray: Home3dRay): Cell | null {
+export function home3dPickCell(room: Home3dRoomShape, ray: Home3dRay): Cell | null {
     const shell = home3dShell(room);
     const { origin: o, direction: d } = ray;
     let floor: { x: number; z: number } | null = null;
@@ -293,7 +365,7 @@ export function home3dPickCell(room: Pick<RoomLayout, 'w' | 'h'>, ray: Home3dRay
         const t = -o.y / d.y;
         if (t > 0) floor = { x: o.x + t * d.x, z: o.z + t * d.z };
     }
-    if (floor && floor.z >= shell.wallZ) return groundCell(shell.grid, floor.x, floor.z);
+    if (floor && (floor.z >= shell.wallZ || shell.outdoors)) return groundCell(shell.grid, floor.x, floor.z);
     if (Math.abs(d.z) > EPSILON) {
         const t = (shell.wallZ - o.z) / d.z;
         const y = o.y + t * d.y;
@@ -323,10 +395,10 @@ export interface Home3dCursorRect {
     readonly v1: number;
 }
 
-export function home3dCursorRect(room: Pick<RoomLayout, 'w' | 'h'>, cell: Cell, w: number, h: number): Home3dCursorRect {
+export function home3dCursorRect(room: Home3dRoomShape, cell: Cell, w: number, h: number): Home3dCursorRect {
     const shell = home3dShell(room);
     const from = gridToWorld(shell.grid, cell.x, cell.y);
     const to = gridToWorld(shell.grid, cell.x + Math.max(1, w), cell.y + Math.max(1, h));
-    if (cell.y <= 0) return { surface: 'wall', u0: from.x, u1: to.x, v0: 0, v1: shell.faceHeight };
+    if (cell.y <= 0 && !shell.outdoors) return { surface: 'wall', u0: from.x, u1: to.x, v0: 0, v1: shell.faceHeight };
     return { surface: 'floor', u0: from.x, u1: to.x, v0: from.z, v1: to.z };
 }

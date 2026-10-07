@@ -27,7 +27,10 @@ import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-re
 import { BALANCE } from '../../../shared/config/balance.config';
 import { HOME_STYLES, homeStyleTrim } from '../../../shared/config/home-style.config';
 import type { HomeStyleDef } from '../../../shared/config/home-style.config';
-import { buildInteriorSet, INTERIOR_DEPTHS } from './interior-set';
+import { houseForTier } from '../../../shared/config/house-registry';
+import { EXTERIOR_ID } from '../../../shared/lib/home/placement';
+import { yardGroundCut } from '../../../shared/lib/home/yard-ground';
+import { buildInteriorSet, INTERIOR_DEPTHS, yardPaneHouseDepth, type YardGroundArt } from './interior-set';
 
 /**
  * Rooms that move — the surface half (design doc 31 §2.2, ticket D3).
@@ -90,6 +93,8 @@ function fakeScene(existingTextures: string[] = [], existingFrames: string[] = [
                 record.frame = frame;
                 return self;
             },
+            // What `plotStructureTarget` measures a structure's painting by.
+            texture: { source: [{ width: 0, height: 0 }] },
             play(config: { key?: string; delay?: number }) {
                 record.played = config;
                 return self;
@@ -113,6 +118,10 @@ function fakeScene(existingTextures: string[] = [], existingFrames: string[] = [
             exists: (key: string) => existingTextures.includes(key),
             get: (key: string) => ({
                 has: (frame: string) => existingFrames.includes(`${key}|${frame}`),
+                add: (frame: string) => {
+                    existingFrames.push(`${key}|${frame}`);
+                    return {};
+                },
             }),
         },
     };
@@ -140,6 +149,7 @@ function build(
         swatchSkin?: (ref: SheetSwatchRef) => AnimatedPropHandle | null;
         reducedMotion?: boolean;
         style?: HomeStyleDef;
+        yardGround?: () => YardGroundArt;
     } = {},
 ) {
     const { scene, added, make } = fakeScene(options.textures ?? [], options.frames ?? []);
@@ -161,6 +171,7 @@ function build(
             return `dungeon:atlas:${tileset}`;
         },
         reducedMotion: options.reducedMotion,
+        yardGround: options.yardGround,
     });
     return { set, added };
 }
@@ -661,5 +672,113 @@ describe('the handle behind an animated swatch (doc 31 §2.2)', () => {
         ).resolves.toBe(false);
         expect(fake.loads).toEqual([]);
         expect(sheetStripHandle(fake.scene, loader, 'Floor_MagmaCavern2.None', spec)).toBe(null);
+    });
+});
+
+describe('the yard is outdoors, never the room (owner playtest 2026-10-07)', () => {
+    /** A 5×5 yard — tier 1's — with a swatch saved on it from before the store refused them. */
+    const yard = (overrides: Partial<RoomLayout> = {}): RoomLayout =>
+        room({ id: EXTERIOR_ID, w: 5, h: 5, floor: SHEET_REF, wallpaper: ATLAS_REF, ...overrides });
+    const PAINTING = 'plot-forest-below';
+    const CUT = yardGroundCut({ x: 180, y: 156 }, { w: 5, h: 5 }, { w: 504, h: 552 })!;
+    const HOUSE = houseForTier('house', 1);
+    const HOUSE_TEXTURE = 'sheet:objects:House.Flip';
+    const ART: YardGroundArt = {
+        ground: { texture: PAINTING, cut: CUT },
+        house: { def: HOUSE, texture: HOUSE_TEXTURE, frame: 'House_000_000.png', door: { x: 40, y: 40 } },
+    };
+    /** Every interior picture the registry could offer: the swatch's atlas and all four styles'. */
+    const INTERIOR_TEXTURES = [
+        ATLAS_TEXTURE,
+        ...Object.values(HOME_STYLES).flatMap(style => [
+            `dungeon:atlas:${style.floor.tileset}`,
+            `dungeon:atlas:${style.wall.tileset}`,
+        ]),
+    ];
+    const INTERIOR_FRAMES = INTERIOR_TEXTURES.flatMap(key => [`${key}|tileset_0_floor_0`, `${key}|tileset_0_wall_0`]);
+
+    function buildYard(layout = yard(), art: YardGroundArt = ART, style: HomeStyleDef = HOME_STYLES.house) {
+        const swatchSkin = vi.fn(seaOnly);
+        const built = build(layout, {
+            textures: [...INTERIOR_TEXTURES, PAINTING, HOUSE_TEXTURE],
+            frames: [...INTERIOR_FRAMES],
+            swatchSkin,
+            style,
+            yardGround: () => art,
+        });
+        return { ...built, swatchSkin };
+    }
+
+    it.each(Object.values(HOME_STYLES).map(style => [style.id, style] as const))(
+        'never resolves an interior surface key, in a %s, with every one of them loaded',
+        (_id, style) => {
+            const { added, swatchSkin } = buildYard(yard(), ART, style);
+            expect(atlasKeyCalls).toEqual([]);
+            expect(swatchSkin).not.toHaveBeenCalled();
+            const keys = added.filter(a => a.kind === 'image' || a.kind === 'sprite').map(a => String(a.args[0]));
+            for (const key of keys) expect(INTERIOR_TEXTURES).not.toContain(key);
+            expect(keys.some(key => key.startsWith('sheet:objects:Floor_Home') || key.startsWith('sheet:objects:Wall_Home'))).toBe(false);
+        },
+    );
+
+    it('stands on the camp painting, cut under its grid', () => {
+        const { added } = buildYard();
+        const ground = added.find(a => a.kind === 'image' && a.args[0] === PAINTING)!;
+        expect(ground).toBeDefined();
+        expect(ground.args[1]).toBe(`yard-ground:${CUT.region.x},${CUT.region.y},${CUT.region.w},${CUT.region.h}`);
+        expect({ x: ground.x, y: ground.y }).toEqual({ x: ORIGIN.x + CUT.at.x, y: ORIGIN.y + CUT.at.y });
+        expect(ground.depth).toBe(INTERIOR_DEPTHS.floorSkin);
+    });
+
+    it('falls back to generic grass with no painting — still never the floor', () => {
+        const { added } = buildYard(yard(), { ground: null, house: null });
+        const grass = added.find(a => a.kind === 'rectangle' && a.args[2] === BALANCE.homeYard.grass);
+        expect(grass).toBeDefined();
+        expect(added.some(a => a.kind === 'rectangle' && (a.args[2] === 0xd9b06a || a.args[2] === 0x6b5a48))).toBe(false);
+        expect(atlasKeyCalls).toEqual([]);
+    });
+
+    it('has no wall face, no trim, no contact shadow and no lit threshold', () => {
+        const { added } = buildYard();
+        expect(atDepth(added, INTERIOR_DEPTHS.wallSkin)).toEqual([]);
+        expect(atDepth(added, INTERIOR_DEPTHS.shadow)).toEqual([]);
+        expect(atDepth(added, INTERIOR_DEPTHS.threshold)).toEqual([]);
+        const colours = added.filter(a => a.kind === 'rectangle').map(a => a.args[2]);
+        expect(colours).not.toContain(homeStyleTrim('house'));
+        expect(colours).not.toContain(BALANCE.homeInterior.door.colour);
+        // The margin is the open plot, dimmed — under the pieces, over the ground.
+        const veil = added.filter(a => a.kind === 'rectangle' && a.args[2] === BALANCE.homeYard.veil.colour
+            && a.args[3] === BALANCE.homeYard.veil.alpha);
+        expect(veil).toHaveLength(4);
+        for (const band of veil) expect(band.depth).toBe(INTERIOR_DEPTHS.trim);
+    });
+
+    it('stands the structure on its door, y-sorted with the pieces on that row', () => {
+        const { added } = buildYard();
+        const house = added.find(a => a.kind === 'sprite' && a.args[0] === HOUSE_TEXTURE)!;
+        expect(house).toBeDefined();
+        expect({ x: house.x, y: house.y }).toEqual({ x: ORIGIN.x + 40, y: ORIGIN.y + 40 });
+        expect({ w: house.w, h: house.h }).toEqual(HOUSE.art);
+        expect(house.depth).toBe(yardPaneHouseDepth(2));
+    });
+
+    it('keeps drawing its pieces — a yard-only one included', () => {
+        const item = at('house_normal', 0, 3);
+        const { added, set } = build(yard({ placed: [item] }), {
+            textures: [PAINTING, 'furniture-house_normal'],
+            yardGround: () => ART,
+        });
+        expect(added.some(a => a.kind === 'image' && a.args[0] === 'furniture-house_normal')).toBe(true);
+        // …and a commit redraws the ground with them.
+        set.refresh(yard({ placed: [item, at('pot', 4, 4)] }));
+        const live = added.filter(a => !a.destroyed);
+        expect(live.filter(a => a.kind === 'image' && a.args[0] === PAINTING)).toHaveLength(1);
+        expect(atlasKeyCalls).toEqual([]);
+    });
+
+    it('a ROOM is still the room: the yard branch takes nothing from it', () => {
+        const { added } = build(room(), { textures: [ATLAS_TEXTURE], frames: ATLAS_FRAMES, yardGround: () => ART });
+        expect(added.some(a => a.args[0] === PAINTING || a.args[0] === HOUSE_TEXTURE)).toBe(false);
+        expect(atDepth(added, INTERIOR_DEPTHS.wallSkin).length).toBeGreaterThan(0);
     });
 });
