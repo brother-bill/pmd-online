@@ -317,8 +317,8 @@ export const BALANCE = {
     /**
      * Players one party holds, self included (doc 50 §7a.7). THE party cap:
      * `PartySessionService`'s admission count, the dojo's ffa seats, the
-     * boss arena's spawn slots, the shared-cutscene barrier's roster and the
-     * mission plan's ceiling in `parse.ts` are all sized from this, and
+     * boss arena's spawn slots, the retired cutscene channel's roster parse
+     * and the mission plan's ceiling in `parse.ts` are all sized from this, and
      * `party-cap.spec.ts` fails if any wire ceiling falls below it.
      * Trystero is a full WebRTC mesh, so connections grow quadratically —
      * raise it with that in mind.

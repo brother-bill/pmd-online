@@ -415,12 +415,12 @@ lines. The owner's save is older, so it works on their side. The player who
 joined someone else's party is the one called "the non-host" (in town there
 is no host, §5). The code offers no other explanation that differs by role.
 
-The one other role-dependent path is in the dungeon only. `visible()` is also
-false while `store.cutsceneActive()`, which ORs
+The one other role-dependent path was in the dungeon only. `visible()` is also
+false while `store.cutsceneActive()`, which then ORed
 `SharedCutsceneService.blocking()` (`dungeon.scene.ts:538-549`). A peer whose
-barrier never releases would lose chat for the floor. No evidence ties that to
-this report. If the report recurs with an inducted friend, the log in
-ticket 8 will show it.
+barrier never released would lose chat for the floor. No evidence ties that to
+this report. (Since #583 boss cutscenes play locally, and the barrier and
+its service are gone; `cutsceneActive` is this client's own scene only.)
 
 **Behaviour (decided, ticket 1):** being in a party opens chat.
 `chatEnabled` is `remembered.chat || session.isActive()`. A player who joined

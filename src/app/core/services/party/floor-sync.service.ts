@@ -1202,7 +1202,7 @@ export class FloorSyncService {
         return this.host === null && this.state?.combat === 'host' && !this.isSparringFloor();
     }
 
-    /** Authority named by the applied floor state (shared-cutscene barriers reuse it). */
+    /** Authority named by the applied floor state. */
     currentHostId(): string | null {
         return this.state?.hostId ?? null;
     }
