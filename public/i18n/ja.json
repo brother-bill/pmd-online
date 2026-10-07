@@ -2725,6 +2725,7 @@
                     "zoom-in": "ズームイン",
                     "zoom-out": "ズームアウト"
                 },
+                "walk-controls": "矢印キーかW、A、S、Dで歩きます。{{interact}}で調べ、{{view}}で2Dに戻ります。",
                 "controls-short": "ねらう: {{aim}}、W A S D。置く: {{place}}。{{controls}}ですべての操作を表示します。"
             }
         },

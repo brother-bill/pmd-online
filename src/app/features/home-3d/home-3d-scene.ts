@@ -20,7 +20,11 @@ import { Home3dRoom, type Home3dRoomArt, type Home3dRoomCounts } from './home-3d
 export interface Home3dSceneOptions {
     readonly resolveAssetUrl: (relative: string) => string;
     /** The orbit pose for this frame (`PmdOrbitCamera.step`, plus the view's pad poll). */
-    readonly camera: { step(dtSec: number): Readonly<OrbitPose> };
+    readonly camera: {
+        step(dtSec: number): Readonly<OrbitPose>;
+        /** Walk mode's damped/clamped x pivot, read AFTER step; null keeps the room centred. */
+        targetX?(): number | null;
+    };
     readonly onContextLost: () => void;
     readonly reducedMotion?: boolean;
     readonly art: Home3dRoomArt;
@@ -102,7 +106,7 @@ export class Home3dScene {
         this.reducedMotion = options.reducedMotion ?? false;
         this.textures = new PmdAssetTextures(options.resolveAssetUrl);
         this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl });
-        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+        this.renderer = this.createRenderer(canvas);
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         this.scene.background = new THREE.Color(HOME_3D.fallback.background);
 
@@ -117,6 +121,11 @@ export class Home3dScene {
         this.cursor = this.buildCursor(layout);
 
         canvas.addEventListener('webglcontextlost', this.contextLost, false);
+    }
+
+    /** The GPU boundary; headless tests keep the real room, frame loop and camera. */
+    protected createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+        return new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
     }
 
     start(): void {
@@ -349,7 +358,9 @@ export class Home3dScene {
         const dt = Math.min(0.1, frameMs / 1000);
         this.lastMs = nowMs;
         this.benchFrames?.push(frameMs);
-        placeOrbitCamera(this.camera, this.pivot, this.options.camera.step(dt));
+        const pose = this.options.camera.step(dt);
+        this.pivot.x = this.options.camera.targetX?.() ?? home3dShell(this.layout).centre.x;
+        placeOrbitCamera(this.camera, this.pivot, pose);
         this.light(nowMs);
         this.room.faceCamera(this.camera.position.x, this.camera.position.z);
         // One CSS px at the cursor's distance, so its lines keep their width at any zoom.

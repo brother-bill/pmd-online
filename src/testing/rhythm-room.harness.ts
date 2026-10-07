@@ -20,6 +20,7 @@
  */
 import { EnvironmentInjector, createEnvironmentInjector, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { RhythmSessionService } from '../app/core/services/rhythm/rhythm-session.service';
 import { RHYTHM_SERVER_TIME, type RhythmServerTime } from '../app/core/services/rhythm/rhythm-server-time';

@@ -253,6 +253,7 @@ export const HOME_3D_CAMERA_ACTIONS: readonly InputAction[] = [
  * The overlay owns them the moment it opens, so the two never both move it.
  */
 export const PLOT_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.HOME_VIEW_3D,
     INPUT_ACTIONS.HOME_INTERACT,
     INPUT_ACTIONS.HOME_RESIDENTS,
     INPUT_ACTIONS.HOME_UP,
