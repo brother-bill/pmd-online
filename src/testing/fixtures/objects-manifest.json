@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 358,
+    "count": 359,
     "frame_ms": null,
     "sheets": [
         {
@@ -6466,6 +6466,26 @@
             "flip_hint": false,
             "notes": [
                 "Toys_Train_Front.None.png: width 24 not divisible by height 36; using single frame"
+            ]
+        },
+        {
+            "key": "Turn8_driftwood_table",
+            "name": "Turn8_driftwood_table",
+            "suffix": "",
+            "image": "Turn8_driftwood_table.png",
+            "json": "Turn8_driftwood_table.json",
+            "width": 544,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 8,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Camera positions S, SE, E, NE, N, NW, W, SW; front faces south; shared opaque baseline at y=66."
             ]
         },
         {
