@@ -1,0 +1,202 @@
+import { ApplicationRef, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import type * as THREE from 'three';
+import { TranslationService } from '@singularity/ngx-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AssetService } from '../../core/services/asset.service';
+import { DialogService } from '../../core/services/dialog/dialog.service';
+import { Home3dOverlayService } from '../../core/services/home/home-3d-overlay.service';
+import { HomeEditorStore } from '../../core/services/home/home-editor.store';
+import { InputBindingsService } from '../../core/services/input/input-bindings.service';
+import { SceneService } from '../../core/services/scene/scene.service';
+import { TownLightingService } from '../../core/services/town-lighting/town-lighting.service';
+import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
+import { SheetLoaderService } from '../../shared/lib/dungeon/sheets/sheet-loader.service';
+import type { RoomLayout } from '../../shared/lib/home/placement';
+import { ThreeQualitySettingService } from '../../shared/lib/three/three-quality.service';
+import { Home3dScene } from './home-3d-scene';
+import { Home3dViewComponent } from './home-3d-view.component';
+
+// Angular and scene construction are real; replace only the GPU boundary
+// and the animation-loop start, as the headless scene specs do.
+const renderer = {
+    create: vi.fn(), start: vi.fn(), dispose: vi.fn(), resize: vi.fn(),
+};
+
+describe('Home3dViewComponent mount notification', () => {
+    const room = signal<RoomLayout | undefined>({ id: 'main', w: 8, h: 6, placed: [] });
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    const originalStep = vi.fn();
+    const game = {
+        canvas: document.createElement('canvas'),
+        loop: { callback: originalStep },
+        headlessStep: vi.fn(),
+    };
+
+    beforeEach(async () => {
+        vi.resetAllMocks();
+        vi.spyOn(Home3dScene.prototype as unknown as { createRenderer(): THREE.WebGLRenderer }, 'createRenderer')
+            .mockImplementation(() => {
+                renderer.create();
+                return {
+                    dispose: renderer.dispose,
+                    forceContextLoss: () => undefined,
+                    renderLists: { dispose: () => undefined },
+                } as unknown as THREE.WebGLRenderer;
+            });
+        vi.spyOn(Home3dScene.prototype, 'start').mockImplementation(() => renderer.start());
+        vi.spyOn(Home3dScene.prototype, 'resize').mockImplementation(() => renderer.resize());
+        room.set({ id: 'main', w: 8, h: 6, placed: [] });
+        game.loop.callback = originalStep;
+        game.canvas.style.visibility = 'visible';
+        vi.stubGlobal('ResizeObserver', class {
+            observe = observe;
+            disconnect = disconnect;
+        });
+        await TestBed.configureTestingModule({
+            imports: [Home3dViewComponent],
+            providers: [
+                { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
+                { provide: DialogService, useValue: { hasOpenDialogs: () => false, drivesInput: () => true } },
+                { provide: HomeEditorStore, useValue: { room, cursor: signal({ x: 0, y: 0 }), heldDef: signal(null) } },
+                { provide: Home3dOverlayService, useValue: { sceneFacts: () => null, roomFrame: () => null } },
+                InputBindingsService,
+                { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
+                { provide: SheetLoaderService, useValue: { get: () => undefined } },
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: UiSettingsService, useValue: { reduceMotion: signal(false) } },
+                { provide: ThreeQualitySettingService, useValue: { mode: signal('full'), autoPicked: signal(null) } },
+                { provide: TownLightingService, useValue: {} },
+            ],
+        }).compileComponents();
+    });
+
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    function view(walk = true) {
+        const fixture = TestBed.createComponent(Home3dViewComponent);
+        fixture.componentRef.setInput('walk', walk);
+        const offerHint = vi.fn();
+        fixture.componentInstance.ready.subscribe(offerHint);
+        const lost = vi.fn();
+        fixture.componentInstance.lostContext.subscribe(lost);
+        return { fixture, offerHint, lost };
+    }
+
+    async function render(fixture: ReturnType<typeof view>['fixture']) {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
+
+    for (const walk of [false, true]) {
+        it(`offers the hint once after renderer and input setup (${walk ? 'walk' : 'editor'})`, async () => {
+            const { fixture, offerHint } = view(walk);
+            expect(offerHint).not.toHaveBeenCalled();
+            renderer.start.mockImplementation(() => expect(offerHint).not.toHaveBeenCalled());
+            observe.mockImplementation(() => expect(offerHint).not.toHaveBeenCalled());
+            fixture.componentInstance.ready.subscribe(() => {
+                expect(renderer.start).toHaveBeenCalledOnce();
+                expect(renderer.resize).toHaveBeenCalledOnce();
+                const canvas = (fixture.nativeElement as HTMLElement).querySelector('canvas')!;
+                expect(observe).toHaveBeenCalledWith(canvas);
+                // A real listener must already answer at the moment ready fires.
+                const wheel = new WheelEvent('wheel', { deltaY: 1, cancelable: true });
+                canvas.dispatchEvent(wheel);
+                expect(wheel.defaultPrevented).toBe(true);
+                expect(canvas.tabIndex).toBe(walk ? -1 : 0);
+                if (!walk) expect(document.activeElement).toBe(canvas);
+                else {
+                    expect(game.canvas.style.visibility).toBe('hidden');
+                    expect(game.loop.callback).not.toBe(originalStep);
+                }
+            });
+            await render(fixture);
+            await render(fixture);
+            room.set({ ...room()!, placed: [] });
+            await render(fixture);
+            expect(renderer.create).toHaveBeenCalledOnce();
+            expect(offerHint).toHaveBeenCalledOnce();
+        });
+    }
+
+    it('does not offer a hint when the renderer fails to mount', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        renderer.create.mockImplementation(() => { throw new Error('No WebGL context'); });
+        const { fixture, offerHint, lost } = view();
+        await render(fixture);
+        expect(offerHint).not.toHaveBeenCalled();
+        expect(renderer.start).not.toHaveBeenCalled();
+        expect(observe).not.toHaveBeenCalled();
+        expect(lost).toHaveBeenCalledOnce();
+        expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).not.toBeNull();
+        expect(game.canvas.style.visibility).toBe('visible');
+        expect(game.loop.callback).toBe(originalStep);
+    });
+
+    it('does not offer a hint without a room', async () => {
+        room.set(undefined);
+        const { fixture, offerHint } = view();
+        await render(fixture);
+        expect(renderer.create).not.toHaveBeenCalled();
+        expect(offerHint).not.toHaveBeenCalled();
+    });
+
+    it('does not mount or offer a hint for a destroyed pending view', async () => {
+        const { fixture, offerHint } = view();
+        fixture.destroy();
+        await TestBed.inject(ApplicationRef).whenStable();
+        TestBed.tick();
+        expect(renderer.create).not.toHaveBeenCalled();
+        expect(offerHint).not.toHaveBeenCalled();
+    });
+
+    it('an asynchronous replacement offers only the current view\'s hint', async () => {
+        const stale = view();
+        const current = await Promise.resolve().then(() => {
+            stale.fixture.destroy();
+            return view();
+        });
+        await render(current.fixture);
+        expect(stale.offerHint).not.toHaveBeenCalled();
+        expect(current.offerHint).toHaveBeenCalledOnce();
+        expect(renderer.create).toHaveBeenCalledOnce();
+    });
+
+    it('context loss during start never offers a ready hint', async () => {
+        const { fixture, offerHint, lost } = view();
+        renderer.start.mockImplementation(() => {
+            const canvas = (fixture.nativeElement as HTMLElement).querySelector('canvas')!;
+            canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+        });
+        await render(fixture);
+        expect(offerHint).not.toHaveBeenCalled();
+        expect(lost).toHaveBeenCalledOnce();
+        expect(game.loop.callback).toBe(originalStep);
+        expect(game.canvas.style.visibility).toBe('visible');
+    });
+
+    it('disposal removes input, disconnects sizing and restores Phaser without another hint', async () => {
+        const { fixture, offerHint } = view();
+        await render(fixture);
+        const canvas = (fixture.nativeElement as HTMLElement).querySelector('canvas')!;
+        const keyDown = vi.spyOn(fixture.componentInstance.controls, 'keyDown');
+        fixture.destroy();
+        expect(renderer.dispose).toHaveBeenCalledOnce();
+        expect(disconnect).toHaveBeenCalledOnce();
+        expect(game.canvas.style.visibility).toBe('visible');
+        expect(game.loop.callback).toBe(originalStep);
+        const wheel = new WheelEvent('wheel', { cancelable: true });
+        canvas.dispatchEvent(wheel);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z' }));
+        expect(wheel.defaultPrevented).toBe(false);
+        expect(keyDown).not.toHaveBeenCalled();
+        expect(offerHint).toHaveBeenCalledOnce();
+    });
+});
