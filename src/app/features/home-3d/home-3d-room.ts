@@ -1,9 +1,18 @@
 import * as THREE from 'three';
 
+import { BALANCE } from '../../shared/config/balance.config';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { disposeObject } from '../../shared/lib/three/dispose-object';
 import type { Home3dArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
-import { cardYaw, type Home3dCard, type Home3dPiece, type Home3dShell } from './home-3d-layout';
+import {
+    cardYaw,
+    home3dYardShell,
+    type Home3dCard,
+    type Home3dGroundRect,
+    type Home3dPiece,
+    type Home3dShell,
+    type Home3dYardShell,
+} from './home-3d-layout';
 
 /** Where the room's pictures come from: `PmdAssetTextures` in the view, a stub in a spec. */
 export interface Home3dTextureSource {
@@ -16,6 +25,21 @@ export interface Home3dRoomArt {
     /** The style's trim: the side walls and the wall's top. */
     readonly trim: number;
     readonly furniture: (piece: Home3dPiece) => Home3dImageArt | null;
+    /**
+     * What the YARD stands on (owner playtest 2026-10-07). Read only when the
+     * shell is outdoors, and then `floor`, `wall` and `trim` are not: the
+     * yard draws its camp's ground and its structure, never a room's surfaces.
+     */
+    readonly yard?: Home3dYardArt | null;
+}
+
+/** The yard's pictures, and where `home3dYardShell` lays them. */
+export interface Home3dYardArt {
+    readonly shell: Home3dYardShell;
+    /** The camp painting's cut; null draws generic grass alone. */
+    readonly ground: Home3dImageArt | null;
+    /** The structure's sheet frame; null draws no structure. */
+    readonly house: Home3dImageArt | null;
 }
 
 /** What the room drew, by kind — the e2e probe's furniture count. */
@@ -36,6 +60,8 @@ interface PieceVisual {
     readonly piece: Home3dPiece;
     readonly mesh: THREE.Mesh;
     readonly shadow: THREE.Mesh | null;
+    /** Its colour under white light: white over its picture, its tint without one. */
+    readonly hasArt: boolean;
 }
 
 /** How a piece's mesh is drawn: the room's, opaque, or the cursor's ghost. */
@@ -93,6 +119,7 @@ export function home3dPieceMesh(
         () => {
             if (!alive()) return;
             material.color.set(piece.tint);
+            mesh.userData['artFailed'] = true;
             mesh.visible = true;
         },
     );
@@ -110,6 +137,10 @@ function pieceKey(piece: Home3dPiece): string {
  * draw, so a spec can build a room in jsdom and read it back.
  *
  * - The floor is ONE plane, its picture repeated once per cell.
+ * - …except in the YARD (owner playtest 2026-10-07), which is outdoors: no
+ *   floor and no walls, but generic grass under the camp painting's cut,
+ *   the margin round the grid dimmed, and the structure's facade standing
+ *   on its door — `home3dYardShell`, the 2D yard pane's layout.
  * - The back wall is a box extruded behind its face, the picture repeated
  *   once per column; the side walls are low trim-coloured boxes, and the
  *   front is open.
@@ -130,6 +161,8 @@ export class Home3dRoom {
     private readonly pieces = new Map<string, PieceVisual>();
     /** Repeating copies of shared textures: the registry owns the originals, this owns these. */
     private readonly repeats: THREE.Texture[] = [];
+    /** The light's colour on the pieces: white indoors, the town's tint in the yard (`setLightTint`). */
+    private readonly lightTint = new THREE.Color(0xffffff);
     private disposed = false;
 
     constructor(
@@ -141,8 +174,12 @@ export class Home3dRoom {
         this.group.name = 'home-3d-room';
         this.shadows.name = 'home-3d-shadows';
         this.group.add(this.shadows);
-        this.buildFloor(art.floor);
-        this.buildWalls(art.wall, art.trim);
+        if (shell.outdoors) {
+            this.buildYard(art.yard ?? null);
+        } else {
+            this.buildFloor(art.floor);
+            this.buildWalls(art.wall, art.trim);
+        }
         this.sync(pieces);
     }
 
@@ -199,6 +236,16 @@ export class Home3dRoom {
         this.shadows.visible = on;
     }
 
+    /**
+     * The colour of the light on the pieces. The pieces are unlit cards (a
+     * picture is its own colour), so the yard's night reaches them as a
+     * multiply, the way the 2D plot grades its actors. White leaves them be.
+     */
+    setLightTint(colour: number): void {
+        this.lightTint.set(colour);
+        for (const visual of this.pieces.values()) this.tintPiece(visual);
+    }
+
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
@@ -207,6 +254,69 @@ export class Home3dRoom {
         this.repeats.length = 0;
         this.cards.length = 0;
         this.pieces.clear();
+    }
+
+    /**
+     * The yard's ground: generic grass under everything, the camp painting's
+     * cut over it (one picture, never repeated — it IS the ground there), the
+     * margin's four bands dimmed, and the structure as an upright facade,
+     * its bottom edge on the door point, facing the open front like the
+     * plot's sprite. Lambert where light should fall, like a room's floor.
+     */
+    private buildYard(yard: Home3dYardArt | null): void {
+        const { grid } = this.shell;
+        const shell = yard?.shell ?? home3dYardShell({ w: grid.w, h: grid.h }, null, null);
+        const grass = this.groundPlane('home-3d-yard-grass', shell.pane, 0, new THREE.MeshLambertMaterial({ color: BALANCE.homeYard.grass }));
+        this.group.add(grass);
+        if (shell.ground && yard?.ground) {
+            const material = new THREE.MeshLambertMaterial({ color: BALANCE.homeYard.grass });
+            this.group.add(this.groundPlane('home-3d-yard-ground', shell.ground, HOME_3D.yardDecalLift.ground, material));
+            this.paint(material, yard.ground, 1, 1);
+        }
+        const veil = BALANCE.homeYard.veil;
+        for (const band of shell.bands) {
+            const material = new THREE.MeshBasicMaterial({
+                color: veil.colour,
+                transparent: true,
+                opacity: veil.alpha,
+                depthWrite: false,
+            });
+            this.group.add(this.groundPlane('home-3d-yard-veil', band, HOME_3D.yardDecalLift.veil, material));
+        }
+        if (shell.house && yard?.house) {
+            const { x, z, w, h } = shell.house;
+            const material = new THREE.MeshLambertMaterial({ color: 0xffffff, alphaTest: 0.5, side: THREE.DoubleSide });
+            const geometry = new THREE.PlaneGeometry(w, h);
+            geometry.translate(0, h / 2, 0);
+            const facade = new THREE.Mesh(geometry, material);
+            facade.name = 'home-3d-yard-house';
+            facade.position.set(x, 0, z);
+            facade.visible = false;
+            this.group.add(facade);
+            void this.textures.load(yard.house).then(
+                texture => {
+                    if (this.disposed) return;
+                    material.map = texture;
+                    material.needsUpdate = true;
+                    facade.visible = true;
+                },
+                () => undefined,
+            );
+        }
+    }
+
+    private groundPlane(name: string, rect: Home3dGroundRect, lift: number, material: THREE.Material): THREE.Mesh {
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(rect.w, rect.d), material);
+        mesh.name = name;
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.set(rect.x, lift, rect.z);
+        return mesh;
+    }
+
+    private tintPiece(visual: PieceVisual): void {
+        const material = visual.mesh.material as THREE.MeshBasicMaterial;
+        const base = visual.hasArt && !visual.mesh.userData['artFailed'] ? 0xffffff : visual.piece.tint;
+        material.color.set(base).multiply(this.lightTint);
     }
 
     private buildFloor(surface: Home3dSurfaceArt): void {
@@ -278,7 +388,9 @@ export class Home3dRoom {
             if (piece.shadow) shadow = this.addShadow(piece.shadow);
         }
         this.group.add(mesh);
-        return { piece, mesh, shadow };
+        const visual = { piece, mesh, shadow, hasArt: art !== null };
+        this.tintPiece(visual);
+        return visual;
     }
 
     private addShadow(shadow: NonNullable<Home3dCard['shadow']>): THREE.Mesh {
