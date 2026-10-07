@@ -24,6 +24,11 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.HOME_ROOM_NEXT]: 'story.controls.action.homeRoomNext',
     [INPUT_ACTIONS.HOME_UNDO]: 'story.controls.action.homeUndo',
     [INPUT_ACTIONS.HOME_DONE]: 'story.controls.action.homeDone',
+    [INPUT_ACTIONS.HOME_CAMERA_LEFT]: 'story.controls.action.homeCameraLeft',
+    [INPUT_ACTIONS.HOME_CAMERA_RIGHT]: 'story.controls.action.homeCameraRight',
+    [INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN]: 'story.controls.action.homeCameraZoomIn',
+    [INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT]: 'story.controls.action.homeCameraZoomOut',
+    [INPUT_ACTIONS.HOME_CAMERA_RECENTRE]: 'story.controls.action.homeCameraRecentre',
     [INPUT_ACTIONS.HOME_EDITOR]: 'story.controls.action.homeEditor',
     [INPUT_ACTIONS.HOME_VIEW_3D]: 'story.controls.action.homeView3d',
     [INPUT_ACTIONS.HOME_RESIDENTS]: 'story.controls.action.homeResidents',
@@ -43,10 +48,22 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
 export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {
     walking: 'story.controls.group.walking',
     homeEditor: 'story.controls.group.homeEditor',
+    home3d: 'story.controls.group.home3d',
     plot: 'story.controls.group.plot',
     dialogs: 'story.controls.group.dialogs',
     fishing: 'story.controls.group.fishing',
     global: 'story.controls.group.global',
+};
+
+/**
+ * A pad route that is not a button, so not remappable, named beside the
+ * buttons an action has: the 3D camera's orbit is the right stick, read as
+ * an axis (`PmdOrbitCamera`). Without it the row would say "none" for a
+ * control the pad does have.
+ */
+export const FIXED_PAD_ROUTE_KEYS: Readonly<Partial<Record<InputAction, string>>> = {
+    [INPUT_ACTIONS.HOME_CAMERA_LEFT]: 'story.controls.pad.rightStickLeft',
+    [INPUT_ACTIONS.HOME_CAMERA_RIGHT]: 'story.controls.pad.rightStickRight',
 };
 
 /** Keys whose `keyToken` is not already readable as written. */

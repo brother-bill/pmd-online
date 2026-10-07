@@ -3234,7 +3234,10 @@
                     "room": "Next room",
                     "back": "Back",
                     "put-back": "Put back",
-                    "close": "Close"
+                    "close": "Close",
+                    "orbit": "Orbit",
+                    "zoom": "Zoom",
+                    "recentre": "Recentre"
                 },
                 "view-3d-off": {
                     "save-data": "The 3D view is off because this browser asked to save data.",
@@ -3532,17 +3535,26 @@
             },
             "view3d": {
                 "title": "Your home in 3D",
-                "intro": "Look around your room. Decorating happens in the 2D view.",
+                "intro": "Decorate your room in 3D. Everything you place here is in the 2D view too.",
                 "to-2d": "2D view",
                 "loading": "Building the room.",
                 "load-failed": "The 3D view could not load. The 2D view still works.",
                 "interrupted": "The 3D view stopped because the graphics device was reset.",
                 "recentre": "Recentre camera",
-                "controls": "Look around: drag, the arrow keys or a stick. Zoom: Q and E, the mouse wheel, a pinch or the triggers. R recentres.",
+                "controls": "Aim with the arrow keys, W A S D or the d-pad, or point at the room; Enter, A, a click or a tap places. Orbit with {{orbit}}, a right-button drag, two fingers or the right stick. Zoom with {{zoom}}, the wheel, a pinch or {{zoomPad}}. {{recentre}} recentres. Escape or B goes back to 2D.",
                 "description": "{{room}} in three dimensions, {{w}} by {{h}} squares. Furniture: {{pieces}}. Residents: {{residents}}.",
                 "several": "{{item}} ({{count}})",
                 "none": "none",
-                "no-room": "There is no room to show in 3D."
+                "no-room": "There is no room to show in 3D.",
+                "camera": {
+                    "label": "Camera",
+                    "orbit-left": "Orbit the camera left",
+                    "orbit-right": "Orbit the camera right",
+                    "raise": "Raise the camera",
+                    "lower": "Lower the camera",
+                    "zoom-in": "Zoom in",
+                    "zoom-out": "Zoom out"
+                }
             }
         },
         "fishing": {
@@ -6213,7 +6225,8 @@
                 "plot": "Home plot",
                 "dialogs": "Menus and dialogs",
                 "fishing": "Fishing",
-                "global": "Everywhere"
+                "global": "Everywhere",
+                "home3d": "Home in 3D"
             },
             "action": {
                 "homeUp": "Move up",
@@ -6239,7 +6252,12 @@
                 "fishingLeave": "Leave the lake",
                 "issueReport": "Send a report",
                 "sprint": "Sprint (hold)",
-                "homeView3d": "Switch between the 2D and 3D view"
+                "homeView3d": "Switch between the 2D and 3D view",
+                "homeCameraLeft": "3D camera: orbit left",
+                "homeCameraRight": "3D camera: orbit right",
+                "homeCameraZoomIn": "3D camera: zoom in",
+                "homeCameraZoomOut": "3D camera: zoom out",
+                "homeCameraRecentre": "3D camera: recentre"
             },
             "key": {
                 "arrowUp": "Up Arrow",
@@ -6278,7 +6296,9 @@
                 "dpadDown": "D-pad down",
                 "dpadLeft": "D-pad left",
                 "dpadRight": "D-pad right",
-                "other": "Button {{n}}"
+                "other": "Button {{n}}",
+                "rightStickLeft": "Right stick left",
+                "rightStickRight": "Right stick right"
             }
         },
         "partner_select": {

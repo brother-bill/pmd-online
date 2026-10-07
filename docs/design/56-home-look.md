@@ -223,8 +223,8 @@ is never seen edge-on.
 - **Nothing is reachable only in 3D.** Every verb, station and piece works
   in 2D. The 3D view is a way of looking at the home, not a second home.
 
-**Built so far (2026-10-06, ticket #1583 step 2): the view, without editing,
-behind `BALANCE.home3dEnabled` (off).** Step 3 adds placing in 3D.
+**Built (2026-10-06, ticket #1583 steps 2 and 3): the view, and editing in
+it. `BALANCE.home3dEnabled` is on since step 3; 2D stays the default.**
 
 - **The toggle** is a native button in the home editor, "3D view", with
   `aria-pressed` and its own bindable action `home.view-3d` (V / L3). The 3D
@@ -254,3 +254,47 @@ behind `BALANCE.home3dEnabled` (off).** Step 3 adds placing in 3D.
 - **Accessibility:** the canvas is focusable, `role="img"`, and named by a
   description of the room that does not change with the camera. It has a
   two-tone focus ring.
+
+**Editing in 3D (step 3).** The editor is the same `HomeEditorComponent`,
+docked inside the full view with no scrim (`docked` input), so every verb,
+key and button is the 2D editor's; the 2D copy under the surface stands
+down and its live region goes quiet. No rule moved into the view.
+
+- **Picking** is `THREE.Raycaster` (`home-3d-pick.ts`), the codebase's
+  first: pointer → ray → `home3dPickCell` (three-free) → a cell for the
+  same store calls the 2D scene makes. Hover is `previewAt`; a click or a
+  one-finger tap is `placeAt` with a piece in hand and `setCursor` without.
+  A cell outside the room goes to `placeAt`, which refuses it out loud.
+- **The cursor** is a floor outline, 2 CSS px of white inside a black band,
+  drawn over everything; a refused cell is crossed out, so the verdict is
+  never colour alone (2.4.11, 1.4.1). The piece in hand is a ghost card.
+- **Input.** Arrows, W/A/S/D and the d-pad move the cursor; Enter and A
+  place. Right-button drag, two fingers and the right stick orbit; the
+  wheel, a pinch and the triggers zoom (the triggers only while no list has
+  focus to page with them). A one-finger drag does nothing. Every gesture
+  has a named camera button (2.5.7), and the touch d-pad stays.
+- **Escape and B** go back to 2D with the editor still open and the piece
+  still in hand; focus returns to the "3D view" button.
+
+**Why the camera is not on Q/E/R (owner decision, 2026-10-06).** The brief
+for step 3 asked for Q/E to rotate the camera and R to recentre it. In the
+editor those keys are taken: Q/E switch its panes (`DIALOG_TAB_*`, as in
+every tabbed dialog) and R turns the piece in hand (`HOME_ROTATE`). Giving
+them to the camera only while the canvas had focus was considered and
+rejected by the owner: **one key must never do two things depending on
+where focus is.** So the camera has its own remappable actions, listed in
+Controls under "Home in 3D" and in the docked editor's legend:
+
+| Action | Keyboard | Pad | Touch |
+| --- | --- | --- | --- |
+| `home3d.camera-left` / `-right` (orbit) | Z / X | right stick (an axis, named in Controls; not a button) | orbit buttons, two-finger drag |
+| `home3d.camera-zoom-in` / `-out` | = / - | RT / LT | zoom buttons, pinch |
+| `home3d.camera-recentre` | C | R3 | Recentre |
+
+The Controls group `home3d` holds the camera beside the editor's actions
+and the pane tabs and pages, so a remap that would give one key two
+meanings in the 3D view is refused by name — Q or E for the orbit, R for
+the recentre, and the other way round. The triggers are shared with list
+paging by design (a shipped overlap, not a collision): they zoom only while
+no list has focus. With `home3dEnabled` off, the section is not listed.
+

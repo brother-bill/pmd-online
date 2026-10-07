@@ -39,6 +39,22 @@ export interface OrbitConfig {
      */
     readonly minAzimuth?: number;
     readonly maxAzimuth?: number;
+    /**
+     * Does the pad's left stick orbit (default true)? The home's 3D view
+     * says no: there the left stick and the d-pad are the editor's, and the
+     * right stick alone turns the camera (ticket #1583, step 3).
+     */
+    readonly leftStickOrbits?: boolean;
+    /**
+     * Do LT/RT zoom (default true)? The home's 3D view says no and zooms
+     * on them itself, only while they are not turning a list's page.
+     */
+    readonly triggersZoom?: boolean;
+    /**
+     * Does R3 recentre (default true)? The home's 3D view says no: its
+     * recentre is a remappable action whose default is R3, read there.
+     */
+    readonly r3Recentres?: boolean;
     /** Mouse or one-finger drag, radians per CSS pixel. */
     readonly dragRadPerPx: number;
     /** Either stick at full deflection. */
@@ -217,6 +233,21 @@ export class PmdOrbitCamera {
         this.zoomBy(this.goal.dist * deltaPx * this.orbit.zoomPerWheelPx);
     }
 
+    /**
+     * Swing the goal by a thumb vector already in radians (x right, y down —
+     * the sign convention below), within the config's clamps. For a view
+     * that maps its own keys, buttons or gestures onto the orbit (the
+     * home's: rotate keys, camera buttons, a two-finger drag).
+     */
+    turn(x: number, y: number): void {
+        this.orbitBy(x, y);
+    }
+
+    /** Move the goal's distance by `delta` world units (positive = away), within the clamps. */
+    zoom(delta: number): void {
+        this.zoomBy(delta);
+    }
+
     // ─── worlds 1 and 3: pointers (mouse drag, one-finger drag, pinch) ───
 
     pointerDown(id: number, x: number, y: number): void {
@@ -307,15 +338,18 @@ export class PmdOrbitCamera {
 
         const left = padStick(pad, 'left', O.stickDeadzone);
         if (this.wrangling) this.padPull = left;
-        else this.orbitBy(left.x * O.stickRadPerSec * dtSec, left.y * O.stickRadPerSec * dtSec);
+        else if (O.leftStickOrbits !== false) {
+            this.orbitBy(left.x * O.stickRadPerSec * dtSec, left.y * O.stickRadPerSec * dtSec);
+        }
 
         // LT pulls the camera back, RT pushes in — Q and E, in the same order.
-        const zoom =
-            trigger(pad, LibGamepadButton.LT, O.stickDeadzone) - trigger(pad, LibGamepadButton.RT, O.stickDeadzone);
-        if (zoom !== 0) this.zoomBy(zoom * O.zoomPerSec * dtSec);
+        if (O.triggersZoom !== false) {
+            const zoom = padTriggerPull(pad, O.stickDeadzone);
+            if (zoom !== 0) this.zoomBy(zoom * O.zoomPerSec * dtSec);
+        }
 
         const r3 = padButtonPressed(pad, LibGamepadButton.R3);
-        if (r3 && !this.r3Was) this.recentre();
+        if (r3 && !this.r3Was && O.r3Recentres !== false) this.recentre();
         this.r3Was = r3;
     }
 
@@ -352,6 +386,15 @@ export class PmdOrbitCamera {
 
 function clamp(value: number, min: number, max: number): number {
     return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * LT minus RT, each with the stick's deadzone: positive pulls the camera
+ * back. Exported for a view that zooms on the triggers itself
+ * (`OrbitConfig.triggersZoom: false`).
+ */
+export function padTriggerPull(pad: Gamepad | null, deadzone: number): number {
+    return trigger(pad, LibGamepadButton.LT, deadzone) - trigger(pad, LibGamepadButton.RT, deadzone);
 }
 
 /** An analog trigger's travel, with the stick's deadzone against resting drift. */

@@ -94,6 +94,13 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 export class FullViewComponent {
     /** Id of the heading that names the surface. */
     readonly labelledBy = input.required<string>();
+    /**
+     * The content reads its own keys and pad (`DialogInputClaim.selfDriven`):
+     * the dialog bridges' focus walk, A click and B cancel stand down. The
+     * home's 3D view, whose docked editor drives a cursor (ticket #1583).
+     * Escape still dismisses.
+     */
+    readonly selfDriven = input(false);
     /** Escape or the pad's B, aimed at the surface. */
     readonly dismiss = output<void>();
 
@@ -112,6 +119,7 @@ export class FullViewComponent {
                 element: root,
                 cancel: () => this.dismiss.emit(),
                 guardConfirm: true,
+                selfDriven: this.selfDriven(),
             });
             // The surface first, so a reader hears its name; the content
             // moves focus on (the lake's Cast, the café's kitchen) once its
