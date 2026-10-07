@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import type Phaser from 'phaser';
+import { ensureTurnaroundRegions } from '../../../core/scenes/plot/placed-props';
+import { propKey } from '../../../core/scenes/plot/interior-set';
+import { describe, expect, it, vi } from 'vitest';
 import { getFurnitureDef } from '../../config/furniture-registry';
 import type { FurnitureDef } from '../../config/furniture-registry';
 import {
@@ -13,6 +16,7 @@ import {
     propDrawBox,
     shadowBox,
     worldToCell,
+    turnedFrame,
 } from './furniture-draw';
 import type { PlacedItem } from './placement';
 
@@ -302,4 +306,56 @@ it('draws composed box views at their own size without mirroring', () => {
         expect(box.flipX).toBe(false);
         expect(box.y - box.feet).toBe(ORIGIN.y + (2 + (rot === 2 ? 1 : 2)) * CELL_PX);
     }
+});
+
+vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
+
+describe('2D turnaround views (doc 58 §2.5–2.6)', () => {
+    const piece = (frames: number): FurnitureDef => ({
+        ...getFurnitureDef('bench')!, footprint: { w: 2, h: 1 }, rotations: 4,
+        art: { w: 32, h: 20 }, feet: 2, boxTop: 4,
+        turnaround: { sheet: `Turn${frames}_fixture`, art: { w: 32, h: 48 }, feet: 4 },
+    });
+
+    it.each([2, 4, 8])('keeps front-on art at rot 0 and picks E/N/W from a %i-frame strip', frames => {
+        const def = piece(frames);
+        const front = propDrawBox(def, { x: 3, y: 2, rot: 0 }, ORIGIN);
+        expect(front).toMatchObject({ w: 32, h: 20, feet: 2, sheet: def.baseTexture, flipX: false });
+        expect(front.frame).toBeUndefined();
+        expect(propKey(def, 0)).toBe(`furniture-${def.id}`);
+        for (const rot of [1, 2, 3] as const) {
+            const frame = frames === 8 ? rot * 2 : frames === 4 ? rot : rot % 2;
+            const flipX = frames === 2 && rot >= 2;
+            const w = rot === 2 ? 32 : 16;
+            const box = propDrawBox(def, { x: 3, y: 2, rot }, ORIGIN);
+            expect(turnedFrame(def, rot)).toEqual({ frame, flipX });
+            expect(box).toEqual({
+                x: ORIGIN.x + (3 + w / CELL_PX / 2) * CELL_PX,
+                y: ORIGIN.y + (rot === 2 ? 3 : 4) * CELL_PX + w / 8,
+                w, h: w * 1.5, feet: w / 8, bottomRow: rot === 2 ? 2 : 3,
+                sheet: def.turnaround!.sheet, frame: `turnaround-${frame}`, flipX,
+            });
+            expect(propKey(def, rot)).toBe(`furniture-${def.id}-turnaround`);
+            expect(shadowBox(def, { x: 3, y: 2, rot }, ORIGIN).y).toBe(box.y - box.feet - 2);
+        }
+    });
+
+    it('adds named regions to the loaded strip once, without allocating textures', () => {
+        const regions = new Set<string>();
+        const add = vi.fn((name: string) => { regions.add(name); });
+        const texture = {
+            get: () => ({ cutWidth: 256, cutHeight: 48, cutX: 0, cutY: 0, sourceIndex: 0 }),
+            has: (name: string) => regions.has(name), add,
+        } as unknown as Phaser.Textures.Texture;
+        ensureTurnaroundRegions(texture, 'Turn8_fixture');
+        ensureTurnaroundRegions(texture, 'Turn8_fixture');
+        expect(add).toHaveBeenCalledTimes(8);
+        for (let frame = 0; frame < 8; frame++) {
+            expect(add).toHaveBeenNthCalledWith(frame + 1, `turnaround-${frame}`, 0, frame * 32, 0, 32, 48);
+        }
+    });
+
+    it('does not treat unsupported strip names as turned art', () => {
+        expect(turnedFrame(piece(3), 1)).toBeNull();
+    });
 });
