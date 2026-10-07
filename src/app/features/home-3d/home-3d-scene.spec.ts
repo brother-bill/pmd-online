@@ -1,4 +1,4 @@
-import type { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
+import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import { home3dActors } from './home-3d-actors';
 import type { Home3dRoomFrame } from '../../core/services/home/home-3d-overlay.service';
 import { Home3dActorBillboards, Home3dScene, type Home3dSceneOptions } from './home-3d-scene';
@@ -131,6 +131,49 @@ function named(room: Home3dRoom, prefix: string): THREE.Mesh[] {
 }
 
 describe('Home3dRoom — the room the 3D view draws', () => {
+    it('keeps the Light walk draw-call budget at pieces + 12 + actors, including material groups', async () => {
+        const layout: RoomLayout = { ...ROOM, w: 12, h: 8, placed: [
+            ...ROOM.placed,
+            ...Array.from({ length: 56 }, (_, n) => item('table', n % 12, 1 + Math.floor(n / 12))),
+        ] };
+        const pieces = home3dPieces(layout, fixtureDefs);
+        const room = new Home3dRoom(home3dShell(layout), pieces, {
+            floor: { art: SURFACE, repeatY: 1 }, wall: { art: WALL, repeatY: 2 }, trim: 0,
+            furniture: piece => piece.sheet ? { kind: 'image', image: `${piece.sheet}.png`, region: null } : null,
+        }, textures());
+        room.setShadowsVisible(false); // Phone budget uses Light, like Auto's software floor.
+        const texture = new THREE.Texture();
+        const actors = home3dActors(layout, actorFrame()).map(actor => new PmdBillboard({
+            dexId: '0025', variantId: '0000', animations: new Map([['Idle', {
+                name: 'Idle', texture, imageSize: { w: 16, h: 128 }, frameSize: { w: 16, h: 16 },
+                durations: [1], feetTexels: 0,
+                frames: new Map(Array.from({ length: 8 }, (_, row) => [`${row}_0`, { x: 0, y: row * 16, w: 16, h: 16 }])),
+            }]]),
+        }, { facing: actor.facing }));
+        const scene = new THREE.Scene();
+        scene.add(room.group, ...actors.map(actor => actor.mesh));
+        await settle();
+        try {
+            // WebGL submits each visible material group separately, even
+            // when several groups share a material (the back wall does).
+            let calls = 0;
+            scene.traverseVisible(object => {
+                if (!(object instanceof THREE.Mesh)) return;
+                calls += Array.isArray(object.material)
+                    ? object.geometry.groups.filter((group: { materialIndex?: number }) => (object.material as THREE.Material[])[group.materialIndex ?? 0].visible).length
+                    : Number(object.material.visible);
+            });
+            expect(pieces).toHaveLength(60);
+            expect(actors).toHaveLength(3);
+            expect(calls).toBeGreaterThanOrEqual(pieces.length + actors.length);
+            expect(calls).toBeLessThanOrEqual(pieces.length + 12 + actors.length);
+        } finally {
+            room.dispose();
+            for (const actor of actors) actor.dispose();
+            texture.dispose();
+        }
+    });
+
     it('draws every placed piece, by kind: cards for standing pieces, decals for rugs and wall art', () => {
         const room = build();
         expect(room.counts()).toEqual({ furniture: 4, cards: 2, boxes: 0, floorDecals: 1, wallDecals: 1 });
