@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import BOX_CUTS from '../../../../testing/fixtures/furniture-box-cuts.json';
 import SILHOUETTES from '../../../../testing/fixtures/furniture-silhouettes.json';
 import {
     FURNITURE_REGISTRY,
@@ -9,15 +10,24 @@ import {
 import type { RgbaImage } from '../wardrobe/wardrobe-art';
 import { artSize, feetOffset } from './furniture-draw';
 import {
+    BOX_BY_NAME,
+    BOX_CUT_REJECTED,
+    BOX_INK_TOLERANCE,
     JUDGED_SIDE_FACE,
+    NOT_A_BOX,
+    PLANNED_TURNAROUNDS,
     auditRow,
     baseProfile,
+    boxStretch,
     drawnArtOf,
     feetGap,
     feetOf,
     isAngledBase,
+    isBoxCandidate,
     longestDiagonal,
     measureSilhouette,
+    outlineInk,
+    proposeBoxTop,
     rotatedFootprintOf,
     rotationsOf,
     summarise,
@@ -366,5 +376,164 @@ describe('verdicts', () => {
         ]);
         expect(summary).toMatchObject({ rows: 3, ok: 1, fixAnchor: 1, newArt: 1 });
         expect(summary.byRule).toMatchObject({ 'feet-gap': 1, 'one-box': 1, width: 0 });
+    });
+});
+
+describe('the box cut (doc 58 §2.3, ticket H58-F1b)', () => {
+    /** An image from rows of palette keys, `.` clear. */
+    function paint(rows: readonly string[], palette: Readonly<Record<string, string>>): RgbaImage {
+        const width = rows[0].length;
+        const data = new Uint8Array(width * rows.length * 4);
+        rows.forEach((row, y) => {
+            [...row].forEach((key, x) => {
+                if (key === '.') return;
+                const hex = palette[key];
+                const at = (y * width + x) * 4;
+                data.set([1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), at);
+                data[at + 3] = 255;
+            });
+        });
+        return { width, height: rows.length, data };
+    }
+
+    const real = (id: keyof Omit<typeof BOX_CUTS, '$comment'>) => {
+        const piece = BOX_CUTS[id];
+        return { image: paint(piece.rows, piece.palette), art: piece.art };
+    };
+
+    /** K the piece's ink, w its wood, P doc 31's `#635A63`. */
+    const INKS = { K: '#000000', w: '#a06030', P: '#635a63', S: '#202020', T: '#303030' };
+    const probe = (rows: readonly string[]) => paint(rows, INKS);
+    const WOOD = 'KwwwwwwwwK';
+    const LINE = 'KKKKKKKKKK';
+    const BOX = [LINE, WOOD, WOOD, LINE, WOOD, WOOD, LINE];
+
+    it("finds the top face's front edge under the back edge, and keeps it in the top", () => {
+        expect(proposeBoxTop(probe(BOX), { w: 10, h: 7 })).toEqual({ boxTop: 4, edgeRow: 3, ink: 0x000000 });
+    });
+
+    it('skips the back edge and the base, so a picture with only those has no cut', () => {
+        const noFront = BOX.filter((_, y) => y !== 3);
+        expect(proposeBoxTop(probe(noFront), { w: 10, h: 6 })).toBeNull();
+        // A two-px back edge is still the back edge.
+        expect(proposeBoxTop(probe([LINE, ...BOX]), { w: 10, h: 8 })?.edgeRow).toBe(4);
+    });
+
+    it('needs one unbroken run of 70% of the widest row', () => {
+        const at = (front: string) => proposeBoxTop(probe(BOX.map((row, y) => (y === 3 ? front : row))), { w: 10, h: 7 });
+        expect(at('KKKKKKKwwK')?.edgeRow).toBe(3);
+        expect(at('KKKKKKwwwK')).toBeNull();
+        // Eight ink pixels in three runs are the outlines of things on the top, not its edge.
+        expect(at('KKKKwKKKwK')).toBeNull();
+    });
+
+    it("measures against the widest row, so a narrow knob's outline is not an edge", () => {
+        // Against its own row's width, the knob's line is 100% ink.
+        const knob = ['....ww....', '...KKKK...', WOOD, WOOD, LINE, WOOD, LINE];
+        expect(proposeBoxTop(probe(knob), { w: 10, h: 7 })?.edgeRow).toBe(4);
+    });
+
+    it("takes doc 31's #635A63 as outline whatever the piece's own ink is", () => {
+        const pmdo = BOX.map((row, y) => (y === 3 ? 'KPPPPPPPPK' : row));
+        expect(proposeBoxTop(probe(pmdo), { w: 10, h: 7 })).toEqual({ boxTop: 4, edgeRow: 3, ink: 0x000000 });
+    });
+
+    it(`takes a shaded outline within ${BOX_INK_TOLERANCE} a channel of the ink, and nothing further`, () => {
+        // #202020 is 32 from the black ink; #303030 is 48.
+        const shaded = (key: string) => BOX.map((row, y) => (y === 3 ? `K${key.repeat(8)}K` : row));
+        expect(proposeBoxTop(probe(shaded('S')), { w: 10, h: 7 })?.edgeRow).toBe(3);
+        expect(proposeBoxTop(probe(shaded('T')), { w: 10, h: 7 })).toBeNull();
+    });
+
+    it('rounds the cut to the half display px, like `feet`', () => {
+        // A 24-row frame drawn 16 tall: 6 source rows are 4 display px, 7 are 4.67.
+        const frame = (edge: number) =>
+            probe(Array.from({ length: 24 }, (_, y) => (y === 0 || y === edge || y === 23 ? LINE : WOOD)));
+        expect(proposeBoxTop(frame(5), { w: 16, h: 16 })?.boxTop).toBe(4);
+        expect(proposeBoxTop(frame(6), { w: 16, h: 16 })?.boxTop).toBe(4.5);
+    });
+
+    it("reads a piece's ink off its silhouette edge", () => {
+        expect(outlineInk(real('dresser').image)).toBe(0x3a2115);
+        expect(outlineInk(real('block_blank').image)).toBe(0x635a63);
+        expect(outlineInk(probe(['..', '..']))).toBeNull();
+    });
+
+    it('cuts the real dresser under its top board', () => {
+        const { image, art } = real('dresser');
+        expect(proposeBoxTop(image, art)).toEqual({ boxTop: 6, edgeRow: 8, ink: 0x3a2115 });
+    });
+
+    it('cuts the real counter under its worktop, not under the kettle and the bread on it', () => {
+        // Summed across the row, the kettle's and the bread's outlines next
+        // to the back edge pass 70% at row 7. As one run, only the worktop's
+        // front edge does.
+        const { image, art } = real('kitchen_counter');
+        expect(proposeBoxTop(image, art)).toMatchObject({ boxTop: 10.5, edgeRow: 15 });
+    });
+
+    it("cuts the real stove under its hob, not at its chimney's cap", () => {
+        // Against each row's own width, the chimney's top outline is 100%.
+        const { image, art } = real('stove');
+        expect(proposeBoxTop(image, art)).toMatchObject({ boxTop: 13.5, edgeRow: 19 });
+    });
+
+    it('finds no cut on a shade step or a broken edge — the blocks and the dining table', () => {
+        expect(proposeBoxTop(real('block_blank').image, real('block_blank').art)).toBeNull();
+        expect(proposeBoxTop(real('dining_table').image, real('dining_table').art)).toBeNull();
+    });
+
+    it('measures the stretch of the top strip over its floor', () => {
+        expect(boxStretch(8, { w: 1, h: 1 })).toBe(2);
+        expect(boxStretch(32, { w: 2, h: 2 })).toBe(1);
+    });
+});
+
+describe('the box candidates (doc 58 §2.4)', () => {
+    const all = Object.values(FURNITURE_REGISTRY);
+    const candidates = all.filter(isBoxCandidate).map(def => def.id);
+
+    it("are the doc's 44 rows", () => {
+        expect(candidates.sort()).toEqual(
+            [
+                ...['chest', 'chest_open', 'storage_box', 'crate', 'extra_crates', 'winter_present'],
+                ...['block_blank', 'block_guild', 'block_vault'],
+                ...['bookshelf', 'bookcase_wide', 'extra_bookcase_tall', 'pokeball_shelf', 'plank_shelf'],
+                ...['trophy_shelf', 'dresser', 'extra_dresser_small', 'wardrobe_closet', 'extra_wardrobe_small'],
+                ...['table', 'driftwood_table', 'dining_table', 'plank_table', 'stump_table', 'stump_table_indoors'],
+                ...['chess_table', 'card_table', 'gummi_table', 'pool_table', 'desk_study', 'extra_desk_writing'],
+                ...['crafting_table', 'stove', 'kitchen_stove_small', 'kitchen_counter', 'kitchen_fridge'],
+                ...['kitchen_microwave', 'bath_sink', 'fireplace', 'extra_fireplace_small', 'aquarium'],
+                ...['arcade_cabinet', 'piano_upright', 'market_stall'],
+            ].sort(),
+        );
+    });
+
+    it('name only registry rows in the exception lists', () => {
+        for (const id of [...Object.keys(BOX_BY_NAME), ...Object.keys(NOT_A_BOX), ...PLANNED_TURNAROUNDS]) {
+            expect(getFurnitureDef(id), id).toBeDefined();
+        }
+    });
+
+    it('leave the planned turnarounds out, but not the pilot', () => {
+        expect(isBoxCandidate(getFurnitureDef('kotatsu')!)).toBe(false);
+        expect(PLANNED_TURNAROUNDS.has('driftwood_table')).toBe(false);
+        expect(isBoxCandidate({ ...getFurnitureDef('dresser')!, turnaround: { sheet: 'X', art: { w: 32, h: 25 } } })).toBe(
+            false,
+        );
+    });
+
+    it('are each cut or rejected on the contact sheet, never both', () => {
+        for (const id of candidates) {
+            const cut = getFurnitureDef(id)!.boxTop !== undefined;
+            expect(cut !== id in BOX_CUT_REJECTED, `${id}: write its boxTop or say why not`).toBe(true);
+        }
+        for (const id of Object.keys(BOX_CUT_REJECTED)) expect(candidates, id).toContain(id);
+    });
+
+    it('give a box cut to candidates only', () => {
+        for (const def of all) {
+            if (def.boxTop !== undefined) expect(isBoxCandidate(def), def.id).toBe(true);
+        }
     });
 });
