@@ -28,6 +28,7 @@ import { DUNGEON_REGISTRY } from '../../config/dungeon-registry';
 import { PRESENCE_LOCATIONS } from '../../config/scene-registry';
 import type { ChatKind } from '../chat/chat-protocol';
 import type { WorldRoom } from './world-room';
+import { RHYTHM_ACTIONS } from './rhythm-protocol';
 
 /**
  * Pins `libs/pmd-contracts/src/world.ts` — the Zosma wire (doc 50 §13) —
@@ -144,12 +145,20 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
         });
 
         it('declares nothing on the world room beyond the phase-1 allow-list (#1114)', async () => {
-            // A subset, not an equality: the relay allows an action before
-            // the client sends it (`rhythm`), because an older relay strikes
-            // what it does not know, so the relay ships first.
+            // A subset check, so a relay may allow an action before the
+            // client sends it: an older relay strikes what it does not know,
+            // so the relay ships first.
             const { world } = await join();
             expect(world.size).toBeGreaterThan(0);
             for (const name of world) expect(Object.keys(WORLD_ACTIONS[1]), name).toContain(name);
+        });
+
+        it('declares the Stadium’s rhythm on the world room, under the party’s action name', async () => {
+            const { world, declared } = await join();
+            expect(world).toContain(RHYTHM_ACTIONS.message);
+            expect(declared).toContain(RHYTHM_ACTIONS.message);
+            // Today the client declares the whole allow-list.
+            expect([...world].sort()).toEqual(Object.keys(WORLD_ACTIONS[1]).sort());
         });
 
         it('rides phase 1 as presence (state), chat, emote, the targeted invite pair and the Stadium’s rhythm (msg)', () => {
