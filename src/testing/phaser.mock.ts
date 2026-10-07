@@ -95,14 +95,14 @@ export class TestScene {
 }
 
 /**
- * Phaser's event-name constants, verbatim from the bundle.
+ * Phaser's event-name and loader lifecycle constants, verbatim from the bundle.
  *
  * Reaching for `Phaser.Loader.Events.COMPLETE` is enough to make a spec
  * import the REAL package, and importing it under jsdom throws
  * ("Cannot set properties of null (setting 'fillStyle')") — Phaser probes a
  * canvas at module scope and there is no `canvas` package installed. So the
  * loaders and renderers that legitimately use these constants get them from
- * here instead. They are plain strings and part of Phaser's public API;
+ * here instead. They are plain strings or numbers and part of Phaser's public API;
  * if one ever changes, every spec using it fails at once rather than one
  * quietly asserting the wrong name.
  */
@@ -121,7 +121,12 @@ export const PHASER_EVENTS = {
     },
     Core: { Events: { FOCUS: 'focus', VISIBLE: 'visible', DESTROY: 'destroy' } },
     GameObjects: { Events: { DESTROY: 'destroy' } },
-    Loader: { Events: { COMPLETE: 'complete', FILE_LOAD_ERROR: 'loaderror' } },
+    Loader: {
+        Events: { COMPLETE: 'complete', FILE_LOAD_ERROR: 'loaderror' },
+        // Phaser.Loader lifecycle states (src/loader/const.js), available before any spec extends the mock.
+        LOADER_SHUTDOWN: 4,
+        LOADER_DESTROYED: 5,
+    },
     Animations: {
         Events: {
             ANIMATION_COMPLETE: 'animationcomplete',
