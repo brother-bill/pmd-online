@@ -2258,6 +2258,14 @@
                 "patchwork_quilt_bed": "Cama de retales",
                 "cloth_banner": "Banderín de tela"
             },
+            "sets": {
+                "cottage": "Cabaña del bosque",
+                "cafe": "Café de la esquina",
+                "crystal": "Gruta de cristal",
+                "music": "Sala de música",
+                "spooky": "Salón encantado",
+                "winter": "Refugio invernal"
+            },
             "editor": {
                 "title": "Editor de la casa",
                 "opened": "Editor de la casa abierto. Las flechas mueven el cursor.",
@@ -2491,7 +2499,8 @@
                     "no": "Todavía no"
                 },
                 "slept": "Despiertas con fuerzas renovadas. El jardín sigue su ritmo diario.",
-                "slept-already": "Dormitas un rato y despiertas en la misma tarde. Una noche por día: la siguiente aún no ha llegado."
+                "slept-already": "Dormitas un rato y despiertas en la misma tarde. Una noche por día: la siguiente aún no ha llegado.",
+                "well-rested": "Has descansado de verdad. Tu próxima expedición empieza con una barriga más grande."
             },
             "garden": {
                 "species": {
