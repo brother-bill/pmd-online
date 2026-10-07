@@ -136,7 +136,7 @@ import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../config/spri
 import { LINK_BOX_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef } from '../../../config/item-registry';
 import type { CombatResult } from './combat-resolver';
 import { EventBus, AppEvents } from '../../../events';
-import { hitsAllySide, WEATHER_SETTING_MOVES } from './move-support';
+import { hitsAllySide, strikesOnCast, WEATHER_SETTING_MOVES } from './move-support';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RangeResolver } from './range-resolver';
@@ -2938,11 +2938,7 @@ export class TurnEngine implements TurnEngineContext {
     /** Whether an attack action deals damage (basic attack or a non-Status move). */
     private isDamagingAttack(playerAction: EntityAction): boolean {
         if (!playerAction.moveName) return true; // basic attack
-        try {
-            return getPMDMove(playerAction.moveName)?.category !== 'Status';
-        } catch {
-            return true;
-        }
+        return strikesOnCast(playerAction.moveName);
     }
 
     /** Set per round before the world phase; attack turns pause healing. */

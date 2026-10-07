@@ -243,6 +243,21 @@ export function hitsAllySide(moveName: string): boolean {
     }
 }
 
+/**
+ * Does casting this move strike anybody? False for a Status move, for the
+ * reactive states (their dex category is a damaging one, but the cast only
+ * puts a state on the user) and for Bide, whose cast is the wait. Extra
+ * Striker and the weather double-strike repeat only a cast that does.
+ */
+export function strikesOnCast(moveName: string): boolean {
+    if (DEFENSIVE_STATUS_MOVES[moveName] || moveName === BIDE_MOVE) return false;
+    try {
+        return getPMDMove(moveName).category !== 'Status';
+    } catch {
+        return true;
+    }
+}
+
 /** Keep only implemented moves (order preserved). */
 export function filterImplementedMoves(moves: string[], genNum = 9): string[] {
     return moves.filter(m => isMoveImplemented(m, genNum));

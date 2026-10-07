@@ -21,9 +21,9 @@ describe('arrivalMoves', () => {
     });
 
     it('fills an unknown or unimplemented move from the species fallback, keeping the slot count', async () => {
-        // Fissure is a one-hit KO: never offered in PMD (move-support.ts).
-        expect(isMoveImplemented('Fissure')).toBe(false);
-        const moves = await arrivalMoves('Pikachu', 30, ['thunderbolt', 'notamove', 'fissure']);
+        // Stealth Rock is a team-wide field effect: never offered in PMD (move-support.ts).
+        expect(isMoveImplemented('Stealth Rock')).toBe(false);
+        const moves = await arrivalMoves('Pikachu', 30, ['thunderbolt', 'notamove', 'stealthrock']);
         const fallback = await getDefaultMoveset('Pikachu', 30);
 
         expect(moves).toHaveLength(3);
