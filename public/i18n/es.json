@@ -263,6 +263,9 @@
             }
         },
         "crafting": {
+            "haul": {
+                "learned": "📜 Aprendido: {{name}}"
+            },
             "title": "Fabricación",
             "stations": "Estaciones de fabricación",
             "station": {
@@ -2434,6 +2437,20 @@
                 }
             },
             "resident": {
+                "set": {
+                    "cottage": "Todas estas piezas de la cabaña combinan. Parece un pequeño hogar en el bosque.",
+                    "cafe": "La cafetería ya está completa. Podría sentarme a charlar durante horas.",
+                    "crystal": "Terminaste la colección de cristales. Cada rincón atrapa la luz.",
+                    "music": "Están todas las piezas musicales. ¿Formamos una banda?",
+                    "spooky": "La colección siniestra está completa. Los muebles solo me dan un poquito de miedo.",
+                    "winter": "Las piezas de invierno quedan preciosas juntas. Solo mirarlas me da calor."
+                },
+                "room-mood": {
+                    "cosy": "Esta habitación es acogedora. Creo que me quedaré un rato más.",
+                    "lively": "Hay tanta vida en esta habitación. Me dan ganas de bailar.",
+                    "restful": "Aquí hay paz. Hasta mis pensamientos están descansando.",
+                    "solemn": "Esta habitación me invita a hablar bajito."
+                },
                 "settled": {
                     "1": "La lámpara de la puerta está encendida. En el fondo, una casa no es más que eso.",
                     "2": "Anoche llovió y no entró ni una gota. De maravilla."
@@ -7134,6 +7151,7 @@
                 "dropped-refused": "Se descartó tu movimiento en cola: el piso se está poniendo al día.",
                 "dropped-halt": "Se canceló {{action}}."
             },
+            "rested": "¡Has descansado bien! Tu barriga aguanta {{bonus}} más en esta expedición.",
             "unstuck": {
                 "released": "Desatascar: tus controles vuelven a responder.",
                 "nothing": "Desatascar: no había nada atascado; te toca.",

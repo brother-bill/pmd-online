@@ -6,7 +6,9 @@ import { disposeObject } from '../../shared/lib/three/dispose-object';
 import type { Home3dArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
 import {
     cardYaw,
+    home3dBoxFaces,
     home3dYardShell,
+    type Home3dBox,
     type Home3dCard,
     type Home3dGroundRect,
     type Home3dPiece,
@@ -46,6 +48,7 @@ export interface Home3dYardArt {
 export interface Home3dRoomCounts {
     readonly furniture: number;
     readonly cards: number;
+    readonly boxes: number;
     readonly floorDecals: number;
     readonly wallDecals: number;
 }
@@ -71,10 +74,38 @@ export interface Home3dPieceLook {
 }
 
 /**
- * One piece's mesh — a card, a floor decal or a wall decal, positioned —
- * shared by the room and the cursor's ghost so the two cannot draw a piece
- * differently. Invisible until its picture is in (a flash of tint reads as
- * a bug), its tint if the picture never comes.
+ * A box's four faces as ONE geometry (doc 58 §2.3): eight triangles, UVs
+ * into the piece's one picture and the shade in vertex colours, so a box is
+ * still one mesh, one material and one draw call, as its card was. The turn
+ * is in the vertices; the mesh itself never rotates.
+ */
+export function home3dBoxGeometry(box: Home3dBox): THREE.BufferGeometry {
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const colours: number[] = [];
+    const index: number[] = [];
+    for (const face of home3dBoxFaces(box)) {
+        const first = positions.length / 3;
+        face.corners.forEach((corner, i) => {
+            positions.push(corner.x, corner.y, corner.z);
+            uvs.push(face.uv[i].u, face.uv[i].v);
+            colours.push(face.shade, face.shade, face.shade);
+        });
+        index.push(first, first + 1, first + 2, first, first + 2, first + 3);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+    geometry.setIndex(index);
+    return geometry;
+}
+
+/**
+ * One piece's mesh — a card, a box, a floor decal or a wall decal,
+ * positioned — shared by the room and the cursor's ghost so the two cannot
+ * draw a piece differently. Invisible until its picture is in (a flash of
+ * tint reads as a bug), its tint if the picture never comes.
  */
 export function home3dPieceMesh(
     piece: Home3dPiece,
@@ -91,8 +122,9 @@ export function home3dPieceMesh(
         transparent: ghost,
         opacity: look.opacity ?? 1,
         depthWrite: !ghost,
+        vertexColors: piece.kind === 'box',
     });
-    const geometry = new THREE.PlaneGeometry(piece.w, piece.h);
+    const geometry = piece.kind === 'box' ? home3dBoxGeometry(piece) : new THREE.PlaneGeometry(piece.w, piece.h);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = `home-3d-${piece.kind}:${piece.instanceId}`;
     mesh.userData['furnitureId'] = piece.furnitureId;
@@ -126,9 +158,10 @@ export function home3dPieceMesh(
     return mesh;
 }
 
-/** A piece's identity as drawn: the same instance moved or re-hosted is a new picture. */
+/** A piece's identity as drawn: the same instance moved, re-hosted or turned is a new picture. */
 function pieceKey(piece: Home3dPiece): string {
-    return `${piece.instanceId}@${piece.x},${piece.y},${piece.z}`;
+    const turn = piece.kind === 'box' ? `:r${piece.rot}` : '';
+    return `${piece.instanceId}@${piece.x},${piece.y},${piece.z}${turn}`;
 }
 
 /**
@@ -147,6 +180,8 @@ function pieceKey(piece: Home3dPiece): string {
  * - Standing pieces are CARDS: a plane anchored at its bottom-centre that
  *   turns about the vertical axis only (`faceCamera`), never a
  *   `THREE.Sprite`, which would tip back to meet a camera above it.
+ * - …or BOXES, for a boxy row (doc 58 §2.3): cut from the same picture,
+ *   turned with the piece and never towards the camera.
  * - Floor and rug pieces are decals on the floor, wall pieces decals on the
  *   face.
  *
@@ -185,14 +220,16 @@ export class Home3dRoom {
 
     counts(): Home3dRoomCounts {
         let cards = 0;
+        let boxes = 0;
         let floorDecals = 0;
         let wallDecals = 0;
         for (const { piece } of this.pieces.values()) {
             if (piece.kind === 'card') cards++;
+            else if (piece.kind === 'box') boxes++;
             else if (piece.kind === 'floor') floorDecals++;
             else wallDecals++;
         }
-        return { furniture: this.pieces.size, cards, floorDecals, wallDecals };
+        return { furniture: this.pieces.size, cards, boxes, floorDecals, wallDecals };
     }
 
     /** The standing pieces' meshes, in placement order. */
@@ -383,10 +420,8 @@ export class Home3dRoom {
     private addPiece(piece: Home3dPiece, art: Home3dImageArt | null): PieceVisual {
         const mesh = home3dPieceMesh(piece, art, this.textures, () => !this.disposed && mesh.parent !== null);
         let shadow: THREE.Mesh | null = null;
-        if (piece.kind === 'card') {
-            this.cards.push({ piece, mesh });
-            if (piece.shadow) shadow = this.addShadow(piece.shadow);
-        }
+        if (piece.kind === 'card') this.cards.push({ piece, mesh });
+        if ((piece.kind === 'card' || piece.kind === 'box') && piece.shadow) shadow = this.addShadow(piece.shadow);
         this.group.add(mesh);
         const visual = { piece, mesh, shadow, hasArt: art !== null };
         this.tintPiece(visual);

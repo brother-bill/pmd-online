@@ -3470,6 +3470,7 @@ export class PlotScene extends DistrictScene {
                 const base = this.residentsService.lineKey(
                     { id: resident.id, species: resident.name } as never,
                     dayKey,
+                    this.viewRoom(),
                 );
                 const variant = this.residentsService.speciesVariantKey(base, resident.name);
                 // The variant wins when it exists; a missing key renders AS

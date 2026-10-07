@@ -503,13 +503,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRunState": {
-        "version": 9,
-        "fingerprint": "7cab52eb",
+        "version": 10,
+        "fingerprint": "37fca820",
         "previous": {
-            "version": 8,
-            "commit": "c61a097e",
+            "version": 9,
+            "commit": "e8cbf95b",
             "schema": {
-                "version": 8,
+                "version": 9,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -588,6 +588,12 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                     },
                     "raidWeekKey": {
                         "type": "string"
+                    },
+                    "rescueCode": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "updatedAt": {
                         "type": "string"

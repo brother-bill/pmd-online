@@ -40,7 +40,8 @@ interface Bar {
  *   verdict is a shape and not a colour (1.4.1). The words are the editor
  *   panel's ("Blocked: …"), as in 2D.
  * - **The ghost** is the piece in hand, see-through, standing where it
- *   would be placed: a card turned to the camera like the room's cards.
+ *   would be placed: a card turned to the camera like the room's cards, or
+ *   a box like the room's boxes (`home3dPieceMesh` draws both).
  */
 export class Home3dCursor {
     readonly group = new THREE.Group();
@@ -81,7 +82,9 @@ export class Home3dCursor {
         this.state = state;
         this.group.visible = state !== null;
         const ghost = state?.ghost ?? null;
-        const key = ghost ? `${ghost.piece.furnitureId}:${ghost.piece.kind}:${ghost.piece.w}x${ghost.piece.h}:${ghost.piece.flipX}` : '';
+        // A box's turn is in its vertices, so a turned box is a new ghost.
+        const turn = ghost?.piece.kind === 'box' ? `:r${ghost.piece.rot}` : '';
+        const key = ghost ? `${ghost.piece.furnitureId}:${ghost.piece.kind}:${ghost.piece.w}x${ghost.piece.h}:${ghost.piece.flipX}${turn}` : '';
         if (key !== this.ghostKey) {
             if (this.ghost) disposeObject(this.ghost);
             this.ghost = null;

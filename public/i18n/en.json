@@ -1148,6 +1148,9 @@
             }
         },
         "crafting": {
+            "haul": {
+                "learned": "📜 Learned: {{name}}"
+            },
             "title": "Crafting",
             "stations": "Crafting stations",
             "station": {
@@ -3319,6 +3322,20 @@
                 }
             },
             "resident": {
+                "set": {
+                    "cottage": "All these cottage pieces belong together. It feels like a little woodland home.",
+                    "cafe": "The café is all here now. I could sit and chat for hours.",
+                    "crystal": "You finished the crystal collection. Every corner catches the light.",
+                    "music": "All the music pieces are here. Shall we start a band?",
+                    "spooky": "The spooky collection is complete. I am only a little afraid of the furniture.",
+                    "winter": "The winter pieces look lovely together. I feel warmer just looking at them."
+                },
+                "room-mood": {
+                    "cosy": "This room is cosy. I think I will stay a little longer.",
+                    "lively": "There is so much life in this room. I feel like dancing.",
+                    "restful": "It is peaceful here. Even my thoughts are taking a rest.",
+                    "solemn": "This room makes me want to speak softly."
+                },
                 "settled": {
                     "1": "The lamp by the door is lit. That is all a house is, really.",
                     "2": "It rained last night and none of it came in. Marvellous."
@@ -7136,6 +7153,7 @@
                 "dropped-refused": "Your queued move was dropped: the floor is catching up.",
                 "dropped-halt": "{{action}} was cancelled."
             },
+            "rested": "Well rested! Your Belly can hold {{bonus}} more this expedition.",
             "unstuck": {
                 "released": "Unstuck: your controls are free again.",
                 "nothing": "Unstuck: nothing was stuck — it’s your move.",

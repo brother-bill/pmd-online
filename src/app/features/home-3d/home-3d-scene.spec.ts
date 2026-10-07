@@ -1,13 +1,28 @@
+import type { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
+import { home3dActors } from './home-3d-actors';
+import type { Home3dRoomFrame } from '../../core/services/home/home-3d-overlay.service';
+import { Home3dActorBillboards } from './home-3d-scene';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import { FURNITURE_REGISTRY, getFurnitureDef } from '../../shared/config/furniture-registry';
+import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../shared/config/furniture-registry';
+import { HOME_3D } from '../../shared/config/home-3d.config';
 import { BALANCE } from '../../shared/config/balance.config';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
+import { ObjectFrameType } from '../../shared/types/dungeon-object-types';
 import { yardGroundCut } from '../../shared/lib/home/yard-ground';
 import type { Home3dArt, Home3dImageArt } from './home-3d-art';
 import { Home3dCursor } from './home-3d-cursor';
-import { home3dCursorRect, home3dPiece, home3dPieces, home3dShell, home3dYardShell, type Home3dPiece } from './home-3d-layout';
+import {
+    home3dCursorRect,
+    home3dPiece,
+    home3dPieces,
+    home3dShell,
+    home3dYardShell,
+    type Home3dBox,
+    type Home3dDefLookup,
+    type Home3dPiece,
+} from './home-3d-layout';
 import { Home3dRoom, type Home3dTextureSource, type Home3dYardArt } from './home-3d-room';
 
 /**
@@ -20,16 +35,48 @@ import { Home3dRoom, type Home3dTextureSource, type Home3dYardArt } from './home
 const wallDef = Object.values(FURNITURE_REGISTRY).find(def => def.layer === 'wall' && !def.placeholder)!;
 const rugDef = Object.values(FURNITURE_REGISTRY).find(def => def.layer === 'rug')!;
 
+// Pin the standing art and kinds independently of registry box cuts.
+const CARD: FurnitureDef = {
+    id: 'fixture_card',
+    name: 'Fixture card',
+    label: 'Fixture card',
+    nameKey: 'fixture.card',
+    frameType: ObjectFrameType.Single,
+    baseTexture: 'Fixture_Card.None',
+    footprint: { w: 1, h: 1 },
+    art: { w: 16, h: 24 },
+    layer: 'object',
+    rotations: 4,
+    size: 'small',
+    category: 'seating',
+    source: 'wares',
+    shopWeight: 0,
+    tint: 0x8a6a3e,
+    itemTexture: 'fixture',
+};
+const CARD_TABLE: FurnitureDef = {
+    ...CARD,
+    id: 'fixture_table',
+    baseTexture: 'Fixture_Table.None',
+    footprint: { w: 2, h: 2 },
+    art: { w: 32, h: 32 },
+};
+const fixtureDefs: Home3dDefLookup = id => {
+    if (id === CARD.id) return CARD;
+    if (id === CARD_TABLE.id) return CARD_TABLE;
+    return getFurnitureDef(id);
+};
+
 let counter = 0;
 function item(furnitureId: string, x: number, y: number): PlacedItem {
-    return { instanceId: `${furnitureId}-${++counter}`, furnitureId, x, y, rot: 0, layer: getFurnitureDef(furnitureId)!.layer };
+    return { instanceId: `${furnitureId}-${++counter}`, furnitureId, x, y, rot: 0, layer: fixtureDefs(furnitureId)!.layer };
 }
 
 const ROOM: RoomLayout = {
     id: 'main',
     w: 8,
     h: 6,
-    placed: [item('chair_wood', 1, 2), item('table', 4, 2), item(wallDef.id, 2, 0), item(rugDef.id, 1, 3)],
+    placed: [item(CARD.id, 1, 2), item(CARD_TABLE.id, 4, 2), item(wallDef.id, 2, 0), item(rugDef.id, 1, 3)],
 };
 
 /** Every load resolves to a fresh texture, or fails for the arts listed. */
@@ -48,7 +95,7 @@ const SURFACE: Home3dArt = { kind: 'atlas', base: 'tilesets/TemporalTower/dungeo
 const WALL: Home3dArt = { kind: 'atlas', base: 'tilesets/DarknightRelic/dungeon-atlas', frame: 'tileset_0_wall_0' };
 
 function build(source = textures(), furniture?: (piece: Home3dPiece) => Home3dImageArt | null): Home3dRoom {
-    return new Home3dRoom(home3dShell(ROOM), home3dPieces(ROOM), {
+    return new Home3dRoom(home3dShell(ROOM), home3dPieces(ROOM, fixtureDefs), {
         floor: { art: SURFACE, repeatY: 1 },
         wall: { art: WALL, repeatY: 2 },
         trim: 0x8a6a3e,
@@ -69,7 +116,7 @@ function named(room: Home3dRoom, prefix: string): THREE.Mesh[] {
 describe('Home3dRoom — the room the 3D view draws', () => {
     it('draws every placed piece, by kind: cards for standing pieces, decals for rugs and wall art', () => {
         const room = build();
-        expect(room.counts()).toEqual({ furniture: 4, cards: 2, floorDecals: 1, wallDecals: 1 });
+        expect(room.counts()).toEqual({ furniture: 4, cards: 2, boxes: 0, floorDecals: 1, wallDecals: 1 });
         expect(named(room, 'home-3d-card:')).toHaveLength(2);
         expect(named(room, 'home-3d-floor:')).toHaveLength(1);
         expect(named(room, 'home-3d-wall:')).toHaveLength(1);
@@ -112,16 +159,16 @@ describe('Home3dRoom — the room the 3D view draws', () => {
     });
 
     it('keeps a piece hidden until its picture arrives, and shows its tint if it never does', async () => {
-        const source = textures(art => art.kind === 'image' && art.image.includes('Chair_Wood'));
+        const source = textures(art => art.kind === 'image' && art.image === `objects/${CARD.baseTexture}.png`);
         const room = build(source);
-        const chair = named(room, 'home-3d-card:').find(mesh => mesh.userData['furnitureId'] === 'chair_wood')!;
+        const chair = named(room, 'home-3d-card:').find(mesh => mesh.userData['furnitureId'] === CARD.id)!;
         expect(chair.visible).toBe(false);
         await settle();
         expect(chair.visible).toBe(true);
         const material = chair.material as THREE.MeshBasicMaterial;
         expect(material.map).toBeNull();
-        expect(material.color.getHex()).toBe(getFurnitureDef('chair_wood')!.tint);
-        const table = named(room, 'home-3d-card:').find(mesh => mesh.userData['furnitureId'] === 'table')!;
+        expect(material.color.getHex()).toBe(CARD.tint);
+        const table = named(room, 'home-3d-card:').find(mesh => mesh.userData['furnitureId'] === CARD_TABLE.id)!;
         expect((table.material as THREE.MeshBasicMaterial).map).not.toBeNull();
     });
 
@@ -161,15 +208,15 @@ describe('Home3dRoom — the room follows the editor (ticket #1583, step 3)', ()
     it('adds a placed piece and drops a removed one, keeping every piece that did not move', () => {
         const room = build();
         const before = named(room, 'home-3d-card:');
-        const chair = before.find(mesh => mesh.userData['furnitureId'] === 'chair_wood')!;
-        const lamp = item('chair_wood', 6, 4);
-        const next: RoomLayout = { ...ROOM, placed: [...ROOM.placed.filter(p => p.furnitureId !== 'table'), lamp] };
-        room.sync(home3dPieces(next));
+        const chair = before.find(mesh => mesh.userData['furnitureId'] === CARD.id)!;
+        const lamp = item(CARD.id, 6, 4);
+        const next: RoomLayout = { ...ROOM, placed: [...ROOM.placed.filter(p => p.furnitureId !== CARD_TABLE.id), lamp] };
+        room.sync(home3dPieces(next, fixtureDefs));
         const after = named(room, 'home-3d-card:');
-        expect(room.counts()).toEqual({ furniture: 4, cards: 2, floorDecals: 1, wallDecals: 1 });
+        expect(room.counts()).toEqual({ furniture: 4, cards: 2, boxes: 0, floorDecals: 1, wallDecals: 1 });
         expect(after).toContain(chair);
         expect(after.some(mesh => mesh.name === `home-3d-card:${lamp.instanceId}`)).toBe(true);
-        expect(after.some(mesh => mesh.userData['furnitureId'] === 'table')).toBe(false);
+        expect(after.some(mesh => mesh.userData['furnitureId'] === CARD_TABLE.id)).toBe(false);
         expect(room.instanceIds()).toEqual(next.placed.map(p => p.instanceId));
         // The cards that turn to the camera are the ones drawn.
         expect(room.cardMeshes()).toHaveLength(2);
@@ -179,12 +226,15 @@ describe('Home3dRoom — the room follows the editor (ticket #1583, step 3)', ()
         const room = build();
         const shadows = room.group.getObjectByName('home-3d-shadows')!;
         const shadowCount = shadows.children.length;
-        const table = named(room, 'home-3d-card:').find(mesh => mesh.userData['furnitureId'] === 'table')!;
+        const table = named(room, 'home-3d-card:').find(mesh => mesh.userData['furnitureId'] === CARD_TABLE.id)!;
         const disposed = vi.fn();
         table.geometry.addEventListener('dispose', disposed);
-        room.sync(home3dPieces({ ...ROOM, placed: ROOM.placed.filter(p => p.furnitureId !== 'table') }));
+        const materialDisposed = vi.fn();
+        (table.material as THREE.MeshBasicMaterial).addEventListener('dispose', materialDisposed);
+        room.sync(home3dPieces({ ...ROOM, placed: ROOM.placed.filter(p => p.furnitureId !== CARD_TABLE.id) }, fixtureDefs));
         expect(disposed).toHaveBeenCalledOnce();
         expect(table.parent).toBeNull();
+        expect(materialDisposed).toHaveBeenCalledOnce();
         expect(shadows.children.length).toBe(shadowCount - 1);
     });
 });
@@ -250,8 +300,8 @@ describe('Home3dCursor — the editor cursor in 3D (WCAG 2.4.11, 1.4.1)', () => 
 
     it('carries the piece in hand as a see-through ghost card, turned to the camera', () => {
         const { c } = cursor();
-        const candidate = { ...item('chair_wood', 3, 2), instanceId: 'home-3d-ghost' };
-        const piece = home3dPiece(ROOM, candidate)!;
+        const candidate = { ...item(CARD.id, 3, 2), instanceId: 'home-3d-ghost' };
+        const piece = home3dPiece(ROOM, candidate, fixtureDefs)!;
         c.set({ rect: home3dCursorRect(ROOM, { x: 3, y: 2 }, 1, 1), valid: true, ghost: { piece, art: null } });
         c.frame(0.01, 4, 6);
         const ghost = c.ghostMesh!;
@@ -263,7 +313,7 @@ describe('Home3dCursor — the editor cursor in 3D (WCAG 2.4.11, 1.4.1)', () => 
         expect(ghost.position.x).toBeCloseTo(piece.kind === 'card' ? piece.x : 0, 12);
         expect(ghost.rotation.y).not.toBe(0);
         // Moving the cursor moves the same ghost; empty hands drop it.
-        const moved = home3dPiece(ROOM, { ...candidate, x: 5 })!;
+        const moved = home3dPiece(ROOM, { ...candidate, x: 5 }, fixtureDefs)!;
         c.set({ rect: home3dCursorRect(ROOM, { x: 5, y: 2 }, 1, 1), valid: true, ghost: { piece: moved, art: null } });
         expect(c.ghostMesh).toBe(ghost);
         expect(ghost.position.x).toBeCloseTo(moved.kind === 'card' ? moved.x : 0, 12);
@@ -280,6 +330,103 @@ describe('Home3dCursor — the editor cursor in 3D (WCAG 2.4.11, 1.4.1)', () => 
         parent.add(c.group);
         c.dispose();
         expect(c.group.parent).toBeNull();
+    });
+});
+
+/**
+ * A boxy piece is a box (doc 58 §2.3, ticket H58-F2). The same fixture
+ * table draws as a card without a cut and as a box with one.
+ */
+describe('Home3dRoom — a boxy piece is one box mesh (doc 58 §2.3)', () => {
+    const TABLE: FurnitureDef = { ...CARD_TABLE, boxTop: 10 };
+    const defs: Home3dDefLookup = id => (id === CARD_TABLE.id ? TABLE : fixtureDefs(id));
+    const table = ROOM.placed.find(p => p.furnitureId === CARD_TABLE.id)!;
+
+    function buildBoxes(layout: RoomLayout = ROOM, source = textures()): Home3dRoom {
+        return new Home3dRoom(home3dShell(layout), home3dPieces(layout, defs), {
+            floor: { art: SURFACE, repeatY: 1 },
+            wall: { art: WALL, repeatY: 2 },
+            trim: 0x8a6a3e,
+            furniture: piece => (piece.sheet ? { kind: 'image', image: `objects/${piece.sheet}.png`, region: null } : null),
+        }, source);
+    }
+
+    it('draws the table as a box, the rest as before', () => {
+        const room = buildBoxes();
+        expect(room.counts()).toEqual({ furniture: 4, cards: 1, boxes: 1, floorDecals: 1, wallDecals: 1 });
+        expect(named(room, 'home-3d-box:')).toHaveLength(1);
+        expect(room.cardMeshes().map(mesh => mesh.userData['furnitureId'])).toEqual([CARD.id]);
+    });
+
+    it('is one mesh of four quads, one material and one texture: still one draw call per piece', async () => {
+        const source = textures();
+        const room = buildBoxes(ROOM, source);
+        await settle();
+        // Every piece is exactly one furniture mesh.
+        const pieces = ['home-3d-card:', 'home-3d-box:', 'home-3d-floor:', 'home-3d-wall:'].flatMap(prefix => named(room, prefix));
+        expect(pieces).toHaveLength(ROOM.placed.length);
+        const box = named(room, 'home-3d-box:')[0];
+        expect(box.userData['furnitureId']).toBe(CARD_TABLE.id);
+        expect(box.geometry).toBeInstanceOf(THREE.BufferGeometry);
+        expect(box.geometry.getAttribute('position').count).toBe(16);
+        expect(box.geometry.getAttribute('uv').count).toBe(16);
+        expect(box.geometry.getIndex()!.count).toBe(4 * 6);
+        expect(Array.isArray(box.material)).toBe(false);
+        const material = box.material as THREE.MeshBasicMaterial;
+        expect(material.vertexColors).toBe(true);
+        expect(material.alphaTest).toBe(0.5);
+        expect(material.map).toBeInstanceOf(THREE.Texture);
+        expect(box.visible).toBe(true);
+        // One picture loaded for it, the same file its card drew.
+        expect(source.loads.filter(art => art.kind === 'image' && art.image === `objects/${TABLE.baseTexture}.png`)).toHaveLength(1);
+        // The shade is in the vertex colours: the right side's four corners at 0.8.
+        const colours = Array.from(box.geometry.getAttribute('color').array as Float32Array);
+        const shades = Array.from({ length: 16 }, (_, i) => colours[i * 3]);
+        expect(shades.filter(v => Math.abs(v - HOME_3D.boxShade) < 1e-6)).toHaveLength(4);
+        expect(shades.filter(v => v === 1)).toHaveLength(12);
+    });
+
+    it('stands on its footprint and never turns to the camera', () => {
+        const room = buildBoxes();
+        const box = named(room, 'home-3d-box:')[0];
+        const piece = home3dPiece(ROOM, table, defs) as Home3dBox;
+        expect(box.position.toArray()).toEqual([piece.x, 0, piece.z]);
+        room.faceCamera(6, 9);
+        expect(box.rotation.toArray().slice(0, 3)).toEqual([0, 0, 0]);
+        box.geometry.computeBoundingBox();
+        expect(box.geometry.boundingBox!.min.y).toBeCloseTo(0, 6);
+        expect(box.geometry.boundingBox!.max.y).toBeCloseTo(piece.height, 6);
+    });
+
+    it('rebuilds a box turned where it stands', () => {
+        const room = buildBoxes();
+        const before = named(room, 'home-3d-box:')[0];
+        const turned: RoomLayout = { ...ROOM, placed: ROOM.placed.map(p => (p === table ? { ...p, rot: 2 as const } : p)) };
+        room.sync(home3dPieces(turned, defs));
+        const after = named(room, 'home-3d-box:');
+        expect(after).toHaveLength(1);
+        expect(after[0]).not.toBe(before);
+        expect(before.parent).toBeNull();
+    });
+
+    it('carries a held box as a see-through ghost box, turned with the piece', () => {
+        const c = new Home3dCursor(ROOM, textures());
+        const candidate: PlacedItem = { ...table, instanceId: 'home-3d-ghost', x: 1, y: 3 };
+        const piece = home3dPiece(ROOM, candidate, defs)!;
+        c.set({ rect: home3dCursorRect(ROOM, { x: 1, y: 3 }, 2, 2), valid: true, ghost: { piece, art: null } });
+        c.frame(0.01, 4, 6);
+        const ghost = c.ghostMesh!;
+        expect(ghost.geometry.getAttribute('position').count).toBe(16);
+        const material = ghost.material as THREE.MeshBasicMaterial;
+        expect(material.transparent).toBe(true);
+        expect(material.opacity).toBe(HOME_3D.cursor.ghostOpacity);
+        expect(ghost.rotation.y).toBe(0);
+        // Turning the piece in hand builds the turned box.
+        const turned = home3dPiece(ROOM, { ...candidate, rot: 1 }, defs)!;
+        c.set({ rect: home3dCursorRect(ROOM, { x: 1, y: 3 }, 2, 2), valid: true, ghost: { piece: turned, art: null } });
+        expect(c.ghostMesh).not.toBe(ghost);
+        expect(c.ghostMesh!.geometry.getAttribute('position').count).toBe(16);
+        c.dispose();
     });
 });
 
@@ -371,3 +518,48 @@ describe('Home3dRoom — the yard is outdoors (owner playtest 2026-10-07)', () =
         expect((pot.material as THREE.MeshBasicMaterial).color.getHex()).toBe(0xffffff);
     });
 });
+
+describe('Home3dActorBillboards — live room actors', () => {
+    it('loads once per id, updates in place, disposes departures and frees every remaining actor', async () => {
+        const actors = home3dActors(ROOM, actorFrame());
+        const registry = new Home3dActorBillboards();
+        const load = vi.fn(async () => ({ dispose: vi.fn() }) as unknown as PmdBillboard);
+        registry.sync(actors, load);
+        await Promise.resolve();
+        const mounted = registry.billboards();
+        expect(load).toHaveBeenCalledTimes(3);
+        registry.sync(actors.map(actor => ({ ...actor, moving: true, animation: 'Walk' })), load);
+        expect(load).toHaveBeenCalledTimes(3);
+        expect(registry.billboards()[0].billboard).toBe(mounted[0].billboard);
+        expect(registry.billboards()[0].actor.animation).toBe('Walk');
+        registry.sync(actors.slice(1), load);
+        expect(mounted[0].billboard.dispose).toHaveBeenCalledOnce();
+        registry.dispose();
+        registry.dispose();
+        for (const entry of mounted) expect(entry.billboard.dispose).toHaveBeenCalledOnce();
+        expect(registry.ids()).toEqual([]);
+    });
+
+    it('disposes a late load after leaving, replacing a coat or disposing the scene', async () => {
+        const actor = home3dActors(ROOM, actorFrame())[0];
+        for (const action of ['leave', 'coat', 'dispose']) {
+            const registry = new Home3dActorBillboards();
+            let finish!: (billboard: PmdBillboard) => void;
+            registry.sync([actor], () => new Promise(resolve => { finish = resolve; }));
+            if (action === 'leave') registry.sync([], () => Promise.reject(new Error('unused')));
+            else if (action === 'coat') registry.sync([{ ...actor, variant: {} }], () => Promise.reject(new Error('missing')));
+            else registry.dispose();
+            const billboard = { dispose: vi.fn() } as unknown as PmdBillboard;
+            finish(billboard);
+            await Promise.resolve();
+            expect(billboard.dispose).toHaveBeenCalledOnce();
+            expect(registry.billboards()).toEqual([]);
+            registry.dispose();
+        }
+    });
+});
+
+function actorFrame(): Home3dRoomFrame {
+    const actor = { species: 'Pikachu', variant: { shiny: true }, x: 0, y: 0, dir: 'down' as const, moving: false };
+    return { roomId: 'main', leader: { ...actor, running: false, sitting: false }, ghosts: [{ ...actor, id: 'peer' }], residents: [{ ...actor, id: 'resident' }], prompt: null };
+}

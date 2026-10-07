@@ -1,4 +1,5 @@
 import { clearMoney } from '../../../core/scenes/dungeon/expedition-settlement';
+import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
 import { BALANCE } from '../../config/balance.config';
 import {
     DUNGEON_REGISTRY,
@@ -16,6 +17,10 @@ import {
     haulRolls,
 } from './material-haul';
 
+function materialsFor(tags: readonly ThemeTag[], floors: number, seed: number) {
+    return haulFor(tags, floors, seed, 'test-dungeon', new Set()).materials;
+}
+
 const HAUL = BALANCE.crafting.haul;
 const TAGS = Object.keys(HAUL.table) as ThemeTag[];
 
@@ -26,11 +31,11 @@ function totalQty(haul: { qty: number }[]): number {
 describe('material haul (doc 53 §2.1)', () => {
     it('is a pure function of (themeTags, floorsCleared, runSeed)', () => {
         for (let seed = 0; seed < 50; seed++) {
-            expect(haulFor(['cave', 'rock'], 12, seed)).toEqual(haulFor(['cave', 'rock'], 12, seed));
+            expect(materialsFor(['cave', 'rock'], 12, seed)).toEqual(materialsFor(['cave', 'rock'], 12, seed));
         }
         // …and the seed matters: fifty runs of one dungeon do not all pay the same.
         const distinct = new Set(
-            Array.from({ length: 50 }, (_, seed) => JSON.stringify(haulFor(['cave'], 12, seed))),
+            Array.from({ length: 50 }, (_, seed) => JSON.stringify(materialsFor(['cave'], 12, seed))),
         );
         expect(distinct.size).toBeGreaterThan(1);
     });
@@ -39,7 +44,7 @@ describe('material haul (doc 53 §2.1)', () => {
         seedGameplayRng(0x5eed);
         const expected = [gameplayRng(), gameplayRng(), gameplayRng()];
         seedGameplayRng(0x5eed);
-        for (let seed = 0; seed < 20; seed++) haulFor(['forest', 'mountain'], 20, seed);
+        for (let seed = 0; seed < 20; seed++) materialsFor(['forest', 'mountain'], 20, seed);
         expect([gameplayRng(), gameplayRng(), gameplayRng()]).toEqual(expected);
     });
 
@@ -53,8 +58,8 @@ describe('material haul (doc 53 §2.1)', () => {
         // The stream is a prefix: the first rolls of a long clear are the
         // whole haul of a short one, so each material can only grow.
         for (let seed = 0; seed < 50; seed++) {
-            const short = haulFor(['cave'], 5, seed);
-            const long = haulFor(['cave'], 25, seed);
+            const short = materialsFor(['cave'], 5, seed);
+            const long = materialsFor(['cave'], 25, seed);
             for (const entry of short) {
                 const after = long.find(e => e.itemId === entry.itemId);
                 expect(after?.qty ?? 0, `${seed}:${entry.itemId}`).toBeGreaterThanOrEqual(entry.qty);
@@ -68,7 +73,7 @@ describe('material haul (doc 53 §2.1)', () => {
             const rolls = haulRolls(def.floors);
             const pool = new Set(haulPool(def.themeTags).map(entry => entry.itemId));
             for (let seed = 0; seed < 10; seed++) {
-                const haul = haulFor(def.themeTags, def.floors, seed);
+                const haul = materialsFor(def.themeTags, def.floors, seed);
                 const qty = totalQty(haul);
                 expect(qty, def.id).toBeGreaterThanOrEqual(rolls * HAUL.qtyMin);
                 expect(qty, def.id).toBeLessThanOrEqual(rolls * HAUL.qtyMax);
@@ -97,7 +102,7 @@ describe('material haul (doc 53 §2.1)', () => {
         expect(haulPool(['jungle', 'forest']).find(e => e.itemId === 'twigs')?.weight).toBe(
             HAUL.weight.common,
         );
-        expect(haulFor([], 10, 1)).toEqual([]);
+        expect(materialsFor([], 10, 1)).toEqual([]);
     });
 
     it('themes every ThemeTag, with registry materials only', () => {
@@ -128,5 +133,63 @@ describe('material haul (doc 53 §2.1)', () => {
 
     it('mints one grant id per material per run', () => {
         expect(haulGrantId('tiny-woods', 1234, 'wood')).toBe('haul:tiny-woods:1234:wood');
+    });
+});
+
+describe('biome recipe discovery', () => {
+    const tags: readonly ThemeTag[] = ['forest', 'cave'];
+    const candidates = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll' &&
+        recipe.themeTags?.some(tag => tags.includes(tag)));
+    const roll = (seed: number, known: ReadonlySet<string> = new Set(), id = 'tiny-woods') =>
+        haulFor(tags, 5, seed, id, known);
+
+    it('is deterministic per dungeon, seed and known set, with rare successful rolls', () => {
+        const drops = new Set<string>();
+        let misses = 0;
+        let changedDungeon = false;
+        for (let seed = 0; seed < 1000; seed++) {
+            const haul = roll(seed);
+            expect(haul).toEqual(roll(seed));
+            if (haul.scroll) {
+                drops.add(haul.scroll);
+                expect(candidates.some(recipe => recipe.id === haul.scroll)).toBe(true);
+            } else misses++;
+            if (haul.scroll !== roll(seed, new Set(), 'other-dungeon').scroll) changedDungeon = true;
+        }
+        expect(drops.size).toBeGreaterThan(1);
+        expect(misses).toBeGreaterThan(900);
+        expect(changedDungeon).toBe(true);
+    });
+
+    it('never picks a known recipe, and teaches the last unknown one on a successful roll', () => {
+        const remaining = candidates[0].id;
+        const known = new Set(CRAFT_RECIPES.map(recipe => recipe.id).filter(id => id !== remaining));
+        const drops = Array.from({ length: 1000 }, (_, seed) => roll(seed, known).scroll).filter(Boolean);
+        expect(drops.length).toBeGreaterThan(0);
+        expect(new Set(drops)).toEqual(new Set([remaining]));
+    });
+
+    it('drops nothing when no matching unknown scroll remains, without changing materials', () => {
+        const known = new Set(candidates.map(recipe => recipe.id));
+        for (let seed = 0; seed < 100; seed++) {
+            expect(roll(seed, known).scroll).toBeUndefined();
+            expect(roll(seed, known).materials).toEqual(roll(seed).materials);
+            expect(haulFor([], 5, seed, 'tiny-woods', new Set()).scroll).toBeUndefined();
+        }
+    });
+
+    it('leaves the combat RNG stream untouched, including discovery', () => {
+        seedGameplayRng(123);
+        const next = gameplayRng();
+        seedGameplayRng(123);
+        for (let seed = 0; seed < 100; seed++) roll(seed);
+        expect(gameplayRng()).toBe(next);
+    });
+
+    it('tags every scroll recipe and leaves starters out of discovery', () => {
+        for (const recipe of CRAFT_RECIPES) {
+            if (recipe.learn === 'scroll') expect(recipe.themeTags?.length, recipe.id).toBeGreaterThan(0);
+            else expect(recipe.themeTags, recipe.id).toBeUndefined();
+        }
     });
 });

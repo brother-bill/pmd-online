@@ -4,6 +4,11 @@ import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { clampHomeTier } from '../../../shared/config/home.config';
+import { furnitureSetsIn } from '../../../shared/lib/home/furniture-sets';
+import { resolveRoomEffects } from '../../../shared/lib/home/room-effects';
+import type { RoomLayout } from '../../../shared/lib/home/placement';
+import type { FurnitureSetId } from '../../../shared/config/furniture-sets.config';
+import type { RoomMood } from '../../../shared/config/room-effects.config';
 import type { PmdRosterEntry } from '../database/database.service';
 
 /**
@@ -118,9 +123,23 @@ export class HomeResidentsService {
      * (doc 22 §7). Species variants follow doc 13 §13: the caller tries
      * `<key>.species_<slug>` first and falls back to the plain key.
      */
-    lineKey(entry: PmdRosterEntry, dayKey: string, lineCount = RESIDENT_LINES): string {
+    lineKey(
+        entry: PmdRosterEntry,
+        dayKey: string,
+        roomOrLineCount: RoomLayout | number | undefined = undefined,
+    ): string {
+        const room = typeof roomOrLineCount === 'number' ? undefined : roomOrLineCount;
+        const lineCount = typeof roomOrLineCount === 'number' ? roomOrLineCount : RESIDENT_LINES;
         const moods = RESIDENT_MOODS;
         const seed = hashString(`${dayKey}:${entry.id}`);
+        const context = furnitureSetsIn(room)
+            .filter(progress => progress.complete)
+            .map(progress => SET_LINES[progress.set.id]);
+        const roomMood = resolveRoomEffects(room).mood;
+        if (roomMood) context.push(ROOM_MOOD_LINES[roomMood]);
+        // Keep today's original rotation as one option, even in a finished room.
+        const choice = seed % (context.length + 1);
+        if (choice < context.length) return context[choice];
         const mood = moods[seed % moods.length];
         const line = (Math.floor(seed / moods.length) % lineCount) + 1;
         return `story.home.resident.${mood}.${line}`;
@@ -130,6 +149,22 @@ export class HomeResidentsService {
         return `${key}.species_${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
     }
 }
+
+// Explicit keys keep this closed vocabulary in the i18n literal-key scan.
+const SET_LINES: Record<FurnitureSetId, string> = {
+    cottage: 'story.home.resident.set.cottage',
+    cafe: 'story.home.resident.set.cafe',
+    crystal: 'story.home.resident.set.crystal',
+    music: 'story.home.resident.set.music',
+    spooky: 'story.home.resident.set.spooky',
+    winter: 'story.home.resident.set.winter',
+};
+const ROOM_MOOD_LINES: Record<RoomMood, string> = {
+    cosy: 'story.home.resident.room-mood.cosy',
+    lively: 'story.home.resident.room-mood.lively',
+    restful: 'story.home.resident.room-mood.restful',
+    solemn: 'story.home.resident.room-mood.solemn',
+};
 
 /** Moods rotate on the day key; adding one is content, not code. */
 export const RESIDENT_MOODS = ['settled', 'restless', 'fond'] as const;
