@@ -34,6 +34,7 @@ import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 import { spriteLoadMeter } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
 import { ACCESSORIES } from '../../../shared/config/accessories.config';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { AppearanceService } from '../appearance/appearance.service';
 import type { IDungeonAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { SceneService } from '../scene/scene.service';
@@ -1975,6 +1976,21 @@ export class TestApiService {
             }),
             /** A keyboard lane press (`RhythmService.press`), judged against the song clock. */
             rhythmPress: (lane: RhythmLane) => this.rhythm.press(lane),
+            /** Lobby actions use the overlay's service path, without canvas clicks. */
+            rhythmOpenLobby: () => this.rhythm.openLobby(),
+            rhythmSetReady: (ready: boolean) => this.rhythm.setReady(ready),
+            rhythmStartLobby: () => this.rhythm.startLobby(),
+            /** The pre-lobby party path: start now, or join the advertised song late. */
+            rhythmStart: () => this.rhythm.start(),
+            rhythmQuit: () => this.rhythm.quit(),
+            rhythmClose: () => this.rhythm.close(),
+            rhythmLobby: () => ({
+                lobby: this.rhythm.lobby(),
+                roomRun: this.rhythm.roomRun(),
+                syncStatus: this.rhythm.syncStatus(),
+            }),
+            /** A Map must become entries to survive browser-probe serialisation. */
+            rhythmPeerHits: () => [...this.rhythm.peerHits()].map(([peerId, hits]) => ({ peerId, hits })),
             /**
              * The SHARED run as the Stadium session holds it: `activeRun`
              * (its `runId`, coordinator and our role) and the scoreboard
@@ -1984,6 +2000,11 @@ export class TestApiService {
             rhythmSession: () => ({
                 activeRun: this.rhythm.activeRun(),
                 participants: this.rhythm.participants(),
+                songMs: this.rhythm.songMs(),
+                phase: this.rhythm.phase(),
+                snapshot: this.rhythm.snapshot(),
+                resultRunId: this.rhythm.resultRunId(),
+                clockMaxRttMs: BALANCE.stadiumSync.clockMaxRttMs,
             }),
 
             /**
