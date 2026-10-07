@@ -73,7 +73,16 @@ export { pmdLevelUpMoves, pmdMovesLearnedAt, pmdDefaultMoveset } from './pmd-lea
 
 // Damage calculator
 export { calculatePMDDamage } from './pmd-damage';
-export { MovePowerError, moveDamageRule, rollMagnitude } from './pmd-move-power';
+export {
+    MovePowerError,
+    hiddenPowerFor,
+    moveDamageRule,
+    naturalGiftFor,
+    rollMagnitude,
+    rollPresent,
+    rollPsywave,
+    variableMoveType,
+} from './pmd-move-power';
 export type { MoveDamageRule } from './pmd-move-power';
 
 // Move overrides data

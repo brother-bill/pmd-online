@@ -676,6 +676,49 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.embargo.applied'),
         expireMsg: msg('dungeon.log.status.embargo.expired'),
     },
+
+    // ─── The reactive three (EoS, movelist.txt's status glossary) ───
+    // Counter, Mirror Coat and Metal Burst are not payback MOVES in EoS but
+    // states the user wears: "this status lasts a certain number of turns",
+    // and while it does, a hit the holder survives goes back at whoever
+    // dealt it (`CombatResolver.reflectDamage`). Self-cast, so beneficial —
+    // a Wonder Tile must not strip a guard the holder paid a turn for.
+    counter: {
+        label: 'Counter',
+        glyph: '🥊',
+        icon: 'Sword_Shield_Red.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.counterTurns, BALANCE.counterTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.counter.applied'),
+        expireMsg: msg('dungeon.log.status.counter.expired'),
+    },
+    mirrorCoat: {
+        label: 'Mirror Coat',
+        glyph: '🪞',
+        icon: 'Sword_Shield_Pink.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.mirrorCoatTurns, BALANCE.mirrorCoatTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.mirrorCoat.applied'),
+        expireMsg: msg('dungeon.log.status.mirrorCoat.expired'),
+    },
+    metalBurst: {
+        label: 'Metal Burst',
+        glyph: '💥',
+        icon: 'Sword_Shield_LightBlue.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.metalBurstTurns, BALANCE.metalBurstTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.metalBurst.applied'),
+        expireMsg: msg('dungeon.log.status.metalBurst.expired'),
+    },
 };
 
 /** The four things a Pokémon may try to do on a turn it gets. */
@@ -798,6 +841,9 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     magnetRise: FREE,
     whiffer: FREE,
     sleepless: FREE,
+    counter: FREE,
+    mirrorCoat: FREE,
+    metalBurst: FREE,
 };
 
 /** The rows `canAct` asks, in table order. */

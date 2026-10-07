@@ -331,7 +331,10 @@ describe('trapping via top-level volatileStatus (stage 4)', () => {
     });
 });
 
-describe('Counter / Mirror Coat (stage 5)', () => {
+// Counter / Mirror Coat are EoS reactive STATES now, not payback moves:
+// special-move-effects.spec.ts holds them, with Metal Burst, Bide and
+// Comeuppance. What stays here is the memory every payback reads.
+describe('the damage memory (stage 5)', () => {
     beforeEach(() => setGameplayRng(() => 0.5));
     afterEach(() => resetGameplayRng());
 
@@ -339,69 +342,6 @@ describe('Counter / Mirror Coat (stage 5)', () => {
         const { attacker, target, context } = duel('Rattata', 'Machop');
         CombatResolver.resolve(attacker, { type: 'attack', moveName: 'Tackle' }, context);
         expect(target.stats.lastDamageTaken?.physical).toBeGreaterThan(0);
-    });
-
-    it('Counter returns double the stored physical damage', () => {
-        const { attacker, target, context } = duel('Machop', 'Rattata');
-        attacker.stats.lastDamageTaken = { physical: 7 };
-
-        const [result] = CombatResolver.resolve(
-            attacker,
-            { type: 'attack', moveName: 'Counter', direction: 'right' },
-            context,
-        );
-
-        expect(result.damage).toBe(14);
-        expect(target.stats.hp).toBe(target.stats.maxHp - 14);
-    });
-
-    it('Counter fails with nothing stored', () => {
-        const { attacker, target, context, messages } = duel('Machop', 'Rattata');
-
-        const [result] = CombatResolver.resolve(
-            attacker,
-            { type: 'attack', moveName: 'Counter', direction: 'right' },
-            context,
-        );
-
-        expect(result.damage).toBe(0);
-        expect(target.stats.hp).toBe(target.stats.maxHp);
-        expect(messages.join(' ')).toMatch(/but it failed/i);
-    });
-
-    it('Counter cannot touch Ghost types', () => {
-        const { attacker, target, context, messages } = duel('Machop', 'Gastly');
-        attacker.stats.lastDamageTaken = { physical: 7 };
-
-        CombatResolver.resolve(
-            attacker,
-            { type: 'attack', moveName: 'Counter', direction: 'right' },
-            context,
-        );
-
-        expect(target.stats.hp).toBe(target.stats.maxHp);
-        expect(messages.join(' ')).toMatch(/doesn't affect/i);
-    });
-
-    it('Mirror Coat keys off special damage, not physical', () => {
-        const { attacker, context, messages } = duel('Wobbuffet', 'Rattata');
-        attacker.stats.lastDamageTaken = { physical: 9 };
-
-        const [failed] = CombatResolver.resolve(
-            attacker,
-            { type: 'attack', moveName: 'Mirror Coat', direction: 'right' },
-            context,
-        );
-        expect(failed.damage).toBe(0);
-        expect(messages.join(' ')).toMatch(/but it failed/i);
-
-        attacker.stats.lastDamageTaken = { special: 6 };
-        const [result] = CombatResolver.resolve(
-            attacker,
-            { type: 'attack', moveName: 'Mirror Coat', direction: 'right' },
-            context,
-        );
-        expect(result.damage).toBe(12);
     });
 });
 

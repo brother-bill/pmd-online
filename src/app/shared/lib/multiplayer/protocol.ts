@@ -303,10 +303,13 @@ export interface CombatSheet {
      */
     charging?: string;
     /**
-     * The Counter / Mirror Coat memory (`EntityStats.lastDamageTaken`): the
-     * freshest hit this body took, by category. Added by ticket 5.
+     * The damage memory (`EntityStats.lastDamageTaken`): the freshest hit
+     * this body took, by category. Added by ticket 5. `bide` — what the body
+     * stored while it waited — rides ONLY the Bide release's own strike
+     * (`combatSheetOf`): a host built before it existed refuses a sheet that
+     * carries it, so no other strike may.
      */
-    lastDamageTaken?: { physical?: number; special?: number };
+    lastDamageTaken?: { physical?: number; special?: number; bide?: number };
     /** IQ points (`EntityStats.iq`): Return and Frustration's damage. */
     iq?: number;
     /** Stockpile's stocks (`EntityStats.stockpile`), 0–3: Spit Up's power. */

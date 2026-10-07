@@ -1,5 +1,6 @@
 import { RHYTHM_ACTIONS } from '../../../shared/lib/multiplayer/rhythm-protocol';
 import type { RhythmMessage } from '../../../shared/lib/multiplayer/rhythm-protocol';
+import { decodeRhythmFromWorld, encodeRhythmForWorld } from '../../../shared/lib/multiplayer/rhythm-world-codec';
 import { TRADE_ACTIONS } from '../../../shared/lib/multiplayer/trade-protocol';
 import type { TradeMessage } from '../../../shared/lib/multiplayer/trade-protocol';
 import { connectTimeMs, joinFailureCategory } from '../../../shared/lib/multiplayer/connection-diagnostics';
@@ -790,6 +791,7 @@ export class PartySessionService {
     private sendWorldEmoteAction?: (payload: { move: string }) => void;
     private sendPartyInviteAction?: (payload: PartyInvitePayload, to: string) => void;
     private sendPartyInviteReplyAction?: (payload: PartyInviteReplyPayload, to: string) => void;
+    private sendWorldRhythmAction?: (message: RhythmMessage, target?: string) => void;
     /** Keeps `pmd.world.rejoin` fresh while the world is held (the party heartbeat's `touchParty`). */
     private worldTouch?: ReturnType<typeof setInterval>;
     /** A rejoin's dungeon answer, held as away until presence reaches the dungeon (§7a.6). */
@@ -918,6 +920,17 @@ export class PartySessionService {
     onRhythmPeerLeave?: (peerId: string) => void;
     onRhythmSessionLeave?: () => void;
     private sendRhythmAction?: (message: RhythmMessage, target?: string) => void;
+    /**
+     * The same four for the world room (doc 50 §7.1): its `rhythm` action,
+     * and the world peers on the Stadium floor with us — a join is a peer's
+     * first presence in the `club` room, a leave its last. Ids are WORLD
+     * ids. `RHYTHM_TRANSPORT` folds both rooms into one.
+     */
+    onWorldRhythmMessage?: (message: RhythmMessage, fromWorldPeerId: string) => void;
+    onWorldRhythmPeerJoin?: (worldPeerId: string) => void;
+    onWorldRhythmPeerLeave?: (worldPeerId: string) => void;
+    /** The world room itself went away (left, lost, refused or replaced). */
+    onWorldRhythmSessionLeave?: () => void;
 
     // ─── player trade (doc 54 §1.1, §3) — the party room only, never the world ───
     /** Every parsed `trade` message, with the transport sender. `TradeSessionService` owns this slot. */
@@ -1754,16 +1767,25 @@ export class PartySessionService {
         const emote = makeAction<{ [key: string]: string; move: string }>('emote');
         const invite = makeAction<PartyInvitePayload>('pInvite');
         const inviteReply = makeAction<PartyInviteReplyPayload>('pInviteRe');
+        // The Stadium (§7.1): the party's `rhythm`, flattened for the relay.
+        const rhythm = makeAction<Record<string, string | number>>(RHYTHM_ACTIONS.message);
         this.sendWorldPresenceAction = payload => void presence.send(payload);
         this.sendWorldChatAction = payload => void chat.send(payload);
         this.sendWorldEmoteAction = payload => void emote.send(payload);
         this.sendPartyInviteAction = (payload, to) => void invite.send(payload, { target: to });
         this.sendPartyInviteReplyAction = (payload, to) => void inviteReply.send(payload, { target: to });
+        this.sendWorldRhythmAction = (message, target) => {
+            if (!isCurrentWorld()) return;
+            const payload = encodeRhythmForWorld(message);
+            if (target === undefined) void rhythm.send(payload);
+            else void rhythm.send(payload, { target });
+        };
 
         presence.onMessage = (payload, context) => {
             if (!isCurrentWorld()) return;
             const parsed = parsePresence(fromWorldPresence(payload));
             if (!parsed) return;
+            const before = this._worldPeers().get(context.peerId)?.location;
             const next = new Map(this._worldPeers());
             next.set(context.peerId, {
                 ...parsed,
@@ -1772,6 +1794,10 @@ export class PartySessionService {
                 lastSeen: Date.now(),
             });
             this._worldPeers.set(next);
+            // On the Stadium floor from their first presence there, so the
+            // join already has a name to check against the mute list.
+            if (parsed.location === 'club' && before !== 'club') this.onWorldRhythmPeerJoin?.(context.peerId);
+            else if (before === 'club' && parsed.location !== 'club') this.onWorldRhythmPeerLeave?.(context.peerId);
         };
         chat.onMessage = (payload, context) => {
             if (!isCurrentWorld()) return;
@@ -1796,6 +1822,11 @@ export class PartySessionService {
             const parsed = parsePartyInviteReply(payload);
             if (parsed) this.onPartyInviteReply?.(parsed, context.peerId);
         };
+        rhythm.onMessage = (payload, context) => {
+            if (!isCurrentWorld()) return;
+            const message = parseRhythmMessage(decodeRhythmFromWorld(payload));
+            if (message) this.onWorldRhythmMessage?.(message, context.peerId);
+        };
         room.onPeerJoin = peerId => {
             if (!isCurrentWorld()) return;
             this.eventLog.system('world', 'peerJoin', { peer: peerId });
@@ -1805,7 +1836,9 @@ export class PartySessionService {
             if (!isCurrentWorld()) return;
             this.eventLog.system('world', 'peerLeave', { peer: peerId });
             const next = new Map(this._worldPeers());
+            const departed = next.get(peerId);
             if (next.delete(peerId)) this._worldPeers.set(next);
+            if (departed?.location === 'club') this.onWorldRhythmPeerLeave?.(peerId);
         };
         room.onRoster = roster => {
             if (isCurrentWorld()) this._worldRoster.set(roster);
@@ -1861,6 +1894,29 @@ export class PartySessionService {
      */
     isPartyPeer(peerId: string): boolean {
         return this._peers().has(peerId);
+    }
+
+    /**
+     * The world peers on the Stadium floor with us (§7.1), by world id: every
+     * world peer whose presence stands in `club`, never ourselves. Null unless
+     * WE stand there in a world that has welcomed us — which is also when our
+     * world id is the one the Stadium knows us by (`RHYTHM_TRANSPORT`).
+     */
+    worldRhythmPeers(): string[] | null {
+        const self = this._worldSelfId();
+        if (!this.worldRoom || self === null || this.worldAwayPin || this.localStatus.location !== 'club') return null;
+        return [...this._worldPeers().values()]
+            .filter(peer => peer.location === 'club' && peer.peerId !== self)
+            .map(peer => peer.peerId);
+    }
+
+    /** A world peer's pseudonym (§9): their presence, or failing that the roster. */
+    worldPeerName(worldPeerId: string): string | null {
+        return (
+            this._worldPeers().get(worldPeerId)?.name ||
+            this._worldRoster().find(entry => entry.id === worldPeerId)?.alias ||
+            null
+        );
     }
 
     /** The party member a world peer id belongs to (their presence `wid`), or null — chat dedupe (§7a.4). */
@@ -1958,7 +2014,10 @@ export class PartySessionService {
         this.sendWorldEmoteAction = undefined;
         this.sendPartyInviteAction = undefined;
         this.sendPartyInviteReplyAction = undefined;
+        this.sendWorldRhythmAction = undefined;
         this.dropWorldSignals();
+        // After the signals: whoever hears this reads a world that is gone.
+        this.onWorldRhythmSessionLeave?.();
         void room.leave();
     }
 
@@ -2316,6 +2375,11 @@ export class PartySessionService {
     /** Stadium broadcast, or a targeted discovery/clock reply. */
     sendRhythm(message: RhythmMessage, target?: string): void {
         this.sendRhythmAction?.(message, target);
+    }
+
+    /** The same over the world room (§7.1); `target` is a world peer id in our room. */
+    sendWorldRhythm(message: RhythmMessage, target?: string): void {
+        this.sendWorldRhythmAction?.(message, target);
     }
 
     /**

@@ -1074,10 +1074,10 @@ export const BALANCE = {
     /** Base crit chance before IQ bonuses. */
     critRate: 0.12,
     /**
-     * The flat [min, max] a damaging move does while its EoS effect is still
-     * unwritten (`damageRule: 'resolver'` in pmd-move-overrides.ts: Present,
-     * Natural Gift, Beat Up…), and the production fallback when the calc
-     * fails. Never the answer for a missing rule: that throws in dev.
+     * The flat [min, max] a damaging move does when the damage calc fails in
+     * production (a bug — it throws in dev). Never the answer for a missing
+     * rule, and never an interim effect: every `damageRule: 'resolver'` move
+     * in pmd-move-overrides.ts is branched by the turn resolver.
      */
     unresolvedMoveDamage: [3, 5] as const,
     /** Retain modern mainline 2–5 strike odds; not a Sky balance port. */
@@ -1278,6 +1278,35 @@ export const BALANCE = {
     defensiveStatusBossMaxTurns: 2,
     /** Boss cap for Protect specifically — one turn, never a lock. */
     protectBossMaxTurns: 1,
+    /**
+     * The EoS reactive states (Counter, Mirror Coat, Metal Burst). EoS's own
+     * text is "this status lasts a certain number of turns" and names no
+     * number, so these are picks: long enough to outlast the walk-up of the
+     * foe it was cast against, short of a screen's 8.
+     */
+    counterTurns: 6,
+    mirrorCoatTurns: 6,
+    metalBurstTurns: 6,
+    /**
+     * Share of a survived hit each state sends back. EoS: Counter "inflicting
+     * the same damage back", Mirror Coat "bounces back the damage", Metal
+     * Burst "inflicts half the damage it took".
+     */
+    counterReflectScalar: 1,
+    mirrorCoatReflectScalar: 1,
+    metalBurstReflectScalar: 0.5,
+    /** Bide: "does double any damage it took under Bide status". */
+    bideReleaseMultiplier: 2,
+    /** Comeuppance (no EoS counterpart): mainline's 1.5x payback. */
+    comeuppanceScalar: 1.5,
+    /**
+     * Fling: how far the user can see a second foe to hurl the first one at,
+     * and what the collision costs each of them. EoS's table says "No
+     * Damage" for the move's own power and its text says the throw inflicts
+     * damage; this flat number is a pick, at a thrown Gravelerock's scale.
+     */
+    flingRangeTiles: 10,
+    flingDamage: 10,
 
     // ─── Utility states (status-engine, doc 30 §1.1 G4b) ───
     /**
@@ -1924,6 +1953,13 @@ export const BALANCE = {
     /** Safeguard / Mist: steady utility, never a priority. */
     aiDefensiveUtilityScore: 0.3,
     /**
+     * Counter / Mirror Coat: a read on a foe of the matching category; Metal
+     * Burst answers anything. Worth less than a screen — a screen softens
+     * every hit, a reflection only pays out on the hits the holder survives.
+     */
+    aiReactiveScoreMatched: 0.4,
+    aiReactiveScoreUnmatched: 0,
+    /**
      * The G4b utility states, in the same share-of-best-damage currency.
      * Leech Seed and Curse are slow bleeds: worth a turn early, worthless
      * once the fight is nearly over, so both sit below a real attack.
@@ -2049,6 +2085,13 @@ export const BALANCE = {
      * §11) — until then a consumer with shorter rows binds a larger value.
      */
     cursorListWindow: 6,
+    /**
+     * Left-stick deflection that counts as one step in the dungeon ground
+     * menu (the d-pad's twin there — up/down walk, left/right page the bag).
+     * The chat keyboard's number, for the same reason: a step per DELIBERATE
+     * push, so drift and a thumb resting on the stick are not menu moves.
+     */
+    groundMenuStickThreshold: 0.6,
     /**
      * The `appPmdIconGrid` fallback window, columns × rows (doc 29 §6c).
      *

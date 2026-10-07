@@ -4,17 +4,21 @@ import {
     DUNGEON_ASSETS,
     assetsReachable,
     enterDungeon,
+    enterNorth,
     openApp,
     playFromMenu,
     waitForHub,
 } from '../helpers/boot';
+import { waitForPlayerControl } from '../helpers/walk';
 import { routeTickets, startWorldRelay } from '../helpers/world-relay';
 import type { WorldRelay } from '../helpers/world-relay';
 
 /**
  * Two players meet in Zosma, one invites the other into a party, and both
  * wear the same party tag — then one goes away to Tiny Woods and comes back
- * (doc 50 §7.1, §7a.2, §7a.3, §5.1; #1114, replacing #1112).
+ * (doc 50 §7.1, §7a.2, §7a.3, §5.1; #1114, replacing #1112). Last, both walk
+ * into the Stadium and dance one shared run, which only the world can carry
+ * here (doc 26 §10.6, `RHYTHM_TRANSPORT`).
  *
  * The wire is the subject, so this is two real clients on a real relay: a
  * local `apps/pmd-world` (`helpers/world-relay.ts`), started with a ticket
@@ -101,6 +105,12 @@ interface GhostReadout {
     labelColour: string;
 }
 
+/** `__pmdTestApi.rhythmSession()`: the Stadium session's shared run and board. */
+interface RhythmReadout {
+    activeRun: { runId: string; coordinatorId: string; role: string } | null;
+    participants: { peerId: string; self: boolean; name: string | null }[];
+}
+
 let relay: WorldRelay | undefined;
 let a: Player;
 let b: Player;
@@ -111,6 +121,8 @@ const ghosts = (page: Page) =>
     page.evaluate(() => (window as any).__pmdTestApi.hubGhosts() as GhostReadout[]);
 const shareCode = (page: Page) =>
     page.evaluate(() => (window as any).__pmdTestApi.partyState().code as string | null);
+const rhythmSession = (page: Page) =>
+    page.evaluate(() => (window as any).__pmdTestApi.rhythmSession() as RhythmReadout);
 
 /** Our world peer id, once `welcome` has given us one. */
 async function worldId(player: Player): Promise<string> {
@@ -166,6 +178,36 @@ async function openRoster(page: Page): Promise<Locator> {
 async function closeRoster(roster: Locator): Promise<void> {
     await roster.getByRole('button', { name: /^close$/i }).click();
     await expect(roster).toBeHidden();
+}
+
+/**
+ * From the square into the Stadium: the north road, then the Guild Grounds'
+ * `stadium` station through its real handler (as `stadium-exit` does).
+ */
+async function enterStadium(page: Page): Promise<void> {
+    await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
+    await enterNorth(page);
+    await waitForPlayerControl(page, 30_000);
+    // Not awaited: the handler resolves after the transition it starts.
+    await page.evaluate(() => {
+        void (window as any).__pmdTestApi.openDistrictStation('stadium');
+    });
+    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'ClubScene');
+    await waitForPlayerControl(page, 30_000);
+}
+
+/** Is `peerId` drawn on this player's Stadium floor? */
+async function seesOnFloor(viewer: Player, peerId: string): Promise<boolean> {
+    const floor = await viewer.page.evaluate(
+        () => (window as any).__pmdTestApi.worldGhosts() as { peerId: string }[],
+    );
+    return floor.some(ghost => ghost.peerId === peerId);
+}
+
+/** The Stadium's dance — `ClubScene.startRun`, what the star dancer's `[E]` fires. */
+async function dance(player: Player): Promise<void> {
+    const started = await player.page.evaluate(() => (window as any).__pmdTestApi.startRhythmRun());
+    expect(started, `${player.alias} was not in the Stadium to dance`).toBe(true);
 }
 
 /** One roster row, found by the pseudonym it lists. */
@@ -297,5 +339,52 @@ test.describe('Zosma: two players meet, party up, and one goes away and back', (
                 message: "B's roster still has A away",
             })
             .toBeUndefined();
+    });
+
+    test('both dance in the Stadium: one shared run over the world, each on the other’s board', async () => {
+        const aId = await worldId(a);
+        const bId = await worldId(b);
+        // The step before left Tiny Woods by the debug exit, which parks the
+        // run, so A's square put up its expedition board; Later keeps it parked.
+        const board = a.page.locator('app-expedition-board-dialog');
+        await board.getByRole('button', { name: /^later$/i }).click();
+        await expect(board).toBeHidden();
+        await Promise.all([enterStadium(a.page), enterStadium(b.page)]);
+        // On the floor together, as the world's `club` room has it, before
+        // anyone dances: a dancer with nobody to hear starts a run alone.
+        await expect.poll(() => seesOnFloor(a, bId), { message: 'A never saw B on the Stadium floor' }).toBe(true);
+        await expect.poll(() => seesOnFloor(b, aId), { message: 'B never saw A on the Stadium floor' }).toBe(true);
+
+        // A dances first and finds nobody playing, so A's run it is…
+        await dance(a);
+        await expect
+            .poll(async () => (await rhythmSession(a.page)).activeRun?.role, { message: 'A never started a shared run' })
+            .toBe('coordinator');
+        // …and B, dancing second, joins it rather than starting another.
+        await dance(b);
+        const runId = (await rhythmSession(a.page)).activeRun!.runId;
+        await expect
+            .poll(async () => (await rhythmSession(b.page)).activeRun?.runId, { message: "B never joined A's run" })
+            .toBe(runId);
+        // There is no P2P link (see the header): every byte of that came over the relay.
+        expect(await a.page.evaluate(() => (window as any).__pmdTestApi.partyState().peers)).toBe(0);
+
+        // One identity each: A coordinates under its WORLD id, and each sees
+        // the other's row under that id and the relay's pseudonym.
+        expect((await rhythmSession(b.page)).activeRun!.coordinatorId).toBe(aId);
+        await expect
+            .poll(async () => (await rhythmSession(a.page)).participants.find(row => row.peerId === bId)?.name, {
+                message: "B's row never reached A's board",
+            })
+            .toBe(b.alias);
+        await expect
+            .poll(async () => (await rhythmSession(b.page)).participants.find(row => row.peerId === aId)?.name, {
+                message: "A's row never reached B's board",
+            })
+            .toBe(a.alias);
+        for (const player of [a, b]) {
+            const rows = (await rhythmSession(player.page)).participants;
+            expect(rows.map(row => row.peerId).sort(), `${player.alias}'s board`).toEqual([aId, bId].sort());
+        }
     });
 });
