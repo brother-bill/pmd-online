@@ -156,8 +156,10 @@ describe('sprite load meter', () => {
     it('a dungeon combatant loads traversal, flourishes and reactions', async () => {
         const { requests, bytes } = await measure(DUNGEON_ACTOR_ANIMATIONS);
 
-        expect(requests).toBe(37);
-        expect(bytes / KB).toBeCloseTo(106.6, 0);
+        // 37 requests / 106.6 KB until 2026-10-07, when the sleep pose joined
+        // the floor: Sleep's five files are 1.4 KB of it.
+        expect(requests).toBe(42);
+        expect(bytes / KB).toBeCloseTo(108.0, 0);
     });
 
     it('every narrowed set is a real saving against the full load', async () => {
