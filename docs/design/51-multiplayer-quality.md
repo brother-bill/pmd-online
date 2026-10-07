@@ -599,8 +599,8 @@ hook. No project setting needs to change. Choices the plan left open:
   `desyncs`.
 - **Blocked offers Try again beside Copy report.** Unavailable offers only
   Copy.
-- **Over the 3D café, the dialog opens as a full-view panel,** like the
-  Options dialog it came from.
+- ~~Over the 3D café, the dialog opens as a full-view panel.~~ Gone with
+  the 3D café (2026-10-07, doc 45 §18): the dialog is always a CDK dialog.
 
 *Changed (2026-10-06): reports are first-party.* The owner's playtest that
 day answered "An ad blocker or the network may have stopped it" on a

@@ -1,6 +1,6 @@
 import { autoThreeQuality, type ThreeQualityBench, type ThreeQualitySettingService } from './three-quality.service';
 
-/** A scene that can time its own frames for a while (`LakesideScene.bench`, `Cafe3dScene.bench`). */
+/** A scene that can time its own frames for a while (`LakesideScene.bench`). */
 export interface BenchableScene {
     bench(sampleMs: number): Promise<ThreeQualityBench | null>;
 }

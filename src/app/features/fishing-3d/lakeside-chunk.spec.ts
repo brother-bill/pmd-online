@@ -28,10 +28,9 @@ const APP_ROOT = ['.', 'apps/pmd-online']
     .map(path => join(process.cwd(), path))
     .find(root => existsSync(join(root, 'src/app/features/fishing-3d')))!;
 const FEATURE_DIR = join(APP_ROOT, 'src/app/features/fishing-3d');
-const CAFE_FEATURE_DIR = join(APP_ROOT, 'src/app/features/cafe-3d');
 const HOME_FEATURE_DIR = join(APP_ROOT, 'src/app/features/home-3d');
 /** Every lazy 3D feature: the only folders outside the lib that may hold three. */
-const LAZY_3D_DIRS = [FEATURE_DIR, CAFE_FEATURE_DIR, HOME_FEATURE_DIR];
+const LAZY_3D_DIRS = [FEATURE_DIR, HOME_FEATURE_DIR];
 /**
  * Main-chunk capability gates: each may read `three-view-capability` (which
  * imports nothing) and nothing else from the lib. The lake's lives in its

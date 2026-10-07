@@ -11,7 +11,8 @@ sections.
 
 Related: doc 22 (home building), doc 31 (decoration objects, especially §2.3
 feet-anchoring and §3's art spec), doc 33 (the plot and its structures),
-doc 48 (the café's 3D view, which §4 reuses).
+doc 48 (the café's 3D view, whose shared parts §4 reuses from
+`shared/lib/three/`; the café's own view was removed on 2026-10-07).
 
 ## 1. Projection
 
@@ -210,7 +211,8 @@ rows no longer carry `awaitingArt` and the fallback is only a safety net.
 
 ## 4. 3D view
 
-A second renderer for the home, in the café's pattern (doc 48). It uses
+A second renderer for the home, in the pattern the 3D café set (doc 48;
+the café itself is 2D only since 2026-10-07). It uses
 **three.js**, with each furniture piece drawn as an **upright card**
 standing on a 3D floor. The camera is limited to a **front arc**, so a card
 is never seen edge-on.
@@ -218,7 +220,7 @@ is never seen edge-on.
 - **Editing works in both views** through the same `HomeEditorStore`
   (`core/services/home/home-editor.store.ts`). A placement made in 3D is the
   same `PlacedItem`, and the same rules check it.
-- **The toggle is device-local**, like `CafeRendererPreferenceService`, and
+- **The toggle is device-local**, as the café's renderer choice was, and
   **2D is the default**.
 - **Nothing is reachable only in 3D.** Every verb, station and piece works
   in 2D. The 3D view is a way of looking at the home, not a second home.
@@ -238,7 +240,7 @@ it. `BALANCE.home3dEnabled` is on since step 3; 2D stays the default.**
 - **The surface** is `Home3dOverlayService`, a `FullViewHost`. Its overlay's
   `@defer` is the only import of `features/home-3d/`, which
   `home-3d-chunk.spec.ts` holds under 155 KB gzip. The lifecycle is the
-  café's: Phaser's loop is parked, and on the way out everything is disposed,
+  lake's and was the café's: Phaser's loop is parked, and on the way out everything is disposed,
   the context is force-lost, and the loop is woken.
 - **The room** is the 2D room in world units (`home-3d-layout.ts`, three-free).
   The floor is one plane, repeated per cell, using the room's swatch or the

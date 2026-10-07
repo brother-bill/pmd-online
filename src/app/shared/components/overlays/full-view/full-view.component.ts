@@ -16,7 +16,8 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 /**
  * The chrome every full-view surface shares — a game screen that covers the
  * canvas instead of sitting in a dialog (owner playtest 2026-09-27, first for
- * Whiscash Pond, then for the 3D café). It is opened through a
+ * Whiscash Pond, then for the 3D café, which is gone; the home's 3D view
+ * wears it now). It is opened through a
  * `FullViewHost` service and mounted by `phaser-game.component.html` —
  * screen space, a sibling of the canvas rather than a CDK pane — and it
  * still does what a pane did for the dialog it replaces:
@@ -40,7 +41,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
  *   the content labels it with (`labelledBy`).
  *
  * What `dismiss` MEANS is the surface's: the pond shuts an open panel first,
- * the café a panel first, and both then leave.
+ * then leaves; the home view goes back to the 2D editor.
  */
 @Component({
     selector: 'app-full-view',
@@ -122,7 +123,7 @@ export class FullViewComponent {
                 selfDriven: this.selfDriven(),
             });
             // The surface first, so a reader hears its name; the content
-            // moves focus on (the lake's Cast, the café's kitchen) once its
+            // moves focus on (the lake's Cast, the home's room) once its
             // chunk has arrived.
             root.focus();
         });

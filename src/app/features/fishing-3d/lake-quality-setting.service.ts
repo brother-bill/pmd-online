@@ -1,7 +1,7 @@
 /**
  * Compatibility names for the lake's existing UI. The setting itself is
- * shared with the café so a player's explicit presentation choice applies to
- * every optional Three.js view.
+ * shared (with the home's 3D view) so a player's explicit presentation choice
+ * applies to every optional Three.js view.
  */
 export {
     autoThreeQuality as autoLakeQuality,
