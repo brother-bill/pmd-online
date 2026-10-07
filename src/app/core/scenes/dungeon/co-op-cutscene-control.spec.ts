@@ -89,6 +89,9 @@ function harness(dungeonId = 'tiny-woods') {
         armBossScript: vi.fn(),
         cutsceneStage: { destroyAll: () => liveActors.clear() },
         lugiaCtx: (value: BossCutsceneContext) => ({ ...value, setGraypatch: vi.fn() }),
+        // The boss scene's camera (boss-scene-camera.ts has its own spec).
+        openBossScene: vi.fn(),
+        closeBossScene: vi.fn(async () => undefined),
     });
     return { scene, ctx, peers, player, status, ready, events, liveActors, bosses };
 }
@@ -155,6 +158,25 @@ describe('local boss cutscenes', () => {
         await expect(invoke<Promise<void>>(h.scene, 'runBossIntroCinematic', [])).rejects.toThrow('dialog closed');
         expect(h.liveActors.size).toBe(0);
         expect(h.status.inCutscene).toBe(0);
+        // …and cuts the camera home rather than leaving it framed.
+        expect(h.scene.closeBossScene).toHaveBeenCalledWith(true);
+    });
+
+    it('frames the walk-in for the whole scene and eases home once the bosses stand', async () => {
+        const h = harness();
+        h.peers.push({ inCutscene: 0 }, { inCutscene: 0 });
+        await invoke<Promise<void>>(h.scene, 'runBossIntroCinematic', []);
+        expect(h.scene.openBossScene).toHaveBeenCalledTimes(1);
+        const [ctx, planned] = vi.mocked(h.scene.openBossScene).mock.calls[0] as [unknown, { x: number; y: number }[]];
+        expect(ctx).toBe(h.ctx);
+        // The walk-in target, then one flank per teammate it stages.
+        expect(planned).toEqual([{ x: 9, y: 8 }, { x: 8, y: 9 }, { x: 10, y: 9 }]);
+        expect(h.scene.closeBossScene).toHaveBeenCalledWith();
+        const opened = vi.mocked(h.scene.openBossScene).mock.invocationCallOrder[0];
+        const spawned = vi.mocked(h.scene.spawnBosses).mock.invocationCallOrder[0];
+        const homed = vi.mocked(h.scene.closeBossScene).mock.invocationCallOrder[0];
+        expect(opened).toBeLessThan(spawned);
+        expect(spawned).toBeLessThan(homed);
     });
 
     it('does not publish scripted movement, auto-pass, reconcile, roll back or swap a reader', () => {

@@ -300,6 +300,23 @@ import { ChatService } from '../../services/chat/chat.service';
 import { HeldInputService } from '../../services/input/held-input.service';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { arenaSlotsAround, buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
+import {
+    bossCutsceneCenter,
+    bossCutsceneFlanks,
+    bossCutsceneTile,
+} from '../../../shared/lib/dungeon/boss/boss-cutscene-staging';
+import { BossSceneCamera } from '../../../shared/lib/dungeon/cutscene/boss-scene-camera';
+import type { CanvasBox, Cover, Rect } from '../../../shared/lib/dungeon/cutscene/cutscene-framing';
+import { cssToViewRect, rectAround, spriteBounds } from '../../../shared/lib/dungeon/cutscene/cutscene-framing';
+import type { CssRect } from '../../../shared/lib/dungeon/cutscene/scene-covers';
+import {
+    estimateStoryBoxCovers,
+    liveUiMagnification,
+    measureHudCovers,
+    measureStoryBoxCovers,
+    topmost,
+} from '../../../shared/lib/dungeon/cutscene/scene-covers';
+import { computeUiScaleVars } from '../../../shared/config/ui-scale.config';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import {
@@ -392,6 +409,17 @@ import type {
 const STORY_DIALOG_BACKDROP = {
     backdropClass: 'cdk-overlay-transparent-backdrop',
 } as const;
+
+/** A boss scene's hold on the camera — `DungeonScene.bossScene`. */
+interface BossSceneState {
+    camera: BossSceneCamera;
+    step: (time: number, delta: number) => void;
+    bossDexNo: number;
+    heroDexNo: number;
+    bossTile: GridPosition;
+    planned: GridPosition[] | null;
+    lone: CutsceneActor | null;
+}
 
 /**
  * Gold wash over the ordinary Stairs_Down sprite for a revealed hidden
@@ -690,6 +718,21 @@ export class DungeonScene extends BaseScene {
     private bossStandIns: CutsceneActor[] = [];
     /** Lazy shared stage for cutscene-only sprites (one spawn ritual). */
     private cutsceneStage?: CutsceneStage;
+    /**
+     * The boss scene's camera (boss-scene-camera.ts) while a boss intro or
+     * outro holds it, with what it frames: the boss's species and tile, the
+     * hero's dex number (the speaker pan), the lone cutscene boss once it is
+     * on screen, and — during the walk-in only — the tiles the party is
+     * walking to, which stand in for the party until it gets there.
+     */
+    private bossScene: BossSceneState | null = null;
+    /**
+     * The story box measured on this floor, CSS px — what the boss scene
+     * frames around once it has seen one (the estimate before that). The
+     * first box measured replaces the estimate; after that only a taller one
+     * does, so the camera never breathes between two lines.
+     */
+    private bossSceneBoxCovers: CssRect[] | null = null;
     /** True while OUR boss intro plays — live ghosts hide behind stand-ins. */
     private bossIntroActive = false;
     /**
@@ -1117,6 +1160,8 @@ export class DungeonScene extends BaseScene {
         // `zoomUnlocked()`, which is the ONE predicate; neither reads the
         // switch or the held item itself.
         this.input.on('wheel', (_p: any, _go: any, _dx: any, dy: number) => {
+            // A boss scene owns the zoom while it frames its cast.
+            if (this.bossScene) return;
             if (!this.zoomUnlocked()) {
                 this.refuseDungeonZoom();
                 return;
@@ -1140,6 +1185,11 @@ export class DungeonScene extends BaseScene {
         // out after the item went is the gate leaking.
         let pinchPrevDist = 0;
         this.events.on('update', () => {
+            // …and the pin-back below would undo its framing every frame.
+            if (this.bossScene) {
+                pinchPrevDist = 0;
+                return;
+            }
             const cam = this.cameras.main;
             const p1 = this.input.pointer1;
             const p2 = this.input.pointer2;
@@ -10516,10 +10566,10 @@ export class DungeonScene extends BaseScene {
             onFlash: () => void this.battleSfx.play('EVT_Battle_Flash'),
             onExclaim: () => void this.battleSfx.play('EVT_Emote_Exclaim_Surprised'),
         });
-        const bossTile = { x: arena.playerSpawn.x, y: arena.bossSpawns[0].y };
+        const bossTile = bossCutsceneTile(arena);
         // Presentation is local: frame the guardian above our hero. The
         // distinct combat slots are applied only under the final whiteout.
-        const walkInTarget = this.bossCutsceneCenter(arena);
+        const walkInTarget = bossCutsceneCenter(arena);
         return {
             director,
             music: this.musicService,
@@ -10532,8 +10582,17 @@ export class DungeonScene extends BaseScene {
             // StorySayService, not a dialog per batch: consecutive beats
             // reuse the box that is already open, so the panel and the
             // speaker's portrait never blink out between two sentences.
-            say: lines => this.storySay.say(lines, { disableClose: true, ...STORY_DIALOG_BACKDROP }),
-            spawnLoneBoss: pos => this.spawnCutsceneActor(def.boss.species, pos),
+            say: lines => {
+                // The boss scene frames around the box: measure it once it
+                // has settled, in case it is taller than assumed.
+                this.measureBossSceneBoxSoon();
+                return this.storySay.say(lines, { disableClose: true, ...STORY_DIALOG_BACKDROP });
+            },
+            spawnLoneBoss: async pos => {
+                const lone = await this.spawnCutsceneActor(def.boss.species, pos);
+                this.bossSceneStaged(lone);
+                return lone;
+            },
             placeGoldenChest: pos => this.placeGoldenChest(pos),
             // Chest money is run-locked (doc 03): profile-credited only on
             // a successful exit — parking mid-run can't bank it early
@@ -10788,17 +10847,6 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * The arena tile the boss cutscene walks the party up to — midway
-     * between the spawn row and the boss row. Slot 0 of the formation.
-     */
-    private bossCutsceneCenter(arena: BossArena): GridPosition {
-        return {
-            x: arena.playerSpawn.x,
-            y: Math.floor((arena.playerSpawn.y + arena.bossSpawns[0].y) / 2),
-        };
-    }
-
-    /**
      * Where every party member stands when the boss cutscene hands over to
      * the fight: the arena's `partySpawns` formation re-anchored on the
      * walk-in center, handed out by party order (sorted peer id — the one
@@ -10822,7 +10870,7 @@ export class DungeonScene extends BaseScene {
         const data = this.dungeonRenderer?.getDataManager();
         return assignArenaSlots(
             ids,
-            arenaSlotsAround(arena, this.bossCutsceneCenter(arena)),
+            arenaSlotsAround(arena, bossCutsceneCenter(arena)),
             (tx, ty) => {
                 const tile = data?.getTileAt(tx, ty);
                 return !!tile && tile.type !== 0;
@@ -10840,10 +10888,8 @@ export class DungeonScene extends BaseScene {
      */
     private async walkAlliesToFlank(center: GridPosition): Promise<void> {
         const allies = (this.entityGrid?.getAllAllies() ?? []) as EnemyEntity[];
-        const peers = this.session.isActive()
-            ? this.session.peersOnFloor(this.dungeonTurnStore.floorNumber())
-            : [];
-        const flanks = this.flankPositions(center, allies.length + peers.length);
+        const peers = this.bossFlankPeers();
+        const flanks = bossCutsceneFlanks(center, allies.length + peers.length);
 
         const allyWalks = allies.slice(0, flanks.length).map(async (ally, i) => {
             if (typeof ally.cinematicWalkTo !== 'function') return;
@@ -10892,13 +10938,173 @@ export class DungeonScene extends BaseScene {
         await Promise.all([...allyWalks, ...standInWalks]);
     }
 
-    /** Flank slots fanning out behind the center, four per row. */
-    private flankPositions(center: GridPosition, count: number): GridPosition[] {
-        const offsets = [-1, 1, -2, 2];
-        return Array.from({ length: count }, (_, i) => ({
-            x: center.x + offsets[i % offsets.length],
-            y: center.y + 1 + Math.floor(i / offsets.length),
-        }));
+    /** The party peers a boss cutscene stages as stand-ins (this floor's). */
+    private bossFlankPeers() {
+        return this.session.isActive()
+            ? this.session.peersOnFloor(this.dungeonTurnStore.floorNumber())
+            : [];
+    }
+
+    /** How many flank slots the walk-in fills: our allies, then the peers. */
+    private bossFlankCount(): number {
+        return (this.entityGrid?.getAllAllies().length ?? 0) + this.bossFlankPeers().length;
+    }
+
+    // ─── The boss scene's camera (boss-scene-camera.ts) ───
+
+    /**
+     * Take the camera for a boss scene and ease it onto the cast. `planned`
+     * is the walk-in's destination tiles, which stand in for the party until
+     * the lone boss appears (by then the party is standing on them).
+     */
+    private openBossScene(ctx: BossCutsceneContext, planned: GridPosition[] | null): void {
+        void this.closeBossScene(true);
+        const camera = new BossSceneCamera({
+            camera: this.cameras.main,
+            reducedMotion: () => this.uiSettings.reduceMotion(),
+            cast: () => this.bossSceneCast(),
+            covers: () => this.bossSceneCovers(),
+            cssPerViewPx: () => (this.bossSceneCanvasBox()?.height ?? 0) / (this.cameras.main.height || 1),
+            speaker: () => this.bossSceneSpeaker(),
+            leader: () => (this.player?.sprite ? { x: this.player.sprite.x, y: this.player.sprite.y } : null),
+            refollow: () => this.followLeader(),
+        });
+        const step = (_time: number, delta: number) => camera.step(delta);
+        this.bossScene = {
+            camera,
+            step,
+            bossDexNo: ctx.boss.dexNo,
+            heroDexNo: ctx.playerDexNo,
+            bossTile: ctx.bossTile,
+            planned,
+            lone: null,
+        };
+        this.events.on('update', step);
+        camera.frame();
+    }
+
+    /**
+     * Hand the camera back: eased onto the leader and the dungeon's zoom
+     * (cut under Reduce motion, or `immediate` on a failed scene), the
+     * follow re-armed. Resolves when it is — input opens after.
+     */
+    private async closeBossScene(immediate = false): Promise<void> {
+        const scene = this.bossScene;
+        if (!scene) return;
+        await scene.camera.release(immediate);
+        this.events.off('update', scene.step);
+        if (this.bossScene === scene) this.bossScene = null;
+    }
+
+    /** The lone boss is on screen (or failed to load): frame the real cast. */
+    private bossSceneStaged(lone: CutsceneActor | null): void {
+        const scene = this.bossScene;
+        if (!scene) return;
+        scene.lone = lone;
+        scene.planned = null;
+        scene.camera.refresh();
+    }
+
+    /** Everyone in the boss scene, as sprite bounds (WORLD px). */
+    private bossSceneCast(): Rect[] {
+        const scene = this.bossScene;
+        if (!scene) return [];
+        const hero = this.player?.sprite ? spriteBounds(this.player.sprite) : null;
+        const tile = DungeonConfig.TILE.TILE_SIZE;
+        // An unseen body is drawn the hero's size: a party member's frame is
+        // within a tile of it, and the margin covers the rest.
+        const slot = (at: GridPosition): Rect =>
+            rectAround(tileToWorld(at.x), tileToWorld(at.y), hero?.width ?? tile, hero?.height ?? tile);
+        const cast: Rect[] = [this.bossSceneBossRect(scene)];
+        if (scene.planned) {
+            cast.push(...scene.planned.map(slot));
+            return cast;
+        }
+        if (hero) cast.push(hero);
+        for (const ally of this.entityGrid?.getAllAllies() ?? []) cast.push(slot(ally.position));
+        for (const actor of this.bossStandIns) {
+            if (actor.sprite.scene) cast.push(spriteBounds(actor.sprite));
+        }
+        for (const ghost of this.ghostSprites.values()) {
+            if (ghost.sprite.visible) cast.push(spriteBounds(ghost.sprite));
+        }
+        return cast;
+    }
+
+    /**
+     * The boss: its sprite once it is on screen, otherwise two tiles square
+     * on its tile — before it appears, and after the outro turns it into a
+     * chest, so the frame does not jump when it comes and goes.
+     */
+    private bossSceneBossRect(scene: BossSceneState): Rect {
+        const lone = scene.lone?.sprite;
+        if (lone?.scene) return spriteBounds(lone);
+        const size = DungeonConfig.TILE.TILE_SIZE * 2;
+        return rectAround(tileToWorld(scene.bossTile.x), tileToWorld(scene.bossTile.y), size, size);
+    }
+
+    /** The speaker of the line on screen, when it is the boss or our hero. */
+    private bossSceneSpeaker(): Rect | null {
+        const scene = this.bossScene;
+        const who = this.storySay.currentSpeaker();
+        if (!scene || !who) return null;
+        if (who.dexNo === scene.bossDexNo) return this.bossSceneBossRect(scene);
+        if (who.dexNo === scene.heroDexNo && this.player?.sprite) return spriteBounds(this.player.sprite);
+        return null;
+    }
+
+    /**
+     * What is drawn over the canvas, in the camera's view px: the HUD's top
+     * bar and the story box with its face — measured, or estimated until a
+     * box has been seen on this floor.
+     */
+    private bossSceneCovers(): Cover[] {
+        const canvas = this.bossSceneCanvasBox();
+        if (!canvas) return [];
+        const cam = this.cameras.main;
+        const view = (rects: CssRect[], edge: Cover['edge']): Cover[] =>
+            rects.flatMap(rect => {
+                const at = cssToViewRect(rect, canvas, cam.width, cam.height);
+                return at ? [{ ...at, edge }] : [];
+            });
+        return [
+            ...view(measureHudCovers(), 'top'),
+            ...view(this.bossSceneBoxCovers ?? this.estimateBossSceneBox(canvas), 'bottom'),
+        ];
+    }
+
+    private bossSceneCanvasBox(): CanvasBox | null {
+        const canvas = this.game.canvas;
+        if (!canvas || typeof document === 'undefined') return null;
+        const box = canvas.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 ? box : null;
+    }
+
+    /** The story box as it will open on this screen (scene-covers.ts). */
+    private estimateBossSceneBox(canvas: CanvasBox): CssRect[] {
+        const magnification =
+            liveUiMagnification() ??
+            Number(computeUiScaleVars(canvas.width, canvas.height, this.uiSettings.scale())['--ui-magnification']);
+        return estimateStoryBoxCovers(window.innerWidth, window.innerHeight, magnification);
+    }
+
+    /**
+     * Measure the story box once its entry animation has settled. The first
+     * box seen replaces the estimate; after that only a TALLER one does, so
+     * the framing can widen once for a long line and never breathes back.
+     */
+    private measureBossSceneBoxSoon(): void {
+        if (!this.bossScene) return;
+        this.time.delayedCall(BALANCE.bossSceneCamera.dialogSettleMs, () => {
+            const scene = this.bossScene;
+            if (!scene || typeof document === 'undefined') return;
+            const measured = measureStoryBoxCovers();
+            if (measured.length === 0) return;
+            const known = this.bossSceneBoxCovers;
+            if (known && topmost(measured) >= topmost(known) - 1) return;
+            this.bossSceneBoxCovers = measured;
+            scene.camera.refresh();
+        });
     }
 
     /**
@@ -10931,6 +11137,12 @@ export class DungeonScene extends BaseScene {
                 ctx.boss.dexNo,
                 ctx.script.cast.partner.dexNo,
             ]);
+            // Frame the room the party is about to walk up into: the tiles it
+            // is walking TO, and the boss's.
+            this.openBossScene(ctx, [
+                ctx.walkInTarget,
+                ...bossCutsceneFlanks(ctx.walkInTarget, this.bossFlankCount()),
+            ]);
             try {
                 if (ctx.dungeonId === 'surrounded-sea') {
                     await playLugiaIntro(this.lugiaCtx(ctx));
@@ -10955,8 +11167,12 @@ export class DungeonScene extends BaseScene {
             this.armBossScript(enemyPool, spawnOptions);
             await ctx.director.fadeFromWhite(700);
             this.session.updateLocalStatus({ inCutscene: 0 });
-            await this.waitForBossReaders();
+            // The white clears on the framed arena, real bosses in place;
+            // then the camera eases home to the leader before input opens.
+            // A teammate still reading holds the fight either way.
+            await Promise.all([this.closeBossScene(), this.waitForBossReaders()]);
         } finally {
+            void this.closeBossScene(true);
             this.session.updateLocalStatus({ inCutscene: 0 });
             this.cutsceneActive = false;
             this.bossIntroActive = false;
@@ -11006,6 +11222,8 @@ export class DungeonScene extends BaseScene {
                 ctx.boss.dexNo,
                 ctx.script.cast.partner.dexNo,
             ]);
+            // The party stands where the fight left it.
+            this.openBossScene(ctx, null);
 
             // Raids skip the authored guardian outros for the same reason
             // they skip the story beats: the scripted scene is about meeting
@@ -11028,6 +11246,7 @@ export class DungeonScene extends BaseScene {
             this.logger.error('Boss outro cutscene failed', error);
         } finally {
             this.cutsceneStage?.destroyAll();
+            await this.closeBossScene();
             this.session.updateLocalStatus({ inCutscene: 0 });
             this.cutsceneActive = false;
             this.refreshLeaderSwitchLock();
@@ -11326,6 +11545,12 @@ export class DungeonScene extends BaseScene {
         this.floorEntry.clear();
         this.cutsceneStage?.destroyAll();
         this.cutsceneStage = undefined;
+        if (this.bossScene) {
+            this.bossScene.camera.destroy();
+            this.events.off('update', this.bossScene.step);
+            this.bossScene = null;
+        }
+        this.bossSceneBoxCovers = null;
         this.bossIntroDone = false;
         this.bossStoryBeat = null;
         this.bossCarry = null;

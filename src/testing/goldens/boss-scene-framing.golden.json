@@ -1,0 +1,1213 @@
+{
+  "checked": [
+    {
+      "dungeon": "tiny-woods",
+      "boss": "Bidoof",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "frosty-forest",
+      "boss": "Articuno",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 pans · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "mt-thunder",
+      "boss": "Zapdos",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "mt-blaze",
+      "boss": "Moltres",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "western-cave",
+      "boss": "Mewtwo",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "buried-relic",
+      "boss": "Mew",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "lightning-field",
+      "boss": "Raikou",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "deep-dark-crater",
+      "boss": "Entei",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "northwind-field",
+      "boss": "Suicune",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "surrounded-sea",
+      "boss": "Lugia",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "mt-faraway",
+      "boss": "Ho-Oh",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 2.5 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "purity-forest",
+      "boss": "Celebi",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "aegis-cave-rock",
+      "boss": "Regirock",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "aegis-cave-ice",
+      "boss": "Regice",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "aegis-cave-steel",
+      "boss": "Registeel",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "pitfall-valley",
+      "boss": "Latias",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "northern-range",
+      "boss": "Latios",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "stormy-sea",
+      "boss": "Kyogre",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "magma-cavern",
+      "boss": "Groudon",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "sky-tower",
+      "boss": "Rayquaza",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 2.5 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3 · x5 2.5 · x8 2.5",
+        "1920x1080 desktop": "x1 3 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "wish-cave",
+      "boss": "Jirachi",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "meteor-cave",
+      "boss": "Deoxys",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "foggy-forest",
+      "boss": "Uxie",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "quicksand-cave",
+      "boss": "Mesprit",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "crystal-crossing",
+      "boss": "Azelf",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "temporal-tower",
+      "boss": "Dialga",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "spacial-rift",
+      "boss": "Palkia",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "magma-cavern-pit",
+      "boss": "Heatran",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "concealed-ruins",
+      "boss": "Regigigas",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "world-abyss",
+      "boss": "Giratina",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "the-nightmare",
+      "boss": "Cresselia",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "miracle-sea",
+      "boss": "Phione",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "waterfall-pond",
+      "boss": "Manaphy",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "dark-crater",
+      "boss": "Darkrai",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "sky-peak-summit",
+      "boss": "Shaymin",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "hidden-land",
+      "boss": "Arceus",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "final-maze",
+      "boss": "Victini",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "mt-steel-depths",
+      "boss": "Cobalion",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "great-canyon",
+      "boss": "Terrakion",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "lush-prairie",
+      "boss": "Virizion",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "sky-peak-pass",
+      "boss": "Tornadus",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "amp-plains",
+      "boss": "Thundurus",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "wyvern-hill",
+      "boss": "Reshiram",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "far-amp-plains",
+      "boss": "Zekrom",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "northern-desert",
+      "boss": "Landorus",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "vast-ice-mountain",
+      "boss": "Kyurem",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "craggy-coast",
+      "boss": "Keldeo",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "mystifying-forest",
+      "boss": "Meloetta",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "darknight-relic",
+      "boss": "Genesect",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "treeshroud-forest",
+      "boss": "Xerneas",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 2.5 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3 · x5 2.5 · x8 2.5",
+        "1920x1080 desktop": "x1 3 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "dark-wasteland",
+      "boss": "Yveltal",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "southern-cavern",
+      "boss": "Zygarde",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "crystal-cave",
+      "boss": "Diancie",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "deep-sealed-ruin",
+      "boss": "Hoopa",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "steam-cave",
+      "boss": "Volcanion",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "electric-maze",
+      "boss": "Tapu Koko",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "joyous-tower",
+      "boss": "Tapu Lele",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "grass-maze",
+      "boss": "Tapu Bulu",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "water-maze",
+      "boss": "Tapu Fini",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "sky-peak-7th-pass",
+      "boss": "Cosmog",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "spacial-cliffs",
+      "boss": "Cosmoem",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "solar-cave",
+      "boss": "Solgaleo",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "moonlit-courtyard",
+      "boss": "Lunala",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "poison-maze",
+      "boss": "Nihilego",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "southern-jungle",
+      "boss": "Buzzwole",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "mystery-jungle",
+      "boss": "Pheromosa",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "thunderwave-cave",
+      "boss": "Xurkitree",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "hidden-highland",
+      "boss": "Celesteela",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 2.5 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "treeshroud-thicket",
+      "boss": "Kartana",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "murky-cave",
+      "boss": "Guzzlord",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 pans · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "dark-hill",
+      "boss": "Necrozma",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "buried-relic-vault",
+      "boss": "Magearna",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "murky-forest",
+      "boss": "Marshadow",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "chasm-cave",
+      "boss": "Poipole",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "chasm-cave-depths",
+      "boss": "Naganadel",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "rock-maze",
+      "boss": "Stakataka",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "dark-hill-summit",
+      "boss": "Blacephalon",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "northern-range-peak",
+      "boss": "Zeraora",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "mt-steel",
+      "boss": "Meltan",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "deep-boulder-quarry",
+      "boss": "Melmetal",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "howling-forest",
+      "boss": "Zacian",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "howling-forest-depths",
+      "boss": "Zamazenta",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "barren-valley",
+      "boss": "Eternatus",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 pans · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 2.5 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3 · x5 2.5 · x8 2.5",
+        "1920x1080 desktop": "x1 3 · x5 2.5 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "mt-travail",
+      "boss": "Kubfu",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "mt-horn",
+      "boss": "Urshifu",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "sealed-ruin",
+      "boss": "Regieleki",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "southern-cavern-pit",
+      "boss": "Regidrago",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "dusk-forest",
+      "boss": "Spectrier",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "apple-woods",
+      "boss": "Calyrex",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "tiny-meadow",
+      "boss": "Enamorus",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "desert-region",
+      "boss": "Ting-Lu",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 pans · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 2.5 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "golden-chamber",
+      "boss": "Chi-Yu",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "deep-limestone-cavern",
+      "boss": "Koraidon",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 pans",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+      }
+    },
+    {
+      "dungeon": "future-temporal-tower",
+      "boss": "Miraidon",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 pans · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "side-path",
+      "boss": "Munkidori",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "forest-path",
+      "boss": "Fezandipiti",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 2.5 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
+      }
+    },
+    {
+      "dungeon": "uproar-forest",
+      "boss": "Ogerpon",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "crystal-cave-depths",
+      "boss": "Terapagos",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    },
+    {
+      "dungeon": "silent-chasm",
+      "boss": "Pecharunt",
+      "screens": {
+        "320x480 phone portrait (smallest supported)": "x1 5 · x5 pans · x8 pans",
+        "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
+        "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
+        "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
+      }
+    }
+  ],
+  "unchecked": [
+    "mystery-jungle-depths (Zarude)",
+    "snow-path (Glastrier)",
+    "deep-dusk-forest (Wo-Chien)",
+    "ice-maze (Chien-Pao)",
+    "rock-path (Okidogi)"
+  ],
+  "bossHidden": [
+    "murky-cave @ 480x320 phone landscape (smallest supported, turned) x 1",
+    "murky-cave @ 480x320 phone landscape (smallest supported, turned) x 5",
+    "murky-cave @ 480x320 phone landscape (smallest supported, turned) x 8",
+    "barren-valley @ 320x480 phone portrait (smallest supported) x 1",
+    "barren-valley @ 320x480 phone portrait (smallest supported) x 5",
+    "barren-valley @ 320x480 phone portrait (smallest supported) x 8",
+    "barren-valley @ 480x320 phone landscape (smallest supported, turned) x 1",
+    "barren-valley @ 480x320 phone landscape (smallest supported, turned) x 5",
+    "barren-valley @ 480x320 phone landscape (smallest supported, turned) x 8",
+    "desert-region @ 480x320 phone landscape (smallest supported, turned) x 1",
+    "desert-region @ 480x320 phone landscape (smallest supported, turned) x 5",
+    "desert-region @ 480x320 phone landscape (smallest supported, turned) x 8"
+  ]
+}

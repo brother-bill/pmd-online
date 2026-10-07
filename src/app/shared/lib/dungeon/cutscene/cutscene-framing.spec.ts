@@ -1,0 +1,218 @@
+import type { CameraFraming, Cover, FramingTuning, FramingView, Rect } from './cutscene-framing';
+import {
+    clearSpan,
+    cssToViewRect,
+    easeInOut,
+    frameCast,
+    frameSpeaker,
+    legibleMinZoom,
+    projectRect,
+    rectAround,
+    rectInClearView,
+    zoomLadder,
+} from './cutscene-framing';
+
+const TILE = 24;
+const at = (tx: number, ty: number, w = 32, h = 40): Rect => rectAround((tx + 0.5) * TILE, (ty + 0.5) * TILE, w, h);
+
+const TUNING: FramingTuning = { baseZoom: 5, minZoom: 2, zoomStep: 0.5, marginPx: 12 };
+
+/** 1920x1080 with the design-size story box (two lines) and its face. */
+const DESKTOP: FramingView = {
+    width: 1920,
+    height: 1080,
+    covers: [
+        { x: 16, y: 16, width: 560, height: 240, edge: 'top' },
+        { x: 32, y: 692, width: 1856, height: 336, edge: 'bottom' },
+        { x: 1624, y: 404, width: 240, height: 240, edge: 'bottom' },
+    ],
+};
+
+/** The boss arena's cast: boss on row 4, the party walked up to row 8. */
+const BOSS = at(10, 4, 64, 80);
+const PARTY = [at(10, 8), at(9, 9), at(11, 9)];
+
+describe('zoomLadder', () => {
+    it('steps down from the base to the floor on whole and half zooms', () => {
+        expect(zoomLadder(5, 2, 0.5)).toEqual([5, 4.5, 4, 3.5, 3, 2.5, 2]);
+        expect(zoomLadder(5, 3, 1)).toEqual([5, 4, 3]);
+    });
+
+    it('starts from a base off the grid (a pinched zoom) and never zooms in', () => {
+        expect(zoomLadder(4.3, 3, 0.5)).toEqual([4.3, 4, 3.5, 3]);
+        expect(zoomLadder(1.5, 2, 0.5)).toEqual([1.5]);
+    });
+
+    it('stops at a floor that is off the grid', () => {
+        expect(zoomLadder(5, 2.31, 0.5)).toEqual([5, 4.5, 4, 3.5, 3, 2.5]);
+    });
+});
+
+describe('legibleMinZoom', () => {
+    it('keeps the absolute floor where a tile is already big on the page', () => {
+        // 1920x1080 canvas on a 1080-px-tall page: 1 CSS px per view px.
+        expect(legibleMinZoom(2, 20, TILE, 1)).toBe(2);
+    });
+
+    it('raises the floor on a small canvas so a tile stays 20 CSS px', () => {
+        // A 180-px-tall portrait-phone canvas.
+        expect(legibleMinZoom(2, 20, TILE, 180 / 1080)).toBeCloseTo(5, 10);
+    });
+});
+
+describe('the reported bug: a camera on the leader at the dungeon zoom', () => {
+    it('puts the boss outside the strip the story box leaves', () => {
+        const onLeader: CameraFraming = {
+            centerX: (10 + 0.5) * TILE,
+            centerY: (8 + 0.5) * TILE,
+            zoom: 5,
+            fits: true,
+        };
+        expect(rectInClearView(BOSS, onLeader, DESKTOP)).toBe(false);
+    });
+
+    it('frames boss and party clear of the HUD and the box', () => {
+        const framing = frameCast([BOSS, ...PARTY], DESKTOP, TUNING)!;
+        expect(framing.fits).toBe(true);
+        for (const rect of [BOSS, ...PARTY]) {
+            expect(rectInClearView(rect, framing, DESKTOP)).toBe(true);
+        }
+    });
+});
+
+describe('frameCast', () => {
+    const OPEN: FramingView = { width: 1920, height: 1080, covers: [] };
+
+    it('keeps the base zoom when the cast already fits, centred on it', () => {
+        const cast = [at(10, 8), at(11, 8)];
+        const framing = frameCast(cast, OPEN, TUNING)!;
+        expect(framing.zoom).toBe(5);
+        expect(framing.centerX).toBeCloseTo(11 * TILE, 6);
+        expect(framing.centerY).toBeCloseTo(8.5 * TILE, 6);
+    });
+
+    it('zooms out only as far as it must', () => {
+        // 216 world px tall, 240 with the margins: 1080 / 240 = 4.5.
+        const cast = [rectAround(240, 12, TILE, TILE), rectAround(240, 204, TILE, TILE)];
+        const framing = frameCast(cast, OPEN, TUNING)!;
+        expect(framing.zoom).toBe(4.5);
+        const tighter = frameCast(cast, OPEN, { ...TUNING, zoomStep: 1 })!;
+        expect(tighter.zoom).toBe(4);
+    });
+
+    it('sits the cast in the middle of the clear strip, not the screen', () => {
+        const box: Cover = { x: 0, y: 700, width: 1920, height: 380, edge: 'bottom' };
+        const view: FramingView = { ...OPEN, covers: [box] };
+        const framing = frameCast([BOSS, ...PARTY], view, TUNING)!;
+        const shown = projectRect(BOSS, framing, view);
+        const party = projectRect(PARTY[2], framing, view);
+        // Boss's top and party's bottom equally far from the strip's edges.
+        expect(shown.y - 0).toBeCloseTo(700 - (party.y + party.height), 6);
+    });
+
+    it('slides the cast sideways past a cover that blocks the middle', () => {
+        // A top block over the left two thirds, a bottom box under the middle:
+        // the middle column has a 200-px strip, the right third all of it.
+        const view: FramingView = {
+            ...OPEN,
+            covers: [
+                { x: 0, y: 0, width: 1300, height: 500, edge: 'top' },
+                { x: 400, y: 700, width: 900, height: 380, edge: 'bottom' },
+            ],
+        };
+        const framing = frameCast([BOSS, ...PARTY], view, { ...TUNING, minZoom: 3 })!;
+        expect(framing.fits).toBe(true);
+        for (const rect of [BOSS, ...PARTY]) expect(rectInClearView(rect, framing, view)).toBe(true);
+        expect(projectRect(BOSS, framing, view).x).toBeGreaterThanOrEqual(1300);
+    });
+
+    it('says when the cast cannot fit at the floor zoom', () => {
+        const tall = [at(10, 0), at(10, 40)];
+        const framing = frameCast(tall, OPEN, TUNING)!;
+        expect(framing.fits).toBe(false);
+        expect(framing.zoom).toBe(2);
+    });
+
+    it('frames nothing for an empty cast', () => {
+        expect(frameCast([], OPEN, TUNING)).toBeNull();
+    });
+});
+
+describe('frameSpeaker', () => {
+    it('puts the speaker in the clear strip at the given zoom', () => {
+        const framing = frameSpeaker(BOSS, DESKTOP, 3, 12);
+        expect(framing.zoom).toBe(3);
+        expect(framing.fits).toBe(true);
+        expect(rectInClearView(BOSS, framing, DESKTOP)).toBe(true);
+    });
+
+    it('drops the margin before giving up on a gap a few px too narrow', () => {
+        // A 500-px gap between two top corners; the speaker is 480 wide at 5x
+        // flush, 600 with its margin.
+        const view: FramingView = {
+            width: 1920,
+            height: 1080,
+            covers: [
+                { x: 0, y: 0, width: 700, height: 800, edge: 'top' },
+                { x: 1200, y: 0, width: 720, height: 800, edge: 'top' },
+            ],
+        };
+        const speaker = rectAround(100, 100, 96, 96);
+        const framing = frameSpeaker(speaker, view, 5, 12);
+        expect(framing.fits).toBe(true);
+        expect(rectInClearView(speaker, framing, view)).toBe(true);
+    });
+
+    it('keeps the head in view when the speaker is taller than any strip', () => {
+        const view: FramingView = {
+            width: 1920,
+            height: 1080,
+            covers: [{ x: 0, y: 300, width: 1920, height: 780, edge: 'bottom' }],
+        };
+        const speaker = rectAround(0, 0, 80, 120);
+        const framing = frameSpeaker(speaker, view, 4, 0);
+        expect(framing.fits).toBe(false);
+        expect(projectRect(speaker, framing, view).y).toBeCloseTo(0, 6);
+    });
+});
+
+describe('clearSpan', () => {
+    it('ignores covers beside the columns', () => {
+        expect(clearSpan(DESKTOP, 800, 1100)).toEqual({ top: 0, bottom: 692 });
+        expect(clearSpan(DESKTOP, 1500, 1700)).toEqual({ top: 0, bottom: 404 });
+        expect(clearSpan(DESKTOP, 100, 300)).toEqual({ top: 256, bottom: 692 });
+    });
+});
+
+describe('cssToViewRect', () => {
+    const canvas = { left: 0, top: 100, width: 960, height: 540 };
+
+    it('scales a page rect into view px', () => {
+        expect(cssToViewRect({ left: 480, top: 370, width: 96, height: 54 }, canvas, 1920, 1080)).toEqual({
+            x: 960,
+            y: 540,
+            width: 192,
+            height: 108,
+        });
+    });
+
+    it('clips to the canvas, and drops what lies wholly outside it', () => {
+        expect(cssToViewRect({ left: 0, top: 600, width: 960, height: 100 }, canvas, 1920, 1080)).toEqual({
+            x: 0,
+            y: 1000,
+            width: 1920,
+            height: 80,
+        });
+        expect(cssToViewRect({ left: 0, top: 700, width: 960, height: 100 }, canvas, 1920, 1080)).toBeNull();
+    });
+});
+
+describe('easeInOut', () => {
+    it('starts and ends still, and is clamped', () => {
+        expect(easeInOut(0)).toBe(0);
+        expect(easeInOut(0.5)).toBe(0.5);
+        expect(easeInOut(1)).toBe(1);
+        expect(easeInOut(2)).toBe(1);
+        expect(easeInOut(-1)).toBe(0);
+    });
+});

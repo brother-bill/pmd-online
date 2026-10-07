@@ -1,0 +1,186 @@
+import type { BossSceneCameraHost, BossSceneCameraTuning, SceneCamera } from './boss-scene-camera';
+import { BossSceneCamera } from './boss-scene-camera';
+import type { Cover, Rect } from './cutscene-framing';
+import { rectAround } from './cutscene-framing';
+
+const TILE = 24;
+const at = (tx: number, ty: number, w = 32, h = 40): Rect => rectAround((tx + 0.5) * TILE, (ty + 0.5) * TILE, w, h);
+
+const TUNING: BossSceneCameraTuning = {
+    minZoom: 2,
+    minTileCssPx: 20,
+    zoomStep: 0.5,
+    marginPx: 12,
+    easeInMs: 700,
+    easeOutMs: 600,
+    adjustMs: 400,
+};
+
+/** A Phaser camera's centre/zoom arithmetic, and the follow as a flag. */
+class FakeCamera implements SceneCamera {
+    zoom = 5;
+    scrollX = 0;
+    scrollY = 0;
+    width = 1920;
+    height = 1080;
+    following = true;
+    setZoom(zoom: number) {
+        this.zoom = zoom;
+    }
+    centerOn(x: number, y: number) {
+        this.scrollX = x - this.width / 2;
+        this.scrollY = y - this.height / 2;
+    }
+    stopFollow() {
+        this.following = false;
+    }
+    get centre() {
+        return { x: this.scrollX + this.width / 2, y: this.scrollY + this.height / 2 };
+    }
+}
+
+const BOX: Cover = { x: 32, y: 692, width: 1856, height: 336, edge: 'bottom' };
+const LEADER = { x: 10.5 * TILE, y: 8.5 * TILE };
+
+function stage(over: Partial<BossSceneCameraHost> = {}) {
+    const camera = new FakeCamera();
+    camera.centerOn(LEADER.x, LEADER.y);
+    const state = {
+        reduced: false,
+        cast: [at(10, 4, 64, 80), at(10, 8)],
+        covers: [BOX] as Cover[],
+        speaker: null as Rect | null,
+        refollows: 0,
+    };
+    const host: BossSceneCameraHost = {
+        camera,
+        reducedMotion: () => state.reduced,
+        cast: () => state.cast,
+        covers: () => state.covers,
+        cssPerViewPx: () => 1,
+        speaker: () => state.speaker,
+        leader: () => LEADER,
+        refollow: () => {
+            state.refollows++;
+            camera.following = true;
+        },
+        ...over,
+    };
+    return { camera, state, rig: new BossSceneCamera(host, TUNING) };
+}
+
+/** Run `ms` of frames at 60 fps. */
+function run(rig: BossSceneCamera, ms: number) {
+    for (let t = 0; t < ms; t += 1000 / 60) rig.step(1000 / 60);
+}
+
+describe('BossSceneCamera', () => {
+    it('takes the camera off the follow and eases onto the framing', () => {
+        const { camera, rig } = stage();
+        rig.frame();
+        expect(rig.holding).toBe(true);
+        expect(camera.following).toBe(false);
+        const target = rig.current!;
+        expect(target.fits).toBe(true);
+        expect(target.zoom).toBeLessThan(5);
+
+        // Half way: between where it was and where it is going.
+        run(rig, 350);
+        expect(camera.zoom).toBeLessThan(5);
+        expect(camera.zoom).toBeGreaterThan(target.zoom);
+
+        run(rig, 400);
+        expect(camera.zoom).toBe(target.zoom);
+        expect(camera.centre.x).toBeCloseTo(target.centerX, 6);
+        expect(camera.centre.y).toBeCloseTo(target.centerY, 6);
+    });
+
+    it('cuts instead of easing under Reduce motion', () => {
+        const { camera, state, rig } = stage();
+        state.reduced = true;
+        rig.frame();
+        expect(camera.zoom).toBe(rig.current!.zoom);
+        expect(camera.centre.y).toBeCloseTo(rig.current!.centerY, 6);
+    });
+
+    it('eases back to the leader and the starting zoom, then re-arms the follow', async () => {
+        const { camera, state, rig } = stage();
+        rig.frame();
+        run(rig, 800);
+        let landed = false;
+        const release = rig.release().then(() => (landed = true));
+        run(rig, 300);
+        await Promise.resolve();
+        expect(landed).toBe(false);
+        expect(rig.holding).toBe(true);
+        run(rig, 400);
+        await release;
+        expect(landed).toBe(true);
+        expect(rig.holding).toBe(false);
+        expect(camera.zoom).toBe(5);
+        expect(camera.centre.x).toBeCloseTo(LEADER.x, 6);
+        expect(camera.centre.y).toBeCloseTo(LEADER.y, 6);
+        expect(state.refollows).toBe(1);
+    });
+
+    it('releases at once under Reduce motion', async () => {
+        const { camera, state, rig } = stage();
+        rig.frame();
+        state.reduced = true;
+        await rig.release();
+        expect(camera.zoom).toBe(5);
+        expect(camera.centre.y).toBeCloseTo(LEADER.y, 6);
+        expect(state.refollows).toBe(1);
+    });
+
+    it('re-frames only when the picture changed', () => {
+        const { camera, state, rig } = stage();
+        state.reduced = true;
+        rig.frame();
+        const first = rig.current!;
+        rig.refresh();
+        expect(rig.current).toBe(first);
+
+        // The box measured taller than estimated: the cast has less room.
+        state.covers = [{ ...BOX, y: 400, height: 680 }];
+        rig.refresh();
+        expect(rig.current).not.toBe(first);
+        expect(camera.zoom).toBeLessThan(first.zoom);
+    });
+
+    it('comes back to the framing after a script panned the camera away', () => {
+        const { camera, state, rig } = stage();
+        state.reduced = true;
+        rig.frame();
+        const framed = { ...camera.centre };
+        camera.centerOn(framed.x, framed.y - 120); // Lugia's look across the water
+        rig.refresh();
+        expect(camera.centre.y).toBeCloseTo(framed.y, 6);
+    });
+
+    it('pans to whoever speaks when the cast cannot fit at the floor zoom', () => {
+        const { camera, state, rig } = stage();
+        state.reduced = true;
+        state.cast = [at(10, 0, 64, 80), at(10, 40)];
+        rig.frame();
+        expect(rig.current!.fits).toBe(false);
+
+        state.speaker = state.cast[0];
+        rig.step(16);
+        expect(camera.centre.y).toBeLessThan(10 * TILE);
+
+        state.speaker = state.cast[1];
+        rig.step(16);
+        expect(camera.centre.y).toBeGreaterThan(30 * TILE);
+    });
+
+    it('settles a pending release on shutdown without touching the scene', async () => {
+        const { state, rig } = stage();
+        rig.frame();
+        const release = rig.release();
+        rig.destroy();
+        await release;
+        expect(state.refollows).toBe(0);
+        expect(rig.holding).toBe(false);
+    });
+});
