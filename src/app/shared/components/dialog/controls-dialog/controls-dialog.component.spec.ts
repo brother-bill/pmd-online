@@ -13,6 +13,7 @@ import {
     ALL_INPUT_ACTIONS,
     DEFAULT_INPUT_BINDINGS,
     HOME_EDITOR_ACTIONS,
+    PLOT_ACTIONS,
     INPUT_ACTIONS,
     INPUT_ACTION_GROUPS,
     findBindingConflict,
@@ -155,16 +156,16 @@ describe('ControlsDialogComponent', () => {
     it('lists every action once, under its surface, with its routes in words', () => {
         h = render();
         const names = [...h.el.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
-        // Every action but the home's 2D/3D toggle, whose feature ships off.
-        const offered = ALL_INPUT_ACTIONS.length - 1;
-        expect(names).toHaveLength(offered);
-        expect(new Set(names).size).toBe(offered);
+        // Every action, the home's 2D/3D toggle among them: it ships on (ticket #1583, step 3).
+        expect(names).toHaveLength(ALL_INPUT_ACTIONS.length);
+        expect(new Set(names).size).toBe(ALL_INPUT_ACTIONS.length);
         const headings = [...h.el.querySelectorAll('.group-title')].map(n => n.textContent?.trim());
         expect(headings).toEqual([
             'Walking',
             'Home editor',
             'Home plot',
             'Menus and dialogs',
+            'Home in 3D',
             'Fishing',
             'Everywhere',
         ]);
@@ -178,6 +179,12 @@ describe('ControlsDialogComponent', () => {
         expect(h.row('Done decorating').textContent).toContain('Keyboard: none');
         // Every control has a name that contains its visible text (2.5.3).
         expect(h.change('Rotate').getAttribute('aria-label')).toBe('Change Rotate');
+        // The 3D camera's rows (doc 56 §4): Z / X, with the right stick
+        // named as the orbit's pad route, which is not a button.
+        const orbit = h.row('3D camera: orbit left').textContent ?? '';
+        expect(orbit).toContain('Keyboard: Z');
+        expect(orbit).toContain('Controller: Right stick left');
+        expect(h.row('3D camera: recentre').textContent).toContain('Keyboard: C');
         expect(h.reset('Rotate').getAttribute('aria-label')).toBe('Reset Rotate');
     });
 
@@ -337,14 +344,12 @@ describe('ControlsDialogComponent', () => {
 
     it('saves a captured pad button, including A, without clicking anything', () => {
         h = render();
-        startCapture(h, 'Rotate');
+        startCapture(h, 'Talk or use a door');
         h.pad(LibGamepadButton.LB);
-        expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual([LibGamepadButton.LB]);
-        expect(h.bindings.actionForButton(LibGamepadButton.LB, HOME_EDITOR_ACTIONS)).toBe(
-            INPUT_ACTIONS.HOME_ROTATE,
-        );
-        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['r']);
-        expect(h.row('Rotate').textContent).toContain('Controller: Left bumper (LB)');
+        expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_INTERACT)).toEqual([LibGamepadButton.LB]);
+        expect(h.bindings.actionForButton(LibGamepadButton.LB, PLOT_ACTIONS)).toBe(INPUT_ACTIONS.HOME_INTERACT);
+        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_INTERACT)).toEqual(['e', 'space']);
+        expect(h.row('Talk or use a door').textContent).toContain('Controller: Left bumper (LB)');
 
         // A is the dialog's own "click" — during a capture it is a binding,
         // and the focused Change must not be pressed by it.
@@ -407,26 +412,29 @@ describe('ControlsDialogComponent', () => {
         const select = { button: LibGamepadButton.SELECT };
         expect(findBindingConflict(map, INPUT_ACTIONS.ISSUE_REPORT, select)).toBeNull();
         expect(findBindingConflict(map, INPUT_ACTIONS.HOME_UNDO, select)).toBeNull();
-        // R3 is free in every group (L3 is the home editor's 2D/3D toggle).
-        expect(findBindingConflict(map, INPUT_ACTIONS.ISSUE_REPORT, { button: LibGamepadButton.R3 })).toBeNull();
+        // R3 is the 3D camera's recentre now (ticket #1583, doc 56 §4), so
+        // the global shortcut may not take it, and neither may the editor:
+        // the camera is live beside it. LB likewise is the pane tabs'.
+        expect(findBindingConflict(map, INPUT_ACTIONS.ISSUE_REPORT, { button: LibGamepadButton.R3 })).toEqual({
+            action: INPUT_ACTIONS.HOME_CAMERA_RECENTRE,
+            group: 'home3d',
+        });
+        expect(findBindingConflict(map, INPUT_ACTIONS.HOME_ROTATE, { button: LibGamepadButton.LB })).toEqual({
+            action: INPUT_ACTIONS.DIALOG_TAB_PREV,
+            group: 'home3d',
+        });
     });
 
     it("lists the home's 2D/3D toggle only while its feature is on (ticket #1583)", () => {
-        h = render();
+        h = render([{ provide: Home3dOverlayService, useValue: { enabled: () => false } }]);
         expect(h.el.textContent).not.toContain('Switch between the 2D and 3D view');
+        // …and its camera, section and all.
+        expect(h.el.textContent).not.toContain('3D camera');
+        expect(h.el.textContent).not.toContain('Home in 3D');
         h.fixture.destroy();
         (h.fixture.nativeElement as HTMLElement).remove();
         TestBed.resetTestingModule();
-        h = render([
-            {
-                provide: Home3dOverlayService,
-                useFactory: () => {
-                    const service = new Home3dOverlayService();
-                    service.setForced(true);
-                    return service;
-                },
-            },
-        ]);
+        h = render();
         const row = h.row('Switch between the 2D and 3D view').textContent ?? '';
         expect(row).toContain('Keyboard: V');
         expect(row).toContain('(L3)');

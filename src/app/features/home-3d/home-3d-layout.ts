@@ -7,8 +7,8 @@ import {
     propDrawBox,
     shadowBox,
 } from '../../shared/lib/home/furniture-draw';
-import { roomDoor, surfaceHostAt, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
-import { gridToWorld, type WorldGrid } from '../../shared/lib/three/grid-world';
+import { roomDoor, surfaceHostAt, type Cell, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
+import { gridToWorld, worldToGrid, type WorldGrid } from '../../shared/lib/three/grid-world';
 
 /**
  * The home's room in world units (ticket #1583, step 2) — THREE-FREE, so a
@@ -262,4 +262,71 @@ export function home3dResidentSpots(
  */
 export function cardYaw(x: number, z: number, cx: number, cz: number): number {
     return Math.atan2(cx - x, cz - z);
+}
+
+/** A ray in world units: where it starts and which way it goes (`THREE.Ray`'s shape). */
+export interface Home3dRay {
+    readonly origin: { readonly x: number; readonly y: number; readonly z: number };
+    readonly direction: { readonly x: number; readonly y: number; readonly z: number };
+}
+
+const EPSILON = 1e-9;
+
+/**
+ * The cell a pick ray points at (ticket #1583, step 3) — the 3D twin of the
+ * 2D scene's `worldToCell`, and like it a mapping only: whether the cell is
+ * in the room, or can take the piece, is the store's to say.
+ *
+ * The ray meets the floor (y = 0) first. On the floor proper (in front of
+ * the back wall's face) that is the cell. Behind the face line it went
+ * through the wall first, so a hit on the face (between the floor and the
+ * face's top) is row 0, the wall row, at that column — where wall pieces
+ * hang, as in 2D. Anything else is the floor point's cell, which may be
+ * outside the room: the store refuses that out loud (`placeAt`). Null only
+ * for a ray that meets neither plane in front of the camera.
+ */
+export function home3dPickCell(room: Pick<RoomLayout, 'w' | 'h'>, ray: Home3dRay): Cell | null {
+    const shell = home3dShell(room);
+    const { origin: o, direction: d } = ray;
+    let floor: { x: number; z: number } | null = null;
+    if (d.y < -EPSILON) {
+        const t = -o.y / d.y;
+        if (t > 0) floor = { x: o.x + t * d.x, z: o.z + t * d.z };
+    }
+    if (floor && floor.z >= shell.wallZ) return groundCell(shell.grid, floor.x, floor.z);
+    if (Math.abs(d.z) > EPSILON) {
+        const t = (shell.wallZ - o.z) / d.z;
+        const y = o.y + t * d.y;
+        if (t > 0 && y >= 0 && y <= shell.faceHeight) {
+            return { x: Math.floor(worldToGrid(shell.grid, o.x + t * d.x, shell.wallZ).col), y: 0 };
+        }
+    }
+    return floor ? groundCell(shell.grid, floor.x, floor.z) : null;
+}
+
+function groundCell(grid: WorldGrid, x: number, z: number): Cell {
+    const at = worldToGrid(grid, x, z);
+    return { x: Math.floor(at.col), y: Math.floor(at.row) };
+}
+
+/**
+ * Where the cursor's outline goes, in world units: on the floor for a
+ * floor cell, on the back wall's face for the wall row (the 2D room draws
+ * a wall piece's cell there too). `u` runs along x on both; `v` is z on the
+ * floor and height on the wall. A footprint is `w` x `h` cells from `cell`.
+ */
+export interface Home3dCursorRect {
+    readonly surface: 'floor' | 'wall';
+    readonly u0: number;
+    readonly u1: number;
+    readonly v0: number;
+    readonly v1: number;
+}
+
+export function home3dCursorRect(room: Pick<RoomLayout, 'w' | 'h'>, cell: Cell, w: number, h: number): Home3dCursorRect {
+    const shell = home3dShell(room);
+    const from = gridToWorld(shell.grid, cell.x, cell.y);
+    const to = gridToWorld(shell.grid, cell.x + Math.max(1, w), cell.y + Math.max(1, h));
+    if (cell.y <= 0) return { surface: 'wall', u0: from.x, u1: to.x, v0: 0, v1: shell.faceHeight };
+    return { surface: 'floor', u0: from.x, u1: to.x, v0: from.z, v1: to.z };
 }

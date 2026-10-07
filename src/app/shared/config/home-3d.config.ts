@@ -53,6 +53,34 @@ export const HOME_3D = {
         zoomPerWheelPx: 0.001,
         zoomPerSec: 6,
         damping: 10,
+        // The left stick and the d-pad are the editor's; the triggers zoom
+        // only while they are not turning a list's page (the view does it).
+        leftStickOrbits: false,
+        triggersZoom: false,
+        // …and R3 is the recentre BINDING's default, read from the bindings
+        // (`Home3dControls`), so a remap moves it.
+        r3Recentres: false,
+    },
+    /**
+     * Input (step 3). A press that moves less than `tapSlopPx` CSS px is a
+     * tap; more is a drag. One camera button press turns `buttonTurnRad`
+     * or zooms by `buttonZoom` world units.
+     */
+    input: {
+        tapSlopPx: 8,
+        buttonTurnRad: 0.25,
+        buttonZoom: 1,
+    },
+    /**
+     * The cursor (WCAG 2.4.11, 1.4.11): a floor outline 2 CSS px wide in
+     * white, inside a 2 px black band, so it holds against a light floor
+     * and a dark one alike — and a refused cell crosses it out, so the
+     * verdict is never colour alone. `ghostOpacity` is the held piece's card.
+     */
+    cursor: {
+        linePx: 2,
+        lift: 0.01,
+        ghostOpacity: 0.6,
     },
     fitPerWorldUnit: 1.15,
     /** The orbit's pivot, above the floor's centre. */

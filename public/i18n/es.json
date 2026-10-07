@@ -2349,7 +2349,10 @@
                     "room": "Otra sala",
                     "back": "Atrás",
                     "put-back": "Devolver",
-                    "close": "Cerrar"
+                    "close": "Cerrar",
+                    "orbit": "Girar",
+                    "zoom": "Zoom",
+                    "recentre": "Centrar"
                 },
                 "view-3d-off": {
                     "save-data": "La vista 3D está desactivada porque este navegador pidió ahorrar datos.",
@@ -2647,17 +2650,26 @@
             },
             "view3d": {
                 "title": "Tu casa en 3D",
-                "intro": "Mira tu habitación desde todos los lados. La decoración se hace en la vista 2D.",
+                "intro": "Decora tu habitación en 3D. Todo lo que coloques aquí también está en la vista 2D.",
                 "to-2d": "Vista 2D",
                 "loading": "Construyendo la habitación.",
                 "load-failed": "No se pudo cargar la vista 3D. La vista 2D sigue funcionando.",
                 "interrupted": "La vista 3D se detuvo porque se reinició el dispositivo gráfico.",
                 "recentre": "Centrar la cámara",
-                "controls": "Mirar: arrastra, usa las flechas o un stick. Zoom: Q y E, la rueda del ratón, pellizcar o los gatillos. R centra la cámara.",
+                "controls": "Apunta con las flechas, W A S D o la cruceta, o señala la habitación; Intro, A, un clic o un toque coloca. Gira la cámara con {{orbit}}, arrastrando con el botón derecho, con dos dedos o con el stick derecho. Zoom con {{zoom}}, la rueda, pellizcando o con {{zoomPad}}. {{recentre}} centra la cámara. Esc o B vuelve a 2D.",
                 "description": "{{room}} en tres dimensiones, {{w}} por {{h}} casillas. Muebles: {{pieces}}. Residentes: {{residents}}.",
                 "several": "{{item}} ({{count}})",
                 "none": "ninguno",
-                "no-room": "No hay ninguna habitación que mostrar en 3D."
+                "no-room": "No hay ninguna habitación que mostrar en 3D.",
+                "camera": {
+                    "label": "Cámara",
+                    "orbit-left": "Girar la cámara a la izquierda",
+                    "orbit-right": "Girar la cámara a la derecha",
+                    "raise": "Subir la cámara",
+                    "lower": "Bajar la cámara",
+                    "zoom-in": "Acercar",
+                    "zoom-out": "Alejar"
+                }
             }
         },
         "fishing": {
@@ -5328,7 +5340,8 @@
                 "plot": "Parcela de casa",
                 "dialogs": "Menús y diálogos",
                 "fishing": "Pesca",
-                "global": "En todas partes"
+                "global": "En todas partes",
+                "home3d": "Casa en 3D"
             },
             "action": {
                 "homeUp": "Mover arriba",
@@ -5354,7 +5367,12 @@
                 "fishingLeave": "Salir del lago",
                 "issueReport": "Enviar un informe",
                 "sprint": "Correr (mantener)",
-                "homeView3d": "Cambiar entre la vista 2D y la 3D"
+                "homeView3d": "Cambiar entre la vista 2D y la 3D",
+                "homeCameraLeft": "Cámara 3D: girar a la izquierda",
+                "homeCameraRight": "Cámara 3D: girar a la derecha",
+                "homeCameraZoomIn": "Cámara 3D: acercar",
+                "homeCameraZoomOut": "Cámara 3D: alejar",
+                "homeCameraRecentre": "Cámara 3D: centrar"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -5393,7 +5411,9 @@
                 "dpadDown": "Cruceta abajo",
                 "dpadLeft": "Cruceta izquierda",
                 "dpadRight": "Cruceta derecha",
-                "other": "Botón {{n}}"
+                "other": "Botón {{n}}",
+                "rightStickLeft": "Stick derecho a la izquierda",
+                "rightStickRight": "Stick derecho a la derecha"
             }
         },
         "partner_select": {
