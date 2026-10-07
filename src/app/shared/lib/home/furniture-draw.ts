@@ -1,3 +1,4 @@
+import { turnaroundFrame } from './furniture-3d-kind';
 import { boxView } from './box-views';
 import { rotatedFootprint } from '../../config/furniture-registry';
 import type { FurnitureDef } from '../../config/furniture-registry';
@@ -88,13 +89,16 @@ export interface PropDrawBox {
      */
     feet: number;
     /**
-     * Mirrored at rot 1 and 2 — a SQUARE footprint only (doc 56 §1.1). A
+     * Turnaround strips use the 3D frame picker's mirror. Other art is
+     * mirrored at rot 1 and 2 — a SQUARE footprint only (doc 56 §1.1). A
      * mirrored square stands on the same cells; a non-square piece turned a
      * quarter does not, so it never mirrors and gets `artRot` instead.
      */
     flipX: boolean;
-    /** The `objects/` key this rotation draws: `rotatedTexture` at rot 1/3 when declared. */
+    /** The `objects/` key: turnaround at rot 1–3, else the legacy front/side art. */
     sheet: string;
+    /** Named strip region for a turned turnaround; absent for the front-on picture. */
+    frame?: string;
 }
 
 /** Room origin in world pixels (top-left of cell 0,0). */
@@ -103,16 +107,39 @@ export interface RoomOrigin {
     y: number;
 }
 
+/** Supported cardinal strips, including the eight-view pilot (doc 58 §2.5). */
+export function turnaroundStripFrames(sheet: string): number | null {
+    const match = /^Turn([248])_/.exec(sheet);
+    return match ? Number(match[1]) : null;
+}
+
+/** Same cardinal pick as 3D; rot 0 deliberately keeps the front-on picture. */
+export function turnedFrame(def: Pick<FurnitureDef, 'turnaround'>, rot: number): { frame: number; flipX: boolean } | null {
+    if (!def.turnaround || rot === 0) return null;
+    const frames = turnaroundStripFrames(def.turnaround.sheet);
+    return frames === null ? null : turnaroundFrame(frames, rot as PlacedItem['rot']);
+}
+
+/** Name added to the loaded strip, rather than creating another texture. */
+export function turnaroundRegionName(frame: number): string {
+    return `turnaround-${frame}`;
+}
+
 /**
  * The display size of a piece's art.
  *
- * At rot 1 and 3 a declared `artRot` wins: that is the turned view's own box
+ * Turnaround views at rot 1–3 fit the rotated footprint width and retain
+ * the frame aspect. Otherwise, at rot 1 and 3 a declared `artRot` wins: that is the turned view's own box
  * (doc 56 §1.1, ticket #1583). Otherwise a declared `art` is used AS IS at
  * every rotation — a square piece mirrors one sheet, so the picture's size
  * does not change with `rot`. An undeclared one follows the rotated
  * footprint, which is exactly what the pre-D2 renderer drew.
  */
 export function artSize(def: FurnitureDef, rot: number): ArtSize {
+    if (turnedFrame(def, rot)) {
+        const w = rotatedFootprint(def, rot).w * CELL_PX;
+        return { w, h: w * def.turnaround!.art.h / def.turnaround!.art.w };
+    }
     if (def.boxTop !== undefined && rot > 0) {
         const view = boxView(def, rot);
         return { w: view.w, h: view.h };
@@ -135,6 +162,9 @@ export function drawsRotatedTexture(def: FurnitureDef, rot: number): boolean {
  */
 export function feetOffset(def: FurnitureDef, rot: number): number {
     if (def.layer === 'wall') return 0;
+    if (turnedFrame(def, rot)) {
+        return (def.turnaround!.feet ?? 0) * (artSize(def, rot).w / def.turnaround!.art.w);
+    }
     if (rot % 2 === 1 && def.artRot) return def.artRot.feet ?? 0;
     return def.feet ?? 0;
 }
@@ -176,6 +206,7 @@ export function propDrawBox(
     const bottomRow = item.y + footprint.h - 1;
     const wallLine = origin.y + (bottomRow + 1) * CELL_PX;
     const square = def.footprint.w === def.footprint.h;
+    const turned = turnedFrame(def, item.rot);
     return {
         x: origin.x + (item.x + footprint.w / 2) * CELL_PX,
         y: def.layer === 'wall'
@@ -185,8 +216,9 @@ export function propDrawBox(
         h: art.h,
         bottomRow,
         feet,
-        flipX: def.boxTop === undefined && square && (item.rot === 1 || item.rot === 2),
-        sheet: drawsRotatedTexture(def, item.rot) ? def.rotatedTexture! : def.baseTexture,
+        flipX: turned ? turned.flipX : def.boxTop === undefined && square && (item.rot === 1 || item.rot === 2),
+        sheet: turned ? def.turnaround!.sheet : drawsRotatedTexture(def, item.rot) ? def.rotatedTexture! : def.baseTexture,
+        ...(turned ? { frame: turnaroundRegionName(turned.frame) } : {}),
     };
 }
 
