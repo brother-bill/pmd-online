@@ -3034,6 +3034,9 @@
             },
             "enemy-near": "⚔ enemigo cerca",
             "enemy-near-label": "Enemigo al alcance de combate",
+            "syncing": "Sincronizando…",
+            "syncing-label": "Sincronización con tu grupo",
+            "reconnecting": "Reconectando…",
             "floor-host-label": "Anfitrión del piso",
             "you-host": "Eres el anfitrión de este piso",
             "mute": "Silenciar a {{name}} en el chat",
@@ -7040,7 +7043,8 @@
                 "recovered": "Historial multijugador recuperado: se reanuda el piso.",
                 "desync": "Desincronización multijugador; piso en pausa: {{reason}}",
                 "resynced": "Piso multijugador resincronizado desde el anfitrión: se reanuda.",
-                "rejoin-hint": "Este piso sigue desincronizado. Recarga la página para volver con tu grupo."
+                "rejoin-hint": "Este piso sigue desincronizado. Recarga la página para volver con tu grupo.",
+                "reconnecting": "Tus acciones aún no han llegado al anfitrión: reconectando…"
             },
             "rescue": {
                 "sos-failed": "No se pudo enviar el SOS: el derrumbe sigue en pie.",

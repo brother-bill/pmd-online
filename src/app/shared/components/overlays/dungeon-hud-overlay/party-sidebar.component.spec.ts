@@ -99,6 +99,8 @@ class FakeFloorSync {
     readonly hostId = signal<string | null>(BO);
     readonly match = signal(null);
     readonly turnClocks = signal<ReadonlyMap<string, number>>(new Map());
+    readonly outboxPending = signal(false);
+    readonly intentRecovering = signal(false);
     readonly roundPeers = signal<RoundPeer[]>([
         { peerId: SELF, spent: 0, allowance: 1, lastAction: null, inDanger: true, engaged: true, downed: false },
         { peerId: BO, spent: 0, allowance: 1, lastAction: null, inDanger: true, engaged: true, downed: false },
@@ -109,8 +111,7 @@ class FakeFloorSync {
     seats = () => [];
 }
 
-function render() {
-    const session = new FakeSession();
+function render(session = new FakeSession()) {
     const floorSync = new FakeFloorSync();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -151,7 +152,7 @@ function render() {
             fixture.detectChanges();
         }
     };
-    return { fixture, floorSync, root, slot, live, shape, tick };
+    return { fixture, session, floorSync, root, slot, live, shape, tick };
 }
 
 describe('party sidebar turn clock (owner report 2026-10-05)', () => {
@@ -234,6 +235,100 @@ describe('party sidebar turn clock (owner report 2026-10-05)', () => {
     });
 });
 
+describe('party sidebar sync chip (doc 39 §2.12)', () => {
+    beforeEach(() => vi.useFakeTimers({ now: NOW }));
+    afterEach(() => vi.useRealTimers());
+
+    const HOLD = BALANCE.syncChipHoldMs;
+    const chip = (root: HTMLElement) => root.querySelector<HTMLElement>('.sync-chip');
+    /** Let `ms` pass, then let the zoneless effects and the view catch up. */
+    const advance = (fixture: ComponentFixture<PartySidebarComponent>, ms: number) => {
+        vi.advanceTimersByTime(ms);
+        fixture.detectChanges();
+    };
+
+    it('stays hidden while an intent is acknowledged inside the hold', () => {
+        const { fixture, floorSync, root } = render();
+        floorSync.outboxPending.set(true);
+        fixture.detectChanges();
+        advance(fixture, HOLD - 1);
+        expect(chip(root)).toBeNull();
+
+        floorSync.outboxPending.set(false);
+        fixture.detectChanges();
+        advance(fixture, HOLD);
+        expect(chip(root)).toBeNull();
+    });
+
+    it('says Syncing once the outbox has stayed non-empty past the hold, in the turn banner', () => {
+        const { fixture, floorSync, root } = render();
+        floorSync.outboxPending.set(true);
+        fixture.detectChanges();
+        advance(fixture, HOLD);
+        const shown = chip(root)!;
+        expect(shown).not.toBeNull();
+        expect(shown.closest('.turn-banner')).not.toBeNull();
+        expect(shown.textContent!.replace(/\s+/g, ' ').trim()).toBe('↻ Syncing…');
+        expect(shown.getAttribute('role')).toBe('status');
+        expect(shown.getAttribute('aria-live')).toBe('polite');
+        expect(shown.getAttribute('aria-label')).toBe('Sync with your party');
+        expect(shown.querySelector('[aria-hidden="true"]')!.textContent).toBe('↻');
+        // It reports; the turn gate is the service's and nothing here reads it.
+        expect(floorSync.myTurn()).toBe(true);
+    });
+
+    it('restarts the hold after a drain rather than counting across it', () => {
+        const { fixture, floorSync, root } = render();
+        floorSync.outboxPending.set(true);
+        fixture.detectChanges();
+        advance(fixture, HOLD - 500);
+        floorSync.outboxPending.set(false);
+        fixture.detectChanges();
+        floorSync.outboxPending.set(true);
+        fixture.detectChanges();
+        advance(fixture, 1000);
+        expect(chip(root)).toBeNull();
+        advance(fixture, HOLD);
+        expect(chip(root)).not.toBeNull();
+    });
+
+    it('switches to Reconnecting at a give-up, then hides when delivery drains', () => {
+        const { fixture, floorSync, root } = render();
+        floorSync.outboxPending.set(true);
+        fixture.detectChanges();
+        advance(fixture, HOLD);
+        floorSync.intentRecovering.set(true);
+        fixture.detectChanges();
+        expect(chip(root)!.classList).toContain('reconnecting');
+        expect(chip(root)!.textContent!.replace(/\s+/g, ' ').trim()).toBe('⚠ Reconnecting…');
+
+        // The snapshot ends the recovery; the payload is still owed.
+        floorSync.intentRecovering.set(false);
+        fixture.detectChanges();
+        expect(chip(root)!.textContent).toContain('Syncing…');
+
+        floorSync.outboxPending.set(false);
+        fixture.detectChanges();
+        expect(chip(root)).toBeNull();
+    });
+
+    it('never shows solo or in a party of one', () => {
+        const alone = new FakeSession();
+        alone.isActive.set(false);
+        const partyOfOne = new FakeSession();
+        partyOfOne.peers.set([]);
+        for (const session of [alone, partyOfOne]) {
+            const { fixture, floorSync, root } = render(session);
+            floorSync.outboxPending.set(true);
+            floorSync.intentRecovering.set(true);
+            fixture.detectChanges();
+            advance(fixture, HOLD);
+            expect(root.querySelector('.turn-banner')).not.toBeNull();
+            expect(chip(root)).toBeNull();
+        }
+    });
+});
+
 describe('party sidebar layout CSS (owner report 2026-10-05)', () => {
     const SOURCE = readFileSync(
         join(
@@ -263,5 +358,15 @@ describe('party sidebar layout CSS (owner report 2026-10-05)', () => {
         expect(rule('.peer-name')).toContain('white-space: nowrap');
         expect(rule('.ping-chip')).toContain('font-variant-numeric: tabular-nums');
         expect(rule('.ping-chip')).toMatch(/min-width: \d+ch/);
+    });
+
+    it('the sync chip rides the banner edge, out of the flow, in design-space units', () => {
+        expect(rule('.turn-banner')).toContain('position: relative');
+        const chip = rule('.sync-chip');
+        expect(chip).toContain('position: absolute');
+        expect(chip).toContain('white-space: nowrap');
+        expect(chip).toMatch(/font-size: calc\(\d+px \* var\(--ui-font-scale, 1\)\)/);
+        expect(chip).not.toMatch(/--ui-scale\b|\dv[hw]\b/);
+        expect(chip).not.toContain('pointer-events: auto');
     });
 });
