@@ -197,8 +197,8 @@ export class SheetLoaderService {
 
     /**
      * Load one sheet's atlas, then register its animations at `fps`.
-     * Resolves `false` when the sheet is unknown or its files 404 — callers
-     * skip the visual rather than handling an error.
+     * Resolves false for unknown/missing sheets and cancelled visits. Only
+     * missing assets are remembered; a later active visit retries cancellation.
      */
     async ensureLoaded(
         scene: Phaser.Scene,
@@ -207,6 +207,8 @@ export class SheetLoaderService {
         fps: number = DEFAULT_SHEET_FPS,
         repeat = 0,
     ): Promise<boolean> {
+        // A shutdown loader accepts queue entries but will never complete them.
+        if (scene.load.state >= Phaser.Loader.LOADER_SHUTDOWN) return false;
         const texture = this.textureKey(category, key);
         if (this.missing.has(texture)) return false;
 
@@ -216,29 +218,47 @@ export class SheetLoaderService {
             return false;
         }
 
-        if (!this.loaded.has(texture)) {
-            const base = this.assets.getAssetUrl(`${category}/`);
-            scene.load.atlas(texture, base + sheet.image, base + sheet.json);
-            const ok = await new Promise<boolean>(resolve => {
-                const onComplete = () => resolve(true);
-                const onError = (file?: { key?: string }) => {
-                    // The loader is shared: another key's failure is not ours.
-                    if (!file?.key || file.key === texture) resolve(false);
-                };
-                scene.load.once(Phaser.Loader.Events.COMPLETE, onComplete);
-                scene.load.once(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
-                scene.load.start();
-            });
-            if (!ok) {
-                this.missing.add(texture);
-                console.debug(`[Sheets] unavailable, skipping "${category}/${key}"`);
-                return false;
-            }
+        if (scene.textures.exists(texture)) {
             this.loaded.add(texture);
+            this.createAnimations(scene, category, key, fps, repeat);
+            return true;
         }
-
-        this.createAnimations(scene, category, key, fps, repeat);
-        return true;
+        this.loaded.delete(texture);
+        const base = this.assets.getAssetUrl(`${category}/`);
+        return new Promise<boolean>(resolve => {
+            let settled = false;
+            const settle = (result: 'loaded' | 'missing' | 'cancelled') => {
+                if (settled) return;
+                settled = true;
+                scene.load.off(Phaser.Loader.Events.COMPLETE, onComplete);
+                scene.load.off(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
+                scene.events.off(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
+                scene.events.off(Phaser.Scenes.Events.DESTROY, onShutdown);
+                if (result === 'loaded') {
+                    this.loaded.add(texture);
+                    this.createAnimations(scene, category, key, fps, repeat);
+                } else if (result === 'missing') {
+                    this.missing.add(texture);
+                    console.debug(`[Sheets] unavailable, skipping "${category}/${key}"`);
+                }
+                resolve(result === 'loaded');
+            };
+            const onComplete = () => {
+                if (settled) return;
+                settle(scene.textures.exists(texture) ? 'loaded' : 'missing');
+            };
+            const onError = (file?: { key?: string }) => {
+                // Stay subscribed through unrelated errors in this shared batch.
+                if (file?.key === texture) settle('missing');
+            };
+            const onShutdown = () => settle('cancelled');
+            scene.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
+            scene.load.once(Phaser.Loader.Events.COMPLETE, onComplete);
+            scene.events.on(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
+            scene.events.on(Phaser.Scenes.Events.DESTROY, onShutdown);
+            scene.load.atlas(texture, base + sheet.image, base + sheet.json);
+            scene.load.start();
+        });
     }
 
     /** True once this sheet's atlas is in the texture registry. */
