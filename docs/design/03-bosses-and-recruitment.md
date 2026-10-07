@@ -26,6 +26,18 @@ combat starts on the same turn engine.
 - **Victory:** clear cutscene → rewards (money, rank points per doc 04, first-
   clear item) → next dungeon unlocked → return to hub. **Defeat:** standard
   dungeon-fail rules (§4 collapse).
+- **The scene's camera** (owner playtest 2026-10-07: "the boss is off
+  screen"). While the intro or outro plays, `BossSceneCamera` frames the
+  boss, its stand-ins and the party in the strip the HUD's corners and the
+  story box leave clear. It zooms out on whole and half steps only as far
+  as it has to, and never below `BALANCE.bossSceneCamera`'s legibility
+  floor (2x, and never under 20 CSS px a tile). When even the floor cannot
+  hold the cast, it pans to whoever is speaking. It eases in as the scene
+  opens. When the scene ends it eases back to the leader and the dungeon's
+  zoom, and only then does input open. Under Reduce motion it cuts instead
+  of easing. It is per-client, and nothing about it goes on the wire.
+  `boss-scene-framing.spec.ts` stages every registry floor on six screens
+  and pins what each one shows (`src/testing/goldens/boss-scene-framing.golden.json`).
 
 ## §2 Boss recruitment (revisit only)
 
