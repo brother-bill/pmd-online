@@ -2580,6 +2580,21 @@ export const BALANCE = {
         veil: { colour: 0x000000, alpha: 0.35 },
         grass: 0x78d870,
     },
+    /**
+     * Well rested (doc 58 §4.2, item 5): a night in your own bed — a sleep
+     * that advanced the game day — raises the next expedition's max belly.
+     *
+     *  - `restedMaxBellyBonus`: added to that run's max belly, which it
+     *    starts full at. A run that is not rested gets 0, so the combat
+     *    goldens hold.
+     *  - `restedValidGameDays`: how many game days the stamp counts on,
+     *    the night's own day included — 2 is "that game day or the next".
+     *    One run per night either way: `takeRested` spends it.
+     */
+    home: {
+        restedMaxBellyBonus: 20,
+        restedValidGameDays: 2,
+    },
     // ─── Home visiting (doc 22 §6, T2c) ───
     /**
      * Party-layer snapshot budget in bytes (doc 22 §6.1: "≤ 12 KB … no
