@@ -1156,8 +1156,16 @@ export class TurnEngine implements TurnEngineContext {
         this.applyFloorEntryPickup();
 
         // Survivalist IQ (doc 16): the leader's belly ceiling — a raise
-        // never feeds the belly; runs AFTER a resume so saved belly survives
-        this.store.setMaxBelly(Math.round(100 * iqBellyCapMultiplier(this.playerAdapter)));
+        // never feeds the belly; runs AFTER a resume so saved belly survives.
+        // Well rested (doc 58 §4.2) adds its bonus on top, and only a fresh
+        // run's first floor fills the belly up to that ceiling.
+        this.store.setMaxBelly(
+            Math.round(100 * iqBellyCapMultiplier(this.playerAdapter)) + this.restedBellyBonus,
+        );
+        if (this.fillBellyOnEntry) {
+            this.fillBellyOnEntry = false;
+            this.store.restoreBelly(this.store.maxBelly());
+        }
 
         // Mark initial explored tiles around player
         this.markTilesAroundPlayer();
@@ -4249,6 +4257,21 @@ export class TurnEngine implements TurnEngineContext {
 
     setBellyDisabled(disabled: boolean): void {
         this.bellyDisabled = disabled;
+    }
+
+    /** Well rested's max-belly bonus (doc 58 §4.2, item 5). 0 = not rested. */
+    private restedBellyBonus = 0;
+    /** One-shot: start this floor with the belly full at the raised max. */
+    private fillBellyOnEntry = false;
+
+    /**
+     * The run's Well rested bonus, set on every floor's engine. `fillBelly`
+     * is for a fresh run's first floor only — a resume or a later floor
+     * keeps the belly it has.
+     */
+    setRestedBellyBonus(bonus: number, fillBelly = false): void {
+        this.restedBellyBonus = bonus;
+        this.fillBellyOnEntry = fillBelly && bonus > 0;
     }
 
     /**

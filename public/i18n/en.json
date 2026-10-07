@@ -7115,6 +7115,7 @@
                 "dropped-refused": "Your queued move was dropped: the floor is catching up.",
                 "dropped-halt": "{{action}} was cancelled."
             },
+            "rested": "Well rested! Your Belly can hold {{bonus}} more this expedition.",
             "unstuck": {
                 "released": "Unstuck: your controls are free again.",
                 "nothing": "Unstuck: nothing was stuck — it’s your move.",
