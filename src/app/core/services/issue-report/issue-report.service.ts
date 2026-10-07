@@ -14,6 +14,7 @@ import type {
 import type { MpLogEntry } from '../../../shared/lib/multiplayer/mp-event-log';
 import { BuildVersionService } from '../build-version/build-version.service';
 import { CrashReportService, type FeedbackOutcome } from '../crash-report/crash-report.service';
+import { FloorSyncService } from '../party/floor-sync.service';
 import { MpEventLogService } from '../party/mp-event-log.service';
 import { PartySessionService } from '../party/party-session.service';
 
@@ -42,6 +43,7 @@ export class IssueReportService {
     private readonly eventLog = inject(MpEventLogService);
     private readonly build = inject(BuildVersionService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly floorSync = inject(FloorSyncService);
 
     /**
      * The report as it stands now. The ICE routes are read from the party's
@@ -69,6 +71,8 @@ export class IssueReportService {
             diagnostics,
             alias: peerId => this.eventLog.alias(peerId),
             attempts,
+            // Read wherever we are; the summary keeps it only on a floor.
+            intentDelivery: this.floorSync.intentDeliveryStats(),
         });
         return {
             message: message.trim().slice(0, BALANCE.issueReportMaxChars),
