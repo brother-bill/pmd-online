@@ -224,6 +224,30 @@ describe('storage limits in the save (doc 57)', () => {
                 { itemId: 'gravelerock', qty: 22, stickyQty: 0 },
             ]);
         });
+
+        it("the home chest's unpack moves only home items and counts no dungeon item as left over", async () => {
+            const { save } = harness({
+                bag: [
+                    { itemId: 'oran_berry', qty: 5 },
+                    { itemId: 'wood', qty: 40 },
+                    { itemId: CHAIR, qty: 1 },
+                    { itemId: 'gravelerock', qty: 22 },
+                ],
+            });
+            const result = await save.depositBagToStorage('home');
+            expect(result).toEqual({
+                moves: [
+                    { itemId: 'wood', qty: 40 },
+                    { itemId: CHAIR, qty: 1 },
+                ],
+                leftover: { kangaskhan: 0, home: 0 },
+                sticky: 0,
+            });
+            expect(await save.getBag()).toEqual([
+                { itemId: 'oran_berry', qty: 5, stickyQty: 0 },
+                { itemId: 'gravelerock', qty: 22, stickyQty: 0 },
+            ]);
+        });
     });
 
     it('banks run loot against its own limit, the rest in the locked bin', async () => {
