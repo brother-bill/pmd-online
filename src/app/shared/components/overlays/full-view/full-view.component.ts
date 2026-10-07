@@ -38,7 +38,8 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
  *   over it owns its own Escape. Tab is trapped (`cdkTrapFocus`), and focus
  *   returns to wherever it was when the surface goes.
  * - **Screen readers**: the root is a modal `dialog` named by the heading
- *   the content labels it with (`labelledBy`).
+ *   the content labels it with (`labelledBy`), and described by what
+ *   `describedBy` names, if anything.
  *
  * What `dismiss` MEANS is the surface's: the pond shuts an open panel first,
  * then leaves; the home view goes back to the 2D editor.
@@ -58,6 +59,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
             role="dialog"
             aria-modal="true"
             [attr.aria-labelledby]="labelledBy()"
+            [attr.aria-describedby]="describedBy()"
             tabindex="-1"
             cdkTrapFocus>
             <ng-content />
@@ -95,6 +97,8 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 export class FullViewComponent {
     /** Id of the heading that names the surface. */
     readonly labelledBy = input.required<string>();
+    /** Id of what describes it, read as the surface opens (may be `hidden`). */
+    readonly describedBy = input<string | null>(null);
     /**
      * The content reads its own keys and pad (`DialogInputClaim.selfDriven`):
      * the dialog bridges' focus walk, A click and B cancel stand down. The

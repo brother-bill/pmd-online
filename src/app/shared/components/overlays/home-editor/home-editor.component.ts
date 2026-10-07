@@ -21,6 +21,7 @@ import { HomeEditorStore } from '../../../../core/services/home/home-editor.stor
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../../../core/services/home/home-3d-capability';
 import { Home3dOverlayService } from '../../../../core/services/home/home-3d-overlay.service';
 import { HomeRendererPreferenceService } from '../../../../core/services/home/home-renderer-preference.service';
+import { HomeEditorControlsHintService } from '../../../../core/services/home/home-editor-controls-hint.service';
 import type { CatalogueRow } from '../../../../core/services/home/home-editor.store';
 import { getFurnitureDef } from '../../../config/furniture-registry';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -39,6 +40,7 @@ import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.direct
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { HomeResidentsDialogComponent } from '../../dialog/home-residents-dialog/home-residents-dialog.component';
+import { openControlsDialog } from '../../dialog/controls-dialog/controls-dialog.component';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 type Pane = 'cursor' | 'palette' | 'swatches';
@@ -49,7 +51,7 @@ const VIEW_3D_BLOCK_KEYS: Readonly<Record<Home3dDeviceBlock, string>> = {
     'no-webgl': 'story.home.editor.view-3d-off.no-webgl',
 };
 
-/** One line of the footer legend: the player's glyph and what it does here. */
+/** One line of the (screen-reader) legend: the player's glyph and what it does here. */
 interface LegendEntry {
     readonly glyph: string;
     readonly label: string;
@@ -61,6 +63,9 @@ interface LegendEntry {
  * an unexplained one is indistinguishable from a paste accident.
  */
 const ZERO_WIDTH_SPACE = '\u200B';
+
+/** Counter for each editor copy's legend id (see `legendId`). */
+let legendIds = 0;
 
 /**
  * The only editor actions a HELD button or key repeats. `LibGamepadService`
@@ -171,11 +176,25 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 [attr.aria-label]="t('story.home.editor.title')"
                 [scroll]="activePane() === 'cursor' ? 'body' : 'none'">
                 <div pmdDialogHeader>
-                    <h2 class="title">{{ t('story.home.editor.title') }}</h2>
-                    <p class="status">
-                        {{ roomName() }} ·
-                        {{ t('story.home.editor.slots', slotParams()) }}
-                    </p>
+                    <!-- The header is the title and ONE small Controls button
+                         (owner playtest 2026-10-07: the controls "should be in
+                         an options menu and not clog up the space for the
+                         UI"). The key legend, the "how to decorate" sentence
+                         and the 3D gestures live in the Controls dialog,
+                         opened at the home's section. The room and slot count
+                         moved to the Cursor pane, where placing happens. -->
+                    <div class="title-row">
+                        <h2 class="title">{{ t('story.home.editor.title') }}</h2>
+                        <button
+                            type="button"
+                            class="pmd-button controls-button"
+                            [attr.aria-keyshortcuts]="controlsShortcut()"
+                            [attr.aria-describedby]="legend().length > 0 ? legendId : null"
+                            (click)="openControls()">
+                            <span class="glyph" aria-hidden="true">{{ controlsGlyph() }}</span>
+                            {{ t('story.home.editor.action.controls') }}
+                        </button>
+                    </div>
                     <!-- The shared strip, so LB/RB (Q/E) switch panes here
                          exactly as they switch tabs in every dialog, with the
                          same device-following cue beside it. owner="overlay"
@@ -189,19 +208,6 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                         [ariaLabel]="t('story.home.editor.title')"
                         (selectedChange)="showPane($event)" />
                 </div>
-
-                <!-- The loop in one sentence. It lives in the BODY, not in
-                     the header slot, and that is a layout decision rather
-                     than a cosmetic one: the header is capped and CLIPS, so a
-                     wrapped sentence in there is a sentence cut in half at
-                     whatever line the cap lands on — the playtest's "text is
-                     clipping over each other" (2026-09-15). Down here it is a
-                     flex item that YIELDS: it shows in full when there is
-                     room and gives its space to the list when there is not,
-                     which is the right order of importance on a phone whose
-                     whole game area is ~220px tall. The key list in the
-                     footer says which buttons; this says what they are FOR. -->
-                <p class="how">{{ t('story.home.editor.how') }}</p>
 
                 @switch (activePane()) { @case ('palette') {
                 <!-- A list of BUTTONS, not a listbox: role="option" may not
@@ -346,6 +352,10 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                     tabindex="0"
                     [id]="strip.panelId('cursor')"
                     [attr.aria-labelledby]="strip.tabId('cursor')">
+                    <p class="status">
+                        {{ roomName() }} ·
+                        {{ t('story.home.editor.slots', slotParams()) }}
+                    </p>
                     <p class="held">
                         {{ heldName() }}
                     </p>
@@ -381,23 +391,31 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                         [attr.aria-live]="speaks() ? 'polite' : 'off'">
                         {{ announcement() }}
                     </p>
-                    <!-- Moved out of the cursor pane: the editor OPENS on the
-                         palette, so a control list only that pane showed was
-                         a control list nobody read. A LEGEND now rather than a
-                         sentence: one entry per thing the buttons do on THIS
-                         pane, each glyph read from the player's bindings, so
-                         a remap or a device switch re-labels it on the spot.
-                         The pane switch is not in it — the strip's own cue
-                         says that, beside the tabs it switches. -->
-                    @if (isTouch()) {
-                    <p class="hint">{{ t('story.home.editor.hint.touch') }}</p>
-                    } @else {
-                    <ul class="hint legend" [attr.aria-label]="t('story.home.editor.legend.label')">
+                    <!-- The first-time tip: one line, once per device
+                         (HomeEditorControlsHintService), never a panel. -->
+                    @if (controlsHint.visible()) {
+                    <p class="controls-hint">
+                        <span class="controls-hint-text">{{ controlsHintText() }}</span>
+                        <button
+                            type="button"
+                            class="pmd-button hint-dismiss"
+                            [attr.aria-label]="t('story.home.editor.controls-hint-dismiss')"
+                            (click)="controlsHint.dismiss()">
+                            <span aria-hidden="true">×</span>
+                        </button>
+                    </p>
+                    }
+                    <!-- The legend, for a screen reader only: what each
+                         button does on THIS pane, read off the player's
+                         bindings, as the Controls button's description. It
+                         was on screen until 2026-10-07 and is the Controls
+                         dialog's job now; a reader keeps the state-following
+                         version, which costs no space. "hidden" and still
+                         read: aria-describedby names it directly. -->
+                    @if (legend().length > 0) {
+                    <ul class="legend" hidden [id]="legendId" [attr.aria-label]="t('story.home.editor.legend.label')">
                         @for (entry of legend(); track entry.label) {
-                        <li class="legend-entry">
-                            <span class="glyph">{{ entry.glyph }}</span>
-                            {{ entry.label }}
-                        </li>
+                        <li class="legend-entry">{{ entry.glyph }} {{ entry.label }}</li>
                         }
                     </ul>
                     }
@@ -648,25 +666,30 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 line-height: 1.1;
             }
 
-            .status {
-                margin: 2px 0 4px;
-                color: var(--pmd-gold-bright);
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                line-height: 1.3;
+            .title-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                margin-bottom: 4px;
             }
 
-            /* Yields to the list. A body flex item with an auto basis takes
-               its content height while there is room and shrinks when there
-               is not, so on a short design box the list keeps its rows and
-               this sentence gives up lines instead of the other way round. */
-            .how {
-                flex: 0 1 auto;
-                min-height: 0;
-                overflow: hidden;
-                margin: 0 0 6px;
-                color: rgba(255, 255, 255, 0.8);
+            /* The one way to the key list (Controls dialog). A 24 CSS px
+               target (2.5.8) stated as the tabs state theirs, and its focus
+               ring is the global .pmd-button one. */
+            .controls-button,
+            .hint-dismiss {
+                flex: 0 0 auto;
+                min-width: calc(24.5px / var(--ui-scale, 1));
+                min-height: calc(24.5px / var(--ui-scale, 1));
                 font-size: calc(9px * var(--ui-font-scale, 1));
-                line-height: 1.35;
+                line-height: 1.2;
+                padding: 2px 8px;
+            }
+
+            .status {
+                color: var(--pmd-gold-bright);
+                line-height: 1.3;
             }
 
             /* SHORT_BOX. A portrait phone's game area is 16:9 inside a tall
@@ -694,30 +717,6 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                    that cannot happen costs a row where rows are scarcest. */
                 .palette-frame {
                     bottom: 16px;
-                }
-
-                .how {
-                    display: none;
-                }
-
-                /* And the footer's key list, for the same reason at the other
-                   end of the panel: the footer region is capped and clips
-                   from the BOTTOM, which is where the room buttons are, so
-                   two lines of prose about which key does what were costing
-                   the button that switches to the yard. Measured: the footer
-                   over-ran its cap by 24px with this line in and fits
-                   without it. Every verb it names is a named button an inch
-                   below it; the yard is not reachable any other way. */
-                .hint {
-                    display: none;
-                }
-
-                /* The legend is a .hint too, but its own display: flex below
-                   is the same specificity and LATER in the sheet, so it won
-                   and the legend stayed up on a phone — measured, 31px and
-                   the list's second row. Two classes beat one. */
-                .footer .legend {
-                    display: none;
                 }
             }
 
@@ -963,22 +962,29 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 color: #ff9a8f;
             }
 
-            .hint,
             .cursor-pos {
-                /* Shrinks before the buttons do: the footer is capped and
-                   clips too, and a clipped Place button is worse than a
-                   clipped sentence about which key Place is on. */
-                flex: 0 1 auto;
-                min-height: 0;
-                overflow: hidden;
                 color: rgba(255, 255, 255, 0.7);
                 font-size: calc(9px * var(--ui-font-scale, 1));
-                /* Its own line box, stated (see .title). The hint separates
-                   its clauses with ·, which Pokemon-MD does not have — the
-                   fallback face draws it, so normal here is resolved off a
-                   different face than the rest of the panel and 0.625 would
-                   crush it. */
                 line-height: 1.35;
+            }
+
+            /* The first-time tip: one line that gives way before the
+               buttons do (the footer is capped and clips). */
+            .controls-hint {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                margin: 0;
+                flex: 0 1 auto;
+                min-height: 0;
+                color: var(--pmd-info);
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+            }
+
+            .controls-hint-text {
+                flex: 1 1 auto;
+                min-width: 0;
             }
 
             /* The editor talking back, visible. Reserves its line whether or
@@ -997,24 +1003,8 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 color: #ff9a8f;
             }
 
-            /* Wraps rather than scrolls; each entry stays whole, because a
-               glyph split from its verb reads as two different keys. */
-            .legend {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 0 10px;
-                margin: 0;
-                padding: 0;
-                list-style: none;
-            }
-
-            .legend-entry {
-                white-space: nowrap;
-            }
-
             /* The key cap is a SHADOW on an inline box, not a border on an
-               inline-block: a border grows every line the legend wraps to,
-               and 6px of that was the palette's sixth row on a desktop. */
+               inline-block: a border grows every line it wraps to. */
             .glyph {
                 padding: 0 3px;
                 border-radius: 3px;
@@ -1124,6 +1114,9 @@ export class HomeEditorComponent {
     protected readonly home3d = inject(Home3dOverlayService);
     private readonly rendererPreference = inject(HomeRendererPreferenceService);
     private readonly home3dDevice = inject(HOME_3D_DEVICE);
+    protected readonly controlsHint = inject(HomeEditorControlsHintService);
+    /** Per copy: the 2D editor and the docked one are in the DOM together. */
+    protected readonly legendId = `home-editor-legend-${++legendIds}`;
     protected readonly VIEW_3D_BLOCK_KEYS = VIEW_3D_BLOCK_KEYS;
     /**
      * This copy is docked inside the 3D view's full view (ticket #1583,
@@ -1251,7 +1244,7 @@ export class HomeEditorComponent {
     });
 
     /**
-     * The footer legend: what each button does on the pane that is showing,
+     * The screen reader's legend: what each button does on the pane that is showing,
      * in the order a player reaches for them. Every glyph is
      * `InputDeviceService.binding()` — the player's own map on the device
      * they last touched — and an action with nothing bound on that device
@@ -1354,6 +1347,26 @@ export class HomeEditorComponent {
     });
 
     protected readonly view3dGlyph = computed(() => this.inputDevice.binding(INPUT_ACTIONS.HOME_VIEW_3D));
+
+    /** The Controls button's cap: the player's key or pad button for it, or "?" with neither (a finger). */
+    protected readonly controlsGlyph = computed(() => this.inputDevice.binding(INPUT_ACTIONS.HOME_CONTROLS) || '?');
+
+    /** `aria-keyshortcuts` for the Controls button, from the bindings ("?" → `?`, `shift+/` → `Shift+/`). */
+    protected readonly controlsShortcut = computed(() => {
+        const keys = this.bindings.keysFor(INPUT_ACTIONS.HOME_CONTROLS);
+        if (keys.length === 0) return null;
+        return keys
+            .map(key => key.split('+').map(part => (part.length === 1 ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1))).join('+'))
+            .join(' ');
+    });
+
+    /** The first-time tip, in the words of the device last touched. */
+    protected readonly controlsHintText = computed(() => {
+        const glyph = this.inputDevice.binding(INPUT_ACTIONS.HOME_CONTROLS);
+        return this.isTouch() || glyph === ''
+            ? this.t('story.home.editor.controls-hint-touch')
+            : this.t('story.home.editor.controls-hint', { key: glyph });
+    });
     /** Is this copy's live region the one that speaks? The 2D copy goes quiet under the 3D view. */
     protected readonly speaks = computed(() => this.docked() || !this.home3d.isOpen());
 
@@ -1395,6 +1408,9 @@ export class HomeEditorComponent {
                 const repeat = this.padHeld.has(event.action);
                 this.padHeld.add(event.action);
                 if (repeat && !REPEATING_ACTIONS.has(event.action as InputAction)) return;
+                // The press that just closed a dialog over the editor (B, or
+                // A on its Done) is that dialog's, not a second command here.
+                if (this.dialogService.handledPadPress(event)) return;
                 // A confirm dialog on top owns the pad while it is up
                 if (!this.inputLive()) return;
                 // Our registrations carry no keyboard keys — the keydown
@@ -1411,8 +1427,13 @@ export class HomeEditorComponent {
             for (const action of [...HOME_EDITOR_ACTIONS, INPUT_ACTIONS.HOME_RESIDENTS]) this.gamepad.unregisterAction(action);
         });
 
-        // The remembered view (ticket #1583): an editor opened by a player
-        // who last left it in 3D opens in 3D, on a device that can.
+        // The wanted view (ticket #1583): 3D for a player who has never
+        // chosen (owner playtest 2026-10-07) and for one who left it in 3D,
+        // on a device that can. A device that cannot stays in 2D with the
+        // reason beside the toggle; a stored 2D stays 2D. `open()`, not
+        // `show3d()`: the default is not a choice, so nothing is stored.
+        // The 3D chunk is fetched by the overlay this mounts, so never
+        // before the editor opens.
         effect(() => {
             const view = this.view3d();
             untracked(() => {
@@ -1428,6 +1449,17 @@ export class HomeEditorComponent {
             if (this.store.open()) return;
             untracked(() => {
                 if (this.home3d.isOpen()) void this.home3d.close();
+            });
+        });
+        // The first-time "Press ? for controls": offered when the editor
+        // opens (once per device), gone when it closes. The 2D copy owns it;
+        // the docked copy only shows it.
+        effect(() => {
+            const open = this.store.open();
+            untracked(() => {
+                if (this.docked()) return;
+                if (open) this.controlsHint.offer();
+                else this.controlsHint.dismiss();
             });
         });
     }
@@ -1459,9 +1491,12 @@ export class HomeEditorComponent {
     @HostListener('document:keydown', ['$event'])
     onKeydown(event: KeyboardEvent): void {
         if (!this.inputLive()) return;
-        // Docked, the surface's own Escape and toggle key run first and
-        // say so; the same press must not go back to 2D twice.
-        if (this.docked() && event.defaultPrevented) return;
+        // A key something already acted on is not ours. Docked, the
+        // surface's own Escape and toggle key run first and say so, and the
+        // same press must not go back to 2D twice; in 2D, the Escape that
+        // just closed a dialog over the editor (CDK closes on the body,
+        // before this document listener) must not back out of it too.
+        if (event.defaultPrevented) return;
         const action = this.bindings.actionFor(event, HOME_EDITOR_ACTIONS) ?? this.walkerDirection(event);
         if (action === null) return;
         // Enter belongs to whatever the player has TABBED to — a focused
@@ -1560,6 +1595,9 @@ export class HomeEditorComponent {
                 return true;
             case INPUT_ACTIONS.HOME_VIEW_3D:
                 return this.toggle3d();
+            case INPUT_ACTIONS.HOME_CONTROLS:
+                this.openControls();
+                return true;
             case INPUT_ACTIONS.HOME_EDITOR:
                 // Open and close are the same key: pressing it again leaves.
                 // From the pad it is the room walk instead (the same button,
@@ -1626,6 +1664,17 @@ export class HomeEditorComponent {
         if (held) this.store.cancelHeld();
         if (this.activePane() === 'cursor') this.showPane('palette', held);
         else if (!held) this.done();
+    }
+
+    /**
+     * The header's Controls button, `?` and START: the Controls dialog, at
+     * the section for the view on screen — "Home editor" over the 2D room,
+     * "Home in 3D" (the camera, with the editor's keys noted) in 3D. Focus
+     * returns here when it closes.
+     */
+    protected openControls(): void {
+        this.controlsHint.dismiss();
+        openControlsDialog(this.dialogService, this.docked() ? 'home3d' : 'homeEditor');
     }
 
     protected openEditor(): void {

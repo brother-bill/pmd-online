@@ -25,7 +25,7 @@ import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.s
 import { getFurnitureDef, rotatedFootprint } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { HOME_3D_CAMERA_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../shared/config/input-bindings.config';
-import { keyName, padButtonName } from '../../shared/components/dialog/controls-dialog/controls-labels';
+import { keyName } from '../../shared/components/dialog/controls-dialog/controls-labels';
 import { HOME_STYLES, homeStyleTrim, roomSurfaces } from '../../shared/config/home-style.config';
 import { SheetLoaderService } from '../../shared/lib/dungeon/sheets/sheet-loader.service';
 import type { Cell, PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
@@ -112,7 +112,9 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
  *
  * Accessibility: the canvas is focusable, an `img` named by a description
  * of the room as it stands now (it changes as the room does, never with the
- * camera), with the controls as its description and a two-tone focus ring.
+ * camera), described by a SHORT line (aim, place, and the key for every
+ * control), with `aria-keyshortcuts` from the bindings and a two-tone focus
+ * ring.
  * Every camera gesture has a named button.
  */
 @Component({
@@ -152,7 +154,13 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
                 </div>
             }
         </div>
-        <p id="home3d-controls" class="controls">{{ t('story.home.view3d.controls', controlsParams()) }}</p>
+        <!-- The canvas's description: SHORT, and for a reader only (a
+             hidden element is still read when aria-describedby names it). The
+             long controls sentence that sat under the room until 2026-10-07
+             is the Controls dialog's "Home in 3D" section now (owner
+             playtest: "should be in an options menu"); this names the two
+             things a reader needs first and the key that lists the rest. -->
+        <p id="home3d-controls" hidden>{{ t('story.home.view3d.controls-short', controlsParams()) }}</p>
     `,
     styles: [`
         /* Screen space inside the full view's zoom (FullViewComponent):
@@ -172,7 +180,6 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
         .interrupted { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; gap: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); text-align: center; background: #17130f; }
         .interrupted p { margin: 0; line-height: 1.35; }
         .interrupted .pmd-button { min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
-        .controls { flex: 0 0 auto; margin: 0; padding: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)) calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); font-size: calc(10px * var(--ui-font-scale, 1)); line-height: 1.35; text-align: center; background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8)); border-top: 1px solid rgba(255, 255, 255, 0.5); }
     `],
 })
 export class Home3dViewComponent {
@@ -205,31 +212,26 @@ export class Home3dViewComponent {
             'w', 'a', 's', 'd',
             ...this.bindings.keysFor(INPUT_ACTIONS.HOME_CONFIRM),
             ...HOME_3D_CAMERA_ACTIONS.flatMap(action => this.bindings.keysFor(action)),
+            ...this.bindings.keysFor(INPUT_ACTIONS.HOME_CONTROLS),
         ];
         return [...new Set(tokens.map(ariaKey))].join(' ');
     });
 
-    /** The camera's routes in the controls sentence, in words, from the bindings. */
+    /**
+     * The short description's keys, in words, from the bindings: how to aim,
+     * how to place, and which key lists every control.
+     */
     protected readonly controlsParams = computed(() => {
         this.bindings.bindings();
         const t = (key: string, params?: object) => this.t(key, params as Record<string, string | number>);
-        const keys = (action: InputAction) => {
-            const first = this.bindings.keysFor(action)[0];
-            return first ? keyName(first, t) : this.t('story.controls.none');
+        const first = (action: InputAction) => {
+            const key = this.bindings.keysFor(action)[0];
+            return key ? keyName(key, t) : this.t('story.controls.none');
         };
-        const buttons = (action: InputAction) => {
-            const first = this.bindings.buttonsFor(action)[0];
-            return first === undefined ? this.t('story.controls.none') : padButtonName(first, t);
-        };
-        const recentre = [
-            ...this.bindings.keysFor(INPUT_ACTIONS.HOME_CAMERA_RECENTRE).map(key => keyName(key, t)),
-            ...this.bindings.buttonsFor(INPUT_ACTIONS.HOME_CAMERA_RECENTRE).map(button => padButtonName(button, t)),
-        ];
         return {
-            orbit: `${keys(INPUT_ACTIONS.HOME_CAMERA_LEFT)} / ${keys(INPUT_ACTIONS.HOME_CAMERA_RIGHT)}`,
-            zoom: `${keys(INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT)} / ${keys(INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN)}`,
-            zoomPad: `${buttons(INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT)} / ${buttons(INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN)}`,
-            recentre: recentre.length ? recentre.join(' / ') : this.t('story.controls.none'),
+            aim: CANVAS_EDITOR_ACTIONS.map(first).join(', '),
+            place: first(INPUT_ACTIONS.HOME_CONFIRM),
+            controls: first(INPUT_ACTIONS.HOME_CONTROLS),
         };
     });
     protected readonly cameraButtons = CAMERA_BUTTONS;

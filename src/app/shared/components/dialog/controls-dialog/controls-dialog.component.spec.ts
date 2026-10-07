@@ -1,7 +1,7 @@
 import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { existsSync, readFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ import {
     findBindingConflict,
 } from '../../../config/input-bindings.config';
 import type { InputAction } from '../../../config/input-bindings.config';
-import { ControlsDialogComponent } from './controls-dialog.component';
+import { ControlsDialogComponent, openControlsDialog } from './controls-dialog.component';
 
 /**
  * The Controls dialog is the only way a PLAYER reaches `InputBindingsService`
@@ -524,5 +524,91 @@ describe('ControlsDialogComponent', () => {
         (h.fixture.nativeElement as HTMLElement).remove();
         h = undefined;
         expect(unregister).toHaveBeenCalledWith('controlsCapture');
+    });
+    /**
+     * The home editor's Controls button, `?` and START open this dialog AT
+     * the home's section (owner playtest 2026-10-07: the controls belong
+     * "in an options menu", not on the editor).
+     */
+    describe('opened from the home editor', () => {
+        it('puts focus on the first row of the section it was asked for, and scrolls it into view', async () => {
+            const scrolled = vi.fn();
+            const original = HTMLElement.prototype.scrollIntoView;
+            HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, arg?: boolean | ScrollIntoViewOptions) {
+                scrolled(this, arg);
+            };
+            try {
+                for (const [section, title] of [['homeEditor', 'Home editor'], ['home3d', 'Home in 3D']] as const) {
+                    h = render([{ provide: DIALOG_DATA, useValue: { section } }]);
+                    await h.fixture.whenStable();
+                    const group = h.el.querySelector<HTMLElement>(`section[data-group="${section}"]`)!;
+                    expect(group.querySelector('.group-title')?.textContent?.trim()).toBe(title);
+                    expect(scrolled).toHaveBeenLastCalledWith(group, { block: 'start' });
+                    const first = group.querySelector('.binding-actions button');
+                    expect(document.activeElement).toBe(first);
+                    h.fixture.destroy();
+                    (h.fixture.nativeElement as HTMLElement).remove();
+                    h = undefined;
+                    TestBed.resetTestingModule();
+                }
+            } finally {
+                HTMLElement.prototype.scrollIntoView = original;
+            }
+        });
+
+        it('opens at the top, on its first row, when the section is not listed (3D off)', async () => {
+            h = render([
+                { provide: DIALOG_DATA, useValue: { section: 'home3d' } },
+                { provide: Home3dOverlayService, useValue: { enabled: () => false } },
+            ]);
+            await h.fixture.whenStable();
+            expect(document.activeElement).toBe(h.el.querySelector('.binding-actions button'));
+        });
+
+        it('says what the editor is for, and its touch and pointer routes, above the rows', () => {
+            h = render();
+            const intro = (section: string) =>
+                [...h!.el.querySelectorAll(`section[data-group="${section}"] > .hint`)].map(p => p.textContent?.trim());
+            expect(intro('homeEditor')).toEqual(
+                expect.arrayContaining([lookup('story.home.editor.how'), lookup('story.controls.intro.homeTouch')]),
+            );
+            expect(intro('home3d')).toEqual(expect.arrayContaining([lookup('story.controls.intro.home3d')]));
+        });
+
+        it("lists the editor's own Controls action: ? and START, remappable", () => {
+            h = render();
+            const row = h.row(lookup('story.controls.action.homeControls')).textContent ?? '';
+            expect(row).toContain('Keyboard: ?');
+            expect(row).toContain(lookup('story.controls.pad.start'));
+            expect(DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.HOME_CONTROLS]).toEqual({ keys: ['?'], buttons: [LibGamepadButton.START] });
+            // START was Done's; Done keeps its named button and B, and no
+            // pad button collides on the editor's surfaces.
+            expect(DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.HOME_DONE].buttons).toEqual([]);
+            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.HOME_CONTROLS, { button: LibGamepadButton.START })).toBeNull();
+            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.HOME_CONTROLS, { key: '?' })).toBeNull();
+        });
+
+        it('lists Done with no controller button by default, rather than leaving it out', () => {
+            h = render();
+            const row = h.row(lookup('story.controls.action.homeDone'));
+            expect(row.textContent).toContain(
+                lookup('story.controls.controller').replace('{{buttons}}', lookup('story.controls.none')),
+            );
+            // …and it is a real row a player can bind. Every pad button is
+            // spoken for in the 3D editor, so a pad button is refused BY NAME
+            // until the player frees one; a free key goes straight in.
+            startCapture(h, lookup('story.controls.action.homeDone'));
+            h.pad(LibGamepadButton.R3);
+            expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_DONE)).toEqual([]);
+            expect(h.notice()).toContain(lookup('story.controls.action.homeCameraRecentre'));
+            h.press('k');
+            expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_DONE)).toEqual(['k']);
+        });
+
+        it('is opened with the section as data and CDK autofocus off', () => {
+            const open = vi.fn();
+            openControlsDialog({ open } as unknown as DialogService, 'home3d');
+            expect(open).toHaveBeenCalledWith(ControlsDialogComponent, { data: { section: 'home3d' }, autoFocus: false });
+        });
     });
 });
