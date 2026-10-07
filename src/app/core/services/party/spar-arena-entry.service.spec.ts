@@ -8,7 +8,6 @@ import { DojoSessionService } from './dojo-session.service';
 import { PartySessionService } from './party-session.service';
 import { SparBettingService } from './spar-betting.service';
 import { FloorSyncService } from './floor-sync.service';
-import { SharedCutsceneService } from './shared-cutscene.service';
 import { SceneService } from '../scene/scene.service';
 import { DialogService } from '../dialog/dialog.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
@@ -54,7 +53,7 @@ function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
     // Exercise the scene's real floor-sync handoff without constructing Phaser's renderer.
     const transition = vi.fn(async () => {
         DungeonScene.prototype['startMultiplayerFloor'].call({
-        run, floorSync: sync, sharedCutscenes: TestBed.inject(SharedCutsceneService),
+        run, floorSync: sync,
         dungeonTurnStore: { floorNumber: () => 1 },
         mpSeededSpawn: null,
         floorEscortSnapshots: () => [],
