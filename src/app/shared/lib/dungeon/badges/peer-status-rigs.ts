@@ -3,6 +3,7 @@ import {
     peerPresenceStatStages,
     peerPresenceStatuses,
 } from '../turn-system/remote-peer-entity';
+import { showsSleepPose } from '../turn-system/status-engine';
 import { StatusBadgeRig, type BadgeAnchor } from './status-badge-rig';
 
 /**
@@ -33,13 +34,19 @@ import { StatusBadgeRig, type BadgeAnchor } from './status-badge-rig';
  *   stages stand-ins over the live ghosts, and a row still floating there
  *   would be the one thing insisting the teammate is in two places.
  *
+ * The ghost's BODY follows the same row: a sleeping teammate lies in its
+ * sleep pose on every screen (`PMDAnimationDriver.setAsleep`), taken from the
+ * row the badges are drawn from, so the two cannot disagree here either.
+ *
  * Idempotent and cheap: it runs on the presence frame, and reconciling to the
- * same statuses twice touches nothing (`StatusBadgeRig.setStatuses` diffs).
+ * same statuses twice touches nothing (`StatusBadgeRig.setStatuses` diffs,
+ * and `setAsleep` returns at once when nothing changed).
  */
 
-/** The slice of a ghost this needs: something to hang badges on. */
+/** The slice of a ghost this needs: something to hang badges on, and its body. */
 export interface GhostAnchor {
     sprite: BadgeAnchor & { visible: boolean };
+    driver?: { setAsleep?(asleep: boolean): void };
 }
 
 /** The slice of a peer's presence that decides the row. */
@@ -75,7 +82,9 @@ export function reconcilePeerStatusRigs(
             rig = makeRig(scene, ghost.sprite);
             rigs.set(peerId, rig);
         }
-        rig.setStatuses(peerPresenceStatuses(peer?.st));
+        const statuses = peerPresenceStatuses(peer?.st);
+        rig.setStatuses(statuses);
+        ghost.driver?.setAsleep?.(showsSleepPose(statuses));
         rig.setStatStages({ statStages: peerPresenceStatStages(peer?.stg) });
         rig.setVisible(ghost.sprite.visible);
     }

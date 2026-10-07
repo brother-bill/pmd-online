@@ -19,7 +19,7 @@ import type {
     GridPosition,
     TurnEngineContext,
 } from './entity-types';
-import { hasStatus } from './status-engine';
+import { hasStatus, showsSleepPose } from './status-engine';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
 import {
     playMonsterHouseDropIn,
@@ -478,9 +478,15 @@ export class EnemyEntity implements DungeonEntity {
         return cam.contains(worldX, worldY) || cam.contains(this.sprite.x, this.sprite.y);
     }
 
-    /** Status badges above the sprite (doc 07 §4 entity indicator). */
+    /**
+     * Status badges above the sprite (doc 07 §4 entity indicator), and the
+     * sleep pose under them: every apply, expiry, cure, wake and floor
+     * change reaches here, on every screen (a puppet's replicated ones
+     * included), so the badge and the body cannot disagree.
+     */
     updateStatusIndicator(statuses: EntityStatus[]): void {
         this.rig()?.setStatuses(statuses);
+        this.animationDriver.setAsleep?.(showsSleepPose(statuses));
     }
 
     /** Rising arrows for a stage change the resolver just applied. */
