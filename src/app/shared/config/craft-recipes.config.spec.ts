@@ -52,8 +52,11 @@ describe('craft-recipes.config', () => {
         expect(made.map(recipe => recipe.output.id).sort()).toEqual(tools);
         // Every crafted furniture row has its recipe, and the Crafting Table
         // has none: it is bought (doc 53 §2.3), since nothing is made before one.
+        // The one row allowed to wait is the Reviver crop bed, whose recipe
+        // lands with its art (doc 58 §7, H58-G3) — until then nothing makes it.
+        const awaitingRecipe = new Set(['crop_bed_reviver']);
         const crafted = Object.values(FURNITURE_REGISTRY)
-            .filter(def => def.source === 'craft')
+            .filter(def => def.source === 'craft' && !awaitingRecipe.has(def.id))
             .map(def => def.id)
             .sort();
         const furniture = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'furniture');

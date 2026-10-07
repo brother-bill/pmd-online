@@ -122,10 +122,11 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         // floor_tiles as the only labelled primitive. The second batch's
         // eighteen (dolls, bathroom, kitchen and three large pieces) followed,
         // and the seven crafting stations of doc 53 §4 (2026-10-05), then the
-        // thirteen pieces they make (doc 53 §10).
+        // thirteen pieces they make (doc 53 §10). Doc 58's Reviver crop bed
+        // (H58-G1) is a placeholder until its sprite lands (H58-GA).
         const real = all.filter(def => !def.placeholder);
         expect(real.length).toBe(257);
-        expect(all.filter(def => def.placeholder).map(def => def.id)).toEqual(['floor_tiles']);
+        expect(all.filter(def => def.placeholder).map(def => def.id)).toEqual(['crop_bed_reviver', 'floor_tiles']);
         for (const id of [
             'flowerpot_pink', 'flowerpot_white', 'hedge',
             'stump_chair', 'stump_chair_indoors', 'stump_table', 'stump_table_indoors',

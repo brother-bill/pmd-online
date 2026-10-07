@@ -317,6 +317,8 @@ const LABELS: Record<string, string> = {
     flowers_daisy_wild: 'Wild Daisy', flowers_tulip_wild: 'Wild Tulip',
     flowers_pansy_wild: 'Wild Pansy', flowers_hibiscus_wild: 'Wild Hibiscus',
     flowers_lily_wild: 'Wild Lily',
+    // Crop beds (doc 58 §4.2): a garden bed that grows an item.
+    crop_bed_reviver: 'Reviver Seed Bed',
     // The 2026-10-04 collection (docs/art/new-furniture-2026-10-04.json):
     // fifteen themed sets, a shelf of extras and twenty-one large pieces.
     // The JSON's `tent` id was taken by the original six, so its tent is
@@ -795,6 +797,32 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         shopWeight: 0,
         tint: 0x4a4459,
         itemTexture: 'Seed_Green.None',
+    }),
+
+    // ─── crop beds (doc 58 §4.2, item 4) ───
+    //
+    // A garden bed that grows an ITEM: `CROPS` (crops.config.ts) names the
+    // crop from the row, and `garden.ts` grows it on the flower's own state
+    // and day roll. Yard-only — a Reviver Seed is grown outdoors — and never
+    // stocked or dropped: a recipe at the Crafting Table is the one way in
+    // (H58-G3), because this is the row that pays a combat item.
+    //
+    // Art: a labelled placeholder until the operator's crop sprite lands
+    // (H58-GA).
+    placeholder('crop_bed_reviver', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        interact: 'water',
+        outdoors: true,
+        yardOnly: true,
+        category: 'plants',
+        size: 'decor',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x8a6a3a,
+        itemTexture: 'Seed_Yellow.None',
     }),
 
     // ─── carpets: rugs that move (doc 31 §2.2, D3) ───
