@@ -4,6 +4,8 @@ import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import { Home3dOverlayComponent } from './home-3d-overlay.component';
 import { Home3dOverlayService } from '../../../../core/services/home/home-3d-overlay.service';
 import { HOME_RENDERER_STORAGE_KEY } from '../../../../core/services/home/home-renderer-preference.service';
@@ -157,15 +159,16 @@ describe('The home in 3D — full view', () => {
     it("the toggle's own key comes back to 2D too — but not from a prompt raised over it", async () => {
         const { el, home3d } = await render();
         const show2d = vi.spyOn(home3d, 'show2d');
+        const viewKey = TestBed.inject(InputBindingsService).keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
         const outside = document.createElement('input');
         document.body.appendChild(outside);
         try {
-            outside.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', bubbles: true, cancelable: true }));
+            outside.dispatchEvent(new KeyboardEvent('keydown', { key: viewKey, bubbles: true, cancelable: true }));
             expect(show2d).not.toHaveBeenCalled();
         } finally {
             outside.remove();
         }
-        const event = new KeyboardEvent('keydown', { key: 'v', bubbles: true, cancelable: true });
+        const event = new KeyboardEvent('keydown', { key: viewKey, bubbles: true, cancelable: true });
         el.querySelector('.full-view')!.dispatchEvent(event);
         expect(show2d).toHaveBeenCalledOnce();
         expect(event.defaultPrevented).toBe(true);
