@@ -1,3 +1,4 @@
+import { boxViewKey } from '../../../shared/lib/home/box-views';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import { homeStyleTrim, roomSurfaces } from '../../../shared/config/home-style.config';
@@ -659,6 +660,7 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
  * piece with its own `rotatedTexture` has a second key (doc 56 §1.1).
  */
 export function propKey(def: FurnitureDef, rot = 0): string {
+    if (def.boxTop !== undefined && rot > 0) return boxViewKey(def.id, rot);
     return drawsRotatedTexture(def, rot) ? `furniture-${def.id}-rot` : `furniture-${def.id}`;
 }
 

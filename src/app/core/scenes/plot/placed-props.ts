@@ -1,3 +1,5 @@
+import { boxViewKey } from '../../../shared/lib/home/box-views';
+import { ensureBoxViewTextures } from './box-view-textures';
 import Phaser from 'phaser';
 import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
@@ -179,7 +181,10 @@ export function drawPlacedItem(
         return out;
     }
 
-    const key = options.propKey(def, item.rot);
+    if (def.boxTop !== undefined && item.rot > 0) ensureBoxViewTextures(scene, def, options.propKey(def, 0));
+    const key = def.boxTop !== undefined && item.rot > 0
+        ? boxViewKey(def.id, item.rot)
+        : options.propKey(def, item.rot);
     if (box.sheet && !def.animated && scene.textures.exists(key)) {
         const sprite = scene.add
             .image(box.x, box.y, key)

@@ -291,3 +291,13 @@ describe('the ground shadow (doc 31 §1)', () => {
         expect(box.y - blob.y).toBeLessThan(CELL_PX / 2);
     });
 });
+
+it('draws composed box views at their own size without mirroring', () => {
+    const def = { ...getFurnitureDef('table')!, footprint: { w: 2, h: 1 }, art: { w: 32, h: 24 }, boxTop: 4, feet: 2 };
+    for (const rot of [1, 2, 3] as const) {
+        const box = propDrawBox(def, { x: 1, y: 2, rot }, ORIGIN);
+        expect([box.w, box.h]).toEqual(rot === 2 ? [32, 24] : [16, 28]);
+        expect(box.flipX).toBe(false);
+        expect(box.y - box.feet).toBe(ORIGIN.y + (2 + (rot === 2 ? 1 : 2)) * CELL_PX);
+    }
+});
