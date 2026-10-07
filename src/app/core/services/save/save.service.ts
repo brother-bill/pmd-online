@@ -56,6 +56,7 @@ import {
     storageUsage,
     type PoolDepositPlan,
     type StorageCaps,
+    type StoragePool,
     type StorageUsage,
 } from '../../../shared/lib/items/storage-pools';
 import { rankForRp, tiersCrossed } from '../../../shared/lib/dungeon/progression';
@@ -1651,14 +1652,19 @@ export class SaveService {
      * of those.
      *
      * Returns the plan so the counter can say what did not fit.
+     *
+     * `pool` narrows the unpack to one limit's items: the home chest
+     * (doc 58 §3.2) takes furniture, materials and tools and leaves every
+     * dungeon item in the bag, uncounted, for Kangaskhan's counter.
      */
-    async depositBagToStorage(): Promise<PoolDepositPlan> {
+    async depositBagToStorage(pool?: StoragePool): Promise<PoolDepositPlan> {
         const [bag, storage, caps] = await Promise.all([
             this.getBag(),
             this.getStorage(),
             this.getStorageCaps(),
         ]);
-        const plan = planPoolDeposit(bag, storage, caps);
+        const rows = pool ? bag.filter(row => storagePoolFor(row.itemId) === pool) : bag;
+        const plan = planPoolDeposit(rows, storage, caps);
         const moves: PoolDepositPlan['moves'] = [];
         const leftover = { ...plan.leftover };
         for (const move of plan.moves) {

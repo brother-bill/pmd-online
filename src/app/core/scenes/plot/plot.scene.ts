@@ -126,6 +126,7 @@ import { GardenService, isFlowerPlacement } from '../../services/home/garden.ser
 import type { GardenRollReport, WaterRefusal } from '../../services/home/garden.service';
 import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
+import type { StorageDialogData } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
 import type { TableDialogData } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
@@ -1986,9 +1987,14 @@ export class PlotScene extends DistrictScene {
             case 'read':
                 this.openHomeDialog(TeamLogDialogComponent);
                 return true;
-            case 'chest':
-                this.openHomeDialog(StorageDialogComponent);
+            case 'chest': {
+                // A second door onto home storage only (doc 58 §3.2): Base &
+                // garden, the home limit, no travelling Pokémon. Dungeon items
+                // are Kangaskhan's, at the counter in town.
+                const data: StorageDialogData = { scope: 'home' };
+                this.openHomeDialog(StorageDialogComponent, data);
                 return true;
+            }
             case 'water':
                 // D2 left this saying what it was waiting for; D4 is that.
                 // A row carrying the verb that is NOT a flower (there is none

@@ -11,7 +11,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
@@ -46,6 +46,7 @@ import {
     BASE_CATEGORIES,
     STORAGE_POOLS,
     planPoolDeposit,
+    storagePoolFor,
     storageRoomFor,
     type StorageCaps,
     type StoragePool,
@@ -96,6 +97,72 @@ const POOLS_BY_KIND: Readonly<Record<StorageKind, readonly StoragePool[]>> = {
     dungeon: ['kangaskhan'],
     held: ['kangaskhan'],
     base: ['home'],
+};
+
+/**
+ * Which door onto storage this is (doc 58 §3.2). `kangaskhan` is the town
+ * counter, which reaches every row under both limits. `home` is a chest in
+ * the player's own house: a second door onto the SAME rows, showing only the
+ * home limit's (`BASE_CATEGORIES` — furniture, materials, tools), with no
+ * travelling-Pokémon tab and a bag side that only takes home items.
+ */
+export type StorageScope = 'kangaskhan' | 'home';
+
+/** What a caller may pass. No data at all is Kangaskhan's counter. */
+export interface StorageDialogData {
+    scope?: StorageScope;
+}
+
+/**
+ * The lines that say who minds the counter, per door. Written out rather
+ * than built from the scope, for the same reason as `kindLabel`. A chest
+ * does not speak in Kangaskhan's voice, and its limit grows with the house,
+ * not the rank, so "rank up for more room" would be a lie there.
+ */
+const VOICE: Readonly<
+    Record<
+        StorageScope,
+        Readonly<
+            Record<
+                | 'vaultFull'
+                | 'bagFull'
+                | 'stuck'
+                | 'bagEmpty'
+                | 'vaultEmpty'
+                | 'bulkButton'
+                | 'bulkTitle'
+                | 'bulkBody'
+                | 'bulkBodyPartial'
+                | 'bulkLeftover',
+                string
+            >
+        >
+    >
+> = {
+    kangaskhan: {
+        vaultFull: 'story.storage.notice.vaultFull',
+        bagFull: 'story.storage.notice.bagFull',
+        stuck: 'story.bag.sticky.cantDeposit',
+        bagEmpty: 'story.storage.bagEmpty',
+        vaultEmpty: 'story.storage.vaultEmpty',
+        bulkButton: 'story.storage.bulk.button',
+        bulkTitle: 'story.storage.bulk.title',
+        bulkBody: 'story.storage.bulk.body',
+        bulkBodyPartial: 'story.storage.bulk.bodyPartial',
+        bulkLeftover: 'story.storage.bulk.leftover',
+    },
+    home: {
+        vaultFull: 'story.storage.home.full',
+        bagFull: 'story.storage.home.bagFull',
+        stuck: 'story.storage.home.stuck',
+        bagEmpty: 'story.storage.home.bagEmpty',
+        vaultEmpty: 'story.storage.home.vaultEmpty',
+        bulkButton: 'story.storage.home.bulk.button',
+        bulkTitle: 'story.storage.home.bulk.title',
+        bulkBody: 'story.storage.home.bulk.body',
+        bulkBodyPartial: 'story.storage.home.bulk.bodyPartial',
+        bulkLeftover: 'story.storage.home.bulk.leftover',
+    },
 };
 
 /** Each limit's counter keys: the short form shown, and the sentence read out. */
@@ -190,6 +257,15 @@ interface StorageCell {
  * one code path per move; the sub-panel stays, with the quantity picker a
  * card has no room for, and is still what a TAP opens
  * (`PmdHoverDetailDirective`, "Its actions").
+ *
+ * ## The home chest (doc 58 §3.2)
+ *
+ * The same dialog, opened with `{ scope: 'home' }` from a chest at home. It
+ * is a second door onto the same `pmdStorage` rows, not a container of its
+ * own: Base & garden only (the filter has nothing else to offer, so it is
+ * not drawn), the home limit's counter only, no travelling-Pokémon tab, and
+ * a bag side that lists and deposits only home-pool items. Whatever else the
+ * bag holds gets one line saying it goes to Kangaskhan.
  */
 @Component({
     selector: 'app-storage-dialog',
@@ -209,8 +285,8 @@ interface StorageCell {
         ItemIconComponent,
     ],
     template: `
-        <app-pmd-dialog-frame label="Kangaskhan Storage" size="full" scroll="none">
-            <h2 class="title" pmdDialogHeader>Kangaskhan Storage</h2>
+        <app-pmd-dialog-frame [label]="title" size="full" scroll="none">
+            <h2 class="title" pmdDialogHeader>{{ title }}</h2>
 
             <!-- Tabs and the filter share ONE header row. Stacked, the
                  filter cost a whole row of icons at the desktop pane zoom of
@@ -234,8 +310,9 @@ interface StorageCell {
                  the filter is a KIND filter, not a category picker. A native
                  <select>: DialogService declines the arrows to it by tag, so
                  it keeps its own keyboard behaviour on every platform. It
-                 filters items, so the Pokémon tab does not show it. -->
-            @if (side() !== 'travel') {
+                 filters items, so the Pokémon tab does not show it, and
+                 the home chest, which shows one kind, has nothing to pick. -->
+            @if (side() !== 'travel' && kinds.length > 1) {
             <label class="filter">
                 <span class="filter-label">{{ t('story.storage.filter.label') }}</span>
                 <select
@@ -278,6 +355,12 @@ interface StorageCell {
                         <span class="sr-only">{{ t('capacity.aria.bag', bagFill()) }}</span>
                     </span>
                 </h3>
+                <!-- The home chest lists only what it takes. Anything else
+                     in the bag is not hidden without a word: one line says
+                     where it goes instead. -->
+                @if (bagElsewhere()) {
+                <p class="elsewhere" role="note">{{ t('story.storage.home.awayNote') }}</p>
+                }
                 } @else {
                 <!-- Only the limits the filter is showing: home storage is
                      exactly "Base & garden", the other kinds are Kangaskhan's,
@@ -478,7 +561,7 @@ interface StorageCell {
                         class="pmd-button deposit-bag"
                         [disabled]="bagLoose() <= 0"
                         (click)="depositWholeBag()">
-                        {{ t('story.storage.bulk.button') }}
+                        {{ t(voice.bulkButton) }}
                     </button>
                     }
                     <button type="button" class="pmd-button close" (click)="dialogRef.close()">
@@ -733,6 +816,13 @@ interface StorageCell {
                 opacity: 0.8;
             }
 
+            .elsewhere {
+                margin: 0 0 4px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                color: var(--pmd-info);
+            }
+
             /* A card over the grid's lower edge, not a page that replaces
                it. Absolute, because a flow sibling would shrink the box the
                window was measured against and re-page the grid underneath
@@ -938,6 +1028,7 @@ interface StorageCell {
 })
 export class StorageDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    private readonly data = inject<StorageDialogData | null>(DIALOG_DATA, { optional: true });
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly grants = inject(ItemGrantService);
@@ -956,7 +1047,23 @@ export class StorageDialogComponent {
      */
     protected readonly nearDetail = this.pointerMedia.portraitDetail;
 
-    protected readonly sides = ['bag', 'vault', 'travel'] as const;
+    /** Which door this is; no data is Kangaskhan's counter (doc 58 §3.2). */
+    protected readonly scope: StorageScope = this.data?.scope ?? 'kangaskhan';
+    protected readonly voice = VOICE[this.scope];
+    /** Kangaskhan's title stays the literal it always was; the chest's is keyed. */
+    protected readonly title =
+        this.scope === 'home' ? this.t('story.storage.home.title') : 'Kangaskhan Storage';
+
+    /**
+     * The limit a deposit from this door may go to. Kangaskhan's counter
+     * takes anything (each item to its own limit); the chest takes the home
+     * pool only.
+     */
+    private readonly depositPool: StoragePool | undefined =
+        this.scope === 'home' ? 'home' : undefined;
+
+    protected readonly sides: readonly StorageSide[] =
+        this.scope === 'home' ? ['bag', 'vault'] : ['bag', 'vault', 'travel'];
     protected readonly side = signal<StorageSide>('bag');
 
     /**
@@ -966,8 +1073,9 @@ export class StorageDialogComponent {
      * them, wearing enough of the same placeholder art, to bury a bag — so
      * the filter splits by KIND and not by the ten registry categories.
      */
-    protected readonly kinds = ['all', 'dungeon', 'held', 'base'] as const;
-    protected readonly kind = signal<StorageKind>('all');
+    protected readonly kinds: readonly StorageKind[] =
+        this.scope === 'home' ? ['base'] : ['all', 'dungeon', 'held', 'base'];
+    protected readonly kind = signal<StorageKind>(this.kinds[0]);
 
     protected t(key: string, params?: Record<string, string | number>): string {
         return this.trans.instant(key, params) as string;
@@ -1004,11 +1112,13 @@ export class StorageDialogComponent {
     }
 
     /** Labels resolved once: the strip prints strings, not keys. */
-    protected readonly tabs: readonly PmdTab<StorageSide>[] = [
-        { key: 'bag', label: this.t('story.storage.bag') },
-        { key: 'vault', label: this.t('story.storage.vault') },
-        { key: 'travel', label: this.t('transfer.pane.tab') },
-    ];
+    protected readonly tabs: readonly PmdTab<StorageSide>[] = (
+        [
+            { key: 'bag', label: this.t('story.storage.bag') },
+            { key: 'vault', label: this.t('story.storage.vault') },
+            { key: 'travel', label: this.t('transfer.pane.tab') },
+        ] satisfies PmdTab<StorageSide>[]
+    ).filter(tab => this.sides.includes(tab.key));
 
     protected selectSide(value: StorageSide): void {
         this.side.set(value);
@@ -1097,9 +1207,24 @@ export class StorageDialogComponent {
         return pickerMax(this.movableOf(cell), room);
     });
 
-    /** Loose copies in the whole bag — what "Deposit whole bag" can move. */
+    /** Whether this door takes an item: the chest only the home pool's. */
+    private accepts(itemId: string): boolean {
+        return this.depositPool === undefined || storagePoolFor(itemId) === this.depositPool;
+    }
+
+    /** The bag rows this door can take — every row at Kangaskhan's. */
+    private readonly depositable = computed(() =>
+        this.bag().filter(row => this.accepts(row.itemId)),
+    );
+
+    /** Something in the bag this door does not take: the chest's one line. */
+    protected readonly bagElsewhere = computed(
+        () => this.depositable().length < this.bag().length,
+    );
+
+    /** Loose copies this door takes — what "Deposit whole bag" can move. */
     protected readonly bagLoose = computed(() =>
-        this.bag().reduce((sum, row) => sum + Math.max(0, row.qty - row.stickyQty), 0),
+        this.depositable().reduce((sum, row) => sum + Math.max(0, row.qty - row.stickyQty), 0),
     );
 
     /**
@@ -1232,9 +1357,7 @@ export class StorageDialogComponent {
     }
 
     protected emptyMessage(): string {
-        return this.t(
-            this.side() === 'bag' ? 'story.storage.bagEmpty' : 'story.storage.vaultEmpty',
-        );
+        return this.t(this.side() === 'bag' ? this.voice.bagEmpty : this.voice.vaultEmpty);
     }
 
     /**
@@ -1497,14 +1620,21 @@ export class StorageDialogComponent {
         // Kangaskhan's own voice rather than with the vault-full line, which
         // would be a lie.
         if (cell.qty - cell.stickyQty <= 0) {
-            this.notice.set(this.t('story.bag.sticky.cantDeposit'));
+            this.notice.set(this.t(this.voice.stuck));
+            return;
+        }
+        // The chest's bag side never lists a dungeon item, so this is the
+        // backstop rather than the gate: nothing reaches Kangaskhan's limit
+        // through a door at home.
+        if (!this.accepts(cell.itemId)) {
+            this.notice.set(this.t('story.storage.home.awayNote'));
             return;
         }
         const moved = await this.save.depositToStorage(cell.itemId, qty);
         this.notice.set(
             moved
                 ? this.t('story.storage.notice.stored', { count: qty, item: cell.name })
-                : this.t('story.storage.notice.vaultFull'),
+                : this.t(this.voice.vaultFull),
         );
         if (moved) await this.moved();
         await this.refresh();
@@ -1547,7 +1677,7 @@ export class StorageDialogComponent {
         if (!moved && (await this.grants.offerRoomFor(cell.itemId, qty, 'storage'))) {
             moved = await take();
         }
-        this.notice.set(moved ? success : this.t('story.storage.notice.bagFull'));
+        this.notice.set(moved ? success : this.t(this.voice.bagFull));
         if (moved) await this.moved();
         await this.refresh();
         this.settlePanel(cell);
@@ -1566,36 +1696,36 @@ export class StorageDialogComponent {
         if (loose <= 0 || this.moving) return;
         // What fits, each pile against its own limit — the same plan the
         // save service runs, so the question cannot promise more than moves.
-        const room = planPoolDeposit(this.bag(), this.storage(), this.caps()).moves.reduce(
+        const room = planPoolDeposit(this.depositable(), this.storage(), this.caps()).moves.reduce(
             (sum, move) => sum + move.qty,
             0,
         );
         if (room <= 0) {
-            this.notice.set(this.t('story.storage.notice.vaultFull'));
+            this.notice.set(this.t(this.voice.vaultFull));
             return;
         }
         const agreed = await this.dialog.confirm({
-            title: this.t('story.storage.bulk.title'),
+            title: this.t(this.voice.bulkTitle),
             body:
                 loose > room
-                    ? this.t('story.storage.bulk.bodyPartial', { count: loose, room })
-                    : this.t('story.storage.bulk.body', { count: loose }),
+                    ? this.t(this.voice.bulkBodyPartial, { count: loose, room })
+                    : this.t(this.voice.bulkBody, { count: loose }),
             confirmLabel: this.t('story.storage.bulk.confirm'),
             cancelLabel: this.t('story.storage.bulk.cancel'),
         });
         if (!agreed) return;
         this.moving = true;
         try {
-            const result = await this.save.depositBagToStorage();
+            const result = await this.save.depositBagToStorage(this.depositPool);
             const stored = result.moves.reduce((sum, move) => sum + move.qty, 0);
             const parts = [
                 stored > 0
                     ? this.t('story.storage.bulk.stored', { count: stored })
-                    : this.t('story.storage.notice.vaultFull'),
+                    : this.t(this.voice.vaultFull),
             ];
             const leftover = result.leftover.kangaskhan + result.leftover.home;
             if (stored > 0 && leftover > 0) {
-                parts.push(this.t('story.storage.bulk.leftover', { count: leftover }));
+                parts.push(this.t(this.voice.bulkLeftover, { count: leftover }));
             }
             if (result.sticky > 0) {
                 parts.push(this.t('story.storage.bulk.stuck', { count: result.sticky }));

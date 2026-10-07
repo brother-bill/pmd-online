@@ -2,7 +2,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { onTestFinished } from 'vitest';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { StorageDialogComponent } from './storage-dialog.component';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
@@ -55,6 +55,9 @@ describe('StorageDialogComponent', () => {
             providers: [
                 media.provider(),
                 { provide: DialogRef, useValue: { close: vi.fn() } },
+                // Kangaskhan's counter opens with no data at all; the home
+                // chest's block below overrides this with its scope.
+                { provide: DIALOG_DATA, useValue: null },
                 {
                     provide: TranslateService,
                     useValue: { instant: (key: string) => key },
@@ -1108,6 +1111,167 @@ describe('StorageDialogComponent', () => {
             const home = el.querySelector('.counter[data-pool="home"]')!;
             expect(home.querySelector('.locked-note')).toBeNull();
             expect(home.querySelectorAll('.sr-only')).toHaveLength(1);
+        });
+    });
+    describe('the home chest (doc 58 §3.2)', () => {
+        /**
+         * Real registry ids this time, because the scope is decided by the
+         * registry: a berry, a seed and a stone are Kangaskhan's; a stool
+         * (furniture), wood (material) and a chisel (tool) are the home's.
+         */
+        const MIXED_BAG = [
+            { itemId: 'oran_berry', qty: 4, stickyQty: 0 },
+            { itemId: 'stump_chair', qty: 1, stickyQty: 0 },
+            { itemId: 'gravelerock', qty: 22, stickyQty: 0 },
+            { itemId: 'wood', qty: 30, stickyQty: 0 },
+            { itemId: 'chisel', qty: 1, stickyQty: 0 },
+        ];
+        const MIXED_STORED = [
+            { itemId: 'oran_berry', qty: 40, lockedQty: 0 },
+            { itemId: 'wood', qty: 12, lockedQty: 0 },
+            { itemId: 'reviver_seed', qty: 2, lockedQty: 4 },
+            { itemId: 'stump_chair', qty: 0, lockedQty: 2 },
+        ];
+        const HOME_IDS = new Set(['stump_chair', 'wood', 'chisel']);
+
+        /** Every cell's item id on the open side, read back from its label. */
+        function ids(el: HTMLElement): string[] {
+            const names: Record<string, string> = {
+                'Oran Berry': 'oran_berry',
+                'Stump Stool': 'stump_chair',
+                Gravelerock: 'gravelerock',
+                Wood: 'wood',
+                Chisel: 'chisel',
+                'Reviver Seed': 'reviver_seed',
+            };
+            return cells(el).map(cell => {
+                const label = cell.querySelector('button')!.getAttribute('aria-label')!;
+                const name = label.slice(0, label.indexOf(','));
+                expect(names[name], `unexpected cell "${label}"`).toBeDefined();
+                return names[name];
+            });
+        }
+
+        function useScope(scope: 'home' | undefined): void {
+            TestBed.overrideProvider(DIALOG_DATA, { useValue: scope ? { scope } : null });
+            const save = TestBed.inject(SaveService);
+            vi.spyOn(save, 'getBag').mockResolvedValue(MIXED_BAG);
+            vi.spyOn(save, 'getStorage').mockResolvedValue(MIXED_STORED);
+        }
+
+        it('lists only home-pool rows on both sides, with one line for the rest of the bag', async () => {
+            useScope('home');
+            const el = await render();
+            expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('story.storage.home.title');
+
+            // Bag: the three home items, never the berry or the stones…
+            expect(ids(el)).toEqual(['stump_chair', 'wood', 'chisel']);
+            // …and the one keyed line that says where those went.
+            const note = el.querySelector('.elsewhere')!;
+            expect(note.textContent!.trim()).toBe('story.storage.home.awayNote');
+            expect(el.querySelectorAll('.elsewhere')).toHaveLength(1);
+
+            // Vault: the stored wood and the locked stools, not the berries
+            // or the seeds (stored OR locked).
+            await openSide(el, 'vault');
+            expect(ids(el)).toEqual(['wood', 'stump_chair']);
+            expect(ids(el).every(id => HOME_IDS.has(id))).toBe(true);
+            expect(el.querySelector('.elsewhere')).toBeNull();
+        });
+
+        it("counts the home limit only, and has no filter and no travelling Pokémon tab", async () => {
+            useScope('home');
+            const el = await render();
+            const tabs = [...el.querySelectorAll('[role="tab"]')].map(tab => tab.textContent!.trim());
+            expect(tabs).toEqual(['story.storage.bag', 'story.storage.vault']);
+            expect(el.querySelector('app-travelling-pokemon-pane')).toBeNull();
+            expect(el.querySelector('.filter')).toBeNull();
+
+            await openSide(el, 'vault');
+            const pools = [...el.querySelectorAll<HTMLElement>('h3.section .counter')].map(
+                counter => counter.dataset['pool'],
+            );
+            expect(pools).toEqual(['home']);
+        });
+
+        it('deposits home items only: one at a time and the whole-bag unpack', async () => {
+            useScope('home');
+            const save = TestBed.inject(SaveService);
+            const deposit = vi.spyOn(save, 'depositToStorage');
+            const bulk = vi.spyOn(save, 'depositBagToStorage');
+            const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
+            const el = await render();
+
+            // Every bag cell the chest offers is a home item; take the wood.
+            await openCell(el, 1);
+            actions(el)[0].click();
+            await settle();
+            expect(deposit).toHaveBeenCalledWith('wood', 1);
+
+            // The unpack asks in the chest's words, counts only the 32 loose
+            // home copies (1 stool + 30 wood + 1 chisel), and asks the save
+            // for the home pool alone.
+            el.querySelector<HTMLButtonElement>('.deposit-bag')!.click();
+            await settle();
+            expect(el.querySelector('.deposit-bag')!.textContent!.trim()).toBe(
+                'story.storage.home.bulk.button',
+            );
+            expect(confirm.mock.calls[0][0].title).toBe('story.storage.home.bulk.title');
+            expect(confirm.mock.calls[0][0].body).toBe('story.storage.home.bulk.body');
+            expect(bulk).toHaveBeenCalledWith('home');
+
+            for (const [itemId] of deposit.mock.calls) expect(HOME_IDS.has(itemId)).toBe(true);
+        });
+
+        it('refuses a dungeon item even if one reaches the deposit, with the same line', async () => {
+            useScope('home');
+            const deposit = vi.spyOn(TestBed.inject(SaveService), 'depositToStorage');
+            const el = await render();
+            const component = fixture.componentInstance as unknown as {
+                deposit(cell: { itemId: string; name: string; qty: number; stacks: number; stickyQty: number; locked: boolean }, qty?: number): Promise<void>;
+            };
+            await component.deposit({ itemId: 'oran_berry', name: 'Oran Berry', qty: 4, stacks: 1, stickyQty: 0, locked: false });
+            await settle();
+            expect(deposit).not.toHaveBeenCalled();
+            expect(el.querySelector('.notice')!.textContent!.trim()).toBe('story.storage.home.awayNote');
+        });
+
+        it('says nothing about Kangaskhan when the bag holds only home items', async () => {
+            useScope('home');
+            vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([
+                { itemId: 'wood', qty: 3, stickyQty: 0 },
+            ]);
+            const el = await render();
+            expect(ids(el)).toEqual(['wood']);
+            expect(el.querySelector('.elsewhere')).toBeNull();
+        });
+
+        it("leaves Kangaskhan's counter as it was: everything, both limits, three tabs", async () => {
+            useScope(undefined);
+            const save = TestBed.inject(SaveService);
+            const bulk = vi.spyOn(save, 'depositBagToStorage');
+            const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
+            const el = await render();
+            expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('Kangaskhan Storage');
+            expect(el.querySelectorAll('[role="tab"]')).toHaveLength(3);
+            expect([...el.querySelector<HTMLSelectElement>('.filter-input')!.options].map(o => o.value)).toEqual([
+                'all', 'dungeon', 'held', 'base',
+            ]);
+            expect(ids(el)).toEqual(MIXED_BAG.map(row => row.itemId));
+            expect(el.querySelector('.elsewhere')).toBeNull();
+
+            el.querySelector<HTMLButtonElement>('.deposit-bag')!.click();
+            await settle();
+            expect(el.querySelector('.deposit-bag')!.textContent!.trim()).toBe('story.storage.bulk.button');
+            expect(confirm.mock.calls[0][0].body).toBe('story.storage.bulk.body');
+            expect(bulk).toHaveBeenCalledWith(undefined);
+
+            await openSide(el, 'vault');
+            expect(ids(el)).toEqual(['oran_berry', 'wood', 'reviver_seed', 'reviver_seed', 'stump_chair']);
+            const pools = [...el.querySelectorAll<HTMLElement>('h3.section .counter')].map(
+                counter => counter.dataset['pool'],
+            );
+            expect(pools).toEqual(['kangaskhan', 'home']);
         });
     });
 });
