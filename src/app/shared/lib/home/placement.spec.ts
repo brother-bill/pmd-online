@@ -15,6 +15,8 @@ import {
     roomDoor,
     roomsForTier,
     slotCap,
+    surfaceHostAt,
+    surfaceSlotsOf,
     surfaceSlotsFree,
     unreachableCells,
     validatePlacement,
@@ -137,7 +139,70 @@ describe('rule 2 — the wall row', () => {
     });
 });
 
+describe('resolved surface capacity', () => {
+    const box = getFurnitureDef('bookcase_wide')!;
+
+    it('defaults a box to its footprint area', () => {
+        expect(box.surfaceSlots).toBeUndefined();
+        expect(surfaceSlotsOf(box)).toBe(2);
+    });
+
+    it('honours explicit capacity, including zero, on any kind', () => {
+        expect(surfaceSlotsOf({ ...box, surfaceSlots: 0 })).toBe(0);
+        expect(surfaceSlotsOf({ ...box, surfaceSlots: 1 })).toBe(1);
+        expect(surfaceSlotsOf({ ...box, view3d: 'card', surfaceSlots: 3 })).toBe(3);
+        expect(surfaceSlotsOf(getFurnitureDef('table')!)).toBe(2);
+    });
+
+    it('gives cards and turnarounds no implicit capacity', () => {
+        expect(surfaceSlotsOf(getFurnitureDef('chair_wood')!)).toBe(0);
+        expect(surfaceSlotsOf({ ...box, turnaround: { sheet: 'fixture', art: { w: 32, h: 32 } } })).toBe(0);
+    });
+
+    it('follows explicit kind and layer precedence over cuts and turnarounds', () => {
+        expect(surfaceSlotsOf({ ...box, view3d: 'card' })).toBe(0);
+        expect(surfaceSlotsOf({ ...box, view3d: 'turnaround' })).toBe(0);
+        expect(surfaceSlotsOf({ ...box, view3d: 'box', turnaround: { sheet: 'fixture', art: { w: 32, h: 32 } } })).toBe(2);
+        expect(surfaceSlotsOf({ ...box, layer: 'surface', view3d: 'box' })).toBe(0);
+    });
+});
+
 describe('rule 3 — surface slots', () => {
+    it('accepts a surface item on an implicit bookshelf host', () => {
+        const host = place('bookshelf', 2, 2);
+        const r = room({ placed: [host] });
+        expect(surfaceSlotsFree(r, host)).toBe(1);
+        expect(check(r, place('vase', 2, 2)).ok).toBe(true);
+    });
+
+    it.each([0, 1])('fills an implicit box by area at rotation %s', rot => {
+        const host = place('bookcase_wide', 2, 2, rot);
+        const r = room({ placed: [host] });
+        const cells = footprintCells(getFurnitureDef(host.furnitureId)!, host);
+        expect(surfaceSlotsFree(r, host)).toBe(2);
+        for (const [index, cell] of cells.entries()) {
+            expect(surfaceHostAt(r, cell)).toBe(host);
+            const vase = place('vase', cell.x, cell.y);
+            expect(check(r, vase).ok).toBe(true);
+            r.placed.push(vase);
+            expect(surfaceSlotsFree(r, host)).toBe(1 - index);
+        }
+        expectRefused(check(r, place('candle', cells[0].x, cells[0].y)), 'occupied');
+        expect(surfaceHostAt(r, cells[0], host.instanceId)).toBeUndefined();
+    });
+
+    it('counts implicit hosts separately and excludes the moving item', () => {
+        const host = place('bookcase_wide', 2, 2);
+        const other = place('bookshelf', 5, 2);
+        const vase = place('vase', 2, 2);
+        const r = room({ placed: [host, other, vase, place('candle', 3, 2)] });
+        expect(surfaceSlotsFree(r, host)).toBe(0);
+        expect(surfaceSlotsFree(r, other)).toBe(1);
+        expect(surfaceSlotsFree(r, host, vase.instanceId)).toBe(1);
+        expect(check(r, vase, 1, vase.instanceId).ok).toBe(true);
+        expectRefused(check(r, vase), 'occupied');
+    });
+
     it('refuses a surface piece with nothing under it', () => {
         expectRefused(check(room(), place('vase', 3, 3)), 'needs-surface');
     });
@@ -149,7 +214,7 @@ describe('rule 3 — surface slots', () => {
     });
 
     it('refuses a surface piece on a host that has no slots', () => {
-        const r = room({ placed: [place('bookshelf', 2, 2)] }); // no surfaceSlots
+        const r = room({ placed: [place('chair_wood', 2, 2)] }); // card, no surfaceSlots
         expectRefused(check(r, place('vase', 2, 2)), 'needs-surface');
     });
 

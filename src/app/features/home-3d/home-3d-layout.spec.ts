@@ -342,6 +342,28 @@ describe('home 3D boxes (doc 58 §2.3)', () => {
         expect(quarter.every(f => f.shade === 1)).toBe(true);
     });
 
+    it.each([2, 3])('stands an implicit box surface item at its own row %s centre and real top', y => {
+        const host = item('bookcase_wide', 2, 2, 1);
+        const hostDef = getFurnitureDef(host.furnitureId)!;
+        expect(hostDef.surfaceSlots).toBeUndefined();
+        expect(furniture3dKind(hostDef)).toBe('box');
+        // Geometry can be injected, but recognition must use a real registry host.
+        const vaseDef: FurnitureDef = { ...getFurnitureDef('vase')!, feet: 2 };
+        const implicitDefs: Home3dDefLookup = id => id === vaseDef.id ? vaseDef : getFurnitureDef(id);
+        const vase = item(vaseDef.id, 2, y);
+        const r = room([host, vase]);
+        const box = home3dPiece(r, host, implicitDefs) as Home3dBox;
+        const card = home3dPiece(r, vase, implicitDefs) as Home3dCard;
+        expect(box.kind).toBe('box');
+        expect(card.kind).toBe('card');
+        expect(card.surface).toBe(true);
+        expect(card.shadow).toBeNull();
+        expect(card.y).toBeCloseTo(box.height - propDrawBox(vaseDef, vase, { x: 0, y: 0 }).feet * PX, 12);
+        const centre = world(r, 2.5 * CELL_PX, (y + 0.5) * CELL_PX);
+        expect(card.x).toBeCloseTo(centre.x, 12);
+        expect(card.z).toBeCloseTo(centre.z, 12);
+    });
+
     it("stands a surface item on a box's real top, on its own cell", () => {
         const vaseDef = firstDef(d => d.layer === 'surface' && !d.yardOnly);
         const host = fixture('table', 2, 2);
