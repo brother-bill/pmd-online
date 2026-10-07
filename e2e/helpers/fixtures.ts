@@ -1,11 +1,11 @@
 import { test as base, expect, devices } from '@playwright/test';
 import type { BrowserContext, Page, TestInfo } from '@playwright/test';
-import { FixtureLifecycle } from './fixture-lifecycle';
+import { FixtureLifecycle, resetBoot } from './fixture-lifecycle';
 import {
     DEFAULT_STARTER,
     HUB_ENTRY_BEATS,
     assetsReachable,
-    bootToHub,
+    openApp,
     waitForHub,
 } from './boot';
 
@@ -154,6 +154,8 @@ async function resetTo(page: Page, opts: ResetOptions = {}): Promise<void> {
         const play = page.getByRole('option', { name: /^play$/i });
         if (await play.isVisible().catch(() => false)) await play.click();
     }
+    await waitForHub(page, false);
+    await page.evaluate(() => (window as any).__pmdTestApi.settleResetLifecycle());
     await waitForHub(page, control);
 }
 
@@ -164,7 +166,8 @@ export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame 
             const lifecycle = new FixtureLifecycle({
                 createContext: () => browser.newContext({ viewport: { ...DEFAULT_VIEWPORT } }),
                 newPage: context => context.newPage(),
-                boot: bootToHub,
+                boot: resetBoot(page => openApp(page), resetTo, () => browser.isConnected() &&
+                    game?.testInfo?.status !== 'timedOut' && game?.testInfo?.status !== 'interrupted'),
                 reset: resetTo,
                 close: context => context.close(),
                 state: (context, page) => ({
