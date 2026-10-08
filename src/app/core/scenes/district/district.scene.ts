@@ -6,6 +6,7 @@ import { setPokemonBaseTint } from '../../../shared/lib/dungeon/dungeon-player/p
 import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
 import { overheadStackFor, type OverheadStack } from '../../../shared/lib/chat/overhead-stack';
 import Phaser from 'phaser';
+import { SceneLoadCancelled, SceneLoadVisit } from '../../../shared/lib/dungeon/scene-load-visit';
 import { AppearanceService } from '../../services/appearance/appearance.service';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../services/input/input-device.service';
@@ -397,13 +398,14 @@ export abstract class DistrictScene extends BaseScene {
      * Protected for the home room, which draws a camp it is not standing on
      * (the yard pane's ground, owner playtest 2026-10-07).
      */
-    protected ensureDistrictAssets(descriptor: DistrictDescriptor): Promise<void> {
-        this.queueDistrictAssets(descriptor);
-        if (this.load.list.size === 0) return Promise.resolve();
-        return new Promise<void>(resolve => {
-            this.load.once(Phaser.Loader.Events.COMPLETE, () => resolve());
-            this.load.start();
-        });
+    protected async ensureDistrictAssets(descriptor: DistrictDescriptor): Promise<void> {
+        const visit = new SceneLoadVisit(this);
+        try {
+            visit.check();
+            this.queueDistrictAssets(descriptor);
+            if (this.load.list.size > 0) await visit.start();
+            visit.check();
+        } finally { visit.close(); }
     }
 
     /** Extra art this map needs. */
@@ -602,6 +604,8 @@ export abstract class DistrictScene extends BaseScene {
             this.cameras.main.setAlpha(1);
             this.cameras.main.fadeIn(400, 0, 0, 0);
             revealed = true;
+        } catch (error) {
+            if (!(error instanceof SceneLoadCancelled)) throw error;
         } finally {
             if (!revealed) {
                 lighting?.destroy();

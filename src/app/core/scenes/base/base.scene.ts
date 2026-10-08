@@ -1,5 +1,6 @@
 import Phaser, { Scene } from 'phaser';
 import { Subject } from 'rxjs';
+import { SceneLoadCancelled, SceneLoadVisit } from '../../../shared/lib/dungeon/scene-load-visit';
 import { inject } from '@angular/core';
 import { SceneService } from '../../services/scene/scene.service';
 import { InjectableService } from '../../services/injectable/injectable.service';
@@ -148,6 +149,9 @@ export class BaseScene extends Scene {
         this.debugCreation = this.trackDebugLifecycle(Promise.resolve(creation).then(
             () => ready?.resolve(),
             error => {
+                // A stopped visit has no arrival to publish, but its owner must
+                // settle before reset. Real creation failures still reject.
+                if (error instanceof SceneLoadCancelled) { ready?.resolve(); return; }
                 ready?.reject(error);
                 throw error;
             },
@@ -239,12 +243,23 @@ export class BaseScene extends Scene {
      * onInit/onCreate (Phaser transition data) — e.g. `{ from: 'plot' }`
      * so the hub can pick the matching spawn point.
      */
-    async transitionTo<T extends Phaser.Scene>(
+    transitionTo<T extends Phaser.Scene>(
         key: Scenes,
         SceneClass: new (...args: any[]) => T,
         data?: object,
     ): Promise<void> {
-        this.transitionToKey(await this.addInjectableSceneIfNotExists(key, SceneClass), data);
+        const visit = new SceneLoadVisit(this);
+        const transition = async () => {
+            try {
+                visit.check();
+                const target = await visit.wait(this.addInjectableSceneIfNotExists(key, SceneClass));
+                visit.check();
+                this.transitionToKey(target, data);
+            } catch (error) {
+                if (!(error instanceof SceneLoadCancelled)) throw error;
+            } finally { visit.close(); }
+        };
+        return this.trackDebugLifecycle(transition(), false, 'transition');
     }
 
     /**
@@ -353,15 +368,27 @@ export class BaseScene extends Scene {
             this.scene.add(key, targetScene);
 
             // Return a promise that resolves on the next update tick
-            return new Promise<string>(resolve => {
-                this.time.delayedCall(0, () => {
-                    resolve(key);
-                });
-            });
+            return this.waitForSceneRegistration(key);
         } else {
             // Scene already exists. If needed, you could check if it's already created.
             // For simplicity, assume it's ready:
             return Promise.resolve(key);
+        }
+    }
+
+    private async waitForSceneRegistration(key: string): Promise<string> {
+        const visit = new SceneLoadVisit(this);
+        let timer: Phaser.Time.TimerEvent | undefined;
+        try {
+            visit.check();
+            await visit.wait(new Promise<void>(resolve => {
+                timer = this.time.delayedCall(0, resolve);
+            }));
+            visit.check();
+            return key;
+        } finally {
+            timer?.remove(false);
+            visit.close();
         }
     }
 
