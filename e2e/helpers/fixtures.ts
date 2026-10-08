@@ -133,9 +133,14 @@ interface WorkerGame extends GameFixture {
  * `resetGame` may have started a transition home from a floor, and Phaser
  * finishes that a frame later.
  */
-async function resetTo(page: Page, opts: ResetOptions = {}): Promise<void> {
+async function resetTo(
+    page: Page,
+    opts: ResetOptions = {},
+    reportPhase: (phase: string) => void = () => {},
+): Promise<void> {
     const { starter = DEFAULT_STARTER, beats = HUB_ENTRY_BEATS, control = true, rebuild } = opts;
 
+    reportPhase('resetGame evaluate');
     await page.evaluate(
         (args: {
             starter: { nature: string; species: string } | null;
@@ -151,6 +156,7 @@ async function resetTo(page: Page, opts: ResetOptions = {}): Promise<void> {
     // a starter exists, which the reset above has just re-stamped.
     // A reload can leave no current scene until MainMenu finishes starting.
     // Wait for either destination before deciding whether Play is needed.
+    reportPhase('wait for destination');
     const readyScene = await page.waitForFunction(() => {
         const scene = (window as any).__pmdTestApi.currentScene();
         return scene === 'HubWorldScene' || scene === 'MainMenuScene' ? scene : null;
@@ -158,23 +164,45 @@ async function resetTo(page: Page, opts: ResetOptions = {}): Promise<void> {
     const scene = await readyScene.jsonValue();
     await readyScene.dispose();
     if (scene === 'MainMenuScene') {
+        reportPhase('click Play');
         await page.getByRole('option', { name: /^play$/i }).click();
     }
+    reportPhase('wait for hub');
     await waitForHub(page, false);
+    reportPhase('settle incoming lifecycle');
     await page.evaluate(() => (window as any).__pmdTestApi.settleResetLifecycle());
+    reportPhase('wait for player control');
     await waitForHub(page, control);
+    reportPhase('complete');
 }
 
 export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame }>({
     workerGame: [
         async ({ browser }, use) => {
             let game: WorkerGame | undefined;
+            // Retain evidence as it arrives. A timed-out evaluate can be followed
+            // by page closure during teardown, when another CDP read is too late.
+            const resetProgress = new WeakMap<Page, { phase: string; receivedAt: string }>();
+            const fixtureProgress = new WeakMap<Page, string>();
+            const reset = (page: Page, opts: ResetOptions) => {
+                resetProgress.delete(page);
+                return resetTo(page, opts, phase => fixtureProgress.set(page, phase));
+            };
             const lifecycle = new FixtureLifecycle({
                 createContext: () => browser.newContext({ viewport: { ...DEFAULT_VIEWPORT } }),
-                newPage: context => context.newPage(),
-                boot: resetBoot(page => openApp(page), resetTo, () => browser.isConnected() &&
+                newPage: async context => {
+                    const page = await context.newPage();
+                    page.on('console', message => {
+                        const text = message.text();
+                        if (text.startsWith('[resetGame] ')) {
+                            resetProgress.set(page, { phase: text.slice('[resetGame] '.length), receivedAt: new Date().toISOString() });
+                        }
+                    });
+                    return page;
+                },
+                boot: resetBoot(page => openApp(page), reset, () => browser.isConnected() &&
                     game?.testInfo?.status !== 'timedOut' && game?.testInfo?.status !== 'interrupted'),
-                reset: resetTo,
+                reset,
                 close: context => context.close(),
                 state: (context, page) => ({
                     browserConnected: browser.isConnected(),
@@ -182,6 +210,10 @@ export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame 
                     contextInBrowser: context ? browser.contexts().includes(context) : false,
                     pageKnown: page !== undefined,
                     pageClosed: page?.isClosed(),
+                    fixtureProgress: page ? fixtureProgress.get(page) : undefined,
+                    resetProgress: page ? resetProgress.get(page) : undefined,
+                    testStatus: game?.testInfo?.status,
+                    testTimeout: game?.testInfo?.timeout,
                 }),
                 terminal: cause => !browser.isConnected() ||
                     game?.testInfo?.status === 'timedOut' || game?.testInfo?.status === 'interrupted' ||
