@@ -1,4 +1,4 @@
-import { boxView } from './box-views';
+import { boxView, floorTopExtension } from './box-views';
 import type { FurnitureDef } from '../../config/furniture-registry';
 import type { RgbaImage } from '../wardrobe/wardrobe-art';
 
@@ -148,6 +148,7 @@ export type ProjectionRow = Pick<
     | 'rotations'
     | 'placeholder'
     | 'animated'
+    | 'floorTop'
     | 'boxTop'
     | 'turnaround'
 >;
@@ -494,7 +495,9 @@ export function auditRow(
     }
 
     // (b) a top face shallower than the floor it claims.
-    push(shallowFinding(row, row.footprint, art));
+    // Check the floor depth supplied by the composed top, independently of the upright source aspect.
+    const extension = frame && row.floorTop ? floorTopExtension(row, frame.h) : 0;
+    push(shallowFinding(row, row.footprint, { w: art.w, h: art.h + extension }));
 
     let gap = 0;
     if (silhouette) {
@@ -577,8 +580,9 @@ function anchorFix(
     }
     const aspect = has('aspect') && frame ? frame.h / frame.w : art.h / art.w;
     const h = Math.round(w * aspect);
-    if (row.layer === 'object' && h < footprint.h * cells) {
-        const rows = Math.floor(h / cells);
+    const supportedHeight = h + (frame && row.floorTop ? floorTopExtension(row, frame.h) : 0);
+    if (row.layer === 'object' && supportedHeight < footprint.h * cells) {
+        const rows = Math.floor(supportedHeight / cells);
         if (rows >= 1) footprint = { ...footprint, h: rows };
         else unfixable ??= `(b) art is ${h} px tall at ${w} px wide — less than one cell of top face`;
     }

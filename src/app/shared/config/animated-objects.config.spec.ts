@@ -66,9 +66,14 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
     const turnaroundSheets = new Set(Object.values(FURNITURE_REGISTRY).flatMap(
         def => def.turnaround ? [def.turnaround.sheet] : [],
     ));
+    // Explicit retained art, not a blanket Turn* exemption: every replacement
+    // must be active and both immutable keys must remain in the real manifest.
+    const supersededTurnarounds = new Map([
+        ['Turn2_kotatsu', 'Turn2_kotatsu_grounded_oct8'],
+    ]);
     // A 2:1 still the pipeline slices in two is not a strip to declare a
     // rate for (`objects-manifest-stills.ts`).
-    const animatedInManifest = MANIFEST.sheets.filter(s => realFramesPerRow(s) > 1 && !turnaroundSheets.has(s.key));
+    const animatedInManifest = MANIFEST.sheets.filter(s => realFramesPerRow(s) > 1 && !turnaroundSheets.has(s.key) && !supersededTurnarounds.has(s.key));
 
     it('registers directional strips explicitly, with cardinal views and no playback rate', () => {
         expect(turnaroundSheets.has('Turn8_driftwood_table')).toBe(true);
@@ -78,6 +83,26 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
             expect(sheet!.rows, key).toBe(1);
             expect([2, 4, 8], key).toContain(sheet!.frames_per_row);
             expect(ANIMATED_OBJECTS[key], `${key} must not animate between directions`).toBeUndefined();
+        }
+    });
+
+    it('retains superseded directional art without declaring playback or orphaning its replacement', () => {
+        expect(MANIFEST.count).toBe(371);
+        for (const [retained, replacement] of supersededTurnarounds) {
+            expect(turnaroundSheets.has(retained), retained).toBe(false);
+            expect(turnaroundSheets.has(replacement), replacement).toBe(true);
+            for (const key of [retained, replacement]) {
+                expect(SHEETS.get(key), key).toMatchObject({
+                    key, image: `${key}.png`, json: `${key}.json`,
+                    width: 136, height: 68, rows: 1,
+                    frames_per_row: 2, frame_width: 68, frame_height: 68,
+                    row_directions: ['down'], flip_hint: false,
+                });
+                expect(ANIMATED_OBJECTS[key], `${key} must not animate`).toBeUndefined();
+            }
+            expect(SHEETS.get(retained)?.notes).toEqual([
+                'Cardinal views S,E,N,W; front faces south; clockwise quarter turns; centered opaque baseline at y=67.',
+            ]);
         }
     });
 

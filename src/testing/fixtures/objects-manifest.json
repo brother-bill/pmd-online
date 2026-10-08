@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 360,
+    "count": 371,
     "frame_ms": null,
     "sheets": [
         {
@@ -6901,6 +6901,226 @@
             ],
             "flip_hint": false,
             "notes": []
+        },
+        {
+            "key": "Turn4_bed",
+            "name": "Turn4_bed",
+            "suffix": "",
+            "image": "Turn4_bed.png",
+            "json": "Turn4_bed.json",
+            "width": 272,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views S,E,N,W; front faces south; clockwise quarter turns; centered opaque baseline at y=67."
+            ]
+        },
+        {
+            "key": "Turn4_bunk_bed",
+            "name": "Turn4_bunk_bed",
+            "suffix": "",
+            "image": "Turn4_bunk_bed.png",
+            "json": "Turn4_bunk_bed.json",
+            "width": 272,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views S,E,N,W; front faces south; clockwise quarter turns; centered opaque baseline at y=67."
+            ]
+        },
+        {
+            "key": "Turn4_bench",
+            "name": "Turn4_bench",
+            "suffix": "",
+            "image": "Turn4_bench.png",
+            "json": "Turn4_bench.json",
+            "width": 272,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views S,E,N,W; front faces south; clockwise quarter turns; centered opaque baseline at y=67."
+            ]
+        },
+        {
+            "key": "Turn4_sofa_cozy",
+            "name": "Turn4_sofa_cozy",
+            "suffix": "",
+            "image": "Turn4_sofa_cozy.png",
+            "json": "Turn4_sofa_cozy.json",
+            "width": 272,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views S,E,N,W; front faces south; clockwise quarter turns; centered opaque baseline at y=67."
+            ]
+        },
+        {
+            "key": "Turn4_bed_double",
+            "name": "Turn4_bed_double",
+            "suffix": "",
+            "image": "Turn4_bed_double.png",
+            "json": "Turn4_bed_double.json",
+            "width": 272,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views S,E,N,W; front faces south; clockwise quarter turns; centered opaque baseline at y=67."
+            ]
+        },
+        {
+            "key": "Turn4_bed_canopy",
+            "name": "Turn4_bed_canopy",
+            "suffix": "",
+            "image": "Turn4_bed_canopy.png",
+            "json": "Turn4_bed_canopy.json",
+            "width": 272,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views S,E,N,W; front faces south; clockwise quarter turns; centered opaque baseline at y=67."
+            ]
+        },
+        {
+            "key": "Turn4_patchwork_quilt_bed",
+            "name": "Turn4_patchwork_quilt_bed",
+            "suffix": "",
+            "image": "Turn4_patchwork_quilt_bed.png",
+            "json": "Turn4_patchwork_quilt_bed.json",
+            "width": 272,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views S,E,N,W; front faces south; clockwise quarter turns; centered opaque baseline at y=67."
+            ]
+        },
+        {
+            "key": "Turn4_bathtub",
+            "name": "Turn4_bathtub",
+            "suffix": "",
+            "image": "Turn4_bathtub.png",
+            "json": "Turn4_bathtub.json",
+            "width": 272,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views S,E,N,W; front faces south; clockwise quarter turns; centered opaque baseline at y=67."
+            ]
+        },
+        {
+            "key": "Turn4_snorlax_beanbag",
+            "name": "Turn4_snorlax_beanbag",
+            "suffix": "",
+            "image": "Turn4_snorlax_beanbag.png",
+            "json": "Turn4_snorlax_beanbag.json",
+            "width": 272,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views S,E,N,W; front faces south; clockwise quarter turns; centered opaque baseline at y=67."
+            ]
+        },
+        {
+            "key": "Turn2_kotatsu",
+            "name": "Turn2_kotatsu",
+            "suffix": "",
+            "image": "Turn2_kotatsu.png",
+            "json": "Turn2_kotatsu.json",
+            "width": 136,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 2,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views S,E,N,W; front faces south; clockwise quarter turns; centered opaque baseline at y=67."
+            ]
+        },
+        {
+            "key": "Turn2_kotatsu_grounded_oct8",
+            "name": "Turn2_kotatsu_grounded_oct8",
+            "suffix": "",
+            "image": "Turn2_kotatsu_grounded_oct8.png",
+            "json": "Turn2_kotatsu_grounded_oct8.json",
+            "width": 136,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 2,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "S/E cardinal views; N/W mirrored by turnaround renderer; centered opaque baseline y=67. Corrected low kotatsu from object032ffb18-e8b3-46c4-b0ef-70782718cd5a."
+            ]
         }
     ]
 }

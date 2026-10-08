@@ -114,3 +114,32 @@ export function composeBoxView(def: FurnitureDef, image: RgbaImage, rot: number)
     }
     return { width, height, data };
 }
+
+/** Additional top depth, leaving the original source pixels at their native display scale. */
+export function floorTopExtension(def: Pick<FurnitureDef, 'floorTop' | 'art' | 'footprint'>, sourceHeight: number): number {
+    if (!def.floorTop) return 0;
+    const scale = (def.art?.h ?? def.footprint.h * 16) / sourceHeight;
+    return Math.max(0, def.footprint.h * 16 - (def.floorTop.y + def.floorTop.h) * scale);
+}
+
+/** Insert blanket pixels inside the top, never beyond the headboard or below the feet. */
+export function composeFloorTop(def: FurnitureDef, image: RgbaImage): RgbaImage {
+    if (!def.floorTop) return image;
+    const crop = def.floorTop;
+    const artH = def.art?.h ?? def.footprint.h * 16;
+    const extra = Math.round(floorTopExtension(def, image.height) * image.height / artH);
+    const width = image.width;
+    const height = image.height + extra;
+    const data = new Uint8Array(width * height * 4);
+    for (let y = 0; y < height; y++) {
+        if (y < crop.y || y >= crop.y + extra) {
+            const sy = y < crop.y ? y : y - extra;
+            data.set(image.data.subarray(sy * width * 4, (sy + 1) * width * 4), y * width * 4);
+        } else {
+            const sy = crop.y + (y - crop.y) % crop.h;
+            const start = (sy * width + crop.x) * 4;
+            data.set(image.data.subarray(start, start + crop.w * 4), (y * width + crop.x) * 4);
+        }
+    }
+    return { width, height, data };
+}

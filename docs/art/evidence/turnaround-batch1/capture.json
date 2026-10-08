@@ -1,0 +1,376 @@
+{
+  "capturedSource": "20893ce96d340e218b102efd5aa8f8edddcf0bae",
+  "superprojectSource": "b300408493918ebf80938c35adb846be203e2d10",
+  "dateUTC": "2026-10-08",
+  "cases": 20,
+  "passed": 20,
+  "failed": 0,
+  "skipped": 0,
+  "retries": 0,
+  "workers": 1,
+  "renderer": "Chromium, CI software rendering",
+  "capture": "real home scene and home3d canvas; original PNGs pasted at native resolution, labels/padding only",
+  "setupFailure": "First run failed before app boot with NG0201 from duplicate physical Angular dependency stores. Consolidated dependency paths, no application/test assertion change. All20 capture cases then passed; final unobscured captures passed20 again. Original failure and both successful runs retained in operator artifacts.",
+  "sourceChecks": "Lint incl uncached, both typechecks, contentvalidators and full11837unit tests/combatgoldens passed on capturedsource; full CI browser/pointer gate still required.",
+  "pieces": [
+    {
+      "piece": "bed",
+      "contactSheet": "bed.png",
+      "images": [
+        {
+          "view": "2d",
+          "rot": 0,
+          "sourcePngSha256": "4d3ad03753eb437bddb7f4591330496c00d93aa93d07481fadb7587391fbb3cb",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "2d",
+          "rot": 1,
+          "sourcePngSha256": "b799052147e2954254eef40a2acf758de3527473291af545c1d677eb57dc33c1",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "3d",
+          "rot": 0,
+          "sourcePngSha256": "1e0dc22bd59ff80dfc8df75ebe3b1c40d913bd2528ede6fa9f2145bcc12b8a1c",
+          "width": 1280,
+          "height": 655
+        },
+        {
+          "view": "3d",
+          "rot": 1,
+          "sourcePngSha256": "bdd65b61f7ec17149aa04975a8a5d0c572e84eafb38e57be7597a49fb0a672e9",
+          "width": 1280,
+          "height": 655
+        }
+      ]
+    },
+    {
+      "piece": "bunk_bed",
+      "contactSheet": "bunk_bed.png",
+      "images": [
+        {
+          "view": "2d",
+          "rot": 0,
+          "sourcePngSha256": "1a0c67dbaf61fa16afea86a4264984bfeef61d92f066f9023d3b96cc931f1e17",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "2d",
+          "rot": 1,
+          "sourcePngSha256": "c32a8460e0c1663e6edd9de2cd47128b96daa81a310586620db1f9a4591cc5e3",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "3d",
+          "rot": 0,
+          "sourcePngSha256": "c67939f226a89b50b0244f3cdffc318fed233b63123cef6da82bce5d9170109a",
+          "width": 1280,
+          "height": 655
+        },
+        {
+          "view": "3d",
+          "rot": 1,
+          "sourcePngSha256": "30944e2189add7ffdcfec1ad5a731f4653d9944e7625e9b4169671881d1773cf",
+          "width": 1280,
+          "height": 655
+        }
+      ]
+    },
+    {
+      "piece": "bench",
+      "contactSheet": "bench.png",
+      "images": [
+        {
+          "view": "2d",
+          "rot": 0,
+          "sourcePngSha256": "a1831696386a7a75d8ae5adccd7861b7c106c613404b020945006026ed5ff3f2",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "2d",
+          "rot": 1,
+          "sourcePngSha256": "771f908869e244fe1331f7b7a2f2844fd8a594bb257d82126966459b37e20712",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "3d",
+          "rot": 0,
+          "sourcePngSha256": "00780c805bd8ee144e7ff7875f673753e69c1c7fec816c86fd76232caa3b55ec",
+          "width": 1280,
+          "height": 655
+        },
+        {
+          "view": "3d",
+          "rot": 1,
+          "sourcePngSha256": "993a8ccc6839c73074d15324c487d72b9f1ee5d1fce1232680c0b27dcd3c7584",
+          "width": 1280,
+          "height": 655
+        }
+      ]
+    },
+    {
+      "piece": "sofa_cozy",
+      "contactSheet": "sofa_cozy.png",
+      "images": [
+        {
+          "view": "2d",
+          "rot": 0,
+          "sourcePngSha256": "56218bd1ff1b3884bd9d386aacf2fa4e25b94f1e393b1f2bbc0617a9db0b1734",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "2d",
+          "rot": 1,
+          "sourcePngSha256": "02c0a26cfdf5234e153bd0a4b7e305de2e68078e765115c50bfd3f958f1b4c50",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "3d",
+          "rot": 0,
+          "sourcePngSha256": "c87117016bc42c714dfb0f687366d657a61e95b7f3f50eedba5808bae5bb45f0",
+          "width": 1280,
+          "height": 655
+        },
+        {
+          "view": "3d",
+          "rot": 1,
+          "sourcePngSha256": "bf88510e7637cc16f3aa0dd9a79ed468ae9b19e47a45c8676c4095a121dad5cc",
+          "width": 1280,
+          "height": 655
+        }
+      ]
+    },
+    {
+      "piece": "bed_double",
+      "contactSheet": "bed_double.png",
+      "images": [
+        {
+          "view": "2d",
+          "rot": 0,
+          "sourcePngSha256": "2a415089782ccf6384c9638c05324771d642f55fadfb484199e1a5cb3af73d31",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "2d",
+          "rot": 1,
+          "sourcePngSha256": "1054b01db0f1cdaf40a62fe0c5962bab6078549e31fc992500207962564d66d3",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "3d",
+          "rot": 0,
+          "sourcePngSha256": "099c82a020958f7c197ec40445993acf871f956cb7443eff28fd8bfe0d3eb28b",
+          "width": 1280,
+          "height": 655
+        },
+        {
+          "view": "3d",
+          "rot": 1,
+          "sourcePngSha256": "7706f04667d1f209ebf01f61f25d76557553dd9361db8566cfe8795893a6afe6",
+          "width": 1280,
+          "height": 655
+        }
+      ]
+    },
+    {
+      "piece": "bed_canopy",
+      "contactSheet": "bed_canopy.png",
+      "images": [
+        {
+          "view": "2d",
+          "rot": 0,
+          "sourcePngSha256": "f3195b8da43dad94a54733eaed0205e9e74969dd845b9ccf170b7c6b5f576af7",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "2d",
+          "rot": 1,
+          "sourcePngSha256": "f7ac742c01a3663f501acde03c52c0c0734d44e2d0b040816fb38768e7831722",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "3d",
+          "rot": 0,
+          "sourcePngSha256": "b18817357e5d75d027b726fc8e10f8fe0530832e9b7665ecdab23666468319e1",
+          "width": 1280,
+          "height": 655
+        },
+        {
+          "view": "3d",
+          "rot": 1,
+          "sourcePngSha256": "92ed40b0e97d22830b2c6f77ce0fd5d5a3fbf12bda58a9b665b3f7e56ae58da4",
+          "width": 1280,
+          "height": 655
+        }
+      ]
+    },
+    {
+      "piece": "patchwork_quilt_bed",
+      "contactSheet": "patchwork_quilt_bed.png",
+      "images": [
+        {
+          "view": "2d",
+          "rot": 0,
+          "sourcePngSha256": "af684753c3ffa41f344f3c5c37309afc0f424137b1b27ee3759df7ae7a003d44",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "2d",
+          "rot": 1,
+          "sourcePngSha256": "e803c43df90aa6103751f19f5082b499555b7a777c881b0499db39d092c555ef",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "3d",
+          "rot": 0,
+          "sourcePngSha256": "6a8d4b25095478a9c64a899cca2d1e71c19647705cf9ed286908281deefae85f",
+          "width": 1280,
+          "height": 655
+        },
+        {
+          "view": "3d",
+          "rot": 1,
+          "sourcePngSha256": "e82712071d7d1f28788660d0113b2478e62c0a982decd008e1774fb5ddb9492c",
+          "width": 1280,
+          "height": 655
+        }
+      ]
+    },
+    {
+      "piece": "bathtub",
+      "contactSheet": "bathtub.png",
+      "images": [
+        {
+          "view": "2d",
+          "rot": 0,
+          "sourcePngSha256": "9cb38e3bacfec9a45578bcd208450c1e11933435e0b5b5d00128c40b201730d3",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "2d",
+          "rot": 1,
+          "sourcePngSha256": "76e8d7506bb21fdc592fb4778ee3af62087b5406c665ef899d336b00368cc382",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "3d",
+          "rot": 0,
+          "sourcePngSha256": "c85cf8af5438fa245bb502551bcfd1026e0232919798fa36ef792f46e4a5e56c",
+          "width": 1280,
+          "height": 655
+        },
+        {
+          "view": "3d",
+          "rot": 1,
+          "sourcePngSha256": "671ed945d3fe8ce333866c60ec4a24cbf174122554c05d04aba23b92211a1ea9",
+          "width": 1280,
+          "height": 655
+        }
+      ]
+    },
+    {
+      "piece": "snorlax_beanbag",
+      "contactSheet": "snorlax_beanbag.png",
+      "images": [
+        {
+          "view": "2d",
+          "rot": 0,
+          "sourcePngSha256": "bd356852fd114ca47f9564ff47c034806342e892eec85205d27d4248ec390075",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "2d",
+          "rot": 1,
+          "sourcePngSha256": "6e79955b5d3a48cb9567739876f9a5b48a37f8f29f6fd9c85e1b7b77a5d06c56",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "3d",
+          "rot": 0,
+          "sourcePngSha256": "956c8f8e298cd2875088bba9005001e50c55ece0d08f744da11ed0e8e46d5e01",
+          "width": 1280,
+          "height": 655
+        },
+        {
+          "view": "3d",
+          "rot": 1,
+          "sourcePngSha256": "2cafd3ae68f8d9df85521890d0b2eff0b48e7ace928eecfd7c9b4d0207ebe62d",
+          "width": 1280,
+          "height": 655
+        }
+      ]
+    },
+    {
+      "piece": "kotatsu",
+      "contactSheet": "kotatsu.png",
+      "evidenceStatus": "superseded / held: captures show Turn2_kotatsu, not Turn2_kotatsu_grounded_oct8; retain until root commits replacement captures",
+      "images": [
+        {
+          "view": "2d",
+          "rot": 0,
+          "sourcePngSha256": "baeb9a87f1edd07820708732ee1fda2c9bc954c3e7b2e25f5f23ec56e5806ac0",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "2d",
+          "rot": 1,
+          "sourcePngSha256": "944d9b6e10066501c44fd27d9491c660150de990837f37272a6fe1695a62ff33",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "view": "3d",
+          "rot": 0,
+          "sourcePngSha256": "ef34c6e7618b72ab03d7207eff7471bd5cfbfab411715673049c30f45e37b461",
+          "width": 1280,
+          "height": 655
+        },
+        {
+          "view": "3d",
+          "rot": 1,
+          "sourcePngSha256": "072c5815f05324f9557035e86f866554070f3e74d291922873fed44132619a5b",
+          "width": 1280,
+          "height": 655
+        }
+      ]
+    }
+  ],
+  "visualReview": {
+    "accepted": [
+      "bed",
+      "bunk_bed",
+      "bench",
+      "sofa_cozy",
+      "bed_double",
+      "bed_canopy",
+      "patchwork_quilt_bed",
+      "bathtub",
+      "snorlax_beanbag"
+    ],
+    "held": [
+      "kotatsu"
+    ],
+    "reason": "Historical Turn2_kotatsu E view reads as an upright panel in the actual3D canvas. The owner accepted and published Turn2_kotatsu_grounded_oct8 on 2026-10-08; these old captures remain superseded / held until root commits actual replacement captures. They do not prove acceptance of the repaired source. See ../../kotatsu-grounded-2026-10-08.md.",
+    "bed": "Composedrot0 retains originalpixels/nativeaspect, coverssaved2x3floor; no missingfeet/clipping in viewed captures."
+  }
+}
