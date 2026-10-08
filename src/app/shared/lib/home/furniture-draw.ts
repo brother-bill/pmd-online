@@ -283,3 +283,18 @@ export function castsShadow(def: FurnitureDef): boolean {
  * `core/scenes` for one string is a layer this app does not otherwise cross.
  */
 export const SHADOW_SHEET = 'Shadow_Blob.None';
+
+/** Floor depth supported by a composed rot-0 top; its original feet stay planted. */
+export function floorTopDrawBox(
+    def: Pick<FurnitureDef, 'floorTop' | 'footprint' | 'layer'>,
+    item: Pick<PlacedItem, 'x' | 'y' | 'rot'>,
+    origin: RoomOrigin,
+): { x: number; y: number; w: number; h: number } | null {
+    if (!def.floorTop || def.layer !== 'object' || item.rot !== 0) return null;
+    return {
+        x: origin.x + item.x * CELL_PX,
+        y: origin.y + item.y * CELL_PX,
+        w: def.footprint.w * CELL_PX,
+        h: def.footprint.h * CELL_PX,
+    };
+}

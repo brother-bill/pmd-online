@@ -1,5 +1,5 @@
-import { boxViewKey } from '../../../shared/lib/home/box-views';
-import { ensureBoxViewTextures } from './box-view-textures';
+import { boxViewKey, floorTopExtension } from '../../../shared/lib/home/box-views';
+import { ensureBoxViewTextures, ensureFloorTopTexture } from './box-view-textures';
 import Phaser from 'phaser';
 import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
@@ -10,6 +10,7 @@ import {
 } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import {
     CELL_PX,
+    floorTopDrawBox,
     castsShadow,
     propDrawBox,
     shadowBox,
@@ -189,10 +190,13 @@ export function drawPlacedItem(
         : options.propKey(def, item.rot);
     if (box.sheet && !def.animated && scene.textures.exists(key)) {
         if (box.frame) ensureTurnaroundRegions(scene.textures.get(key), def.turnaround!.sheet);
+        const floor = floorTopDrawBox(def, item, options.origin);
+        const extension = floor ? floorTopExtension(def, scene.textures.getFrame(key).cutHeight) : 0;
+        const drawKey = extension > 0 ? ensureFloorTopTexture(scene, def, key) : key;
         const sprite = scene.add
-            .image(box.x, box.y, key, box.frame)
+            .image(box.x, box.y, drawKey, box.frame)
             .setOrigin(0.5, 1)
-            .setDisplaySize(box.w, box.h)
+            .setDisplaySize(box.w, box.h + extension)
             .setDepth(depth);
         // A square piece turned reuses the same art mirrored; a non-square
         // one never mirrors (`propDrawBox`).

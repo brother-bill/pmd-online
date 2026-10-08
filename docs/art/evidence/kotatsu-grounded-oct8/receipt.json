@@ -1,0 +1,59 @@
+{
+  "status": "actual_cdn_visual_checks_passed",
+  "source": "dda9b763a882297f3b1618be8986b7bbbaddbd3b",
+  "asset": "Turn2_kotatsu_grounded_oct8",
+  "pngSha256": "2e6b8cb133f7216d1139a0ba726d4b1743d5365b56cddea2bf1639515d769bd8",
+  "atlasSha256": "be838ce8c692f112f2f4713bdfc06ed8ddd6b5c279e202947afd9a3d49d5f0ac",
+  "assetInterception": false,
+  "tests": 2,
+  "retries": 0,
+  "captures": [
+    {
+      "file": "kotatsu-rot0-2d.png",
+      "sha256": "baeb9a87f1edd07820708732ee1fda2c9bc954c3e7b2e25f5f23ec56e5806ac0"
+    },
+    {
+      "file": "kotatsu-rot0-3d.png",
+      "sha256": "f8bedb40b73053135f700a575a050c92cf7706af04522fcd9b75c016d755e59c"
+    },
+    {
+      "file": "kotatsu-rot0-state.json",
+      "sha256": "79533c308131dc7ad64c7521263304109c95eb8944b1ddf30c63e5ab3860a378"
+    },
+    {
+      "file": "kotatsu-rot1-2d.png",
+      "sha256": "29627f623eafdbbe397eb6359db18dd4b12cbf3e0c9c131f0aa4c71182f1435d"
+    },
+    {
+      "file": "kotatsu-rot1-3d.png",
+      "sha256": "ea2ecc39408e6ea24af7800052254400ae87f8145d390e101e1c4c1898a1ad08"
+    },
+    {
+      "file": "kotatsu-rot1-state.json",
+      "sha256": "b0d1428a60ab8243f7c8efc49289d6c1b87fb2d5e4365ddeee145437c2e145cf"
+    }
+  ],
+  "fullBrowserAcceptance": {
+    "initialFullRun": {
+      "passed": 68,
+      "skipped": 6,
+      "failed": 0
+    },
+    "localRelayCorrection": {
+      "sourceChange": false,
+      "assertionChange": false,
+      "cause": "missing local relay dependencies, then review-origin mismatch confirmed by CORS trace",
+      "correctedOrigin": "http://127.0.0.1:4238"
+    },
+    "unexecutedRelayCases": {
+      "passed": 6,
+      "skipped": 0,
+      "failed": 0,
+      "retries": 0
+    },
+    "allCasesSuccessfullyExercised": 74,
+    "productionDeployed": false
+  },
+  "productionApplicationDeployed": false,
+  "setupFailure": "Restricted-sandbox Chromium launch refused before app execution; preserved trace and log. Same assertions passed outside sandbox; no product or assertion workaround."
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getFurnitureDef } from '../../config/furniture-registry';
-import { boxBack, boxView, composeBoxView } from './box-views';
+import { boxBack, boxView, composeBoxView, composeFloorTop, floorTopExtension } from './box-views';
 
 const def = { ...getFurnitureDef('table')!, footprint: { w: 2, h: 1 }, art: { w: 32, h: 24 }, boxTop: 4, feet: 2 };
 
@@ -45,5 +45,30 @@ describe('box views', () => {
         expect(Array.from(back.data.slice(0, 4))).toEqual([99, 90, 99, 255]);
         expect(Array.from(back.data.slice(20, 24))).toEqual([130, 65, 26, 255]);
         expect([...back.data].filter((_, i) => i % 4 === 3).every(a => a === 255)).toBe(true);
+    });
+});
+
+describe('original bed top extension', () => {
+    it('inserts only blanket rows: every original pixel survives at the same scale', () => {
+        const bed = getFurnitureDef('bed')!;
+        const width = 48;
+        const height = 54;
+        const data = new Uint8Array(width * height * 4);
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) data.set([x, y, 99, 255], (y * width + x) * 4);
+        }
+        const view = composeFloorTop(bed, { width, height, data });
+        expect(floorTopExtension(bed, height)).toBe(24);
+        expect([view.width, view.height]).toEqual([48, 90]);
+        expect(view.data.slice(0, 24 * width * 4)).toEqual(data.slice(0, 24 * width * 4));
+        expect(view.data.slice(60 * width * 4)).toEqual(data.slice(24 * width * 4));
+        for (let y = 24; y < 60; y++) {
+            for (let x = 0; x < width; x++) {
+                const pixel = [...view.data.slice((y * width + x) * 4, (y * width + x + 1) * 4)];
+                expect(pixel).toEqual(x >= 6 && x < 42 ? [x, 24 + (y - 24) % 12, 99, 255] : [0, 0, 0, 0]);
+            }
+        }
+        // Original 48×54 picture and inserted 48×36 band both use 2/3 display px per source px.
+        expect(60 / view.height).toBe(36 / height);
     });
 });

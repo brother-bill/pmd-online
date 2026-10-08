@@ -6,6 +6,7 @@ import { getFurnitureDef } from '../../config/furniture-registry';
 import type { FurnitureDef } from '../../config/furniture-registry';
 import {
     CELL_PX,
+    floorTopDrawBox,
     ROW_DEPTH_STEP,
     WALL_FACE_PX,
     artSize,
@@ -74,7 +75,7 @@ describe('artSize (doc 31 §2.3)', () => {
     it('draws the turned view at its own box when the row declares artRot (doc 56 §1.1)', () => {
         // A 2×1 bench turned a quarter stands on 1×2 cells. One 32×16 box
         // for both would stick out a cell sideways; `artRot` is rot 1's own.
-        const bench = { ...getFurnitureDef('bench')!, art: { w: 32, h: 20 }, artRot: { w: 16, h: 36 } };
+        const bench = { ...getFurnitureDef('bench')!, turnaround: undefined, art: { w: 32, h: 20 }, artRot: { w: 16, h: 36 } };
         expect(artSize(bench, 0)).toEqual({ w: 32, h: 20 });
         expect(artSize(bench, 1)).toEqual({ w: 16, h: 36 });
         expect(artSize(bench, 2)).toEqual({ w: 32, h: 20 });
@@ -140,7 +141,7 @@ describe('propDrawBox — the feet land on the footprint (doc 31 §2.3)', () => 
         const pot = getFurnitureDef('pot')!; // 1×1, rotations: 2
         expect(propDrawBox(pot, { x: 0, y: 0, rot: 0 }, ORIGIN).flipX).toBe(false);
         expect(propDrawBox(pot, { x: 0, y: 0, rot: 1 }, ORIGIN).flipX).toBe(true);
-        const square = { ...getFurnitureDef('bed')!, footprint: { w: 2, h: 2 } }; // rotations: 4
+        const square = { ...getFurnitureDef('bed')!, turnaround: undefined, footprint: { w: 2, h: 2 } }; // rotations: 4
         expect([0, 1, 2, 3].map(rot => propDrawBox(square, { x: 0, y: 0, rot: rot as PlacedItem['rot'] }, ORIGIN).flipX))
             .toEqual([false, true, true, false]);
     });
@@ -158,7 +159,7 @@ describe('propDrawBox — the feet land on the footprint (doc 31 §2.3)', () => 
     });
 
     it('draws the rotatedTexture at rot 1 and 3, and the base sheet otherwise', () => {
-        const bench = getFurnitureDef('bench')!;
+        const bench = { ...getFurnitureDef('bench')!, turnaround: undefined };
         expect(propDrawBox(bench, { x: 0, y: 0, rot: 1 }, ORIGIN).sheet).toBe(bench.baseTexture);
         const turned = { ...bench, artRot: { w: 16, h: 36 }, rotatedTexture: 'Bench_Wood_Side.None' };
         expect(propDrawBox(turned, { x: 0, y: 0, rot: 0 }, ORIGIN).sheet).toBe(bench.baseTexture);
@@ -212,7 +213,7 @@ describe('feet — the PNG\'s empty rows below the contact line (doc 56 §1.2)',
 
     it('uses the turned view\'s own feet at rot 1 and 3', () => {
         const turned = {
-            ...getFurnitureDef('bench')!,
+            ...getFurnitureDef('bench')!, turnaround: undefined,
             feet: 2,
             artRot: { w: 16, h: 36, feet: 5 },
             rotatedTexture: 'Bench_Wood_Side.None',
@@ -357,5 +358,18 @@ describe('2D turnaround views (doc 58 §2.5–2.6)', () => {
 
     it('does not treat unsupported strip names as turned art', () => {
         expect(turnedFrame(piece(3), 1)).toBeNull();
+    });
+});
+
+describe('the bed floor face', () => {
+    it('covers its saved three rows while retaining the original sprite aspect and contact', () => {
+        const bed = getFurnitureDef('bed')!;
+        const item = at('bed', 2, 3);
+        expect(floorTopDrawBox(bed, item, ORIGIN)).toEqual({ x: 132, y: 248, w: 32, h: 48 });
+        expect(propDrawBox(bed, item, ORIGIN)).toMatchObject({ x: 148, y: 296, w: 32, h: 36, sheet: 'Bed_Wood.None' });
+        for (const rot of [1, 2, 3] as const) {
+            expect(floorTopDrawBox(bed, { ...item, rot }, ORIGIN)).toBeNull();
+        }
+        expect(floorTopDrawBox(getFurnitureDef('bench')!, item, ORIGIN)).toBeNull();
     });
 });

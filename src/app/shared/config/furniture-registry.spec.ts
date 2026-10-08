@@ -24,7 +24,7 @@ import NEW_FURNITURE from '../../../../docs/art/new-furniture-2026-10-04.json';
 import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.json';
 import PROJECTION_AUDIT from '../../../../docs/art/furniture-projection-audit.json';
 import OBJECTS_MANIFEST from '../../../testing/fixtures/objects-manifest.json';
-import { artSize } from '../lib/home/furniture-draw';
+import { artSize, propDrawBox, shadowBox, turnedFrame } from '../lib/home/furniture-draw';
 import { furniture3dKind } from '../lib/home/furniture-3d-kind';
 import { JUDGED_SIDE_FACE, isBoxCandidate } from '../lib/home/projection-audit';
 import { FRONT_REDRAWS, landedArt } from '../../../testing/front-redraw';
@@ -351,6 +351,110 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
     const all = Object.values(FURNITURE_REGISTRY);
     const audited = new Map(PROJECTION_AUDIT.rows.map(row => [row.id, row]));
     const RERUN = 'stale docs/art/furniture-projection-audit.json: run `pnpm run audit:furniture-projection` and commit it';
+
+    // Ticket #1672's accepted 68px frames, measured from the live PNGs.
+    // The whole square frame is scaled so its S opaque width occupies 32px,
+    // as on the Driftwood pilot; the 2D front art and footprints stay put.
+    it.each([
+        { id: 'bed', sha256: 'c91b54d60fad67f33f3bb0bf6ca4e07d441f3529f8cd382f25b6347041c51a60', base: 'Bed_Wood.None', front: { w: 32, h: 36 }, opaqueWidth: 44, footprint: { w: 2, h: 3 } },
+        { id: 'bunk_bed', sha256: '3ccc55805e6d96318fd819b89ddcbbe91c6a0403e7301821b88cc5fe31b01695', base: 'Bunk_Bed_Front.None', front: { w: 32, h: 33 }, opaqueWidth: 41, footprint: { w: 2, h: 2 } },
+        { id: 'bench', sha256: '54210926cebf0e204050ac39a146fd4d4659ac3172cedea5a9d659678f62d390', base: 'Bench_Wood.None', front: { w: 32, h: 16 }, opaqueWidth: 50, footprint: { w: 2, h: 1 } },
+        { id: 'sofa_cozy', sha256: '3055dd4005466a265fc2d941d8a1344b22e1dcfeff65d16266210d14cb4c522f', base: 'Sofa_Cozy_Front.None', front: { w: 32, h: 16 }, opaqueWidth: 55, footprint: { w: 2, h: 1 } },
+        { id: 'bed_double', sha256: '37076c1d9dcb407045101c7b20499d6d59e951cc66ab7ff749837cf76823165c', base: 'Bed_Double_Front.None', front: { w: 32, h: 45 }, opaqueWidth: 43, footprint: { w: 2, h: 2 } },
+        { id: 'bed_canopy', sha256: '68b23996872f60291565a171ca1e5bd3a40c31f9628e5178380ea2a4b43f9e96', base: 'Bed_Canopy_Front.None', front: { w: 32, h: 55 }, opaqueWidth: 34, footprint: { w: 2, h: 2 } },
+        { id: 'patchwork_quilt_bed', sha256: 'bfe94c2e23fa3ba809d9e91e185903115d2859249ec129bf43063b029527a08e', base: 'Crafted_Patchwork_Bed.None', front: { w: 32, h: 22 }, opaqueWidth: 41, footprint: { w: 2, h: 1 } },
+        { id: 'bathtub', sha256: '27a01e96ecbc69f1c067afdb011d5a9b5b5aaa759a84ad8a7afec348ddf032c0', base: 'Bathtub_Front.None', front: { w: 32, h: 18 }, opaqueWidth: 56, footprint: { w: 2, h: 1 } },
+        { id: 'snorlax_beanbag', sha256: '2a9c41dd551e394393591d030870fdfbf2803b84d0622141c9672a22e5c90dbd', base: 'Snorlax_Beanbag.None', front: { w: 32, h: 30 }, opaqueWidth: 47, footprint: { w: 2, h: 1 } },
+        { id: 'kotatsu', sha256: '2e6b8cb133f7216d1139a0ba726d4b1743d5365b56cddea2bf1639515d769bd8', base: 'Kotatsu.None', front: { w: 32, h: 20 }, opaqueWidth: 51, footprint: { w: 2, h: 1 } },
+    ])('wires batch-1 $id with four views and unchanged front art', ({ id, sha256, base, front, opaqueWidth, footprint }) => {
+        const def = getFurnitureDef(id)!;
+        const frames = id === 'kotatsu' ? 2 : 4;
+        const sheet = id === 'kotatsu' ? 'Turn2_kotatsu_grounded_oct8' : `Turn${frames}_${id}`;
+        const size = Math.round(68 * 32 / opaqueWidth * 2) / 2;
+        expect(def.turnaround).toEqual({ sheet, art: { w: size, h: size } });
+        expect(def.turnaround?.feet ?? 0).toBe(0);
+        expect(def.footprint).toEqual(footprint);
+        expect(def.rotations).toBe(4);
+        expect(allowedRotations(def)).toEqual([0, 1, 2, 3]);
+        expect(nextRotation(def, 3)).toBe(0);
+        expect(def.baseTexture).toBe(base);
+        expect(artSize(def, 0)).toEqual(front);
+        expect(turnedFrame(def, 0)).toBeNull();
+        expect(turnedFrame(def, 1)).toEqual({ frame: 1, flipX: false });
+        expect(turnedFrame(def, 2)).toEqual({ frame: frames === 2 ? 0 : 2, flipX: frames === 2 });
+        expect(turnedFrame(def, 3)).toEqual({ frame: frames === 2 ? 1 : 3, flipX: frames === 2 });
+        // Use the shipped row, not a stripped-down fixture: adding turned art
+        // must leave existing placements and their floor contact unchanged.
+        const origin = { x: 7, y: 11 };
+        for (const rot of [0, 1, 2, 3] as const) {
+            const placed = { x: 2, y: 3, rot };
+            const rotated = rot % 2 === 1 ? { w: footprint.h, h: footprint.w } : footprint;
+            const contactY = origin.y + (placed.y + rotated.h) * 16;
+            const box = propDrawBox(def, placed, origin);
+            expect(box.x).toBe(origin.x + (placed.x + rotated.w / 2) * 16);
+            expect(box.y - box.feet).toBe(contactY);
+            expect(box.bottomRow).toBe(placed.y + rotated.h - 1);
+            expect(shadowBox(def, placed, origin).y).toBe(contactY - 2);
+            if (rot === 0) {
+                expect({ w: box.w, h: box.h, sheet: box.sheet, feet: box.feet }).toEqual({
+                    ...front, sheet: base, feet: def.feet ?? 0,
+                });
+                expect(box.frame).toBeUndefined();
+            } else {
+                expect(box.sheet).toBe(sheet);
+                expect(box.frame).toBe(`turnaround-${frames === 2 ? rot % 2 : rot}`);
+                expect(box.flipX).toBe(frames === 2 && rot >= 2);
+                expect(box.feet).toBe(0);
+            }
+        }
+        const row = audited.get(id)!;
+        expect(PROJECTION_AUDIT.source).toBe('live CDN manifest');
+        expect(row.turnaround?.manifest).toEqual(OBJECTS_MANIFEST.sheets.find(sheet => sheet.key === def.turnaround!.sheet));
+        expect(row.turnaround?.manifest).toMatchObject({
+            key: sheet, image: `${sheet}.png`, json: `${sheet}.json`,
+            width: frames * 68, height: 68, frame_width: 68, frame_height: 68, frames_per_row: frames,
+        });
+        expect(row.turnaround?.sha256).toBe(sha256);
+        expect(row.turnaround?.frames).toHaveLength(frames);
+        expect(row.turnaround?.frames[0].opaque.w).toBe(opaqueWidth);
+        for (const frame of row.turnaround?.frames ?? []) {
+            expect(frame.opaque.y + frame.opaque.h).toBe(68);
+            expect(frame.feetEmptyPx).toBe(0);
+        }
+        expect(row.kind3d).toBe('turnaround');
+        expect(row.rotations).toBe(4);
+        expect(row.findings.filter(finding => finding.rule === 'one-box')).toEqual([]);
+    });
+
+    it('records both grounded kotatsu silhouettes while preserving its geometry and front-art finding', () => {
+        const def = getFurnitureDef('kotatsu')!;
+        const row = audited.get('kotatsu')!;
+        expect(def.turnaround).toEqual({ sheet: 'Turn2_kotatsu_grounded_oct8', art: { w: 42.5, h: 42.5 } });
+        expect(row.turnaround?.frames).toEqual([
+            { index: 0, opaque: { x: 8, y: 25, w: 51, h: 43 }, feetEmptyPx: 0 },
+            { index: 1, opaque: { x: 9, y: 29, w: 49, h: 39 }, feetEmptyPx: 0 },
+        ]);
+        // The repair supplies the turned views; rot 0 still draws Kotatsu.None.
+        expect(row.sheet).toBe('Kotatsu.None');
+        expect(row.findings).toEqual([
+            { rule: 'angled', detail: 'side face, judged on the contact sheet: drawn corner-on' },
+        ]);
+        expect(row.verdict).toEqual({
+            kind: 'new-art', reason: '(d) angled: side face, judged on the contact sheet: drawn corner-on',
+        });
+    });
+
+    it('records the bed floor face from the original live pixels without changing its front', () => {
+        const bed = getFurnitureDef('bed')!;
+        const row = audited.get('bed')!;
+        expect(bed.floorTop).toEqual({ x: 6, y: 24, w: 36, h: 12 });
+        expect(row.floorTop).toEqual({
+            crop: bed.floorTop, sourceSha256: '04b3d52c59f2a6276310633a0cb6dc7d8b2f3db241f07387358967bbc8f8e0e5', opaquePixels: 432,
+            draw: { x: 0, y: 0, w: 32, h: 48 },
+        });
+        expect(row.art).toEqual({ w: 32, h: 36 });
+        expect(row.findings).toEqual([]);
+    });
 
     it('leaves no fix-anchor verdict unapplied: every row is ok or new art', () => {
         // A `fix-anchor` is a save-safe change somebody has not made yet.
