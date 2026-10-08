@@ -13,6 +13,7 @@ export interface ResetLifecycleOwner {
     cutsceneActive?: boolean;
     debugLifecycleVisit?: number;
     debugLifecycleTasks?: readonly string[];
+    debugLifecycleTaskOwners?: readonly { label: string; visit: number }[];
 }
 
 /** Event-driven, bounded evidence. No polling, deadlines or task cancellation. */
@@ -40,6 +41,7 @@ export function observeResetLifecycle(
                 loading: candidate.load?.isLoading?.(),
                 cutscene: candidate.cutsceneActive === true,
                 pending: [...(candidate.debugLifecycleTasks ?? [])],
+                tasks: candidate.debugLifecycleTaskOwners?.map(task => ({ ...task })),
             })),
         }));
     };
