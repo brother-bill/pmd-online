@@ -99,6 +99,33 @@ describe('the registry, by 3D kind (doc 58 §2.4)', () => {
         }
     });
 
+    it.each([
+        ['chair_soft', 4, 56],
+        ['chair_wood', 4, 56],
+        ['extra_armchair_leather', 4, 56],
+        ['toys_rocking_horse', 4, 56],
+        ['hammock', 2, 68],
+        ['spinning_wheel', 4, 56],
+        ['potters_wheel', 4, 56],
+        ['anvil', 2, 56],
+        ['loom', 4, 68],
+        ['sewing_machine', 4, 56],
+        ['bath_toilet', 4, 56],
+    ] as const)('resolves batch-2 %s to its published cardinal strip', (id, frames, canvas) => {
+        const def = FURNITURE_REGISTRY[id];
+        expect(furniture3dKind(def)).toBe('turnaround');
+        expect(def.view3d).toBeUndefined();
+        expect(def.rotations).toBe(4);
+        expect(def.turnaround?.sheet).toBe(`Turn${frames}_${id}_oct8`);
+        expect(OBJECTS_MANIFEST.sheets.find(sheet => sheet.key === def.turnaround?.sheet)).toMatchObject({
+            frames_per_row: frames, rows: 1, frame_width: canvas, frame_height: canvas,
+            width: frames * canvas, height: canvas,
+        });
+        expect(([0, 1, 2, 3] as const).map(rot => turnaroundFrame(frames, rot))).toEqual(
+            [0, 1, 2, 3].map(rot => ({ frame: frames === 2 ? rot % 2 : rot, flipX: frames === 2 && rot >= 2 })),
+        );
+    });
+
     it('turns a piece only with a sheet the CDN lists, drawn at a real size', () => {
         const keys = new Set(OBJECTS_MANIFEST.sheets.map(sheet => sheet.key));
         for (const def of all) {

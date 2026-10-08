@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 371,
+    "count": 382,
     "frame_ms": null,
     "sheets": [
         {
@@ -6469,26 +6469,6 @@
             ]
         },
         {
-            "key": "Turn8_driftwood_table",
-            "name": "Turn8_driftwood_table",
-            "suffix": "",
-            "image": "Turn8_driftwood_table.png",
-            "json": "Turn8_driftwood_table.json",
-            "width": 544,
-            "height": 68,
-            "rows": 1,
-            "frames_per_row": 8,
-            "frame_width": 68,
-            "frame_height": 68,
-            "row_directions": [
-                "down"
-            ],
-            "flip_hint": false,
-            "notes": [
-                "Camera positions S, SE, E, NE, N, NW, W, SW; front faces south; shared opaque baseline at y=66."
-            ]
-        },
-        {
             "key": "Vase_Flowers.None",
             "name": "Vase_Flowers",
             "suffix": "None",
@@ -6885,6 +6865,26 @@
             ]
         },
         {
+            "key": "Turn8_driftwood_table",
+            "name": "Turn8_driftwood_table",
+            "suffix": "",
+            "image": "Turn8_driftwood_table.png",
+            "json": "Turn8_driftwood_table.json",
+            "width": 544,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 8,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Camera positions S, SE, E, NE, N, NW, W, SW; front faces south; shared opaque baseline at y=66."
+            ]
+        },
+        {
             "key": "Crop_Reviver.None",
             "name": "Crop_Reviver",
             "suffix": "None",
@@ -7120,6 +7120,226 @@
             "flip_hint": false,
             "notes": [
                 "S/E cardinal views; N/W mirrored by turnaround renderer; centered opaque baseline y=67. Corrected low kotatsu from object032ffb18-e8b3-46c4-b0ef-70782718cd5a."
+            ]
+        },
+        {
+            "key": "Turn4_chair_soft_oct8",
+            "name": "Turn4_chair_soft_oct8",
+            "suffix": "",
+            "image": "Turn4_chair_soft_oct8.png",
+            "json": "Turn4_chair_soft_oct8.json",
+            "width": 224,
+            "height": 56,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 56,
+            "frame_height": 56,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views south,east,north,west; shared opaque baseline; accepted low top-down pilot."
+            ]
+        },
+        {
+            "key": "Turn4_chair_wood_oct8",
+            "name": "Turn4_chair_wood_oct8",
+            "suffix": "",
+            "image": "Turn4_chair_wood_oct8.png",
+            "json": "Turn4_chair_wood_oct8.json",
+            "width": 224,
+            "height": 56,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 56,
+            "frame_height": 56,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views south,east,north,west; shared opaque baseline; accepted low top-down pilot."
+            ]
+        },
+        {
+            "key": "Turn4_extra_armchair_leather_oct8",
+            "name": "Turn4_extra_armchair_leather_oct8",
+            "suffix": "",
+            "image": "Turn4_extra_armchair_leather_oct8.png",
+            "json": "Turn4_extra_armchair_leather_oct8.json",
+            "width": 224,
+            "height": 56,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 56,
+            "frame_height": 56,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views south,east,north,west; shared opaque baseline; accepted low top-down pilot."
+            ]
+        },
+        {
+            "key": "Turn4_toys_rocking_horse_oct8",
+            "name": "Turn4_toys_rocking_horse_oct8",
+            "suffix": "",
+            "image": "Turn4_toys_rocking_horse_oct8.png",
+            "json": "Turn4_toys_rocking_horse_oct8.json",
+            "width": 224,
+            "height": 56,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 56,
+            "frame_height": 56,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views south,east,north,west; shared opaque baseline; accepted low top-down pilot."
+            ]
+        },
+        {
+            "key": "Turn4_spinning_wheel_oct8",
+            "name": "Turn4_spinning_wheel_oct8",
+            "suffix": "",
+            "image": "Turn4_spinning_wheel_oct8.png",
+            "json": "Turn4_spinning_wheel_oct8.json",
+            "width": 224,
+            "height": 56,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 56,
+            "frame_height": 56,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views south,east,north,west; shared opaque baseline; accepted low top-down pilot."
+            ]
+        },
+        {
+            "key": "Turn4_potters_wheel_oct8",
+            "name": "Turn4_potters_wheel_oct8",
+            "suffix": "",
+            "image": "Turn4_potters_wheel_oct8.png",
+            "json": "Turn4_potters_wheel_oct8.json",
+            "width": 224,
+            "height": 56,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 56,
+            "frame_height": 56,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views south,east,north,west; shared opaque baseline; accepted low top-down pilot."
+            ]
+        },
+        {
+            "key": "Turn4_sewing_machine_oct8",
+            "name": "Turn4_sewing_machine_oct8",
+            "suffix": "",
+            "image": "Turn4_sewing_machine_oct8.png",
+            "json": "Turn4_sewing_machine_oct8.json",
+            "width": 224,
+            "height": 56,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 56,
+            "frame_height": 56,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views south,east,north,west; shared opaque baseline; accepted low top-down pilot."
+            ]
+        },
+        {
+            "key": "Turn4_bath_toilet_oct8",
+            "name": "Turn4_bath_toilet_oct8",
+            "suffix": "",
+            "image": "Turn4_bath_toilet_oct8.png",
+            "json": "Turn4_bath_toilet_oct8.json",
+            "width": 224,
+            "height": 56,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 56,
+            "frame_height": 56,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views south,east,north,west; shared opaque baseline; accepted low top-down pilot."
+            ]
+        },
+        {
+            "key": "Turn4_loom_oct8",
+            "name": "Turn4_loom_oct8",
+            "suffix": "",
+            "image": "Turn4_loom_oct8.png",
+            "json": "Turn4_loom_oct8.json",
+            "width": 272,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views south,east,north,west; shared opaque baseline; accepted low top-down pilot."
+            ]
+        },
+        {
+            "key": "Turn2_hammock_oct8",
+            "name": "Turn2_hammock_oct8",
+            "suffix": "",
+            "image": "Turn2_hammock_oct8.png",
+            "json": "Turn2_hammock_oct8.json",
+            "width": 136,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 2,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views south,east; shared opaque baseline; accepted low top-down pilot."
+            ]
+        },
+        {
+            "key": "Turn2_anvil_oct8",
+            "name": "Turn2_anvil_oct8",
+            "suffix": "",
+            "image": "Turn2_anvil_oct8.png",
+            "json": "Turn2_anvil_oct8.json",
+            "width": 112,
+            "height": 56,
+            "rows": 1,
+            "frames_per_row": 2,
+            "frame_width": 56,
+            "frame_height": 56,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Cardinal views south,east; shared opaque baseline; accepted low top-down pilot."
             ]
         }
     ]
