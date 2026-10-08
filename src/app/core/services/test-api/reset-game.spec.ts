@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
 );
+import Phaser from 'phaser';
 import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../home/home-renderer-preference.service';
 import { Subject } from 'rxjs';
 import { signal } from '@angular/core';
@@ -43,6 +44,7 @@ function setup() {
     const scene = hub as unknown as Record<string, unknown>;
     Object.assign(scene, {
         scene: { key: Scenes.HubWorld, isActive: () => true },
+        events: new Phaser.Events.EventEmitter(),
         game: { loop, headlessStep: vi.fn() },
         player: { inputLocked: false },
         cutsceneActive: false,
@@ -190,7 +192,7 @@ describe('installed resetGame lifecycle', () => {
         const create = deferred();
         Object.assign(h.scene, {
             logger: { info: vi.fn() }, sceneService: { setCurrentScene: vi.fn() },
-            events: { on: vi.fn() }, onInit: vi.fn(),
+            events: new Phaser.Events.EventEmitter(), onInit: vi.fn(),
             onCreate: async () => { await create.promise; h.order.push('old-create-write'); },
         });
         BaseScene.prototype.init.call(h.hub);
@@ -267,7 +269,7 @@ describe('installed resetGame lifecycle', () => {
         const repair = deferred();
         Object.assign(h.scene, { homeDeeds: { healGrantedPlot: () => repair.promise, recoverInterruptedPurchase: async () => {} } });
         const entry = (h.hub as unknown as { runHubEntryFlow(): Promise<void> }).runHubEntryFlow();
-        Object.assign(h.scene, { scene: { key: Scenes.HubWorld, isActive: () => false }, load: { isLoading: () => false } });
+        Object.assign(h.scene, { scene: { key: Scenes.HubWorld, isActive: () => false }, load: Object.assign(new Phaser.Events.EventEmitter(), { isLoading: () => false }) });
         const successor = { game: { ...h.hub.game, scene: { scenes: [h.hub] } } };
         h.setCurrent(successor);
         expect(h.api.resetLifecycleState()).toEqual([{
