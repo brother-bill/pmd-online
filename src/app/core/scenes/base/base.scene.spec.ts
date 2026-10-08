@@ -279,6 +279,36 @@ describe('BaseScene debug rebuild readiness', () => {
 describe('BaseScene abandoned and failed visit readiness', () => {
     afterEach(() => { while (liveScenes.length) liveScenes.pop()?.shutdownNow(); });
 
+    it('reports the captured task visit when an outgoing create resolves after re-entry', async () => {
+        const scene = createScene();
+        const events = new Phaser.Events.EventEmitter();
+        const changes: { event: string; visit: number }[] = [];
+        events.on('debug-lifecycle', (change: { event: string; visit: number }) => changes.push(change));
+        let finish!: () => void;
+        const oldCreate = new Promise<void>(resolve => { finish = resolve; });
+        let creates = 0;
+        Object.assign(scene, {
+            events, scene: { key: 'test' },
+            onCreate: () => ++creates === 1 ? oldCreate : undefined,
+        });
+        scene.init();
+        scene.create();
+        scene.shutdownNow();
+        scene.init();
+        scene.create();
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+        expect(scene.debugLifecycleVisit).toBe(2);
+        expect(scene.debugLifecycleTaskOwners).toEqual([
+            { label: 'pre-create', visit: 1 }, { label: 'create', visit: 1 },
+        ]);
+        finish();
+        await scene.settleDebugLifecycle();
+        expect(scene.debugLifecycleTaskOwners).toEqual([]);
+        expect(changes).toContainEqual({ event: 'shutdown', visit: 1 });
+        expect(changes).toContainEqual({ event: 'resolved: create', visit: 1 });
+        expect(changes).toContainEqual({ event: 'resolved: create', visit: 2 });
+    });
+
     it('settles a shutdown during preload without waiting for a CREATE that will never fire', async () => {
         const scene = createScene();
         Object.assign(scene, { scene: { key: 'test' } });
