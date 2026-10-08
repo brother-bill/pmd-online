@@ -115,4 +115,54 @@ describe('DungeonLoaderService', () => {
         expect(fake.loads).toEqual([]);
         expect(loader.get('NoSuchDungeon')?.error).toBe('Missing atlas files');
     });
+
+    it.each(['shutdown', 'destroy'])('settles an interrupted swatch batch on %s and permits a later visit', async event => {
+        const { fake, loader } = setup();
+        fake.deferLoads(true);
+        const started = new Promise<void>(resolve => { vi.spyOn(fake.scene.load, 'start').mockImplementation(() => { resolve(); return fake.scene.load; }); });
+        const outgoing = loader.load(fake.scene, MAP);
+        await started;
+        fake.fireSceneEvent(event);
+        expect(await outgoing).toBeUndefined();
+        expect(loader.get(MAP)).toBeUndefined();
+        const incoming = setup().fake;
+        expect((await loader.load(incoming.scene, MAP))?.state).toBe('loaded');
+        // An old COMPLETE must not overwrite the incoming entry.
+        fake.flush();
+        expect(loader.get(MAP)?.state).toBe('loaded');
+    });
+
+    it('settles shutdown during HEAD without queueing into a restarted loader', async () => {
+        const { fake, loader } = setup();
+        let release!: (value: { ok: boolean }) => void;
+        const head = new Promise<{ ok: boolean }>(resolve => { release = resolve; });
+        vi.stubGlobal('fetch', vi.fn(() => head));
+        const outgoing = loader.load(fake.scene, MAP);
+        fake.fireSceneEvent('shutdown');
+        expect(await outgoing).toBeUndefined();
+        expect(fake.loads).toEqual([]);
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true })));
+        const incoming = await loader.load(fake.scene, MAP);
+        expect(incoming?.state).toBe('loaded');
+        const loads = [...fake.loads];
+        release({ ok: true });
+        await head;
+        await Promise.resolve();
+        expect(fake.loads).toEqual(loads);
+        expect(loader.get(MAP)).toBe(incoming);
+    });
+
+    it('keeps a replacement request owned when an older visit cancels', async () => {
+        const { fake: outgoingScene, loader } = setup();
+        outgoingScene.deferLoads(true);
+        const started = new Promise<void>(resolve => { vi.spyOn(outgoingScene.scene.load, 'start').mockImplementation(() => { resolve(); return outgoingScene.scene.load; }); });
+        const outgoing = loader.load(outgoingScene.scene, MAP);
+        await started;
+        const incomingScene = setup().fake;
+        const incoming = await loader.load(incomingScene.scene, MAP);
+        outgoingScene.fireSceneEvent('shutdown');
+        expect(await outgoing).toBeUndefined();
+        expect(loader.get(MAP)).toBe(incoming);
+    });
+
 });
