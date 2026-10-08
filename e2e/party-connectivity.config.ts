@@ -30,11 +30,15 @@ refuseE2eInFleetAgentJob();
  * A broken Chromium baseline stops the chain, which is right: then it is the
  * probe that is broken, and the WebKit rows would mean nothing.
  */
+const CI = !!process.env['CI'];
+
 export default defineConfig<object, { pair: PairOption }>({
     testDir: './probes',
     testMatch: 'party-connectivity.spec.ts',
     fullyParallel: false,
     retries: 0,
+    // This config inherits only the web server, so it needs its own CI guard.
+    failOnFlakyTests: CI,
     workers: 2,
     timeout: 90_000,
     expect: { timeout: 10_000 },

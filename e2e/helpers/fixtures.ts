@@ -1,5 +1,6 @@
 import { test as base, expect, devices } from '@playwright/test';
 import type { BrowserContext, Page, TestInfo } from '@playwright/test';
+import { ResetDiagnostics } from './reset-diagnostics';
 import { FixtureLifecycle, resetBoot } from './fixture-lifecycle';
 import {
     DEFAULT_STARTER,
@@ -183,17 +184,22 @@ export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame 
             // Retain evidence as it arrives. A timed-out evaluate can be followed
             // by page closure during teardown, when another CDP read is too late.
             const resetProgress = new WeakMap<Page, { phase: string; receivedAt: string }>();
+            const resetDiagnostics = new WeakMap<Page, ResetDiagnostics>();
             const fixtureProgress = new WeakMap<Page, string>();
             const reset = (page: Page, opts: ResetOptions) => {
                 resetProgress.delete(page);
+                resetDiagnostics.get(page)?.clear();
                 return resetTo(page, opts, phase => fixtureProgress.set(page, phase));
             };
             const lifecycle = new FixtureLifecycle({
                 createContext: () => browser.newContext({ viewport: { ...DEFAULT_VIEWPORT } }),
                 newPage: async context => {
                     const page = await context.newPage();
+                    const diagnostics = new ResetDiagnostics();
+                    resetDiagnostics.set(page, diagnostics);
                     page.on('console', message => {
                         const text = message.text();
+                        diagnostics.receive(text);
                         if (text.startsWith('[resetGame] ')) {
                             resetProgress.set(page, { phase: text.slice('[resetGame] '.length), receivedAt: new Date().toISOString() });
                         }
@@ -212,6 +218,7 @@ export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame 
                     pageClosed: page?.isClosed(),
                     fixtureProgress: page ? fixtureProgress.get(page) : undefined,
                     resetProgress: page ? resetProgress.get(page) : undefined,
+                    resetDiagnostics: page ? resetDiagnostics.get(page)?.snapshot() : undefined,
                     testStatus: game?.testInfo?.status,
                     testTimeout: game?.testInfo?.timeout,
                 }),
