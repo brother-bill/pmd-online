@@ -494,6 +494,19 @@ export class DungeonScene extends BaseScene {
     private dungeonGenerationResult!: DungeonGenerationResult;
     private dungeonRenderer!: SimpleDungeonRenderer;
     private player?: DungeonPlayer;
+
+    shopCheckoutInputDiagnostics(target?: { x: number; y: number }) {
+        return {
+            player: this.player?.shopCheckoutInputDiagnostics(target) ?? null,
+            inputOwners: {
+                floorEntry: this.floorEntry.card() !== null,
+                groundMenu: this.dungeonTurnStore.groundMenuOpen(),
+                moveWheel: this.dungeonTurnStore.moveWheelOpen(),
+                dialog: this.dialogService.hasOpenDialogs(), chat: this.chat.inputCaptured(),
+            },
+        };
+    }
+
     private pokemonManagers = new Map<string, PokemonSpriteManager>();
     /**
      * The managers this scene CONSTRUCTED (the onPreload manifest prefetch),
@@ -3545,6 +3558,7 @@ export class DungeonScene extends BaseScene {
         // Kecleon's pay-up sheet (doc 30 §1.3). Dismissing the dialog is a
         // put-back, never a free walk-out: theft has to be chosen.
         this.turnEngine.onShopCheckoutPrompt = async sheet => {
+            this.turnEngine?.recordShopCheckoutBoundary('scene-prompt-enter');
             const ref = this.dialogService.open<
                 KecleonCheckoutDialogComponent,
                 typeof sheet,
@@ -3554,6 +3568,7 @@ export class DungeonScene extends BaseScene {
                 role: 'alertdialog',
                 disableClose: true,
             });
+            this.turnEngine?.recordShopCheckoutBoundary('scene-dialog-opened');
             const choice = await firstValueFrom(ref.closed);
             return choice ?? 'put-back';
         };
