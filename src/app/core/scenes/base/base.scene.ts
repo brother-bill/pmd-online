@@ -85,7 +85,7 @@ export class BaseScene extends Scene {
     }
 
     private debugVisitReady?: { resolve(): void; reject(error: unknown): void };
-    private debugLifecycleWork?: Map<Promise<unknown>, string>;
+    private debugLifecycleWork?: Map<Promise<unknown>, { label: string; visit: number }>;
     private debugLifecycleFailure?: unknown;
 
     protected trackDebugLifecycle<T>(work: Promise<T>, readiness = false, label = readiness ? 'pre-create' : 'scene work'): Promise<T> {
@@ -102,7 +102,7 @@ export class BaseScene extends Scene {
             },
         );
         // Delete the captured task, never another visit's task.
-        pending.set(tracked, label);
+        pending.set(tracked, { label, visit });
         this.reportDebugLifecycle(`tracked: ${label}`, visit);
         // Readiness may fail before a debug caller starts awaiting it.
         // Retain the failure for settlement without an orphan rejection.
@@ -116,7 +116,11 @@ export class BaseScene extends Scene {
 
     /** Test diagnostics retain cancelled visits rather than hiding their work. */
     get debugLifecycleTasks(): readonly string[] {
-        return [...(this.debugLifecycleWork?.values() ?? [])];
+        return [...(this.debugLifecycleWork?.values() ?? [])].map(task => task.label);
+    }
+
+    get debugLifecycleTaskOwners(): readonly { label: string; visit: number }[] {
+        return [...(this.debugLifecycleWork?.values() ?? [])].map(task => ({ ...task }));
     }
 
     async settleDebugLifecycle(): Promise<void> {
