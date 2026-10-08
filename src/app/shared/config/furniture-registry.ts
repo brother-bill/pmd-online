@@ -2111,9 +2111,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Stone_White.None',
     }),
     prop('kotatsu', 'Kotatsu.None', {
-        // S opaque box: x=8..58, y=26..67 on a 68px canvas.
-        // Fit its 51px visible width to 32 display px; zero empty feet.
-        turnaround: { sheet: 'Turn2_kotatsu', art: { w: 42.5, h: 42.5 } },
+        // Grounded S/E repair; N/W use the existing mirrored turnaround handling.
+        // Keep the accepted 42.5px draw geometry and saved 2x1 footprint.
+        turnaround: { sheet: 'Turn2_kotatsu_grounded_oct8', art: { w: 42.5, h: 42.5 } },
         art: { w: 32, h: 20 },
         footprint: { w: 2, h: 1 },
         layer: 'object',

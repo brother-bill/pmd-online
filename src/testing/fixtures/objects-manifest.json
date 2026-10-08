@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 370,
+    "count": 371,
     "frame_ms": null,
     "sheets": [
         {
@@ -7100,6 +7100,26 @@
             "flip_hint": false,
             "notes": [
                 "Cardinal views S,E,N,W; front faces south; clockwise quarter turns; centered opaque baseline at y=67."
+            ]
+        },
+        {
+            "key": "Turn2_kotatsu_grounded_oct8",
+            "name": "Turn2_kotatsu_grounded_oct8",
+            "suffix": "",
+            "image": "Turn2_kotatsu_grounded_oct8.png",
+            "json": "Turn2_kotatsu_grounded_oct8.json",
+            "width": 136,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 2,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "S/E cardinal views; N/W mirrored by turnaround renderer; centered opaque baseline y=67. Corrected low kotatsu from object032ffb18-e8b3-46c4-b0ef-70782718cd5a."
             ]
         }
     ]

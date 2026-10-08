@@ -322,6 +322,7 @@
     {
       "piece": "kotatsu",
       "contactSheet": "kotatsu.png",
+      "evidenceStatus": "superseded / held: captures show Turn2_kotatsu, not Turn2_kotatsu_grounded_oct8; retain until root commits replacement captures",
       "images": [
         {
           "view": "2d",
@@ -369,7 +370,7 @@
     "held": [
       "kotatsu"
     ],
-    "reason": "Kotatsu E view reads as an upright panel in the actual3D canvas; two targeted edits rejected, corrected canonical run requires exact spend approval. Existing live keys unchanged.",
+    "reason": "Historical Turn2_kotatsu E view reads as an upright panel in the actual3D canvas. The owner accepted and published Turn2_kotatsu_grounded_oct8 on 2026-10-08; these old captures remain superseded / held until root commits actual replacement captures. They do not prove acceptance of the repaired source. See ../../kotatsu-grounded-2026-10-08.md.",
     "bed": "Composedrot0 retains originalpixels/nativeaspect, coverssaved2x3floor; no missingfeet/clipping in viewed captures."
   }
 }

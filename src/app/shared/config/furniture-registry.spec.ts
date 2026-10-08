@@ -365,12 +365,13 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
         { id: 'patchwork_quilt_bed', sha256: 'bfe94c2e23fa3ba809d9e91e185903115d2859249ec129bf43063b029527a08e', base: 'Crafted_Patchwork_Bed.None', front: { w: 32, h: 22 }, opaqueWidth: 41, footprint: { w: 2, h: 1 } },
         { id: 'bathtub', sha256: '27a01e96ecbc69f1c067afdb011d5a9b5b5aaa759a84ad8a7afec348ddf032c0', base: 'Bathtub_Front.None', front: { w: 32, h: 18 }, opaqueWidth: 56, footprint: { w: 2, h: 1 } },
         { id: 'snorlax_beanbag', sha256: '2a9c41dd551e394393591d030870fdfbf2803b84d0622141c9672a22e5c90dbd', base: 'Snorlax_Beanbag.None', front: { w: 32, h: 30 }, opaqueWidth: 47, footprint: { w: 2, h: 1 } },
-        { id: 'kotatsu', sha256: '1938f253dc4e4e5514a69f00fce185a83982f7e65091318532fd286e16a1037a', base: 'Kotatsu.None', front: { w: 32, h: 20 }, opaqueWidth: 51, footprint: { w: 2, h: 1 } },
+        { id: 'kotatsu', sha256: '2e6b8cb133f7216d1139a0ba726d4b1743d5365b56cddea2bf1639515d769bd8', base: 'Kotatsu.None', front: { w: 32, h: 20 }, opaqueWidth: 51, footprint: { w: 2, h: 1 } },
     ])('wires batch-1 $id with four views and unchanged front art', ({ id, sha256, base, front, opaqueWidth, footprint }) => {
         const def = getFurnitureDef(id)!;
         const frames = id === 'kotatsu' ? 2 : 4;
+        const sheet = id === 'kotatsu' ? 'Turn2_kotatsu_grounded_oct8' : `Turn${frames}_${id}`;
         const size = Math.round(68 * 32 / opaqueWidth * 2) / 2;
-        expect(def.turnaround).toEqual({ sheet: `Turn${frames}_${id}`, art: { w: size, h: size } });
+        expect(def.turnaround).toEqual({ sheet, art: { w: size, h: size } });
         expect(def.turnaround?.feet ?? 0).toBe(0);
         expect(def.footprint).toEqual(footprint);
         expect(def.rotations).toBe(4);
@@ -400,7 +401,7 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
                 });
                 expect(box.frame).toBeUndefined();
             } else {
-                expect(box.sheet).toBe(`Turn${frames}_${id}`);
+                expect(box.sheet).toBe(sheet);
                 expect(box.frame).toBe(`turnaround-${frames === 2 ? rot % 2 : rot}`);
                 expect(box.flipX).toBe(frames === 2 && rot >= 2);
                 expect(box.feet).toBe(0);
@@ -410,7 +411,7 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
         expect(PROJECTION_AUDIT.source).toBe('live CDN manifest');
         expect(row.turnaround?.manifest).toEqual(OBJECTS_MANIFEST.sheets.find(sheet => sheet.key === def.turnaround!.sheet));
         expect(row.turnaround?.manifest).toMatchObject({
-            key: `Turn${frames}_${id}`, image: `Turn${frames}_${id}.png`, json: `Turn${frames}_${id}.json`,
+            key: sheet, image: `${sheet}.png`, json: `${sheet}.json`,
             width: frames * 68, height: 68, frame_width: 68, frame_height: 68, frames_per_row: frames,
         });
         expect(row.turnaround?.sha256).toBe(sha256);
@@ -423,6 +424,24 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
         expect(row.kind3d).toBe('turnaround');
         expect(row.rotations).toBe(4);
         expect(row.findings.filter(finding => finding.rule === 'one-box')).toEqual([]);
+    });
+
+    it('records both grounded kotatsu silhouettes while preserving its geometry and front-art finding', () => {
+        const def = getFurnitureDef('kotatsu')!;
+        const row = audited.get('kotatsu')!;
+        expect(def.turnaround).toEqual({ sheet: 'Turn2_kotatsu_grounded_oct8', art: { w: 42.5, h: 42.5 } });
+        expect(row.turnaround?.frames).toEqual([
+            { index: 0, opaque: { x: 8, y: 25, w: 51, h: 43 }, feetEmptyPx: 0 },
+            { index: 1, opaque: { x: 9, y: 29, w: 49, h: 39 }, feetEmptyPx: 0 },
+        ]);
+        // The repair supplies the turned views; rot 0 still draws Kotatsu.None.
+        expect(row.sheet).toBe('Kotatsu.None');
+        expect(row.findings).toEqual([
+            { rule: 'angled', detail: 'side face, judged on the contact sheet: drawn corner-on' },
+        ]);
+        expect(row.verdict).toEqual({
+            kind: 'new-art', reason: '(d) angled: side face, judged on the contact sheet: drawn corner-on',
+        });
     });
 
     it('records the bed floor face from the original live pixels without changing its front', () => {
