@@ -24,7 +24,7 @@ Read-only live CDN verification: all eleven PNG SHA-256 and atlas SHA-256 values
 
 **This note is not visual proof.** No actual 2D or 3D browser capture was taken in this unattended job. E2E/browser runs are left to CI/operator/root acceptance, and normal release remains held on ticket 1873 lifecycle repair. After source review, root must collect two labelled actual-render contact sheets, each covering all eleven pieces at rotations 0–3, check floor contact, display scale, orientation, mirrored hammock/anvil views and original rot-0 2D fronts, then link them here. The projection audit is pixel/geometry evidence, not proof of actual 3D rendering.
 
-## Verification
+## Initial verification (job 2672)
 
 - Rebuilt `libs/pmd-contracts` and `libs/pmd-capture`: passed.
 - `pnpm run emit:objects-manifest`: passed against live CDN (382 sheets).
@@ -34,6 +34,23 @@ Read-only live CDN verification: all eleven PNG SHA-256 and atlas SHA-256 values
 - `pnpm run build`: passed; RxDB CommonJS optimization warning for `ajv-formats`.
 - `pnpm run validate:content`: passed (104 dungeons, object image/atlas coverage, 4,117 story keys, 667 trade rules). Existing missing-boss-sprite warnings report Substitute fallback.
 - `VITEST_MAX_WORKERS=2 pnpm run test`: **failed**, 798 spec files / 11,860 tests passed; one file / one test failed. `src/app/shared/config/animated-objects.config.spec.ts:90` pins `MANIFEST.count` to 371; actual published fixture is 382. Both modified furniture spec files passed. This is deterministic, not a suspected flake.
-- The failing file is outside the six-path lease. Follow-up: update its count assertion for the published batch (or derive it from manifest entries while retaining explicit superseded-art checks), then rerun the full suite. Do not merge/release on this test result.
+- The failing file was outside the initial six-path lease. Root subsequently expanded this same ticket/PR's lease to allow the exact count update; recovery verification is recorded below.
 - E2E and actual 2D/3D browser evidence remain pending for CI/operator/root acceptance; no browser run was attempted.
 - `git diff --check`: passed. Commit handoff will report `git status --porcelain`.
+
+## Recovery verification (job 2674, same PR 788 / ticket 1766)
+
+The recovery snapshot records the parent repository's pointer to `afc2a12f`, already retained on `fleet/job-2672`; no duplicate restoration was needed. Behaviour (decided): update only the exact manifest count assertion from 371 to 382. Superseded-art, directional and playback assertions remain unchanged. Ticket 1876 is consolidated into this PR, not a separate change.
+
+All checks below ran sequentially, with no concurrent lint/typecheck/unit build:
+
+- Rebuilt `libs/pmd-contracts` and `libs/pmd-capture`: passed.
+- `pnpm run emit:objects-manifest` and `pnpm run audit:furniture-projection --no-sheet`: passed against the live CDN. Both generated files match the retained commit. Reconfirmed all 371 previous manifest entries unchanged by key, exactly eleven additions, and only the eleven batch-2 audit rows changed from batch 1.
+- `pnpm run lint`: passed with the project's 6144 MiB heap setting, including 25 ESLint-rule tests.
+- `pnpm run typecheck`: passed for app and spec; `pnpm exec tsc --noEmit -p e2e/tsconfig.json`: passed (typecheck only).
+- `VITEST_MAX_WORKERS=2 NG_BUILD_MAX_WORKERS=2 pnpm run test`: passed, **799 files / 11,861 tests**. The build used the project script's 4096 MiB heap; Vitest confirmed two workers under the 8 GiB container limit. The initial 11,860 passes / one deterministic count failure above remain part of the record.
+- `NODE_OPTIONS=--max-old-space-size=4096 NG_BUILD_MAX_WORKERS=2 pnpm run build`: passed, with style-budget and CommonJS optimization warnings (`pmd-contracts`, `@smogon/calc`, `ajv`, `ajv-formats`).
+- `pnpm run validate:content`: passed, including dungeon/CDN assets, story keys and market tables; five missing-boss-sprite warnings report Substitute fallback.
+- `git diff --check`: passed. Final commit handoff reports `git status --porcelain`.
+
+E2E is left to CI. Actual labelled 2D/3D browser captures remain root-pending after source review, and release remains held on 1873. This recovery supplies no browser proof and changes no lifecycle/arrival/reset code.
