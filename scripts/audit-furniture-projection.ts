@@ -63,6 +63,7 @@
  *      after a re-export); the JSON always covers every row.
  * Env: ASSET_BASE_URL (default https://assets.tahatime.com).
  */
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
@@ -77,6 +78,7 @@ import {
     PROJECTION_RULE_LETTERS,
     auditRow,
     boxStretch,
+    feetGap,
     isBoxCandidate,
     measureSilhouette,
     proposeBoxTop,
@@ -122,6 +124,7 @@ interface ManifestSheet {
     height: number;
     frame_width: number;
     frame_height: number;
+    frames_per_row: number;
 }
 
 async function readManifest(): Promise<{ source: string; sheets: Map<string, ManifestSheet> }> {
@@ -142,6 +145,8 @@ async function readManifest(): Promise<{ source: string; sheets: Map<string, Man
     return { source, sheets: new Map(parsed.sheets.map(sheet => [sheet.key, sheet])) };
 }
 
+const pngHashes = new Map<string, string>();
+
 /** Null only in `--from` mode, for a listed key the staging directory has no PNG for. */
 async function readPng(sheet: ManifestSheet): Promise<RgbaImage | null> {
     let bytes: Uint8Array;
@@ -154,6 +159,7 @@ async function readPng(sheet: ManifestSheet): Promise<RgbaImage | null> {
         if (!response.ok) fail(`objects/${sheet.image}: HTTP ${response.status}`);
         bytes = new Uint8Array(await response.arrayBuffer());
     }
+    pngHashes.set(sheet.key, createHash('sha256').update(bytes).digest('hex'));
     try {
         return decodePng(bytes, data => new Uint8Array(inflateSync(data)));
     } catch (error) {
@@ -288,6 +294,7 @@ interface Piece {
     art: Art | null;
     /** The `rotatedTexture` drawing, which rot 1 and 3 draw instead. */
     rotated: Art | null;
+    turnaround: Art | null;
     /** A box candidate's measured cut (null: none found, or no pixels); absent for any other row. */
     cut?: BoxCut | null;
 }
@@ -353,10 +360,15 @@ function drawTile(canvas: Canvas, tile: Tile, x0: number, y0: number): void {
 
     // The art, exactly where the game puts it: origin (0.5, 1) at the box's x/y.
     const box = propDrawBox(piece.def, { x: 0, y: 0, rot }, { x: ox, y: oy });
-    const art = box.sheet === piece.def.baseTexture ? piece.art : piece.rotated;
+    const art = box.sheet === piece.def.baseTexture ? piece.art
+        : box.sheet === piece.def.turnaround?.sheet ? piece.turnaround : piece.rotated;
     if (art) {
         let { image, frame } = art;
-        if (piece.def.boxTop !== undefined && rot > 0) {
+        if (box.frame) {
+            const index = Number(box.frame.slice('turnaround-'.length));
+            frame = { ...frame, x: index * frame.w };
+        }
+        if (piece.def.boxTop !== undefined && rot > 0 && !box.frame) {
             // Box rows are stills: their cut is into the whole source picture.
             image = composeBoxView(piece.def, image, rot);
             frame = { x: 0, y: 0, w: image.width, h: image.height };
@@ -544,11 +556,20 @@ async function main(): Promise<void> {
             };
             const art = await read(def.baseTexture);
             const rotated = await read(def.rotatedTexture);
+            const turnaround = await read(def.turnaround?.sheet);
+            if (turnaround && def.turnaround) {
+                const sheet = sheets.get(def.turnaround.sheet)!;
+                if (turnaround.image.width !== sheet.width || turnaround.image.height !== sheet.height
+                    || sheet.width !== sheet.frame_width * sheet.frames_per_row || sheet.height !== sheet.frame_height) {
+                    fail(`${sheet.key}: turnaround PNG dimensions disagree with the manifest's single-row strip`);
+                }
+                turnaround.frame = { x: 0, y: 0, w: sheet.frame_width, h: sheet.frame_height };
+            }
             const silhouette = (of: Art | null): Silhouette | null => of && measureSilhouette(of.image, of.frame);
             const audit = auditRow(def, silhouette(art), silhouette(rotated));
             // Doc 58 §2.4: a box candidate's cut, measured on the picture rot 0 draws.
             const cut = isBoxCandidate(def) ? art && proposeBoxTop(art.image, audit.art, art.frame) : undefined;
-            pieces.push({ def, audit, art, rotated, ...(cut === undefined ? {} : { cut }) });
+            pieces.push({ def, audit, art, rotated, turnaround, ...(cut === undefined ? {} : { cut }) });
         }
     };
     await Promise.all(Array.from({ length: FROM ? 1 : 8 }, work));
@@ -561,6 +582,23 @@ async function main(): Promise<void> {
     const rows = pieces.map(piece => ({
         ...piece.audit,
         kind3d: furniture3dKind(piece.def),
+        ...(piece.def.turnaround ? { turnaround: {
+            manifest: sheets.get(piece.def.turnaround.sheet) ?? null,
+            sha256: pngHashes.get(piece.def.turnaround.sheet) ?? null,
+            frames: piece.turnaround ? Array.from(
+                { length: sheets.get(piece.def.turnaround.sheet)!.frames_per_row },
+                (_, index) => {
+                    const art = piece.turnaround!;
+                    const silhouette = measureSilhouette(art.image, { ...art.frame, x: index * art.frame.w });
+                    const spans = silhouette.spans.filter((span): span is readonly [number, number] => span !== null);
+                    const top = silhouette.spans.findIndex(span => span !== null);
+                    const bottom = silhouette.h - 1 - feetGap(silhouette);
+                    const left = Math.min(...spans.map(span => span[0]));
+                    const right = Math.max(...spans.map(span => span[1]));
+                    return { index, opaque: { x: left, y: top, w: right - left + 1, h: bottom - top + 1 }, feetEmptyPx: feetGap(silhouette) };
+                },
+            ) : [],
+        } } : {}),
         ...(piece.cut === undefined ? {} : { boxTopProposed: piece.cut?.boxTop ?? null }),
     }));
     const kinds3d: Record<Furniture3dKind, number> = { 'floor-decal': 0, 'wall-decal': 0, card: 0, box: 0, turnaround: 0 };
@@ -571,6 +609,7 @@ async function main(): Promise<void> {
             'Rules and verdicts: design doc 56 §1, src/app/shared/lib/home/projection-audit.ts. ' +
             '`kind3d`: design doc 58 §2.4, src/app/shared/lib/home/furniture-3d-kind.ts. ' +
             '`boxTopProposed` (box candidates only, null when no cut was found): doc 58 §2.3, `proposeBoxTop`. ' +
+            '`turnaround`: the manifest entry, PNG SHA-256 and each view\'s opaque box/empty feet, read in this audit. ' +
             'Do not edit by hand.',
         source,
         rules: Object.fromEntries(

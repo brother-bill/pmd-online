@@ -356,17 +356,17 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
     // The whole square frame is scaled so its S opaque width occupies 32px,
     // as on the Driftwood pilot; the 2D front art and footprints stay put.
     it.each([
-        { id: 'bed', base: 'Bed_Wood.None', front: { w: 32, h: 36 }, opaqueWidth: 44, footprint: { w: 2, h: 3 } },
-        { id: 'bunk_bed', base: 'Bunk_Bed_Front.None', front: { w: 32, h: 33 }, opaqueWidth: 41, footprint: { w: 2, h: 2 } },
-        { id: 'bench', base: 'Bench_Wood.None', front: { w: 32, h: 16 }, opaqueWidth: 50, footprint: { w: 2, h: 1 } },
-        { id: 'sofa_cozy', base: 'Sofa_Cozy_Front.None', front: { w: 32, h: 16 }, opaqueWidth: 55, footprint: { w: 2, h: 1 } },
-        { id: 'bed_double', base: 'Bed_Double_Front.None', front: { w: 32, h: 45 }, opaqueWidth: 43, footprint: { w: 2, h: 2 } },
-        { id: 'bed_canopy', base: 'Bed_Canopy_Front.None', front: { w: 32, h: 55 }, opaqueWidth: 34, footprint: { w: 2, h: 2 } },
-        { id: 'patchwork_quilt_bed', base: 'Crafted_Patchwork_Bed.None', front: { w: 32, h: 22 }, opaqueWidth: 41, footprint: { w: 2, h: 1 } },
-        { id: 'bathtub', base: 'Bathtub_Front.None', front: { w: 32, h: 18 }, opaqueWidth: 56, footprint: { w: 2, h: 1 } },
-        { id: 'snorlax_beanbag', base: 'Snorlax_Beanbag.None', front: { w: 32, h: 30 }, opaqueWidth: 47, footprint: { w: 2, h: 1 } },
-        { id: 'kotatsu', base: 'Kotatsu.None', front: { w: 32, h: 20 }, opaqueWidth: 51, footprint: { w: 2, h: 1 } },
-    ])('wires batch-1 $id with four views and unchanged front art', ({ id, base, front, opaqueWidth, footprint }) => {
+        { id: 'bed', sha256: 'c91b54d60fad67f33f3bb0bf6ca4e07d441f3529f8cd382f25b6347041c51a60', base: 'Bed_Wood.None', front: { w: 32, h: 36 }, opaqueWidth: 44, footprint: { w: 2, h: 3 } },
+        { id: 'bunk_bed', sha256: '3ccc55805e6d96318fd819b89ddcbbe91c6a0403e7301821b88cc5fe31b01695', base: 'Bunk_Bed_Front.None', front: { w: 32, h: 33 }, opaqueWidth: 41, footprint: { w: 2, h: 2 } },
+        { id: 'bench', sha256: '54210926cebf0e204050ac39a146fd4d4659ac3172cedea5a9d659678f62d390', base: 'Bench_Wood.None', front: { w: 32, h: 16 }, opaqueWidth: 50, footprint: { w: 2, h: 1 } },
+        { id: 'sofa_cozy', sha256: '3055dd4005466a265fc2d941d8a1344b22e1dcfeff65d16266210d14cb4c522f', base: 'Sofa_Cozy_Front.None', front: { w: 32, h: 16 }, opaqueWidth: 55, footprint: { w: 2, h: 1 } },
+        { id: 'bed_double', sha256: '37076c1d9dcb407045101c7b20499d6d59e951cc66ab7ff749837cf76823165c', base: 'Bed_Double_Front.None', front: { w: 32, h: 45 }, opaqueWidth: 43, footprint: { w: 2, h: 2 } },
+        { id: 'bed_canopy', sha256: '68b23996872f60291565a171ca1e5bd3a40c31f9628e5178380ea2a4b43f9e96', base: 'Bed_Canopy_Front.None', front: { w: 32, h: 55 }, opaqueWidth: 34, footprint: { w: 2, h: 2 } },
+        { id: 'patchwork_quilt_bed', sha256: 'bfe94c2e23fa3ba809d9e91e185903115d2859249ec129bf43063b029527a08e', base: 'Crafted_Patchwork_Bed.None', front: { w: 32, h: 22 }, opaqueWidth: 41, footprint: { w: 2, h: 1 } },
+        { id: 'bathtub', sha256: '27a01e96ecbc69f1c067afdb011d5a9b5b5aaa759a84ad8a7afec348ddf032c0', base: 'Bathtub_Front.None', front: { w: 32, h: 18 }, opaqueWidth: 56, footprint: { w: 2, h: 1 } },
+        { id: 'snorlax_beanbag', sha256: '2a9c41dd551e394393591d030870fdfbf2803b84d0622141c9672a22e5c90dbd', base: 'Snorlax_Beanbag.None', front: { w: 32, h: 30 }, opaqueWidth: 47, footprint: { w: 2, h: 1 } },
+        { id: 'kotatsu', sha256: '1938f253dc4e4e5514a69f00fce185a83982f7e65091318532fd286e16a1037a', base: 'Kotatsu.None', front: { w: 32, h: 20 }, opaqueWidth: 51, footprint: { w: 2, h: 1 } },
+    ])('wires batch-1 $id with four views and unchanged front art', ({ id, sha256, base, front, opaqueWidth, footprint }) => {
         const def = getFurnitureDef(id)!;
         const frames = id === 'kotatsu' ? 2 : 4;
         const size = Math.round(68 * 32 / opaqueWidth * 2) / 2;
@@ -408,6 +408,18 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
         }
         const row = audited.get(id)!;
         expect(PROJECTION_AUDIT.source).toBe('live CDN manifest');
+        expect(row.turnaround?.manifest).toEqual(OBJECTS_MANIFEST.sheets.find(sheet => sheet.key === def.turnaround!.sheet));
+        expect(row.turnaround?.manifest).toMatchObject({
+            key: `Turn${frames}_${id}`, image: `Turn${frames}_${id}.png`, json: `Turn${frames}_${id}.json`,
+            width: frames * 68, height: 68, frame_width: 68, frame_height: 68, frames_per_row: frames,
+        });
+        expect(row.turnaround?.sha256).toBe(sha256);
+        expect(row.turnaround?.frames).toHaveLength(frames);
+        expect(row.turnaround?.frames[0].opaque.w).toBe(opaqueWidth);
+        for (const frame of row.turnaround?.frames ?? []) {
+            expect(frame.opaque.y + frame.opaque.h).toBe(68);
+            expect(frame.feetEmptyPx).toBe(0);
+        }
         expect(row.kind3d).toBe('turnaround');
         expect(row.rotations).toBe(4);
         expect(row.findings.filter(finding => finding.rule === 'one-box')).toEqual([]);

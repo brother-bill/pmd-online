@@ -93,7 +93,7 @@ describe('the draw maths the audit restates (doc 56 §1)', () => {
 
     it('matches them on the turned-view fields no registry row uses yet', () => {
         const turned = {
-            ...getFurnitureDef('bench')!,
+            ...getFurnitureDef('bench')!, turnaround: undefined,
             feet: 2,
             artRot: { w: 16, h: 36, feet: 5 },
             rotatedTexture: 'Bench_Wood_Side.None',
@@ -256,7 +256,7 @@ describe('(d) an angled or isometric base', () => {
 
 describe('(e) one art box for every rotation', () => {
     it('flags a rotatable non-square footprint at rot 1', () => {
-        const audit = auditRow(getFurnitureDef('bench')!, block(48, 24));
+        const audit = auditRow({ ...getFurnitureDef('bench')!, turnaround: undefined }, block(48, 24));
         expect(audit.findings).toContainEqual(expect.objectContaining({ rule: 'one-box', rot: 1 }));
         expect(audit.verdict.kind).toBe('new-art');
     });
@@ -277,7 +277,7 @@ describe('(e) one art box for every rotation', () => {
     });
 
     it('is not cleared by artRot alone: the turned view is still the rot-0 picture', () => {
-        const bench = { ...getFurnitureDef('bench')!, artRot: { w: 16, h: 32 } };
+        const bench = { ...getFurnitureDef('bench')!, turnaround: undefined, artRot: { w: 16, h: 32 } };
         const audit = auditRow(bench, block(48, 24));
         expect(rulesOf(audit)).toContain('one-box');
         expect(audit.verdict.kind).toBe('new-art');
@@ -285,7 +285,7 @@ describe('(e) one art box for every rotation', () => {
 
     it('is cleared by a rotatedTexture, whose rot-1 view is then held to the rules', () => {
         const turned = {
-            ...getFurnitureDef('bench')!,
+            ...getFurnitureDef('bench')!, turnaround: undefined,
             art: { w: 32, h: 16 },
             artRot: { w: 16, h: 32 },
             rotatedTexture: 'Bench_Wood_Side.None',
@@ -386,7 +386,7 @@ describe('verdicts', () => {
         const summary = summarise([
             auditRow(row({}), block(24, 24)),
             auditRow(row({}), block(24, 21, 3)),
-            auditRow(getFurnitureDef('bench')!, block(48, 24)),
+            auditRow({ ...getFurnitureDef('bench')!, turnaround: undefined }, block(48, 24)),
         ]);
         expect(summary).toMatchObject({ rows: 3, ok: 1, fixAnchor: 1, newArt: 1 });
         expect(summary.byRule).toMatchObject({ 'feet-gap': 1, 'one-box': 1, width: 0 });
