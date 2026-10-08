@@ -24,7 +24,7 @@ import NEW_FURNITURE from '../../../../docs/art/new-furniture-2026-10-04.json';
 import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.json';
 import PROJECTION_AUDIT from '../../../../docs/art/furniture-projection-audit.json';
 import OBJECTS_MANIFEST from '../../../testing/fixtures/objects-manifest.json';
-import { artSize, turnedFrame } from '../lib/home/furniture-draw';
+import { artSize, propDrawBox, shadowBox, turnedFrame } from '../lib/home/furniture-draw';
 import { furniture3dKind } from '../lib/home/furniture-3d-kind';
 import { JUDGED_SIDE_FACE, isBoxCandidate } from '../lib/home/projection-audit';
 import { FRONT_REDRAWS, landedArt } from '../../../testing/front-redraw';
@@ -356,22 +356,23 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
     // The whole square frame is scaled so its S opaque width occupies 32px,
     // as on the Driftwood pilot; the 2D front art and footprints stay put.
     it.each([
-        { id: 'bed', base: 'Bed_Wood.None', front: { w: 32, h: 36 }, opaqueWidth: 44 },
-        { id: 'bunk_bed', base: 'Bunk_Bed_Front.None', front: { w: 32, h: 33 }, opaqueWidth: 41 },
-        { id: 'bench', base: 'Bench_Wood.None', front: { w: 32, h: 16 }, opaqueWidth: 50 },
-        { id: 'sofa_cozy', base: 'Sofa_Cozy_Front.None', front: { w: 32, h: 16 }, opaqueWidth: 55 },
-        { id: 'bed_double', base: 'Bed_Double_Front.None', front: { w: 32, h: 45 }, opaqueWidth: 43 },
-        { id: 'bed_canopy', base: 'Bed_Canopy_Front.None', front: { w: 32, h: 55 }, opaqueWidth: 34 },
-        { id: 'patchwork_quilt_bed', base: 'Crafted_Patchwork_Bed.None', front: { w: 32, h: 22 }, opaqueWidth: 41 },
-        { id: 'bathtub', base: 'Bathtub_Front.None', front: { w: 32, h: 18 }, opaqueWidth: 56 },
-        { id: 'snorlax_beanbag', base: 'Snorlax_Beanbag.None', front: { w: 32, h: 30 }, opaqueWidth: 47 },
-        { id: 'kotatsu', base: 'Kotatsu.None', front: { w: 32, h: 20 }, opaqueWidth: 51 },
-    ])('wires batch-1 $id with four views and unchanged front art', ({ id, base, front, opaqueWidth }) => {
+        { id: 'bed', base: 'Bed_Wood.None', front: { w: 32, h: 36 }, opaqueWidth: 44, footprint: { w: 2, h: 3 } },
+        { id: 'bunk_bed', base: 'Bunk_Bed_Front.None', front: { w: 32, h: 33 }, opaqueWidth: 41, footprint: { w: 2, h: 2 } },
+        { id: 'bench', base: 'Bench_Wood.None', front: { w: 32, h: 16 }, opaqueWidth: 50, footprint: { w: 2, h: 1 } },
+        { id: 'sofa_cozy', base: 'Sofa_Cozy_Front.None', front: { w: 32, h: 16 }, opaqueWidth: 55, footprint: { w: 2, h: 1 } },
+        { id: 'bed_double', base: 'Bed_Double_Front.None', front: { w: 32, h: 45 }, opaqueWidth: 43, footprint: { w: 2, h: 2 } },
+        { id: 'bed_canopy', base: 'Bed_Canopy_Front.None', front: { w: 32, h: 55 }, opaqueWidth: 34, footprint: { w: 2, h: 2 } },
+        { id: 'patchwork_quilt_bed', base: 'Crafted_Patchwork_Bed.None', front: { w: 32, h: 22 }, opaqueWidth: 41, footprint: { w: 2, h: 1 } },
+        { id: 'bathtub', base: 'Bathtub_Front.None', front: { w: 32, h: 18 }, opaqueWidth: 56, footprint: { w: 2, h: 1 } },
+        { id: 'snorlax_beanbag', base: 'Snorlax_Beanbag.None', front: { w: 32, h: 30 }, opaqueWidth: 47, footprint: { w: 2, h: 1 } },
+        { id: 'kotatsu', base: 'Kotatsu.None', front: { w: 32, h: 20 }, opaqueWidth: 51, footprint: { w: 2, h: 1 } },
+    ])('wires batch-1 $id with four views and unchanged front art', ({ id, base, front, opaqueWidth, footprint }) => {
         const def = getFurnitureDef(id)!;
         const frames = id === 'kotatsu' ? 2 : 4;
         const size = Math.round(68 * 32 / opaqueWidth * 2) / 2;
         expect(def.turnaround).toEqual({ sheet: `Turn${frames}_${id}`, art: { w: size, h: size } });
         expect(def.turnaround?.feet ?? 0).toBe(0);
+        expect(def.footprint).toEqual(footprint);
         expect(def.rotations).toBe(4);
         expect(allowedRotations(def)).toEqual([0, 1, 2, 3]);
         expect(nextRotation(def, 3)).toBe(0);
@@ -381,6 +382,30 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
         expect(turnedFrame(def, 1)).toEqual({ frame: 1, flipX: false });
         expect(turnedFrame(def, 2)).toEqual({ frame: frames === 2 ? 0 : 2, flipX: frames === 2 });
         expect(turnedFrame(def, 3)).toEqual({ frame: frames === 2 ? 1 : 3, flipX: frames === 2 });
+        // Use the shipped row, not a stripped-down fixture: adding turned art
+        // must leave existing placements and their floor contact unchanged.
+        const origin = { x: 7, y: 11 };
+        for (const rot of [0, 1, 2, 3] as const) {
+            const placed = { x: 2, y: 3, rot };
+            const rotated = rot % 2 === 1 ? { w: footprint.h, h: footprint.w } : footprint;
+            const contactY = origin.y + (placed.y + rotated.h) * 16;
+            const box = propDrawBox(def, placed, origin);
+            expect(box.x).toBe(origin.x + (placed.x + rotated.w / 2) * 16);
+            expect(box.y - box.feet).toBe(contactY);
+            expect(box.bottomRow).toBe(placed.y + rotated.h - 1);
+            expect(shadowBox(def, placed, origin).y).toBe(contactY - 2);
+            if (rot === 0) {
+                expect({ w: box.w, h: box.h, sheet: box.sheet, feet: box.feet }).toEqual({
+                    ...front, sheet: base, feet: def.feet ?? 0,
+                });
+                expect(box.frame).toBeUndefined();
+            } else {
+                expect(box.sheet).toBe(`Turn${frames}_${id}`);
+                expect(box.frame).toBe(`turnaround-${frames === 2 ? rot % 2 : rot}`);
+                expect(box.flipX).toBe(frames === 2 && rot >= 2);
+                expect(box.feet).toBe(0);
+            }
+        }
         const row = audited.get(id)!;
         expect(PROJECTION_AUDIT.source).toBe('live CDN manifest');
         expect(row.kind3d).toBe('turnaround');
