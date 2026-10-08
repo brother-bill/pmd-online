@@ -3,6 +3,8 @@ import { Dialog } from '@angular/cdk/dialog';
 import { environment } from '../../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
+import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
+import type { ResetLifecycleOwner } from './reset-lifecycle-diagnostics';
 import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
 import type { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
@@ -473,7 +475,7 @@ export class TestApiService {
     private lastStarterSpecies: string | null = null;
 
     private async endAnyCutscene(expectedScene?: Scenes): Promise<void> {
-        interface Owner {
+        interface Owner extends ResetLifecycleOwner {
             cutsceneActive?: boolean;
             debugLifecyclePending?: boolean;
             settleDebugLifecycle?: () => Promise<void>;
@@ -494,43 +496,50 @@ export class TestApiService {
             if (++line > 400) throw new Error('Could not settle reset lifecycle after 400 yields');
             this.dialogs.closeAll();
         };
-        while (live()) {
-            const owner = owners().find(owner => owner.debugLifecyclePending);
-            if (owner?.debugLifecyclePending && owner.settleDebugLifecycle) {
-                // Await the captured owner, even if a transition publishes a
-                // different scene. Only real dialog drains spend the budget;
-                // asset, IndexedDB and rejoin latency are owned promises.
-                const dialogLayer = this.injector.get(Dialog);
-                let timer: ReturnType<typeof setTimeout> | undefined;
-                let rejectDrain!: (error: unknown) => void;
-                const drain = new Promise<never>((_resolve, reject) => { rejectDrain = reject; });
-                const scheduleDrain = () => {
-                    if (timer !== undefined) return;
-                    // CDK emits during open(), before DialogService finishes
-                    // registering the ref. Close on the next task as before.
-                    timer = setTimeout(() => {
-                        timer = undefined;
-                        try {
-                            if (dialogLayer.openDialogs.length) closeLine();
-                        } catch (error) { rejectDrain(error); }
-                    }, 0);
-                };
-                const opened = dialogLayer.afterOpened.subscribe(scheduleDrain);
-                if (dialogLayer.openDialogs.length) scheduleDrain();
-                try {
-                    await Promise.race([owner.settleDebugLifecycle(), drain]);
-                } finally {
-                    opened.unsubscribe();
-                    clearTimeout(timer);
+        const diagnostics = observeResetLifecycle(owners, message => console.info(message));
+        try {
+            while (live()) {
+                const owner = owners().find(owner => owner.debugLifecyclePending);
+                if (owner?.debugLifecyclePending && owner.settleDebugLifecycle) {
+                    // Await the captured owner, even if a transition publishes a
+                    // different scene. Only real dialog drains spend the budget;
+                    // asset, IndexedDB and rejoin latency are owned promises.
+                    diagnostics.record('await owner', owner);
+                    const dialogLayer = this.injector.get(Dialog);
+                    let timer: ReturnType<typeof setTimeout> | undefined;
+                    let rejectDrain!: (error: unknown) => void;
+                    const drain = new Promise<never>((_resolve, reject) => { rejectDrain = reject; });
+                    const scheduleDrain = () => {
+                        if (timer !== undefined) return;
+                        // CDK emits during open(), before DialogService finishes
+                        // registering the ref. Close on the next task as before.
+                        timer = setTimeout(() => {
+                            timer = undefined;
+                            try {
+                                if (dialogLayer.openDialogs.length) closeLine();
+                            } catch (error) { rejectDrain(error); }
+                        }, 0);
+                    };
+                    const opened = dialogLayer.afterOpened.subscribe(scheduleDrain);
+                    if (dialogLayer.openDialogs.length) scheduleDrain();
+                    try {
+                        await Promise.race([owner.settleDebugLifecycle(), drain]);
+                    } finally {
+                        opened.unsubscribe();
+                        clearTimeout(timer);
+                    }
+                } else {
+                    // Unowned cutscenes or a transition that never publishes its
+                    // destination still fail with the existing bounded diagnostic.
+                    closeLine();
+                    await new Promise(resolve => setTimeout(resolve, 0));
                 }
-            } else {
-                // Unowned cutscenes or a transition that never publishes its
-                // destination still fail with the existing bounded diagnostic.
-                closeLine();
-                await new Promise(resolve => setTimeout(resolve, 0));
             }
-        }
-        for (const owner of owners()) await owner.settleDebugLifecycle?.();
+            for (const owner of owners()) {
+                diagnostics.record('final settlement', owner);
+                await owner.settleDebugLifecycle?.();
+            }
+        } finally { diagnostics.close(); }
     }
 
     private async resetPersistedState(opts?: {
