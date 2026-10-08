@@ -175,10 +175,11 @@ export interface FurnitureDef extends ObjectConfig {
      */
     boxTop?: number;
     /**
-     * The eight-view sheet the 3D view turns this piece with (doc 58 §2.5):
+     * The cardinal-view sheet the 3D view turns this piece with (doc 58 §2.5):
      * `sheet` is its `objects/` key, `art` the display box a view draws at
      * (so it stands on its footprint at the 2D piece's size) and `feet` that
-     * sheet's own drop. 3D only — the 2D room keeps the front-on art.
+     * sheet's own drop. The 2D room keeps the front-on art at rot 0,
+     * and draws this sheet's turned views at rot 1–3.
      */
     turnaround?: { sheet: string; art: { w: number; h: number }; feet?: number };
     layer: FurnitureLayer;
@@ -1361,6 +1362,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // doc 31 §2.3's Beds tab folds into `seating` until there is more than
     // one bed: a tab with a single row in it is a tab nobody presses twice.
     prop('bed', 'Bed_Wood.None', {
+        // S opaque box: x=12..55, y=14..67 on a 68px canvas.
+        // Fit its 44px visible width to 32 display px; zero empty feet.
+        turnaround: { sheet: 'Turn4_bed', art: { w: 49.5, h: 49.5 } },
         art: { w: 32, h: 36 },
         footprint: { w: 2, h: 3 },
         layer: 'object',
@@ -1611,9 +1615,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Stone_Black.None',
     }),
     prop('bench', 'Bench_Wood.None', {
+        // S opaque box: x=9..58, y=31..67 on a 68px canvas.
+        // Fit its 50px visible width to 32 display px; zero empty feet.
+        turnaround: { sheet: 'Turn4_bench', art: { w: 43.5, h: 43.5 } },
         footprint: { w: 2, h: 1 },
         layer: 'object',
-        rotations: 2,
+        rotations: 4,
         interact: 'sit',
         outdoors: true,
         category: 'seating',
@@ -1912,10 +1919,13 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Disc_Blue.None',
     }),
     prop('bathtub', 'Bathtub_Front.None', {
+        // S opaque box: x=6..61, y=32..67 on a 68px canvas.
+        // Fit its 56px visible width to 32 display px; zero empty feet.
+        turnaround: { sheet: 'Turn4_bathtub', art: { w: 39, h: 39 } },
         art: { w: 32, h: 18 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         interact: 'sit',
         category: 'seating',
         size: 'large',
@@ -1925,10 +1935,13 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Orb_White.None',
     }),
     prop('bed_double', 'Bed_Double_Front.None', {
+        // S opaque box: x=12..54, y=5..67 on a 68px canvas.
+        // Fit its 43px visible width to 32 display px; zero empty feet.
+        turnaround: { sheet: 'Turn4_bed_double', art: { w: 50.5, h: 50.5 } },
         art: { w: 32, h: 45 },
         footprint: { w: 2, h: 2 },
         layer: 'object',
-        rotations: 2,
+        rotations: 4,
         interact: 'sleep',
         category: 'seating',
         size: 'large',
@@ -1952,10 +1965,13 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Disc_Blue.None',
     }),
     prop('bunk_bed', 'Bunk_Bed_Front.None', {
+        // S opaque box: x=13..53, y=19..67 on a 68px canvas.
+        // Fit its 41px visible width to 32 display px; zero empty feet.
+        turnaround: { sheet: 'Turn4_bunk_bed', art: { w: 53, h: 53 } },
         art: { w: 32, h: 33 },
         footprint: { w: 2, h: 2 },
         layer: 'object',
-        rotations: 2,
+        rotations: 4,
         interact: 'sleep',
         category: 'seating',
         size: 'large',
@@ -2086,10 +2102,13 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Stone_White.None',
     }),
     prop('kotatsu', 'Kotatsu.None', {
+        // S opaque box: x=8..58, y=26..67 on a 68px canvas.
+        // Fit its 51px visible width to 32 display px; zero empty feet.
+        turnaround: { sheet: 'Turn2_kotatsu', art: { w: 42.5, h: 42.5 } },
         art: { w: 32, h: 20 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         surfaceSlots: 1,
         interact: 'sit',
         category: 'tables',
@@ -2141,10 +2160,13 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Bow_Fuschia.None',
     }),
     prop('sofa_cozy', 'Sofa_Cozy_Front.None', {
+        // S opaque box: x=6..60, y=33..67 on a 68px canvas.
+        // Fit its 55px visible width to 32 display px; zero empty feet.
+        turnaround: { sheet: 'Turn4_sofa_cozy', art: { w: 39.5, h: 39.5 } },
         art: { w: 32, h: 16 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         interact: 'sit',
         category: 'seating',
         size: 'large',
@@ -3659,10 +3681,13 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     // large pieces
     prop('snorlax_beanbag', 'Snorlax_Beanbag.None', {
+        // S opaque box: x=10..56, y=20..67 on a 68px canvas.
+        // Fit its 47px visible width to 32 display px; zero empty feet.
+        turnaround: { sheet: 'Turn4_snorlax_beanbag', art: { w: 46.5, h: 46.5 } },
         art: { w: 32, h: 30 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         interact: 'sit',
         category: 'seating',
         size: 'large',
@@ -3685,10 +3710,13 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Orb_Green.None',
     }),
     prop('bed_canopy', 'Bed_Canopy_Front.None', {
+        // S opaque box: x=17..50, y=0..67 on a 68px canvas.
+        // Fit its 34px visible width to 32 display px; zero empty feet.
+        turnaround: { sheet: 'Turn4_bed_canopy', art: { w: 64, h: 64 } },
         art: { w: 32, h: 55 },
         footprint: { w: 2, h: 2 },
         layer: 'object',
-        rotations: 2,
+        rotations: 4,
         interact: 'sleep',
         category: 'seating',
         size: 'large',
@@ -3955,10 +3983,13 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Mat_Wool.None',
     }),
     prop('patchwork_quilt_bed', 'Crafted_Patchwork_Bed.None', {
+        // S opaque box: x=13..53, y=13..67 on a 68px canvas.
+        // Fit its 41px visible width to 32 display px; zero empty feet.
+        turnaround: { sheet: 'Turn4_patchwork_quilt_bed', art: { w: 53, h: 53 } },
         art: { w: 32, h: 22 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         interact: 'sleep',
         category: 'seating',
         size: 'large',

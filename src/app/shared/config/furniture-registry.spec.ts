@@ -24,7 +24,7 @@ import NEW_FURNITURE from '../../../../docs/art/new-furniture-2026-10-04.json';
 import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.json';
 import PROJECTION_AUDIT from '../../../../docs/art/furniture-projection-audit.json';
 import OBJECTS_MANIFEST from '../../../testing/fixtures/objects-manifest.json';
-import { artSize } from '../lib/home/furniture-draw';
+import { artSize, turnedFrame } from '../lib/home/furniture-draw';
 import { furniture3dKind } from '../lib/home/furniture-3d-kind';
 import { JUDGED_SIDE_FACE, isBoxCandidate } from '../lib/home/projection-audit';
 import { FRONT_REDRAWS, landedArt } from '../../../testing/front-redraw';
@@ -351,6 +351,42 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
     const all = Object.values(FURNITURE_REGISTRY);
     const audited = new Map(PROJECTION_AUDIT.rows.map(row => [row.id, row]));
     const RERUN = 'stale docs/art/furniture-projection-audit.json: run `pnpm run audit:furniture-projection` and commit it';
+
+    // Ticket #1672's accepted 68px frames, measured from the live PNGs.
+    // The whole square frame is scaled so its S opaque width occupies 32px,
+    // as on the Driftwood pilot; the 2D front art and footprints stay put.
+    it.each([
+        { id: 'bed', base: 'Bed_Wood.None', front: { w: 32, h: 36 }, opaqueWidth: 44 },
+        { id: 'bunk_bed', base: 'Bunk_Bed_Front.None', front: { w: 32, h: 33 }, opaqueWidth: 41 },
+        { id: 'bench', base: 'Bench_Wood.None', front: { w: 32, h: 16 }, opaqueWidth: 50 },
+        { id: 'sofa_cozy', base: 'Sofa_Cozy_Front.None', front: { w: 32, h: 16 }, opaqueWidth: 55 },
+        { id: 'bed_double', base: 'Bed_Double_Front.None', front: { w: 32, h: 45 }, opaqueWidth: 43 },
+        { id: 'bed_canopy', base: 'Bed_Canopy_Front.None', front: { w: 32, h: 55 }, opaqueWidth: 34 },
+        { id: 'patchwork_quilt_bed', base: 'Crafted_Patchwork_Bed.None', front: { w: 32, h: 22 }, opaqueWidth: 41 },
+        { id: 'bathtub', base: 'Bathtub_Front.None', front: { w: 32, h: 18 }, opaqueWidth: 56 },
+        { id: 'snorlax_beanbag', base: 'Snorlax_Beanbag.None', front: { w: 32, h: 30 }, opaqueWidth: 47 },
+        { id: 'kotatsu', base: 'Kotatsu.None', front: { w: 32, h: 20 }, opaqueWidth: 51 },
+    ])('wires batch-1 $id with four views and unchanged front art', ({ id, base, front, opaqueWidth }) => {
+        const def = getFurnitureDef(id)!;
+        const frames = id === 'kotatsu' ? 2 : 4;
+        const size = Math.round(68 * 32 / opaqueWidth * 2) / 2;
+        expect(def.turnaround).toEqual({ sheet: `Turn${frames}_${id}`, art: { w: size, h: size } });
+        expect(def.turnaround?.feet ?? 0).toBe(0);
+        expect(def.rotations).toBe(4);
+        expect(allowedRotations(def)).toEqual([0, 1, 2, 3]);
+        expect(nextRotation(def, 3)).toBe(0);
+        expect(def.baseTexture).toBe(base);
+        expect(artSize(def, 0)).toEqual(front);
+        expect(turnedFrame(def, 0)).toBeNull();
+        expect(turnedFrame(def, 1)).toEqual({ frame: 1, flipX: false });
+        expect(turnedFrame(def, 2)).toEqual({ frame: frames === 2 ? 0 : 2, flipX: frames === 2 });
+        expect(turnedFrame(def, 3)).toEqual({ frame: frames === 2 ? 1 : 3, flipX: frames === 2 });
+        const row = audited.get(id)!;
+        expect(PROJECTION_AUDIT.source).toBe('live CDN manifest');
+        expect(row.kind3d).toBe('turnaround');
+        expect(row.rotations).toBe(4);
+        expect(row.findings.filter(finding => finding.rule === 'one-box')).toEqual([]);
+    });
 
     it('leaves no fix-anchor verdict unapplied: every row is ok or new art', () => {
         // A `fix-anchor` is a save-safe change somebody has not made yet.
