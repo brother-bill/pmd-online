@@ -1,6 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { assetsReachable } from '../helpers/boot';
+import { getFurnitureDef } from '../../src/app/shared/config/furniture-registry';
 
 /**
  * Furniture that reads like furniture (design doc 31 §2.3, ticket D2).
@@ -139,6 +140,15 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
         test.skip(!(await assetsReachable(page, ['objects/Statue_Guild.None.png'])), 'game asset CDN unreachable here');
 
         // Two statues, two rows apart, in the tier-1 cabin (8×6).
+        // The registry's runtime imports are Node-safe configuration tables.
+        // Read padding from it rather than duplicating the PNG metadata here.
+        const backDef = getFurnitureDef('statue_guild')!;
+        const frontDef = getFurnitureDef('statue_dungeon')!;
+        for (const def of [backDef, frontDef]) {
+            expect(def.footprint).toEqual({ w: 2, h: 1 });
+            expect(def.art).toEqual({ w: 32, h: 32 });
+            expect(def.rotations).toBe(1);
+        }
         const back = await place(page, 'statue_guild', 2, 1);
         expect(back.placed, `back statue refused: ${back.announcement}`).toBe(true);
         const front = await place(page, 'statue_dungeon', 5, 3);
@@ -162,8 +172,7 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
                 // that squashed every tall prop before D2.
                 expect(sprite.originX, `${sprite.texture} origin`).toBe(0.5);
                 expect(sprite.originY, `${sprite.texture} origin`).toBe(1);
-                // …drawn at the declared 32², which is two cells of picture
-                // on one cell of floor.
+                // …drawn at the declared 32², covering a 2×1 footprint.
                 expect(sprite.w, `${sprite.texture} width`).toBe(32);
                 expect(sprite.h, `${sprite.texture} height`).toBe(32);
                 expect(sprite.visible).toBe(true);
@@ -173,8 +182,12 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
             const backSprite = byKey['furniture-statue_guild'];
             const frontSprite = byKey['furniture-statue_dungeon'];
 
-            // Feet two rows apart on screen, because the cells are.
-            expect(frontSprite.y - backSprite.y).toBe(2 * CELL_PX);
+            // The bottom-centre sprite origin includes empty PNG rows below
+            // the feet (Guild: 3px; Dungeon: absent, default 0px). Floor
+            // contacts stay exactly two cells apart regardless of padding.
+            const backContactY = backSprite.y - (backDef.feet ?? 0);
+            const frontContactY = frontSprite.y - (frontDef.feet ?? 0);
+            expect(frontContactY - backContactY).toBe(2 * CELL_PX);
             // …and the nearer one draws over the further one (doc 31 §2.3's
             // "depth by the footprint's bottom cell").
             expect(frontSprite.depth).toBeGreaterThan(backSprite.depth);
