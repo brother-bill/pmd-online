@@ -67,6 +67,28 @@ export class DungeonPlayer {
         return this.isMoving || this.isDisplacing;
     }
 
+    /** Observe the same locks and predicates used by keyboard movement; never consume a tap. */
+    shopCheckoutInputDiagnostics(target?: { x: number; y: number }) {
+        const key = (value: Phaser.Input.Keyboard.Key | undefined) => ({
+            held: !!value?.isDown, latched: this.keyTaps.isDown(value),
+            tapped: this.keyTaps.wasTapped(value),
+        });
+        return {
+            gridPosition: { ...this.currentGridPosition },
+            targetPosition: this.targetGridPosition ? { ...this.targetGridPosition } : null,
+            moving: this.isMoving, attacking: this.isAttacking,
+            displacing: this.isDisplacing, warping: this.isWarping,
+            turnLocked: this.turnLocked, rotationLocked: this.rotationLocked,
+            asleep: this.asleep, uiCaptured: this.isUiCaptured?.() ?? false,
+            movementRooted: this.movementRooted?.() ?? false,
+            targetStandable: target ? this.canStandOn(target.x, target.y) : null,
+            targetOccupied: target ? this.tileOccupiedCheck?.(target.x, target.y) ?? false : null,
+            updateSubscribed: !!this.updateSubscription && !this.updateSubscription.closed,
+            arrows: { up: key(this.cursors?.up), down: key(this.cursors?.down),
+                left: key(this.cursors?.left), right: key(this.cursors?.right) },
+        };
+    }
+
     // Turn system integration
     public turnLocked = false;
     public onTurnActionComplete?: (action: EntityAction) => void;

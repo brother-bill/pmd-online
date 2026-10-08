@@ -348,9 +348,11 @@ export class TestApiService {
     private combatLogAfter: TurnMessage | null = null;
     /** Whether `install()` ran — the gate for push-based log entries. */
     private logsInstalled = false;
+    private shopDiagnosticsInstalled = false;
 
     registerTurnEngine(engine: TurnEngine | undefined): void {
         this.turnEngine = engine;
+        if (this.shopDiagnosticsInstalled) engine?.enableShopCheckoutDiagnostics?.();
         // `initTurnSystem` registers once per floor, so this is where "the
         // current floor" begins for `combatTrace`.
         if (engine) {
@@ -764,6 +766,8 @@ export class TestApiService {
         // changed how the app plays (see `environment.ts`).
         const debugParam = new URLSearchParams(window.location.search).has('debug');
         if (!isDevMode() && !environment.debugHooks && !debugParam) return;
+        this.shopDiagnosticsInstalled = true;
+        this.turnEngine?.enableShopCheckoutDiagnostics?.();
         // The sprite meter rides the same gate — it is instrumentation, and
         // it costs a Map insert per queued file, so production without
         // ?debug does not pay for it. Installed HERE (app construction,
@@ -812,6 +816,13 @@ export class TestApiService {
                         hp: e.stats.hp,
                     })),
                 weather: this.store.currentWeather(),
+            }),
+            /** Read-only checkout/input evidence from the current floor, including peer mirrors. */
+            shopCheckoutDiagnostics: (target?: { x: number; y: number }) => ({
+                engine: this.turnEngine?.shopCheckoutDiagnostics(target) ?? null,
+                scene: (this.scenes.getCurrentScene() as unknown as {
+                    shopCheckoutInputDiagnostics?: (target?: { x: number; y: number }) => unknown;
+                })?.shopCheckoutInputDiagnostics?.(target) ?? null,
             }),
             /**
              * Animation stalls the turn loop absorbed (TurnPacingReport).
