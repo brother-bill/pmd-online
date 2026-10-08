@@ -34,18 +34,11 @@ export default defineConfig({
     testDir: './tests',
     fullyParallel: true,
     forbidOnly: CI,
-    /*
-     * One retry, not two.
-     *
-     * The third attempt almost never turned a red shard green — what it
-     * reliably did was run a doomed 4-minute test one more time and keep one
-     * more full-size failure screenshot. (It did NOT keep a second trace:
-     * `on-first-retry` records on attempt 2 and never again.) Report
-     * artifacts were 240–480 MB a shard on 2026-09-22, 1.3 GB a run, and a
-     * trace measured here is 1.5 MB of snapshot PNG plus ~30 KB per second
-     * of filmstrip — so the 90s cap below is the bigger half of that back.
-     */
-    retries: CI ? 1 : 0,
+    // Failures stay red, including diagnostic runs that override retries.
+    retries: 0,
+    failOnFlakyTests: CI,
+    // Keep attempt-zero evidence even when a diagnostic retry passes.
+    preserveOutput: 'always',
 
     /*
      * Local parallelism is capped, not left to Playwright's default of
@@ -85,7 +78,7 @@ export default defineConfig({
          * otherwise packs into each trace. The viewer keeps its filmstrip,
          * actions, console and network — the parts anyone opens a trace for.
          */
-        trace: { mode: 'on-first-retry', sources: false },
+        trace: { mode: 'retain-on-first-failure', sources: false },
         screenshot: 'only-on-failure',
         // Explicit, because video is the one artifact that would dwarf the
         // traces: 90s of 1920×1080 canvas per failing test.
@@ -99,8 +92,8 @@ export default defineConfig({
          * which the two Landing walk specs failed while every other shard
          * passed, and without the flag it cannot be reproduced on a developer
          * box at all. `CI=1 npx playwright test <spec>` now means the same
-         * thing here as it does there — software rendering, one worker, one
-         * retry.
+         * thing here as it does there — software rendering, one worker, zero
+         * retries.
          */
         launchOptions: CI ? { args: ['--disable-gpu'] } : {},
     },
