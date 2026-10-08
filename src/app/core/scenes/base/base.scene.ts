@@ -46,6 +46,8 @@ export class BaseScene extends Scene {
     init(data?: object): void {
         // SceneService publishes at init, before preload/create. A matching
         // key therefore does not yet mean this visit has a usable walker.
+        this.debugVisit = (this.debugVisit ?? 0) + 1;
+        this.reportDebugLifecycle('init');
         this.trackDebugLifecycle(new Promise<void>((resolve, reject) => {
             this.debugVisitReady = { resolve, reject };
         }), true);
@@ -73,23 +75,35 @@ export class BaseScene extends Scene {
 
     /** Await chains belonging to this scene instance, including an outgoing visit. */
     private debugCreation?: Promise<void>;
+    private debugVisit = 0;
+
+    get debugLifecycleVisit(): number { return this.debugVisit; }
+
+    /** Observed only during debug reset; never changes task ownership. */
+    private reportDebugLifecycle(event: string, visit = this.debugVisit): void {
+        this.events.emit?.('debug-lifecycle', { event, visit });
+    }
+
     private debugVisitReady?: { resolve(): void; reject(error: unknown): void };
     private debugLifecycleWork?: Map<Promise<unknown>, string>;
     private debugLifecycleFailure?: unknown;
 
     protected trackDebugLifecycle<T>(work: Promise<T>, readiness = false, label = readiness ? 'pre-create' : 'scene work'): Promise<T> {
+        const visit = this.debugVisit;
         const pending = (this.debugLifecycleWork ??= new Map());
         const tracked = work.then(
-            value => { pending.delete(tracked); return value; },
+            value => { pending.delete(tracked); this.reportDebugLifecycle(`resolved: ${label}`, visit); return value; },
             error => {
                 pending.delete(tracked);
                 this.debugLifecycleFailure = error;
+                this.reportDebugLifecycle(`rejected: ${label}`, visit);
                 // Keep the existing rejection path for production callers.
                 throw error;
             },
         );
         // Delete the captured task, never another visit's task.
         pending.set(tracked, label);
+        this.reportDebugLifecycle(`tracked: ${label}`, visit);
         // Readiness may fail before a debug caller starts awaiting it.
         // Retain the failure for settlement without an orphan rejection.
         if (readiness) void tracked.catch(() => {});
@@ -112,6 +126,7 @@ export class BaseScene extends Scene {
 
     create(data?: object): void {
         this.logger.info('CREATE');
+        this.reportDebugLifecycle('create');
         // One sprite-load scope per scene ENTRY (sprite-load-meter): the
         // question the meter answers is "what does walking into the hub
         // cost", which is a per-entry question, so re-entering opens a new
@@ -151,6 +166,7 @@ export class BaseScene extends Scene {
      **/
     private handleShutdown(): void {
         this.logger.info('SHUTDOWN');
+        this.reportDebugLifecycle('shutdown');
         // A visit stopped during preload will never receive CREATE.
         this.debugVisitReady?.resolve();
         this.debugVisitReady = undefined;
@@ -192,6 +208,7 @@ export class BaseScene extends Scene {
      **/
     private handleDestroy(): void {
         this.logger.info('DESTROY');
+        this.reportDebugLifecycle('destroy');
         this.debugVisitReady?.resolve();
         this.debugVisitReady = undefined;
         // Same order as handleShutdown, for the same reason: the scene's own
