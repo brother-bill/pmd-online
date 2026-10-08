@@ -129,7 +129,9 @@ async function routeTo(page: Page, to: Tile): Promise<Leg[] | null> {
  * while the last round is still resolving is dropped — so this presses again
  * rather than declaring the direction a wall.
  */
-async function stepOnto(page: Page, key: string, target: Tile): Promise<boolean> {
+type Capture = (boundary: string, target?: Tile, detail?: unknown) => Promise<void>;
+
+async function stepOnto(page: Page, key: string, target: Tile, capture: Capture): Promise<boolean> {
     for (let attempt = 0; attempt < PRESS_ATTEMPTS; attempt++) {
         const ready = await page
             .waitForFunction(
@@ -142,8 +144,13 @@ async function stepOnto(page: Page, key: string, target: Tile): Promise<boolean>
         // The floor stopped offering the player a turn — a dialog owns the
         // input now, which is a state the caller asserts on, not a stall to
         // keep pressing at.
-        if (!ready) return false;
+        if (!ready) {
+            await capture('step-result', target, { key, attempt, arrived: false, ready });
+            return false;
+        }
+        await capture('before-press', target, { key, attempt });
         await page.keyboard.press(key);
+        await capture('after-press', target, { key, attempt });
         const arrived = await page
             .waitForFunction(
                 (t: Tile) => {
@@ -155,155 +162,195 @@ async function stepOnto(page: Page, key: string, target: Tile): Promise<boolean>
             )
             .then(() => true)
             .catch(() => false);
+        await capture('step-result', target, { key, attempt, arrived, ready });
         if (arrived) return true;
     }
     return false;
 }
 
 /** Walk a whole route, one committed step at a time. */
-async function walkRoute(page: Page, legs: Leg[]): Promise<boolean> {
+async function walkRoute(page: Page, legs: Leg[], capture: Capture): Promise<boolean> {
     for (const leg of legs) {
-        if (!(await stepOnto(page, leg.key, leg.tile))) return false;
+        if (!(await stepOnto(page, leg.key, leg.tile, capture))) return false;
     }
     return true;
 }
 
 test.describe('a Kecleon shop underfoot (doc 30 §1.3)', () => {
-    test('picking a ware up holds it, and stepping off the carpet asks for payment', async ({ game }) => {
+    test('picking a ware up holds it, and stepping off the carpet asks for payment', async ({ game }, testInfo) => {
         const { page } = game;
-        await game.skipWithoutAssets();
+        const snapshots: unknown[] = [];
+        const capture: Capture = async (boundary, target, detail) => {
+            if (snapshots.length >= 128) snapshots.shift();
+            try {
+                const snapshot = await page.evaluate(target => {
+                    const api = (window as any).__pmdTestApi;
+                    const visible = (element: Element) => element.getClientRects().length > 0;
+                    const focus = document.activeElement;
+                    return {
+                        diagnostics: api.shopCheckoutDiagnostics(target), shop: api.shopState(),
+                        frameStats: api.frameStats(),
+                        documentFocused: document.hasFocus(),
+                        focus: focus ? { tag: focus.tagName, id: focus.id, role: focus.getAttribute('role'),
+                            label: focus.getAttribute('aria-label')?.slice(0, 160) } : null,
+                        dialogs: [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')]
+                            .filter(visible).slice(0, 8).map(element => ({
+                                role: element.getAttribute('role'), label: element.getAttribute('aria-label'),
+                                buttons: [...element.querySelectorAll('button')].filter(visible)
+                                    .slice(0, 16).map(button => button.textContent?.slice(0, 160)),
+                            })),
+                    };
+                }, target);
+                snapshots.push({ boundary, target, detail, snapshot });
+            } catch (error) {
+                snapshots.push({ boundary, target, detail, captureError: String(error) });
+            }
+        };
+        try {
+            await game.skipWithoutAssets();
 
 
-        await enterDungeon(page);
+            await enterDungeon(page);
 
-        await page.waitForFunction(
-            () => {
+            await page.waitForFunction(
+                () => {
+                    const api = (window as any).__pmdTestApi;
+                    const state = api.dungeonState();
+                    // The ENGINE's registration, not just the store's flags:
+                    // `startDungeon()` sets phase 'player' the moment the run
+                    // starts, well before the scene has built a turn engine, and
+                    // presses before that land on nothing.
+                    return state.dungeonActive && state.player !== null && api.turnPacing() !== null;
+                },
+                { timeout: 60_000 },
+            );
+
+            // A stall around the leader instead of waiting for the generator's
+            // 20% roll. The leader's own tile is never carpet, so there is
+            // always a step onto it and a step back off it.
+            const shop = await page.evaluate(() => (window as any).__pmdTestApi.forceKecleonShop(1));
+            expect(shop, 'forceKecleonShop found no room around the leader').not.toBeNull();
+            expect(shop.tiles.length, 'no carpet was laid').toBeGreaterThan(0);
+            expect(shop.wares.length, 'the shelf is empty').toBeGreaterThan(0);
+            for (const ware of shop.wares) {
+                expect(ware.price, `${ware.itemKey} is on the carpet unpriced`).toBeGreaterThan(0);
+            }
+            // And a shopkeeper standing in the doorway of his own shop, on the
+            // floor as a real (passive) entity rather than a decoration.
+            expect(shop.keeper, 'nobody is minding the counter').not.toBeNull();
+            const keeperOnFloor: boolean = await page.evaluate(
+                ([x, y]) =>
+                    (window as any).__pmdTestApi
+                        .dungeonState()
+                        .enemies.some((e: { x: number; y: number }) => e.x === x && e.y === y),
+                [shop.keeper.x, shop.keeper.y],
+            );
+            expect(keeperOnFloor, 'the shopkeeper is not on the floor’s entity grid').toBe(true);
+
+            // Walk onto a ware. Nearest first, and each candidate's route is
+            // proved against the floor before a key is pressed.
+            const start = await playerPosition(page);
+            const wares = [...shop.wares].sort(
+                (a: Tile, b: Tile) =>
+                    Math.abs(a.x - start.x) +
+                    Math.abs(a.y - start.y) -
+                    (Math.abs(b.x - start.x) + Math.abs(b.y - start.y)),
+            );
+
+            let held = false;
+            for (const ware of wares) {
+                const route = await routeTo(page, ware);
+                if (!route || !(await walkRoute(page, route, capture))) continue; // blocked — try the next
+                // The pickup fires from the tile handler on the committed step,
+                // so the ledger lands a beat after the leader does.
+                held = await page
+                    .waitForFunction(
+                        () => (window as any).__pmdTestApi.shopState().unpaid.length > 0,
+                        undefined,
+                        { timeout: 5_000 },
+                    )
+                    .then(() => true)
+                    .catch(() => false);
+                if (held) break;
+            }
+            expect(held, 'never managed to pick a ware up off the carpet').toBe(true);
+
+            const carrying = await shopState(page);
+            expect(carrying.onCarpet, 'the leader should be standing on the carpet').toBe(true);
+            expect(carrying.debt, 'a held ware costs something').toBeGreaterThan(0);
+            expect(carrying.hostile, 'nobody has stolen anything yet').toBe(false);
+
+            await expect
+                .poll(
+                    async () =>
+                        page.evaluate(() =>
+                            ((window as any).__pmdTestApi.dungeonState().messages as string[]).some(
+                                m => /Poké for it/i.test(m),
+                            ),
+                        ),
+                    { message: 'no price in the log after the pickup' },
+                )
+                .toBe(true);
+
+            // Step OFF the carpet — this is the moment the shopkeeper acts. The
+            // tile is chosen from the floor (walkable, unoccupied, and not one of
+            // the carpet tiles the stall reported) rather than found by pressing
+            // arrows and seeing what happens.
+            const putBack = page.getByRole('button', { name: /put them back/i });
+            const exits: Leg[] = await page.evaluate((carpet: Tile[]) => {
                 const api = (window as any).__pmdTestApi;
                 const state = api.dungeonState();
-                // The ENGINE's registration, not just the store's flags:
-                // `startDungeon()` sets phase 'player' the moment the run
-                // starts, well before the scene has built a turn engine, and
-                // presses before that land on nothing.
-                return state.dungeonActive && state.player !== null && api.turnPacing() !== null;
-            },
-            { timeout: 60_000 },
-        );
+                const at: Tile = state.player.position;
+                const laid = new Set(carpet.map(t => `${t.x},${t.y}`));
+                const taken = new Set(state.enemies.map((e: Tile) => `${e.x},${e.y}`));
+                return [
+                    { key: 'ArrowRight', dx: 1, dy: 0 },
+                    { key: 'ArrowDown', dx: 0, dy: 1 },
+                    { key: 'ArrowLeft', dx: -1, dy: 0 },
+                    { key: 'ArrowUp', dx: 0, dy: -1 },
+                ]
+                    .map(step => ({
+                        key: step.key,
+                        tile: { x: at.x + step.dx, y: at.y + step.dy },
+                    }))
+                    .filter(
+                        leg =>
+                            !laid.has(`${leg.tile.x},${leg.tile.y}`) &&
+                            !taken.has(`${leg.tile.x},${leg.tile.y}`) &&
+                            !!api.tileAt(leg.tile.x, leg.tile.y)?.walkableForLeader,
+                    );
+            }, shop.tiles);
+            expect(exits.length, 'the carpet has no open tile beside it to step off onto').toBeGreaterThan(0);
 
-        // A stall around the leader instead of waiting for the generator's
-        // 20% roll. The leader's own tile is never carpet, so there is
-        // always a step onto it and a step back off it.
-        const shop = await page.evaluate(() => (window as any).__pmdTestApi.forceKecleonShop(1));
-        expect(shop, 'forceKecleonShop found no room around the leader').not.toBeNull();
-        expect(shop.tiles.length, 'no carpet was laid').toBeGreaterThan(0);
-        expect(shop.wares.length, 'the shelf is empty').toBeGreaterThan(0);
-        for (const ware of shop.wares) {
-            expect(ware.price, `${ware.itemKey} is on the carpet unpriced`).toBeGreaterThan(0);
+            for (const exit of exits) {
+                const arrived = await stepOnto(page, exit.key, exit.tile, capture);
+                await capture('exit-result', exit.tile, { key: exit.key, arrived });
+                if (await putBack.isVisible()) break;
+                if (!(await shopState(page)).onCarpet) break;
+            }
+
+            await capture('before-payment-assertion');
+            await expect(putBack, 'Kecleon never asked to be paid').toBeVisible({ timeout: 10_000 });
+            await expect(page.getByRole('button', { name: /pay up/i })).toBeVisible();
+            await expect(page.getByRole('button', { name: /run for it/i })).toBeVisible();
+
+            // Putting them back clears the debt and leaves nobody hostile.
+            await putBack.click();
+            await page.waitForFunction(
+                () => (window as any).__pmdTestApi.shopState().unpaid.length === 0,
+                { timeout: 10_000 },
+            );
+            const settled = await shopState(page);
+            expect(settled.debt).toBe(0);
+            expect(settled.hostile, 'a put-back is not a theft').toBe(false);
+        } finally {
+            // Evidence already received survives a later timeout or page teardown.
+            // An attachment failure must never replace the scenario's failure.
+            try {
+                await testInfo.attach('shop-checkout-diagnostics', {
+                    body: JSON.stringify(snapshots, null, 2), contentType: 'application/json',
+                });
+            } catch { /* Keep the original assertion/timeout. */ }
         }
-        // And a shopkeeper standing in the doorway of his own shop, on the
-        // floor as a real (passive) entity rather than a decoration.
-        expect(shop.keeper, 'nobody is minding the counter').not.toBeNull();
-        const keeperOnFloor: boolean = await page.evaluate(
-            ([x, y]) =>
-                (window as any).__pmdTestApi
-                    .dungeonState()
-                    .enemies.some((e: { x: number; y: number }) => e.x === x && e.y === y),
-            [shop.keeper.x, shop.keeper.y],
-        );
-        expect(keeperOnFloor, 'the shopkeeper is not on the floor’s entity grid').toBe(true);
-
-        // Walk onto a ware. Nearest first, and each candidate's route is
-        // proved against the floor before a key is pressed.
-        const start = await playerPosition(page);
-        const wares = [...shop.wares].sort(
-            (a: Tile, b: Tile) =>
-                Math.abs(a.x - start.x) +
-                Math.abs(a.y - start.y) -
-                (Math.abs(b.x - start.x) + Math.abs(b.y - start.y)),
-        );
-
-        let held = false;
-        for (const ware of wares) {
-            const route = await routeTo(page, ware);
-            if (!route || !(await walkRoute(page, route))) continue; // blocked — try the next
-            // The pickup fires from the tile handler on the committed step,
-            // so the ledger lands a beat after the leader does.
-            held = await page
-                .waitForFunction(
-                    () => (window as any).__pmdTestApi.shopState().unpaid.length > 0,
-                    undefined,
-                    { timeout: 5_000 },
-                )
-                .then(() => true)
-                .catch(() => false);
-            if (held) break;
-        }
-        expect(held, 'never managed to pick a ware up off the carpet').toBe(true);
-
-        const carrying = await shopState(page);
-        expect(carrying.onCarpet, 'the leader should be standing on the carpet').toBe(true);
-        expect(carrying.debt, 'a held ware costs something').toBeGreaterThan(0);
-        expect(carrying.hostile, 'nobody has stolen anything yet').toBe(false);
-
-        await expect
-            .poll(
-                async () =>
-                    page.evaluate(() =>
-                        ((window as any).__pmdTestApi.dungeonState().messages as string[]).some(
-                            m => /Poké for it/i.test(m),
-                        ),
-                    ),
-                { message: 'no price in the log after the pickup' },
-            )
-            .toBe(true);
-
-        // Step OFF the carpet — this is the moment the shopkeeper acts. The
-        // tile is chosen from the floor (walkable, unoccupied, and not one of
-        // the carpet tiles the stall reported) rather than found by pressing
-        // arrows and seeing what happens.
-        const putBack = page.getByRole('button', { name: /put them back/i });
-        const exits: Leg[] = await page.evaluate((carpet: Tile[]) => {
-            const api = (window as any).__pmdTestApi;
-            const state = api.dungeonState();
-            const at: Tile = state.player.position;
-            const laid = new Set(carpet.map(t => `${t.x},${t.y}`));
-            const taken = new Set(state.enemies.map((e: Tile) => `${e.x},${e.y}`));
-            return [
-                { key: 'ArrowRight', dx: 1, dy: 0 },
-                { key: 'ArrowDown', dx: 0, dy: 1 },
-                { key: 'ArrowLeft', dx: -1, dy: 0 },
-                { key: 'ArrowUp', dx: 0, dy: -1 },
-            ]
-                .map(step => ({
-                    key: step.key,
-                    tile: { x: at.x + step.dx, y: at.y + step.dy },
-                }))
-                .filter(
-                    leg =>
-                        !laid.has(`${leg.tile.x},${leg.tile.y}`) &&
-                        !taken.has(`${leg.tile.x},${leg.tile.y}`) &&
-                        !!api.tileAt(leg.tile.x, leg.tile.y)?.walkableForLeader,
-                );
-        }, shop.tiles);
-        expect(exits.length, 'the carpet has no open tile beside it to step off onto').toBeGreaterThan(0);
-
-        for (const exit of exits) {
-            await stepOnto(page, exit.key, exit.tile);
-            if (await putBack.isVisible()) break;
-            if (!(await shopState(page)).onCarpet) break;
-        }
-
-        await expect(putBack, 'Kecleon never asked to be paid').toBeVisible({ timeout: 10_000 });
-        await expect(page.getByRole('button', { name: /pay up/i })).toBeVisible();
-        await expect(page.getByRole('button', { name: /run for it/i })).toBeVisible();
-
-        // Putting them back clears the debt and leaves nobody hostile.
-        await putBack.click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.shopState().unpaid.length === 0,
-            { timeout: 10_000 },
-        );
-        const settled = await shopState(page);
-        expect(settled.debt).toBe(0);
-        expect(settled.hostile, 'a put-back is not a theft').toBe(false);
     });
 });

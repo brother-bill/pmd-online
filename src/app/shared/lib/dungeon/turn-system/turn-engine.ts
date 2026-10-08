@@ -337,6 +337,50 @@ export class TurnEngine implements TurnEngineContext {
     private animationAwaits = 0;
     private readonly animationStalls = new Map<AnimationAwaitLabel, number>();
 
+    /** Opted in only by the gated test API; bounded and owned by this floor engine. */
+    private shopDiagnosticEvents?: { sequence: number; boundary: string; turn: number; position: GridPosition; detail: string | null }[];
+    private shopDiagnosticSequence = 0;
+
+    enableShopCheckoutDiagnostics(): void {
+        this.shopDiagnosticEvents ??= [];
+    }
+
+    recordShopCheckoutBoundary(boundary: string, detail: string | null = null): void {
+        if (!this.shopDiagnosticEvents) return;
+        this.shopDiagnosticEvents.push({
+            sequence: ++this.shopDiagnosticSequence, boundary, detail,
+            turn: this.getTurnNumber(), position: { ...this.playerAdapter.position },
+        });
+        if (this.shopDiagnosticEvents.length > 64) this.shopDiagnosticEvents.shift();
+    }
+
+    /** Copies only: no action submission, RNG, tile handling or ledger reads with side effects. */
+    shopCheckoutDiagnostics(target?: GridPosition) {
+        const describe = (entity: DungeonEntity | undefined) => entity ? {
+            id: entity.id, position: { ...entity.position }, hp: entity.stats.hp,
+            isAlly: entity.isAlly, isPlayer: entity.isPlayer,
+            isRemotePeer: !!entity.isRemotePeer, midStep: !!entity.midStep,
+            calmShopkeeper: isCalmShopkeeper(entity),
+        } : null;
+        return {
+            position: { ...this.playerAdapter.position }, turn: this.getTurnNumber(),
+            phase: this.getPhase(), acceptsActions: this.playerAcceptsActions(),
+            promptOpen: this.playerAdapter.promptOpen,
+            movementBlocker: walkBlocker(this.playerAdapter) ?? null,
+            checkoutHookRegistered: !!this.onShopCheckoutPrompt,
+            target: target ? {
+                tile: this.describeTile(target),
+                indexedOccupant: describe(this.entityGrid.getAt(target)),
+                scannedOccupant: describe(this.entityAtScan(target)),
+            } : null,
+            occupants: [this.playerAdapter, ...this.entityGrid.getAllAllies(), ...this.enemies]
+                .filter(entity => chebyshev(entity.position, this.playerAdapter.position) <= 1 ||
+                    (!!target && chebyshev(entity.position, target) === 0))
+                .slice(0, 32).map(describe),
+            events: (this.shopDiagnosticEvents ?? []).map(event => ({ ...event, position: { ...event.position } })),
+        };
+    }
+
     /** Boss floors: clearing every enemy wins the dungeon (doc 03 §1). */
     private annihilationVictory = false;
 
@@ -814,6 +858,7 @@ export class TurnEngine implements TurnEngineContext {
      * shopkeeper does not stop the round.
      */
     private async resolveShopCheckout(): Promise<void> {
+        this.recordShopCheckoutBoundary('checkout-enter');
         const sheet = checkoutSheet(this.store);
         if (sheet.lines.length === 0) return;
         const names = sheet.lines.map(l => `${l.name}${l.count > 1 ? ` ×${l.count}` : ''}`);
@@ -821,7 +866,9 @@ export class TurnEngine implements TurnEngineContext {
             items: names.join(', '),
             amount: sheet.total,
         });
+        this.recordShopCheckoutBoundary('checkout-prompt', this.onShopCheckoutPrompt ? 'registered' : 'absent');
         const choice = (await this.onShopCheckoutPrompt?.(sheet)) ?? 'put-back';
+        this.recordShopCheckoutBoundary('checkout-resolved', choice);
 
         if (choice === 'pay' && payShopDebt(this.store)) {
             this.addMessage('dungeon.log.shop.paid', { amount: sheet.total });
@@ -1359,6 +1406,7 @@ export class TurnEngine implements TurnEngineContext {
                     playerAction.targetPosition,
                     this,
                 );
+                this.recordShopCheckoutBoundary('tile-result', tileResult.type);
                 if (tileResult.delivery) await this.offerDelivery(tileResult.delivery);
 
                 if (tileResult.type === 'full-bag' && tileResult.itemKey) {
@@ -1827,7 +1875,8 @@ export class TurnEngine implements TurnEngineContext {
             // (moveRejected → rollback if they still hold the tile, an
             // ordinary step if they have left it). Locally the stale mirror
             // yields the tile (claimStep) and presence re-places it.
-            this.entityGrid.claimStep(this.playerAdapter, oldPos, target);
+            const committed = this.entityGrid.claimStep(this.playerAdapter, oldPos, target);
+            this.recordShopCheckoutBoundary(committed ? 'movement-commit' : 'movement-rejected', 'moving-ally');
             return Promise.resolve();
         }
         const shopkeeper = !!occupant && isCalmShopkeeper(occupant);
@@ -1839,6 +1888,7 @@ export class TurnEngine implements TurnEngineContext {
             if (occupant.isRemotePeer || shopkeeper) this.lastMoveSwapped = true;
             if (shopkeeper) this.shopkeeperSwapped = true;
             this.entityGrid.swapEntities(this.playerAdapter, occupant);
+            this.recordShopCheckoutBoundary('movement-commit', 'swap');
             return occupant.executeAction(
                 {
                     type: 'move',
@@ -1848,7 +1898,8 @@ export class TurnEngine implements TurnEngineContext {
                 this,
             );
         }
-        this.entityGrid.moveEntity(this.playerAdapter, oldPos, target);
+        const committed = this.entityGrid.moveEntity(this.playerAdapter, oldPos, target);
+        this.recordShopCheckoutBoundary(committed ? 'movement-commit' : 'movement-rejected');
         return Promise.resolve();
     }
 
@@ -2491,6 +2542,7 @@ export class TurnEngine implements TurnEngineContext {
                         action.targetPosition,
                         this,
                     );
+                    this.recordShopCheckoutBoundary('tile-result', tileResult.type);
                     if (tileResult.delivery) await this.offerDelivery(tileResult.delivery);
                     if (tileResult.type === 'full-bag' && tileResult.itemKey) {
                         await this.handleFullBag(
