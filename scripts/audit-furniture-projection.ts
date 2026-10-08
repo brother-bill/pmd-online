@@ -69,8 +69,8 @@ import { join } from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import { FURNITURE_REGISTRY, allowedRotations } from '../src/app/shared/config/furniture-registry.ts';
 import type { FurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
-import { composeBoxView } from '../src/app/shared/lib/home/box-views.ts';
-import { CELL_PX, propDrawBox } from '../src/app/shared/lib/home/furniture-draw.ts';
+import { composeBoxView, composeFloorTop, floorTopExtension } from '../src/app/shared/lib/home/box-views.ts';
+import { CELL_PX, floorTopDrawBox, propDrawBox } from '../src/app/shared/lib/home/furniture-draw.ts';
 import { furniture3dKind } from '../src/app/shared/lib/home/furniture-3d-kind.ts';
 import type { Furniture3dKind } from '../src/app/shared/lib/home/furniture-3d-kind.ts';
 import {
@@ -318,7 +318,8 @@ function layoutTile(piece: Piece, rot: Rot): Tile {
     // the floor grid under it is whole.
     const left = Math.floor(Math.min(0, box.x - box.w / 2) / CELL_PX) * CELL_PX;
     const right = Math.ceil(Math.max(footprint.w * CELL_PX, box.x + box.w / 2) / CELL_PX) * CELL_PX;
-    const top = Math.floor(Math.min(0, box.y - box.h) / CELL_PX) * CELL_PX;
+    const extension = rot === 0 && piece.art && piece.def.floorTop ? floorTopExtension(piece.def, piece.art.image.height) : 0;
+    const top = Math.floor(Math.min(0, box.y - box.h - extension) / CELL_PX) * CELL_PX;
     const bottom = Math.max(footprint.h * CELL_PX, box.y);
     const label = Math.max(piece.def.id.length, 12) * GLYPH_W;
     const w = Math.max(right - left, label) + MARGIN * 2;
@@ -372,6 +373,13 @@ function drawTile(canvas: Canvas, tile: Tile, x0: number, y0: number): void {
             // Box rows are stills: their cut is into the whole source picture.
             image = composeBoxView(piece.def, image, rot);
             frame = { x: 0, y: 0, w: image.width, h: image.height };
+        }
+        const floor = floorTopDrawBox(piece.def, { x: 0, y: 0, rot }, { x: ox, y: oy });
+        if (floor) {
+            const extension = floorTopExtension(piece.def, image.height);
+            image = composeFloorTop(piece.def, image);
+            frame = { x: 0, y: 0, w: image.width, h: image.height };
+            box.h += extension;
         }
         const left = Math.round(box.x - box.w / 2);
         const top = Math.round(box.y - box.h);
@@ -555,6 +563,20 @@ async function main(): Promise<void> {
                 return sheet && image ? { image, frame: drawnFrame(def, sheet, image) } : null;
             };
             const art = await read(def.baseTexture);
+            if (art && def.floorTop) {
+                const crop = def.floorTop;
+                if (crop.x < 0 || crop.y < 0 || crop.w <= 0 || crop.h <= 0
+                    || crop.x + crop.w > art.frame.w || crop.y + crop.h > art.frame.h) {
+                    fail(`${def.id}: floor top crop outside its source frame`);
+                }
+                for (let y = crop.y; y < crop.y + crop.h; y++) {
+                    for (let x = crop.x; x < crop.x + crop.w; x++) {
+                        if (art.image.data[((art.frame.y + y) * art.image.width + art.frame.x + x) * 4 + 3] < 128) {
+                            fail(`${def.id}: floor top crop contains transparent pixels`);
+                        }
+                    }
+                }
+            }
             const rotated = await read(def.rotatedTexture);
             const turnaround = await read(def.turnaround?.sheet);
             if (turnaround && def.turnaround) {
@@ -582,6 +604,12 @@ async function main(): Promise<void> {
     const rows = pieces.map(piece => ({
         ...piece.audit,
         kind3d: furniture3dKind(piece.def),
+        ...(piece.def.floorTop ? { floorTop: {
+            crop: piece.def.floorTop,
+            sourceSha256: pngHashes.get(piece.def.baseTexture) ?? null,
+            opaquePixels: piece.art ? piece.def.floorTop.w * piece.def.floorTop.h : null,
+            draw: floorTopDrawBox(piece.def, { x: 0, y: 0, rot: 0 }, { x: 0, y: 0 }),
+        } } : {}),
         ...(piece.def.turnaround ? { turnaround: {
             manifest: sheets.get(piece.def.turnaround.sheet) ?? null,
             sha256: pngHashes.get(piece.def.turnaround.sheet) ?? null,

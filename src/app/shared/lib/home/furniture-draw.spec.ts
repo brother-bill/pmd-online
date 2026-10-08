@@ -6,6 +6,7 @@ import { getFurnitureDef } from '../../config/furniture-registry';
 import type { FurnitureDef } from '../../config/furniture-registry';
 import {
     CELL_PX,
+    floorTopDrawBox,
     ROW_DEPTH_STEP,
     WALL_FACE_PX,
     artSize,
@@ -357,5 +358,18 @@ describe('2D turnaround views (doc 58 §2.5–2.6)', () => {
 
     it('does not treat unsupported strip names as turned art', () => {
         expect(turnedFrame(piece(3), 1)).toBeNull();
+    });
+});
+
+describe('the bed floor face', () => {
+    it('covers its saved three rows while retaining the original sprite aspect and contact', () => {
+        const bed = getFurnitureDef('bed')!;
+        const item = at('bed', 2, 3);
+        expect(floorTopDrawBox(bed, item, ORIGIN)).toEqual({ x: 132, y: 248, w: 32, h: 48 });
+        expect(propDrawBox(bed, item, ORIGIN)).toMatchObject({ x: 148, y: 296, w: 32, h: 36, sheet: 'Bed_Wood.None' });
+        for (const rot of [1, 2, 3] as const) {
+            expect(floorTopDrawBox(bed, { ...item, rot }, ORIGIN)).toBeNull();
+        }
+        expect(floorTopDrawBox(getFurnitureDef('bench')!, item, ORIGIN)).toBeNull();
     });
 });

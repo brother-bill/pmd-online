@@ -425,6 +425,18 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
         expect(row.findings.filter(finding => finding.rule === 'one-box')).toEqual([]);
     });
 
+    it('records the bed floor face from the original live pixels without changing its front', () => {
+        const bed = getFurnitureDef('bed')!;
+        const row = audited.get('bed')!;
+        expect(bed.floorTop).toEqual({ x: 6, y: 24, w: 36, h: 12 });
+        expect(row.floorTop).toEqual({
+            crop: bed.floorTop, sourceSha256: '04b3d52c59f2a6276310633a0cb6dc7d8b2f3db241f07387358967bbc8f8e0e5', opaquePixels: 432,
+            draw: { x: 0, y: 0, w: 32, h: 48 },
+        });
+        expect(row.art).toEqual({ w: 32, h: 36 });
+        expect(row.findings).toEqual([]);
+    });
+
     it('leaves no fix-anchor verdict unapplied: every row is ok or new art', () => {
         // A `fix-anchor` is a save-safe change somebody has not made yet.
         // `new-art` rows keep their art until the redraw lands.

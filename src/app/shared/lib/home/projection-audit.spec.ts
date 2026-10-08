@@ -551,3 +551,15 @@ describe('the box candidates (doc 58 §2.4)', () => {
         }
     });
 });
+
+describe('bed floor support', () => {
+    it('keeps the shallow finding until the actual floor face is provided', () => {
+        const bed = getFurnitureDef('bed')!;
+        const source = block(48, 54);
+        expect(rulesOf(auditRow({ ...bed, floorTop: undefined }, source))).toContain('shallow');
+        const supported = auditRow(bed, source);
+        expect(supported.art).toEqual({ w: 32, h: 36 });
+        expect(supported.findings).toEqual([]);
+        expect(supported.verdict).toEqual({ kind: 'ok' });
+    });
+});

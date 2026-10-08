@@ -175,6 +175,13 @@ export interface FurnitureDef extends ObjectConfig {
      */
     boxTop?: number;
     /**
+     * Opaque blanket crop in SOURCE pixels, inserted before this source row
+     * to extend the rot-0 top face onto its saved floor. Original pixels
+     * retain their scale/aspect; headboard and footboard are never stretched.
+     * Other rotations use their own turnaround views.
+     */
+    floorTop?: { x: number; y: number; w: number; h: number };
+    /**
      * The cardinal-view sheet the 3D view turns this piece with (doc 58 §2.5):
      * `sheet` is its `objects/` key, `art` the display box a view draws at
      * (so it stands on its footprint at the 2D piece's size) and `feet` that
@@ -1362,6 +1369,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // doc 31 §2.3's Beds tab folds into `seating` until there is more than
     // one bed: a tab with a single row in it is a tab nobody presses twice.
     prop('bed', 'Bed_Wood.None', {
+        // Blanket only: no pillow/headboard or upright footboard in the floor face.
+        floorTop: { x: 6, y: 24, w: 36, h: 12 },
         // S opaque box: x=12..55, y=14..67 on a 68px canvas.
         // Fit its 44px visible width to 32 display px; zero empty feet.
         turnaround: { sheet: 'Turn4_bed', art: { w: 49.5, h: 49.5 } },
