@@ -77,11 +77,11 @@ export class BaseScene extends Scene {
     private debugCreation?: Promise<void>;
     private debugVisit = 0;
 
-    get debugLifecycleVisit(): number { return this.debugVisit; }
+    get debugLifecycleVisit(): number { return this.debugVisit ?? 0; }
 
     /** Observed only during debug reset; never changes task ownership. */
-    private reportDebugLifecycle(event: string, visit = this.debugVisit): void {
-        this.events.emit?.('debug-lifecycle', { event, visit });
+    private reportDebugLifecycle(event: string, visit = this.debugLifecycleVisit): void {
+        this.events?.emit?.('debug-lifecycle', { event, visit });
     }
 
     private debugVisitReady?: { resolve(): void; reject(error: unknown): void };
@@ -89,7 +89,7 @@ export class BaseScene extends Scene {
     private debugLifecycleFailure?: unknown;
 
     protected trackDebugLifecycle<T>(work: Promise<T>, readiness = false, label = readiness ? 'pre-create' : 'scene work'): Promise<T> {
-        const visit = this.debugVisit;
+        const visit = this.debugLifecycleVisit;
         const pending = (this.debugLifecycleWork ??= new Map());
         const tracked = work.then(
             value => { pending.delete(tracked); this.reportDebugLifecycle(`resolved: ${label}`, visit); return value; },
