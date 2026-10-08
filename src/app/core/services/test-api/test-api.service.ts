@@ -3,6 +3,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { environment } from '../../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
+import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
 import type { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
@@ -1639,8 +1640,12 @@ export class TestApiService {
                 /** Force (or refuse) the scene rebuild the leader check makes. */
                 rebuild?: boolean;
             }) => {
-                const resetLoop = this.scenes.getCurrentScene()?.game?.loop;
+                const resetGame = this.scenes.getCurrentScene()?.game;
+                const resetLoop = resetGame?.loop;
+                const renderPark = new PhaserLoopPark();
+                const phase = (name: string) => console.info(`[resetGame] ${name}`);
                 try {
+                    phase('dispose overlays');
                     resetLoop?.wake();
                     this.dialogs.closeAll();
                     // …and the overlays that are NOT CDK dialogs, so `closeAll()`
@@ -1666,6 +1671,12 @@ export class TestApiService {
                     // Its disposal restores Phaser's render callback; wake()
                     // alone only restarts the frame clock, not that callback.
                     await this.home3dWalk.leaveRoom();
+                    // Disposal must restore any full view's callback BEFORE we
+                    // capture it. Settlement and rebuild need scene updates (loaders,
+                    // timers, transitions), but drawing the square competes with
+                    // their IndexedDB/CDN continuations on a two-CPU runner.
+                    renderPark.simulate(resetGame);
+                    phase('settle outgoing lifecycle');
                     // Settle cutscenes with full views disposed and the loop
                     // running. A story owns input for its whole chain, and one
                     // `closeAll()` does not stop it — closing a line resolves the
@@ -1717,11 +1728,18 @@ export class TestApiService {
                     const loop = scene?.game?.loop;
                     loop?.sleep();
                     try {
+                        phase('reset persisted state');
                         await this.resetPersistedState(opts);
+                        // Four save/record reads; keep these in the same parked
+                        // interval rather than resuming rendering between writes
+                        // and the last store refresh.
+                        phase('refresh emotes');
+                        await this.emotes.refresh();
                     } finally {
                         loop?.wake();
                     }
 
+                    phase('return to hub');
                     const returning = scene?.leaveDebugRun ? (scene.leaveDebugRun(), true) :
                         scene?.returnToDebugHub?.();
                     await this.endAnyCutscene(returning ? Scenes.HubWorld : undefined);
@@ -1730,8 +1748,6 @@ export class TestApiService {
                     this.serverClock.unpin();
                     this.chat.resetSession();
                     this.session.unstageWorld();
-                    await this.emotes.refresh();
-
                     // A scene reads the save once, in `onCreate`. If the LEADER
                     // changed, the square is still drawing the old one — which
                     // matters the moment two tests want different species (see
@@ -1740,6 +1756,7 @@ export class TestApiService {
                     // and most resets do not need one.
                     const wanted = opts?.starter?.species ?? null;
                     if (opts?.rebuild ?? wanted !== this.lastStarterSpecies) {
+                        phase('rebuild scene');
                         await (
                             this.scenes.getCurrentScene() as unknown as {
                                 rebuildDebugScene?: () => Promise<void>;
@@ -1748,8 +1765,10 @@ export class TestApiService {
                         await this.endAnyCutscene(returning ? Scenes.HubWorld : undefined);
                         this.lastStarterSpecies = wanted;
                     }
+                    phase('complete');
                     return true;
                 } finally {
+                    renderPark.wake();
                     // Even settlement/overlay failures must leave the browser running.
                     resetLoop?.wake();
                 }

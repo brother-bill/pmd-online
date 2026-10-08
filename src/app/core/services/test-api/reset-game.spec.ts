@@ -37,12 +37,13 @@ afterEach(() => {
 function setup() {
     vi.useFakeTimers();
     const order: string[] = [];
-    const loop = { sleep: vi.fn(() => order.push('sleep')), wake: vi.fn(() => order.push('wake')) };
+    const render = vi.fn();
+    const loop = { callback: render, sleep: vi.fn(() => order.push('sleep')), wake: vi.fn(() => order.push('wake')) };
     const hub = Object.create(HubWorldScene.prototype) as HubWorldScene;
     const scene = hub as unknown as Record<string, unknown>;
     Object.assign(scene, {
         scene: { key: Scenes.HubWorld, isActive: () => true },
-        game: { loop },
+        game: { loop, headlessStep: vi.fn() },
         player: { inputLocked: false },
         cutsceneActive: false,
         standOnDebugSpawn: vi.fn(),
@@ -96,7 +97,7 @@ function setup() {
         (HubWorldScene.prototype as unknown as {
             runStoryScene(this: HubWorldScene, script: StoryScript, portraits: number[], body: () => Promise<void>): Promise<void>;
         }).runStoryScene.call(hub, {} as StoryScript, [], script);
-    return { api, reset, hub, scene, loop, order, save, story, batch, afterOpened, homeRenderer, service, setCurrent: (value: unknown) => { current = value; } };
+    return { api, reset, hub, scene, loop, render, order, save, story, batch, afterOpened, homeRenderer, service, setCurrent: (value: unknown) => { current = value; } };
 }
 
 async function drain() { await vi.runAllTimersAsync(); }
@@ -267,7 +268,7 @@ describe('installed resetGame lifecycle', () => {
         Object.assign(h.scene, { homeDeeds: { healGrantedPlot: () => repair.promise, recoverInterruptedPurchase: async () => {} } });
         const entry = (h.hub as unknown as { runHubEntryFlow(): Promise<void> }).runHubEntryFlow();
         Object.assign(h.scene, { scene: { key: Scenes.HubWorld, isActive: () => false }, load: { isLoading: () => false } });
-        const successor = { game: { loop: h.loop, scene: { scenes: [h.hub] } } };
+        const successor = { game: { ...h.hub.game, scene: { scenes: [h.hub] } } };
         h.setCurrent(successor);
         expect(h.api.resetLifecycleState()).toEqual([{
             key: Scenes.HubWorld, active: false, loading: false, pending: ['hub entry'],
@@ -334,7 +335,7 @@ describe('installed resetGame lifecycle', () => {
     it('awaits floor arrival before rebuilding Articuno and returning', async () => {
         const h = setup();
         const arrival = deferred();
-        h.setCurrent({ game: { loop: h.loop }, leaveDebugRun: () => { arrival.promise.then(() => h.setCurrent(h.hub)); } });
+        h.setCurrent({ game: h.hub.game, leaveDebugRun: () => { arrival.promise.then(() => h.setCurrent(h.hub)); } });
         const reset = h.reset('Articuno');
         await vi.advanceTimersByTimeAsync(0);
         expect(h.scene['rebuildDebugScene']).not.toHaveBeenCalled();
@@ -345,11 +346,48 @@ describe('installed resetGame lifecycle', () => {
         expect(h.order.at(-1)).toBe('wake');
     });
 
+    it('advances scene work without drawing during settlement, then restores rendering', async () => {
+        const h = setup();
+        const staging = deferred();
+        const playback = h.story(async () => { await staging.promise; });
+        const reset = h.reset();
+        await vi.advanceTimersByTimeAsync(0);
+        h.loop.callback(1000, 16);
+        expect(h.hub.game.headlessStep).toHaveBeenCalledExactlyOnceWith(1000, 16);
+        expect(h.render).not.toHaveBeenCalled();
+        expect(h.save.resetSave).not.toHaveBeenCalled();
+        staging.resolve();
+        await drain(); await playback; await reset;
+        expect(h.loop.callback).toBe(h.render);
+        h.loop.callback(1016, 16);
+        expect(h.render).toHaveBeenCalledExactlyOnceWith(1016, 16);
+    });
+
+    it('refreshes emote records while asleep and restores rendering after a failed refresh', async () => {
+        const h = setup();
+        const records = deferred();
+        const refresh = vi.fn(() => {
+            expect(h.order.at(-1)).toBe('wipe');
+            expect(h.loop.callback).not.toBe(h.render);
+            return records.promise.then(() => { throw new Error('emote refresh failed'); });
+        });
+        Object.assign(h.service, { emotes: { refresh } });
+        const result = h.reset().catch((error: unknown) => error);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(refresh).toHaveBeenCalledOnce();
+        expect(h.order.slice(h.order.indexOf('sleep'))).not.toContain('wake');
+        records.resolve();
+        expect(await result).toEqual(expect.objectContaining({ message: 'emote refresh failed' }));
+        expect(h.loop.callback).toBe(h.render);
+        expect(h.order.at(-1)).toBe('wake');
+    });
+
     it('wakes on a persisted write failure after overlay teardown', async () => {
         const h = setup();
         h.save.resetSave.mockRejectedValueOnce(new Error('write failed'));
         await expect(h.reset()).rejects.toThrow('write failed');
         expect(h.order.at(-1)).toBe('wake');
+        expect(h.loop.callback).toBe(h.render);
     });
 
     it('reports an exhausted drain and wakes without wiping', async () => {
