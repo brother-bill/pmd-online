@@ -20,6 +20,11 @@ export class DungeonLoaderService {
     private asset = inject(AssetService);
 
     private loaded = new Map<string, LoadedDungeon>();
+    private pending = new Map<string, {
+        scene: Phaser.Scene;
+        visit: SceneLoadVisit;
+        result: Promise<LoadedDungeon | undefined>;
+    }>();
     private state$ = new BehaviorSubject<Map<string, LoadedDungeon>>(new Map());
 
     // Use these helpers everywhere so keys never collide
@@ -52,11 +57,32 @@ export class DungeonLoaderService {
         }
     }
 
-    async load(scene: Phaser.Scene, mapName: string): Promise<LoadedDungeon | undefined> {
+    load(scene: Phaser.Scene, mapName: string): Promise<LoadedDungeon | undefined> {
         const prev = this.loaded.get(mapName);
-        if (prev?.state === 'loaded') return prev;
+        if (prev?.state === 'loaded') return Promise.resolve(prev);
+
+        // Phaser does not await preload before creating the scene. Both phases
+        // must await the same tileset owner, rather than replace its cache entry.
+        const pending = this.pending.get(mapName);
+        if (pending?.scene === scene && !pending.visit.signal.aborted) return pending.result;
 
         const visit = new SceneLoadVisit(scene);
+        // Register ownership before publishing loading state (whose subscribers
+        // may request the same tileset). Shutdown marks it stale synchronously,
+        // so a restarted scene can replace it before cancellation has settled.
+        const result = Promise.resolve().then(() => this.loadVisit(scene, mapName, visit));
+        this.pending.set(mapName, { scene, visit, result });
+        return result;
+    }
+
+    private async loadVisit(scene: Phaser.Scene, mapName: string, visit: SceneLoadVisit): Promise<LoadedDungeon | undefined> {
+        // A cancelled owner may not have started yet. In particular, it must
+        // not publish over a replacement registered in that same turn.
+        if (visit.signal.aborted) {
+            visit.close();
+            if (this.pending.get(mapName)?.visit === visit) this.pending.delete(mapName);
+            return undefined;
+        }
         const atlasKey = this.atlasKey(mapName);
         const imageKey = this.imageKey(mapName);
         const entry = this.update(mapName, { mapName, state: 'loading', atlasKey, imageKey });
@@ -102,6 +128,7 @@ export class DungeonLoaderService {
         } finally {
             scene.load.off('loaderror', onError);
             visit.close();
+            if (this.pending.get(mapName)?.visit === visit) this.pending.delete(mapName);
         }
     }
 
