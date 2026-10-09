@@ -426,6 +426,78 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
         expect(row.findings.filter(finding => finding.rule === 'one-box')).toEqual([]);
     });
 
+    // Published Oct 8 batch-2 pixels; all views share a bottom-edge baseline.
+    it.each([
+        { id: 'chair_soft', frames: 4, canvas: 56, size: 23.5, opaqueWidth: 38, sha256: 'eeefa2e0627f1018ec941a7697880ce198a238e26e4480b4a40f4b2669318225', base: 'Chair_Soft.None', front: { w: 16, h: 18 }, footprint: { w: 1, h: 1 } },
+        { id: 'chair_wood', frames: 4, canvas: 56, size: 36, opaqueWidth: 25, sha256: '790d3ff4361932436e1f102dbf52374676e6c7c52cc3b01aef4297c7cfa23bb8', base: 'Chair_Wood.None', front: { w: 16, h: 24 }, footprint: { w: 1, h: 1 } },
+        { id: 'extra_armchair_leather', frames: 4, canvas: 56, size: 27, opaqueWidth: 33, sha256: '093c5aa6c6d4d63f37e6678caa8677db577609f5b7755e6901699bba03b9a3ad', base: 'Extra_Armchair_Leather.None', front: { w: 16, h: 18 }, footprint: { w: 1, h: 1 } },
+        { id: 'toys_rocking_horse', frames: 4, canvas: 56, size: 31, opaqueWidth: 29, sha256: '2d2e1d1044a5e98331812b6a35460d0b8243fb3b74c029e14bd7a12dcb3b30ac', base: 'Toys_Rocking_Horse.None', front: { w: 16, h: 16 }, footprint: { w: 1, h: 1 } },
+        { id: 'hammock', frames: 2, canvas: 68, size: 42.5, opaqueWidth: 51, sha256: 'ec3f2254f823433b5053af670cecadb909e52fb40de84209a2277e760aecb5f7', base: 'Hammock.None', front: { w: 32, h: 26 }, footprint: { w: 2, h: 1 } },
+        { id: 'spinning_wheel', frames: 4, canvas: 56, size: 19.5, opaqueWidth: 46, sha256: 'ad6280c1d8a9162055b1ed37f56e96b6346646577b28470aaecbb1c8b01cea91', base: 'Craft_Spinning_Wheel.None', front: { w: 16, h: 18 }, footprint: { w: 1, h: 1 } },
+        { id: 'potters_wheel', frames: 4, canvas: 56, size: 26.5, opaqueWidth: 34, sha256: '5bf90812f247517ccd080a0982213ec5d99daf9c1ebfc77876cdd7445fb418bb', base: 'Craft_Potters_Wheel.None', front: { w: 16, h: 18 }, footprint: { w: 1, h: 1 } },
+        { id: 'anvil', frames: 2, canvas: 56, size: 21.5, opaqueWidth: 42, sha256: '544252047144e1d54a81f645b4b92025c96b76d5407a4b6f450c199b145c7211', base: 'Craft_Anvil.None', front: { w: 16, h: 18 }, footprint: { w: 1, h: 1 } },
+        { id: 'loom', frames: 4, canvas: 68, size: 54.5, opaqueWidth: 40, sha256: 'd9656fd3e4ebfee64d8912aada1a250d5da275961eed1ca311c4239c536084a9', base: 'Loom_Front.None', front: { w: 32, h: 33 }, footprint: { w: 2, h: 1 } },
+        { id: 'sewing_machine', frames: 4, canvas: 56, size: 19.5, opaqueWidth: 46, sha256: '9de5fbeb84cb7fc0dc56ac852d84b408d7a8d7c098338569e09c5ab56362387b', base: 'Craft_Sewing_Machine_Front.None', front: { w: 16, h: 22 }, footprint: { w: 1, h: 1 } },
+        { id: 'bath_toilet', frames: 4, canvas: 56, size: 36, opaqueWidth: 25, sha256: '29f547b7a9458fa53a27aa6599d37ef924eabeb94d14787efc8a42d68895c4f4', base: 'Bath_Toilet.None', front: { w: 16, h: 22 }, footprint: { w: 1, h: 1 } },
+    ])('wires batch-2 $id with four views and unchanged front art', ({ id, frames, canvas, size, sha256, base, front, opaqueWidth, footprint }) => {
+        const def = getFurnitureDef(id)!;
+        const sheet = `Turn${frames}_${id}_oct8`;
+        expect(size).toBe(Math.round(canvas * front.w / opaqueWidth * 2) / 2);
+        expect(def.turnaround).toEqual({ sheet, art: { w: size, h: size } });
+        expect(def.turnaround?.feet ?? 0).toBe(0);
+        expect(def.footprint).toEqual(footprint);
+        expect(def.rotations).toBe(4);
+        expect(allowedRotations(def)).toEqual([0, 1, 2, 3]);
+        expect(nextRotation(def, 3)).toBe(0);
+        expect(def.baseTexture).toBe(base);
+        expect(artSize(def, 0)).toEqual(front);
+        expect(turnedFrame(def, 0)).toBeNull();
+        expect(turnedFrame(def, 1)).toEqual({ frame: 1, flipX: false });
+        expect(turnedFrame(def, 2)).toEqual({ frame: frames === 2 ? 0 : 2, flipX: frames === 2 });
+        expect(turnedFrame(def, 3)).toEqual({ frame: frames === 2 ? 1 : 3, flipX: frames === 2 });
+        // Use the shipped row, not a stripped-down fixture: adding turned art
+        // must leave existing placements and their floor contact unchanged.
+        const origin = { x: 7, y: 11 };
+        for (const rot of [0, 1, 2, 3] as const) {
+            const placed = { x: 2, y: 3, rot };
+            const rotated = rot % 2 === 1 ? { w: footprint.h, h: footprint.w } : footprint;
+            const contactY = origin.y + (placed.y + rotated.h) * 16;
+            const box = propDrawBox(def, placed, origin);
+            expect(box.x).toBe(origin.x + (placed.x + rotated.w / 2) * 16);
+            expect(box.y - box.feet).toBe(contactY);
+            expect(box.bottomRow).toBe(placed.y + rotated.h - 1);
+            expect(shadowBox(def, placed, origin).y).toBe(contactY - 2);
+            if (rot === 0) {
+                expect({ w: box.w, h: box.h, sheet: box.sheet, feet: box.feet }).toEqual({
+                    ...front, sheet: base, feet: def.feet ?? 0,
+                });
+                expect(box.frame).toBeUndefined();
+            } else {
+                expect(box.sheet).toBe(sheet);
+                expect(box.frame).toBe(`turnaround-${frames === 2 ? rot % 2 : rot}`);
+                expect(box.flipX).toBe(frames === 2 && rot >= 2);
+                expect(box.feet).toBe(0);
+            }
+        }
+        const row = audited.get(id)!;
+        expect(PROJECTION_AUDIT.source).toBe('live CDN manifest');
+        expect(row.turnaround?.manifest).toEqual(OBJECTS_MANIFEST.sheets.find(sheet => sheet.key === def.turnaround!.sheet));
+        expect(row.turnaround?.manifest).toMatchObject({
+            key: sheet, image: `${sheet}.png`, json: `${sheet}.json`,
+            width: frames * canvas, height: canvas, frame_width: canvas, frame_height: canvas, frames_per_row: frames,
+        });
+        expect(row.turnaround?.sha256).toBe(sha256);
+        expect(row.turnaround?.frames).toHaveLength(frames);
+        expect(row.turnaround?.frames[0].opaque.w).toBe(opaqueWidth);
+        for (const frame of row.turnaround?.frames ?? []) {
+            expect(frame.opaque.y + frame.opaque.h).toBe(canvas);
+            expect(frame.feetEmptyPx).toBe(0);
+        }
+        expect(row.kind3d).toBe('turnaround');
+        expect(row.rotations).toBe(4);
+        expect(row.findings.filter(finding => finding.rule === 'one-box')).toEqual([]);
+    });
+
     it('records both grounded kotatsu silhouettes while preserving its geometry and front-art finding', () => {
         const def = getFurnitureDef('kotatsu')!;
         const row = audited.get('kotatsu')!;

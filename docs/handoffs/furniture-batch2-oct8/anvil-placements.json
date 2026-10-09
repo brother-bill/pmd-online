@@ -1,0 +1,43 @@
+{
+  "placements": [
+    {
+      "instanceId": "anvil-1",
+      "furnitureId": "anvil",
+      "x": 0,
+      "y": 1,
+      "rot": 0,
+      "layer": "object"
+    },
+    {
+      "instanceId": "anvil-2",
+      "furnitureId": "anvil",
+      "x": 4,
+      "y": 1,
+      "rot": 1,
+      "layer": "object"
+    },
+    {
+      "instanceId": "anvil-3",
+      "furnitureId": "anvil",
+      "x": 0,
+      "y": 3,
+      "rot": 2,
+      "layer": "object"
+    },
+    {
+      "instanceId": "anvil-4",
+      "furnitureId": "anvil",
+      "x": 4,
+      "y": 3,
+      "rot": 3,
+      "layer": "object"
+    }
+  ],
+  "pngResponses": [
+    {
+      "url": "https://assets.tahatime.com/objects/Turn2_anvil_oct8.png",
+      "status": 200,
+      "completed": true
+    }
+  ]
+}

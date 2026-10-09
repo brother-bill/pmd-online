@@ -1,0 +1,124 @@
+{
+  "parent": "c49f676b6a4df1c8f145b73ef4882e24372c0c05",
+  "combinedPmd": "16bd0514dc58c6670f972a1ad7e522e273a906e3",
+  "repairHead": "d7c68e13bf17cf6415149ff4e0978468a74e6050",
+  "furnitureSourceHead": "4424cf9924bb6c5c103ef8e7315282f8aaa500ef",
+  "sourceGates": [
+    {
+      "gate": "lib-contracts",
+      "exit": 0,
+      "seconds": 4.5,
+      "log": "/tmp/fleet-pmd-oct8-repaired-lib-contracts.log"
+    },
+    {
+      "gate": "lib-pmd-contracts",
+      "exit": 0,
+      "seconds": 1.3,
+      "log": "/tmp/fleet-pmd-oct8-repaired-lib-pmd-contracts.log"
+    },
+    {
+      "gate": "lib-pmd-capture",
+      "exit": 0,
+      "seconds": 1.0,
+      "log": "/tmp/fleet-pmd-oct8-repaired-lib-pmd-capture.log"
+    },
+    {
+      "gate": "lint",
+      "exit": 0,
+      "seconds": 58.5,
+      "log": "/tmp/fleet-pmd-oct8-repaired-lint.log"
+    },
+    {
+      "gate": "rules",
+      "exit": 0,
+      "seconds": 0.8,
+      "log": "/tmp/fleet-pmd-oct8-repaired-rules.log"
+    },
+    {
+      "gate": "tsconfig.app.json",
+      "exit": 0,
+      "seconds": 19.5,
+      "log": "/tmp/fleet-pmd-oct8-repaired-tsconfig.app.json.log"
+    },
+    {
+      "gate": "tsconfig.spec.json",
+      "exit": 0,
+      "seconds": 47.1,
+      "log": "/tmp/fleet-pmd-oct8-repaired-tsconfig.spec.json.log"
+    },
+    {
+      "gate": "tsconfig.editor.json",
+      "exit": 0,
+      "seconds": 30.1,
+      "log": "/tmp/fleet-pmd-oct8-repaired-tsconfig.editor.json.log"
+    },
+    {
+      "gate": "scripts/tsconfig.json",
+      "exit": 0,
+      "seconds": 6.3,
+      "log": "/tmp/fleet-pmd-oct8-repaired-scripts-tsconfig.json.log"
+    },
+    {
+      "gate": "e2e/tsconfig.json",
+      "exit": 0,
+      "seconds": 5.7,
+      "log": "/tmp/fleet-pmd-oct8-repaired-e2e-tsconfig.json.log"
+    },
+    {
+      "gate": "fullunits",
+      "exit": 0,
+      "seconds": 116.8,
+      "log": "/tmp/fleet-pmd-oct8-repaired-fullunits.log"
+    },
+    {
+      "gate": "productionbuild",
+      "exit": 0,
+      "seconds": 33.0,
+      "log": "/tmp/fleet-pmd-oct8-repaired-productionbuild.log"
+    }
+  ],
+  "contentValidators": [
+    {
+      "script": "scripts/validate-dungeon-registry.ts",
+      "exit": 0
+    },
+    {
+      "script": "scripts/audit-item-assets.ts",
+      "exit": 0
+    },
+    {
+      "script": "scripts/validate-story-keys.ts",
+      "exit": 0
+    },
+    {
+      "script": "scripts/generate-market-items.ts",
+      "exit": 0
+    },
+    {
+      "script": "scripts/generate-evolution-edges.ts",
+      "exit": 0
+    },
+    {
+      "script": "scripts/patch-notes/validate.mjs",
+      "exit": 0
+    }
+  ],
+  "fullBrowser": {
+    "startTime": "2026-10-09T00:39:57.727Z",
+    "duration": 569590.807,
+    "expected": 74,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "furnitureObservations": {
+    "startTime": "2026-10-09T00:59:11.177Z",
+    "duration": 77497.814,
+    "expected": 11,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "method": "Actual CDN textures, shipped renderers, four placements per piece, original budgets, one worker, zero retries. Final2D captures wait for existing cameraEffects fading=false/flashing=false/alpha=1. PNG response completion verified; frame metadata comes from the runtime manifest. Raw canvas captures are unmodified; review panels scale screenshots and add labels. No renderer/camera override, intercepted asset or substituted texture.",
+  "priorEvidence": "Original failed release CI retained; earlier combined57pass14fail3skip revealed overlapping tileset ownership. First observation mistakenly waited for unrequested per-sheet JSON; corrected observer. Second11pass capture set caught some arrival fades; retained and final captures wait for real fade completion."
+}
