@@ -20,9 +20,33 @@ The 3D display square follows batch 1: source canvas × original display width �
 
 Read-only live CDN verification: all eleven PNG SHA-256 and atlas SHA-256 values match the owner-published mapping in ticket 1766. The canonical manifest generator emits 382 sheets; all 371 prior entries remain identical by key (the live manifest relocates the Driftwood entry). The full live audit changes only these eleven rows, each to `kind3d: "turnaround"`, `rotations: 4`; no unrelated row or verdict changed.
 
-## Browser evidence pending
+## Actual browser render evidence — 2026-10-09
 
-**This note is not visual proof.** No actual 2D or 3D browser capture was taken in this unattended job. E2E/browser runs are left to CI/operator/root acceptance, and normal release remains held on ticket 1873 lifecycle repair. After source review, root must collect two labelled actual-render contact sheets, each covering all eleven pieces at rotations 0–3, check floor contact, display scale, orientation, mirrored hammock/anvil views and original rot-0 2D fronts, then link them here. The projection audit is pixel/geometry evidence, not proof of actual 3D rendering.
+The final root observation covers **all eleven pieces at rotations 0–3 in both shipped renderers**. Each piece is placed four times at cells (0,1), (4,1), (0,3), (4,3), in that rotation order. The final 2D capture waits for the existing camera-effects probe to report the completed arrival fade. The 3D capture waits for a completed actual PNG response and subsequent rendered frames. The game obtains frame metadata from its sheet manifest; it does not request a separate atlas JSON for these strips.
+
+- [All eleven actual 2D rooms](furniture-batch2-oct8/all-eleven-2d-review.png)
+- [All eleven actual 3D rooms](furniture-batch2-oct8/all-eleven-3d-review.png)
+- [Paired overview](furniture-batch2-oct8/all-eleven-render-review.png)
+- [Capture hashes and method](furniture-batch2-oct8/render-evidence.json)
+- [Exact source/browser acceptance](furniture-batch2-oct8/acceptance.json)
+
+Raw canvas PNGs are unmodified. Labelled review sheets scale those captures and add captions only. Root reviewed floor contact, scale and the four orientations, including mirrored hammock/anvil views and retained original 2D rot-0 fronts. All four placements are visibly rendered per piece; no missing texture, floating baseline or substituted art was found. This proves actual rendering, alongside the separate pixel/geometry audit.
+
+| Piece | Raw 2D | Raw 3D | Paired review |
+|---|---|---|---|
+| `chair_soft` | [2D](furniture-batch2-oct8/chair_soft-2d.png) | [3D](furniture-batch2-oct8/chair_soft-3d.png) | [Views](furniture-batch2-oct8/chair_soft-review.png) |
+| `chair_wood` | [2D](furniture-batch2-oct8/chair_wood-2d.png) | [3D](furniture-batch2-oct8/chair_wood-3d.png) | [Views](furniture-batch2-oct8/chair_wood-review.png) |
+| `extra_armchair_leather` | [2D](furniture-batch2-oct8/extra_armchair_leather-2d.png) | [3D](furniture-batch2-oct8/extra_armchair_leather-3d.png) | [Views](furniture-batch2-oct8/extra_armchair_leather-review.png) |
+| `toys_rocking_horse` | [2D](furniture-batch2-oct8/toys_rocking_horse-2d.png) | [3D](furniture-batch2-oct8/toys_rocking_horse-3d.png) | [Views](furniture-batch2-oct8/toys_rocking_horse-review.png) |
+| `hammock` | [2D](furniture-batch2-oct8/hammock-2d.png) | [3D](furniture-batch2-oct8/hammock-3d.png) | [Views](furniture-batch2-oct8/hammock-review.png) |
+| `spinning_wheel` | [2D](furniture-batch2-oct8/spinning_wheel-2d.png) | [3D](furniture-batch2-oct8/spinning_wheel-3d.png) | [Views](furniture-batch2-oct8/spinning_wheel-review.png) |
+| `potters_wheel` | [2D](furniture-batch2-oct8/potters_wheel-2d.png) | [3D](furniture-batch2-oct8/potters_wheel-3d.png) | [Views](furniture-batch2-oct8/potters_wheel-review.png) |
+| `anvil` | [2D](furniture-batch2-oct8/anvil-2d.png) | [3D](furniture-batch2-oct8/anvil-3d.png) | [Views](furniture-batch2-oct8/anvil-review.png) |
+| `loom` | [2D](furniture-batch2-oct8/loom-2d.png) | [3D](furniture-batch2-oct8/loom-3d.png) | [Views](furniture-batch2-oct8/loom-review.png) |
+| `sewing_machine` | [2D](furniture-batch2-oct8/sewing_machine-2d.png) | [3D](furniture-batch2-oct8/sewing_machine-3d.png) | [Views](furniture-batch2-oct8/sewing_machine-review.png) |
+| `bath_toilet` | [2D](furniture-batch2-oct8/bath_toilet-2d.png) | [3D](furniture-batch2-oct8/bath_toilet-3d.png) | [Views](furniture-batch2-oct8/bath_toilet-review.png) |
+
+The earlier unattended-job verification below remains historical evidence. Root acceptance is recorded at the end of this handoff.
 
 ## Initial verification (job 2672)
 
@@ -54,3 +78,11 @@ All checks below ran sequentially, with no concurrent lint/typecheck/unit build:
 - `git diff --check`: passed. Final commit handoff reports `git status --porcelain`.
 
 E2E is left to CI. Actual labelled 2D/3D browser captures remain root-pending after source review, and release remains held on 1873. This recovery supplies no browser proof and changes no lifecycle/arrival/reset code.
+
+## Final root acceptance — 2026-10-09
+
+Frozen parent `c49f676b` / combined PMD `16bd0514` includes repair PR #787 (`d7c68e13`) and furniture source PR #788 (`4424cf99`). Matching contracts and capture libraries were rebuilt from that parent before checks. Uncached lint, 25 rule tests, all five TypeScript projects, 11,879 units across 801 files, all six content validators with actual CDN access and production build passed (existing warnings). Full Chromium acceptance passed 74/74 with zero failures, skips, flaky cases or retries, one worker and original budgets; this includes both original release blockers and every previously failing dungeon case. Final furniture observations passed 11/11 with zero failures, skips, flaky cases or retries, providing 22 raw captures and all four placement rotations per piece.
+
+Earlier failure evidence was retained: the first combined revision's 57 passes / 14 failures / 3 skips exposed overlapping tileset loads, repaired with five regressions; the first observation's nonexistent atlas-JSON expectation was corrected in the observer only; a passing observation set with transitional 2D captures was retained before final captures waited for the real fade. No application assertion, timeout, retry or skip was relaxed.
+
+This evidence update changes documentation and captured artifacts only; the reviewed implementation is unchanged. Production publication/deployment remains a separate exact-candidate approval and normal release gate.

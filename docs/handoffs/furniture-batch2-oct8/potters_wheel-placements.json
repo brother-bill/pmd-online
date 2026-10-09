@@ -1,0 +1,43 @@
+{
+  "placements": [
+    {
+      "instanceId": "potters_wheel-1",
+      "furnitureId": "potters_wheel",
+      "x": 0,
+      "y": 1,
+      "rot": 0,
+      "layer": "object"
+    },
+    {
+      "instanceId": "potters_wheel-2",
+      "furnitureId": "potters_wheel",
+      "x": 4,
+      "y": 1,
+      "rot": 1,
+      "layer": "object"
+    },
+    {
+      "instanceId": "potters_wheel-3",
+      "furnitureId": "potters_wheel",
+      "x": 0,
+      "y": 3,
+      "rot": 2,
+      "layer": "object"
+    },
+    {
+      "instanceId": "potters_wheel-4",
+      "furnitureId": "potters_wheel",
+      "x": 4,
+      "y": 3,
+      "rot": 3,
+      "layer": "object"
+    }
+  ],
+  "pngResponses": [
+    {
+      "url": "https://assets.tahatime.com/objects/Turn4_potters_wheel_oct8.png",
+      "status": 200,
+      "completed": true
+    }
+  ]
+}

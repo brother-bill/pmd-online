@@ -1,0 +1,249 @@
+{
+  "root": "c49f676b6a4df1c8f145b73ef4882e24372c0c05",
+  "pmd": "16bd0514dc58c6670f972a1ad7e522e273a906e3",
+  "note": "Unmodified actual canvas captures; review panels scale screenshots and add labels. Actual CDN and shipped renderers. Each piece placed four times with rotations0,1,2,3 at cells(0,1),(4,1),(0,3),(4,3).",
+  "captures": [
+    {
+      "piece": "chair_soft",
+      "renderer": "2d",
+      "file": "chair_soft-2d.png",
+      "bytes": 20400,
+      "sha256": "ce6e749d38a72428143d67cc0c08d62c66f833483916a02d72c2c824f057e6dc",
+      "original_size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "piece": "chair_soft",
+      "renderer": "3d",
+      "file": "chair_soft-3d.png",
+      "bytes": 40940,
+      "sha256": "97a8c430778d4761da2154e01cf373bc10cb18667a1ebb5ff277e2f00619a9f3",
+      "original_size": [
+        1280,
+        655
+      ]
+    },
+    {
+      "piece": "chair_wood",
+      "renderer": "2d",
+      "file": "chair_wood-2d.png",
+      "bytes": 21909,
+      "sha256": "283e68cb472613a1e7dc96baa99c223862c1e0775e4b1f4cab1fad957578a139",
+      "original_size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "piece": "chair_wood",
+      "renderer": "3d",
+      "file": "chair_wood-3d.png",
+      "bytes": 46298,
+      "sha256": "a9680abd6905f32d029a326cca09250dc8aaa1feec9c4f03827e8f40e6c1ad9d",
+      "original_size": [
+        1280,
+        655
+      ]
+    },
+    {
+      "piece": "extra_armchair_leather",
+      "renderer": "2d",
+      "file": "extra_armchair_leather-2d.png",
+      "bytes": 22622,
+      "sha256": "500cb51117300b3ba3bedefa94f18a0f485f4eadb7aa1135baa132ff4dc6dffd",
+      "original_size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "piece": "extra_armchair_leather",
+      "renderer": "3d",
+      "file": "extra_armchair_leather-3d.png",
+      "bytes": 45490,
+      "sha256": "18a0dc3950d8a056ae25c9e79c41b3145400e896e41dd28c63e69fc96c601fad",
+      "original_size": [
+        1280,
+        655
+      ]
+    },
+    {
+      "piece": "toys_rocking_horse",
+      "renderer": "2d",
+      "file": "toys_rocking_horse-2d.png",
+      "bytes": 28672,
+      "sha256": "e80b29bd556b836d4a40446794fd36ceeb31376c621408d964a61a1d576e3242",
+      "original_size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "piece": "toys_rocking_horse",
+      "renderer": "3d",
+      "file": "toys_rocking_horse-3d.png",
+      "bytes": 58267,
+      "sha256": "60dd74cf31d3a18a129f1fddde352675fd6f07cf0c9756f4276ced03e910e3b2",
+      "original_size": [
+        1280,
+        655
+      ]
+    },
+    {
+      "piece": "hammock",
+      "renderer": "2d",
+      "file": "hammock-2d.png",
+      "bytes": 23813,
+      "sha256": "d4c6c7c347f3497afbbcb05a887fe2f82f4c4e30c6fc6b3805fbad0de6066b4b",
+      "original_size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "piece": "hammock",
+      "renderer": "3d",
+      "file": "hammock-3d.png",
+      "bytes": 47906,
+      "sha256": "89f313443d21f2effa637937d05312116b7d4890d10df2da1e4d6f39b6bb7494",
+      "original_size": [
+        1280,
+        655
+      ]
+    },
+    {
+      "piece": "spinning_wheel",
+      "renderer": "2d",
+      "file": "spinning_wheel-2d.png",
+      "bytes": 25353,
+      "sha256": "a4aee2e315780ee7ae8db9e560650ae5e1396b4e639a4bb499322c0bdb7516e1",
+      "original_size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "piece": "spinning_wheel",
+      "renderer": "3d",
+      "file": "spinning_wheel-3d.png",
+      "bytes": 50658,
+      "sha256": "a0af331e6865d6a44253e1dd052d9079b7009c74349afb39f046756ecf4dc91b",
+      "original_size": [
+        1280,
+        655
+      ]
+    },
+    {
+      "piece": "potters_wheel",
+      "renderer": "2d",
+      "file": "potters_wheel-2d.png",
+      "bytes": 23487,
+      "sha256": "3d5c916444299fb14ae67b2a5143ceb13ba23b3f50964282ec1d8fcfde22d8e0",
+      "original_size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "piece": "potters_wheel",
+      "renderer": "3d",
+      "file": "potters_wheel-3d.png",
+      "bytes": 46405,
+      "sha256": "5ebfb53757e61e247c0ee5ebd4c30f1b8872579982f9569ed9df2dd46c077367",
+      "original_size": [
+        1280,
+        655
+      ]
+    },
+    {
+      "piece": "anvil",
+      "renderer": "2d",
+      "file": "anvil-2d.png",
+      "bytes": 24677,
+      "sha256": "63fe556708d5b7415844367177ca7b337496e056be736aedae84eabd57280bc7",
+      "original_size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "piece": "anvil",
+      "renderer": "3d",
+      "file": "anvil-3d.png",
+      "bytes": 48553,
+      "sha256": "90326c2711b407db9881d14a9d42c0a7e6ae56c192e8b92be825afdd0231623b",
+      "original_size": [
+        1280,
+        655
+      ]
+    },
+    {
+      "piece": "loom",
+      "renderer": "2d",
+      "file": "loom-2d.png",
+      "bytes": 25542,
+      "sha256": "b3a22219c904fa1558d7ed4f8712e049187b7b154c0c84925f894c3c058dd3dc",
+      "original_size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "piece": "loom",
+      "renderer": "3d",
+      "file": "loom-3d.png",
+      "bytes": 53235,
+      "sha256": "714e99764a4c8a9c6c7c57aecba54376d66fe2337941921e563ed2c38fc8ab71",
+      "original_size": [
+        1280,
+        655
+      ]
+    },
+    {
+      "piece": "sewing_machine",
+      "renderer": "2d",
+      "file": "sewing_machine-2d.png",
+      "bytes": 22079,
+      "sha256": "7821b7f40d4767e75a4efd42f5114c2676c6407d2e5d21ff21019d2ed7200923",
+      "original_size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "piece": "sewing_machine",
+      "renderer": "3d",
+      "file": "sewing_machine-3d.png",
+      "bytes": 44861,
+      "sha256": "140ee99391e0575d825f14879b699dee6f55e4a362fbe2daa771b8c2df1a0d07",
+      "original_size": [
+        1280,
+        655
+      ]
+    },
+    {
+      "piece": "bath_toilet",
+      "renderer": "2d",
+      "file": "bath_toilet-2d.png",
+      "bytes": 21535,
+      "sha256": "e6cf80eeb52005c4433a0b311dccef46f553cac476307115c9a8516427be88fa",
+      "original_size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "piece": "bath_toilet",
+      "renderer": "3d",
+      "file": "bath_toilet-3d.png",
+      "bytes": 43098,
+      "sha256": "3bde156cfb203c267494fc9f63cfdc02c129b9272f82ae62bdbd5fbd5a3543b8",
+      "original_size": [
+        1280,
+        655
+      ]
+    }
+  ]
+}
