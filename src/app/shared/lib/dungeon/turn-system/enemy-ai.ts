@@ -1,3 +1,4 @@
+import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { getPMDMove, calcPMDTypeEffectiveness, moveDamageRule, pmdGenerations } from '../../pokemon-data';
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../config/balance.config';
@@ -435,7 +436,7 @@ export class EnemyAI {
             orders?.regroup &&
             orders.roam &&
             leader &&
-            !this.isEffectivelyAdjacent(entity.position, leader.position, isWalkable)
+            !this.isEffectivelyAdjacent(entity.position, leader.position, movementWallBlocker(entity, context))
         ) {
             return this.pursueTarget(entity, leader.position, context, moveWalkable);
         }
@@ -476,7 +477,7 @@ export class EnemyAI {
         // a turn with it.
         if (player && orders && !orders.engage) {
             this.updateMemory(entity, player.position, true);
-            return this.holdStation(entity, context, moveWalkable, isWalkable, orders, leader);
+            return this.holdStation(entity, context, moveWalkable, orders, leader);
         }
 
         if (player) {
@@ -579,7 +580,6 @@ export class EnemyAI {
                                         entity,
                                         context,
                                         moveWalkable,
-                                        isWalkable,
                                         orders,
                                         leader,
                                     );
@@ -610,7 +610,6 @@ export class EnemyAI {
                     entity,
                     context,
                     moveWalkable,
-                    isWalkable,
                     orders,
                     leader,
                 );
@@ -639,7 +638,6 @@ export class EnemyAI {
                 entity,
                 context,
                 moveWalkable,
-                isWalkable,
                 orders ?? allyTacticRules(undefined),
                 leader,
             );
@@ -701,12 +699,14 @@ export class EnemyAI {
         entity: DungeonEntity,
         context: TurnEngineContext,
         moveWalkable: (pos: GridPosition) => boolean,
-        isWalkable: (pos: GridPosition) => boolean,
         orders: AllyTacticRules,
         leader: DungeonEntity | undefined,
     ): EntityAction {
         if (!orders.roam) return { type: 'wait' };
-        if (leader && !this.isEffectivelyAdjacent(entity.position, leader.position, isWalkable)) {
+        if (
+            leader &&
+            !this.isEffectivelyAdjacent(entity.position, leader.position, movementWallBlocker(entity, context))
+        ) {
             return this.pursueTarget(entity, leader.position, context, moveWalkable);
         }
         return { type: 'wait' };
@@ -715,18 +715,18 @@ export class EnemyAI {
     /**
      * Adjacency that respects the corner-cutting rule: a diagonal neighbor
      * only counts when the step between the tiles is actually traversable
-     * (both shared cardinals walkable). Without this, a follower that ends
-     * up diagonally across a corridor corner "waits" while visually a full
+     * (neither shared cardinal is a blocking wall). Without this, a follower
+     * that ends up diagonally across a corridor corner "waits" while visually a full
      * tile behind, leaving a gap until the leader moves again.
      */
     private static isEffectivelyAdjacent(
         a: GridPosition,
         b: GridPosition,
-        isWalkable: (pos: GridPosition) => boolean,
+        blocksWall: (pos: GridPosition) => boolean,
     ): boolean {
         if (chebyshev(a, b) > 1) return false;
         if (a.x === b.x || a.y === b.y) return true;
-        return isWalkable({ x: a.x, y: b.y }) && isWalkable({ x: b.x, y: a.y });
+        return movementCornersClear(a, b, blocksWall);
     }
 
     // ─── Room/Corridor Detection ───
@@ -1269,6 +1269,7 @@ export class EnemyAI {
             if (
                 (pos.x !== entity.position.x || pos.y !== entity.position.y) &&
                 isWalkable(pos) &&
+                movementCornersClear(entity.position, pos, movementWallBlocker(entity, context)) &&
                 context.canMoveTo(entity, pos)
             ) {
                 return {
@@ -1311,7 +1312,12 @@ export class EnemyAI {
             return true;
         };
 
-        const nextStep = DungeonPathfinder.getNextStep(entity.position, target, pathWalkable);
+        const nextStep = DungeonPathfinder.getNextStep(
+            entity.position,
+            target,
+            pathWalkable,
+            movementWallBlocker(entity, context),
+        );
         if (nextStep && context.canMoveTo(entity, nextStep)) {
             const dx = nextStep.x - entity.position.x;
             const dy = nextStep.y - entity.position.y;
@@ -1346,12 +1352,9 @@ export class EnemyAI {
         // Diagonal step (if both dx and dy are non-zero)
         if (dx !== 0 && dy !== 0) {
             const diag = { x: from.x + dx, y: from.y + dy };
-            // PMD corner-cutting rule: both adjacent cardinals must be walkable
             const c1 = { x: from.x + dx, y: from.y };
             const c2 = { x: from.x, y: from.y + dy };
-            if (isWalkable(c1) && isWalkable(c2)) {
-                candidates.push(diag);
-            }
+            candidates.push(diag);
             // Then try the two cardinals
             candidates.push(c1, c2);
         } else if (dx !== 0) {
@@ -1370,6 +1373,7 @@ export class EnemyAI {
             // terrain rules (a stats-less stub crashed the whole turn loop).
             // isWalkable adds the caller's movement overlay (IQ hazard-avoidance)
             // — a no-op for normal pathing since canMoveTo already implies it.
+            if (!movementCornersClear(from, pos, movementWallBlocker(entity, context))) continue;
             if (!context.canMoveTo(entity, pos) || !isWalkable(pos)) continue;
             // Only accept if it moves closer
             if (chebyshev(pos, target) < currentDist) {
