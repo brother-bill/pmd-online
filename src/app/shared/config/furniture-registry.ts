@@ -1400,6 +1400,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Rock_Brown.None',
     }),
     prop('chair_wood', 'Chair_Wood.None', {
+        // Published batch-2 strip; S opaque width matches the original display width.
+        turnaround: { sheet: 'Turn4_chair_wood_oct8', art: { w: 36, h: 36 } },
         art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -1413,6 +1415,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Stick_White.None',
     }),
     prop('chair_soft', 'Chair_Soft.None', {
+        // Published batch-2 strip; S opaque width matches the original display width.
+        turnaround: { sheet: 'Turn4_chair_soft_oct8', art: { w: 23.5, h: 23.5 } },
         art: { w: 16, h: 18 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -2069,10 +2073,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Orb_Blue.None',
     }),
     prop('hammock', 'Hammock.None', {
+        // Published batch-2 strip; S opaque width matches the original display width.
+        turnaround: { sheet: 'Turn2_hammock_oct8', art: { w: 42.5, h: 42.5 } },
         art: { w: 32, h: 26 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         interact: 'sleep',
         outdoors: true,
         category: 'seating',
@@ -2613,10 +2619,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     // extras
     prop('extra_armchair_leather', 'Extra_Armchair_Leather.None', {
+        // Published batch-2 strip; S opaque width matches the original display width.
+        turnaround: { sheet: 'Turn4_extra_armchair_leather_oct8', art: { w: 27, h: 27 } },
         art: { w: 16, h: 18 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
-        rotations: 2,
+        rotations: 4,
         interact: 'sit',
         category: 'seating',
         size: 'medium',
@@ -3320,10 +3328,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Gummi_Gold.None',
     }),
     prop('toys_rocking_horse', 'Toys_Rocking_Horse.None', {
+        // Published batch-2 strip; S opaque width matches the original display width.
+        turnaround: { sheet: 'Turn4_toys_rocking_horse_oct8', art: { w: 31, h: 31 } },
         art: { w: 16, h: 16 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
-        rotations: 2,
+        rotations: 4,
         interact: 'sit',
         category: 'seating',
         size: 'small',
@@ -3638,10 +3648,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Gummi_Gold.None',
     }),
     prop('bath_toilet', 'Bath_Toilet.None', {
+        // Published batch-2 strip; S opaque width matches the original display width.
+        turnaround: { sheet: 'Turn4_bath_toilet_oct8', art: { w: 36, h: 36 } },
         art: { w: 16, h: 22 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         interact: 'sit',
         category: 'seating',
         size: 'medium',
@@ -3759,10 +3771,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Tool_Hammer.None',
     }),
     prop('anvil', 'Craft_Anvil.None', {
+        // Published batch-2 strip; S opaque width matches the original display width.
+        turnaround: { sheet: 'Turn2_anvil_oct8', art: { w: 21.5, h: 21.5 } },
         art: { w: 16, h: 18 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         outdoors: true,
         station: 'anvil',
         category: 'workshop',
@@ -3773,10 +3787,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Tool_Tongs.None',
     }),
     prop('spinning_wheel', 'Craft_Spinning_Wheel.None', {
+        // Published batch-2 strip; S opaque width matches the original display width.
+        turnaround: { sheet: 'Turn4_spinning_wheel_oct8', art: { w: 19.5, h: 19.5 } },
         art: { w: 16, h: 18 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         station: 'spinning',
         category: 'workshop',
         size: 'medium',
@@ -3786,10 +3802,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Mat_Wool.None',
     }),
     prop('loom', 'Loom_Front.None', {
+        // Published batch-2 strip; S opaque width matches the original display width.
+        turnaround: { sheet: 'Turn4_loom_oct8', art: { w: 54.5, h: 54.5 } },
         art: { w: 32, h: 33 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         station: 'loom',
         category: 'workshop',
         size: 'medium',
@@ -3799,10 +3817,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Mat_Cloth.None',
     }),
     prop('sewing_machine', 'Craft_Sewing_Machine_Front.None', {
+        // Published batch-2 strip; S opaque width matches the original display width.
+        turnaround: { sheet: 'Turn4_sewing_machine_oct8', art: { w: 19.5, h: 19.5 } },
         art: { w: 16, h: 22 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         station: 'sewing',
         category: 'workshop',
         size: 'medium',
@@ -3812,10 +3832,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Tool_Needle.None',
     }),
     prop('potters_wheel', 'Craft_Potters_Wheel.None', {
+        // Published batch-2 strip; S opaque width matches the original display width.
+        turnaround: { sheet: 'Turn4_potters_wheel_oct8', art: { w: 26.5, h: 26.5 } },
         art: { w: 16, h: 18 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         outdoors: true,
         station: 'potter',
         category: 'workshop',

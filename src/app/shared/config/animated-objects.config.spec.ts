@@ -87,7 +87,7 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
     });
 
     it('retains superseded directional art without declaring playback or orphaning its replacement', () => {
-        expect(MANIFEST.count).toBe(371);
+        expect(MANIFEST.count).toBe(382);
         for (const [retained, replacement] of supersededTurnarounds) {
             expect(turnaroundSheets.has(retained), retained).toBe(false);
             expect(turnaroundSheets.has(replacement), replacement).toBe(true);
