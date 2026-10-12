@@ -33,6 +33,7 @@ import {
     home3dHover,
     home3dTap,
     home3dTriggersFree,
+    type Home3dPointerPick,
 } from './home-3d-input';
 import { Home3dStageCamera } from './home-3d-stage-camera';
 
@@ -48,8 +49,9 @@ import { Home3dStageCamera } from './home-3d-stage-camera';
  * `Home3dStageCamera` on the editor's stops (`home3dCameraTarget`, as the
  * view builds it), and the pointer routes (`home3dTap`, `home3dHover`). The
  * stand-ins are the pick — a client point (x, y) here is cell (x / 10,
- * y / 10); the raycaster has its own spec (`home-3d-pick.spec.ts`) — and a
- * slide's scale, `WORLD_PER_PX`.
+ * y / 10), and a piece's picture is wherever `pictures` says one is drawn;
+ * the raycaster has its own spec (`home-3d-pick.spec.ts`) — and a slide's
+ * scale, `WORLD_PER_PX`.
  *
  * The camera is the stage (owner, 2026-10-12): nothing orbits. A look or a
  * pad flick is ONE stop per press however long it is held, and a drag
@@ -75,7 +77,7 @@ function padState(opts: { left?: [number, number]; right?: [number, number]; lt?
     return { axes: [lx, ly, rx, ry], buttons } as unknown as Gamepad;
 }
 
-function pointer(type: 'pointerdown' | 'pointermove' | 'pointerup', init: { id?: number; type?: string; button?: number; buttons?: number; x: number; y: number }): Event {
+function pointer(type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointerleave', init: { id?: number; type?: string; button?: number; buttons?: number; x: number; y: number }): Event {
     // jsdom has no PointerEvent; a MouseEvent carrying the fields the controls read is one.
     const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: init.x, clientY: init.y, button: init.button ?? 0, buttons: init.buttons ?? 0 });
     Object.defineProperty(event, 'pointerId', { value: init.id ?? 1 });
@@ -135,11 +137,22 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
         canvas.tabIndex = 0;
         root.querySelector('.room')!.appendChild(canvas);
         const camera = new Home3dStageCamera({ reducedMotion: true, mode: 'editor' });
+        /** Client cell "x,y" → the instance whose picture is drawn there (a tall card's top over the cells behind it). */
+        const pictures = new Map<string, string>();
+        /** The view-local pointed piece, as the view keeps it. */
+        let pointed: string | null = null;
+        const pickAt = (x: number, y: number): Home3dPointerPick => aim => {
+            const cell = cellAt(x, y);
+            const id = aim === 'piece' ? pictures.get(`${cell.x},${cell.y}`) : undefined;
+            const placed = id ? store.room()?.placed.find(item => item.instanceId === id) : undefined;
+            return placed ? { cell: { x: placed.x, y: placed.y }, instanceId: placed.instanceId } : { cell, instanceId: null };
+        };
         const controls = new Home3dControls(
             home3dCameraTarget(camera, () => WORLD_PER_PX),
             {
-                hover: (x, y) => home3dHover(store, cellAt(x, y)),
-                tap: (x, y) => home3dTap(store, cellAt(x, y), error => { throw error; }),
+                hover: (x, y) => home3dHover(store, pickAt(x, y), id => { pointed = id; }),
+                tap: (x, y) => home3dTap(store, pickAt(x, y), error => { throw error; }),
+                leave: () => { pointed = null; },
             },
             home3dCameraRoutes(bindings),
         );
@@ -194,6 +207,25 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             },
             pane: () => root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim(),
             bindings,
+            pictures,
+            pointed: () => pointed,
+            /**
+             * Put the first palette row (a table) down at `cell` by keys, and
+             * empty the hands; its picture also covers the cell BEHIND it, as
+             * a tall card's top does. Returns its instance id.
+             */
+            async furnish(cell: Cell): Promise<string> {
+                this.take();
+                store.setCursor(cell);
+                this.press('Enter');
+                await expect.poll(() => store.room()!.placed.length).toBe(1);
+                if (store.heldFurnitureId()) store.cancelHeld();
+                fixture.detectChanges();
+                const id = store.room()!.placed[0].instanceId;
+                pictures.set(`${cell.x},${cell.y}`, id);
+                pictures.set(`${cell.x},${cell.y - 1}`, id);
+                return id;
+            },
         };
     }
 
@@ -592,6 +624,85 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             expect(ui.pose().dist).toBeGreaterThan(ui.start.dist);
         });
     });
+    describe('pointing at a piece', () => {
+        // The table is 2x2: anchored at (2, 3) it covers (2..3, 3..4), and its
+        // picture is drawn over (2, 2) too, the cell behind it.
+        const ANCHOR = { x: 2, y: 3 };
+        const BEHIND = { x: 2, y: 2 };
+
+        it('an empty-handed tap on the picture over the cell behind aims the cursor at the piece\'s anchor, and Enter lifts THAT piece', async () => {
+            const ui = await setup();
+            const id = await ui.furnish(ANCHOR);
+            for (const type of ['mouse', 'touch']) {
+                ui.store.setCursor({ x: 6, y: 5 });
+                ui.canvas.dispatchEvent(pointer('pointerdown', { type, buttons: 1, ...at(BEHIND) }));
+                ui.canvas.dispatchEvent(pointer('pointerup', { type, ...at(BEHIND) }));
+                expect(ui.store.cursor(), type).toEqual(ANCHOR);
+            }
+            expect(ui.store.itemUnderCursor()?.instanceId).toBe(id);
+            ui.press('Enter');
+            expect(ui.store.heldFurnitureId()).toBe('table');
+            expect(ui.store.room()!.placed).toHaveLength(0);
+        });
+
+        it('an empty-handed tap where no picture is drawn aims at the floor cell, as before', async () => {
+            const ui = await setup();
+            await ui.furnish(ANCHOR);
+            ui.canvas.dispatchEvent(pointer('pointerdown', { type: 'touch', ...at({ x: 5, y: 2 }) }));
+            ui.canvas.dispatchEvent(pointer('pointerup', { type: 'touch', ...at({ x: 5, y: 2 }) }));
+            expect(ui.store.cursor()).toEqual({ x: 5, y: 2 });
+        });
+
+        it('with a piece in hand, a tap over a picture places on the floor cell under the pointer, never at the piece', async () => {
+            const ui = await setup();
+            await ui.furnish(ANCHOR);
+            ui.store.select('chair_wood');
+            expect(ui.store.heldFurnitureId()).toBe('chair_wood');
+            for (const type of ['mouse', 'touch']) {
+                ui.canvas.dispatchEvent(pointer('pointermove', { type, ...at(BEHIND) }));
+            }
+            expect(ui.store.cursor()).toEqual(BEHIND);
+            ui.canvas.dispatchEvent(pointer('pointerdown', { type: 'touch', ...at(BEHIND) }));
+            ui.canvas.dispatchEvent(pointer('pointerup', { type: 'touch', ...at(BEHIND) }));
+            await expect.poll(() => ui.store.room()!.placed.length).toBe(2);
+            expect(ui.store.room()!.placed.find(item => item.furnitureId === 'chair_wood')).toMatchObject(BEHIND);
+        });
+
+        it('a mouse hovering with empty hands points at the piece and moves no cursor; the floor and leaving the canvas point at nothing', async () => {
+            const ui = await setup();
+            const id = await ui.furnish(ANCHOR);
+            ui.store.setCursor({ x: 6, y: 5 });
+            ui.canvas.dispatchEvent(pointer('pointermove', { ...at(BEHIND) }));
+            expect(ui.pointed()).toBe(id);
+            expect(ui.store.cursor()).toEqual({ x: 6, y: 5 });
+            ui.canvas.dispatchEvent(pointer('pointermove', { ...at({ x: 5, y: 1 }) }));
+            expect(ui.pointed()).toBeNull();
+            ui.canvas.dispatchEvent(pointer('pointermove', { ...at(ANCHOR) }));
+            expect(ui.pointed()).toBe(id);
+            ui.canvas.dispatchEvent(pointer('pointerleave', { ...at(ANCHOR) }));
+            expect(ui.pointed()).toBeNull();
+            expect(ui.store.cursor()).toEqual({ x: 6, y: 5 });
+        });
+
+        it('a mouse hovering with a piece in hand points at nothing: it previews the floor cell under it', async () => {
+            const ui = await setup();
+            await ui.furnish(ANCHOR);
+            ui.canvas.dispatchEvent(pointer('pointermove', { ...at(BEHIND) }));
+            expect(ui.pointed()).not.toBeNull();
+            ui.take();
+            ui.canvas.dispatchEvent(pointer('pointermove', { ...at(BEHIND) }));
+            expect(ui.pointed()).toBeNull();
+            expect(ui.store.cursor()).toEqual(BEHIND);
+        });
+
+        it('a finger never hovers, so it points at nothing', async () => {
+            const ui = await setup();
+            await ui.furnish(ANCHOR);
+            ui.canvas.dispatchEvent(pointer('pointermove', { type: 'touch', ...at(BEHIND) }));
+            expect(ui.pointed()).toBeNull();
+        });
+    });
+
     describe('walk mode', () => {
         /** The controls as walk mode builds them, with the bindings' routes and no editor behind them. */
         async function walk() {

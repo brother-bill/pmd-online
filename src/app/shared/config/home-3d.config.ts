@@ -49,6 +49,17 @@ export const HOME_3D = {
         ghostOpacity: 0.6,
     },
     /**
+     * The selection highlight: the piece a click or Lift would take (the one
+     * a mouse points at, else the one under the cursor, empty-handed only),
+     * its picture brightened by `brighten` — a multiply over 1 on the
+     * material's colour, in linear light (about 1.3x as an sRGB screen shows
+     * it), so the picture's own gaps stay gaps. A cue beside the cursor's outline, never
+     * instead of it: the outline is what holds 3:1 (WCAG 1.4.11).
+     */
+    highlight: {
+        brighten: 1.8,
+    },
+    /**
      * Framing (`home3dFrameDistance`): the room keeps this share of the
      * framed area clear at its edges, as a fraction of the half-height
      * (and half-width) in normalised device coordinates.

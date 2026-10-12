@@ -14,7 +14,7 @@ import type { ThreeQualityBench } from '../../shared/lib/three/three-quality.ser
 import type { Home3dArt } from './home-3d-art';
 import { Home3dCursor, type Home3dCursorState } from './home-3d-cursor';
 import { home3dPieces, home3dShell } from './home-3d-layout';
-import { Home3dPicker, type Home3dViewRect } from './home-3d-pick';
+import { Home3dPicker, type Home3dPick, type Home3dViewRect } from './home-3d-pick';
 import { Home3dRoom, type Home3dRoomArt, type Home3dRoomCounts } from './home-3d-room';
 
 export interface Home3dSceneOptions {
@@ -96,6 +96,8 @@ export class Home3dScene {
     private cursor: Home3dCursor;
     private readonly picker = new Home3dPicker();
     private readonly cursorAt = new THREE.Vector3();
+    /** The selection highlight's piece, carried into a rebuilt room. */
+    private highlight: string | null = null;
     /** A loaded billboard joins the scene once, when its sheet lands; `dispose` takes it out. */
     private readonly actors = new Home3dActorBillboards(billboard => this.scene.add(billboard.mesh));
     /** Scratch for an actor's feet: `setAnchor` copies it. */
@@ -193,6 +195,7 @@ export class Home3dScene {
         this.surfaceKey = surfaceKey;
         this.room.dispose();
         this.room = this.buildRoom(layout, art);
+        this.room.setHighlight(this.highlight);
         this.cursor.dispose();
         this.cursor = this.buildCursor(layout);
         this.lightSampledAt = Number.NEGATIVE_INFINITY;
@@ -254,10 +257,23 @@ export class Home3dScene {
         }
     }
 
-    /** The cell under a client point on the canvas at `rect` — the first raycaster (`Home3dPicker`). */
+    /** The floor or wall cell under a client point on the canvas at `rect` — the first raycaster (`Home3dPicker`). */
     pick(rect: Home3dViewRect, clientX: number, clientY: number): Cell | null {
         if (this.disposed) return null;
         return this.picker.pick(this.camera, this.layout, rect, clientX, clientY);
+    }
+
+    /** The standing piece under a client point, at its anchor cell; else `pick`'s cell, with no piece. */
+    pickPiece(rect: Home3dViewRect, clientX: number, clientY: number): Home3dPick | null {
+        if (this.disposed) return null;
+        return this.picker.pickPiece(this.camera, this.layout, rect, clientX, clientY, this.room.standingPieces());
+    }
+
+    /** The selection highlight: one piece, by instance id, or none (`Home3dRoom.setHighlight`). */
+    setHighlight(instanceId: string | null): void {
+        if (this.disposed) return;
+        this.highlight = instanceId;
+        this.room.setHighlight(instanceId);
     }
 
     /** Where a cell's centre is on screen, client px — for the e2e seam's real click. */
@@ -265,12 +281,18 @@ export class Home3dScene {
         return this.picker.project(this.camera, this.layout, rect, cell);
     }
 
-    /** The instance ids the room draws now, and whether the cursor crosses a refusal out. */
-    drawn(): { readonly instanceIds: readonly string[]; readonly cursorCrossed: boolean; readonly ghost: boolean } {
+    /** The instance ids the room draws now, whether the cursor crosses a refusal out, and which piece is lit. */
+    drawn(): {
+        readonly instanceIds: readonly string[];
+        readonly cursorCrossed: boolean;
+        readonly ghost: boolean;
+        readonly highlighted: string | null;
+    } {
         return {
             instanceIds: this.room.instanceIds(),
             cursorCrossed: this.cursor.crossed,
             ghost: this.cursor.ghostMesh !== null,
+            highlighted: this.room.highlightedPiece(),
         };
     }
 

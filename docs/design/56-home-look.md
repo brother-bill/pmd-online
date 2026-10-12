@@ -279,6 +279,19 @@ down and its live region goes quiet. No rule moved into the view.
   same store calls the 2D scene makes. Hover is `previewAt`; a click or a
   one-finger tap is `placeAt` with a piece in hand and `setCursor` without.
   A cell outside the room goes to `placeAt`, which refuses it out loud.
+- **Picking a piece** (empty hands only): the ray meets the standing
+  pieces first (`Home3dPicker.pickPiece` over `Home3dRoom.standingPieces`,
+  the nearest card, turnaround or box) and a hit is that placement's ANCHOR
+  cell, so a click on the top of a tall card aims at the card, not at the
+  floor cell behind it. A hit counts only where the picture is drawn: the
+  texture's alpha is sampled at the hit's uv against the material's
+  `alphaTest` (`home3dOpaqueAt`), so a gap in a card falls through to the
+  floor; a piece with no readable picture is hit on its bounds. With a
+  piece in hand the pick stays the floor cell, where the piece will land.
+- **The selection highlight** brightens the piece a click or Lift would
+  take (`HOME_3D.highlight`): the piece a mouse points at — a view-local
+  "pointed piece" that moves nothing in the store — else the piece under
+  the cursor. None with a piece in hand.
 - **The cursor** is a floor outline, 2 CSS px of white inside a black band,
   drawn over everything; a refused cell is crossed out, so the verdict is
   never colour alone (2.4.11, 1.4.1). The piece in hand is a ghost card.
