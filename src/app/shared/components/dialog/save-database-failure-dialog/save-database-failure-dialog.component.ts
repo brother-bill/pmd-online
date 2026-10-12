@@ -4,6 +4,7 @@ import {
     InjectionToken,
     Injector,
     afterNextRender,
+    computed,
     effect,
     inject,
     signal,
@@ -59,10 +60,12 @@ export type RecoveryStep =
  * a migration, and the only sign was a menu that did nothing).
  *
  * It says so, shows the error code and the collection (what support needs,
- * and what the tracker files it under), and offers the two ways out:
+ * and what the tracker files it under), and offers the ways out:
  *
  * - **Reload** — most failures are transient (another tab mid-migration, a
  *   migration a previous boot left in ERROR, which the next open resets).
+ * - **Neither, when the browser's storage itself is broken** — both lead back
+ *   here, so the dialog adds what to do in the browser (`storageFailed`).
  * - **Restore from your cloud save** — fetch the `pmd/save` snapshot FIRST,
  *   show whose save it is and when it was made, and only on a second, explicit
  *   yes delete the local database and import it
@@ -98,6 +101,19 @@ export type RecoveryStep =
                 <p class="body">
                     The game may be open in another tab or window. Close the others, then
                     reload.
+                </p>
+            }
+            @if (storageFailed()) {
+                <p class="body">
+                    Your browser couldn't open this site's storage at all, so the game can't
+                    fix this from here. Close every browser window, open the browser again
+                    and check that this device has free space. In a private window, try a
+                    normal one.
+                </p>
+                <p class="body">
+                    If it still fails, clear this site's data in your browser's settings,
+                    then sign in to get your cloud save back. Anything not yet saved to the
+                    cloud will be lost.
                 </p>
             }
             <details class="details">
@@ -272,6 +288,16 @@ export class SaveDatabaseFailureDialogComponent {
     private readonly cloud = signal<PmdSaveBlob | null>(null);
     protected readonly restoreCode = signal<string | null>(null);
     private renderedSignIn = false;
+
+    /**
+     * The browser's storage never came up, at boot or on the restore's own
+     * open. Reload and restore both end here again, so the dialog has to
+     * name the way out that is outside the game (2026-10-12: a player was
+     * left with two buttons that each led back to this screen).
+     */
+    protected readonly storageFailed = computed(
+        () => this.failure.storageFailed || (this.db.openFailure()?.storageFailed ?? false),
+    );
 
     protected readonly cloudTeam = () => this.cloud()?.profile.teamName ?? '';
     protected readonly cloudSavedAt = () => {
