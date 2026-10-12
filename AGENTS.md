@@ -136,8 +136,11 @@ Zosma, pmd-online's world relay (`@singularity/pmd-world`; pmd-online
   `eu`), which is why it is not an api-time module.
 - Deploy: `Dockerfile.pmd-world.prod`, the `pmd-world` entry in
   `deploy/registry.yaml` (`world.pmd-online.com`), and the image workflow
-  staged at `deploy/github/build-pmd-world.yml`. Read
-  `apps/pmd-world/README.md` before changing it.
+  `.github/workflows/build-pmd-world.yml` (installed; its staged copy is
+  `deploy/github/build-pmd-world.yml`). It builds an image only when the relay,
+  its Dockerfile or the wire it imports from `libs/pmd-contracts` changes,
+  because every image is a proposed deploy that restarts every player in town.
+  Read `apps/pmd-world/README.md` before changing it.
 
 ### apps/mediabot
 Local-first video production desk (Electron + Angular + Python GPU sidecar)
@@ -1073,7 +1076,8 @@ From `apps/pmd-online/`:
 ```bash
 pnpm run lint                             # eslint (cached) + eslint-rules tests — catches refactor orphans tsc misses
 pnpm run typecheck                        # tsc --noEmit, app AND spec projects (incremental)
-pnpm run test                             # every unit spec, incl. the combat goldens
+pnpm run test:dir <dir>                   # WHILE ITERATING: the specs under <dir>, seconds not minutes
+pnpm run test                             # ONCE, at the end: every unit spec, incl. the combat goldens
 cd e2e && npx playwright test             # MUST run from e2e/ — from the app root,
                                           # playwright discovers vitest *.spec.ts instead
 pnpm run validate:story-keys              # whenever story content / i18n keys changed
@@ -1103,6 +1107,45 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     contracts change, typecheck reports "has no exported member" (cached or
     not) until you run `pnpm run build` in `libs/pmd-contracts/`.
 
+- **Scoped runs while iterating, ONE full suite at the end.** `pnpm run
+  test:dir <dir>` is plain vitest on `vitest.dir.config.ts`; `ng test
+  --include <dir>` is not a cheap scoped run, because the builder type-checks
+  and AOT-compiles the WHOLE spec program before vitest sees a file. Measured
+  2026-10-12 on the fleet box (4-CPU quota):
+
+  | scope | `ng test --include` | `test:dir` cold | `test:dir` warm |
+  |---|---|---|---|
+  | `src/app/shared/lib/kitchen` | 89s | 8s | — |
+  | `src/app/shared/components/dialog` | 84s | 21s | 18s |
+  | `src/app/core/services/party` | 59s | 17s | 6s |
+  | `src/app/features` | 61s | 19s | 7s |
+  | `src` (everything) | 154s (`pnpm run test`) | 85s | — |
+
+  Parity was proved the same day: all 805 files and 11,913 tests green under
+  both, and a fault planted in each of the three middle folders (an inline
+  template, a service, a `templateUrl` `.html`) failed the SAME tests under
+  both runners (2, 76 and 1). `<dir>` is a vitest path filter, so one spec
+  file works too (`ng test --include <file>` does not, see below), and any
+  vitest flag passes through (`-t <name>`, `--reporter verbose`).
+  - It is the builder's test run rebuilt by hand: same `globals`,
+    `isolate: false`, jsdom, resolve conditions, tsconfig source aliases,
+    `useDefineForClassFields: false`, and setup order. `angular.json`'s
+    `setupFiles` are read in place, after `src/testing/angular-jit.setup.ts`
+    (the TestBed init and `vi.mock` guard the builder generates). A new setup
+    file therefore goes in `angular.json` only. The config's header maps each
+    part to the builder file it copies; re-check it on an Angular bump.
+  - **What it cannot tell you, and why the full suite stays the gate.**
+    Components go through Angular's JIT compiler, not AOT. A template type
+    error, or an unknown element/property, is a BUILD error in `ng test`
+    and only surfaces at render here, if a spec renders it. (`pnpm run
+    typecheck` does not check templates either.) Which spec files share a
+    worker also differs, so a module-singleton leak (see "Specs share module
+    singletons" below) can pass here and fail there.
+  - Transformed modules persist in `node_modules/.cache/vitest-dir`
+    (vitest's `experimental.fsModuleCache`). The cache is keyed on each
+    module's text, the config files and the lockfile, and for a component also
+    on the template and styles it inlines, Sass partials included. If a run
+    ever looks stale, `rm -rf node_modules/.cache/vitest-dir`.
 - `combat-replay.golden.spec.ts` is the multiplayer-determinism guard: any
   combat/RNG refactor must keep it green with identical outputs.
 - **There is ONE boot, and a spec does not write its own.** `e2e/helpers/
@@ -1300,7 +1343,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 
   Related: `ng test --include <single-spec-path>` is NOT a safe scoped run — it
   changes what the AOT compiler sees and produces that same misleading `styles`
-  error. A directory-scoped `--include` is fine.
+  error. A directory-scoped `--include` is fine, but slow; `pnpm run test:dir`
+  takes a directory or a single file.
 - Deeper visual/behavioral verification: Playwright probe scripts against
   `ng serve --port 4201` using the `window.__pmdTestApi` hooks
   (`completeQuiz`, `recruitPartner`, `markStoryBeat`, `openHubStation`,
