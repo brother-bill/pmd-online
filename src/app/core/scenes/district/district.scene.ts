@@ -64,6 +64,21 @@ import {
 } from './district-descriptor';
 import type { DistrictStationDef } from './district-stations';
 import { FORGOTTEN_TINT, stationSitterPoint } from './district-stations';
+import type { DistrictInteractable, InteractableHost } from './district-interactables';
+import {
+    InteractableRegistry,
+    isInteractableKey,
+    resolveLabelParams,
+    runInteractable,
+    sitterInteractable,
+} from './district-interactables';
+import { ServerClock } from '../../services/clock/server-clock.service';
+import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
+import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
+import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
+import { emoteNameKey, getEmoteDef } from '../../../shared/config/emote-registry';
+import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
+import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import type { ChatterHost } from './district-chatter';
 import { DistrictChatter, castWithinEarshot } from './district-chatter';
 import type { BubbleLike } from '../../../shared/lib/chat/chat-bubbles';
@@ -128,6 +143,14 @@ export interface DistrictStationNpc {
      * turns them to face the walker they are stepping around.
      */
     driver?: PMDAnimationDriver;
+}
+
+/**
+ * The body an interactable is drawn as, when it has one: its sprites, and
+ * the way it faces at rest — what a talk turns it back to afterwards.
+ */
+export interface DistrictInteractableBody extends DistrictStationNpc {
+    facing: Direction8;
 }
 
 /**
@@ -271,6 +294,17 @@ export abstract class DistrictScene extends BaseScene {
     private readonly swappableKeepers = new Set<string>();
     /** True for the ~180ms two bodies take to step past each other. */
     private keeperSwapping = false;
+    /**
+     * This visit's walk-up things that are not counters — townsfolk and
+     * points of interest (`district-interactables.ts`). `addInteractable` /
+     * `clearInteractables`; cleared with the rest of the visit.
+     */
+    protected readonly interactables = new InteractableRegistry<DistrictInteractableBody>();
+    /** The game day a `daily` talk row is seeded by. */
+    private readonly interactableClock = inject(ServerClock);
+    /** The bubbles and emote stage an `emote` row plays on, made on first use. */
+    private interactableBubbles?: ChatBubbleManager;
+    private interactableEmotes?: EmoteStage;
 
     /** True while a scripted scene owns input (gates stations and exits). */
     protected cutsceneActive = false;
@@ -463,6 +497,7 @@ export abstract class DistrictScene extends BaseScene {
             this.stationSitters.clear();
             this.swappableKeepers.clear();
             this.keeperSwapping = false;
+            this.clearInteractables();
             this.resetVisitState();
 
             // The Tab / START menu (doc 08) opens on every town map, not just the
@@ -1038,7 +1073,10 @@ export abstract class DistrictScene extends BaseScene {
      * drawn against sorts the way a townsfolk beside it already does.
      *
      * What it deliberately is NOT: it takes no collider, claims no walk-up
-     * prompt and joins neither `swappableKeepers` nor the chatter cast. So it
+     * prompt of the TABLE's and joins neither `swappableKeepers` nor the
+     * chatter cast. (A sitter whose row declares `talk` does take a prompt of
+     * its own, at its seat — an interactable, see `sitterInteractable` — and
+     * the nearer of it and the table wins.) So it
      * cannot be walked into, cannot be shoved out of its chair, and cannot
      * stand between the player and the tile the table's `[E]` is asking them
      * to stand on — the sitter is beside the board, and the approach is the
@@ -1073,6 +1111,8 @@ export abstract class DistrictScene extends BaseScene {
             driver.setIdle(seat.facing);
             sortMonByFeet(sprites.sprite, sprites.shadow);
             this.stationSitters.set(station.key, { ...sprites, driver });
+            const talk = sitterInteractable(this.descriptor.key, station, seat);
+            if (talk) this.addInteractable(talk, { ...sprites, driver, facing: seat.facing });
             // Staged mid-cutscene (the square's daily visitor arrives a
             // round-trip late), this one joins the others in hiding.
             if (this.cutsceneActive) {
@@ -1126,6 +1166,7 @@ export abstract class DistrictScene extends BaseScene {
      * the district's `openHubStation`. Runs the REAL handler, gates and all.
      */
     openDebugStation(key: string): Promise<void> {
+        if (isInteractableKey(key)) return this.interactWith(key).then(() => undefined);
         return this.openStation(key);
     }
 
@@ -1135,7 +1176,165 @@ export abstract class DistrictScene extends BaseScene {
     protected interactWithNearestStation(): void {
         if (!this.nearestTarget || this.dialogBusy || this.cutsceneActive) return;
         if (this.isUiCaptured()) return;
+        // An interactable's key is namespaced (`npc:` / `poi:`), so it is
+        // routed here and never reaches a subclass's `openStation`.
+        if (isInteractableKey(this.nearestTarget)) {
+            void this.interactWith(this.nearestTarget);
+            return;
+        }
         void this.openStation(this.nearestTarget);
+    }
+
+    // ─── interactables (district-interactables.ts) ───
+
+    /**
+     * Put a townsfolk or a point of interest on this map for this visit.
+     * `body` is its sprite, when it has one: the prompt hangs over it, a
+     * talk turns it to face the leader, an emote plays on it.
+     */
+    protected addInteractable(def: DistrictInteractable, body?: DistrictInteractableBody): void {
+        this.interactables.add(def, body);
+    }
+
+    /** Drop every interactable, and any emote bubble still up over one. */
+    protected clearInteractables(): void {
+        this.interactables.clear();
+        this.interactableBubbles?.destroyAll();
+    }
+
+    /**
+     * Press `[E]` at an interactable. Gated exactly as a station walk-up is
+     * (`dialogBusy`, `cutsceneActive`, `isUiCaptured()`), and checked again
+     * inside the runner, so the debug path cannot open one over a dialog.
+     */
+    protected interactWith(key: string): Promise<boolean> {
+        return runInteractable(this.interactables, key, this.interactableHost());
+    }
+
+    private interactableHost(): InteractableHost {
+        return {
+            blocked: () => this.dialogBusy || this.cutsceneActive || this.isUiCaptured(),
+            hasStation: key =>
+                this.stationPoints.has(key) ||
+                this.districtStations().some(station => station.key === key),
+            openStation: key => this.openStation(key),
+            day: () => this.interactableClock.gameDay(),
+            setBusy: busy => {
+                this.dialogBusy = busy;
+            },
+            faceLeader: key => this.faceInteractableToLeader(key),
+            say: async (lineKey, talk) => {
+                const speaker = talk.speaker;
+                await this.sayStory([
+                    {
+                        text: this.storyText(lineKey),
+                        ...(speaker
+                            ? {
+                                  speaker: {
+                                      dexNo: speaker.dexNo,
+                                      name: this.storyState.speciesName(speaker.species),
+                                      emotion: speaker.emotion ?? 'Normal',
+                                  },
+                              }
+                            : {}),
+                    },
+                ]);
+            },
+            emote: (key, emoteId) => {
+                const def = getEmoteDef(emoteId);
+                if (!def) return;
+                this.interactableEmoteStage().perform(key, def, this.storyText(emoteNameKey(emoteId)));
+            },
+        };
+    }
+
+    /** Turn a body to the leader; the returned call turns it back. */
+    private faceInteractableToLeader(key: string): (() => void) | null {
+        const body = this.interactables.bodyOf(key);
+        const leader = this.player?.sprite;
+        const driver = body?.driver;
+        if (!body || !driver || !leader || !body.sprite.active) return null;
+        driver.setIdle(deltaToDir(leader.x - body.sprite.x, leader.y - body.sprite.y));
+        return () => {
+            // The visit may have ended under the dialog; a destroyed sprite
+            // is not turned back.
+            if (body.sprite.active) driver.setIdle(body.facing);
+        };
+    }
+
+    /** Where an interactable's bubble hangs: over its head, or its point. */
+    private interactableAnchor(key: string): MapPoint | null {
+        const body = this.interactables.bodyOf(key);
+        if (body) return body.sprite.visible ? chatBubbleAnchor(body.sprite) : null;
+        const def = this.interactables.get(key);
+        return def ? { x: def.x, y: def.y } : null;
+    }
+
+    /**
+     * The scene emote stage an `emote` row plays on (`createSceneEmoteStage`,
+     * the hub's and the dungeon's one implementation), with a bubble layer of
+     * its own: a townsfolk's emote must not evict the ambient chatter's line.
+     * Made on first use, so a map nobody emotes on builds none of it.
+     */
+    private interactableEmoteStage(): EmoteStage {
+        if (this.interactableEmotes) return this.interactableEmotes;
+        const reducedMotion = prefersReducedMotion();
+        const bubbles = new ChatBubbleManager(
+            this,
+            (text, iconKey) =>
+                createSpeechBubble(this, text, {
+                    zoom: this.cameras.main?.zoom ?? this.descriptor.zoom,
+                    textSizeWorldPx: 8,
+                    depth: 62,
+                    maxWidthPx: 130,
+                    reducedMotion,
+                    ...(iconKey
+                        ? { icon: { key: iconKey, sizeWorldPx: BALANCE.emotePortraitWorldPx } }
+                        : {}),
+                }),
+            key => {
+                const sprite = this.interactables.bodyOf(key)?.sprite;
+                return sprite?.visible ? overheadStackFor(sprite) : null;
+            },
+        );
+        const emotes = createSceneEmoteStage({
+            scene: this,
+            bubbles,
+            portraits: this.portraits,
+            reducedMotion,
+            speaker: key => {
+                const body = this.interactables.bodyOf(key);
+                const driver = body?.driver;
+                return {
+                    // Idled back to its OWN facing afterwards — the driver
+                    // does not report one, and 'down' would turn a sitter
+                    // away from its board.
+                    driver: driver
+                        ? {
+                              playNamed: (anim, dir) => driver.playNamed(anim, dir as Direction8),
+                              setIdle: dir => driver.setIdle(dir as Direction8),
+                              direction: body.facing,
+                          }
+                        : null,
+                    head: this.interactableAnchor(key),
+                    spriteId: driver?.spriteId ?? null,
+                    hasAnimation: name => driver?.hasAnimationInManifest(name) ?? false,
+                };
+            },
+        });
+        const follow = () => bubbles.updatePositions(key => this.interactableAnchor(key));
+        this.events.on('postupdate', follow);
+        this.events.once('shutdown', () => {
+            this.events.off('postupdate', follow);
+            bubbles.destroyAll();
+            if (this.interactableBubbles === bubbles) {
+                this.interactableBubbles = undefined;
+                this.interactableEmotes = undefined;
+            }
+        });
+        this.interactableBubbles = bubbles;
+        this.interactableEmotes = emotes;
+        return emotes;
     }
 
     /**
@@ -1276,16 +1475,31 @@ export abstract class DistrictScene extends BaseScene {
 
     // ─── the walk-up prompt ───
 
-    /** Walk-up targets on this map; nearest within the radius wins. */
+    /**
+     * Walk-up targets on this map — the stations and this visit's
+     * interactables, in one list; nearest within the radius wins.
+     */
     protected promptTargets(): DistrictPromptTarget[] {
-        return this.districtStations().map(station => ({
-            key: station.key,
-            ...this.stationPoint(station),
-        }));
+        return [
+            ...this.districtStations().map(station => ({
+                key: station.key,
+                ...this.stationPoint(station),
+            })),
+            ...this.interactables.targets(),
+        ];
     }
 
     /** The prompt text for a target, WITHOUT the `[E]`. */
     protected promptLabel(key: string): string {
+        if (isInteractableKey(key)) {
+            const label = this.interactables.get(key)?.label;
+            return label
+                ? this.storyText(
+                      label.key,
+                      resolveLabelParams(label, species => this.storyState.speciesName(species)),
+                  )
+                : '';
+        }
         const station = this.districtStations().find(candidate => candidate.key === key);
         return station ? this.stationPromptLabel(station) : '';
     }
@@ -1318,7 +1532,8 @@ export abstract class DistrictScene extends BaseScene {
         const prompt = this.interactPrompt;
         const player = this.player?.sprite;
         const npc = this.promptAnchor && this.nearestTarget
-            ? this.stationNpcs.get(this.nearestTarget)?.sprite
+            ? (this.stationNpcs.get(this.nearestTarget) ??
+                  this.interactables.bodyOf(this.nearestTarget))?.sprite
             : undefined;
         const entity = this.promptAnchor ? npc : player;
         if (entity && !entity.visible) prompt?.setVisible(false);
@@ -1800,6 +2015,7 @@ export abstract class DistrictScene extends BaseScene {
         this.chatterLayer = undefined;
         this.stationNpcs.clear();
         this.stationSitters.clear();
+        this.clearInteractables();
         this.swappableKeepers.clear();
         this.keeperSwapping = false;
         this.ghostLayer?.reset();

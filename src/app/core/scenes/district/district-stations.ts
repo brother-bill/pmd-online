@@ -1,6 +1,7 @@
 import type { TownFeatureId } from '../../../shared/config/town-features';
 import type { HubCastId } from '../../../shared/config/hub-chatter';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { InteractableTalk } from './district-interactables';
 
 /**
  * A townsfolk SEATED at a station's table (doc 26 §2, doc 32 §3).
@@ -38,6 +39,14 @@ export interface StationSitter {
     dy: number;
     /** Which way they look while sitting — at the board, not at the player. */
     facing: Direction8;
+    /**
+     * What they say when walked up to, if anything. Declared here, the sitter
+     * becomes an interactable at its seat (`sitterInteractable`): "Talk to
+     * <species>", with the sitter's own portrait unless `speaker` names
+     * another. The table's own prompt is untouched — the two are separate
+     * walk-up targets and the nearer one wins.
+     */
+    talk?: Omit<InteractableTalk, 'kind'>;
 }
 
 /**
