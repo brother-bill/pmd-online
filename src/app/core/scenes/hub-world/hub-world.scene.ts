@@ -20,6 +20,14 @@ import {
     SQUARE_STATIONS,
     VISITOR_POINT,
 } from './square-stations';
+import {
+    SQUARE_POIS,
+    SQUARE_TOWNSFOLK,
+    poiInteractable,
+    townsfolkInteractable,
+    townsfolkSpriteId,
+} from './square-pois';
+import type { SquareTownsfolk } from './square-pois';
 import type { RoadSignpost, SquareRoad, SquareStationKey } from './square-stations';
 import { Scenes } from '../../../shared/enums/scenes';
 import { AppEvents } from '../../../shared/events';
@@ -65,6 +73,7 @@ import { MissionPlanAnswerService } from '../../services/party/mission-plan-answ
 import { HUB_BGM, STORY_BGM } from '../../../shared/config/music-registry';
 import {
     HUB_PLAYER_ANIMATIONS,
+    HUB_STATION_ANIMATIONS,
     animationsForMoves,
 } from '../../../shared/config/sprite-animation-sets';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
@@ -444,6 +453,9 @@ export class HubWorldScene extends DistrictScene {
 
         await this.createStations();
         if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
+        // The landmarks are painted already, so they answer from the first
+        // frame; the townsfolk join them as their sprites arrive.
+        for (const poi of SQUARE_POIS) this.addInteractable(poiInteractable(poi));
         this.guildLight = new SquareGuildLight(this, () => this.stationNpcs.get('guild')?.sprite,
             sprite => this.registerLightAnchor(sprite));
 
@@ -516,6 +528,9 @@ export class HubWorldScene extends DistrictScene {
         // one is a separate atlas fetch, so holding the fade-in on them would
         // trade a visible delay for a flower.
         void this.trackDebugLifecycle(this.createAmbientProps(), false, 'ambient props');
+        // …and the townsfolk (#1887), on the same terms: the square works
+        // without any of them, and each is an atlas fetch.
+        void this.trackDebugLifecycle(this.createTownsfolk(), false, 'townsfolk');
         // …and the river, on the same terms (W6): the painting already shows
         // it standing still, so nothing waits on it.
         void this.trackDebugLifecycle(this.createRiver(), false, 'river');
@@ -928,6 +943,70 @@ export class HubWorldScene extends DistrictScene {
             sprite.setDepth(prop.depth ?? ambientPropDepth(sprite.y + sprite.displayHeight / 2));
             playAnimatedProp(sprite, handle, { phase: index, reducedMotion });
             this.registerLightingArt({ sprite, kind: 'surface' });
+        }
+    }
+
+    // ─── the townsfolk (#1887, square-pois.ts) ───
+
+    /**
+     * Stand the square's neighbours beside the roads, and make each one
+     * talkable once they are there.
+     *
+     * One Idle group apiece, like a keeper (they stand; nobody walks them),
+     * y-sorted by their feet like everything else with feet (W8), and no
+     * collider: each stands on a verge the walker cannot reach, so there is
+     * nothing to bump into or trade places with. Registered as an
+     * interactable only once the sprite is up — a prompt naming somebody who
+     * is not drawn would be a prompt over empty grass.
+     *
+     * Silent on failure, the way the Guild Grounds' townsfolk are: one absent
+     * neighbour is a quieter square, never an error.
+     */
+    private async createTownsfolk(): Promise<void> {
+        const visitId = this.hubVisitId;
+        for (const row of SQUARE_TOWNSFOLK) {
+            if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
+            await this.createTownsfolkOne(row, visitId);
+        }
+    }
+
+    private async createTownsfolkOne(row: SquareTownsfolk, visitId: number): Promise<void> {
+        try {
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                townsfolkSpriteId(row),
+                row.species,
+                { animations: HUB_STATION_ANIMATIONS },
+            );
+            // The instance is reused across transitions: a load that lands
+            // after the player left must not stand somebody in this visit.
+            if (!manager || !this.scene.isActive() || visitId !== this.hubVisitId) return;
+            const driver = new PMDAnimationDriver(this, manager);
+            const sprites = driver.initSprites(row.x, row.y);
+            driver.ensureAnimations();
+            driver.setIdle(row.facing);
+            sortMonByFeet(sprites.sprite, sprites.shadow);
+            // Arriving mid-cutscene, they wait in the wings with the others.
+            if (this.cutsceneActive) {
+                sprites.sprite.setVisible(false);
+                sprites.shadow.setVisible(false);
+            }
+            this.addInteractable(townsfolkInteractable(row), { ...sprites, driver, facing: row.facing });
+        } catch {
+            /* one absent neighbour is a quieter square, never an error */
+        }
+    }
+
+    /**
+     * A story scene stages its own cast, so the townsfolk step out with the
+     * tables' sitters and come back with them — an awakening on the
+     * crossroads does not need Jigglypuff singing through it.
+     */
+    protected override setStationSittersVisible(visible: boolean): void {
+        super.setStationSittersVisible(visible);
+        for (const [, body] of this.interactables.bodies()) {
+            body.sprite.setVisible(visible);
+            body.shadow.setVisible(visible);
         }
     }
 

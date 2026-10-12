@@ -1,0 +1,312 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import OBSTACLES from '../../../../testing/fixtures/hub-obstacles.json';
+import NORTH from '../../../../../public/maps/north.json';
+import SOUTH from '../../../../../public/maps/south.json';
+import SQUARE from '../../../../../public/maps/square.json';
+import { mapReach } from '../../../../testing/station-reach';
+import type { MapReach, ObstacleFixture, PromptTarget } from '../../../../testing/station-reach';
+import { DAILY_VISITOR_PERSONAS } from '../../../shared/config/daily-visitor';
+import { getEmoteDef } from '../../../shared/config/emote-registry';
+import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { TALK_TO_KEY, isInteractableKey, pickTalkLine } from '../district/district-interactables';
+import type { DistrictInteractable } from '../district/district-interactables';
+import { WALKER_FEET_DY } from '../district/district-plumbing';
+import { NORTH_STATIONS } from '../district/guild-grounds-stations';
+import { SOUTH_STATIONS } from '../district/landing-stations';
+import {
+    SQUARE_POIS,
+    SQUARE_TOWNSFOLK,
+    poiInteractable,
+    townsfolkInteractable,
+    townsfolkSpriteId,
+} from './square-pois';
+import { HUB_DESCRIPTOR, SQUARE_STATIONS, VISITOR_POINT } from './square-stations';
+
+/**
+ * The square's townsfolk and landmarks (#1887): each one can be walked up
+ * to, none of them crowds a counter, and every one is its own.
+ *
+ * The geometry runs on the same flood `hub-station-reach.spec.ts` uses —
+ * the shipped `obstacles` layer, frozen by `pnpm run emit:map-obstacles hub`
+ * — and asks the walk-up prompt's own question (`promptAt`, the scene's
+ * `nearestWithin`) of the whole square at once: stations, the daily
+ * visitor's spot and every row in `square-pois.ts`.
+ */
+
+const REACH: MapReach = mapReach(OBSTACLES as ObstacleFixture, HUB_DESCRIPTOR.spawnDefault);
+
+const STATIONS: PromptTarget[] = [
+    ...SQUARE_STATIONS.map(station => ({ key: station.key, x: station.x, y: station.y })),
+    { key: 'visitor', ...VISITOR_POINT },
+];
+
+const ROWS: DistrictInteractable[] = [
+    ...SQUARE_TOWNSFOLK.map(townsfolkInteractable),
+    ...SQUARE_POIS.map(poiInteractable),
+];
+
+const ALL: PromptTarget[] = [...STATIONS, ...ROWS.map(row => ({ key: row.key, x: row.x, y: row.y }))];
+
+/** Every standable sprite position on the square, at the flood's 2px. */
+const GROUND: { x: number; y: number }[] = (() => {
+    const points: { x: number; y: number }[] = [];
+    for (let y = 0; y < OBSTACLES.mapHeight; y += 2) {
+        for (let x = 0; x < OBSTACLES.mapWidth; x += 2) {
+            if (REACH.standable({ x, y })) points.push({ x, y });
+        }
+    }
+    return points;
+})();
+
+/** How many standable spots the prompt names each key from. */
+function offeredGround(targets: readonly PromptTarget[]): Map<string, number> {
+    const counts = new Map<string, number>();
+    for (const point of GROUND) {
+        const key = REACH.promptAt(point, targets);
+        if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+}
+
+function readPack(lang: string): Record<string, unknown> {
+    return JSON.parse(
+        readFileSync(join(process.cwd(), `public/i18n/${lang}.json`), 'utf8'),
+    ) as Record<string, unknown>;
+}
+
+function lookup(pack: Record<string, unknown>, key: string): unknown {
+    return key
+        .split('.')
+        .reduce<unknown>(
+            (node, part) =>
+                node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined,
+            pack,
+        );
+}
+
+/** Every i18n key a row can show: its prompt name and its lines. */
+function rowKeys(row: DistrictInteractable): string[] {
+    const keys = row.label.key === TALK_TO_KEY ? [] : [row.label.key];
+    if (row.response.kind === 'talk') keys.push(...row.response.lines);
+    return keys;
+}
+
+function speciesOnMap(map: { layers: { name: string; objects?: unknown[] }[] }): string[] {
+    const npcs = map.layers.find(layer => layer.name === 'NPCs')?.objects ?? [];
+    return (npcs as { properties?: { name: string; value: unknown }[] }[])
+        .map(npc => npc.properties?.find(prop => prop.name === 'species')?.value)
+        .filter((species): species is string => typeof species === 'string');
+}
+
+describe('square townsfolk and points of interest (#1887)', () => {
+    describe('content', () => {
+        it('is dense: eight townsfolk and seven landmarks, in every quarter of the square', () => {
+            expect(SQUARE_TOWNSFOLK.length).toBeGreaterThanOrEqual(8);
+            expect(SQUARE_POIS.length).toBeGreaterThanOrEqual(7);
+            // Quarters split at the crossroads stone, the square's middle.
+            const centre = SQUARE_POIS.find(poi => poi.id === 'crossroads')!;
+            const quarters = new Map<string, number>();
+            for (const row of [...SQUARE_TOWNSFOLK, ...SQUARE_POIS]) {
+                if (row === centre) continue;
+                const quarter = `${row.y < centre.y ? 'N' : 'S'}${row.x < centre.x ? 'W' : 'E'}`;
+                quarters.set(quarter, (quarters.get(quarter) ?? 0) + 1);
+            }
+            for (const quarter of ['NW', 'NE', 'SW', 'SE']) {
+                expect(quarters.get(quarter) ?? 0, quarter).toBeGreaterThanOrEqual(3);
+            }
+        });
+
+        it('namespaces every key under the square, never as a station', () => {
+            const keys = ROWS.map(row => row.key);
+            expect(new Set(keys).size).toBe(keys.length);
+            for (const key of keys) {
+                expect(isInteractableKey(key), key).toBe(true);
+                expect(key.split(':')[1], key).toBe(HUB_DESCRIPTOR.key);
+                expect(STATIONS.some(station => station.key === key)).toBe(false);
+            }
+        });
+
+        it('casts species nobody else in town plays', () => {
+            const species = SQUARE_TOWNSFOLK.map(row => row.species.toLowerCase());
+            expect(new Set(species).size).toBe(species.length);
+            const taken = new Set(
+                [
+                    ...[...SQUARE_STATIONS, ...NORTH_STATIONS, ...SOUTH_STATIONS].flatMap(station => [
+                        station.npcName,
+                        station.sitter?.npcName,
+                    ]),
+                    ...DAILY_VISITOR_PERSONAS.map(persona => persona.species),
+                    ...speciesOnMap(NORTH),
+                    ...speciesOnMap(SOUTH),
+                ]
+                    .filter((name): name is string => !!name)
+                    .map(name => name.toLowerCase()),
+            );
+            for (const name of species) expect(taken.has(name), name).toBe(false);
+        });
+
+        it('loads a real sprite for every townsfolk, by its own dex number', () => {
+            for (const row of SQUARE_TOWNSFOLK) {
+                const info = getPMDSpriteInfo(row.species);
+                expect(info.hasSprite, row.species).toBe(true);
+                expect(townsfolkSpriteId(row), row.species).toBe(info.spriteId);
+            }
+        });
+
+        it('gives every row its own lines, in all three packs', () => {
+            const packs = ['en', 'es', 'ja'].map(lang => [lang, readPack(lang)] as const);
+            const seen = new Set<string>();
+            for (const row of ROWS) {
+                for (const key of rowKeys(row)) {
+                    expect(seen.has(key), `${key} is used twice`).toBe(false);
+                    seen.add(key);
+                    for (const [lang, pack] of packs) {
+                        const text = lookup(pack, key);
+                        expect(typeof text === 'string' && text.trim().length > 0, `${lang}: ${key}`).toBe(
+                            true,
+                        );
+                    }
+                }
+            }
+        });
+
+        it('says something on every walk-up: two lines or more, or a known emote', () => {
+            for (const row of ROWS) {
+                const response = row.response;
+                if (response.kind === 'talk') {
+                    expect(response.lines.length, row.key).toBeGreaterThanOrEqual(2);
+                } else {
+                    expect(response.kind, row.key).toBe('emote');
+                    if (response.kind === 'emote') expect(getEmoteDef(response.emoteId), row.key).toBeDefined();
+                }
+            }
+        });
+    });
+
+    describe('as interactables', () => {
+        it('names a townsfolk "Talk to <species>" and speaks with their own face', () => {
+            const lotad = SQUARE_TOWNSFOLK.find(row => row.id === 'lotad')!;
+            const row = townsfolkInteractable(lotad);
+            expect(row.key).toBe(`npc:${HUB_DESCRIPTOR.key}:lotad`);
+            expect(row.label).toEqual({ key: TALK_TO_KEY, speciesParams: { name: 'Lotad' } });
+            expect(row.response).toMatchObject({ kind: 'talk', speaker: { species: 'Lotad', dexNo: 270 } });
+        });
+
+        it('passes an emote townsfolk through untouched', () => {
+            const jigglypuff = SQUARE_TOWNSFOLK.find(row => row.id === 'jigglypuff')!;
+            expect(townsfolkInteractable(jigglypuff).response).toEqual({ kind: 'emote', emoteId: 'emoji.note' });
+        });
+
+        it('names a landmark by its own key and narrates it with no face', () => {
+            const crossroads = SQUARE_POIS.find(row => row.id === 'crossroads')!;
+            const row = poiInteractable(crossroads);
+            expect(row.key).toBe(`poi:${HUB_DESCRIPTOR.key}:crossroads`);
+            expect(row.label).toEqual({ key: 'story.square.poi.crossroads.name' });
+            expect(row.response).toEqual({
+                kind: 'talk',
+                lines: crossroads.lines,
+                faceSpeaker: false,
+            });
+        });
+
+        it('picks lines deterministically: in order per visit, by day for the gossips', () => {
+            const crossroads = poiInteractable(SQUARE_POIS.find(row => row.id === 'crossroads')!);
+            if (crossroads.response.kind !== 'talk') throw new Error('crossroads is a talk');
+            const at = (talks: number) =>
+                pickTalkLine(crossroads.response as never, { key: crossroads.key, talks, day: '2026-10-12' });
+            expect([at(0), at(1), at(2)]).toEqual([
+                'story.square.poi.crossroads.1',
+                'story.square.poi.crossroads.2',
+                'story.square.poi.crossroads.1',
+            ]);
+
+            const pachirisu = townsfolkInteractable(SQUARE_TOWNSFOLK.find(row => row.id === 'pachirisu')!);
+            if (pachirisu.response.kind !== 'talk') throw new Error('pachirisu is a talk');
+            expect(pachirisu.response.pick).toBe('daily');
+            const today = (talks: number, day: string) =>
+                pickTalkLine(pachirisu.response as never, { key: pachirisu.key, talks, day });
+            expect(today(0, '2026-10-12')).toBe(today(5, '2026-10-12'));
+        });
+    });
+
+    describe('on the map', () => {
+        it('offers every row somewhere a player can walk to', () => {
+            const ground = offeredGround(ALL);
+            for (const row of ROWS) {
+                // More than a sliver: the least today is Lotad, offered from
+                // the bridge's north half only (59 spots of the flood's 2px).
+                expect(ground.get(row.key) ?? 0, row.key).toBeGreaterThanOrEqual(40);
+                const spot = REACH.promptSpot(row.key, ALL);
+                expect(spot, `${row.key} is never offered`).not.toBeNull();
+                // Close enough that the prompt reads as being ABOUT the thing:
+                // the furthest today is the mailbox, 43px over its hedge.
+                expect(Math.hypot(spot!.x - row.x, spot!.y - row.y), row.key).toBeLessThanOrEqual(48);
+            }
+        });
+
+        it('stands every townsfolk off the road, so nobody is walked through', () => {
+            for (const row of SQUARE_TOWNSFOLK) {
+                expect(REACH.standable(row), row.id).toBe(false);
+            }
+        });
+
+        it('stands no townsfolk with their feet on a tree crown or a hedge', () => {
+            // The `canopy` layer is every crown and hedge the painting draws
+            // (`hub-ambient-props.spec.ts`). Judged at the FEET, the row the
+            // sprite stands on and sorts by: Jigglypuff's body overlaps the
+            // lone tree's trunk, which is what standing under a tree looks like.
+            const canopy = (SQUARE.layers.find(layer => layer.name === 'canopy')?.objects ?? []) as {
+                x: number;
+                y: number;
+                width: number;
+                height: number;
+            }[];
+            expect(canopy.length).toBeGreaterThan(0);
+            for (const row of SQUARE_TOWNSFOLK) {
+                const feet = { x: row.x, y: row.y + WALKER_FEET_DY };
+                const on = canopy.some(
+                    rect =>
+                        feet.x >= rect.x &&
+                        feet.x <= rect.x + rect.width &&
+                        feet.y >= rect.y &&
+                        feet.y <= rect.y + rect.height,
+                );
+                expect(on, row.id).toBe(false);
+            }
+        });
+
+        it('keeps clear of every counter and of the visitor', () => {
+            // A keeper is a 32px sprite with a label over it; 40px keeps a
+            // neighbour from being drawn into either. The closest today is
+            // the crossroads stone, 42px from the visitor on its rim.
+            for (const row of ROWS) {
+                for (const station of STATIONS) {
+                    expect(
+                        Math.hypot(row.x - station.x, row.y - station.y),
+                        `${row.key} ↔ ${station.key}`,
+                    ).toBeGreaterThanOrEqual(40);
+                }
+            }
+        });
+
+        it("takes no counter's best spot, and leaves every counter most of its ground", () => {
+            const before = offeredGround(STATIONS);
+            const after = offeredGround(ALL);
+            for (const station of STATIONS) {
+                expect(REACH.promptSpot(station.key, ALL), station.key).toEqual(
+                    REACH.promptSpot(station.key, STATIONS),
+                );
+                // Measured when placed: the guild and the visitor keep the
+                // least, 80%, with the crossroads stone between them.
+                const kept = (after.get(station.key) ?? 0) / (before.get(station.key) ?? 1);
+                expect(kept, station.key).toBeGreaterThanOrEqual(0.7);
+            }
+            // The Kecleon brothers split one alcove to the pixel
+            // (`hub-station-reach.spec.ts`); nothing here may move that line.
+            expect(after.get('shop')).toBe(before.get('shop'));
+            expect(after.get('tmshop')).toBe(before.get('tmshop'));
+        });
+    });
+});
