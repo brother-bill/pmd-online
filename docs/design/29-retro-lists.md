@@ -115,7 +115,7 @@ scrolling, and paging it would be worse than the scrollbar.
 | `home-visit-dialog` | `.tab-panel` | chooser | **cursor list — shipped, §7b.** One button a card; the Directory's two lists became one with the live peers pinned first |
 | `bulletin-board-dialog` | `.tab-panel` | chooser | **cursor list — shipped, §7b.** One control a row; the five tabs share one list, the action column moved beside the text to make the cards uniform, and the pinned notes stay prose OUTSIDE the list |
 | `trade-post-dialog` | `.tab-panel` | chooser ×3 of 5 tabs | **cursor lists — shipped, §7b.** Stall / Vault / Imports window; the Market is a sortable data table with its OWN keyset pager and Parcels has two-control rows (§7a's grid case) — both keep the body scroll |
-| `team-management-dialog` | `.roster-list` | chooser, multi-control rows | **Aria grid + measured window — shipped, §6b.** Two columns since 2026-09-21: the row's five actions became a menu anchored to it (§7c) |
+| `team-management-dialog` | `.roster-list` | chooser, multi-control rows | **icon grid, external pages — shipped, §6f** (an Aria grid of rows first, §6b). A party strip over a box of `PokemonIconComponent` cells; the box's measured window is the store's page size, and a press opens the row menu (§7c) |
 | `storage-dialog` | `.rows.bag` + `.rows.vault` | chooser ×2 | **icon grid — shipped, §6c** (was two cursor lists, §7b). One `appPmdIconGrid` per tab; the locked bin is still the vault grid's tail rather than a third rail, now a flag on a cell |
 | `pokemon-selector-dialog` | `.pokemon-items`, `.pokemon-details` | chooser + prose | **cursor list + a kept scrollbar — shipped, §7b.** The chooser windows; the details pane beside it is prose and keeps scrolling (§8) |
 | `home-editor` palette | `.rows` | chooser ×2 | **cursor list — shipped, §7b.** Palette and swatches both; `arrowsOut="pass"` because there is no dialog walk to decline Left/Right to |
@@ -695,6 +695,11 @@ separate ticket over ~20 dialogs, with the fallback-glyph caveat in
 
 ## §6b The second adopter: `team-management-dialog` (2026-09-14)
 
+> **Superseded 2026-10-12 by §6f** — the register is a box of icons now,
+> and `PmdGridWindowDirective` was retired with its rows. This section is
+> the record of why the rows became a grid at all, and its three playtest
+> reports are still fenced, against the box.
+
 **Why this one, and why it could not be a cursor list.** The owner filed
 three reports against the Team & Guild Register on 2026-09-14 and they are
 one defect — *the list is not a list to the keyboard or the pad*:
@@ -1118,7 +1123,7 @@ The sweep that produced the adopter list:
 | Home editor catalogue + swatches (`home-editor`) | cursor list, the row IS the label | none to show |
 | Wardrobe (`wardrobe-dialog`) | cursor list, the row IS the label ("Hat: Straw Hat") | none to show |
 | Move relearner (`move-relearner-dialog`) | `LibGameMenu`, `option.description` rendered by the menu itself | n/a — the menu keeps its description beside its rows |
-| Guild register (`team-management-dialog`) | `PmdGridWindowDirective` + a row MENU (§7c) | follow-up: its rows carry their own facts, so a popout would need a `PmdHoverDetail` per row rather than per cursor |
+| Guild register (`team-management-dialog`) | icon grid (external pages) → a detail pane beside it, under it in portrait | ✅ popout + portrait pane, since it became a box (§6f) |
 
 So the pattern's home is the icon grid: three surfaces put an item's words in
 a footer, and all three now put them next to the item as well.
@@ -1230,6 +1235,110 @@ is false. The overlap is then exactly the deficit, which is what CDK's own
 
 ---
 
+## §6f The fourth adopter: the Register's box (`team-management-dialog`, 2026-10-12)
+
+**Why this one.** The owner's 2026-09-20 request (§6c) named "pokemon and
+items in storage". Items, residents and the shop became icon grids that
+week; the Pokémon storage did not, because it is not `storage-dialog` at all
+— Pokémon left that dialog on 2026-07-21 — but the Guild Register at
+Chansey's desk, the one roster surface in the game with a thousand rows
+behind it. Each was a two-column grid row (a Set-free checkbox, then a wide
+button with portrait, slot chip, species, Lv, held item, seal and a stat
+line), and at 48 authored px a row the 1080p desktop showed about three of
+them.
+
+**What it is now — mainline box storage:**
+
+- **A party strip over a box.** The strip is the party (leader first, then
+  each party slot), the box everyone resting (`partySlot === -1`). Both are
+  rows of the same cell: `PokemonIconComponent`
+  (`shared/components/pokemon-icon/`), a portrait with an `Lv` badge and a
+  glyph for each fact a mainline box shows on the icon — ✨ shiny, a gem (or
+  the bag's 🔒 when a Sticky Trap glued it on) for a held item, the guild
+  seal's rosette, a `LEAD` / `P1` word chip — and, in select mode, a ✓ and a
+  dashed frame for a marked cell or an ⚓ for a story anchor. Every one is a
+  shape or a word (1.4.1), and the face is `aria-hidden`, because the cell's
+  own name already says it: *"Pikachu, level 12, shiny, registered, holding
+  Oran Berry"*.
+- **Details only for the cursor's Pokémon.** One pane — name, Lv, slot,
+  types, ability, held item, the seal with its origin and date, the stat
+  line — BESIDE the box on a wide screen and UNDER it on a portrait phone
+  (`PmdPointerMediaService.portraitDetail`, storage's rule), plus the §6d
+  hover card off the same cursor. Before anyone has been pointed at, the
+  pane describes the leader: a blank pane on open is a pane that has to be
+  explained.
+- **A press opens the row menu it always opened** (§7c): Info / Lead /
+  Join or Rest / Give or Take / Feed, anchored to the CELL, focus back on
+  the cell when it closes. Info still swaps the box for the details
+  sub-panel, and Back focuses the cell it came from — found by id, because
+  the box was re-created under the panel.
+- `size="full"`, as every icon grid is (§6c), and a 48px cell rather than
+  residents' 44: four corner markers on 44 left the portrait 26px wide.
+
+**Paging stays in the database — the icon grid's external mode.** The box
+cannot be `appPmdIconGrid` as §6c built it: that directive slices a list it
+holds, and the register holds one page of `RosterQueryStore` at a time
+(doc 28 §7, one store shape). So the directive grew a second mode, bound as
+`[appPmdIconGridPages]`:
+
+- `items` IS the current page. The directive still measures columns × rows
+  and still owns the cursor inside the page; the measured fit goes OUT as
+  `(windowFit)` to `RosterQueryStore.setPageSize`, so one data page is one
+  screen of icons and "Page 3 / 20" describes what is on it.
+- Every page turn comes back IN through the consumer's `pageBy`: PgUp/PgDn
+  and LT/RT through `PageOwnerService` (the grid is the pane's page owner,
+  so the box pages with focus on the tab, a filter or Close — no focus
+  step), the rail's chevrons (routed through the grid so they are the same
+  code path), and an arrow pushed past the page's edge, which lands on the
+  new page's edge row in the column it was travelling in.
+- **Only a MEASURED fit is emitted, never the `BALANCE.iconGrid*`
+  fallback.** The box is re-created on every tab switch and every Info/Give
+  return, and a fallback emit would reset the store to page one each time;
+  a measured one re-measures the same box and `setPageSize` no-ops on an
+  unchanged number, so the page survives.
+- "Was focus in the grid?" is read BEFORE the turn. The new page's cells
+  replace the old ones, so by the time the data is back the focused cell is
+  gone and asking then always says no.
+
+`PmdGridWindowDirective` lost its only consumer with this and was
+**retired** (§6b's `(rowFit)` / `(declined)` seam). The icon grid is now the
+one grid window helper, in two modes; §7a's rule did not change, because
+"never a third" was always about who owns the cursor.
+
+**The strip is a one-row `ngGrid`, deliberately NOT a second icon grid.** An
+icon grid registers as a page owner, and `PageOwnerService` falls back to the
+FIRST owner in document order — the strip, which has nothing to page — so
+LT/RT would have stopped paging the box. It is a plain `ngGrid` (one tab
+stop) whose clamped arrows go to `DialogService.walkFocus`: Down walks on to
+the box, Up to the header, Left/Right off either end onward — never a dead
+press on a pad, which has no Tab.
+
+**Set free: a select mode.** The checkbox column went with the rows. The
+footer's **Select** toggle (`aria-pressed`) makes a press mark a cell
+instead of opening its menu — the cell becomes a toggle button with
+`aria-pressed`, a ✓ and a dashed frame, and "selected to set free" in its
+name — and **Set free (n)** releases every mark after the one confirmation
+doc 28 §6 requires (sealed count included). Marks survive page turns, which
+is the point of marking in a box; leaving select mode clears them. The hero
+and the partner cannot be marked: in select mode their cells are
+`aria-disabled` with an ⚓, their name says why, and a press says it again in
+the notice line.
+
+**Unchanged:** the filters (the store's base is now `shelf: 'storage'`, which
+"Clear filters" returns to and the filter count does not count), the sort,
+the Team/Register tabs, the rail in the footer, every action and every save
+call (`moveToParty` / `moveToStorage` / `setLeader` / `removeFromRoster`).
+**No schema change** — named boxes would need a field and a migration, and
+this is not that ticket.
+
+**Follow-ups.** Three older Pokémon faces are hand-rolled subsets of
+`PokemonIconComponent` and should adopt it: `home-residents-dialog` (`.icon`
++ `.level`), `travelling-pokemon-pane` and `partner-select-dialog`.
+`scripts/probe-register-keys.cjs` walks the row markup and needs porting to
+the box before it is run again.
+
+---
+
 ## §7a Which pattern a dialog picks
 
 One rule, and it is about the ROW, not about the list:
@@ -1237,8 +1346,8 @@ One rule, and it is about the ROW, not about the list:
 | The row holds | Pattern | Who owns the arrows |
 |---|---|---|
 | exactly one control | `appPmdCursorList` + `appPmdCursorRow` | the directive (`data-pmd-arrow-owner`) |
-| two or more controls | `@angular/aria` `ngGrid` + `appPmdGridWindow` | the Aria grid (`role="grid"`) |
-| a row of ICON cells (the same grid case, N controls) | `@angular/aria` `ngGrid` + `appPmdIconGrid` (§6c) | the Aria grid (`role="grid"`) |
+| two or more controls | `@angular/aria` `ngGrid` (+ a window helper; `appPmdGridWindow` did it until 2026-10-12) | the Aria grid (`role="grid"`) |
+| a row of ICON cells (the same grid case, N controls) | `@angular/aria` `ngGrid` + `appPmdIconGrid` (§6c; `[appPmdIconGridPages]` when the data is paged elsewhere, §6f) | the Aria grid (`role="grid"`) |
 | MANY actions, or any at phone width (§7c) | the row is one control; the actions are a `app-pmd-row-menu` | the menu (`data-pmd-arrow-owner`) |
 | nothing interactive (a transcript, prose) | neither — it keeps its scrollbar (§8) | nobody |
 
@@ -1246,10 +1355,13 @@ The fourth row is not a fifth roving model — it is a way of MOVING a row
 from the second row of this table to the first. See §7c.
 
 **There is no third roving model, and adding one is the failure mode this
-table exists to prevent.** The table's last two rows are ONE model with two
-window helpers — `appPmdGridWindow` reports a fit to a consumer whose data is
-paged elsewhere, `appPmdIconGrid` owns the window itself — and that
-distinction is about who counts the rows, never about who owns the cursor.
+table exists to prevent.** The table's grid rows are ONE model. It had two
+window helpers — `appPmdGridWindow` reported a fit to a consumer whose data
+is paged elsewhere, `appPmdIconGrid` owned the window itself — and since
+2026-10-12 it has one, the icon grid in two modes (§6f): it owns the window
+for a list in hand and reports it for a list paged elsewhere. That
+distinction was always about who counts the rows, never about who owns the
+cursor.
 All the patterns share the same two seams:
 
 - `DialogService.arrowOwner` matches `[role="grid"], [data-pmd-arrow-owner]`
@@ -1484,10 +1596,11 @@ into a box built for one line.
 **Outstanding: the Parcels desk.** It is the one row in §1's table this
 sweep did not settle, and it is left undone on purpose rather than by
 running out of road. Its rows carry Accept **and** Decline, which §7a sends
-to `ngGrid` + `appPmdGridWindow` — and that directive reports a `(rowFit)`
-for the consumer to feed to a data pager, which is what the register has and
-the Post's parcels (a plain in-memory array) do not. Closing it means either
-teaching `PmdGridWindowDirective` to window an array itself, or moving the
+to `ngGrid` + a window helper — and the one that existed then
+(`appPmdGridWindow`, retired 2026-10-12, §6f) reported a `(rowFit)` for the
+consumer to feed to a data pager, which is what the register had and the
+Post's parcels (a plain in-memory array) do not. Closing it means either
+a grid helper that windows an array of multi-control ROWS, or moving the
 parcel actions into a sub-panel the way the register moved Info and Give
 (§6b) so the row has one control and can be a cursor list. That is a design
 decision with two real answers, which is exactly the shape §7 calls "Tier 2,
@@ -1559,7 +1672,7 @@ change, per §5.3; `walkFocus` is public.
 **`dialog-scroll-ownership.spec.ts`**: `scroll="none"` sets `.scroll-none`
 and its CSS rule exists *as its own selector*; the consumer audit's third
 branch, whose regex matches EITHER windowing directive (`appPmdCursorList`
-or `appPmdGridWindow`) — a dialog that windows with the grid and is not
+or `appPmdIconGrid`; `appPmdGridWindow` until it was retired, §6f) — a dialog that windows with the grid and is not
 recognised falls into the "no scroller ⇒ must not declare `[scroll]`"
 branch and fails for the wrong reason.
 
@@ -1642,6 +1755,29 @@ role. It is unverified, not verified-green.
       threads and every case fails to launch, which looks nothing like a
       selector break and wastes a full run.
 
+### Adopter #4 — the Register's box (2026-10-12, §6f)
+
+- [x] `PmdIconGridDirective` external pages: `[appPmdIconGridPages]`,
+      `(windowFit)` (measured only), page turns delegated, focus landing
+      read before the turn; `pmd-icon-grid.spec.ts` (moved out of the
+      retired grid-window spec, plus the external-mode cases)
+- [x] `PmdGridWindowDirective` retired with its spec; `focusCellInRow` with it
+- [x] `RosterQueryStore` base filters (`shelf: 'storage'`) and
+      `activeFilterCount(filters, base)`
+- [x] `PokemonIconComponent` (`shared/components/pokemon-icon/`), adopted
+      only by the register; `RegisteredSealComponent` gains `glyphOnly`
+- [x] Party strip + box, detail pane (beside / under in portrait), hover
+      card, row menu on a cell, select mode for Set free
+- [x] `story.register.{party,box,cell,detail}.*` and the select-mode
+      `story.register.free.*` keys in en/es/ja; the row-only keys removed
+- [x] `team-management-dialog.component.spec.ts` and
+      `sticky-held-items.dialog.spec.ts` rewritten for the box;
+      `checkbox-keyboard.spec.ts` follows the one checkbox left (the shiny
+      filter); the sweep and scroll-ownership audits know one grid helper
+- [ ] Follow-ups: `home-residents-dialog`, `travelling-pokemon-pane` and
+      `partner-select-dialog` adopt `PokemonIconComponent`; port
+      `scripts/probe-register-keys.cjs` to the box
+
 ### The sweep — twelve surfaces (2026-09-14, §7b)
 
 - [x] `storage-dialog` — two cursor lists, the locked bin folded into the
@@ -1709,7 +1845,8 @@ depends on `@angular/aria`, whose grid implements the whole pattern —
 roving tabindex, two-dimensional arrows, cell widgets, `aria-rowindex` — and
 implements it better than a `semantics` flag on a list ever would. So the
 cursor list stays one-dimensional and unflagged, and multi-control rows get
-`ngGrid` + `PmdGridWindowDirective` instead (§7a). The shared piece the two
+`ngGrid` + a window helper instead (§7a — `PmdGridWindowDirective` then,
+the icon grid's external mode since §6f). The shared piece the two
 DO have in common turned out to be the measurement, which is now
 `cursor-list/row-fit.ts` and belongs to neither.
 
