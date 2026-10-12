@@ -555,8 +555,10 @@ describe('team & guild register — a party strip over a box of icons', () => {
         expect(text).toContain('Oran Berry');
         expect(text).toContain('Registered');
         expect(text).not.toContain('Bulbasaur');
-        // The cursor cell is marked, alongside the focus ring.
+        // The cursor cell is marked, alongside the focus ring — and it is
+        // the ONLY marked cell, strip and box together.
         expect(cell('mon-0003').classList).toContain('pmd-cursor-active');
+        expect(pane().querySelectorAll('.icon.pmd-cursor-active').length).toBe(1);
     });
 
     it('follows a mouse hover, but not a tap (doc 29 §3.4)', () => {

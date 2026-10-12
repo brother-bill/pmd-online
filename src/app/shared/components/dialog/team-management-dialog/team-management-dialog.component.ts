@@ -544,7 +544,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                                     type="button"
                                     class="icon"
                                     ngGridCellWidget
-                                    [class.pmd-cursor-active]="slot.active"
+                                    [class.pmd-cursor-active]="cursorMember()?.id === member.id"
                                     [attr.data-member-id]="member.id"
                                     [attr.aria-label]="cellAria(member)"
                                     [attr.aria-haspopup]="selectMode() ? null : 'menu'"
@@ -2085,6 +2085,12 @@ export class TeamManagementDialogComponent {
     }
 
     /**
+     * The ONE cursor: the pane, the hover card and the cell highlight all
+     * read it, in the strip and the box alike. (The box grid's own cursor
+     * is not used for the highlight: before anyone is pointed at, the pane
+     * describes the leader in the strip, and a second lit cell in the box
+     * would be a second answer to "which one am I looking at".)
+     *
      * Every way of reaching a cell ends here — focus by arrow, Tab or click,
      * and a mouse hover — so the pane, the card and the grid's own cursor
      * are one cursor and not three. A strip cell passes no grid.
