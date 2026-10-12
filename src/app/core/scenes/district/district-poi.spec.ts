@@ -22,7 +22,7 @@ import type { PoiPlacementMap } from '../../../../testing/poi-placement';
  * fixture table — no map's content lives here (that is each map's own spec).
  *
  * The mount is driven against a scene double and a sheet loader that knows
- * one sheet, which is the whole of what `mountMapDecorations` asks of either
+ * one sheet, which is the whole of what the prop draw asks of either
  * for a still prop. The judge runs on a hand-drawn 320×240 obstacle fixture
  * whose every rect is there for one case below.
  */

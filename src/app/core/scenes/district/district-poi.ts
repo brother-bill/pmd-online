@@ -7,8 +7,18 @@ import type {
     InteractableLabel,
     InteractableResponse,
 } from './district-interactables';
-import type { DistrictObject, MapPoint, MapRect } from './district-map';
-import { mountMapDecorations, objectSheetFor } from './district-props';
+import type { LightingRegistration } from '../../../shared/lib/lighting/lighting.types';
+import { animatedObject } from '../../../shared/config/animated-objects.config';
+import {
+    animatedPropHandle,
+    ensureAnimatedProp,
+    playAnimatedProp,
+    stillFrameName,
+} from '../../../shared/lib/dungeon/sheets/animated-prop';
+import { districtArtVisit, registerDistrictArt } from './district-lighting';
+import type { MapPoint, MapRect } from './district-map';
+import { districtPropDepth } from './district-plumbing';
+import { objectSheetFor } from './district-props';
 import type { DistrictPropSet } from './district-props';
 
 /**
@@ -32,10 +42,11 @@ import type { DistrictPropSet } from './district-props';
  *
  * Each map lists its rows in its own file beside its stations, and returns
  * them from `DistrictScene.districtPois()`. Nothing here is new machinery:
- * art goes through `mountMapDecorations` (one load per sheet, the index as
- * the animation phase, `registerDistrictArt` lighting) with the districts'
- * one y-sort, townsfolk load the named station role set (never a full
- * variant), and every walk-up is an `InteractableRegistry` row.
+ * art is drawn the way `mountMapDecorations` draws a map's decorations (one
+ * load per sheet, the index as the animation phase, `registerDistrictArt`
+ * lighting) but sorted by its feet in the districts' one y-sort, townsfolk
+ * load the named station role set (never a full variant), and every walk-up
+ * is an `InteractableRegistry` row.
  *
  * Where a row stands is judged offline, against the map's frozen obstacle
  * layer, by `src/testing/poi-placement.ts` — a map's own POI spec calls it.
@@ -208,6 +219,68 @@ export function poiNpcInteractable(
     };
 }
 
+/** One prop, placed: its resolved sheet and its own point. */
+interface PlacedPoiProp extends MapPoint {
+    sheet: string;
+}
+
+/**
+ * Draw placed props from their `objects/` sheets: `mountMapDecorations`'s
+ * loop — one load per SHEET, the index within it as the animation phase,
+ * still squares on frame 0, lit as world art — with each sprite sorted by its
+ * feet (`districtPropDepth` of the art's bottom edge; they mount at origin
+ * 0.5) rather than the decorations' flat band, so a cart is behind a walker
+ * north of it and in front of one south of it.
+ */
+async function drawPoiProps(
+    scene: Phaser.Scene,
+    loader: SheetLoaderService,
+    placed: readonly PlacedPoiProp[],
+    opts: { reducedMotion?: boolean; alive: () => boolean },
+): Promise<DistrictPropSet> {
+    const sprites: Phaser.GameObjects.Sprite[] = [];
+    const lighting: LightingRegistration[] = [];
+    const visit = districtArtVisit(scene);
+    const alive = () => visit() && opts.alive();
+    const bySheet = new Map<string, PlacedPoiProp[]>();
+    for (const prop of placed) {
+        const bucket = bySheet.get(prop.sheet);
+        if (bucket) bucket.push(prop);
+        else bySheet.set(prop.sheet, [prop]);
+    }
+
+    for (const [sheet, points] of bySheet) {
+        const spec = animatedObject(sheet);
+        const ok = spec
+            ? await ensureAnimatedProp(scene, loader, sheet)
+            : await loader.ensureLoaded(scene, 'objects', sheet, 1, 0);
+        if (!alive()) break;
+        if (!ok) continue;
+        const handle = spec ? animatedPropHandle(scene, loader, sheet) : null;
+        const texture = loader.textureKey('objects', sheet);
+        if (!scene.textures.exists(texture)) continue;
+        for (const [index, point] of points.entries()) {
+            const sprite = scene.add.sprite(point.x, point.y, texture, stillFrameName(sheet));
+            sprite.setDepth(districtPropDepth(sprite.y + sprite.displayHeight / 2));
+            if (handle) {
+                playAnimatedProp(sprite, handle, { phase: index, reducedMotion: opts.reducedMotion });
+            }
+            const registration = registerDistrictArt(scene, { sprite, kind: 'actor' });
+            if (registration) lighting.push(registration);
+            sprites.push(sprite);
+        }
+    }
+
+    return {
+        count: () => sprites.length,
+        destroy: () => {
+            for (const registration of lighting.splice(0)) registration.destroy();
+            for (const sprite of sprites) sprite.destroy();
+            sprites.length = 0;
+        },
+    };
+}
+
 /** One townsfolk, placed: what the scene is asked to stand up. */
 export interface PlacedPoiNpc {
     npc: DistrictPoiNpc;
@@ -245,9 +318,9 @@ export interface PoiMountHost<Body> {
  *    painted ground or on a prop, and answers from the first frame like the
  *    square's landmarks do. A footprint whose sheet the manifest does not
  *    have is skipped with its prop — an invisible wall is worse than none.
- * 2. **The props**, through `mountMapDecorations` in one pass per sheet, so
- *    two of the same strip are phased apart and every player sees the same
- *    spot, y-sorted by their feet. A sheet that is missing is skipped
+ * 2. **The props**, in one pass per sheet (`drawPoiProps`), so two of the
+ *    same strip are phased apart and every player sees the same spot,
+ *    y-sorted by their feet. A sheet the manifest does not have is skipped
  *    silently, as a decoration is.
  * 3. **The townsfolk**, one at a time in row order, each registered as an
  *    interactable only once drawn — a prompt over empty grass is a bug.
@@ -267,22 +340,22 @@ export async function mountDistrictPois<Body>(
         if (at) placed.push({ poi, at });
     }
 
-    const decorations: DistrictObject[] = [];
+    const art: PlacedPoiProp[] = [];
     for (const { poi, at } of placed) {
         for (const prop of poi.props ?? []) {
-            if (!objectSheetFor(host.loader, prop.sheet)) continue;
+            const sheet = objectSheetFor(host.loader, prop.sheet);
+            if (!sheet) continue;
             const solid = poiSolidRect(at, prop);
             if (solid) host.addSolid(solid);
-            decorations.push({ name: prop.sheet, ...poiPropPoint(at, prop), props: {} });
+            art.push({ sheet, ...poiPropPoint(at, prop) });
         }
         const inspect = poiInspectInteractable(host.map, poi, at);
         if (inspect) host.addInteractable(inspect);
     }
 
-    const props = await mountMapDecorations(scene, host.loader, decorations, {
+    const props = await drawPoiProps(scene, host.loader, art, {
         reducedMotion: host.reducedMotion,
-        stillAlive: () => host.alive(),
-        ySort: true,
+        alive: () => host.alive(),
     });
     if (!host.alive()) {
         props.destroy();

@@ -2,7 +2,7 @@ import { districtArtVisit, registerDistrictArt } from './district-lighting';
 import type { LightingRegistration } from '../../../shared/lib/lighting/lighting.types';
 import type Phaser from 'phaser';
 import type { DistrictObject, MapPoint } from './district-map';
-import { DISTRICT_DEPTHS, districtPropDepth } from './district-plumbing';
+import { DISTRICT_DEPTHS } from './district-plumbing';
 import type { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import {
     animatedPropHandle,
@@ -70,18 +70,12 @@ export interface DistrictPropSet {
  * flower are visibly out of step and every player sees the same lawn — the
  * square's `createAmbientProps` rule, applied to a map that ships its own
  * placements. Still squares (the stump chairs and tables) mount frame 0.
- *
- * `ySort` sorts each prop by its feet (`districtPropDepth` of the art's
- * bottom edge — they mount at origin 0.5) instead of the flat `depth`, so the
- * walker passes in front of it from below and behind it from above. A point
- * of interest's props use it (`district-poi.ts`); the map's own beds keep
- * the flat band they have always had.
  */
 export async function mountMapDecorations(
     scene: Phaser.Scene,
     loader: SheetLoaderService,
     decorations: readonly DistrictObject[],
-    opts: { reducedMotion?: boolean; depth?: number; ySort?: boolean; stillAlive?: () => boolean } = {},
+    opts: { reducedMotion?: boolean; depth?: number; stillAlive?: () => boolean } = {},
 ): Promise<DistrictPropSet> {
     const sprites: Phaser.GameObjects.Sprite[] = [];
     const lighting: LightingRegistration[] = [];
@@ -114,7 +108,6 @@ export async function mountMapDecorations(
             const sprite = scene.add
                 .sprite(point.x, point.y, texture, stillFrameName(sheet))
                 .setDepth(depth);
-            if (opts.ySort) sprite.setDepth(districtPropDepth(sprite.y + sprite.displayHeight / 2));
             if (handle) {
                 playAnimatedProp(sprite, handle, {
                     phase: index,
