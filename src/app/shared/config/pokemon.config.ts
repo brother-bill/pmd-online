@@ -13,7 +13,12 @@ export interface WeightedPokemonConfig extends PokemonConfig {
     level?: number;
 }
 
-// todo-bt important
+/**
+ * The prototype species list: the P selector's quick picks, prefetched by
+ * the dungeon under `?debug` only (`DungeonScene.preloadDebugRoster`), and
+ * the enemy pool of a free-roam (no-run) debug floor. Not a player-facing
+ * roster — `'0000'` is the CDN's test doll, filtered out of that pool.
+ */
 export const availablePokemon: PokemonConfig[] = [
     { id: '0000', name: 'Test' },
     { id: '0001', name: 'Bulbasaur' },

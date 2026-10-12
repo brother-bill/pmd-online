@@ -400,6 +400,7 @@ import type {
     SparResultChoice,
     SparResultData,
 } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
+import { debugQuery } from '../../../shared/lib/debug/debug-query';
 
 /**
  * Story/cutscene dialogs open back-to-back (one CDK dialog per say() batch).
@@ -1033,30 +1034,8 @@ export class DungeonScene extends BaseScene {
             }
         }
 
-        // 2) queue pokemon manifests (optional – also fine to load here).
-        //    Scoped to the combatant set: these are only ever initialised by
-        //    becoming the leader (or a leader swap), and an unscoped one
-        //    would quietly load the full 35-animation manifest out from
-        //    under leaderAnimations() for exactly the ten starter species.
-        //
-        //    The map is rebuilt, not added to. The scene instance outlives a
-        //    visit (transitions keep it registered), so entries from the last
-        //    run are still in here — and eviction may since have destroyed
-        //    the ones the loader service owned, which `initialize()` below
-        //    would then read an already-removed manifest through. Ours go
-        //    back to Phaser first; the service's are re-fetched on demand.
-        for (const owned of this.ownedManagers) owned.destroy();
-        this.ownedManagers = [];
-        this.pokemonManagers.clear();
-        availablePokemon.forEach(cfg => {
-            const mgr = new PokemonSpriteManager(this, cfg.id, {
-                resolveUrl: r => this.assetService.getAssetUrl(r),
-                animations: DUNGEON_ACTOR_ANIMATIONS,
-            });
-            mgr.preloadManifest();
-            this.ownedManagers.push(mgr);
-            this.pokemonManagers.set(cfg.id, mgr);
-        });
+        // 2) the scene's base-coat manager cache (prefetched under ?debug only)
+        this.resetSpriteCache();
 
         // Dungeon-only fanfares. The UI blips (textSpeak/menu*) used to be
         // re-loaded here too, which made them audible ONLY in the dungeon —
@@ -1086,7 +1065,7 @@ export class DungeonScene extends BaseScene {
         // Tile-grid + coordinate-hover dev tool: ?debug only, and off the
         // gameplay keys (its toggle used to sit on 'D', which is now WASD
         // movement — pressing right toggled a red grid over the floor)
-        if (new URLSearchParams(window.location.search).has('debug')) {
+        if (debugQuery()) {
             this.dungeonDebugger = new DungeonDebugger(this);
         }
         this.objectManager = new DungeonObjectManager(this);
@@ -1112,37 +1091,10 @@ export class DungeonScene extends BaseScene {
         // again and is the most expensive sprite of the handoff.
         this.pokemonLoader.unloadAllExcept([this.currentPokemonId]);
 
-        // Create (or lazy-load) the initial Pokémon (unchanged from your flow)
-        // A load that fails still builds the player: the driver draws a
+        // Create (or lazy-load) the initial Pokémon. A load that fails still builds the player: the driver draws a
         // fallback (sprite-fallback.ts), and input and turns never wait on
         // art. Returning here used to leave a floor with no leader at all.
-        let activeManager = baseCoat ? this.pokemonManagers.get(this.currentPokemonId) : undefined;
-        if (!activeManager) {
-            const leaderName =
-                this.leaderEntry?.species ??
-                availablePokemon.find(p => p.id === this.currentPokemonId)?.name ??
-                'Bulbasaur';
-            activeManager = await this.pokemonLoader.loadPokemon(
-                this,
-                this.currentPokemonId,
-                leaderName,
-                { ...leaderVariant, animations: this.leaderAnimations() },
-            );
-            if (activeManager && baseCoat) {
-                this.pokemonManagers.set(this.currentPokemonId, activeManager);
-            }
-        } else {
-            try {
-                await activeManager.initialize();
-                // The preloaded manager carries the generic combatant scope, not
-                // this leader's moves — widen it in place rather than asking the
-                // loader for a second, wider manager the sprites aren't bound to.
-                await activeManager.loadAnimations(this.leaderAnimations());
-            } catch {
-                /* manifest 404: the manager reports it (`fault()`), the driver falls back */
-            }
-        }
-        this.leaderManager = activeManager;
+        this.leaderManager = await this.loadInitialLeader(leaderVariant, baseCoat);
         this.particleLoader.initFromCache(this);
         this.sheetLoader.initFromCache(this);
         // Entities build their own badge rigs (doc 30 §3.1, A2) and are
@@ -4712,7 +4664,7 @@ export class DungeonScene extends BaseScene {
     private setupEventHandlers() {
         // Debug hotkeys gate: dev builds must play like prod unless
         // debugging is explicitly requested via the ?debug URL param.
-        const debugHotkeys = new URLSearchParams(window.location.search).has('debug');
+        const debugHotkeys = debugQuery();
 
         // ESC: for players it opens the ground menu (same as Tab — the
         // ground-menu component owns that binding); the dungeon-generator
@@ -4733,10 +4685,14 @@ export class DungeonScene extends BaseScene {
             });
         }
 
-        this.input.keyboard?.on('keydown-P', () => {
-            if (this.dialogService.hasOpenDialogs()) return;
-            this.openPokemonSelector();
-        });
+        // P: the species-swap selector, a prototype tool — ?debug only, like
+        // ESC's generator and the floor skips (doc 59 "Not in scope").
+        if (debugHotkeys) {
+            this.input.keyboard?.on('keydown-P', () => {
+                if (this.dialogService.hasOpenDialogs()) return;
+                this.openPokemonSelector();
+            });
+        }
 
         // Debug floor-skip hotkeys (testing boss cutscenes without the
         // grind): N = next floor, G = jump straight to the boss floor.
@@ -5631,6 +5587,85 @@ export class DungeonScene extends BaseScene {
         >(ExpeditionResultsDialogComponent, { data: results, ...STORY_DIALOG_BACKDROP });
         await firstValueFrom(ref.closed);
         this.changeScene();
+    }
+
+    /**
+     * Rebuild the scene's base-coat manager cache for a new visit.
+     *
+     * The map is rebuilt, not added to. The scene instance outlives a visit
+     * (transitions keep it registered), so entries from the last run are
+     * still in here — and eviction may since have destroyed the ones the
+     * loader service owned, which `initialize()` would then read an
+     * already-removed manifest through. Ours go back to Phaser first; the
+     * service's are re-fetched on demand. Under `?debug` the prototype
+     * roster is prefetched into it again.
+     */
+    private resetSpriteCache(): void {
+        for (const owned of this.ownedManagers) owned.destroy();
+        this.ownedManagers = [];
+        this.pokemonManagers.clear();
+        if (debugQuery()) this.preloadDebugRoster();
+    }
+
+    /**
+     * Prefetch base-coat manifests for the prototype species list
+     * (`availablePokemon`), so the P selector and the free-roam enemy pool
+     * swap instantly. `?debug` only: no player can reach either, and a
+     * production floor build used to queue all ten manifests for nothing.
+     * The leader never depends on it — `loadInitialLeader` asks the loader
+     * for anything this did not build.
+     *
+     * Scoped to the combatant set: these are only ever initialised by
+     * becoming the leader (or a leader swap), and an unscoped one would
+     * quietly load the full 35-animation manifest out from under
+     * leaderAnimations() for exactly these species.
+     */
+    private preloadDebugRoster(): void {
+        for (const cfg of availablePokemon) {
+            const mgr = new PokemonSpriteManager(this, cfg.id, {
+                resolveUrl: r => this.assetService.getAssetUrl(r),
+                animations: DUNGEON_ACTOR_ANIMATIONS,
+            });
+            mgr.preloadManifest();
+            this.ownedManagers.push(mgr);
+            this.pokemonManagers.set(cfg.id, mgr);
+        }
+    }
+
+    /**
+     * The floor-1 leader's manager: the prefetched base coat when
+     * `preloadDebugRoster` built one, otherwise (every production run, and
+     * any non-base coat) a fresh load through `PokemonLoaderService`.
+     * Undefined only when that load fails, and the driver then draws the
+     * fallback sprite.
+     */
+    private async loadInitialLeader(
+        variant: SpriteVariant,
+        baseCoat: boolean,
+    ): Promise<PokemonSpriteManager | undefined> {
+        const prefetched = baseCoat ? this.pokemonManagers.get(this.currentPokemonId) : undefined;
+        if (prefetched) {
+            try {
+                await prefetched.initialize();
+                // The preloaded manager carries the generic combatant scope, not
+                // this leader's moves — widen it in place rather than asking the
+                // loader for a second, wider manager the sprites aren't bound to.
+                await prefetched.loadAnimations(this.leaderAnimations());
+            } catch {
+                /* manifest 404: the manager reports it (`fault()`), the driver falls back */
+            }
+            return prefetched;
+        }
+        const leaderName =
+            this.leaderEntry?.species ??
+            availablePokemon.find(p => p.id === this.currentPokemonId)?.name ??
+            'Bulbasaur';
+        const loaded = await this.pokemonLoader.loadPokemon(this, this.currentPokemonId, leaderName, {
+            ...variant,
+            animations: this.leaderAnimations(),
+        });
+        if (loaded && baseCoat) this.pokemonManagers.set(this.currentPokemonId, loaded);
+        return loaded;
     }
 
     private openPokemonSelector() {
