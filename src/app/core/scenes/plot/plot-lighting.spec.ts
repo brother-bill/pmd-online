@@ -240,6 +240,7 @@ describe('plot lighting lifecycle', () => {
             scene: { isActive: () => true }, roomScene: false, player: { inputLocked: true },
             cameras: { main: { fadeIn: vi.fn() } }, editor: { setInsideHouse: vi.fn() },
             visits: { readOnly: () => false }, houseOpen: true,
+            viewRoom: () => undefined, home3dWalk: { enterRoom: vi.fn() },
         };
         await methods.handoffInterior.call(subject, () => Promise.resolve(), () => {}, () => Promise.resolve());
         expect(suspend).toHaveBeenCalledOnce(); expect(resume).not.toHaveBeenCalled();

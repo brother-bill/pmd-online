@@ -2527,6 +2527,8 @@ export class PlotScene extends DistrictScene {
 
     /** A failed fade/import/transition must not strand a graded, locked walker.
      * The room scene has no outdoor profile; only the surviving plot resumes.
+     * A room that stays up also gets back the walk mode `leaveInterior`'s
+     * `leaveRoom()` took down, on the terms `mountRoom` armed it.
      */
     private async handoffInterior(...args: Parameters<typeof handoffRoom>): Promise<void> {
         this.suspendOutdoorLighting();
@@ -2538,7 +2540,11 @@ export class PlotScene extends DistrictScene {
                 this.restaging = false;
                 this.player.inputLocked = false;
                 if (!this.roomScene) this.resumeOutdoorLighting();
-                else this.editor.setInsideHouse(this.houseOpen && !this.visits.readOnly());
+                else {
+                    this.editor.setInsideHouse(this.houseOpen && !this.visits.readOnly());
+                    const room = this.viewRoom();
+                    if (room && !isOutdoorRoom(room)) this.home3dWalk.enterRoom();
+                }
                 this.cameras.main.fadeIn(BALANCE.homeRoomFadeMs, 0, 0, 0);
             }
             throw error;
