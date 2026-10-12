@@ -1,7 +1,7 @@
 import type { DistrictWorldArt } from './district-descriptor';
 import { DistrictLighting, DistrictLightingVisit } from './district-lighting';
 import { TownLightingService } from '../../services/town-lighting/town-lighting.service';
-import type { LightingProfile, LightingTarget, LightingRegistration, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
+import type { LightingProfile, LightingTarget, LightingRegistration } from '../../../shared/lib/lighting/lighting.types';
 import { setPokemonBaseTint } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
 import { overheadStackFor, type OverheadStack } from '../../../shared/lib/chat/overhead-stack';
@@ -423,9 +423,6 @@ export abstract class DistrictScene extends BaseScene {
     }
     protected registerLightAnchor(sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): LightingRegistration | undefined {
         return this.districtLighting?.lightAnchor(sprite);
-    }
-    protected registerTileWindows(layers: readonly Phaser.Tilemaps.TilemapLayer[], seeds: readonly WindowSeed[], depth?: number): void {
-        this.districtLighting?.tileWindows(layers, seeds, depth);
     }
     protected suspendOutdoorLighting(): void { this.districtLighting?.suspend(); }
     /**

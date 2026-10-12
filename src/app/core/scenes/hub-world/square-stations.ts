@@ -1,4 +1,5 @@
 import { SQUARE_LIGHTING } from './square-lighting';
+import { belowTextureKey } from '../district/district-descriptor';
 import type { DistrictDescriptor, DistrictExit } from '../district/district-descriptor';
 import type { DistrictStationDef } from '../district/district-stations';
 import type { MapPoint, MapRect } from '../district/district-map';
@@ -427,6 +428,57 @@ export const SQUARE_ROADS: readonly SquareRoad[] = [
     },
 ];
 
+/** The square's painting, CDN-relative: the map, and the river's source. */
+const SQUARE_PAINTING = 'feature/hub-world/5327.png';
+
+/**
+ * Pokémon Square, as data (doc 32 §6 H4).
+ *
+ * The district shape since #1887 (2026-10-12): `square.json` names
+ * `5327.png` in one "Below Player" image layer and `DistrictScene` draws it
+ * once with `add.image`, at its real 944×704, under the same zoom 3 as every
+ * other outdoor map. It used to be the last tile map in town: the painting
+ * cut into 2,596 quads of 16px at zoom 4, whose edges landed between device
+ * pixels under the fractional scale a device-pixel canvas adds, and showed
+ * as white hairlines along the tile grid. Measured, the painting is native
+ * 1:1 pixel art (157 colours, every channel a multiple of 8, no 2x2
+ * structure), so drawing it as one quad loses nothing.
+ *
+ * The map is IN THE REPO since W1 (`public/maps/square.json`, the same shelf
+ * the districts sit on). It used to be fetched from the CDN's
+ * hand-managed `feature/` prefix, which meant the square was the one map in
+ * town whose hitboxes could not be read in a diff or changed in a commit —
+ * and the square is the map every playtest starts on. The PAINTING stays on
+ * the CDN (`image`): it is 350KB of art, and art belongs there.
+ *
+ * What is still the square's alone is that it ships no "Stations" object
+ * layer at all (`stationsOnMap: false`), so every arrival and every station
+ * falls back to the coordinates in this file.
+ */
+export const HUB_DESCRIPTOR: DistrictDescriptor = {
+    key: Scenes.HubWorld,
+    lighting: SQUARE_LIGHTING,
+    mapJson: 'maps/square.json',
+    image: SQUARE_PAINTING,
+    /** The districts' framing (doc 32 §2); was 4 until #1887 ("too zoomed in"). */
+    zoom: 3,
+    bgm: HUB_BGM,
+    presence: 'hub',
+    stationsOnMap: false,
+    /** First visit, and anything with no road behind it: the square's middle. */
+    spawnDefault: { x: 300, y: 300 },
+    spawns: Object.fromEntries(
+        SQUARE_ROADS.map(road => [road.name, road.returnSpawnAnchor]),
+    ),
+    spawnFallbacks: Object.fromEntries(
+        SQUARE_ROADS.map(road => [road.name, road.returnSpawn]),
+    ),
+    spawnFacings: Object.fromEntries(
+        SQUARE_ROADS.map(road => [road.name, road.returnFacing]),
+    ),
+    exits: Object.fromEntries(SQUARE_ROADS.map(road => [road.name, road.exit])),
+};
+
 /**
  * The square's river (W6) — "it would be nice if we could animate the water
  * in the main hub world section (to the left of the kecleon shop and runs
@@ -453,8 +505,8 @@ export const SQUARE_ROADS: readonly SquareRoad[] = [
  *   widening of the colour window cannot walk the river over it.
  */
 export const SQUARE_RIVER: PaintedWaterSpec = {
-    textureKey: 'tiles',
-    imageUrl: 'feature/hub-world/5327.png',
+    textureKey: belowTextureKey(HUB_DESCRIPTOR),
+    imageUrl: SQUARE_PAINTING,
     mask: {
         hue: [175, 215],
         minSaturation: 0.55,
@@ -465,54 +517,4 @@ export const SQUARE_RIVER: PaintedWaterSpec = {
     },
     surface: [0, 192, 248],
     above: [{ x: 107, y: 296, w: 84, h: 65 }],
-};
-
-/**
- * Pokémon Square, as data (doc 32 §6 H4).
- *
- * The plot shape, not the district shape: `square.json` draws `5327.png` as
- * an image-as-tileset in three tile layers, and its "World (Collide)" layer
- * is the IDENTITY render of that 944×704 painting (verified against the
- * shipped map — 2596 of 2596 cells, gids 1…2596 in order). So the painting
- * arrives through the tileset and the scene no longer also draws it as a
- * background image underneath, which was a second copy of the same bytes on
- * screen.
- *
- * The map is IN THE REPO since W1 (`public/maps/square.json`, the same shelf
- * the districts sit on). It used to be fetched from the CDN's
- * hand-managed `feature/` prefix, which meant the square was the one map in
- * town whose hitboxes could not be read in a diff or changed in a commit —
- * and the square is the map every playtest starts on. The PAINTING stays on
- * the CDN (`tileset.imageUrl`): it is 350KB of art, and art belongs there.
- *
- * What is still the square's alone is that it ships no "Stations" object
- * layer at all (`stationsOnMap: false`), so every arrival and every station
- * falls back to the coordinates in this file.
- */
-export const HUB_DESCRIPTOR: DistrictDescriptor = {
-    key: Scenes.HubWorld,
-    lighting: SQUARE_LIGHTING,
-    mapJson: 'maps/square.json',
-    tileset: {
-        name: 'pokemon-square-base',
-        textureKey: 'tiles',
-        imageUrl: 'feature/hub-world/5327.png',
-    },
-    /** Fixed camera zoom — square text rasterises 1:1 against it. */
-    zoom: 4,
-    bgm: HUB_BGM,
-    presence: 'hub',
-    stationsOnMap: false,
-    /** First visit, and anything with no road behind it: the square's middle. */
-    spawnDefault: { x: 300, y: 300 },
-    spawns: Object.fromEntries(
-        SQUARE_ROADS.map(road => [road.name, road.returnSpawnAnchor]),
-    ),
-    spawnFallbacks: Object.fromEntries(
-        SQUARE_ROADS.map(road => [road.name, road.returnSpawn]),
-    ),
-    spawnFacings: Object.fromEntries(
-        SQUARE_ROADS.map(road => [road.name, road.returnFacing]),
-    ),
-    exits: Object.fromEntries(SQUARE_ROADS.map(road => [road.name, road.exit])),
 };

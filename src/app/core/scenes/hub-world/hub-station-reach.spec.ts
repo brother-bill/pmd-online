@@ -64,7 +64,7 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         expect(HUB_DESCRIPTOR.mapOnCdn ?? false).toBe(false);
         expect(FIXTURE.source).toBe('public/maps/square.json');
         // The PAINTING stays on the CDN — it is art, and 350KB of it.
-        expect(HUB_DESCRIPTOR.tileset?.imageUrl).toBe('feature/hub-world/5327.png');
+        expect(HUB_DESCRIPTOR.image).toBe('feature/hub-world/5327.png');
     });
 
     it('the square ships no Stations layer, so the table IS the source', () => {

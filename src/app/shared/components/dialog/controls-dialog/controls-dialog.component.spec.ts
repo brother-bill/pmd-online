@@ -607,6 +607,47 @@ describe('ControlsDialogComponent', () => {
             expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.HOME_CONTROLS, { key: '?' })).toBeNull();
         });
 
+        it('lists Put away under the editor: Delete, no pad button, checked on both home surfaces', () => {
+            h = render();
+            const name = lookup('story.controls.action.homePutAway');
+            const row = h.row(name).textContent ?? '';
+            expect(row).toContain(lookup('story.controls.keyboard').replace('{{keys}}', lookup('story.controls.key.delete')));
+            expect(row).toContain(
+                lookup('story.controls.controller').replace('{{buttons}}', lookup('story.controls.none')),
+            );
+            expect(DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.HOME_PUT_AWAY]).toEqual({ keys: ['delete'], buttons: [] });
+            // Live in the 2D editor and in the docked 3D one alike.
+            for (const id of ['homeEditor', 'home3d'] as const) {
+                expect(INPUT_ACTION_GROUPS.find(group => group.id === id)!.actions).toContain(INPUT_ACTIONS.HOME_PUT_AWAY);
+            }
+            // The shipped map has no overlap on Delete, both ways round.
+            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.HOME_PUT_AWAY, { key: 'Delete' })).toBeNull();
+            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.HOME_ROTATE, { key: 'Delete' })).toEqual({
+                action: INPUT_ACTIONS.HOME_PUT_AWAY,
+                group: 'homeEditor',
+            });
+            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.HOME_CAMERA_RECENTRE, { key: 'Delete' })).toEqual({
+                action: INPUT_ACTIONS.HOME_PUT_AWAY,
+                group: 'home3d',
+            });
+
+            // A key the editor already answers to is refused by name …
+            startCapture(h, name);
+            h.press('r');
+            expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual(['delete']);
+            expect(h.notice()).toContain(lookup('story.controls.action.homeRotate'));
+            // … and so is the 3D camera's, which is live beside the docked editor …
+            h.press('z');
+            expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual(['delete']);
+            expect(h.notice()).toContain(lookup('story.controls.action.homeCameraLeft'));
+            // … as is a pad button the editor holds; a free key goes straight in.
+            h.pad(LibGamepadButton.A);
+            expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual([]);
+            expect(h.notice()).toContain(lookup('story.controls.action.homeConfirm'));
+            h.press('k');
+            expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual(['k']);
+        });
+
         it('lists Done with no controller button by default, rather than leaving it out', () => {
             h = render();
             const row = h.row(lookup('story.controls.action.homeDone'));

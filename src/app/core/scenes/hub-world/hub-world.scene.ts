@@ -1,4 +1,4 @@
-import { SQUARE_WINDOW_SEEDS, SquareGuildLight, squareLightingLayers } from './square-lighting';
+import { SquareGuildLight } from './square-lighting';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { overheadStackFor } from '../../../shared/lib/chat/overhead-stack';
 import Phaser from 'phaser';
@@ -368,15 +368,16 @@ export class HubWorldScene extends DistrictScene {
 
     /** The square's own extra anchor: A1-6's evening rise. */
     protected override onMapRead(map: DistrictMapData): void {
-        // Cut bridge frames before the tileset's shared dusk atlas is baked.
+        // Cut bridge frames before the painting's shared dusk atlas is baked.
         // mountPaintedWater reuses these cuts; the source keeps its base frame.
+        // The windows need nothing here: SQUARE_LIGHTING declares them and
+        // DistrictLighting.mount lays them on the painting.
         if (this.textures.exists(SQUARE_RIVER.textureKey)) {
             const painting = this.textures.get(SQUARE_RIVER.textureKey);
             for (const [index, rect] of SQUARE_RIVER.above.entries()) {
                 addPaintingFrame(painting, `district:${this.descriptor.key}:water-shimmer-above-${index}`, rect);
             }
         }
-        this.registerTileWindows(squareLightingLayers(this.worldArt.tileLayers), SQUARE_WINDOW_SEEDS);
         const hill = map.anchors.get('hill');
         if (hill) this.hillPoint = hill;
     }

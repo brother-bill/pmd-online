@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import SQUARE from '../../../../../public/maps/square.json';
-import type { MapRect } from '../district/district-map';
+import { belowTextureKey } from '../district/district-descriptor';
+import { readDistrictMap } from '../district/district-map';
+import type { MapRect, TiledMapJson } from '../district/district-map';
 import { isWaterPixel } from '../district/district-water-mask';
 import { HUB_DESCRIPTOR, SQUARE_RIVER } from './square-stations';
 
@@ -54,9 +56,12 @@ const REACH_ABOVE_BRIDGE = { x: 128, y: 208, w: 32, h: 88 };
 const REACH_BELOW_BRIDGE = { x: 128, y: 336, w: 40, h: 224 };
 
 describe('the river belongs to the map the square actually draws', () => {
-    it('cuts its water from the same painting the tilemap is drawn from', () => {
-        expect(SQUARE_RIVER.textureKey).toBe(HUB_DESCRIPTOR.tileset?.textureKey);
-        expect(SQUARE_RIVER.imageUrl).toBe(HUB_DESCRIPTOR.tileset?.imageUrl);
+    it('cuts its water from the same painting the map draws', () => {
+        // One texture, so the bridge frames cut for the river are frames of
+        // the map's own painting (`addPaintingFrame` keeps `__BASE` first).
+        expect(SQUARE_RIVER.textureKey).toBe(belowTextureKey(HUB_DESCRIPTOR));
+        expect(SQUARE_RIVER.imageUrl).toBe(HUB_DESCRIPTOR.image);
+        expect(readDistrictMap(SQUARE as unknown as TiledMapJson).belowImage).toBe(SQUARE_RIVER.imageUrl);
     });
 
     it('uses the painting’s flat water colour beneath stationary glints', () => {

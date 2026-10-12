@@ -134,10 +134,13 @@ describe('district lighting integration', () => {
         const a = tileLayer(), b = tileLayer();
         a.layer.setPosition(30, 40).setScale(2).setRotation(0.2).setDepth(0);
         b.layer.setDepth(30);
+        a.layer.vertexRoundMode = 'full';
         const base = { ...a.tile };
         const copy = cloneLightingTileLayer(scene, a.layer, ['graded']);
         expect(factory.clones[0].tile).toMatchObject(base);
         expect(factory.clones[0].tile).not.toBe(a.tile);
+        // The dusk copy draws over its source: it snaps where the source snaps (#1887).
+        expect(copy.vertexRoundMode).toBe('full');
         copy.destroy();
         const lighting = DistrictLighting.create(scene, { lighting: {} }, time as unknown as TownLightingService)!;
         lighting.mount({ tileLayers: [a.layer, b.layer] });
@@ -154,6 +157,38 @@ describe('district lighting integration', () => {
         lighting.destroy(); lighting.destroy();
         expect(a.tile.tint).toBe(base.tint);
         expect(dayDusk.destroy).toHaveBeenCalledOnce();
+        lightingCache(scene.textures).destroy();
+    });
+
+    it('lays the profile windows on the below painting, else on the tile layers under the player', () => {
+        // #1887: the square's openings moved off `registerTileWindows` onto
+        // the profile, and `mount` is the one place that reads them.
+        const { scene } = sceneFixture(), time = clock();
+        time.daytime(true); // Routing only: nothing is baked by day.
+        const windows = [{ x: 2, y: 2, opening: { x: 1, y: 1, width: 3, height: 3 } }];
+        const painted = DistrictLighting.create(scene, { lighting: { windows } }, time as unknown as TownLightingService)!;
+        const register = vi.spyOn(painted, 'register'), paintedTiles = vi.spyOn(painted, 'tileWindows');
+        const below = new LightingSpriteFixture(), above = new LightingSpriteFixture();
+        painted.mount({ below: below.asSprite(), above: above.asSprite(), tileLayers: [] });
+        expect(register).toHaveBeenNthCalledWith(1, { sprite: below, kind: 'surface', windows,
+            emissionDepth: DISTRICT_LIGHTING_DEPTHS.windows });
+        expect(register).toHaveBeenNthCalledWith(2, { sprite: above, kind: 'surface' });
+        expect(paintedTiles).not.toHaveBeenCalled();
+        painted.destroy();
+
+        const tiled = DistrictLighting.create(scene, { lighting: { windows } }, time as unknown as TownLightingService)!;
+        const tileWindows = vi.spyOn(tiled, 'tileWindows');
+        const ground = tileLayer().layer, roof = tileLayer().layer;
+        ground.setDepth(DISTRICT_DEPTHS.below); roof.setDepth(DISTRICT_DEPTHS.above);
+        tiled.mount({ tileLayers: [ground, roof] });
+        expect(tileWindows).toHaveBeenCalledExactlyOnceWith([ground], windows);
+        tiled.destroy();
+
+        const dark = DistrictLighting.create(scene, { lighting: {} }, time as unknown as TownLightingService)!;
+        const plain = vi.spyOn(dark, 'register');
+        dark.mount({ below: below.asSprite(), tileLayers: [] });
+        expect(plain).toHaveBeenCalledExactlyOnceWith({ sprite: below, kind: 'surface' });
+        dark.destroy();
         lightingCache(scene.textures).destroy();
     });
 

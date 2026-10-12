@@ -1288,7 +1288,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Furniture is inventory', paragraphs: [
-                'Buy furniture through Wares, then place it with the home editor. A placed piece moves out of the bag: one piece occupies one place. Pick it back up to rearrange your inventory. Placement checks room limits and blocked spaces.',
+                'Buy furniture through Wares, then place it with the home editor. A placed piece moves out of the bag: one piece occupies one place. Lift a placed piece to move or turn it where it stands, or Put it away to send it back to your storeroom. Placement checks room limits and blocked spaces.',
                 'A piece with a crafting recipe is made, not bought: learn its recipe and build it at a station. The stations themselves are always on the Workshop shelf, and Kecleon still buys any piece you own back at its usual price.',
                 'Furniture, wallpaper, floor swatches, terrain and home upgrades provide different ways to customize the plot. Keep paths and entrances usable as you arrange a room.',
                 'Live visits show the host’s home. Visitors cannot edit the owner’s layout or water their flowers; those changes belong to the owner.',
