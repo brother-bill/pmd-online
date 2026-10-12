@@ -97,7 +97,7 @@ export function bounded<T>(
 ): Promise<T | undefined> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<undefined>(resolve => {
-        timer = setTimeout(resolve, ms);
+        timer = setTimeout(() => resolve(undefined), ms);
     });
     return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
 }

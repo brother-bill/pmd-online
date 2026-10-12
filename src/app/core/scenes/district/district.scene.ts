@@ -5,7 +5,7 @@ import type { LightingProfile, LightingTarget, LightingRegistration } from '../.
 import { setPokemonBaseTint } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
 import { overheadStackFor, type OverheadStack } from '../../../shared/lib/chat/overhead-stack';
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { SceneLoadCancelled, SceneLoadVisit } from '../../../shared/lib/dungeon/scene-load-visit';
 import { AppearanceService } from '../../services/appearance/appearance.service';
 import { LibGamepadButton } from '@singularity/ngx-ui';
