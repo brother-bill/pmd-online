@@ -10,6 +10,7 @@ import type {
     StoryTextResult,
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
+import { bounded } from '../base/camera-fade';
 
 /** Everything the pond unlock beat needs from the hub scene. */
 export interface PondCutsceneContext {
@@ -45,18 +46,6 @@ export const POND_CUTSCENE_DEX_NOS = [WHISCASH.dexNo];
  */
 export function pondCutsceneAnimations(): CutsceneAnimationDecl {
     return [{ species: WHISCASH.species, animations: CUTSCENE_WALK_ANIMATIONS }];
-}
-
-/**
- * Per-beat theater budget. Same posture as the awakening scene: Phaser
- * tweens only advance when the render loop steps, so on a wedged loop every
- * staged beat must degrade to the dialog-only form instead of hanging the
- * unlock. DOM timers race the tween promises (deadline-hardened).
- */
-const BEAT_DEADLINE_MS = 8_000;
-
-function bounded<T>(work: Promise<T>, ms = BEAT_DEADLINE_MS): Promise<T | undefined> {
-    return Promise.race([work, new Promise<undefined>(resolve => setTimeout(resolve, ms))]);
 }
 
 /**
