@@ -24,6 +24,11 @@ Prizes row), which is an answer this rule is allowed to give and had not been
 asked for before. One row is outstanding on purpose — the Trade Post's
 Parcels desk, which is the grid case — and §7b says what closing it takes._
 
+_Amended 2026-10-12 by [doc 59](59-menus-and-entry-points.md): page turns no
+longer filter by focus (§3.3), the pad pages with LT/RT rather than L1/R1,
+and the arrow's target size is doc 59 §3.6's 24px rule wherever this doc
+still says 44px._
+
 ### Shared dialog foundation (2026-09-17)
 
 `pageSize` now defaults to `"auto"`; the existing explicit numeric form is
@@ -50,8 +55,10 @@ paging glue. The frame's `consolidated` rail input is internal to this
 composition, not an option each dialog needs to configure.
 
 The shared arrows now have a 24px minimum authored target (scaled by
-`--ui-font-scale` in design space), down from 44px, with explicit line boxes
-and the existing inset focus ring. This preserves the WCAG 2.2 AA 24 CSS-pixel
+`--ui-font-scale` in design space), down from 44px (the rule now lives in
+[doc 59 §3.6](59-menus-and-entry-points.md), and the 44px figures further
+down are history), with explicit line boxes and the existing inset focus
+ring. This preserves the WCAG 2.2 AA 24 CSS-pixel
 minimum target through both supported mounting contexts. The rail retains a
 stable height at page boundaries to avoid a resize/pagination feedback loop.
 
@@ -149,9 +156,11 @@ Three devices, used together, none of them a drag handle:
 | Transcript | A real scrollbar — the retro one, unchanged |
 | Prose | A real scrollbar |
 
-**The rail goes below the list, not at its two edges.** One 44px target row
-instead of two; the counter and the arrows stay adjacent so the whole thing
-reads as a single control; and nothing floats over a clipped region. The
+**The rail goes below the list, not at its two edges.** One target row
+instead of two (44px when this was written; the arrow's size is now
+[doc 59 §3.6](59-menus-and-entry-points.md)'s rule, a 24px minimum); the
+counter and the arrows stay adjacent so the whole thing reads as a single
+control; and nothing floats over a clipped region. The
 rejected alternative — a `▲` pinned above the first row and a `▼` below the
 last — is prettier and costs a second target row, splits the affordance in
 half, and puts an absolutely-positioned glyph on top of content inside a
@@ -277,10 +286,14 @@ attribute, stops consuming the arrows, and `forwardToArrowOwner`
 the list container, so one `onKeydown` serves both: a pad binding can never
 drift from its key, and the d-pad needs no separate registration.
 
-**Page turning** is PageUp/PageDown plus L1/R1, the latter registered as
-namespaced `pmdCursorPagePrev` / `pmdCursorPageNext`, matching
-`team-management-dialog`'s convention (`:73-76`). Two things the
-implementation has to handle, both of which bite silently:
+**Page turning** is PageUp/PageDown plus the pad's LT/RT. _Corrected
+2026-10-12: this paragraph used to say L1/R1, registered per list as
+`pmdCursorPagePrev` / `pmdCursorPageNext`. Neither is true now. The code
+binds `DIALOG_PAGE_PREV` / `NEXT` (PageUp/PageDown, LT/RT by default,
+`input-bindings.config.ts:197-198`), and `DialogPageInputService` is the one
+source of pad page turns for every list, grid and scroll region. The two
+bullets below are kept as the original design's record._ Two things the
+implementation had to handle, both of which bite silently:
 
 - **Refcount the registration.** `registerAction` overwrites by name on a
   root singleton, so two cursor lists alive at once (a tabbed dialog,
@@ -293,6 +306,13 @@ implementation has to handle, both of which bite silently:
   pages at once. This also means `team-management-dialog` must drop its own
   `pmdRosterPagePrev/Next` registrations when it migrates, or L1 pages
   twice.
+  > **Superseded by [doc 59 §3.5](59-menus-and-entry-points.md)
+  > (2026-10-12).** A page turn goes to the active paged list of the pane
+  > currently driving input (`DialogService.drivesInput`), with no focus
+  > needed: the focused list, else the frame's selected list
+  > (`PmdDialogLists`), else the only one. Hidden tabs are not instantiated,
+  > so they never page, and that is what stops "every list in the app"
+  > paging at once.
 
 **Phaser gameplay world (`shared/lib/input/gamepad-poll.ts`) stays
 separate.** A cursor list only ever runs in the Angular UI world, and the
@@ -313,7 +333,9 @@ rendered there is nothing off-window to momentum-scroll in the first place.
    buttons, so this is the browser's. `(pointerenter)` → cursor is gated to
    `pointerType === 'mouse'`, so a tap does not fire a phantom
    hover-preview before the activation.
-2. **▲/▼ are real named `<button>`s**, 44px minimum box, one page per tap,
+2. **▲/▼ are real named `<button>`s**, a 24px minimum box
+   ([doc 59 §3.6](59-menus-and-entry-points.md); 44px when this was
+   written), one page per tap,
    glyph in an `aria-hidden` span. `disabled` + `visibility: hidden` at the
    ends, so the row does not reflow between pages.
 3. **Drag-to-page is designed but not built** (§11). A vertical pointer
@@ -337,8 +359,11 @@ consequences:
   them. Therefore: chevron glyph spans get `line-height: 1` and the button
   is sized by an explicit min box; the `Page 1 / 18` counter is all
   game-font text and gets `0.625`.
-- **Target size.** Chevrons are authored at 44px min-width/height, the same
-  box `board-grid.component.ts:110-113` already uses inside a zoomed pane.
+- **Target size.** _Superseded: the arrow's box is now
+  [doc 59 §3.6](59-menus-and-entry-points.md)'s rule, a 24px minimum with the glyph filling it. The 44px reasoning below
+  is the original design's record._ Chevrons are authored at 44px
+  min-width/height, the same box `board-grid.component.ts:110-113` already
+  uses inside a zoomed pane.
   That renders at 44 × magnification device px. The floor is
   `uiMagnificationFloor(containerWidth)`, not a flat `MIN_UI_MAGNIFICATION`
   — on a phone it is capped by the screen's layout budget
@@ -413,7 +438,7 @@ we removed was never announced as a position; `aria-posinset` is.
 | Cursor | `aria-current` on the row's button (`aria-selected` is not valid on `button`) |
 | Disabled | `aria-disabled` + the state in visible words ("Locked"), never colour alone (1.4.1) |
 | Tab order | one stop per list, via roving tabindex — `board-grid`'s pattern |
-| Chevrons | real named `<button>`s, 44px box, glyph `aria-hidden`, `line-height: 1` |
+| Chevrons | real named `<button>`s, 24px minimum box with the glyph filling it ([doc 59 §3.6](59-menus-and-entry-points.md)), glyph `aria-hidden`, `line-height: 1` |
 | Counter | `aria-hidden` decoration plus a `role="status" aria-live="polite"` line written **only on page change** |
 | Focus | `:focus-visible` outline *in addition to* the cursor highlight, never instead of it |
 

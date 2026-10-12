@@ -1,0 +1,203 @@
+# 59 — Menus and entry points: one door per surface
+
+_Provenance: written 2026-10-12 by fleet job #2712 (docs only, no code). Every
+`file:line` was read at `ee3ca58c`. Line numbers drift, so a child ticket
+re-reads its lines first. Code paths are under `src/app/`. Each decision in
+§3 is **Decided** by this doc and names the alternative the owner can pick
+instead. None of them is built yet._
+
+The game has grown a second, and sometimes a third or fourth, way into most
+of its dialogs. This doc lists them, sets the rule for which way is the
+"real" one, and decides the cases where the current wiring breaks that rule.
+
+---
+
+## §1 Inventory
+
+### 1.1 Global menus
+
+| Menu | Where | What it holds today |
+|---|---|---|
+| **Hub Tab / START menu** | `shared/components/overlays/hub-menu/hub-menu.component.ts:75` (`MAIN_ROWS`) | 10 rows, 11 while Zosma is shown: Bag, Moves, Status, Co-op, [Zosma], Team (the Register, `:727`), Team name, Team Log (`:744`), Last expedition, Options (Settings, `:755`), Controls (`:761`). It is mounted for every scene with `hubMenu: true` in `shared/config/scene-registry.ts` (HubWorld, HomeRoom, Plot, DistrictNorth, DistrictSouth, Club, Restaurant). |
+| **Escape, per scene** | see right | **Square:** opens Settings (`core/scenes/hub-world/hub-world.scene.ts:1726`). **Guild Grounds, Landing, Plot, HomeRoom:** nothing. **Dungeon:** the ground menu (the menu component owns the key; `dungeon.scene.ts:4714`). **Club:** leaves (`club.scene.ts:540`). **Restaurant:** pauses the kitchen (`restaurant.scene.ts:1639`). |
+| **Title main menu** | `core/scenes/main-menu/main-menu.scene.ts:52` | Play, Player Wiki, Account, Settings → (Audio, Video, Controls, Back). **Video and Controls are `console.info` stubs** (`:92`, `:99`). Only Audio does anything. |
+| **Dungeon ground menu** | `shared/components/overlays/dungeon-hud-overlay/dungeon-ground-menu.component.ts:1910` | Moves, Items, Throw, Wait, Settings, Party (tactics), Status, Co-op status, Unstuck, Rest, Mega. |
+
+The in-game control reference already says **"Menu / Items: Tab / Esc"**
+(`audio-settings-dialog.component.ts:210`). Only the dungeon behaves that way.
+
+### 1.2 Stations, per map
+
+Walk up, press E. Each map's `openStation` is the one switch.
+
+| Map | Switch | Station → what it opens |
+|---|---|---|
+| **Square** | `hub-world.scene.ts:615` | gate → world map / dungeon select · shop → Kecleon shop · tmshop → Kecleon (TMs) · bank → Persian bank · storage → Kangaskhan storage (items) · board → bulletin board · party (Chimecho) → Play Together · team (Chansey) → **the Register** (`team-management-dialog`) · guild → Guildmaster story beats · visitor → today's visitor lines · plot → town-feature placeholder · appraisal → Xatu appraisal |
+| **Guild Grounds** | `core/scenes/district/guild-grounds.scene.ts:516` | guildhall door → **Team Log** (`:524`) · megashop → Kecleon (Megas) · relearner → move relearner · quiz → quiz tent confirm · dojo → dojo · yard → Play Yard opening, then the table lobby · casino → casino · rps → hand game · stadium → Club scene · restaurant → Restaurant scene · yard-chess / yard-gummi / yard-memory → table dialog per game |
+| **Landing** | `core/scenes/district/landing.scene.ts:223` | spring → Luminous Spring · post → Pelipper's Trade Post · pond → Whiscash Pond |
+| **Plot** (anchors) | `core/scenes/plot/plot.scene.ts:1981` | door → house interior · sign → home-visit dialog · pond → a line · wares → Kecleon (furniture) |
+| **Plot / home** (furniture verbs) | `plot.scene.ts:2041` | sit · sleep · read (bookshelf) → **Team Log** (`:2059`) · chest → storage, home scope · water → garden · play → table dialog · craft → crafting |
+| **Club** | `club.scene.ts:1767` | dance → rhythm run · bar → drink · leave → back to where you came from |
+| **Restaurant** | `restaurant.scene.ts:856` | chef-table → restaurant lobby · spinda → Spinda shop · records → records board. Walking in also shows the **title card** (Continue / New run / Cook together / Records / Settings). |
+
+### 1.3 Surfaces reachable more than one way
+
+| Surface | Ways in |
+|---|---|
+| **Register** (`team-management-dialog`) | Chansey `hub-world.scene.ts:642`; Tab → Team `hub-menu.component.ts:727` |
+| **Team Log** | Tab; guild door `guild-grounds.scene.ts:524`; bookshelf `plot.scene.ts:2059`; once after the charter beat `hub-world.scene.ts:1964` |
+| **Party status** | Tab → Co-op; Play Together's button `party-dialog.component.ts:482`; dungeon menu; party sidebar (`party-sidebar.component.ts`) |
+| **World roster** | Tab → Zosma; Play Together's button `party-dialog.component.ts:490` |
+| **Play Together** (party dialog) | Chimecho; chat's invite `chat-widget.component.ts:1692` |
+| **Settings** (`audio-settings-dialog`) | Tab; square Esc; title; dungeon menu; restaurant title card `restaurant.scene.ts:980` and pause `:1688` |
+| **World map** | gate; Enter in the square `hub-world.scene.ts:475` |
+| **Home residents** | residents hotkey `plot.scene.ts:836`; home editor button `home-editor.component.ts:1798` |
+| **Restaurant lobby, records** | their stations; the title card's Cook together / Records |
+
+---
+
+## §2 Rules
+
+1. **A contextual surface opens from its NPC or object.** If a character in
+   the fiction owns it (Chansey's Register, Kangaskhan's storage, Kecleon's
+   shelves), that walk-up is the one door.
+2. **A global surface opens from the one menu**: Tab / START everywhere in
+   town, plus Esc in town (§3.4). Global means the player needs it wherever
+   they stand: bag, moves, team at a glance, co-op, logs, settings.
+3. **A diegetic object that IS the thing may stay a door.** The guild door
+   and the bookshelf are the Team Log in the fiction (the guild keeps the
+   team's book, the shelf holds it), so they stay. Opening them is not a
+   second menu.
+4. **Hotkeys and in-panel links are shortcuts, documented as such.** They
+   do not count as a second door. Today's shortcuts: Enter → world map,
+   chat → invite, the residents hotkey, and Play Together → status / roster.
+   A shortcut is listed in the control reference or labelled in its panel.
+   It never opens a surface that its home door would refuse.
+
+---
+
+## §3 Decisions
+
+### 3.1 The Register opens only at Chansey
+
+**Decided.** Editing the party (leader, members, held items, release) is
+Chansey's job and nobody else's. Tab → **Team** becomes a **read-only party
+page**: the current members, each opening Status, plus **Rename team**.
+
+*Why:* [doc 08 §5](08-hub-world.md) says "Editing allowed only here", and
+[doc 28 §1](28-guild-register.md) puts the Register "at Chansey's desk". The
+Tab row quietly made the desk optional.
+*Owner's alternative:* keep Tab → Team opening the full Register, and change
+doc 08 §5 to say editing is allowed anywhere in town.
+
+### 3.2 Tab's main rows
+
+**Decided.** **Bag, Moves, Team, Co-op, [Zosma], Logs, Settings.**
+
+- *Team* is the page from §3.1, so the separate Status and Team name rows
+  fold into it.
+- *Logs* is a sub-page with Team Log and Last expedition.
+- *Settings* is §3.3's one dialog, so the separate Controls row goes.
+
+*Why:* 11 rows is past what a retro menu shows without paging, and three
+pairs of them are the same subject.
+*Owner's alternative:* keep today's flat list and only drop Controls.
+
+### 3.3 Settings is one dialog
+
+**Decided.** `audio-settings-dialog` is THE settings dialog. It gains a
+**Change controls** button that opens the remap screen (`ControlsDialogComponent`).
+The title menu shows a single **Settings** row, so the Video and Controls
+stubs go.
+
+*Why:* there are two settings doors in Tab and three rows in the title
+submenu, and two of those three do nothing.
+*Owner's alternative:* keep Controls as its own Tab row and title row next
+to Settings.
+
+### 3.4 Escape opens the Tab menu in town
+
+**Decided.** In **HubWorld, HomeRoom, Plot, DistrictNorth and DistrictSouth**,
+Esc opens the Tab menu. This matches the dungeon and the control reference's
+"Menu: Tab / Esc". Settings stays one row away. **Club and Restaurant keep
+their own Escape** (leave and pause), because those are the scenes' exits.
+
+*Why:* today Esc means Settings in the square and nothing in four other town
+scenes. Players read the control reference and press it.
+*Owner's alternative:* keep Esc → Settings in the square and add it to the
+other four scenes.
+
+### 3.5 Paging acts on the active list, focus not required
+
+**Decided.** A page key (PageUp / PageDown) or LT/RT turns the page of the
+**active paged list of the pane currently driving input**. That pane is
+`DialogService.drivesInput` / the topmost claim. Focus is not needed.
+
+- **Active** = the list holding focus, else the frame's selected list
+  (`PmdDialogLists.active`), else the only one.
+- **Hidden tabs are not instantiated**, so they never page.
+- This **supersedes [doc 29 §3.3](29-retro-lists.md)'s "filter by focus"**.
+  Today `pmd-cursor-list.directive.ts:324` still drops a turn unless focus is
+  inside the list.
+
+*Why:* the owner's 2026-09-27 report ("I can't navigate between pages
+easily") came after the pad trigger was fixed (`DialogPageInputService`).
+The remaining failure is a pull that does nothing because focus is on the
+header, Close or a tab.
+*Owner's alternative:* keep the focus filter and move focus into the list
+when a dialog opens.
+
+### 3.6 The page-arrow control
+
+**Decided.** The ▲/▼ glyph **fills the button and scales with it**. The
+button keeps the **WCAG 2.5.8 24 CSS px minimum** without extra padding. The
+glyph is sized from the button's box, inside the focus ring's clearance
+(`--pmd-ring-clearance`). Today it is a fixed 10px glyph in 6px of padding
+(`pmd-cursor-rail.component.ts:125`).
+
+*Why:* the target already meets 24px. The visible glyph is what reads as
+too small, and padding only made the button bigger around it.
+*Owner's alternative:* go back to the 44px boxes doc 29 first specified.
+
+### 3.7 Pokémon storage is the Register as a box grid
+
+**Decided.** "Pokémon storage" is the Register's roster shown as a
+mainline-style box. A **party strip** sits above **storage cells**, each with
+portrait and level, and **details show only for the selected Pokémon**. No
+schema change. Named boxes would need one, and are not proposed.
+
+*Why:* the roster already moved from Kangaskhan to the Register on
+2026-07-21 (`storage-dialog.component.ts:205`). The grid it uses
+([doc 29 §6b](29-retro-lists.md)) is close to a box already.
+*Owner's alternative:* named, player-sorted boxes. That needs a save-schema
+bump and its own doc.
+
+---
+
+## §4 Docs this changes
+
+- [Doc 29](29-retro-lists.md): §3.3's focus filter is marked superseded by
+  §3.5 above. Its L1/R1 wording is corrected to LT/RT through
+  `DialogPageInputService`. Its 44px chevron boxes (§2.2, §3.4, §3.5, §4)
+  point at §3.6, which agrees with its 2026-09-17 foundation note (24px).
+- [Doc 08](08-hub-world.md): §4 no longer claims Kangaskhan holds the
+  Pokémon roster, and §5 points here.
+
+---
+
+## Not in scope
+
+Found while taking the inventory. Each is a ticket of its own:
+
+- **The dungeon's P key opens the debug Pokémon Selector for every player.**
+  It has no `?debug` gate (`dungeon.scene.ts:4736`), unlike ESC's generator
+  and N/G right next to it.
+- **The `post` town feature is declared but not enforced, and `yard` is
+  never checked.** Both are rows in `shared/config/town-features.ts`
+  (`:128`, `:162`), but nothing calls `isRemembered('post')` or
+  `isRemembered('yard')`. The Trade Post and Play Yard doors read story
+  beats instead.
+- **Portrait-loading code is copied in four dialogs**, each with its own
+  `loadPortraits`, for example `team-management-dialog`,
+  `home-residents-dialog`, `partner-select-dialog` and
+  `travelling-pokemon-pane`.
