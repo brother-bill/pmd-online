@@ -82,6 +82,16 @@
     // enough for every text colour the menus use (menu-panel.layout.spec).
     --pmd-menu-panel-bg: rgba(16, 24, 48, 0.9);
 
+    // The one .pmd-button text colour. It used to be `color: inherit`, and
+    // this page never gets ngx-ui's `look-retro` root class, so wherever no
+    // ancestor set a colour (the 3D home's walk mode, mounted straight in
+    // #game-container) inherit resolved to the browser's black, on a
+    // #0a0c14 stage. Every fill the button ships with is dark: the default
+    // and hover washes over black or the full view's navy, --primary, and
+    // the 3D stage's #101722 — ui-colours.config.spec.ts holds the token to
+    // 4.5:1 (WCAG 1.4.3) against each of them.
+    --pmd-button-text: #fff;
+
     // UI magnification — how much bigger than authored the UI renders.
     // ONE model, defined in shared/config/ui-scale.config.ts and published
     // here by base-ui-overlay.component.ts on every canvas resize; these two
@@ -179,7 +189,7 @@
     background: rgba(255, 255, 255, 0.12);
     border: 1px solid rgba(255, 255, 255, 0.35);
     border-radius: 4px;
-    color: inherit;
+    color: var(--pmd-button-text);
     font: inherit;
     padding: 6px 16px;
     cursor: pointer;
