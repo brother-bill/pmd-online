@@ -1412,9 +1412,10 @@ export class WorldMapOverlayComponent {
      * Tab at either end of the road is not ours either: it leaves the road
      * the browser's way, to the close button, so the road never traps focus.
      * Every key this handles is prevented, which
-     * also keeps Phaser (listening on window, and skipping a prevented
-     * event) from hearing the same Escape as "open audio settings" — and
-     * Enter as "open the gate" — the moment the map is gone.
+     * also keeps the Tab menu (which skips a prevented Escape) from hearing
+     * the same Escape as "open the menu", and Phaser (listening on window,
+     * and skipping a prevented event) from hearing Enter as "open the gate",
+     * the moment the map is gone.
      */
     @HostListener('document:keydown', ['$event'])
     onKeydown(event: KeyboardEvent): void {

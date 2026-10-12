@@ -573,7 +573,7 @@ export class EmoteWheelComponent {
         else if (key.toLowerCase() === 'e') this.openPicker();
         else return;
         // Only for keys we HANDLED: arrows must not also walk the player,
-        // and Esc must not also reach the hub's audio-settings handler.
+        // and Esc must not also open the town's Tab menu.
         event.preventDefault();
         event.stopPropagation();
     }

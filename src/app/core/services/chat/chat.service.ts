@@ -291,9 +291,10 @@ export class ChatService {
 
     /**
      * The widget calls this when a keypress closes any chat UI (input,
-     * panel, wheel). Its document-level handler runs BEFORE Phaser's
-     * window-level keydown, so without this grace the same Esc would see
-     * "chat closed" and fall through to the hub's audio-settings handler.
+     * panel, wheel). A later document listener, or Phaser's window-level
+     * keydown, sees the same event after it, so without this grace the same
+     * Esc would read "chat closed" and fall through to the Tab menu's
+     * Escape-opens-the-menu path (`HubMenuComponent`).
      */
     noteUiClose(): void {
         this.inputReleasedAt = Date.now();
@@ -304,7 +305,7 @@ export class ChatService {
      * closures so keystrokes never walk the player. Includes a short grace
      * after release: the Esc that closes the input reaches the Phaser
      * keydown listeners on the SAME event, and without the grace it would
-     * fall through to the hub's Esc → audio-settings handler.
+     * fall through to the town's Esc → Tab menu (`HubMenuComponent`).
      */
     inputCaptured(): boolean {
         return (
