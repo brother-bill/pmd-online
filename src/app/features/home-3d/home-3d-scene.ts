@@ -26,6 +26,12 @@ export interface Home3dSceneOptions {
         targetX?(): number | null;
     };
     readonly onContextLost: () => void;
+    /**
+     * A frame threw. The loop has already stopped (no next frame is asked
+     * for), so the owner reports it and takes the same way out as a lost
+     * context; called once.
+     */
+    readonly onFrameError: (error: unknown) => void;
     readonly reducedMotion?: boolean;
     readonly art: Home3dRoomArt;
     /**
@@ -109,18 +115,34 @@ export class Home3dScene {
         this.textures = new PmdAssetTextures(options.resolveAssetUrl);
         this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl });
         this.renderer = this.createRenderer(canvas);
-        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-        this.scene.background = new THREE.Color(HOME_3D.fallback.background);
+        // The context exists from here: a throw while the room is built
+        // would leave the view no scene to dispose, so free it before rethrowing.
+        let room: Home3dRoom | null = null;
+        try {
+            this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+            this.scene.background = new THREE.Color(HOME_3D.fallback.background);
 
-        const { keyPosition } = HOME_3D.lighting;
-        this.key.position.set(keyPosition.x, keyPosition.y, keyPosition.z);
-        this.scene.add(this.ambient, this.key);
+            const { keyPosition } = HOME_3D.lighting;
+            this.key.position.set(keyPosition.x, keyPosition.y, keyPosition.z);
+            this.scene.add(this.ambient, this.key);
 
-        this.layout = layout;
-        this.surfaceKey = surfaceKey;
-        this.room = this.buildRoom(layout, options.art);
-        this.light(0);
-        this.cursor = this.buildCursor(layout);
+            this.layout = layout;
+            this.surfaceKey = surfaceKey;
+            room = this.buildRoom(layout, options.art);
+            this.room = room;
+            this.light(0);
+            this.cursor = this.buildCursor(layout);
+        } catch (error) {
+            this.disposed = true;
+            room?.dispose();
+            this.sprites.dispose();
+            this.textures.dispose();
+            this.renderer.dispose();
+            this.renderer.renderLists.dispose();
+            this.renderer.forceContextLoss();
+            this.scene.clear();
+            throw error;
+        }
 
         canvas.addEventListener('webglcontextlost', this.contextLost, false);
     }
@@ -350,8 +372,25 @@ export class Home3dScene {
         return billboard;
     }
 
+    /**
+     * One animation frame. The next one is asked for only after this one
+     * drew, and a throw is handed to `onFrameError` rather than escaping:
+     * an uncaught throw here used to end the loop in silence, with Phaser
+     * still headless and hidden behind a frozen room.
+     */
     private readonly frame = (nowMs: number): void => {
         if (this.disposed) return;
+        this.raf = 0;
+        try {
+            this.draw(nowMs);
+        } catch (error) {
+            this.options.onFrameError(error);
+            return;
+        }
+        if (!this.disposed) this.raf = requestAnimationFrame(this.frame);
+    };
+
+    private draw(nowMs: number): void {
         const frameMs = Math.max(0, nowMs - this.lastMs);
         const dt = Math.min(0.1, frameMs / 1000);
         this.lastMs = nowMs;
@@ -382,8 +421,7 @@ export class Home3dScene {
         }
         this.renderer.render(this.scene, this.camera);
         this.frames += 1;
-        this.raf = requestAnimationFrame(this.frame);
-    };
+    }
 
     private readonly contextLost = (event: Event): void => {
         event.preventDefault();

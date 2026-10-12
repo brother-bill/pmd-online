@@ -5,6 +5,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AssetService } from '../../core/services/asset.service';
+import { CrashReportService } from '../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../core/services/dialog/dialog.service';
 import { Home3dOverlayService } from '../../core/services/home/home-3d-overlay.service';
 import { HomeEditorStore } from '../../core/services/home/home-editor.store';
@@ -29,6 +30,8 @@ describe('Home3dViewComponent mount notification', () => {
     const observe = vi.fn();
     const disconnect = vi.fn();
     const originalStep = vi.fn();
+    const reported = vi.fn();
+    const crashReports = { reportRejection: vi.fn((where: string) => (error: unknown) => reported(where, error)) };
     const game = {
         canvas: document.createElement('canvas'),
         loop: { callback: originalStep },
@@ -59,6 +62,7 @@ describe('Home3dViewComponent mount notification', () => {
             imports: [Home3dViewComponent],
             providers: [
                 { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
+                { provide: CrashReportService, useValue: crashReports },
                 { provide: DialogService, useValue: { hasOpenDialogs: () => false, drivesInput: () => true } },
                 { provide: HomeEditorStore, useValue: { room, cursor: signal({ x: 0, y: 0 }), heldDef: signal(null) } },
                 { provide: Home3dOverlayService, useValue: { sceneFacts: () => null, roomFrame: () => null } },
@@ -112,10 +116,13 @@ describe('Home3dViewComponent mount notification', () => {
                 expect(wheel.defaultPrevented).toBe(true);
                 expect(canvas.tabIndex).toBe(walk ? -1 : 0);
                 if (!walk) expect(document.activeElement).toBe(canvas);
-                else {
-                    expect(game.canvas.style.visibility).toBe('hidden');
-                    expect(game.loop.callback).not.toBe(originalStep);
-                }
+                // Both modes: Phaser steps headless behind a hidden canvas,
+                // never a second renderer drawing every frame.
+                expect(game.canvas.style.visibility).toBe('hidden');
+                expect(game.loop.callback).not.toBe(originalStep);
+                game.loop.callback(16, 16);
+                expect(game.headlessStep).toHaveBeenCalledWith(16, 16);
+                expect(originalStep).not.toHaveBeenCalled();
             });
             await render(fixture);
             await render(fixture);
@@ -123,6 +130,26 @@ describe('Home3dViewComponent mount notification', () => {
             await render(fixture);
             expect(renderer.create).toHaveBeenCalledOnce();
             expect(offerHint).toHaveBeenCalledOnce();
+            fixture.destroy();
+            expect(game.canvas.style.visibility).toBe('visible');
+            expect(game.loop.callback).toBe(originalStep);
+        });
+
+        it(`a throwing frame is reported and takes the lost-context way back (${walk ? 'walk' : 'editor'})`, async () => {
+            const failure = new Error('frame threw');
+            vi.mocked(Home3dScene.prototype.start).mockImplementation(function (this: Home3dScene) {
+                (this as unknown as { options: { onFrameError(error: unknown): void } }).options.onFrameError(failure);
+            });
+            const { fixture, offerHint, lost } = view(walk);
+            await render(fixture);
+            expect(crashReports.reportRejection).toHaveBeenCalledExactlyOnceWith('home-3d/frame');
+            expect(reported).toHaveBeenCalledExactlyOnceWith('home-3d/frame', failure);
+            expect(renderer.dispose).toHaveBeenCalledOnce();
+            expect(offerHint).not.toHaveBeenCalled();
+            expect(lost).toHaveBeenCalledTimes(walk ? 1 : 0);
+            expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).not.toBeNull();
+            expect(game.canvas.style.visibility).toBe('visible');
+            expect(game.loop.callback).toBe(originalStep);
         });
     }
 
