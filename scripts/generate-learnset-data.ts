@@ -9,13 +9,13 @@
  *
  * Run: pnpm --filter @singularity/pmd-online run generate:learnset-data
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Dex } from '@pkmn/dex';
+import { readFaqSource } from './faq-source.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const RAW = join(HERE, '..', 'docs', 'faq', 'learnset-guide.txt');
 const OUT = join(HERE, '..', 'src', 'app', 'shared', 'lib', 'pokemon-data', 'pmd-learnset.generated.ts');
 
 const gen = Dex.forGen(9);
@@ -27,7 +27,7 @@ function moveName(raw: string): string {
     return m?.exists ? m.name : raw;
 }
 
-const lines = readFileSync(RAW, 'utf8').split(/\r?\n/);
+const lines = readFaqSource('learnset-guide.txt').split(/\r?\n/);
 
 const TYPES =
     'Normal|Fire|Water|Electric|Grass|Ice|Fighting|Poison|Ground|Flying|Psychic|Bug|Rock|Ghost|Dragon|Dark|Steel|Fairy|None|\\?\\?\\?';

@@ -1478,7 +1478,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'credits', title: 'Credits & asset sources',
         summary: 'PMD Online is an unofficial fan project built on the work of many artists, researchers, and open-source contributors.',
-        sources: ['docs/asset-attribution.md', 'public/asset-attribution/spritecollab.json', 'public/asset-attribution/audio.json', 'public/asset-attribution/manual.json', 'docs/asset-pipeline.md', 'docs/asset-cdn.md', 'docs/faq/iq skill.txt', 'package.json', 'src/styles.scss', 'public/fonts/PKMN-Mystery-Dungeon.ttf', 'src/app/core/scenes/dungeon/boss-cutscene.ts'],
+        sources: ['docs/asset-attribution.md', 'public/asset-attribution/spritecollab.json', 'public/asset-attribution/audio.json', 'public/asset-attribution/manual.json', 'docs/asset-pipeline.md', 'docs/asset-cdn.md', 'docs/faq/README.md', 'THIRD_PARTY_NOTICES.md', 'package.json', 'src/styles.scss', 'public/fonts/PKMN-Mystery-Dungeon.ttf', 'src/app/core/scenes/dungeon/boss-cutscene.ts'],
         topics: [
             { title: 'Pokémon and the original games', paragraphs: [
                 'Pokémon and the original Pokémon Mystery Dungeon characters, designs, art and audio belong to their respective creators and rights holders, including Nintendo, Creatures, GAME FREAK, The Pokémon Company, and Chunsoft / Spike Chunsoft. This fan game is not an official Pokémon release or an endorsement by those companies.',
@@ -1532,7 +1532,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Trystero — Dan Motzenbecker and contributors; peer-to-peer multiplayer connections.',
                 'Pokémon Showdown / Smogon contributors — @smogon/calc provides the base damage engine. The @pkmn/data and @pkmn/dex projects provide species, move, ability and type data.',
                 'RxDB, RxJS, NgRx, ngx-translate, TypeScript and their contributors — storage, reactive state, translation and application tooling.',
-                'FatRatKnight (Leeland Eric Kirwan) — the Explorers of Sky IQ Skills FAQ, credited in the checked-in source used by our IQ data generator. Our runtime rules can differ from that FAQ.',
+                'Explorers of Sky reference guides on GameFAQs — Stargleam (Recruitment Guide), FatRatKnight / Leeland Eric Kirwan (IQ Skills FAQ, Evolution FAQ), jamescom1 (Move List), OgreGunner / Sean Snyder (Dungeon Pokemon FAQ, Dungeon FAQ, SOS Mail FAQ), ZappedAmpharos (Level Up Stats FAQ), sonictrainer (Wondermail S FAQ), and the learnset compilation built on Altissimo’s datamined movepools. Our data generators read numbers and tables from them; the guides themselves are not copied into the game, and our runtime rules can differ from them.',
+                'EpicYoshiMaster — dungeon-mystery, the Explorers of Sky floor generator our dungeon layouts are built on (GPL-3.0), itself built on the pmdsky-debug and SkyTemple reverse-engineering projects and End45’s map generation notes.',
             ], links: [
                 { label: 'Phaser', href: 'https://github.com/phaserjs/phaser' },
                 { label: 'Tiled', href: 'https://github.com/mapeditor/tiled' },
@@ -1540,6 +1541,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 { label: 'Trystero', href: 'https://github.com/dmotz/trystero' },
                 { label: 'Smogon damage calculator', href: 'https://github.com/smogon/damage-calc' },
                 { label: 'Pokémon data libraries', href: 'https://github.com/pkmn/ps' },
+                { label: 'dungeon-mystery', href: 'https://github.com/EpicYoshiMaster/dungeon-mystery' },
+                { label: 'Explorers of Sky guides on GameFAQs', href: 'https://gamefaqs.gamespot.com/ds/955859-pokemon-mystery-dungeon-explorers-of-sky/faqs' },
             ] },
         ],
     },

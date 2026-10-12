@@ -19,7 +19,11 @@ import { environment } from './environments/environment';
  *   localStorage['pmd:gate:ok'] with GATE_HASH via addInitScript.
  */
 
-/** SHA-256 of the current password ("pokemon"). */
+/**
+ * SHA-256 of the current password. The password itself is written nowhere in
+ * this repository, which is public: whoever rotates it shares it out of band
+ * and changes only this digest (and the spec that pins it).
+ */
 export const GATE_HASH = 'eaa2bded32cc585d3f37c5319abe8890ad28a697ed66d5823f10536cc9c0fdb9';
 
 const OK_KEY = 'pmd:gate:ok';

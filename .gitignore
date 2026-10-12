@@ -3,6 +3,10 @@ scripts/test.py
 scripts/genAtlas
 public/assets
 local-assets
+# Third-party reference text the data generators read. It is other people's
+# writing and stays local; docs/faq/README.md lists what goes here.
+/docs/faq/*
+!/docs/faq/README.md
 .turbo
 # Compiled output
 /dist
