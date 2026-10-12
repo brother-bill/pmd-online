@@ -11,6 +11,7 @@
         "src/**/*.test.ts",
         "src/testing/*.setup.ts",
         "vitest.config.ts",
-        "vitest-order-probe.config.ts"
+        "vitest-order-probe.config.ts",
+        "vitest.dir.config.ts"
     ]
 }
