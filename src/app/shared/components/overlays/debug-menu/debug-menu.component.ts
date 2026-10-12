@@ -36,6 +36,7 @@ import {
     compactRenderGraph,
     renderGraphNodeCount,
 } from '../../../lib/rendering/render-graph';
+import { debugQuery } from '../../../lib/debug/debug-query';
 
 /**
  * F3 debug menu (user request): one-click resets for story progression,
@@ -344,7 +345,7 @@ export class DebugMenuComponent {
     protected readonly enabled =
         isDevMode() ||
         environment.debugHooks ||
-        new URLSearchParams(window.location.search).has('debug');
+        debugQuery();
 
     protected readonly open = signal(false);
     protected readonly status = signal<string | null>(null);

@@ -1,5 +1,6 @@
 import { Injectable, isDevMode } from '@angular/core';
 import { environment } from '../../../environments/environment';
+import { debugQuery } from '../../shared/lib/debug/debug-query';
 
 /**
  * localStorage key holding the asset-base override (doc 30 §3.4). Set with
@@ -50,7 +51,7 @@ export function resolveAssetBase(opts: {
 }): AssetBaseResolution {
     const fallback = normalizeBase(opts.fallback ?? '');
     const params = new URLSearchParams(opts.search);
-    if (!opts.devMode && !params.has('debug')) return { base: fallback, override: null };
+    if (!opts.devMode && !debugQuery(opts.search)) return { base: fallback, override: null };
 
     const param = params.get('assets');
     if (param !== null) {
@@ -105,10 +106,6 @@ export class AssetService {
         if (this.override) {
             console.warn(`[Assets] base overridden → ${this.override} (?assets= to clear)`);
         }
-    }
-
-    getBaseUrl(): string {
-        return this.assetBaseUrl || '';
     }
 
     /**

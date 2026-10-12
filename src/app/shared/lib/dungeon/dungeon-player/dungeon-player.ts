@@ -23,6 +23,7 @@ import {
 } from '../grid-walk';
 import { movementCornersClear } from '../turn-system/movement-corners';
 import { followDungeonLeader } from '../../rendering/camera-pixel-grid';
+import { debugQuery } from '../../debug/debug-query';
 
 interface MovementInput {
     dx: number;
@@ -134,9 +135,9 @@ export class DungeonPlayer {
     private debugText?: Phaser.GameObjects.Text;
     private currentActionName: string | null = null;
 
-    // Debug tools
-    private debugGraphics!: Phaser.GameObjects.Graphics;
-    private offsetPointsGraphics!: Phaser.GameObjects.Graphics;
+    // Debug tools — built only under ?debug (`setupDebug`)
+    private debugGraphics?: Phaser.GameObjects.Graphics;
+    private offsetPointsGraphics?: Phaser.GameObjects.Graphics;
     private showOffsetPoints = false;
 
     // Animation data
@@ -1308,7 +1309,13 @@ export class DungeonPlayer {
         }
     }
 
+    /**
+     * The O-key offset-point overlay (dims the walker, plots its frame
+     * offsets). `?debug` only: outside it nothing is built and O is not
+     * captured, so a player's O press does nothing and reaches the page.
+     */
     private setupDebug() {
+        if (!debugQuery()) return;
         this.debugGraphics = this.scene.add.graphics();
         this.offsetPointsGraphics = this.scene.add.graphics();
         this.debugGraphics.setDepth(1000);
@@ -1325,20 +1332,25 @@ export class DungeonPlayer {
         this.debugText.setDepth(1001);
         this.debugText.setVisible(false);
 
-        // Toggle offset points with O key
-        this.scene.input.keyboard?.addKey('O').on('down', () => {
+        // Toggle offset points with O key. Kept in `keyBindings` so it
+        // detaches with the rest when a rebuilt player replaces this one.
+        const key = this.scene.input.keyboard?.addKey('O');
+        if (!key) return;
+        const toggle = () => {
             this.showOffsetPoints = !this.showOffsetPoints;
             if (!this.showOffsetPoints) {
                 this.sprite.setAlpha(1);
                 this.shadow.setAlpha(1);
-                this.offsetPointsGraphics.clear();
+                this.offsetPointsGraphics?.clear();
                 this.debugText?.setVisible(false);
             } else {
                 this.sprite.setAlpha(0.3);
                 this.shadow.setAlpha(0.3);
                 this.debugText?.setVisible(true);
             }
-        });
+        };
+        key.on('down', toggle);
+        this.keyBindings.push({ key, event: 'down', handler: toggle });
     }
 
     private parseAnimData(xmlData: any) {
@@ -1653,6 +1665,12 @@ export class DungeonPlayer {
         this.rotationHighlight = undefined;
         this.rotationGrid?.destroy();
         this.rotationGrid = undefined;
+        this.debugGraphics?.destroy();
+        this.debugGraphics = undefined;
+        this.offsetPointsGraphics?.destroy();
+        this.offsetPointsGraphics = undefined;
+        this.debugText?.destroy();
+        this.debugText = undefined;
 
         if (this.sprite?.scene) {
             this.sprite.destroy();
