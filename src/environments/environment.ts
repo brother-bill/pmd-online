@@ -47,4 +47,11 @@ export const environment = {
      * every build until the launch PR sets it in prod (`environment.spec.ts`).
      */
     worldUrl: '',
+    /**
+     * The game's public source repository, linked from Settings → Credits.
+     * Empty = no link at all (the screen still credits everyone), which is
+     * every build until the public repository exists. Must be https when set
+     * (`environment.spec.ts`).
+     */
+    repositoryUrl: '',
 };
