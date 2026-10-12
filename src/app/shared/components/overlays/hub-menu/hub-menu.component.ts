@@ -22,8 +22,6 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog/audio-settings-dialog.component';
-import { ControlsDialogComponent } from '../../dialog/controls-dialog/controls-dialog.component';
-import { TeamManagementDialogComponent } from '../../dialog/team-management-dialog/team-management-dialog.component';
 import { TeamLogDialogComponent } from '../../dialog/team-log-dialog/team-log-dialog.component';
 import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../dialog/party-status-dialog/party-status-dialog.component';
@@ -32,6 +30,9 @@ import { openWorldRoster } from '../../dialog/world-roster/world-roster-dialog.c
 import { openTeamNameDialog } from '../../dialog/team-name-dialog/team-name-dialog.component';
 import { zosmaShown } from '../../dialog/zosma-row/zosma-row-view';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { ChatService } from '../../../../core/services/chat/chat.service';
+import { WorldMapService } from '../../../../core/services/world-map/world-map.service';
+import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
 import { WorldConfigService } from '../../../../core/services/world/world-config.service';
 import { rosterStatusSubject } from '../../../lib/status/describe-status';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
@@ -47,7 +48,7 @@ import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { rankBadgeView } from '../../../config/rank.config';
 import type { RankBadgeView } from '../../../config/rank.config';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
-import { sceneHasHubMenu } from '../../../config/scene-registry';
+import { sceneEscOpensMenu, sceneHasHubMenu } from '../../../config/scene-registry';
 import { DEFAULT_TEAM_NAME } from '../../../lib/team/team-name';
 
 /** One browsable entry — a bag item or a leader move (doc 29 §7b). */
@@ -58,7 +59,12 @@ interface MenuEntry {
     aside: string;
 }
 
-type MenuState = 'closed' | 'main' | 'items' | 'moves';
+/**
+ * Which page is up. `items` and `moves` are the windowed browse pages (one
+ * cursor list); `main`, `team` and `logs` are short fixed pages of buttons
+ * driven by `selectedIndex`, which wrap.
+ */
+type MenuState = 'closed' | 'main' | 'items' | 'moves' | 'team' | 'logs';
 
 /** Gamepad actions — hub-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -74,18 +80,46 @@ const PAD_ACTIONS = {
  * configured and the beta gate has not shut it (`zosmaShown`), so the rows
  * are indexed by key, never by a number that would shift under it.
  */
-const MAIN_ROWS = [
-    'bag', 'moves', 'status', 'coop', 'zosma', 'team', 'teamName', 'teamLog', 'lastLog', 'options',
-    'controls',
-] as const;
+const MAIN_ROWS = ['bag', 'moves', 'team', 'coop', 'zosma', 'logs', 'settings'] as const;
 type MainRow = (typeof MAIN_ROWS)[number];
+
+/** The Logs page's rows, in order. */
+const LOG_ROWS = ['teamLog', 'lastLog'] as const;
+
+/** The main-page row each sub-page was opened from — where Back lands. */
+const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
+    items: 'bag',
+    moves: 'moves',
+    team: 'team',
+    logs: 'logs',
+};
 
 /**
  * Hub Tab menu (doc 08): the dungeon ground menu's sibling for the town.
  * Bag and moves are browsable with live Info text; moves are usable (the
  * leader flourishes the animation, replicated to the party) but items are
- * not — eating and throwing stay dungeon verbs. Team and Options route to
- * the existing dialogs (rank card lives in Team Management).
+ * not — eating and throwing stay dungeon verbs.
+ *
+ * ## Seven rows, and the Register is not one of them
+ *
+ * Bag, Moves, Team, Co-op, [Zosma], Logs, Settings. Team is a page of its
+ * own, like the dungeon ground menu's party page: the leader and the party,
+ * each opening the same Status panel the dungeon shows, and a last row that
+ * renames the team. It is a READ page. Editing the party happens only at the
+ * team desk (doc 08 §5), and the Register is Chansey's (doc 28 §1), so this
+ * menu no longer opens `TeamManagementDialogComponent` at all — Chansey's
+ * station is its one door. Logs pairs the Team Log with the last
+ * expedition's combat log, and Settings is one row: the settings dialog
+ * links to Controls itself.
+ *
+ * ## Escape opens it too, in town (`escapeOpens`)
+ *
+ * With the menu shut, Escape opens it wherever the scene registry says
+ * `escOpensMenu` — the square, the districts, the plot and the house, not
+ * the Stadium (Escape leaves) or the café (Escape pauses). This replaced
+ * the square's own Escape → audio settings handler, and it carries that
+ * handler's guards over, because Escape is also every other surface's close
+ * key and ONE press must never both close something and open this.
  *
  * ## Mounted once, for every town-side scene (`canOpen`)
  *
@@ -112,8 +146,9 @@ type MainRow = (typeof MAIN_ROWS)[number];
  *
  * Bag and Moves are one `appPmdCursorList` — one entry, one row, nothing
  * else on it — rendering the bag slice that fits (`pageSize="auto"`) under an
- * `app-pmd-cursor-rail`. The main page is ten fixed entries (eleven with
- * Zosma) and is left alone: there is nothing to window. Moves use the same cursor but show the
+ * `app-pmd-cursor-rail`. The main page is six fixed entries (seven with
+ * Zosma), Team is the party plus Rename and Logs is two, and all three are
+ * left alone: there is nothing to window. Moves use the same cursor but show the
  * whole moveset in a content-sized panel, just like the dungeon menu.
  *
  * **This overlay keeps its own keyboard and pad handling, and that is not a
@@ -129,11 +164,11 @@ type MainRow = (typeof MAIN_ROWS)[number];
  * turn the Bag the rail's cue advertises, and focus stays on the canvas.
  *
  * Two consequences of the directive owning the cursor:
- * - **The browse pages CLAMP where the main page wraps.** Wrapping would
+ * - **The browse pages CLAMP where the fixed pages wrap.** Wrapping would
  *   teleport the window with no visual continuity and make "▲ is hidden" and
- *   "Up goes to the bottom" true at once (doc 29 §3.2). The main page has
- *   ten or eleven rows, no window, and no chevrons to contradict, so it still
- *   wraps.
+ *   "Up goes to the bottom" true at once (doc 29 §3.2). The main, Team and
+ *   Logs pages have a handful of rows, no window, and no chevrons to
+ *   contradict, so they still wrap.
  * - **The nav blip comes from the directive**, so `navigate()` must not play
  *   one too — two sounds for one press is how a fix for silence overshoots.
  *
@@ -172,7 +207,7 @@ type MainRow = (typeof MAIN_ROWS)[number];
                 (mouseenter)="selectIndex(row('bag'))"
                 (click)="openItems()"
                 [disabled]="bag().length === 0">
-                Bag
+                {{ t('story.hub_menu.bag') }}
             </button>
             <button
                 class="menu-item"
@@ -180,19 +215,16 @@ type MainRow = (typeof MAIN_ROWS)[number];
                 (mouseenter)="selectIndex(row('moves'))"
                 (click)="openMoves()"
                 [disabled]="!canUseMoves()">
-                Moves
+                {{ t('story.hub_menu.moves') }}
             </button>
-            <!-- The same panel the dungeon shows, fed from the roster: base
-                 stats and the held item, with no dungeon-only rows to be
-                 wrong about (there are no stages, no speed and no weather in
-                 town, so describeStatus simply has none to report). -->
+            <!-- The party and the rename: a page of its own (see the class
+                 docblock). The Register is Chansey's, not a row here. -->
             <button
                 class="menu-item"
-                [class.selected]="selectedIndex() === row('status')"
-                (mouseenter)="selectIndex(row('status'))"
-                (click)="openStatus()"
-                [disabled]="!leader()">
-                {{ t('story.status.open') }}
+                [class.selected]="selectedIndex() === row('team')"
+                (mouseenter)="selectIndex(row('team'))"
+                (click)="openTeamPage()">
+                {{ t('story.hub_menu.team') }}
             </button>
             <!-- Co-op party status: teammates' HP, conditions and measured
                  ping. Always offered — outside a party it says how to form
@@ -217,56 +249,66 @@ type MainRow = (typeof MAIN_ROWS)[number];
             }
             <button
                 class="menu-item"
-                [class.selected]="selectedIndex() === row('team')"
-                (mouseenter)="selectIndex(row('team'))"
-                (click)="openTeam()">
-                Team
+                [class.selected]="selectedIndex() === row('logs')"
+                (mouseenter)="selectIndex(row('logs'))"
+                (click)="openLogsPage()">
+                {{ t('story.hub_menu.logs') }}
             </button>
-            <!-- Under the panel's own title, which IS the team name: the
-                 one place a player sees it is the place to change it. -->
+            <!-- Audio, UI size and chat; the dialog links to Controls. -->
             <button
                 class="menu-item"
-                [class.selected]="selectedIndex() === row('teamName')"
-                (mouseenter)="selectIndex(row('teamName'))"
+                [class.selected]="selectedIndex() === row('settings')"
+                (mouseenter)="selectIndex(row('settings'))"
+                (click)="openAudioSettings()">
+                {{ t('story.hub_menu.settings') }}
+            </button>
+            } @case ('team') {
+            <div class="menu-title">{{ t('story.hub_menu.team') }}</div>
+            <!-- The same panel the dungeon shows, fed from the roster: base
+                 stats and the held item, with no dungeon-only rows to be
+                 wrong about (there are no stages, no speed and no weather in
+                 town, so describeStatus simply has none to report). -->
+            @for (member of party(); track member.id; let i = $index) {
+            <button
+                class="menu-item item-entry"
+                [class.selected]="selectedIndex() === i"
+                (mouseenter)="selectIndex(i)"
+                (click)="openMemberStatus(member)">
+                <span class="item-name">{{ member.species }}</span>
+                <span class="item-count">{{ t('story.hub_menu.level', { level: member.level }) }}</span>
+            </button>
+            }
+            <!-- Under the party, on the page titled by what it renames. -->
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === party().length"
+                (mouseenter)="selectIndex(party().length)"
                 (click)="openTeamName()">
-                {{ t('story.team_name.menu') }}
+                {{ t('story.hub_menu.rename') }}
             </button>
+            <div class="menu-info">{{ t('story.hub_menu.team_hint') }}</div>
+            } @case ('logs') {
+            <div class="menu-title">{{ t('story.hub_menu.logs') }}</div>
             <button
                 class="menu-item"
-                [class.selected]="selectedIndex() === row('teamLog')"
-                (mouseenter)="selectIndex(row('teamLog'))"
+                [class.selected]="selectedIndex() === 0"
+                (mouseenter)="selectIndex(0)"
                 (click)="openTeamLog()">
-                Team Log
+                {{ t('story.hub_menu.team_log') }}
             </button>
             <!-- The previous run's combat log, read back in town. Always
                  offered: with no run behind it the page says so, rather than
                  being a row that silently does nothing. -->
             <button
                 class="menu-item"
-                [class.selected]="selectedIndex() === row('lastLog')"
-                (mouseenter)="selectIndex(row('lastLog'))"
+                [class.selected]="selectedIndex() === 1"
+                (mouseenter)="selectIndex(1)"
                 (click)="openLastRunLog()">
                 {{ t('story.dungeon.lastLog.open') }}
             </button>
-            <button
-                class="menu-item"
-                [class.selected]="selectedIndex() === row('options')"
-                (mouseenter)="selectIndex(row('options'))"
-                (click)="openAudioSettings()">
-                Options
-            </button>
-            <!-- The remap screen (InputBindingsService), beside the settings
-                 it used to be a read-only list inside. -->
-            <button
-                class="menu-item"
-                [class.selected]="selectedIndex() === row('controls')"
-                (mouseenter)="selectIndex(row('controls'))"
-                (click)="openControls()">
-                {{ t('story.controls.open') }}
-            </button>
             } @case ('items') {
             <div class="menu-title">
-                Bag
+                {{ t('story.hub_menu.bag') }}
                 <!-- Slots, not rows: 120 Oran Berries are two (doc 57 §3) -->
                 <span class="capacity">
                     <span aria-hidden="true">{{ t('capacity.bag', bagCapacity()) }}</span>
@@ -274,13 +316,14 @@ type MainRow = (typeof MAIN_ROWS)[number];
                 </span>
             </div>
             } @case ('moves') {
-            <div class="menu-title">Moves</div>
+            <div class="menu-title">{{ t('story.hub_menu.moves') }}</div>
             } }
             <!-- ONE windowed list for both browse pages. It lives outside the
                  switch so Bag and Moves share a directive instance — and
-                 outside 'main', so stepping back to the main page destroys
-                 it and the next entry starts on row 1 with no reset call. -->
-            @if (menuState() !== 'main') {
+                 outside every other page, so stepping back to the main page
+                 destroys it and the next entry starts on row 1 with no reset
+                 call. -->
+            @if (browsing()) {
             <div class="pane" [class.short]="menuState() === 'moves'">
                 <ul
                     class="menu-scroll"
@@ -288,7 +331,7 @@ type MainRow = (typeof MAIN_ROWS)[number];
                     [pageSize]="menuState() === 'moves' ? moves().length : 'auto'"
                     arrowsOut="pass"
                     #list="appPmdCursorList"
-                    [ariaLabel]="menuState() === 'items' ? 'Bag' : 'Moves'">
+                    [ariaLabel]="menuState() === 'items' ? t('story.hub_menu.bag') : t('story.hub_menu.moves')">
                     @for (slot of list.window(); track slot.item.key) { @let entry = slot.item;
                     <li [appPmdCursorRow]="slot">
                         <button
@@ -309,7 +352,7 @@ type MainRow = (typeof MAIN_ROWS)[number];
                 <app-pmd-cursor-rail [list]="list" />
             </div>
             }
-            @if (menuState() !== 'main') {
+            @if (browsing()) {
             <!-- Fixed-height slot: hover swaps the text without resizing the
                  menu (a growing info line shifted rows under the cursor and
                  hover-looped between two entries) -->
@@ -404,11 +447,15 @@ export class HubMenuComponent {
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
     private readonly injector = inject(Injector);
+    private readonly chat = inject(ChatService);
+    private readonly worldMap = inject(WorldMapService);
+    private readonly gallery = inject(AssetGalleryService);
     /**
-     * The main page's five original entries are still inline English (a
-     * documented gap, not a new one). The Status, Co-op and Last Expedition
-     * entries are keyed because they are new copy, and the panels they open
-     * are keyed throughout.
+     * Every row and page title is keyed (`story.hub_menu.*`, plus the keys
+     * the Co-op, Zosma and Last Expedition rows already had). The one inline
+     * English left is the rank line under the title, which is the ladder's
+     * own name (`rankForRp`) — the registries' names are English by design
+     * for now, like the combat log's species and move params.
      */
     private readonly trans = inject(TranslationService);
 
@@ -451,13 +498,19 @@ export class HubMenuComponent {
     }));
     protected readonly moves = signal<string[]>([]);
     /**
-     * The leader's roster row, kept whole rather than shredded into `moves`:
-     * the Status entry builds its subject from the species, level, vitamins,
-     * IQ and held item, and re-reading the save on the click would open the
-     * panel a frame late (and a tick out of date with the rest of this menu,
-     * which is a snapshot taken on open).
+     * The leader and the party (`SaveService.getParty`, leader first), kept
+     * as whole roster rows: the Team page's Status builds its subject from
+     * the species, level, vitamins, IQ and held item, and re-reading the
+     * save on the click would open the panel a frame late (and a tick out of
+     * date with the rest of this menu, which is a snapshot taken on open).
      */
-    protected readonly leader = signal<PmdRosterEntry | undefined>(undefined);
+    protected readonly party = signal<PmdRosterEntry[]>([]);
+
+    /** The windowed browse pages (Bag, Moves) — the cursor list's pages. */
+    protected readonly browsing = computed(() => {
+        const state = this.menuState();
+        return state === 'items' || state === 'moves';
+    });
 
     /**
      * The browse pages' cursor list. It owns the cursor, the window and the
@@ -501,7 +554,7 @@ export class HubMenuComponent {
      */
     protected readonly infoText = computed(() => {
         const state = this.menuState();
-        if (state === 'main') return '';
+        if (state !== 'items' && state !== 'moves') return '';
         const entries = this.entries();
         if (entries.length === 0) return '';
         const entry = entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
@@ -611,7 +664,12 @@ export class HubMenuComponent {
             this.toggleMenu();
             return;
         }
-        if (this.menuState() === 'closed') return;
+        if (this.menuState() === 'closed') {
+            if (event.key !== 'Escape' || !this.escapeOpens(event)) return;
+            event.preventDefault();
+            this.toggleMenu();
+            return;
+        }
         switch (event.key) {
             case 'Escape':
                 event.preventDefault();
@@ -649,6 +707,34 @@ export class HubMenuComponent {
     }
 
     /**
+     * May THIS Escape open the menu? It is every other surface's close key
+     * too, so on top of `canOpen` it carries over the guards of the square's
+     * old Escape → audio settings handler — one press must never both close
+     * something and open this:
+     *
+     * - the scene answers Escape itself (`escOpensMenu`: the Stadium leaves,
+     *   the café pauses);
+     * - something earlier already acted on the press and said so — a CDK
+     *   dialog closing (it prevents the Escape it answers, on the body,
+     *   before this document listener), the world map, the home editor;
+     * - a held key repeating: one press, one action;
+     * - chat owns the keyboard, or just did: `inputCaptured` keeps a short
+     *   grace after the input blurs, because the Escape that blurred it is
+     *   this same event (doc 23 §4);
+     * - the world map or the asset gallery is up — each closes on Escape;
+     * - and `canOpen`, whose scene part is the cutscene / `dialogBusy` veto.
+     *
+     * Public for the same reason `canOpen` is: it is the contract.
+     */
+    escapeOpens(event: KeyboardEvent): boolean {
+        if (event.defaultPrevented || event.repeat) return false;
+        if (!sceneEscOpensMenu(this.sceneKey())) return false;
+        if (this.chat.inputCaptured() || this.chat.panelOpen()) return false;
+        if (this.worldMap.isOpen() || this.gallery.open()) return false;
+        return this.canOpen();
+    }
+
+    /**
      * Moves are usable only where the scene registered a flourish hook — the
      * square, whose walker loads the leader's own move animations and whose
      * particle manifest the VFX ride (`DistrictScene.playerAnimations`). Off
@@ -674,11 +760,12 @@ export class HubMenuComponent {
     /** Bag/rank/moves snapshot on open — the hub mutates them via dialogs. */
     private async refreshData(): Promise<void> {
         try {
-            const [profile, bag, leader] = await Promise.all([
+            const [profile, bag, party] = await Promise.all([
                 this.save.getProfile(),
                 this.save.getBag(),
-                this.save.getLeader(),
+                this.save.getParty(),
             ]);
+            const leader = party.find(member => member.partySlot === 0);
             const rank = rankForRp(profile.rankPoints);
             this.teamName.set(profile.teamName);
             this.rank.set(rankBadgeView(rank.tier));
@@ -686,7 +773,7 @@ export class HubMenuComponent {
             this.bag.set(bag);
             this.bagCap.set(rank.bagSlots);
             this.moves.set(leader?.moves ?? []);
-            this.leader.set(leader);
+            this.party.set(party);
         } catch {
             /* menu still opens; lists stay empty */
         }
@@ -711,17 +798,29 @@ export class HubMenuComponent {
         this.playSound('menuConfirm');
     }
 
+    /** The Team page: the party, then Rename. */
+    protected openTeamPage(): void {
+        this.menuState.set('team');
+        this.selectedIndex.set(0);
+        this.playSound('menuConfirm');
+    }
+
+    /** The Logs page: the Team Log, then the last expedition. */
+    protected openLogsPage(): void {
+        this.menuState.set('logs');
+        this.selectedIndex.set(0);
+        this.playSound('menuConfirm');
+    }
+
     /**
-     * The Status panel for the leader, fed from the roster (doc 30 §3.1).
+     * A party member's Status panel, fed from the roster (doc 30 §3.1).
      * Town has no stages, no travel speed and no weather, so `describeStatus`
      * shows the base stats, the held item, the ability and the IQ — and no
      * dungeon-only rows at all. Same dialog the dungeon opens.
      */
-    protected openStatus(): void {
-        const leader = this.leader();
-        if (!leader) return;
+    protected openMemberStatus(member: PmdRosterEntry): void {
         this.closeMenu();
-        openStatusPanel(this.dialogService, rosterStatusSubject(leader));
+        openStatusPanel(this.dialogService, rosterStatusSubject(member));
     }
 
     protected openPartyStatus(): void {
@@ -734,15 +833,11 @@ export class HubMenuComponent {
         openWorldRoster(this.dialogService);
     }
 
-    protected openTeam(): void {
-        this.closeMenu();
-        this.dialogService.open(TeamManagementDialogComponent);
-    }
-
     /**
-     * Rename the team (`TeamNameDialogComponent`). The title above the rows
-     * is a snapshot like the rest of this panel, so it is the name read on
-     * open — and the panel is closed by the time the dialog saves.
+     * Rename the team (`TeamNameDialogComponent`), the Team page's last row.
+     * The main page's title is a snapshot like the rest of this panel, so
+     * the current name is the one read on open — and the panel is closed by
+     * the time the dialog saves.
      */
     protected openTeamName(): void {
         const current = this.teamName();
@@ -767,12 +862,6 @@ export class HubMenuComponent {
         this.dialogService.open(AudioSettingsDialogComponent);
     }
 
-    /** Keyboard and pad remapping (`ControlsDialogComponent`). */
-    protected openControls(): void {
-        this.closeMenu();
-        this.dialogService.open(ControlsDialogComponent);
-    }
-
     /** Show off a move in the square — animated locally, replayed on ghosts. */
     protected useMove(moveName: string): void {
         this.hubMenu.onUseMove?.(moveName);
@@ -793,23 +882,32 @@ export class HubMenuComponent {
      * Up/Down, from either input world.
      *
      * The browse pages hand the move to the cursor list, which CLAMPS where
-     * the main page wraps — a wrap would teleport the window with no visual
+     * the fixed pages wrap — a wrap would teleport the window with no visual
      * continuity and make "▲ is hidden" and "Up goes to the bottom" true at
-     * the same time (doc 29 §3.2). The main page is ten or eleven rows with no
-     * window and no chevrons to contradict, so it keeps the wrap it always had.
+     * the same time (doc 29 §3.2). The main, Team and Logs pages are a few
+     * rows with no window and no chevrons to contradict, so they wrap.
      *
      * No `playSound` on the list path: the directive plays the same nav blip
      * itself, and two sounds for one press is how a fix for silence
      * overshoots.
      */
     private navigate(delta: number): void {
-        if (this.menuState() !== 'main') {
+        if (this.browsing()) {
             this.list()?.moveCursor(delta < 0 ? -1 : 1);
             return;
         }
-        const max = this.mainRows().length;
+        const max = this.pageRowCount();
         this.selectedIndex.set((this.selectedIndex() + delta + max) % max);
         this.playSound('menuSelect');
+    }
+
+    /** How many rows the fixed page on screen has (main, Team, Logs). */
+    private pageRowCount(): number {
+        switch (this.menuState()) {
+            case 'team': return this.party().length + 1;
+            case 'logs': return LOG_ROWS.length;
+            default: return this.mainRows().length;
+        }
     }
 
     /**
@@ -836,15 +934,22 @@ export class HubMenuComponent {
             switch (this.mainRows()[this.selectedIndex()]) {
                 case 'bag': return this.openItems();
                 case 'moves': return this.openMoves();
-                case 'status': return this.openStatus();
+                case 'team': return this.openTeamPage();
                 case 'coop': return this.openPartyStatus();
                 case 'zosma': return this.openWorldRoster();
-                case 'team': return this.openTeam();
-                case 'teamName': return this.openTeamName();
+                case 'logs': return this.openLogsPage();
+                case 'settings': return this.openAudioSettings();
+            }
+            return;
+        }
+        if (this.menuState() === 'team') {
+            const member = this.party()[this.selectedIndex()];
+            return member ? this.openMemberStatus(member) : this.openTeamName();
+        }
+        if (this.menuState() === 'logs') {
+            switch (LOG_ROWS[this.selectedIndex()]) {
                 case 'teamLog': return this.openTeamLog();
                 case 'lastLog': return this.openLastRunLog();
-                case 'options': return this.openAudioSettings();
-                case 'controls': return this.openControls();
             }
             return;
         }
@@ -855,10 +960,12 @@ export class HubMenuComponent {
         if (entry) this.activate(entry);
     }
 
+    /** Back from a sub-page lands on the row that opened it. */
     private goBack(): void {
-        if (this.menuState() === 'items' || this.menuState() === 'moves') {
+        const origin = PAGE_ORIGIN[this.menuState()];
+        if (origin) {
             this.menuState.set('main');
-            this.selectedIndex.set(0);
+            this.selectedIndex.set(Math.max(0, this.row(origin)));
             this.playSound('menuCancel');
         } else {
             this.closeMenu();
