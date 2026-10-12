@@ -925,6 +925,7 @@ guidelines/
 ├── backend/            # Backend patterns
 ├── workflow/           # Development workflow (git worktrees, CI runners, CI cost model, etc.)
 ├── onboarding/         # Repeatable new-developer / new-lane onboarding
+├── marketing/          # Go-to-market per product, measurement, the PMD Online devlog script
 └── PROJECT.md          # This file
 ```
 

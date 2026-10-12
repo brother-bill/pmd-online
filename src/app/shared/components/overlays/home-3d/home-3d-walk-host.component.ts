@@ -38,7 +38,10 @@ import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
         }
     `,
     styles: [`
-        :host { position: absolute; inset: 0; display: flex; pointer-events: none; --ui-dialog-zoom-inv: 1; --ui-font-scale: 1; }
+        /* Mounted in #game-container, outside every dialog pane and the full
+           view, so no ancestor sets a text colour: without this the status,
+           alert and view text inherit the browser's black over the stage. */
+        :host { position: absolute; inset: 0; display: flex; pointer-events: none; color: #fff; --ui-dialog-zoom-inv: 1; --ui-font-scale: 1; }
         app-home-3d-view { flex: 1; pointer-events: auto; }
         .interrupted { pointer-events: auto; margin: auto; background: var(--hud-panel-bg); padding: 12px; line-height: 1.35; }
         .walk-hint { position: absolute; left: 12px; bottom: 12px; max-width: min(420px, calc(100% - 24px)); display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--hud-panel-bg); color: var(--pmd-gold); pointer-events: auto; line-height: 1.35; }

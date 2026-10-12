@@ -43,13 +43,21 @@ let railSeq = 0;
  * screen to say so. Only when there is a second page to turn to, as the
  * strip shows its cue only for a second tab.
  *
+ * The chevron is an inline SVG, not a text glyph (owner: "tiny icons,
+ * buttons take a lot of space"). `▲`/`▼` are glyphs `Pokemon-MD` does not
+ * have, so they came from the fallback face at a fixed 10px that the font
+ * scale never reached: about 10px of triangle in a 24px pane button, and
+ * in a 72px one in design space (hub menu, home editor, dungeon menu). The
+ * SVG is drawn in `currentColor` and fills the button's content box, so it
+ * grows with the box at every scale, and it has no line box to collapse.
+ * The button is exactly the WCAG 2.5.8 target (24px x `--ui-font-scale`),
+ * and the only thing between its edge and the icon is the inset focus
+ * ring's clearance (`--pmd-ring-clearance`, styles.scss); the border is an
+ * inset shadow so it takes none of that room.
+ *
  * Line-height note (screen space — read shared/config/ui-scale.config.ts):
- * `▲`/`▼` are glyphs `Pokemon-MD` does NOT have, so they are laid out by
- * the taller fallback face. `UI_FONT_LINE_HEIGHT` (0.625) is the game
- * font's own box and would collapse them, so the glyph spans state
- * `line-height: 1` and the button is sized by an explicit min box instead.
- * The counter is all game-font text and takes 0.625.
- */
+ * the counter is all game-font text and takes `UI_FONT_LINE_HEIGHT` (0.625).
+  */
 @Component({
     selector: 'app-pmd-cursor-rail',
     standalone: true,
@@ -72,7 +80,9 @@ let railSeq = 0;
                 [disabled]="list().atStart()"
                 [attr.aria-label]="t('list_nav.prev_page')"
                 (click)="list().pageBy(-1)">
-                <span class="glyph" aria-hidden="true">▲</span>
+                <svg class="glyph" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+                    <path d="M6 2 12 10H0Z" fill="currentColor" />
+                </svg>
             </button>
             @if (label()) {
             <span class="list-label" appAutoScrollLine>{{ label() }}</span>
@@ -84,7 +94,9 @@ let railSeq = 0;
                 [disabled]="list().atEnd()"
                 [attr.aria-label]="t('list_nav.next_page')"
                 (click)="list().pageBy(1)">
-                <span class="glyph" aria-hidden="true">▼</span>
+                <svg class="glyph" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+                    <path d="M0 2H12L6 10Z" fill="currentColor" />
+                </svg>
             </button>
             @if (showCue()) {
             <app-pmd-page-cue side="next" />
@@ -119,22 +131,29 @@ let railSeq = 0;
             }
 
             .chev {
-                /* 24 CSS px is WCAG 2.2 AA's minimum target. Compensate
-                   design-space transforms through the existing font scale;
-                   CDK pane zoom only enlarges this target. */
-                min-width: calc(24px * var(--ui-font-scale, 1));
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                /* Exactly 24 CSS px, WCAG 2.2 AA's minimum target, and no
+                   bigger. Compensate design-space transforms through the
+                   existing font scale; CDK pane zoom only enlarges this
+                   target. A fixed size rather than a min box: the icon
+                   fills whatever room the padding leaves, so nothing inside
+                   pushes the button past it. */
+                width: calc(24px * var(--ui-font-scale, 1));
+                height: calc(24px * var(--ui-font-scale, 1));
+                flex: 0 0 auto;
                 display: flex;
                 align-items: center;
                 justify-content: center;
                 box-sizing: border-box;
-                /* Keep the glyph inside the global inset focus ring. */
-                padding: 6px;
+                /* Only the inset focus ring's room, nothing more: the icon
+                   starts just past the band the ring paints in. */
+                padding: var(--pmd-ring-clearance);
                 background: rgba(255, 255, 255, 0.08);
-                border: 1px solid rgba(255, 255, 255, 0.25);
+                /* The outline as an inset shadow, not a border, so it takes
+                   none of the icon's room (it sits under the ring's band). */
+                border: 0;
+                box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
                 border-radius: 4px;
                 color: inherit;
-                font: inherit;
                 cursor: pointer;
             }
 
@@ -149,10 +168,12 @@ let railSeq = 0;
                 visibility: hidden;
             }
 
+            /* The button's whole content box, so the icon scales with the
+               box and never with a px size of its own. */
             .glyph {
-                /* NOT UI_FONT_LINE_HEIGHT — see the component docblock. */
-                font-size: 10px;
-                line-height: 1;
+                display: block;
+                width: 100%;
+                height: 100%;
             }
 
             /* One line, panned rather than ellipsed (appAutoScrollLine,
