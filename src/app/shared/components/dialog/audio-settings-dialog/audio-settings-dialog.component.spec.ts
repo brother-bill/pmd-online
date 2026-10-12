@@ -13,6 +13,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { scopePhaserKeyboardCapture } from '../../../lib/input/scope-phaser-keyboard';
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
+import { CreditsDialogComponent } from '../credits-dialog/credits-dialog.component';
 import { AudioSettingsDialogComponent } from './audio-settings-dialog.component';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {
@@ -193,5 +194,64 @@ describe('Settings Change controls', () => {
         pad(LibGamepadButton.A);
         await TestBed.inject(ApplicationRef).whenStable();
         expect(open.mock.calls[0]?.[0]).toBe(ControlsDialogComponent);
+    });
+});
+
+describe('Settings Credits', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let registerAction: ReturnType<typeof vi.fn>;
+    let dialogs: DialogService;
+    let button: HTMLButtonElement;
+
+    beforeEach(async () => {
+        events = new Subject();
+        registerAction = vi.fn();
+        configureSettings(registerAction, events);
+        dialogs = TestBed.inject(DialogService);
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+        button = document.querySelector<HTMLButtonElement>('button.credits-open')!;
+    });
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('is a keyed button in Settings', () => {
+        expect(button).not.toBeNull();
+        expect(button.type).toBe('button');
+        expect(button.classList).toContain('pmd-button');
+        expect(button.textContent?.trim()).toBe('story.settings.credits.open');
+    });
+
+    it('opens the Credits screen over Settings, which Done lands back in', async () => {
+        button.click();
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(document.querySelector('app-credits-dialog')).not.toBeNull();
+        expect(document.querySelectorAll('.pmd-dialog-pane')).toHaveLength(2);
+        document.querySelector<HTMLButtonElement>('app-credits-dialog .actions button')!.click();
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(document.querySelector('app-credits-dialog')).toBeNull();
+        expect(document.querySelector('app-audio-settings-dialog')).not.toBeNull();
+    });
+
+    it('is in the d-pad walk and A activates it', async () => {
+        const open = vi.spyOn(dialogs, 'open');
+        const pad = (which: number): void => {
+            const registration = registerAction.mock.calls.find(([, binding]) => binding.gamepad.buttons.includes(which));
+            expect(registration).toBeDefined();
+            events.next({ type: 'down', action: registration![0] });
+        };
+        const focusables = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane button, .pmd-dialog-pane input')];
+        focusables[focusables.indexOf(button) - 1].focus();
+        pad(LibGamepadButton.DPAD_DOWN);
+        expect(document.activeElement).toBe(button);
+        pad(LibGamepadButton.A);
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(open.mock.calls[0]?.[0]).toBe(CreditsDialogComponent);
     });
 });

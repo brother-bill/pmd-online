@@ -27,4 +27,9 @@ export const environment = {
      * server's `WORLD_OPEN=false` is the kill switch. See `environment.ts`.
      */
     worldUrl: 'wss://world.pmd-online.com',
+    /**
+     * Settings → Credits links here. Empty until the public repository
+     * exists, which hides the link; see `environment.ts`.
+     */
+    repositoryUrl: '',
 };

@@ -33,4 +33,6 @@ export const environment = {
     sentryTunnel: '',
     /** No Zosma relay for the suite; see `environment.ts`. */
     worldUrl: '',
+    /** No source link until the public repository exists; see `environment.ts`. */
+    repositoryUrl: '',
 };
