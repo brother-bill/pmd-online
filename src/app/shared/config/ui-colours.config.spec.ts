@@ -87,3 +87,103 @@ describe('border tokens used as what they are (UI audit #6)', () => {
         expect(offenders).toEqual([]);
     });
 });
+
+/**
+ * `.pmd-button` text on every fill it ships with (WCAG 1.4.3, 4.5:1). The
+ * button used to say `color: inherit`, and this page sets no root text colour
+ * (ngx-ui's `look-retro` class never reaches it), so a button with no
+ * coloured ancestor — the 3D home's walk mode, mounted straight in
+ * #game-container — drew the browser's black on a #0a0c14 stage.
+ */
+describe('.pmd-button text contrast', () => {
+    type Rgb = [number, number, number];
+
+    function rgb(value: string): Rgb {
+        const digits = value.trim().replace('#', '');
+        const full = digits.length === 3 ? [...digits].map(d => d + d).join('') : digits;
+        expect(full, `${value} is a hex colour`).toMatch(/^[0-9a-f]{6}$/i);
+        return [0, 2, 4].map(i => parseInt(full.slice(i, i + 2), 16)) as Rgb;
+    }
+
+    /** `rgba(r, g, b, a)` composited over an opaque `under`, per channel. */
+    function over(fill: string, under: Rgb): Rgb {
+        const parts = /rgba\(([^)]+)\)/.exec(fill)?.[1].split(',').map(Number);
+        expect(parts, `${fill} is an rgba() fill`).toHaveLength(4);
+        const [r, g, b, a] = parts!;
+        return [r, g, b].map((channel, i) => channel * a + under[i] * (1 - a)) as Rgb;
+    }
+
+    function luminance([r, g, b]: Rgb): number {
+        const linear = (channel: number) => {
+            const c = channel / 255;
+            return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+    }
+
+    function contrast(a: Rgb, b: Rgb): number {
+        const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+    }
+
+    /** A top-level rule's body; nested rules end at a column-0 brace. */
+    function rule(selector: string): string {
+        const escaped = selector.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
+        const body = new RegExp(`^${escaped} \\{([\\s\\S]*?)^\\}`, 'm').exec(STYLES)?.[1];
+        expect(body, `styles.scss declares ${selector}`).toBeDefined();
+        return body!;
+    }
+
+    const source = (path: string) => readFileSync(join(SRC, path), 'utf8');
+    const BUTTON = rule('.pmd-button');
+    const PRIMARY = rule('.pmd-button--primary');
+    const TEXT = rgb(/^\s*--pmd-button-text:\s*([^;]+);/m.exec(STYLES)?.[1] ?? '');
+    const fullViewBg = /--full-view-bg,\s*(#[0-9a-f]{6})/i.exec(
+        source('app/shared/components/overlays/full-view/full-view.component.ts'),
+    )?.[1];
+    const VIEW = source('app/features/home-3d/home-3d-view.component.ts');
+    const stageFill = /\.stage-tools \.pmd-button \{[^}]*background:\s*(#[0-9a-f]{6})/i.exec(VIEW)?.[1];
+
+    it('declares its colour from the token, never inherit', () => {
+        const own = withoutComments(BUTTON).replace(/&[^{]*\{[^}]*\}/g, '');
+        expect(own).toMatch(/^\s*color:\s*var\(--pmd-button-text\);/m);
+        expect(withoutComments(BUTTON)).not.toMatch(/color:\s*inherit/);
+    });
+
+    const DEFAULT_FILL = /^\s*background:\s*(rgba\([^)]+\));/m.exec(BUTTON)?.[1] ?? '';
+    const HOVER_FILL = /&:hover[^{]*\{\s*background:\s*(rgba\([^)]+\));/.exec(BUTTON)?.[1] ?? '';
+    const BACKDROPS: [string, string | undefined][] = [
+        ['#000', '#000000'],
+        ['--full-view-bg', fullViewBg],
+    ];
+
+    it.each(BACKDROPS)('holds 4.5:1 on the default and hover fills over %s', (_name, backdrop) => {
+        expect(backdrop, 'the backdrop is still declared where it was read').toBeDefined();
+        for (const fill of [DEFAULT_FILL, HOVER_FILL]) {
+            expect(contrast(TEXT, over(fill, rgb(backdrop!))), fill).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+    it('holds 4.5:1 on --primary and its hover', () => {
+        const fills = [...withoutComments(PRIMARY).matchAll(/background:\s*(#[0-9a-f]{6})/gi)].map(m => m[1]);
+        expect(fills).toHaveLength(2);
+        for (const fill of fills) expect(contrast(TEXT, rgb(fill)), fill).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it('holds 4.5:1 on the 3D stage tools, and the 2D chip wears the same fill', () => {
+        expect(stageFill, 'home-3d-view still fills .stage-tools buttons solid').toBeDefined();
+        expect(contrast(TEXT, rgb(stageFill!))).toBeGreaterThanOrEqual(4.5);
+        // The chip sits over the room, not over a tool tray: no wash there.
+        const chip = /\.stage \.walk-toggle \{[^}]*background:\s*(#[0-9a-f]{6})/i.exec(VIEW)?.[1];
+        expect(chip?.toLowerCase()).toBe(stageFill!.toLowerCase());
+    });
+
+    it('gives the walk host a text colour of its own', () => {
+        const host = /:host \{([^}]*)\}/.exec(
+            source('app/shared/components/overlays/home-3d/home-3d-walk-host.component.ts'),
+        )?.[1];
+        const colour = /(?:^|[;\s])color:\s*(#[0-9a-f]{3,6})\s*;/i.exec(host ?? '')?.[1];
+        expect(colour, 'the walk host :host declares color').toBeDefined();
+        expect(contrast(rgb(colour!), rgb(stageFill!))).toBeGreaterThanOrEqual(4.5);
+    });
+});
