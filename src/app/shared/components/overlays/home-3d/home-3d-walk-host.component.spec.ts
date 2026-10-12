@@ -92,6 +92,15 @@ describe('Home3dWalkHostComponent hint', () => {
         expect(hint.visible()).toBe(false);
     });
 
+    it('sets its own text colour, since #game-container gives it none', async () => {
+        const { fixture, el } = await render();
+        const [block] = await fixture.getDeferBlocks();
+        await block.render(DeferBlockState.Error);
+        // Not the browser's black: nothing above the host sets a colour.
+        expect(getComputedStyle(el).color).toBe('rgb(255, 255, 255)');
+        expect(getComputedStyle(el.querySelector('[role="alert"]')!).color).toBe('rgb(255, 255, 255)');
+    });
+
     it('dismisses and detaches when the host is destroyed', async () => {
         const { fixture, hint, detach, mounted } = await render();
         mounted();
