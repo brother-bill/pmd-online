@@ -8,7 +8,7 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import { Home3dOverlayComponent } from './home-3d-overlay.component';
 import { Home3dOverlayService } from '../../../../core/services/home/home-3d-overlay.service';
-import { HOME_RENDERER_STORAGE_KEY } from '../../../../core/services/home/home-renderer-preference.service';
+import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../../../../core/services/home/home-renderer-preference.service';
 import { PondOverlayService } from '../../../../core/services/fishing/pond-overlay.service';
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
 import { skipDeferredMetadata } from '../../../../../testing/deferred-metadata';
@@ -136,8 +136,8 @@ describe('The home in 3D — full view', () => {
         expect(dialogs.claims).toHaveLength(0);
     });
 
-    it('"2D view", B and Escape all go back to 2D through its own host, and remember 2D', async () => {
-        const { el, dialogs, home3d } = await render();
+    it('"2D view" goes back to 2D through its own host, and remembers 2D', async () => {
+        const { el, home3d } = await render();
         const show2d = vi.spyOn(home3d, 'show2d');
         const pondClose = vi.spyOn(TestBed.inject(PondOverlayService), 'close');
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
@@ -146,13 +146,25 @@ describe('The home in 3D — full view', () => {
         expect(show2d).toHaveBeenCalledTimes(1);
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
         expect(home3d.isOpen()).toBe(false);
+        expect(pondClose).not.toHaveBeenCalled();
+    });
+
+    it('B and Escape go back to 2D through its own host, and store nothing', async () => {
+        const { el, dialogs, home3d } = await render();
+        const preference = TestBed.inject(HomeRendererPreferenceService);
+        const setRenderer = vi.spyOn(preference, 'setRenderer');
+        const close = vi.spyOn(home3d, 'close');
+        const pondClose = vi.spyOn(TestBed.inject(PondOverlayService), 'close');
 
         dialogs.claims[0].cancel();
-        expect(show2d).toHaveBeenCalledTimes(2);
+        expect(close).toHaveBeenCalledTimes(1);
         el.querySelector('.full-view')!.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
         );
-        expect(show2d).toHaveBeenCalledTimes(3);
+        expect(close).toHaveBeenCalledTimes(2);
+        expect(setRenderer).not.toHaveBeenCalled();
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
+        expect(home3d.isOpen()).toBe(false);
         expect(pondClose).not.toHaveBeenCalled();
     });
 
