@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    ElementRef,
     HostListener,
     Injector,
     computed,
@@ -19,6 +20,7 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
 import { HubMenuService } from '../../../../core/services/hub-menu/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { ControlsDialogComponent } from '../../dialog/controls-dialog/controls-dialog.component';
 import { TeamManagementDialogComponent } from '../../dialog/team-management-dialog/team-management-dialog.component';
@@ -122,6 +124,9 @@ type MainRow = (typeof MAIN_ROWS)[number];
  * note about exactly this component), and it must not move DOM focus off the
  * canvas. So `navigate()` calls `moveCursor()` instead of keeping an index
  * of its own, and `selectedIndex` now only means anything on the main page.
+ * The one input it does not read itself is the page pair: while it is open
+ * it is a page PANE (`PageOwnerService.holdOverlay`), so PgUp/PgDn and LT/RT
+ * turn the Bag the rail's cue advertises, and focus stays on the canvas.
  *
  * Two consequences of the directive owning the cursor:
  * - **The browse pages CLAMP where the main page wraps.** Wrapping would
@@ -522,6 +527,12 @@ export class HubMenuComponent {
             });
         });
 
+        // PgUp/PgDn and LT/RT page the browse list while the menu owns input.
+        const unpage = inject(PageOwnerService).holdOverlay({
+            element: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+            live: () => this.menuState() !== 'closed' && !this.dialogService.hasOpenDialogs(),
+        });
+
         this.registerPadActions();
         this.gamepad
             .buttonEvents()
@@ -551,6 +562,7 @@ export class HubMenuComponent {
             });
 
         this.destroyRef.onDestroy(() => {
+            unpage();
             this.menuState.set('closed');
             this.hubMenu.setOpen(false);
             for (const action of Object.values(PAD_ACTIONS)) {

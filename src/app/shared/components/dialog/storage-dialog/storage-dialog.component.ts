@@ -17,12 +17,12 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
-import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
+import { PmdPagerDirective } from '../../cursor-list/pmd-pager.directive';
 import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
 import { TravellingPokemonPaneComponent } from './travelling-pokemon-pane.component';
 import type {
@@ -279,6 +279,7 @@ interface StorageCell {
         GridCell,
         GridCellWidget,
         PmdIconGridDirective,
+        PmdPagerDirective,
         PmdCursorRailComponent,
         PmdHoverDetailDirective,
         TravellingPokemonPaneComponent,
@@ -457,6 +458,8 @@ interface StorageCell {
                 <div
                     class="panel"
                     role="group"
+                    appPmdPager
+                    (pmdPageTurn)="nudge($event * bigStep)"
                     [attr.aria-label]="panelLabel(cell)"
                     (keydown)="onPanelKeydown($event)">
                     <button
@@ -1037,7 +1040,12 @@ export class StorageDialogComponent {
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly pointerMedia = inject(PmdPointerMediaService);
-    private readonly pageInput = inject(DialogPageInputService);
+    /**
+     * The card's big step. The triggers step by it too: the card is a page
+     * owner (`appPmdPager`), and while focus is in it, it is the ACTIVE one,
+     * so a trigger on the card does not also turn the grid behind it.
+     */
+    protected readonly bigStep = BALANCE.storageQtyBigStep;
     private readonly destroyRef = inject(DestroyRef);
 
     /**
@@ -1343,17 +1351,6 @@ export class StorageDialogComponent {
 
     constructor() {
         void this.refresh();
-
-        // The quantity picker's big step from a controller: the triggers,
-        // which page every list everywhere else (`DialogPageInputService`).
-        // Only while focus is in THIS dialog's open panel, so a trigger on
-        // the grid behind it stays a page turn.
-        const pad = this.pageInput.turns().subscribe(direction => {
-            const panel = this.host.nativeElement.querySelector('.panel');
-            if (!panel?.contains(this.host.nativeElement.ownerDocument.activeElement)) return;
-            this.nudge(direction * BALANCE.storageQtyBigStep);
-        });
-        this.destroyRef.onDestroy(() => pad.unsubscribe());
     }
 
     protected emptyMessage(): string {

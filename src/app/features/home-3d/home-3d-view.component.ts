@@ -21,6 +21,7 @@ import { DialogService } from '../../core/services/dialog/dialog.service';
 import { Home3dOverlayService, type Home3dRoomFrame } from '../../core/services/home/home-3d-overlay.service';
 import { HomeEditorStore } from '../../core/services/home/home-editor.store';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
+import { PageOwnerService, type PageOwner } from '../../core/services/input/page-owner.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { PhaserLoopPark } from '../../shared/lib/three/phaser-park';
 import { TownLightingService } from '../../core/services/town-lighting/town-lighting.service';
@@ -215,6 +216,20 @@ export class Home3dViewComponent {
     private readonly qualityService = inject(ThreeQualitySettingService);
     private readonly townLighting = inject(TownLightingService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly pageOwners = inject(PageOwnerService);
+    /**
+     * The camera, as a page owner that turns nothing: it reads the triggers
+     * itself, as its zoom. Focus on the room makes it the ACTIVE owner, so a
+     * pull there zooms and does not also turn the palette; a pull anywhere
+     * else in the surface pages the palette and does not zoom. Never the
+     * frame's pick otherwise (`selected`), so with a palette showing and
+     * focus elsewhere the palette is the one spoken to.
+     */
+    private readonly cameraPages: PageOwner = {
+        element: this.host.nativeElement,
+        selected: () => false,
+        pageBy: () => undefined,
+    };
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
 
     /**
@@ -324,6 +339,7 @@ export class Home3dViewComponent {
         let unbind = (): void => undefined;
         let observer: ResizeObserver | null = null;
         let uninstallProbe = (): void => undefined;
+        const unpage = this.pageOwners.register(this.cameraPages);
 
         effect(() => {
             const quality = this.quality();
@@ -369,6 +385,7 @@ export class Home3dViewComponent {
 
         inject(DestroyRef).onDestroy(() => {
             this.destroyed = true;
+            unpage();
             unbind();
             observer?.disconnect();
             this.autoQuality.cancel();
@@ -520,11 +537,16 @@ export class Home3dViewComponent {
     /**
      * One camera frame: the pad, when this surface is the one driving it —
      * the right stick and R3 (the camera's own step), and the triggers while
-     * no list has focus to page — and the held camera keys.
+     * no list has focus and no list is the page owner a pull goes to
+     * (`cameraPages`) — and the held camera keys.
      */
     private cameraFrame(dtSec: number) {
         const pad = this.driving() ? activeGamepad() : null;
-        this.controls.step(dtSec, pad, home3dTriggersFree(this.host.nativeElement.ownerDocument.activeElement));
+        const pages = this.pageOwners.active();
+        const triggersFree =
+            home3dTriggersFree(this.host.nativeElement.ownerDocument.activeElement) &&
+            (pages === null || pages === this.cameraPages);
+        this.controls.step(dtSec, pad, triggersFree);
         const pose = this.camera.step(dtSec, pad);
         if (this.walk()) {
             const room = this.editor.room();

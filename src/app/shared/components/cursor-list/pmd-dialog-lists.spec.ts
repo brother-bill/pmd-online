@@ -68,7 +68,8 @@ describe('frame list coordination', () => {
                             `${key} ${JSON.stringify(params ?? {})}`,
                     },
                 },
-                { provide: DialogService, useValue: { walkFocus } },
+                // The frame is the pane input drives, as a CDK pane would be.
+                { provide: DialogService, useValue: { walkFocus, inputPane: () => host } },
                 { provide: LibSoundFxService, useValue: { play: vi.fn() } },
                 {
                     provide: LibGamepadService,
@@ -141,7 +142,18 @@ describe('frame list coordination', () => {
         expect(walkFocus).toHaveBeenLastCalledWith(1);
     });
 
-    it('pages only the focused list from the pad and only the active list from touch', async () => {
+    it('pages only the active list from the pad, the keys and touch, wherever focus is', async () => {
+        // Focus on Close, nothing selected: the frame's first list is active.
+        const close = host.querySelector<HTMLButtonElement>('[pmdDialogFooter]')!;
+        close.focus();
+        pullPageTrigger(TestBed.inject(DialogPageInputService), 1);
+        await settle();
+        expect(lists()[0].textContent).toContain('Bag 2');
+        expect(lists()[1].textContent).toContain('Vault 0');
+        expect(document.activeElement).toBe(close);
+        await press('PageUp');
+        expect(lists()[0].textContent).toContain('Bag 0');
+
         lists()[1].querySelector('button')!.focus();
         await settle();
         pullPageTrigger(TestBed.inject(DialogPageInputService), 1);
