@@ -1593,9 +1593,7 @@
                 "unsealed": "{{origin}} · se unió el {{date}}",
                 "slot_lead": "líder",
                 "slot_party": "miembro {{slot}} del equipo",
-                "slot_rest": "descansando",
-                "holding": " Lleva {{item}}.",
-                "actions_aria": "{{species}}, nivel {{level}}, {{slot}}, {{seal}}.{{held}} Abrir menú de acciones."
+                "slot_rest": "descansando"
             },
             "menu": {
                 "title": "{{species}} · Nv {{level}}",
@@ -1671,9 +1669,6 @@
                 "dex-asc": "Número de la Pokédex"
             },
             "free": {
-                "button": "Liberar",
-                "selected": "{{count}} seleccionados",
-                "select_aria": "Seleccionar a {{species}} (Nv. {{level}}) para liberarlo",
                 "anchor_aria": "{{species}} sostiene tu historia y no se puede liberar",
                 "confirm_title": "¿Liberarlos?",
                 "confirm_body": "¿Liberar a {{count}} Pokémon? Dejarán tu equipo para siempre.",
@@ -1683,7 +1678,12 @@
                 "done": "{{count}} Pokémon liberados.",
                 "cancelled": "No se ha liberado a nadie.",
                 "refused_hero": "Tu compañero en esta historia no se puede liberar: despertaste en ese cuerpo.",
-                "refused_partner": "Tu Compañero no se puede liberar. Algunos lazos son la historia misma."
+                "refused_partner": "Tu Compañero no se puede liberar. Algunos lazos son la historia misma.",
+                "select": "Marcar",
+                "select_hint": "Modo marcar: pulsa Pokémon para marcarlos y luego Liberar.",
+                "select_on": "Modo marcar activado. Pulsar un Pokémon lo marca para liberarlo.",
+                "select_off": "Modo marcar desactivado. Marcas borradas.",
+                "button_count": "Liberar ({{count}})"
             },
             "prize": {
                 "held": "Un {{species}} variocolor espera en el registro a que haya una plaza libre en la lista.",
@@ -1692,7 +1692,6 @@
                 "claimed": "✨ {{species}} se ha enviado al Almacén de Kangaskhan.",
                 "no_room": "Tu lista sigue llena: {{species}} seguirá esperando."
             },
-            "list_label": "Filas de la lista. Arriba y abajo cambian de Pokémon; izquierda y derecha, entre los controles de esa fila.",
             "panel": {
                 "back": "Volver a la lista"
             },
@@ -1702,6 +1701,37 @@
             "give": {
                 "title": "Dar un objeto a {{species}}",
                 "empty": "No hay objetos equipables en la bolsa."
+            },
+            "party": {
+                "caption": "Equipo",
+                "label": "Tu equipo. Izquierda y derecha pasan de un miembro a otro; pulsa uno para ver sus acciones.",
+                "empty": "No hay nadie en el equipo."
+            },
+            "box": {
+                "label": "Pokémon en el almacén. Las flechas se mueven entre ellos; pulsa uno para ver sus acciones."
+            },
+            "cell": {
+                "name": "{{species}}, nivel {{level}}",
+                "shiny": "variocolor",
+                "leader": "líder del equipo",
+                "party": "en el equipo",
+                "registered": "registrado",
+                "unregistered": "sin registrar",
+                "holding": "lleva {{item}}",
+                "holding_stuck": "lleva {{item}}, pegado",
+                "anchor": "sostiene tu historia, no se puede liberar",
+                "selected": "marcado para liberar",
+                "unselected": "sin marcar",
+                "join": ", "
+            },
+            "detail": {
+                "label": "Pokémon seleccionado",
+                "types": "Tipo",
+                "ability": "Habilidad",
+                "held": "Objeto",
+                "nothing": "Nada",
+                "hint": "Mueve el cursor sobre un Pokémon para verlo aquí.",
+                "summary": "Nv. {{level}} · {{types}} · {{seal}}"
             }
         },
         "yard": {

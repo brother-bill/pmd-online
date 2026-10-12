@@ -1,0 +1,115 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { PokemonIconComponent } from './pokemon-icon.component';
+import type { PokemonIconHeld } from './pokemon-icon.component';
+
+/**
+ * A box cell's face (doc 29 §6f). The facts on it are the cell's accessible
+ * name drawn as glyphs, so what is fenced here is the two rules that keep
+ * that honest: every marker is a SHAPE or a word (never a tint alone), and
+ * the whole face is hidden from the accessibility tree, because the button
+ * around it already says all of it once.
+ */
+@Component({
+    standalone: true,
+    imports: [PokemonIconComponent],
+    template: `
+        <app-pokemon-icon
+            [portraitUrl]="url()"
+            [level]="level()"
+            [shiny]="shiny()"
+            [held]="held()"
+            [registered]="registered()"
+            [slot]="slot()"
+            [selected]="selected()"
+            [anchored]="anchored()" />
+    `,
+})
+class HostComponent {
+    readonly url = signal<string | undefined>(undefined);
+    readonly level = signal(12);
+    readonly shiny = signal(false);
+    readonly held = signal<PokemonIconHeld>('none');
+    readonly registered = signal(false);
+    readonly slot = signal('');
+    readonly selected = signal(false);
+    readonly anchored = signal(false);
+}
+
+describe('PokemonIconComponent', () => {
+    let host: HostComponent;
+    let face: HTMLElement;
+    let render: () => void;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            providers: [{ provide: TranslationService, useValue: { instant: (k: string) => k } }],
+        });
+        const fixture = TestBed.createComponent(HostComponent);
+        render = () => fixture.detectChanges();
+        render();
+        host = fixture.componentInstance;
+        face = (fixture.nativeElement as HTMLElement).querySelector('app-pokemon-icon')!;
+    });
+
+    it('is hidden from the accessibility tree — the cell names itself', () => {
+        expect(face.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('draws a placeholder until the portrait arrives, then the portrait', () => {
+        expect(face.querySelector('img')).toBeNull();
+        expect(face.querySelector('.placeholder')!.textContent).toContain('?');
+        host.url.set('https://cdn.example/portrait.png');
+        render();
+        expect(face.querySelector('img')!.getAttribute('src')).toBe(
+            'https://cdn.example/portrait.png',
+        );
+        expect(face.querySelector('.placeholder')).toBeNull();
+    });
+
+    it('carries the level as a badge, always', () => {
+        expect(face.querySelector('.level')!.textContent!.trim()).toBe('Lv12');
+    });
+
+    it('draws a box Pokémon with no markers at all', () => {
+        expect(face.querySelector('.corner')).toBeNull();
+        expect(face.querySelector('.check')).toBeNull();
+    });
+
+    it('marks shiny, party slot, held, stuck and sealed with shapes and words', () => {
+        host.shiny.set(true);
+        host.slot.set('LEAD');
+        host.held.set('held');
+        host.registered.set(true);
+        render();
+        expect(face.querySelector('.slot')!.textContent).toContain('LEAD');
+        expect(face.querySelector('.shiny')!.textContent).toContain('✨');
+        expect(face.querySelector('.held svg.gem')).not.toBeNull();
+        // The rosette, without the word that would not fit the cell.
+        const seal = face.querySelector('app-registered-seal')!;
+        expect(seal.querySelector('svg circle')).not.toBeNull();
+        expect(seal.querySelector('.label')).toBeNull();
+
+        host.held.set('stuck');
+        render();
+        // The bag's own marker for a stuck item, not the gem in a new colour.
+        expect(face.querySelector('.held.stuck')!.textContent).toContain('🔒');
+        expect(face.querySelector('.held svg.gem')).toBeNull();
+    });
+
+    it('shows a selected Pokémon with a check AND a frame, never colour alone', () => {
+        host.selected.set(true);
+        render();
+        expect(face.querySelector('.check')!.textContent).toContain('✓');
+        expect(face.classList.contains('selected')).toBe(true);
+    });
+
+    it('shows an anchor that cannot be selected with a glyph of its own', () => {
+        host.anchored.set(true);
+        render();
+        expect(face.querySelector('.check.anchor')!.textContent).toContain('⚓');
+        expect(face.classList.contains('selected')).toBe(false);
+    });
+});

@@ -1,0 +1,211 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { RegisteredSealComponent } from '../registered-seal/registered-seal.component';
+
+/** What a held item looks like on a cell: none, a held one, or one stuck on. */
+export type PokemonIconHeld = 'none' | 'held' | 'stuck';
+
+/**
+ * One Pokémon as a box cell's FACE: its portrait, a level badge, and a
+ * marker for each fact a mainline box shows on the icon itself (doc 29 §6f).
+ *
+ * - **Lv** — bottom right, the number that decides between two of a species.
+ * - **Held item** — bottom left: a gem for a held item, the 🔒 for one a
+ *   Sticky Trap glued on (doc 30 §1.4, the bag's marker).
+ * - **Guild seal** — top right, the rosette (`app-registered-seal`,
+ *   glyph only). A different SHAPE from nothing, not a tint.
+ * - **Party slot** — top left, a word chip (`LEAD`, `P1`), and ✨ beside it
+ *   for a shiny.
+ * - **Selected to set free** — a ✓ over the portrait and a dashed frame.
+ * - **Cannot be set free** — an ⚓ over the portrait, for the story's two
+ *   anchors while the adopter is choosing who to release.
+ *
+ * Every marker is a glyph or a word, never colour alone (WCAG 1.4.1), and
+ * every one of them is `aria-hidden`: the face is a picture of facts the
+ * cell's OWN accessible name already states in words, so a screen reader
+ * hears them once, from the button that takes focus. That is why this is
+ * the face and not the cell — the focusable control, its `ngGridCellWidget`
+ * and its label stay in the adopter's template, where the grid can see them.
+ *
+ * Sized by its container (100% × 100%): the adopter's fixed cell is what
+ * the icon grid measures (doc 29 §6c), so the face must never size itself.
+ *
+ * The first adopter is the register's box. Three older faces are hand-rolled
+ * copies of a subset of this one and are follow-ups, not part of it:
+ * `home-residents-dialog` (`.icon` + `.level`), `travelling-pokemon-pane`
+ * and `partner-select-dialog`.
+ */
+@Component({
+    selector: 'app-pokemon-icon',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [RegisteredSealComponent],
+    host: {
+        'aria-hidden': 'true',
+        '[class.selected]': 'selected()',
+    },
+    template: `
+        @if (portraitUrl(); as url) {
+        <img class="art" [src]="url" alt="" />
+        } @else {
+        <span class="art placeholder">?</span>
+        }
+        @if (slot() || shiny()) {
+        <span class="corner top-left">
+            @if (slot()) {
+            <span class="slot">{{ slot() }}</span>
+            }
+            @if (shiny()) {
+            <span class="shiny">✨</span>
+            }
+        </span>
+        }
+        @if (registered()) {
+        <app-registered-seal class="corner top-right" [registered]="true" [glyphOnly]="true" />
+        }
+        @if (held() !== 'none') {
+        <span class="corner bottom-left held" [class.stuck]="held() === 'stuck'">
+            @if (held() === 'stuck') {
+            🔒
+            } @else {
+            <svg class="gem" viewBox="0 0 10 10" width="10" height="10" focusable="false">
+                <path d="M5 0.6 L9.4 5 L5 9.4 L0.6 5 Z" fill="currentColor" />
+                <path d="M5 2.6 L7.4 5 L5 7.4 L2.6 5 Z" fill="rgba(0, 0, 0, 0.45)" />
+            </svg>
+            }
+        </span>
+        }
+        <span class="level">Lv{{ level() }}</span>
+        @if (selected()) {
+        <span class="check">✓</span>
+        } @else if (anchored()) {
+        <span class="check anchor">⚓</span>
+        }
+    `,
+    styles: [
+        `
+            :host {
+                position: relative;
+                display: block;
+                box-sizing: border-box;
+                width: 100%;
+                height: 100%;
+                image-rendering: pixelated;
+                /* Explicit, for the reason ui-scale.config.ts gives: a pane
+                   re-rounds 'normal' at every used size. The badges are a
+                   handful of px tall and that rounding is their whole box. */
+                line-height: 1.1;
+            }
+
+            .art {
+                display: block;
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+            }
+
+            .art.placeholder {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                opacity: 0.45;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            .corner {
+                position: absolute;
+                display: flex;
+                align-items: center;
+                gap: 1px;
+            }
+
+            .top-left {
+                top: 0;
+                left: 0;
+            }
+
+            .top-right {
+                top: 1px;
+                right: 1px;
+            }
+
+            .bottom-left {
+                bottom: 0;
+                left: 1px;
+            }
+
+            .slot {
+                padding: 0 2px;
+                background: rgba(0, 0, 0, 0.7);
+                border-radius: 2px;
+                font-size: calc(7px * var(--ui-font-scale, 1));
+                letter-spacing: 0.04em;
+                color: var(--pmd-info);
+            }
+
+            .shiny {
+                font-size: calc(8px * var(--ui-font-scale, 1));
+            }
+
+            .held {
+                font-size: calc(8px * var(--ui-font-scale, 1));
+                color: var(--pmd-gold-bright);
+            }
+
+            .gem {
+                width: calc(8px * var(--ui-font-scale, 1));
+                height: calc(8px * var(--ui-font-scale, 1));
+            }
+
+            /* The level rides the icon rather than taking a line of its own,
+               as home-residents' .level does. */
+            .level {
+                position: absolute;
+                right: 1px;
+                bottom: 0;
+                padding: 0 1px;
+                background: rgba(0, 0, 0, 0.65);
+                border-radius: 2px;
+                font-size: calc(8px * var(--ui-font-scale, 1));
+                color: #ffe082;
+            }
+
+            /* Selected: a glyph over the portrait AND a dashed frame, so the
+               state survives a colour-blind eye and a greyscale screen. */
+            :host(.selected) {
+                outline: 2px dashed var(--pmd-warn);
+                outline-offset: -2px;
+            }
+
+            .check {
+                position: absolute;
+                inset: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: rgba(0, 0, 0, 0.35);
+                font-size: calc(18px * var(--ui-font-scale, 1));
+                line-height: 1;
+                color: var(--pmd-warn);
+            }
+
+            .check.anchor {
+                color: rgba(255, 255, 255, 0.85);
+            }
+        `,
+    ],
+})
+export class PokemonIconComponent {
+    /** The species portrait; absent (still loading, or no art) draws a "?". */
+    readonly portraitUrl = input<string | undefined>(undefined);
+    readonly level = input.required<number>();
+    readonly shiny = input(false);
+    readonly held = input<PokemonIconHeld>('none');
+    readonly registered = input(false);
+    /** A party chip (`LEAD`, `P1`); empty for a Pokémon in the box. */
+    readonly slot = input('');
+    /** Marked to be set free (the register's select mode). */
+    readonly selected = input(false);
+    /** Refused a selection — the hero and partner anchor the story. */
+    readonly anchored = input(false);
+}

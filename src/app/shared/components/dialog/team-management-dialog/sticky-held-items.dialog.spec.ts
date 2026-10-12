@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
+import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -32,6 +33,11 @@ import { TeamManagementDialogComponent } from './team-management-dialog.componen
  * announced) with the hint carrying the reason, exactly as the leader's two
  * impossible actions already are. `take()` keeps its guard underneath —
  * a refused menu item never reaches it, but the give panel does.
+ *
+ * Since 2026-10-12 the row is a box CELL (doc 29 §6f): the 🔒 is on the
+ * cell's face, the word is in its accessible name, and both are in the
+ * detail pane when the cursor is on it. Both of these Pokémon are in the
+ * party, so both cells are in the strip.
  */
 
 /** The real en.json, so a missing `story.bag.sticky.*` key fails here. */
@@ -85,20 +91,21 @@ function pane(): HTMLElement {
     return document.querySelector<HTMLElement>('cdk-dialog-container')!;
 }
 
-function rows(): HTMLElement[] {
-    return [...pane().querySelectorAll<HTMLElement>('.roster-list [role="row"]')];
+/** Every cell's one control, strip and box alike. */
+function cells(): HTMLElement[] {
+    return [...pane().querySelectorAll<HTMLElement>('.icon')];
 }
 
-/** Rows are addressed by species, never by index — the list is sorted. */
-function row(species: string): HTMLElement {
-    const found = rows().find(r => r.querySelector('.name')?.textContent?.includes(species));
-    if (!found) throw new Error(`no row for ${species}`);
+/** Cells are addressed by species (their name says it), never by index. */
+function cell(species: string): HTMLElement {
+    const found = cells().find(c => c.getAttribute('aria-label')?.startsWith(species));
+    if (!found) throw new Error(`no cell for ${species}`);
     return found;
 }
 
-/** The row's one control: press it and its action menu opens. */
-function rowButton(r: HTMLElement): HTMLElement {
-    return r.querySelector<HTMLElement>('.row-open')!;
+/** The detail pane, which describes whichever cell the cursor is on. */
+function detail(): HTMLElement {
+    return pane().querySelector<HTMLElement>('.detail')!;
 }
 
 /** The open action menu — portaled OUT of the dialog, so search the document. */
@@ -129,6 +136,8 @@ describe('team dialog — a stuck held item does not come off (doc 30 §1.4)', (
             providers: [
                 { provide: DialogRef, useValue: { close: () => undefined } },
                 { provide: TranslationService, useValue: transStub },
+                // The hover card's pad hints read ngx-translate directly.
+                { provide: TranslateService, useValue: transStub },
                 {
                     provide: SaveService,
                     useValue: {
@@ -187,37 +196,49 @@ describe('team dialog — a stuck held item does not come off (doc 30 §1.4)', (
         TestBed.resetTestingModule();
     });
 
-    /** Open a row's action menu and settle. */
-    async function openMenu(r: HTMLElement): Promise<void> {
-        rowButton(r).click();
+    /** Open a cell's action menu and settle. */
+    async function openMenu(c: HTMLElement): Promise<void> {
+        c.click();
         await settle();
     }
 
-    it('marks the stuck item with the lock AND the word, never colour alone', () => {
-        const held = row('Bulbasaur').querySelector<HTMLElement>('.held')!;
-        expect(held.textContent).toContain('Power Band');
+    it('marks the stuck item with the lock on the cell, never colour alone', () => {
+        const held = cell('Bulbasaur').querySelector<HTMLElement>('.held')!;
         expect(held.textContent).toContain('🔒');
-        expect(held.textContent).toContain(lookup('story.bag.sticky.marker'));
         expect(held.classList.contains('stuck')).toBe(true);
-        // The clean holder carries no marker — the cue means something.
-        const clean = row('Squirtle').querySelector<HTMLElement>('.held')!;
+        // The clean holder carries the held-item gem, not the lock — the cue
+        // means something.
+        const clean = cell('Squirtle').querySelector<HTMLElement>('.held')!;
         expect(clean.textContent).not.toContain('🔒');
+        expect(clean.querySelector('svg')).not.toBeNull();
         expect(clean.classList.contains('stuck')).toBe(false);
     });
 
-    it('says it in the row’s accessible name too, not only in the glyph', () => {
-        // The lines inside the row button are replaced for naming by its
-        // aria-label, so a marker that lives only in the DOM is sighted-only.
-        expect(rowButton(row('Bulbasaur')).getAttribute('aria-label')).toContain(
-            lookup('story.bag.sticky.marker'),
+    it('says it in words in the detail pane, with the lock beside them', () => {
+        cell('Bulbasaur').focus();
+        tick();
+        expect(detail().textContent).toContain('Power Band');
+        expect(detail().textContent).toContain('🔒');
+        expect(detail().textContent).toContain(lookup('story.bag.sticky.marker'));
+
+        cell('Squirtle').focus();
+        tick();
+        expect(detail().textContent).toContain('Power Band');
+        expect(detail().textContent).not.toContain('🔒');
+    });
+
+    it('says it in the cell’s accessible name too, not only in the glyph', () => {
+        // The face is aria-hidden, so a marker that lives only on it is
+        // sighted-only.
+        expect(cell('Bulbasaur').getAttribute('aria-label')).toContain(
+            'holding Power Band, stuck fast',
         );
-        expect(rowButton(row('Squirtle')).getAttribute('aria-label')).not.toContain(
-            lookup('story.bag.sticky.marker'),
-        );
+        expect(cell('Squirtle').getAttribute('aria-label')).toContain('holding Power Band');
+        expect(cell('Squirtle').getAttribute('aria-label')).not.toContain('stuck');
     });
 
     it('refuses Take in the menu the way the leader’s actions are refused', async () => {
-        await openMenu(row('Bulbasaur'));
+        await openMenu(cell('Bulbasaur'));
         const take = itemAction();
         expect(take.querySelector('.item-label')!.textContent).toContain('Power Band');
         // aria-disabled, never the disabled attribute: still focusable, still
@@ -237,7 +258,7 @@ describe('team dialog — a stuck held item does not come off (doc 30 §1.4)', (
     });
 
     it('leaves Take live for a CLEAN held item (the guard is narrow)', async () => {
-        await openMenu(row('Squirtle'));
+        await openMenu(cell('Squirtle'));
         const take = itemAction();
         expect(take.getAttribute('aria-disabled')).toBeNull();
         expect(take.querySelector('.item-hint')!.textContent).toContain(

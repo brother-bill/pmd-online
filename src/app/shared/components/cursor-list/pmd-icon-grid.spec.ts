@@ -1,159 +1,19 @@
-import { Component, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest';
-import { PmdGridWindowDirective, focusCellInRow } from './pmd-grid-window.directive';
 import { PmdIconGridDirective } from './pmd-icon-grid.directive';
+import type { PmdIconGridPages } from './pmd-icon-grid.directive';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { PageOwnerService } from '../../../core/services/input/page-owner.service';
 import { BALANCE } from '../../config/balance.config';
-
-/**
- * The seam between `@angular/aria`'s grid and a retro windowed list
- * (docs/design/29-retro-lists.md §7a).
- *
- * Testable in jsdom because the two things it owns are index arithmetic and
- * DOM position: `(declined)` asks "is the cursor on the first/last row",
- * which is a question about `[role="row"]` order, and the measurement half
- * lives in `measureRowFit` (fenced separately — jsdom has no layout, so
- * `(rowFit)` never fires here and that is correct rather than a gap).
- */
-@Component({
-    standalone: true,
-    imports: [PmdGridWindowDirective, Grid, GridRow, GridCell, GridCellWidget],
-    template: `
-        <button type="button" class="above">above</button>
-        <ul
-            class="rows"
-            ngGrid
-            [appPmdGridWindow]="rows()"
-            focusMode="roving"
-            rowWrap="nowrap"
-            colWrap="loop"
-            (declined)="declines.push($event)">
-            @for (row of rows(); track row) {
-                <li class="row" ngGridRow>
-                    <span class="cell pick" ngGridCell>
-                        <input type="checkbox" ngGridCellWidget [attr.aria-label]="row" />
-                    </span>
-                    <span class="cell who" ngGridCell>{{ row }}</span>
-                    <span class="cell act" ngGridCell>
-                        <button type="button" ngGridCellWidget>Go {{ row }}</button>
-                    </span>
-                </li>
-            }
-        </ul>
-        <button type="button" class="below">below</button>
-    `,
-})
-class HostComponent {
-    readonly rows = signal(['a', 'b', 'c']);
-    readonly declines: (1 | -1)[] = [];
-}
 
 function press(target: Element, key: string): KeyboardEvent {
     const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
     target.dispatchEvent(event);
     return event;
 }
-
-describe('PmdGridWindowDirective', () => {
-    let fixture: ComponentFixture<HostComponent>;
-    let host: HostComponent;
-
-    beforeEach(async () => {
-        await TestBed.configureTestingModule({ imports: [HostComponent] }).compileComponents();
-        fixture = TestBed.createComponent(HostComponent);
-        // Attached to the document: the grid moves focus, and focus events
-        // do not fire on a detached tree.
-        document.body.appendChild(fixture.nativeElement as HTMLElement);
-        fixture.detectChanges();
-        host = fixture.componentInstance;
-    });
-
-    function root(): HTMLElement {
-        return fixture.nativeElement as HTMLElement;
-    }
-
-    function rowAt(index: number): HTMLElement {
-        return root().querySelectorAll<HTMLElement>('.row')[index];
-    }
-
-    function cells(rowIndex: number): HTMLElement[] {
-        return [...rowAt(rowIndex).querySelectorAll<HTMLElement>('[role="gridcell"]')];
-    }
-
-    function gridWindow(): PmdGridWindowDirective {
-        return fixture.debugElement
-            .query(el => el.name === 'ul')
-            .injector.get(PmdGridWindowDirective);
-    }
-
-    it('collapses the whole list into ONE tab stop', () => {
-        // The playtest complaint in one assertion: three rows × three
-        // controls used to be nine stops between "above" and "below".
-        const list = root().querySelector('.rows')!;
-        expect(list.querySelectorAll('[tabindex="0"]').length).toBe(1);
-    });
-
-    it('declines Up on the FIRST row and Down on the LAST, and nothing in between', () => {
-        press(cells(0)[0], 'ArrowUp');
-        expect(host.declines).toEqual([-1]);
-
-        press(cells(2)[0], 'ArrowDown');
-        expect(host.declines).toEqual([-1, 1]);
-    });
-
-    it('does not decline a direction the grid can actually honour', () => {
-        press(cells(0)[0], 'ArrowDown');
-        press(cells(2)[0], 'ArrowUp');
-        press(cells(1)[1], 'ArrowUp');
-        press(cells(1)[1], 'ArrowDown');
-        expect(host.declines).toEqual([]);
-    });
-
-    it('leaves Left/Right to the grid — they wrap inside the row, never escape', () => {
-        press(cells(1)[0], 'ArrowLeft');
-        press(cells(1)[2], 'ArrowRight');
-        expect(host.declines).toEqual([]);
-    });
-
-    it('ignores an arrow that did not come from a row', () => {
-        press(root().querySelector('.above')!, 'ArrowDown');
-        expect(host.declines).toEqual([]);
-    });
-
-    it('reports the column the cursor is in, for a page turn to land on', () => {
-        const grid = gridWindow();
-        expect(grid.columnOf(cells(1)[0].querySelector('input'))).toBe(0);
-        expect(grid.columnOf(cells(1)[1])).toBe(1);
-        expect(grid.columnOf(cells(1)[2].querySelector('button'))).toBe(2);
-        // Outside any cell: column 0 is the honest default, not a crash.
-        expect(grid.columnOf(root().querySelector('.above'))).toBe(0);
-    });
-
-    it('focuses a cell WIDGET, not the wrapper that delegated its tab stop', () => {
-        // A cell holding one ngGridCellWidget carries tabindex="-1" itself;
-        // focusing the cell would put the ring on an inert span.
-        focusCellInRow(rowAt(2), 2);
-        expect(document.activeElement?.tagName).toBe('BUTTON');
-        focusCellInRow(rowAt(2), 1);
-        expect(document.activeElement).toBe(cells(2)[1]);
-    });
-
-    it('clamps a column past the end of a row instead of focusing nothing', () => {
-        focusCellInRow(rowAt(0), 99);
-        expect(document.activeElement).toBe(cells(0)[2].querySelector('button'));
-    });
-
-    it('lands a page turn on the edge row the cursor was travelling toward', () => {
-        const grid = gridWindow();
-        grid.focusEdgeRow(-1, 1);
-        expect(document.activeElement).toBe(cells(0)[1]);
-        grid.focusEdgeRow(1, 1);
-        expect(document.activeElement).toBe(cells(2)[1]);
-    });
-});
 
 /**
  * The icon grid (doc 29 §6c) — the same roving model, with the window and
@@ -439,5 +299,256 @@ describe('PmdIconGridDirective', () => {
         expect(root().querySelectorAll('.igrid [tabindex="0"]').length).toBe(1);
         expect(root().querySelector('.icell.empty')).not.toBeNull();
         expect(grid().pageCount()).toBe(1);
+    });
+});
+
+/**
+ * External pages (doc 29 §6f) — the register's box, whose list is paged out
+ * of RxDB a page at a time, so the directive never holds the whole of it.
+ *
+ * The host below is that shape with the database taken out: `items` is ONE
+ * page, and `pageBy` resolves a microtask later, the way a store's reload
+ * does. What is fenced is the contract the dialog leans on — the page is the
+ * consumer's, the cursor and the arrows are still the directive's, and the
+ * measured window goes out rather than being applied.
+ */
+@Component({
+    standalone: true,
+    imports: [PmdIconGridDirective, Grid, GridRow, GridCell, GridCellWidget],
+    template: `
+        <button type="button" class="above">above</button>
+        <ul
+            class="pgrid"
+            ngGrid
+            focusMode="roving"
+            rowWrap="nowrap"
+            colWrap="continuous"
+            #g="appPmdIconGrid"
+            [appPmdIconGrid]="items()"
+            [appPmdIconGridPages]="pages"
+            (windowFit)="fits.push($event)"
+            ariaLabel="Box">
+            @for (row of g.rows(); track row.index) {
+                <li class="prow" ngGridRow [rowIndex]="row.index">
+                    @for (slot of row.cells; track slot.item) {
+                        <span class="pcell" ngGridCell [colIndex]="slot.column">
+                            <button
+                                type="button"
+                                ngGridCellWidget
+                                [attr.aria-label]="slot.item"
+                                (focus)="g.pointTo(slot.index)">
+                                {{ slot.item }}
+                            </button>
+                        </span>
+                    }
+                </li>
+            }
+        </ul>
+        <button type="button" class="below">below</button>
+    `,
+})
+class PagedHostComponent {
+    readonly all = Array.from({ length: 30 }, (_, i) => `mon-${i}`);
+    readonly page = signal(0);
+    readonly size = signal(BALANCE.iconGridColumns * BALANCE.iconGridRows);
+    readonly turns: (1 | -1)[] = [];
+    readonly fits: number[] = [];
+    readonly items = computed(() =>
+        this.all.slice(this.page() * this.size(), (this.page() + 1) * this.size()),
+    );
+    readonly pages: PmdIconGridPages = {
+        total: computed(() => this.all.length),
+        pageIndex: this.page.asReadonly(),
+        pageCount: computed(() => Math.max(1, Math.ceil(this.all.length / this.size()))),
+        pageSize: this.size.asReadonly(),
+        pageBy: async direction => {
+            this.turns.push(direction);
+            // A store's reload: the new page arrives after the call returns.
+            await Promise.resolve();
+            this.page.update(p => p + direction);
+        },
+    };
+}
+
+describe('PmdIconGridDirective — external pages', () => {
+    let fixture: ComponentFixture<PagedHostComponent>;
+    const COLS = BALANCE.iconGridColumns;
+    const ROWS = BALANCE.iconGridRows;
+    const WINDOW = COLS * ROWS;
+
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({ imports: [PagedHostComponent] }).compileComponents();
+        fixture = TestBed.createComponent(PagedHostComponent);
+        document.body.appendChild(fixture.nativeElement as HTMLElement);
+        fixture.detectChanges();
+    });
+
+    afterEach(() => {
+        (fixture.nativeElement as HTMLElement).remove();
+    });
+
+    function host(): PagedHostComponent {
+        return fixture.componentInstance;
+    }
+
+    function root(): HTMLElement {
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    function gridEl(): HTMLElement {
+        return root().querySelector<HTMLElement>('.pgrid')!;
+    }
+
+    function pRows(): HTMLElement[] {
+        return [...root().querySelectorAll<HTMLElement>('.prow')];
+    }
+
+    function pCells(): HTMLElement[] {
+        return [...root().querySelectorAll<HTMLElement>('.pcell')];
+    }
+
+    function button(cell: HTMLElement): HTMLButtonElement {
+        return cell.querySelector<HTMLButtonElement>('button')!;
+    }
+
+    function grid(): PmdIconGridDirective<string> {
+        return fixture.debugElement
+            .query(el => el.name === 'ul')
+            .injector.get(PmdIconGridDirective) as PmdIconGridDirective<string>;
+    }
+
+    /** Let the consumer's page resolve, then render it (and land focus). */
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 6; i++) await Promise.resolve();
+        fixture.detectChanges();
+    }
+
+    it('renders the page it is handed, numbered against the WHOLE list', async () => {
+        expect(pCells()).toHaveLength(WINDOW);
+        expect(gridEl().getAttribute('aria-rowcount')).toBe(String(Math.ceil(30 / COLS)));
+        expect(grid().pageCount()).toBe(3);
+
+        host().page.set(1);
+        fixture.detectChanges();
+        // Not "row 1": the second page of a twelve-cell window starts on the
+        // fourth row of the list, and that is what a screen reader must say.
+        expect(pRows()[0].getAttribute('aria-rowindex')).toBe(String(ROWS + 1));
+        expect(button(pCells()[0]).textContent!.trim()).toBe(`mon-${WINDOW}`);
+        expect(grid().pageIndex()).toBe(1);
+    });
+
+    it('asks the CONSUMER for the next page when Down runs off the last row', async () => {
+        const cell = pRows()[ROWS - 1].querySelectorAll<HTMLElement>('.pcell')[1];
+        button(cell).focus();
+        press(cell, 'ArrowDown');
+        await settle();
+        expect(host().turns).toEqual([1]);
+        expect(grid().pageIndex()).toBe(1);
+        // First row of the new page, the column the cursor was travelling
+        // in — and focus followed, though every cell it was on is gone.
+        expect(grid().cursor()).toBe(WINDOW + 1);
+        expect(document.activeElement).toBe(button(pCells()[1]));
+    });
+
+    it('backs into the previous page at its LAST row on Up', async () => {
+        host().page.set(1);
+        fixture.detectChanges();
+        const cell = pCells()[2];
+        button(cell).focus();
+        press(cell, 'ArrowUp');
+        await settle();
+        expect(host().turns).toEqual([-1]);
+        expect(grid().cursor()).toBe(WINDOW - COLS + 2);
+        expect(document.activeElement).toBe(button(pCells()[WINDOW - COLS + 2]));
+    });
+
+    it('turns on Right off the last cell, landing on the first in reading order', async () => {
+        const last = pCells()[WINDOW - 1];
+        button(last).focus();
+        press(last, 'ArrowRight');
+        await settle();
+        expect(host().turns).toEqual([1]);
+        expect(grid().activeItem()).toBe(`mon-${WINDOW}`);
+        expect(document.activeElement).toBe(button(pCells()[0]));
+    });
+
+    it('lands on what a short LAST page actually holds', async () => {
+        host().page.set(1);
+        fixture.detectChanges();
+        // Column 4 of the last row; the third page holds only six cells.
+        const cell = pRows()[ROWS - 1].querySelectorAll<HTMLElement>('.pcell')[COLS - 1];
+        button(cell).focus();
+        press(cell, 'ArrowDown');
+        await settle();
+        expect(grid().pageIndex()).toBe(2);
+        expect(grid().cursor()).toBe(2 * WINDOW + COLS - 1);
+        expect(document.activeElement).toBe(button(pCells()[COLS - 1]));
+    });
+
+    it('hands an arrow off either END of the list to the dialog walk, not the consumer', async () => {
+        const walk = vi.spyOn(TestBed.inject(DialogService), 'walkFocus');
+        const first = pCells()[0];
+        button(first).focus();
+        press(first, 'ArrowUp');
+        press(first, 'ArrowLeft');
+        expect(walk).toHaveBeenNthCalledWith(1, -1);
+        expect(walk).toHaveBeenNthCalledWith(2, -1);
+
+        host().page.set(2);
+        fixture.detectChanges();
+        const tail = pCells()[pCells().length - 1];
+        button(tail).focus();
+        press(tail, 'ArrowRight');
+        expect(walk).toHaveBeenLastCalledWith(1);
+        await settle();
+        expect(host().turns).toEqual([]);
+    });
+
+    it('is a page owner: PgDn and the triggers page the consumer', async () => {
+        button(pCells()[0]).focus();
+        expect(TestBed.inject(PageOwnerService).turn(1)).toBe(true);
+        await settle();
+        expect(host().turns).toEqual([1]);
+        expect(grid().pageIndex()).toBe(1);
+    });
+
+    it('does not steal focus for a page turned from OUTSIDE the grid', async () => {
+        // A rail chevron tap: the player must be able to press it twice.
+        const above = root().querySelector<HTMLButtonElement>('.above')!;
+        above.focus();
+        grid().pageBy(1);
+        await settle();
+        expect(grid().pageIndex()).toBe(1);
+        expect(document.activeElement).toBe(above);
+    });
+
+    it('emits the MEASURED window, never the fallback, and only when it changes', () => {
+        // jsdom has no layout: nothing measured, nothing emitted. A fallback
+        // emit would reset the consumer's page every time a re-created grid
+        // (a sub-panel closing) mounted.
+        expect(host().fits).toEqual([]);
+
+        // Give the box a layout the way a browser would: a 200px-wide,
+        // 100px-tall grid of 40px cells holds five columns and two rows.
+        const box = gridEl();
+        Object.defineProperty(box, 'clientWidth', { configurable: true, value: 200 });
+        Object.defineProperty(box, 'clientHeight', { configurable: true, value: 100 });
+        for (const row of pRows()) {
+            Object.defineProperty(row, 'offsetHeight', { configurable: true, value: 40 });
+        }
+        for (const cell of pCells()) {
+            Object.defineProperty(cell, 'offsetWidth', { configurable: true, value: 40 });
+        }
+        const remeasure = () =>
+            (grid() as unknown as { remeasure(): void }).remeasure();
+        remeasure();
+        fixture.detectChanges();
+        expect(host().fits).toEqual([10]);
+        expect(gridEl().getAttribute('data-pmd-icon-window')).toBe('5x2');
+
+        // The same box measured again is not news.
+        remeasure();
+        fixture.detectChanges();
+        expect(host().fits).toEqual([10]);
     });
 });

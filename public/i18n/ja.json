@@ -1593,9 +1593,7 @@
                 "unsealed": "{{origin}} · {{date}} なかまいり",
                 "slot_lead": "リーダー",
                 "slot_party": "なかま {{slot}}",
-                "slot_rest": "おやすみちゅう",
-                "holding": " {{item}} をもっている。",
-                "actions_aria": "{{species}}、レベル {{level}}、{{slot}}、{{seal}}。{{held}} アクションメニューをひらく。"
+                "slot_rest": "おやすみちゅう"
             },
             "menu": {
                 "title": "{{species}}・Lv {{level}}",
@@ -1671,9 +1669,6 @@
                 "dex-asc": "ずかん ばんごう じゅん"
             },
             "free": {
-                "button": "にがす",
-                "selected": "{{count}}ひき えらんだ",
-                "select_aria": "{{species}}（Lv {{level}}）を にがす ポケモンに えらぶ",
                 "anchor_aria": "{{species}}は ものがたりの ちゅうしんなので にがせない",
                 "confirm_title": "にがしますか？",
                 "confirm_body": "{{count}}ひきの ポケモンを にがしますか？ チームには もう もどってきません。",
@@ -1683,7 +1678,12 @@
                 "done": "{{count}}ひきの ポケモンを にがした。",
                 "cancelled": "だれも にがさなかった。",
                 "refused_hero": "この ものがたりで きみと ともに ある ポケモンは にがせない——きみは その からだで めを さましたのだから。",
-                "refused_partner": "パートナーは にがせない。ものがたり そのものと いえる きずなも ある。"
+                "refused_partner": "パートナーは にがせない。ものがたり そのものと いえる きずなも ある。",
+                "select": "えらぶ",
+                "select_hint": "えらぶモード：ポケモンを おして えらび、「にがす」を おす。",
+                "select_on": "えらぶモード オン。ポケモンを おすと にがす ポケモンに えらぶ。",
+                "select_off": "えらぶモード オフ。えらんだ しるしを けした。",
+                "button_count": "にがす（{{count}}）"
             },
             "prize": {
                 "held": "いろちがいの {{species}}が リストの あきを 登録簿で まっている。",
@@ -1692,7 +1692,6 @@
                 "claimed": "✨ {{species}}を ガルーラの そうこへ おくった。",
                 "no_room": "リストは まだ いっぱいだ——{{species}}は まちつづける。"
             },
-            "list_label": "なかまの リスト。うえ・したで ポケモンを えらび、ひだり・みぎで その ぎょうの ボタンを えらぶ。",
             "panel": {
                 "back": "リストに もどる"
             },
@@ -1702,6 +1701,37 @@
             "give": {
                 "title": "{{species}}に どうぐを もたせる",
                 "empty": "バッグに もたせられる どうぐが ない。"
+            },
+            "party": {
+                "caption": "パーティ",
+                "label": "きみの パーティ。ひだりと みぎで なかまを えらび、おすと アクションを ひらく。",
+                "empty": "パーティに だれも いない。"
+            },
+            "box": {
+                "label": "あずけている ポケモン。やじるしキーで えらび、おすと アクションを ひらく。"
+            },
+            "cell": {
+                "name": "{{species}}、レベル {{level}}",
+                "shiny": "いろちがい",
+                "leader": "リーダー",
+                "party": "パーティに いる",
+                "registered": "登録ずみ",
+                "unregistered": "未登録",
+                "holding": "{{item}}を もっている",
+                "holding_stuck": "{{item}}を もっている（くっついて はずれない）",
+                "anchor": "ものがたりの ちゅうしんなので にがせない",
+                "selected": "にがす ポケモンに えらんだ",
+                "unselected": "えらんでいない",
+                "join": "、"
+            },
+            "detail": {
+                "label": "えらんでいる ポケモン",
+                "types": "タイプ",
+                "ability": "とくせい",
+                "held": "もちもの",
+                "nothing": "なし",
+                "hint": "カーソルを ポケモンに あわせると ここに でる。",
+                "summary": "Lv {{level}} · {{types}} · {{seal}}"
             }
         },
         "yard": {

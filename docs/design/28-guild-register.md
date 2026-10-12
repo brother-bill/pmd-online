@@ -388,7 +388,10 @@ the same header text as the local roster.
   registered Pokémon first, origin and date, *Set free*, and the count
   against the cap ("742 / 1,000"). Guests see their roster with no seals and
   one keyed line.
-- **Cap meter** in the storage dialog header and on the team card.
+- **Cap meter** in the Guild Register's header, on both tabs (Pokémon left
+  `storage-dialog` on 2026-07-21; the register at Chansey's desk is the
+  roster's storage, a party strip over a box of icons since 2026-10-12 —
+  doc 29 §6f).
 - **Sparring lobby** shows each seated Pokémon's seal; an unregistered pick is
   disabled with Chansey's line as its description.
 
