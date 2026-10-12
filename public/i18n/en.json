@@ -4322,6 +4322,9 @@
                 "motionOn": "On",
                 "motionOff": "Off"
             },
+            "controls": {
+                "change": "Change controls…"
+            },
             "version": {
                 "label": "Version",
                 "revision": "singularity {{singularity}}, pmd-online {{app}}",
