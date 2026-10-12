@@ -6,6 +6,7 @@ import { DistrictScene } from '../app/core/scenes/district/district.scene';
 import { Scenes } from '../app/shared/enums/scenes';
 import { SceneLoadCancelled } from '../app/shared/lib/dungeon/scene-load-visit';
 import { SOUTH_DESCRIPTOR } from '../app/core/scenes/district/landing-stations';
+import { InteractableRegistry } from '../app/core/scenes/district/district-interactables';
 
 /** Control the real registration timer and loader delivery, rather than timeouts. */
 function transitionOwner(registered = false) {
@@ -121,7 +122,7 @@ describe('district asset visit ownership', () => {
             lightingVisit: { begin: () => () => true },
             scene: { isActive: () => active },
             stationPoints: new Map(), stationNpcs: new Map(), stationSitters: new Map(),
-            swappableKeepers: new Map(),
+            swappableKeepers: new Map(), interactables: new InteractableRegistry(),
             hubMenu: { setSceneGate: () => () => {} },
             cameras: { main: { setAlpha: vi.fn(), setZoom: vi.fn() } },
             resolvesDescriptorLate: true,
