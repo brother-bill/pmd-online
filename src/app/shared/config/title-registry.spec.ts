@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-    MENU_BACKGROUND_COUNT,
     TITLE_INTRO_VIDEO,
     TITLE_INTRO_VIDEO_VERSION,
     capturePaintingPath,
