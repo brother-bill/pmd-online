@@ -28,6 +28,8 @@ const renderer = {
 
 describe('Home3dViewComponent mount notification', () => {
     const room = signal<RoomLayout | undefined>({ id: 'main', w: 8, h: 6, placed: [] });
+    /** The room the scene draws when it is not the editor's: a visitor's view of the host's. */
+    const hostRoom = signal<RoomLayout | undefined>(undefined);
     const heldDef = signal<FurnitureDef | null>(null);
     const itemUnderCursor = signal<PlacedItem | undefined>(undefined);
     const previewAt = vi.fn();
@@ -57,6 +59,7 @@ describe('Home3dViewComponent mount notification', () => {
         vi.spyOn(Home3dScene.prototype, 'start').mockImplementation(() => renderer.start());
         vi.spyOn(Home3dScene.prototype, 'resize').mockImplementation(() => renderer.resize());
         room.set({ id: 'main', w: 8, h: 6, placed: [] });
+        hostRoom.set(undefined);
         heldDef.set(null);
         itemUnderCursor.set(undefined);
         translate.instant.mockImplementation((key: string) => key);
@@ -85,7 +88,10 @@ describe('Home3dViewComponent mount notification', () => {
                         previewAt,
                     },
                 },
-                { provide: Home3dOverlayService, useValue: { sceneFacts: () => null, roomFrame: () => null } },
+                {
+                    provide: Home3dOverlayService,
+                    useValue: { sceneFacts: () => null, roomFrame: () => null, sceneRoom: computed(() => hostRoom() ?? room()) },
+                },
                 InputBindingsService,
                 { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
                 { provide: SheetLoaderService, useValue: { get: () => undefined } },
@@ -202,6 +208,36 @@ describe('Home3dViewComponent mount notification', () => {
         expect(translate.instant.mock.calls.length).toBeGreaterThan(worded);
         component.updateWalkFrame({ ...frame(), prompt: { text: '[E] Chest', x: 48, y: 48 } });
         expect(component.promptChip()).toMatchObject({ text: '[E] Chest' });
+    });
+
+    it('walk mode draws the room the scene draws — a visitor\'s is the host\'s — and the editor draws its own', async () => {
+        const table = getFurnitureDef('table')!;
+        const mine: PlacedItem = { instanceId: 'mine-table', furnitureId: 'table', x: 0, y: 0, rot: 0, layer: table.layer };
+        const theirs: PlacedItem = { instanceId: 'host-table', furnitureId: 'table', x: 1, y: 1, rot: 0, layer: table.layer };
+        room.set({ id: 'main', w: 8, h: 6, placed: [mine] });
+        hostRoom.set({ id: 'study', w: 5, h: 4, placed: [theirs] });
+        translate.instant.mockImplementation(((key: string, params?: Record<string, unknown>) =>
+            params?.['room'] ? `${String(params['room'])} ${String(params['w'])}x${String(params['h'])}` : key) as (key: string) => string);
+        interface Probe { scene: { drawn(): { instanceIds: readonly string[] } } | null; description(): string }
+
+        const walk = view(true);
+        await render(walk.fixture);
+        const walking = walk.fixture.componentInstance as unknown as Probe;
+        expect(walking.scene!.drawn().instanceIds).toEqual(['host-table']);
+        expect(walking.description()).toContain('story.home.room.study 5x4');
+        // The host's door to another of their rooms: the view follows the scene.
+        hostRoom.set({ id: 'main', w: 6, h: 6, placed: [] });
+        walk.fixture.detectChanges();
+        expect(walking.scene!.drawn().instanceIds).toEqual([]);
+        expect(walking.description()).toContain('story.home.room.main 6x6');
+        walk.fixture.destroy();
+
+        const editor = view(false);
+        await render(editor.fixture);
+        const editing = editor.fixture.componentInstance as unknown as Probe;
+        expect(editing.scene!.drawn().instanceIds).toEqual(['mine-table']);
+        expect(editing.description()).toContain('story.home.room.main 8x6');
+        editor.fixture.destroy();
     });
 
     it('lights the pointed piece, else the piece under the cursor — never with a piece in hand, and never in walk mode', async () => {
