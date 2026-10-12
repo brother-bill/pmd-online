@@ -12,7 +12,7 @@ describe('password gate backoff', () => {
     });
 
     it('pins the current password digest (SHA-256 of the agreed password)', () => {
-        // "pokemon" — update this hash AND the doc comment when rotating
+        // Rotating the password changes this digest; never write the password here.
         expect(GATE_HASH).toBe(
             'eaa2bded32cc585d3f37c5319abe8890ad28a697ed66d5823f10536cc9c0fdb9',
         );

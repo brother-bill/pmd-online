@@ -2,7 +2,7 @@
 
 Written for the next agent picking this up. Everything below is verified
 state as of 2026-09-15 ~09:30 UTC. Memory notes for Claude sessions live in
-`~/.claude/projects/-home-bilal-singularity/memory/` (index `MEMORY.md`); the
+the Claude project memory folder for the monorepo checkout (index `MEMORY.md`); the
 design docs are the durable record: `apps/pmd-online/docs/design/30`–`33`.
 
 ## 1. Where things stand

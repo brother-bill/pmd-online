@@ -13,15 +13,15 @@
  *
  * Run: pnpm --filter @singularity/pmd-online run generate:iq-data
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFaqSource } from './faq-source.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const RAW = join(HERE, '..', 'docs', 'faq', 'iq skill.txt');
 const OUT = join(HERE, '..', 'src', 'app', 'shared', 'lib', 'pokemon-data', 'pmd-iq-data.generated.ts');
 
-const lines = readFileSync(RAW, 'utf8').split(/\r?\n/);
+const lines = readFaqSource('iq skill.txt').split(/\r?\n/);
 
 // ── Skills: "IQv|ABCDEFGHIJ|Name|Effect" ──────────────────────────────────────
 interface Skill {

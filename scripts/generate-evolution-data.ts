@@ -14,13 +14,13 @@
  *
  * Run: pnpm --filter @singularity/pmd-online run generate:evolution-data
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Dex } from '@pkmn/dex';
+import { readFaqSource } from './faq-source.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const RAW = join(HERE, '..', 'docs', 'faq', 'evolution.txt');
 const OUT = join(HERE, '..', 'src', 'app', 'shared', 'lib', 'dungeon', 'progression', 'pmd-evolution.generated.ts');
 
 const gen = Dex.forGen(9);
@@ -69,7 +69,7 @@ function add(preId: string, req: EvoReq): void {
     evos[preId].push(req);
 }
 
-for (const line of readFileSync(RAW, 'utf8').split(/\r?\n/)) {
+for (const line of readFaqSource('evolution.txt').split(/\r?\n/)) {
     const m = rowRe.exec(line);
     if (!m) continue;
     const preId = speciesId(m[2].replace(/_/g, ' '));
