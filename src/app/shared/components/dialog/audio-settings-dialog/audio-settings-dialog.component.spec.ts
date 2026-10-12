@@ -12,12 +12,40 @@ import { ChatService } from '../../../../core/services/chat/chat.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { scopePhaserKeyboardCapture } from '../../../lib/input/scope-phaser-keyboard';
+import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
 import { AudioSettingsDialogComponent } from './audio-settings-dialog.component';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {
     story: { settings: { interface: Record<string, string> } };
 };
 const strings = en.story.settings.interface;
+
+/** The dialog's collaborators, stubbed; `registerAction` and `events` are the pad. */
+function configureSettings(
+    registerAction: ReturnType<typeof vi.fn>,
+    events: Subject<{ type: string; action: string }>,
+): void {
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: TranslationService, useValue: { instant: (key: string) =>
+                key.startsWith('story.settings.interface.') ? strings[key.split('.').at(-1)!] : key } },
+            { provide: LibSoundFxService, useValue: { play: vi.fn() } },
+            { provide: LibGamepadService, useValue: {
+                registerAction, unregisterAction: vi.fn(), buttonEvents: () => events,
+            } },
+            { provide: AudioSettingsService, useValue: {
+                master: signal(0.5), music: signal(0.5), sfx: signal(0.5),
+            } },
+            { provide: ChatService, useValue: { chatEnabled: signal(false) } },
+            { provide: PmdAuthService, useValue: { isSignedIn: signal(false) } },
+            { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
+        ],
+    });
+    // jsdom has no layout. Keep the real dialog's visibility-filtered focus walk.
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.parentElement;
+    });
+}
 
 describe('Settings Always daytime', () => {
     let events: Subject<{ type: string; action: string }>;
@@ -29,26 +57,7 @@ describe('Settings Always daytime', () => {
     beforeEach(async () => {
         events = new Subject();
         registerAction = vi.fn();
-        TestBed.configureTestingModule({
-            providers: [
-                { provide: TranslationService, useValue: { instant: (key: string) =>
-                    key.startsWith('story.settings.interface.') ? strings[key.split('.').at(-1)!] : key } },
-                { provide: LibSoundFxService, useValue: { play: vi.fn() } },
-                { provide: LibGamepadService, useValue: {
-                    registerAction, unregisterAction: vi.fn(), buttonEvents: () => events,
-                } },
-                { provide: AudioSettingsService, useValue: {
-                    master: signal(0.5), music: signal(0.5), sfx: signal(0.5),
-                } },
-                { provide: ChatService, useValue: { chatEnabled: signal(false) } },
-                { provide: PmdAuthService, useValue: { isSignedIn: signal(false) } },
-                { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
-            ],
-        });
-        // jsdom has no layout. Keep the real dialog's visibility-filtered focus walk.
-        vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) {
-            return this.parentElement;
-        });
+        configureSettings(registerAction, events);
         settings = TestBed.inject(UiSettingsService);
         dialogs = TestBed.inject(DialogService);
         dialogs.open(AudioSettingsDialogComponent);
@@ -122,5 +131,67 @@ describe('Settings Always daytime', () => {
         expect(box.matches('.pmd-dialog-pane :focus:not(cdk-dialog-container, .cdk-visually-hidden)')).toBe(true);
         const css = readFileSync('src/styles.scss', 'utf8');
         expect(css).toMatch(/\.pmd-dialog-pane :focus[^{}]+\{\s*outline: 2px solid var\(--pmd-gold\);\s*outline-offset: -3px;/);
+    });
+});
+
+describe('Settings Change controls', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let registerAction: ReturnType<typeof vi.fn>;
+    let dialogs: DialogService;
+    let button: HTMLButtonElement;
+
+    beforeEach(async () => {
+        events = new Subject();
+        registerAction = vi.fn();
+        configureSettings(registerAction, events);
+        dialogs = TestBed.inject(DialogService);
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+        button = document.querySelector<HTMLButtonElement>('button.change-controls')!;
+    });
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('sits under the control reference, keyed, as a real button', () => {
+        expect(button).not.toBeNull();
+        expect(button.type).toBe('button');
+        expect(button.classList).toContain('pmd-button');
+        expect(button.textContent?.trim()).toBe('story.settings.controls.change');
+        expect(button.closest('.report-row')?.previousElementSibling?.classList).toContain('controls');
+    });
+
+    it('opens ControlsDialogComponent through DialogService, over Settings', async () => {
+        const open = vi.spyOn(dialogs, 'open');
+        button.click();
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(open.mock.calls[0][0]).toBe(ControlsDialogComponent);
+        expect(document.querySelector('app-controls-dialog')).not.toBeNull();
+        // Settings is still mounted underneath, so closing Controls lands back in it.
+        expect(document.querySelector('app-audio-settings-dialog')).not.toBeNull();
+        expect(document.querySelectorAll('.pmd-dialog-pane')).toHaveLength(2);
+    });
+
+    it('is in the d-pad walk and A activates it', async () => {
+        const open = vi.spyOn(dialogs, 'open');
+        const pad = (which: number): void => {
+            const registration = registerAction.mock.calls.find(([, binding]) => binding.gamepad.buttons.includes(which));
+            expect(registration).toBeDefined();
+            events.next({ type: 'down', action: registration![0] });
+        };
+        const focusables = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane button, .pmd-dialog-pane input')];
+        focusables[focusables.indexOf(button) - 1].focus();
+        pad(LibGamepadButton.DPAD_DOWN);
+        expect(document.activeElement).toBe(button);
+        expect(button.matches('.pmd-dialog-pane :focus:not(cdk-dialog-container, .cdk-visually-hidden)')).toBe(true);
+        pad(LibGamepadButton.A);
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(open.mock.calls[0]?.[0]).toBe(ControlsDialogComponent);
     });
 });
