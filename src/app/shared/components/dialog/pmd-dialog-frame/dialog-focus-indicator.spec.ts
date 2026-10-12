@@ -250,9 +250,9 @@ describe('dialog focus indicator', () => {
      * stops a component from declaring its way back under it.
      *
      * Deliberately flat — no exemption list. A control that centres a small
-     * glyph in a large fixed box (the rail's 44px chevrons, a board cell)
-     * was never at risk, but with `box-sizing: border-box` the padding costs
-     * it nothing, and an exemption list is a thing that rots.
+     * glyph in a large fixed box (a board cell) was never at risk, but with
+     * `box-sizing: border-box` the padding costs it nothing, and an
+     * exemption list is a thing that rots.
      */
     describe('every control clears the ring', () => {
         const globalCss = readFileSync(GLOBAL_STYLES, 'utf8');

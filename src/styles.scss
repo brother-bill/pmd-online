@@ -281,10 +281,11 @@ app-pmd-dialog-frame :focus:not(.cdk-visually-hidden),
 // the rule alone cannot enforce the floor and is not asked to.
 //
 // Content, not just padding, is what has to clear the band: a control that
-// centres a small glyph in a large fixed box (the cursor rail's 44px
-// chevrons) was never at risk. It gets the padding anyway — with
-// `box-sizing: border-box` that costs it nothing — so the audit can stay a
-// flat rule with no exemption list to rot.
+// centres a small glyph in a large fixed box (a board cell) was never at
+// risk. It gets the padding anyway — with `box-sizing: border-box` that
+// costs it nothing — so the audit can stay a flat rule with no exemption
+// list to rot. The cursor rail's chevrons are the opposite case: their icon
+// fills the box, so this padding is exactly what keeps the ring off it.
 //
 // `:where()` throughout, so this contributes ZERO specificity: it is the
 // value a pane control has when nobody said otherwise, and it must lose to
