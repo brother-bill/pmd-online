@@ -18,7 +18,7 @@ export function repoRelativeStamp<T>(stamp: T): T {
     const prefix = typeof root === 'string' ? root.replace(/[\\/]+$/, '') : null;
     const relative = (value: unknown, at: string): unknown => {
         if (typeof value === 'string') {
-            if (prefix !== null && value === prefix) return '.';
+            if (prefix !== null && value.replace(/[\\/]+$/, '') === prefix) return '.';
             if (prefix !== null && (value.startsWith(`${prefix}/`) || value.startsWith(`${prefix}\\`))) {
                 return value.slice(prefix.length + 1);
             }

@@ -1,5 +1,5 @@
---- /tmp/sheet-before-688.py	2026-09-25 08:54:42.919962562 -0400
-+++ /home/bilal/pokemon-assets/scripts/sheet/sheet.py	2026-09-25 09:12:28.654175389 -0400
+--- a/scripts/sheet/sheet.py	2026-09-25 08:54:42.919962562 -0400
++++ b/scripts/sheet/sheet.py	2026-09-25 09:12:28.654175389 -0400
 @@ -78,6 +78,16 @@
          with Image.open(entry) as img:
              W, H = img.size
