@@ -10,6 +10,7 @@ import {
 } from '../../shared/config/input-bindings.config';
 import type { Cell, RoomLayout } from '../../shared/lib/home/placement';
 import { acceptsTypedText } from '../../shared/lib/input/typed-text';
+import type { Home3dPick } from './home-3d-pick';
 import type { Home3dStageCamera } from './home-3d-stage-camera';
 
 /** What a camera binding does: press to look left or right, or recentre; hold to zoom. */
@@ -118,6 +119,8 @@ export interface Home3dPointerIntents {
     hover(clientX: number, clientY: number): void;
     /** A primary press released where it went down: place, or aim. */
     tap(clientX: number, clientY: number): void;
+    /** A mouse or pen left the canvas: it points at nothing now. */
+    leave?(): void;
 }
 
 /** The parts of a `PointerEvent` the controls read. */
@@ -170,7 +173,9 @@ export interface Home3dControlsOptions {
  *
  * The rules, chosen so the editor's own inputs are never shadowed:
  * - **Mouse/pen, primary button**: a click places the piece in hand (or
- *   aims the cursor, empty-handed); moving with no button down previews.
+ *   aims the cursor, empty-handed, at the piece clicked); moving with no
+ *   button down previews the piece in hand, or with empty hands points at
+ *   a piece for the selection highlight.
  *   It never moves the camera — a left drag that did would make every
  *   slightly-moved click a camera move instead of a placement.
  * - **Right button drag**: slides the stage along x. **Wheel**: zoom.
@@ -365,6 +370,11 @@ export class Home3dControls {
         this.measure();
     }
 
+    /** A mouse or pen went off the canvas: whatever it pointed at, it no longer does. */
+    pointerLeave(event: Pick<Home3dPointer, 'pointerType'>): void {
+        if (event.pointerType !== 'touch') this.intents.leave?.();
+    }
+
     /** The browser took the pointer (a scroll, a lost capture): no tap comes of it. */
     pointerCancel(pointerId: number): void {
         if (!this.pointers.delete(pointerId)) return;
@@ -450,27 +460,54 @@ export interface Home3dEditorTarget {
     setCursor(cell: Cell): void;
 }
 
-/** A mouse or pen over a cell: preview the piece in hand there (the store ignores empty hands). */
-export function home3dHover(editor: Home3dEditorTarget, cell: Cell | null): void {
-    if (cell) editor.previewAt(cell);
+/**
+ * Which pick a pointer wants. `'piece'`: the standing piece drawn under it
+ * first, at its anchor cell, else the floor (`Home3dScene.pickPiece`).
+ * `'floor'`: the floor or wall cell alone (`Home3dScene.pick`) — a piece in
+ * hand lands THERE, whatever card stands in front of it.
+ */
+export type Home3dPickAim = 'piece' | 'floor';
+
+/** What the pointer is over, for `aim` — the view's raycast, or a spec's stand-in. */
+export type Home3dPointerPick = (aim: Home3dPickAim) => Home3dPick | null;
+
+/**
+ * A mouse or pen moving over the room. With a piece in hand it previews it
+ * on the floor cell under the pointer (`previewAt`). With empty hands it
+ * moves nothing in the store: it tells the view which piece it points at
+ * (`point`, the view-local pointed piece the selection highlight reads), or
+ * null over the floor.
+ */
+export function home3dHover(editor: Home3dEditorTarget, pick: Home3dPointerPick, point: (instanceId: string | null) => void): void {
+    if (editor.heldFurnitureId()) {
+        point(null);
+        const hit = pick('floor');
+        if (hit) editor.previewAt(hit.cell);
+        return;
+    }
+    point(pick('piece')?.instanceId ?? null);
 }
 
 /**
- * A tap or click on a cell — the 2D scene's pointer, verbatim
- * (`PlotScene`'s pointerdown): with a piece in hand it PUTS IT DOWN
- * (`placeAt`, which refuses a cell outside the room out loud), and without
- * one it aims the cursor at a cell inside the room. Nobody awaits the
- * placement, so a rejection goes to `report`
+ * A tap or click on the room — the 2D scene's pointer (`PlotScene`'s
+ * pointerdown), plus the picture: with a piece in hand it PUTS IT DOWN on
+ * the floor cell under the pointer (`placeAt`, which refuses a cell outside
+ * the room out loud). Without one it aims the cursor (`setCursor`) at the
+ * piece drawn there — its anchor cell, so Lift takes THAT piece, however
+ * tall it stands over the cells behind it — else at the floor cell, inside
+ * the room. Nobody awaits the placement, so a rejection goes to `report`
  * (`CrashReportService.reportRejection`, passed in: this file injects nothing).
  */
-export function home3dTap(editor: Home3dEditorTarget, cell: Cell | null, report: (error: unknown) => void): void {
+export function home3dTap(editor: Home3dEditorTarget, pick: Home3dPointerPick, report: (error: unknown) => void): void {
     const room = editor.room();
-    if (!cell || !room) return;
+    if (!room) return;
     if (editor.heldFurnitureId()) {
-        editor.placeAt(cell).catch(report);
+        const hit = pick('floor');
+        if (hit) editor.placeAt(hit.cell).catch(report);
         return;
     }
-    if (cell.x >= 0 && cell.y >= 0 && cell.x < room.w && cell.y < room.h) editor.setCursor(cell);
+    const cell = pick('piece')?.cell;
+    if (cell && cell.x >= 0 && cell.y >= 0 && cell.x < room.w && cell.y < room.h) editor.setCursor(cell);
 }
 
 /**
@@ -492,6 +529,7 @@ export function bindHome3dInput(canvas: HTMLCanvasElement, controls: Home3dContr
     const move = (event: PointerEvent): void => controls.pointerMove(event);
     const up = (event: PointerEvent): void => controls.pointerUp(event);
     const cancel = (event: PointerEvent): void => controls.pointerCancel(event.pointerId);
+    const leave = (event: PointerEvent): void => controls.pointerLeave(event);
     // The right button slides the stage; its menu would cover the room mid-drag.
     const menu = (event: Event): void => event.preventDefault();
     const wheel = (event: WheelEvent): void => {
@@ -513,6 +551,7 @@ export function bindHome3dInput(canvas: HTMLCanvasElement, controls: Home3dContr
     canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', cancel);
+    canvas.addEventListener('pointerleave', leave);
     canvas.addEventListener('contextmenu', menu);
     canvas.addEventListener('wheel', wheel, { passive: false });
     win.addEventListener('keydown', keydown, true);
@@ -523,6 +562,7 @@ export function bindHome3dInput(canvas: HTMLCanvasElement, controls: Home3dContr
         canvas.removeEventListener('pointermove', move);
         canvas.removeEventListener('pointerup', up);
         canvas.removeEventListener('pointercancel', cancel);
+        canvas.removeEventListener('pointerleave', leave);
         canvas.removeEventListener('contextmenu', menu);
         canvas.removeEventListener('wheel', wheel);
         win.removeEventListener('keydown', keydown, true);
