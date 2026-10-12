@@ -29,12 +29,14 @@ import { Home3dRoom, type Home3dTextureSource, type Home3dYardArt } from './home
 /** Scope the GPU fake to this scene, leaving other specs' three.js untouched. */
 class HeadlessHome3dScene extends Home3dScene {
     readonly rendered = vi.fn<(scene: THREE.Scene, camera: THREE.Camera) => void>();
+    /** Field initialisers run after `super()`, so the GPU spies live on the class, for a constructor that throws. */
+    static readonly gpu = { dispose: vi.fn(), forceContextLoss: vi.fn() };
 
     protected override createRenderer(): THREE.WebGLRenderer {
         return {
             render: (scene: THREE.Scene, camera: THREE.Camera) => this.rendered(scene, camera),
-            dispose: () => undefined,
-            forceContextLoss: () => undefined,
+            dispose: () => HeadlessHome3dScene.gpu.dispose(),
+            forceContextLoss: () => HeadlessHome3dScene.gpu.forceContextLoss(),
             renderLists: { dispose: () => undefined },
             getDrawingBufferSize: (target: THREE.Vector2) => target.set(640, 360),
             info: { render: { calls: 7 } },
@@ -672,6 +674,7 @@ describe('Home3dScene — independent benchmark windows', () => {
             camera: { step: () => ({ az: 0, polar: HOME_3D_WALK.polar, dist: HOME_3D.orbit.startDistance }) },
             resolveAssetUrl: path => path,
             onContextLost: vi.fn(),
+            onFrameError: vi.fn(),
             art: { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null },
         });
         try {
@@ -764,6 +767,7 @@ describe('Home3dScene — the walk target moves the real camera pivot', () => {
             camera,
             resolveAssetUrl: path => path,
             onContextLost: vi.fn(),
+            onFrameError: vi.fn(),
             art: { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null },
         });
         try {
@@ -880,5 +884,76 @@ describe('Home3dScene — the walk target moves the real camera pivot', () => {
             expect(camera.position.x).toBe(0);
             expectAim(camera, 0);
         });
+    });
+});
+
+describe('Home3dScene — a failure never strands the renderer', () => {
+    const art = { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null };
+    const pose = { az: 0, polar: HOME_3D_WALK.polar, dist: HOME_3D.orbit.startDistance };
+
+    it('a frame that throws calls the failure hook once and asks for no further frame', () => {
+        const callbacks: FrameRequestCallback[] = [];
+        const raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(frame => {
+            callbacks.push(frame);
+            return callbacks.length;
+        });
+        const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined);
+        const failure = new Error('frame threw');
+        let fail = false;
+        const onFrameError = vi.fn();
+        const scene = new HeadlessHome3dScene(document.createElement('canvas'), { ...ROOM, placed: [] }, {
+            camera: { step: () => { if (fail) throw failure; return pose; } },
+            resolveAssetUrl: path => path,
+            onContextLost: vi.fn(),
+            onFrameError,
+            art,
+        });
+        try {
+            scene.start();
+            callbacks[0]!(16);
+            expect(scene.frameCount()).toBe(1);
+            expect(callbacks).toHaveLength(2);
+            fail = true;
+            expect(() => callbacks[1]!(32)).not.toThrow();
+            expect(onFrameError).toHaveBeenCalledExactlyOnceWith(failure);
+            expect(callbacks).toHaveLength(2);
+            expect(scene.frameCount()).toBe(1);
+            // The owner disposes, as the view's interrupt does; nothing is left running.
+            HeadlessHome3dScene.gpu.dispose.mockClear();
+            scene.dispose();
+            expect(HeadlessHome3dScene.gpu.dispose).toHaveBeenCalledOnce();
+            expect(cancel).toHaveBeenCalledWith(0);
+        } finally {
+            scene.dispose();
+            raf.mockRestore();
+            cancel.mockRestore();
+        }
+    });
+
+    it('a constructor that fails after the renderer exists disposes it and loses its context', () => {
+        const failure = new Error('cursor failed');
+        const buildCursor = vi.spyOn(Home3dScene.prototype as unknown as { buildCursor(): Home3dCursor }, 'buildCursor')
+            .mockImplementation(() => { throw failure; });
+        const roomDispose = vi.spyOn(Home3dRoom.prototype, 'dispose');
+        HeadlessHome3dScene.gpu.dispose.mockClear();
+        HeadlessHome3dScene.gpu.forceContextLoss.mockClear();
+        const canvas = document.createElement('canvas');
+        const listen = vi.spyOn(canvas, 'addEventListener');
+        try {
+            expect(() => new HeadlessHome3dScene(canvas, { ...ROOM, placed: [] }, {
+                camera: { step: () => pose },
+                resolveAssetUrl: path => path,
+                onContextLost: vi.fn(),
+                onFrameError: vi.fn(),
+                art,
+            })).toThrow(failure);
+            expect(HeadlessHome3dScene.gpu.dispose).toHaveBeenCalledOnce();
+            expect(HeadlessHome3dScene.gpu.forceContextLoss).toHaveBeenCalledOnce();
+            expect(roomDispose).toHaveBeenCalledOnce();
+            expect(listen).not.toHaveBeenCalled();
+        } finally {
+            buildCursor.mockRestore();
+            roomDispose.mockRestore();
+        }
     });
 });

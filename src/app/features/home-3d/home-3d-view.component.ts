@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { AssetService } from '../../core/services/asset.service';
+import { CrashReportService } from '../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../core/services/dialog/dialog.service';
 import { Home3dOverlayService, type Home3dRoomFrame } from '../../core/services/home/home-3d-overlay.service';
 import { HomeEditorStore } from '../../core/services/home/home-editor.store';
@@ -207,6 +208,7 @@ export class Home3dViewComponent {
     readonly ready = output<void>();
 
     private readonly assets = inject(AssetService);
+    private readonly crashReports = inject(CrashReportService);
     private readonly dialogs = inject(DialogService);
     private readonly editor = inject(HomeEditorStore);
     private readonly scenes = inject(SceneService);
@@ -445,6 +447,12 @@ export class Home3dViewComponent {
                     },
                     camera,
                     onContextLost: () => this.interrupt(),
+                    // A throwing frame stopped the loop: report it, then the
+                    // lost context's way back to 2D, alert and all.
+                    onFrameError: error => {
+                        this.crashReports.reportRejection('home-3d/frame')(error);
+                        this.interrupt();
+                    },
                     reducedMotion: this.ui.reduceMotion(),
                     art: this.artFor(room),
                     // The town's light, on the town's clock — what the 2D
@@ -458,15 +466,16 @@ export class Home3dViewComponent {
             this.interrupt();
             return false;
         }
-        if (this.walk()) {
-            const game = this.scenes.getCurrentScene()?.game;
-            this.park.simulate(game);
-            const canvas = game?.canvas;
-            if (canvas) {
-                const visibility = canvas.style.visibility;
-                canvas.style.visibility = 'hidden';
-                this.restoreCanvas = () => { canvas.style.visibility = visibility; };
-            }
+        // In both modes Phaser steps headless (residents keep moving) behind
+        // a hidden canvas: two WebGL renderers drawing every frame is what
+        // a phone cannot afford.
+        const game = this.scenes.getCurrentScene()?.game;
+        this.park.simulate(game);
+        const phaserCanvas = game?.canvas;
+        if (phaserCanvas) {
+            const visibility = phaserCanvas.style.visibility;
+            phaserCanvas.style.visibility = 'hidden';
+            this.restoreCanvas = () => { phaserCanvas.style.visibility = visibility; };
         }
         this.scene.setQuality(this.quality());
         this.scene.setCursor(this.cursorState());

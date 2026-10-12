@@ -107,8 +107,10 @@ export interface Home3dSceneSource {
  * The home's 3D view (ticket #1583, step 2): whether it is up, and the one
  * way to put it up or take it down — the same `FullViewHost` as the pond's
  * lake, mounted by `phaser-game.component.html` while
- * `isOpen()`. Its view parks Phaser's loop while it draws and wakes it on
- * the way out, so `close()` resolves with the room scene running again.
+ * `isOpen()`. While it draws, its view steps Phaser headless (every scene
+ * updates, nothing renders) behind a hidden canvas, and gives the loop and
+ * the canvas back on the way out, so `close()` resolves with the room scene
+ * drawing again.
  *
  * It also carries the feature switch: `BALANCE.home3dEnabled`, or a page
  * the e2e suite has turned it on for (`__pmdTestApi.home3dOverlay.enable`).
