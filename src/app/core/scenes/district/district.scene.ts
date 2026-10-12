@@ -320,7 +320,7 @@ export abstract class DistrictScene extends BaseScene {
     private readonly poiSheets = inject(SheetLoaderService);
     /** This visit's point-of-interest art and townsfolk (`districtPois`). */
     private poiProps?: DistrictPropSet;
-    private readonly poiNpcs: DistrictInteractableBody[] = [];
+    private poiNpcs: DistrictInteractableBody[] = [];
 
     /** True while a scripted scene owns input (gates stations and exits). */
     protected cutsceneActive = false;
@@ -519,7 +519,7 @@ export abstract class DistrictScene extends BaseScene {
             this.keeperSwapping = false;
             this.clearInteractables();
             this.poiProps = undefined;
-            this.poiNpcs.length = 0;
+            this.poiNpcs = [];
             this.resetVisitState();
 
             // The Tab / START menu (doc 08) opens on every town map, not just the
@@ -2129,7 +2129,7 @@ export abstract class DistrictScene extends BaseScene {
         this.clearInteractables();
         this.poiProps?.destroy();
         this.poiProps = undefined;
-        this.poiNpcs.length = 0;
+        this.poiNpcs = [];
         this.swappableKeepers.clear();
         this.keeperSwapping = false;
         this.ghostLayer?.reset();
