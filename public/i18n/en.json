@@ -6365,7 +6365,7 @@
             "menu": "Team Name",
             "title_first": "Name your rescue team!",
             "title_rename": "Rename your rescue team",
-            "body_first": "Every rescue team needs a name. Other teams will see it on the rescue board, at your home, in the market and when you team up. You can change it any time under Team Name in the town menu.",
+            "body_first": "Every rescue team needs a name. Other teams will see it on the rescue board, at your home, in the market and when you team up. You can change it any time under Team in the town menu.",
             "body_rename": "Your team's name shows on the rescue board, at your home, in the market and to everyone in your party.",
             "label": "Team name",
             "count": "{{n}} / {{max}}",
@@ -6382,6 +6382,17 @@
                 "control": "A team name can't contain some of those characters.",
                 "filtered": "The Guild won't register that name. Try another."
             }
+        },
+        "hub_menu": {
+            "bag": "Bag",
+            "moves": "Moves",
+            "team": "Team",
+            "logs": "Logs",
+            "settings": "Settings",
+            "rename": "Rename team",
+            "team_log": "Team Log",
+            "level": "Lv {{level}}",
+            "team_hint": "Choose a team member to see their Status. Change who's in your party at Chansey's."
         },
         "zosma": {
             "menu": "Zosma",

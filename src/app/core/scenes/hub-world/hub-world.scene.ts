@@ -37,7 +37,6 @@ import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { AppraisalDialogComponent } from '../../../shared/components/dialog/appraisal-dialog/appraisal-dialog.component';
-import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
@@ -474,7 +473,6 @@ export class HubWorldScene extends DistrictScene {
         );
 
         this.input.keyboard?.on('keydown-ENTER', () => void this.openDungeonSelect());
-        this.installAudioSettingsKey();
         if (isDevMode()) this.setupDevZoomKeys();
 
         // Reload → rejoin (doc 10 §2). The hub is where this runs, not boot:
@@ -1722,41 +1720,6 @@ export class HubWorldScene extends DistrictScene {
     }
 
     // ─── keys the square owns ───
-
-    /**
-     * ESC → audio settings, so volume is reachable without the main menu.
-     * The open-flag guard matters: ESC also closes the CDK dialog, and
-     * without it the same keypress would instantly reopen a fresh one.
-     */
-    private installAudioSettingsKey(): void {
-        let audioDialogOpen = false;
-        this.input.keyboard?.on('keydown-ESC', () => {
-            if (
-                this.dialogBusy ||
-                this.cutsceneActive ||
-                audioDialogOpen ||
-                this.dialogService.hasOpenDialogs() ||
-                this.hubMenu.open() || // ESC is closing the Tab menu right now
-                // ESC is closing the world map's region panel — the map
-                // itself prevents the Escape it answers, which Phaser skips
-                this.worldMap.isOpen() ||
-                // ESC is closing the chat input/panel — inputCaptured keeps a
-                // short grace after blur so the SAME keypress can't fall
-                // through here and open audio settings (doc 23 §4)
-                this.chat.inputCaptured() ||
-                this.chat.panelOpen() ||
-                // ESC is closing the asset gallery (doc 30 §4)
-                this.gallery.open()
-            ) {
-                return;
-            }
-            audioDialogOpen = true;
-            const ref = this.dialogService.open(AudioSettingsDialogComponent);
-            // Reset next tick: the closing ESC keydown must not see the
-            // flag already cleared (CDK and Phaser share the same event)
-            ref.closed.subscribe(() => setTimeout(() => (audioDialogOpen = false)));
-        });
-    }
 
     /**
      * Zoom tuning only — brackets, NOT Q/E (E interacts) and no arrow-key

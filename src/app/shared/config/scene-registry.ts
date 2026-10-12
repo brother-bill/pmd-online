@@ -72,6 +72,20 @@ export interface SceneRegistryEntry {
      * `claimsEnter` is a column and not a scan.
      */
     hubMenu?: boolean;
+    /**
+     * Escape with nothing open opens the Tab / START menu here, the way the
+     * mainline games put the menu on B (owner's ticket, 2026-10-12).
+     *
+     * It replaced the square's own Escape → audio settings handler, and the
+     * settings are one row of the menu now. Only meaningful on a `hubMenu`
+     * scene; it is false on the two town rooms whose scene already OWNS
+     * Escape — the Stadium, where it leaves (`club.scene.ts`), and the café,
+     * where it is the solo pause (`restaurant.scene.ts`) — because one press
+     * that both did that and opened the menu is exactly the double action the
+     * deleted handler's guards existed to prevent. `scene-registry.spec.ts`
+     * fails if a scene binds Escape and says true here.
+     */
+    escOpensMenu?: boolean;
 }
 
 /**
@@ -108,6 +122,7 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         // Enter opens the dungeon gate here (hub-world.scene.ts).
         claimsEnter: true,
         hubMenu: true,
+        escOpensMenu: true,
     },
     {
         key: Scenes.HomeRoom,
@@ -115,6 +130,7 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         presence: 'plot',
         locationKey: 'story.party.location.plot',
         hubMenu: true,
+        escOpensMenu: true,
     },
     // The floor has its own ground menu on Tab — see `hubMenu`.
     { key: Scenes.Dungeon, world: true, presence: 'dungeon' },
@@ -124,6 +140,7 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         presence: 'plot',
         locationKey: 'story.party.location.plot',
         hubMenu: true,
+        escOpensMenu: true,
     },
     {
         key: Scenes.DistrictNorth,
@@ -131,6 +148,7 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         presence: 'north',
         locationKey: 'story.party.location.north',
         hubMenu: true,
+        escOpensMenu: true,
     },
     {
         key: Scenes.DistrictSouth,
@@ -138,6 +156,7 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         presence: 'south',
         locationKey: 'story.party.location.south',
         hubMenu: true,
+        escOpensMenu: true,
     },
     /**
      * The Stadium (doc 26 §10.4/§10.6).
@@ -169,6 +188,8 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         // Enter is one of the club's three "use it" keys (club.scene.ts).
         claimsEnter: true,
         hubMenu: true,
+        // Escape LEAVES the dance floor here (club.scene.ts).
+        escOpensMenu: false,
     },
     /**
      * Spinda's Café (doc 45 §4.1). A world scene for the Stadium's reasons:
@@ -183,6 +204,8 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         presence: 'restaurant',
         locationKey: 'story.party.location.restaurant',
         hubMenu: true,
+        // Escape is the solo pause here (restaurant.scene.ts).
+        escOpensMenu: false,
     },
 ];
 
@@ -234,4 +257,14 @@ export const HUB_MENU_SCENES: readonly string[] = SCENE_REGISTRY.filter(
  */
 export function sceneHasHubMenu(key: string | undefined): boolean {
     return SCENE_REGISTRY.find(entry => entry.key === key)?.hubMenu === true;
+}
+
+/**
+ * True when Escape, with nothing open, opens the Tab / START menu on this
+ * scene (see `escOpensMenu`). An unknown key reads as "no": a scene nobody
+ * declared keeps its Escape to itself.
+ */
+export function sceneEscOpensMenu(key: string | undefined): boolean {
+    const entry = SCENE_REGISTRY.find(candidate => candidate.key === key);
+    return entry?.hubMenu === true && entry.escOpensMenu === true;
 }

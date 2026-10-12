@@ -1,7 +1,13 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Scenes } from '../enums/scenes';
-import { SCENE_REGISTRY, WORLD_SCENES, sceneClaimsEnter, sceneHasHubMenu } from './scene-registry';
+import {
+    SCENE_REGISTRY,
+    WORLD_SCENES,
+    sceneClaimsEnter,
+    sceneEscOpensMenu,
+    sceneHasHubMenu,
+} from './scene-registry';
 
 /**
  * The registry is the one table two unrelated subsystems read, so the thing
@@ -141,5 +147,68 @@ describe('scene registry — where the Tab menu lives', () => {
         expect(sceneHasHubMenu('SomeSceneThatDoesNotExist')).toBe(false);
         expect(sceneHasHubMenu(undefined)).toBe(false);
         expect(sceneHasHubMenu('')).toBe(false);
+    });
+});
+
+
+/**
+ * Escape opens the Tab menu on a town map (the square's Escape → audio
+ * settings handler is gone; Settings is a row of the menu). Not everywhere
+ * the menu lives: two town rooms already answer Escape themselves, and one
+ * press must never both leave the Stadium (or pause the café) and open the
+ * menu over whatever comes next.
+ */
+describe('scene registry — where Escape opens the Tab menu', () => {
+    /**
+     * Every scene source that binds Escape, and the scene it is — the
+     * `ENTER_BINDINGS` table's twin, and exhaustive in both directions the
+     * same way. The café polls a key object rather than listening for the
+     * event, so the scan matches both spellings.
+     */
+    const ESC_BINDINGS: readonly { file: string; scene: Scenes }[] = [
+        { file: 'core/scenes/club/club.scene.ts', scene: Scenes.Club },
+        { file: 'core/scenes/restaurant/restaurant.scene.ts', scene: Scenes.Restaurant },
+        { file: 'core/scenes/dungeon/dungeon.scene.ts', scene: Scenes.Dungeon },
+    ];
+
+    it('opens it on the square, both districts, the plot and the house', () => {
+        const opens: readonly Scenes[] = [
+            Scenes.HubWorld,
+            Scenes.HomeRoom,
+            Scenes.Plot,
+            Scenes.DistrictNorth,
+            Scenes.DistrictSouth,
+        ];
+        for (const key of opens) expect(sceneEscOpensMenu(key), key).toBe(true);
+        const declared = SCENE_REGISTRY.filter(entry => entry.escOpensMenu).map(e => e.key);
+        expect(declared.sort()).toEqual([...opens].sort());
+    });
+
+    it('leaves Escape to the Stadium (leave) and the café (pause)', () => {
+        expect(sceneEscOpensMenu(Scenes.Club)).toBe(false);
+        expect(sceneEscOpensMenu(Scenes.Restaurant)).toBe(false);
+        // Still menu scenes: Tab and START open it there as before.
+        expect(sceneHasHubMenu(Scenes.Club)).toBe(true);
+        expect(sceneHasHubMenu(Scenes.Restaurant)).toBe(true);
+    });
+
+    it('is only declared on a scene that has the menu at all', () => {
+        for (const entry of SCENE_REGISTRY) {
+            if (entry.escOpensMenu) expect(entry.hubMenu, entry.key).toBe(true);
+        }
+        for (const key of [Scenes.Dungeon, Scenes.MainMenu, Scenes.Title, 'SomeSceneThatDoesNotExist', '', undefined]) {
+            expect(sceneEscOpensMenu(key), String(key)).toBe(false);
+        }
+    });
+
+    it('lists every scene source that binds Escape, and none of them opens the menu on it', () => {
+        const bound = /\.on\(\s*['"]keydown-ESC['"]|KeyCodes\.ESC\b/;
+        const binding = sourceFiles('').filter(file =>
+            bound.test(readFileSync(join(appRoot, 'src/app', file), 'utf8')),
+        );
+        expect(binding.sort()).toEqual(ESC_BINDINGS.map(e => e.file).sort());
+        for (const { file, scene } of ESC_BINDINGS) {
+            expect(sceneEscOpensMenu(scene), `${file} binds Escape`).toBe(false);
+        }
     });
 });

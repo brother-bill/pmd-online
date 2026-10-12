@@ -5480,7 +5480,7 @@
             "menu": "Nombre del equipo",
             "title_first": "¡Ponle nombre a tu equipo de rescate!",
             "title_rename": "Cambiar el nombre del equipo",
-            "body_first": "Todo equipo de rescate necesita un nombre. Los demás equipos lo verán en el tablón de rescates, en tu casa, en el mercado y cuando forméis equipo. Puedes cambiarlo cuando quieras en «Nombre del equipo», en el menú de la ciudad.",
+            "body_first": "Todo equipo de rescate necesita un nombre. Los demás equipos lo verán en el tablón de rescates, en tu casa, en el mercado y cuando forméis equipo. Puedes cambiarlo cuando quieras en «Equipo», en el menú de la ciudad.",
             "body_rename": "El nombre de tu equipo aparece en el tablón de rescates, en tu casa, en el mercado y ante todo tu grupo.",
             "label": "Nombre del equipo",
             "count": "{{n}} / {{max}}",
@@ -5497,6 +5497,17 @@
                 "control": "Un nombre de equipo no puede llevar algunos de esos caracteres.",
                 "filtered": "El Gremio no va a registrar ese nombre. Prueba otro."
             }
+        },
+        "hub_menu": {
+            "bag": "Bolsa",
+            "moves": "Movimientos",
+            "team": "Equipo",
+            "logs": "Diarios",
+            "settings": "Ajustes",
+            "rename": "Cambiar el nombre del equipo",
+            "team_log": "Diario del equipo",
+            "level": "Nv. {{level}}",
+            "team_hint": "Elige a un miembro del equipo para ver su estado. Cambia quién va en tu grupo con Chansey."
         },
         "zosma": {
             "menu": "Zosma",
