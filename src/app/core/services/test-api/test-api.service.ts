@@ -2008,7 +2008,9 @@ export class TestApiService {
                 cursor: (x: number, y: number) => this.homeEditor.setCursor({ x, y }),
                 rotate: () => this.homeEditor.rotate(),
                 place: () => this.homeEditor.place(),
-                pickUp: () => this.homeEditor.pickUp(),
+                /** Enter / pad A with empty hands: carry the piece under the cursor. */
+                lift: () => this.homeEditor.lift(),
+                putAway: () => this.homeEditor.putAway(),
                 close: () => this.homeEditor.close(),
                 /**
                  * Re-skin the room from an owned swatch (doc 22 §5.3, and
