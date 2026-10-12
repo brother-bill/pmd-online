@@ -99,7 +99,7 @@ function render(items: readonly string[] = ITEMS) {
         imports: [DungeonGroundMenuComponent],
         providers: [
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => dialogOpen } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => dialogOpen, inputPane: () => null } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: DialogPageInputService, useValue: { turns: () => triggers } },
             {

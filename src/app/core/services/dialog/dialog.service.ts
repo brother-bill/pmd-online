@@ -267,8 +267,8 @@ export class DialogService {
         // The triggers page a scroll region — the same source a cursor list
         // and the icon grid page on (`DialogPageInputService`), so "LT/RT is
         // a page" means one thing across the game. They never both act: a
-        // windowed list is not a scroller (`scroll="none"`), so `scrollPage`
-        // finds nothing to move.
+        // pane holding a page owner is `PageOwnerService`'s, and `scrollPage`
+        // stands down there.
         const pages = this.pageInput.turns().subscribe(direction => {
             if (this.driving() && !this.selfDriven()) this.scrollPage(direction);
         });
@@ -610,6 +610,15 @@ export class DialogService {
     }
 
     /**
+     * The surface input is driving — the top claimed panel or the top
+     * dialog's container — or null when neither is up. The pane a page input
+     * goes to (`PageOwnerService`).
+     */
+    inputPane(): HTMLElement | null {
+        return this.topPane();
+    }
+
+    /**
      * D-pad slider control: nudge a focused range input and fire the
      * 'input' event Angular bindings listen to. Returns false when focus
      * isn't on a slider so the caller can fall back to focus movement.
@@ -708,11 +717,12 @@ export class DialogService {
     /**
      * PageUp/PageDown and the triggers: a page of whatever the focus is
      * scrolling in. True when something moved, so the keyboard path knows
-     * whether the key was spent — a cursor list's own PageDown must still
-     * reach it when there is no scroller here to page.
+     * whether the key was spent.
      */
     private scrollPage(direction: 1 | -1): boolean {
-        // A pane with its own pager spends the press on a page turn instead.
+        // A pane with a page owner in it (a cursor list, an icon grid, a
+        // pager) spends the press on that owner's page instead — one press,
+        // one action (`PageOwnerService`).
         if (this.topPane()?.querySelector(`[${PMD_PAGE_OWNER_ATTR}]`)) return false;
         const target = this.scrollTarget();
         return !!target && this.scrollBy(target, direction, 'page');
@@ -951,9 +961,8 @@ export class DialogService {
     /**
      * PageUp/PageDown (the `DIALOG_PAGE_*` keys) on a scroll region. Only the
      * default action is cancelled, and only when a page was actually turned:
-     * a cursor list or grid that pages itself on the same keys sees the event
-     * exactly as before, because there is no scroller for this to move there.
-     * A text field keeps its keys.
+     * in a pane with a page owner this moves nothing, and the event goes on
+     * to `PageOwnerService` untouched. A text field keeps its keys.
      */
     private pageKey(event: KeyboardEvent): boolean {
         const action = this.bindings.actionFor(event, [

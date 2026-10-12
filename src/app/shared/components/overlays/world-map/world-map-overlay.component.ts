@@ -16,6 +16,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../../../core/services/progression/progression.service';
 import { RaidScheduleService } from '../../../../core/services/raid/raid-schedule.service';
@@ -1351,7 +1352,15 @@ export class WorldMapOverlayComponent {
                         break;
                 }
             });
+        // PgUp/PgDn and LT/RT turn the road's list while the map owns input,
+        // whether or not focus has reached a node yet (`PageOwnerService`).
+        const unpage = inject(PageOwnerService).holdOverlay({
+            element: this.host.nativeElement,
+            live: () => this.ownsInput(),
+        });
+
         this.destroyRef.onDestroy(() => {
+            unpage();
             for (const action of Object.keys(PAD_BUTTONS)) this.gamepad.unregisterAction(action);
             if (this.map.isOpen()) this.map.close(undefined);
         });

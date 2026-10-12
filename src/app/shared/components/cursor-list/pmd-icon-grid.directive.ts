@@ -12,10 +12,8 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { DialogPageInputService } from '../../../core/services/input/dialog-page-input.service';
-import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
+import { PageOwnerService } from '../../../core/services/input/page-owner.service';
 import { BALANCE } from '../../config/balance.config';
-import { DIALOG_PAGE_ACTIONS, INPUT_ACTIONS } from '../../config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../config/ui-sfx.config';
 import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
 import { measureRowFit } from './row-fit';
@@ -138,6 +136,8 @@ const CELL = '[role="gridcell"]';
         '[style.overflow]': '"hidden"',
         '[style.flex]': '"1 1 0"',
         '[style.min-height]': '"0"',
+        // PMD_PAGE_OWNER_ATTR: DialogService does not also scroll this pane.
+        '[attr.data-pmd-page-owner]': '""',
         '(keydown)': 'onKeydown($event)',
     },
 })
@@ -147,10 +147,8 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
 
     private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly documentRef = inject(DOCUMENT);
-    private readonly pageInput = inject(DialogPageInputService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly dialog = inject(DialogService);
-    private readonly bindings = inject(InputBindingsService);
     private readonly destroyRef = inject(DestroyRef);
 
     /** The grid element — a consumer asks it "is focus still inside me?". */
@@ -237,14 +235,13 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
             untracked(() => this.focusLanding());
         });
 
-        // Page turning from a controller — the TRIGGERS, from the one source
-        // every paged surface shares (`DialogPageInputService`); the tab
-        // strip took LB/RB, and its docblock has the whole argument.
-        const pad = this.pageInput.turns().subscribe(direction => {
-            // Page turns are global: without this every grid in the app
-            // would turn its page on one pull of LT.
-            if (!this.element.contains(this.documentRef.activeElement)) return;
-            this.pageBy(direction);
+        // Explicit page turning — PgUp/PgDn and the TRIGGERS (the tab strip
+        // took LB/RB, and its docblock has the whole argument). A page owner:
+        // the grid turns whenever it is the active one of the pane input is
+        // driving, focus on the dialog's tab included (`PageOwnerService`).
+        const unpage = inject(PageOwnerService).register({
+            element: this.element,
+            pageBy: direction => this.pageBy(direction),
         });
 
         const observer =
@@ -270,7 +267,7 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
 
         this.destroyRef.onDestroy(() => {
             observer?.disconnect();
-            pad.unsubscribe();
+            unpage();
         });
     }
 
@@ -422,13 +419,6 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
      * time, which is what `rowWrap="nowrap"` leaves room for (doc 29 §3.2).
      */
     protected onKeydown(event: KeyboardEvent): void {
-        const page = this.bindings.actionFor(event, DIALOG_PAGE_ACTIONS);
-        if (page) {
-            this.pageBy(page === INPUT_ACTIONS.DIALOG_PAGE_NEXT ? 1 : -1);
-            event.preventDefault();
-            event.stopPropagation();
-            return;
-        }
         const across = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
         if (across !== 0) {
             if (!this.clampedAcross(event.target as HTMLElement | null, across)) return;

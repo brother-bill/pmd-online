@@ -17,12 +17,12 @@ import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
+import { PmdPagerDirective } from '../../cursor-list/pmd-pager.directive';
 import { ItemIconComponent } from '../../item-icon/item-icon.component';
 import { describeItem, getItemDef } from '../../../config/item-registry';
 import { BALANCE } from '../../../config/balance.config';
@@ -117,6 +117,7 @@ function itemName(itemId: string): string {
         GridCell,
         GridCellWidget,
         PmdIconGridDirective,
+        PmdPagerDirective,
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
@@ -194,6 +195,8 @@ function itemName(itemId: string): string {
                         <div
                             class="panel"
                             role="group"
+                            appPmdPager
+                            (pmdPageTurn)="nudge($event * bigStep)"
                             [attr.aria-label]="t('story.trade.pick.label', { item: cell.name })"
                             (keydown)="onPanelKeydown($event)">
                             <button
@@ -774,7 +777,12 @@ export class TradeDialogComponent {
     private readonly dialog = inject(DialogService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-    private readonly pageInput = inject(DialogPageInputService);
+    /**
+     * The card's big step. The triggers step by it too: the card is a page
+     * owner (`appPmdPager`), and while focus is in it, it is the ACTIVE one,
+     * so a trigger on the card does not also turn the grid behind it.
+     */
+    protected readonly bigStep = BALANCE.storageQtyBigStep;
     private readonly destroyRef = inject(DestroyRef);
 
     protected readonly view = this.data.view;
@@ -869,15 +877,6 @@ export class TradeDialogComponent {
     });
 
     constructor() {
-        // The triggers step the card by ten, as in storage; only while focus
-        // is in the card, so a trigger on a list stays a page turn.
-        const pad = this.pageInput.turns().subscribe(direction => {
-            const panel = this.host.nativeElement.querySelector('.panel');
-            if (!panel?.contains(this.host.nativeElement.ownerDocument.activeElement)) return;
-            this.nudge(direction * BALANCE.storageQtyBigStep);
-        });
-        this.destroyRef.onDestroy(() => pad.unsubscribe());
-
         // Editing ends (Ready from both, a cancel): the card goes, with
         // nothing left to put on the table.
         effect(() => {

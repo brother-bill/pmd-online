@@ -25,10 +25,10 @@ export function buttonTravel(button: GamepadButton | undefined): number {
 }
 
 /**
- * Marks a pager that turns its OWN pages on `DIALOG_PAGE_*` from anywhere in
- * its dialog (the Market's keyset pager, a dungeon log's pages). While a pane
- * holds one, `DialogService` does not also scroll that pane a page on the
- * same press — one pull, one meaning.
+ * Marks a page owner (`PageOwnerService`): a cursor list, an icon grid or an
+ * external pager (the Market's keyset pager, a dungeon log's pages). While a
+ * pane holds one, `DialogService` does not also scroll that pane a page on
+ * the same press — one pull, one meaning.
  */
 export const PMD_PAGE_OWNER_ATTR = 'data-pmd-page-owner';
 
@@ -66,13 +66,14 @@ const DIRECTIONS: readonly PageDirection[] = [-1, 1];
  *
  * ## Who answers
  *
- * Every page turn goes to every subscriber, and each one decides whether it
- * is the one being spoken to — focus inside the list (`appPmdCursorList`,
- * `appPmdIconGrid`), inside a panel (Kangaskhan's quantity picker), or the
- * dialog the pad is driving (the register, `DialogService`'s scroll page).
- * That is the rule that keeps LT/RT's OTHER meanings intact: nothing pages
- * unless focus is in something pageable, and the lake's camera reads the
- * triggers only while no dialog is stacked over it.
+ * `PageOwnerService`, for every list, grid and pager: the active page owner
+ * of the pane input is driving (its docblock has the rule). Kangaskhan's
+ * quantity picker is a page owner too, which is how a trigger on it steps
+ * the amount and does not also turn the grid behind it. `DialogService`
+ * scroll-pages a pane that holds no owner, and the dungeon ground menu still
+ * reads the stream itself. Anything else that reads it has to keep LT/RT's
+ * OTHER meanings intact the same way: the lake's camera reads the triggers
+ * only while no dialog is stacked over it.
  *
  * It polls only while somebody is listening (`DialogService` does, for the
  * life of the app) AND there is a pad to read — a physical one once a frame,
