@@ -4881,6 +4881,9 @@
                 }
             }
         },
+        "town": {
+            "talkTo": "Talk to {{name}}"
+        },
         "emote": {
             "emoji": {
                 "heart": "Heart",

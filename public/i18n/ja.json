@@ -3996,6 +3996,9 @@
                 }
             }
         },
+        "town": {
+            "talkTo": "{{name}}に話しかける"
+        },
         "emote": {
             "emoji": {
                 "heart": "ハート",

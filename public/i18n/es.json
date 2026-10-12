@@ -3996,6 +3996,9 @@
                 }
             }
         },
+        "town": {
+            "talkTo": "Hablar con {{name}}"
+        },
         "emote": {
             "emoji": {
                 "heart": "Corazón",
