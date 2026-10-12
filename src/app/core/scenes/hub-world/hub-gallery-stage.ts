@@ -28,8 +28,8 @@ import type { GridPosition } from '../../../shared/lib/dungeon/turn-system/entit
  * ## Geometry
  *
  * Everything is anchored to the leader, because the stage has to be on
- * screen and the hub camera follows the leader at zoom 4 (480×270 world px
- * visible of a much larger town). It is placed to the RIGHT: the F3 panel is
+ * screen and the hub camera follows the leader at the town zoom, 3 (640×360
+ * world px visible at 1080p, of a much larger town). It is placed to the RIGHT: the F3 panel is
  * a fixed column down the left of the viewport, the leader sits at the screen
  * centre, and a 6-tile line starting two tiles right of them ends well inside
  * the right edge at that zoom. A stage placed at fixed town coordinates would
@@ -64,7 +64,7 @@ export const GALLERY_STAGE = {
     holdMs: 8000,
     /**
      * Under the sprites (10) and the effect layers (9.5/10.5) so the patch
-     * backs them, over the tilemap layers (0) so it reads as cleared ground.
+     * backs them, over the painting (0) so it reads as cleared ground.
      */
     patchDepth: 9.4,
 } as const;

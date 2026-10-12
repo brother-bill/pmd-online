@@ -31,6 +31,10 @@ export interface LightingProfile {
     readonly reducedMotion?: boolean;
     readonly pools?: readonly GroundPool[];
     readonly buildingShadows?: readonly BuildingShadow[];
+    /** Lit openings in the map's own art, in its pixels: the below painting on a
+     * painted map, the composed tile layers on a tile map. `DistrictLighting.mount`
+     * is the one reader. */
+    readonly windows?: readonly WindowSeed[];
 }
 export interface LightingFrame {
     readonly tint: number;

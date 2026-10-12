@@ -103,7 +103,8 @@ test.describe('the square river (W6)', () => {
         // to spare them.
         const bridge = before.find(sprite => sprite.name === 'HubWorldScene:water-above-0');
         expect(bridge, 'the bridge slice is not over the water').toBeTruthy();
-        expect(bridge!.texture).toBe('tiles');
+        // Cut from the square's own painting, `belowTextureKey(HUB_DESCRIPTOR)` (#1887).
+        expect(bridge!.texture).toBe('HubWorldScene-below');
         expect(bridge!.visible).toBe(true);
         expect(bridge!.depth).toBe(PATCH_DEPTH);
         expect(bridge!.depth!).toBeGreaterThan(waterBefore.depth!);

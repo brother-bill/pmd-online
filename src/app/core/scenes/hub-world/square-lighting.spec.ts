@@ -7,10 +7,11 @@ import { lightingAtMinute } from '../../../shared/lib/lighting/lighting-clock';
 import { LightingSpriteFixture, canvasFixture, sceneFixture, textureFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
 import { lightingCache } from '../../../shared/lib/lighting/lighting-textures';
 import type { TownLightingService } from '../../services/town-lighting/town-lighting.service';
+import { belowTextureKey } from '../district/district-descriptor';
 import { DistrictLighting } from '../district/district-lighting';
 import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS, addPaintingFrame } from '../district/district-plumbing';
 import {
-    OPEN_AIR_SQUARE_STATIONS, SQUARE_BUILDINGS, SQUARE_LIGHTING, SQUARE_WINDOW_SEEDS, SquareGuildLight, squareLightingLayers,
+    OPEN_AIR_SQUARE_STATIONS, SQUARE_BUILDINGS, SQUARE_LIGHTING, SQUARE_WINDOW_SEEDS, SquareGuildLight,
 } from './square-lighting';
 import { HUB_DESCRIPTOR, SQUARE_RIVER, SQUARE_STATIONS } from './square-stations';
 import { castShadowVector, softShadowPixels } from '../../../shared/lib/lighting/soft-shadow';
@@ -47,7 +48,7 @@ describe('square lighting art fixtures', () => {
     it('opts into the shared clock and bounds every authored opening, pool and footprint to the composed map', () => {
         expect(HUB_DESCRIPTOR.lighting).toBe(SQUARE_LIGHTING);
         expect([SQUARE.width * SQUARE.tilewidth, SQUARE.height * SQUARE.tileheight]).toEqual([944, 704]);
-        expect(HUB_DESCRIPTOR.tileset?.imageUrl).toBe('feature/hub-world/5327.png');
+        expect(HUB_DESCRIPTOR.image).toBe('feature/hub-world/5327.png');
         expect(SQUARE_LIGHTING.alwaysDaytime).not.toBe(true);
         const inMap = (x: number, y: number) => {
             expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(944);
@@ -75,27 +76,43 @@ describe('square lighting art fixtures', () => {
     // against the title film's 23 openings measured from 5327.png; the ten
     // hand-measured apertures this file used to pin were replaced by them.
 
-    it('keeps foreground tiles above actors and pre-cuts bridge frames before baking, without changing firstFrame', () => {
-        const layers = ['Below Player', 'World (Collide)', 'Above Player'].map(name =>
-            Object.assign(new LightingSpriteFixture(), { layer: { name } }) as unknown as Phaser.Tilemaps.TilemapLayer);
-        expect(squareLightingLayers(layers)).toEqual(layers.slice(0, 2));
-        const painting = textureFixture('tiles', 944, 704);
-        const registerTileWindows = vi.fn();
+    it('pre-cuts bridge frames off the painting before baking, without changing firstFrame', () => {
+        const painting = textureFixture(belowTextureKey(HUB_DESCRIPTOR), 944, 704);
         const scene = {
-            worldArt: { tileLayers: layers }, registerTileWindows,
             descriptor: HUB_DESCRIPTOR,
-            textures: { exists: () => true, get: () => painting },
+            textures: { exists: (key: string) => key === SQUARE_RIVER.textureKey, get: () => painting },
         };
+        expect(SQUARE_RIVER.textureKey).toBe(belowTextureKey(HUB_DESCRIPTOR));
         call(scene, 'onMapRead', { anchors: new Map() });
-        expect(registerTileWindows).toHaveBeenCalledWith(layers.slice(0, 2), SQUARE_WINDOW_SEEDS);
-        expect(layers[2].depth).toBe(DISTRICT_DEPTHS.above);
-        expect(layers[2].depth).toBeGreaterThan(DISTRICT_DEPTHS.actor);
-        expect(DISTRICT_LIGHTING_DEPTHS.windows).toBeLessThan(layers[2].depth);
-        expect(layers[1].depth).toBeLessThan(DISTRICT_LIGHTING_DEPTHS.groundShadow);
         expect(painting.has(`district:${HUB_DESCRIPTOR.key}:water-shimmer-above-0`)).toBe(true);
         expect(painting.firstFrame).toBe('__BASE');
         call(scene, 'onMapRead', { anchors: new Map() });
         expect(painting.firstFrame).toBe('__BASE');
+    });
+
+    it('lays the 23 openings on the painting the map draws, under the actors, lit only after dusk', async () => {
+        // #1887: the openings used to be rasterised off the tile layers by
+        // `registerTileWindows`. The square is one painting now, so they are
+        // the painting's own surface windows, declared on the profile.
+        expect(SQUARE_LIGHTING.windows).toBe(SQUARE_WINDOW_SEEDS);
+        expect(SQUARE_WINDOW_SEEDS).toHaveLength(23);
+        const h = harness(600);
+        const register = vi.spyOn(h.lighting, 'register');
+        const painting = new LightingSpriteFixture(textureFixture(belowTextureKey(HUB_DESCRIPTOR), 944, 704))
+            .setOrigin(0).setPosition(0, 0).setDepth(DISTRICT_DEPTHS.below);
+        h.lighting.mount({ below: painting.asSprite(), tileLayers: [] });
+        expect(register).toHaveBeenCalledExactlyOnceWith({ sprite: painting, kind: 'surface',
+            windows: SQUARE_WINDOW_SEEDS, emissionDepth: DISTRICT_LIGHTING_DEPTHS.windows });
+        expect(DISTRICT_LIGHTING_DEPTHS.windows).toBeGreaterThan(DISTRICT_DEPTHS.below);
+        expect(DISTRICT_LIGHTING_DEPTHS.windows).toBeLessThan(DISTRICT_DEPTHS.actor);
+        await h.lighting.ready();
+        const glass = h.draws.filter(draw => draw.depth === DISTRICT_LIGHTING_DEPTHS.windows);
+        expect(glass).toHaveLength(1);
+        expect(glass[0].alpha).toBe(0);
+        h.at(1260);
+        expect(glass[0].alpha).toBe(1);
+        expect(glass[0].visible).toBe(true);
+        h.close();
     });
 });
 
@@ -197,7 +214,7 @@ describe('square local-day integration', () => {
 
     it('registers the mounted river and named bridge art, excludes overheads, and rejects an old visit', async () => {
         const h = harness(1050);
-        const painting = textureFixture('tiles', 944, 704);
+        const painting = textureFixture(SQUARE_RIVER.textureKey, 944, 704);
         const water = textureFixture(`district:${HUB_DESCRIPTOR.key}:water-shimmer`, 32, 8);
         water.customData = { waterBounds: { x: 128, y: 208, w: 8, h: 8 } };
         water.add('0', 0, 0, 0, 8, 8);
@@ -217,7 +234,7 @@ describe('square local-day integration', () => {
         const scene = {
             hubVisitId: 1, descriptor: HUB_DESCRIPTOR, assetService: {},
             scene: { isActive: () => true }, children: { getByName },
-            textures: { exists: () => true, get: (key: string) => key === 'tiles' ? painting : water },
+            textures: { exists: () => true, get: (key: string) => key === SQUARE_RIVER.textureKey ? painting : water },
             anims: { exists: () => true },
             add: {
                 sprite: () => make(water, '0'),
@@ -247,7 +264,7 @@ describe('square local-day integration', () => {
         for (let i = 0; i < 4; i++) texture.add(String(i), 0, i * 8, 0, 8, 8);
         texture.firstFrame = '0';
         const river = new LightingSpriteFixture(texture).setFrame('0').setPosition(128, 208).setDepth(DISTRICT_DEPTHS.animLayer);
-        const painting = textureFixture('tiles', 944, 704);
+        const painting = textureFixture(SQUARE_RIVER.textureKey, 944, 704);
         addPaintingFrame(painting, 'bridge', SQUARE_RIVER.above[0]);
         const bridge = new LightingSpriteFixture(painting).setFrame('bridge').setDepth(DISTRICT_DEPTHS.patch);
         h.lighting.register({ sprite: river.asSprite(), kind: 'surface' });
