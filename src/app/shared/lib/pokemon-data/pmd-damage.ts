@@ -1,5 +1,10 @@
 import type { TypeName } from '@pkmn/data';
-import { calculate, Pokemon, Move, Field } from '@smogon/calc';
+// The data-free entry: the main `@smogon/calc` entry `require`s its own
+// bundled species/move/item tables (CommonJS, so esbuild keeps all of them)
+// only to resolve a generation NUMBER. Every call here passes our own
+// `pmdGenerations` generation instead, which the main entry hands straight
+// through to these same classes.
+import { calculate, Pokemon, Move, Field } from '@smogon/calc/dist/adaptable';
 
 import { BALANCE } from '../../config/balance.config';
 
@@ -51,19 +56,24 @@ export function calculatePMDDamage(
     // 'N' is a real answer (Magnemite, the birds) and switches it off, which
     // is exactly what the mainline rule says.
     const calcGender = (g: 'M' | 'F' | null | undefined) => (g === undefined ? undefined : (g ?? 'N'));
+    // The adaptable entry brands ability and item names. Ours are the same
+    // display names the main entry took as plain strings; the calc looks
+    // them up by id either way.
+    const calcAbility = (name: string | undefined) => name as Pokemon['ability'];
+    const calcItem = (name: string | undefined) => name as Pokemon['item'];
 
     const attacker = new Pokemon(gen, attackerName, {
         level: context.attackerLevel ?? 50,
-        ability: context.attackerAbility,
-        item: context.attackerItem,
+        ability: calcAbility(context.attackerAbility),
+        item: calcItem(context.attackerItem),
         boosts: attackerBoosts,
         gender: calcGender(context.attackerGender),
     });
 
     const defender = new Pokemon(gen, defenderName, {
         level: context.defenderLevel ?? context.attackerLevel ?? 50,
-        ability: context.defenderAbility,
-        item: context.defenderItem,
+        ability: calcAbility(context.defenderAbility),
+        item: calcItem(context.defenderItem),
         boosts: defenderBoosts,
         gender: calcGender(context.defenderGender),
     });
