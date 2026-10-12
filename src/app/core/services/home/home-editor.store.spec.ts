@@ -200,7 +200,7 @@ describe('HomeEditorStore — placement transaction', () => {
         store.cancelHeld();
         store.rotate();
         store.close();
-        expect(await store.pickUp()).toBe(false);
+        expect(await store.putAway()).toBe(false);
         expect(await store.undo()).toBe(false);
         expect(await store.placeAt({ x: 4, y: 4 })).toBe(false);
         expect(store.announcement()?.key).toBe('story.home.editor.saving');
@@ -388,7 +388,7 @@ describe('HomeEditorStore — inventory truth (doc 22 §4)', () => {
             { itemId: 'table', qty: 1, lockedQty: 0 },
         ]);
 
-        expect(await store.pickUp()).toBe(true);
+        expect(await store.putAway()).toBe(true);
         expect(await save.getStorage()).toEqual(before);
         expect(store.room()!.placed).toEqual([]);
     });
@@ -400,7 +400,7 @@ describe('HomeEditorStore — inventory truth (doc 22 §4)', () => {
         store.setCursor({ x: 2, y: 2 });
         await store.place();
         expect(await save.getStorage()).toEqual([]);
-        await store.pickUp();
+        await store.putAway();
         expect(await save.getStorage()).toEqual([{ itemId: 'lamp', qty: 1, lockedQty: 0 }]);
     });
 
@@ -412,7 +412,7 @@ describe('HomeEditorStore — inventory truth (doc 22 §4)', () => {
         expect(await store.place()).toBe(true);
         expect(save.bag).toEqual([]);
         // Picking it up files it in the storeroom, where furniture lives
-        await store.pickUp();
+        await store.putAway();
         expect(await save.getStorage()).toEqual([{ itemId: 'lamp', qty: 1, lockedQty: 0 }]);
     });
 
@@ -447,7 +447,7 @@ describe('HomeEditorStore — inventory truth (doc 22 §4)', () => {
         await store.place();
         // Fill the cap while the lamp is out on the floor
         save.storage.push({ itemId: 'apple_red', qty: 1, lockedQty: 0 });
-        expect(await store.pickUp()).toBe(true);
+        expect(await store.putAway()).toBe(true);
         // Nowhere under the cap, so the bag — never the locked bin
         expect(await save.getStorage()).not.toContainEqual(
             expect.objectContaining({ itemId: 'lamp' }),
@@ -473,7 +473,7 @@ describe('HomeEditorStore — inventory truth (doc 22 §4)', () => {
         await store.place();
         save.storage.push({ itemId: 'apple_red', qty: 1, lockedQty: 0 });
 
-        expect(await store.pickUp()).toBe(false);
+        expect(await store.putAway()).toBe(false);
         // The piece is still on the floor, not in a bin nothing can reach
         expect(store.room()!.placed.map(p => p.furnitureId)).toEqual(['lamp']);
         expect(save.bag).toEqual([]);
@@ -654,7 +654,7 @@ describe('HomeEditorStore — a full cycle, one input world at a time', () => {
         expect(await store.confirm()).toBe(true); // A
 
         expect(store.room()!.placed).toHaveLength(1);
-        expect(await store.pickUp()).toBe(true); // B
+        expect(await store.putAway()).toBe(true); // B
         expect(store.room()!.placed).toEqual([]);
         expect(await save.getStorage()).toEqual([{ itemId: 'table', qty: 1, lockedQty: 0 }]);
 
@@ -700,7 +700,7 @@ describe('HomeEditorStore — undo', () => {
         await store.place();
         const original = { ...store.room()!.placed[0] };
 
-        await store.pickUp();
+        await store.putAway();
         expect(await store.undo()).toBe(true);
         expect(store.room()!.placed).toEqual([original]);
         expect(await save.getStorage()).toEqual([]);
@@ -763,7 +763,7 @@ describe('HomeEditorStore — autosave', () => {
         expect(rooms.find(r => r.id === 'main')!.placed).toHaveLength(1);
         expect(save.home['tier']).toBe(1);
 
-        await store.pickUp();
+        await store.putAway();
         expect(markDirty).toHaveBeenCalledTimes(2);
     });
 
@@ -780,6 +780,320 @@ describe('HomeEditorStore — autosave', () => {
         await store.openEditor();
         expect(store.room()!.placed).toEqual([saved]);
         expect(save.home['rooms']).toBeDefined();
+    });
+});
+
+/**
+ * Lift and carry: Enter / pad A on a placed piece picks THAT piece up to move
+ * it, turned the way it stood. Moving one used to be put away → find it in
+ * the palette → take it (rotation forgotten) → turn → place.
+ */
+describe('HomeEditorStore — lift and carry', () => {
+    /** The saved layout's placements in one room, as the save holds them. */
+    function savedIn(save: FakeSave, roomId = 'main'): Record<string, unknown>[] {
+        const rooms = (save.home['rooms'] ?? []) as { id: string; placed: Record<string, unknown>[] }[];
+        return rooms.find(room => room.id === roomId)?.placed ?? [];
+    }
+
+    /** A table set down at (2,2), turned once, with nothing left in the storeroom. */
+    async function withPlacedTable(configure: (save: FakeSave) => void = () => undefined) {
+        const harness = setup(s => { stock(s, 'table', 1); configure(s); });
+        await harness.store.openEditor();
+        harness.store.select('table');
+        harness.store.setCursor({ x: 2, y: 2 });
+        harness.store.rotate();
+        expect(await harness.store.place()).toBe(true);
+        const table = { ...harness.store.room()!.placed.find(p => p.furnitureId === 'table')! };
+        expect(harness.store.heldFurnitureId()).toBeNull();
+        return { ...harness, table };
+    }
+
+    it('lifts the piece under the cursor with its rotation, out of the room but not out of the save', async () => {
+        const { save, store, table } = await withPlacedTable();
+        const home = structuredClone(save.home);
+        const storage = structuredClone(save.storage);
+        store.setCursor({ x: 3, y: 3 }); // any cell of the table, not only its anchor
+
+        expect(await store.confirm()).toBe(true);
+
+        expect(store.lifting()).toBe(true);
+        expect(store.heldFurnitureId()).toBe('table');
+        expect(store.rot()).toBe(table.rot);
+        expect(store.cursor()).toEqual({ x: table.x, y: table.y });
+        // Out of the room in memory: neither renderer draws it, validity does
+        // not collide with it, and the ghost is where it shows.
+        expect(store.room()!.placed).toEqual([]);
+        expect(store.itemUnderCursor()).toBeUndefined();
+        expect(store.validity()?.ok).toBe(true);
+        expect(store.announcement()).toMatchObject({ key: 'story.home.editor.lifted', tone: 'info' });
+        // Nothing written, nothing transferred.
+        expect(save.home).toEqual(home);
+        expect(save.storage).toEqual(storage);
+    });
+
+    it('places a lifted piece in ONE layout write with no inventory transfer', async () => {
+        const { save, store, table } = await withPlacedTable();
+        store.setCursor({ x: 2, y: 2 });
+        store.lift();
+        const update = vi.spyOn(save, 'updateHome');
+        const placeItem = vi.spyOn(save, 'placeHomeItem');
+        const takeItem = vi.spyOn(save, 'takeHomeItem');
+
+        store.setCursor({ x: 4, y: 2 });
+        expect(await store.confirm()).toBe(true);
+
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(placeItem).not.toHaveBeenCalled();
+        expect(takeItem).not.toHaveBeenCalled();
+        expect(save.storage).toEqual([]);
+        const moved = { ...table, x: 4, y: 2 };
+        expect(store.room()!.placed).toEqual([moved]);
+        expect(savedIn(save)).toEqual([moved]);
+        expect(store.lifting()).toBe(false);
+        expect(store.heldFurnitureId()).toBeNull();
+        expect(store.announcement()?.key).toBe('story.home.editor.moved');
+    });
+
+    it('turns the carried piece, and sets it down turned', async () => {
+        const { save, store, table } = await withPlacedTable();
+        store.setCursor({ x: 2, y: 2 });
+        store.lift();
+
+        store.rotate();
+        expect(store.rot()).toBe((table.rot + 1) % 4);
+        expect(store.announcement()?.key).toBe('story.home.editor.rotated');
+        expect(await store.place()).toBe(true);
+
+        expect(store.room()!.placed).toEqual([{ ...table, rot: (table.rot + 1) % 4 }]);
+        expect(savedIn(save)).toEqual([{ ...table, rot: (table.rot + 1) % 4 }]);
+    });
+
+    it('puts a cancelled lift back where it was, turned as it was, without a write', async () => {
+        const { save, store, table } = await withPlacedTable();
+        store.setCursor({ x: 2, y: 2 });
+        store.lift();
+        store.rotate();
+        store.setCursor({ x: 5, y: 3 });
+        const update = vi.spyOn(save, 'updateHome');
+
+        store.cancelHeld();
+
+        expect(store.room()!.placed).toEqual([table]);
+        expect(store.lifting()).toBe(false);
+        expect(store.heldFurnitureId()).toBeNull();
+        expect(store.rot()).toBe(0);
+        expect(store.announcement()?.key).toBe('story.home.editor.lift-cancelled');
+        expect(update).not.toHaveBeenCalled();
+        expect(savedIn(save)).toEqual([table]);
+    });
+
+    it('keeps carrying, and writes nothing, when the new cell is refused', async () => {
+        const { save, store, table } = await withPlacedTable(s => stock(s, 'lamp', 1));
+        store.select('lamp');
+        await store.placeAt({ x: 5, y: 2 });
+        store.setCursor({ x: 2, y: 2 });
+        store.lift();
+        const home = structuredClone(save.home);
+
+        expect(await store.placeAt({ x: 4, y: 2 })).toBe(false); // over the lamp
+
+        expect(store.announcement()).toMatchObject({ key: 'story.home.editor.blocked.occupied', tone: 'refusal' });
+        expect(store.lifting()).toBe(true);
+        expect(store.heldFurnitureId()).toBe('table');
+        expect(save.home).toEqual(home);
+        expect(savedIn(save)).toContainEqual(table);
+    });
+
+    it('keeps carrying on a failed save, with the save still holding the piece where it stood', async () => {
+        const { save, store, table } = await withPlacedTable();
+        store.setCursor({ x: 2, y: 2 });
+        store.lift();
+        vi.spyOn(save, 'updateHome').mockRejectedValueOnce(new Error('disk full'));
+
+        store.setCursor({ x: 4, y: 2 });
+        expect(await store.place()).toBe(false);
+
+        expect(store.lifting()).toBe(true);
+        expect(store.room()!.placed).toEqual([]);
+        expect(savedIn(save)).toEqual([table]);
+        store.cancelHeld();
+        expect(store.room()!.placed).toEqual([table]);
+    });
+
+    it('undoes a move back to the old cell and turn, in one write and no transfer', async () => {
+        const { save, store, table } = await withPlacedTable();
+        store.setCursor({ x: 2, y: 2 });
+        store.lift();
+        store.rotate();
+        await store.placeAt({ x: 4, y: 2 });
+        const placeItem = vi.spyOn(save, 'placeHomeItem');
+        const takeItem = vi.spyOn(save, 'takeHomeItem');
+
+        expect(await store.undo()).toBe(true);
+
+        expect(store.room()!.placed).toEqual([table]);
+        expect(savedIn(save)).toEqual([table]);
+        expect(save.storage).toEqual([]);
+        expect(placeItem).not.toHaveBeenCalled();
+        expect(takeItem).not.toHaveBeenCalled();
+        expect(store.announcement()?.key).toBe('story.home.editor.undone');
+    });
+
+    it('undo while carrying puts the carried piece back first, then walks back the last commit', async () => {
+        const { save, store, table } = await withPlacedTable(s => stock(s, 'lamp', 1));
+        store.select('lamp');
+        await store.placeAt({ x: 5, y: 2 });
+        store.setCursor({ x: 2, y: 2 });
+        store.lift();
+
+        expect(await store.undo()).toBe(true); // the lamp's placement
+
+        expect(store.lifting()).toBe(false);
+        expect(store.heldFurnitureId()).toBeNull();
+        expect(store.room()!.placed).toEqual([table]);
+        expect(savedIn(save)).toEqual([table]);
+        expect(save.storage).toEqual([{ itemId: 'lamp', qty: 1, lockedQty: 0 }]);
+    });
+
+    it('refuses to lift a piece with something standing on it', async () => {
+        const { store, table } = await withPlacedTable(s => stock(s, 'vase', 1));
+        store.select('vase');
+        expect(await store.placeAt({ x: 2, y: 2 })).toBe(true);
+        store.setCursor({ x: 3, y: 3 }); // the table's own cell, not the vase's
+
+        expect(store.lift()).toBe(false);
+
+        expect(store.announcement()).toMatchObject({ key: 'story.home.editor.lift-loaded', tone: 'refusal' });
+        expect(store.lifting()).toBe(false);
+        expect(store.room()!.placed).toContainEqual(table);
+    });
+
+    it('says there is nothing to lift on bare floor', async () => {
+        const { store } = setup();
+        await store.openEditor();
+        store.setCursor({ x: 2, y: 2 });
+        expect(await store.confirm()).toBe(false);
+        expect(store.announcement()).toMatchObject({ key: 'story.home.editor.nothing-here', tone: 'refusal' });
+    });
+
+    /**
+     * The failure to avoid: a write made mid-carry that persists the room
+     * WITHOUT the piece. Nothing would credit it back, so the player's
+     * furniture would simply be gone — a hole where it stood. `pickUp`'s old
+     * refusal ordering existed for the same reason.
+     */
+    it('writes the piece at its ORIGIN on every save made while it is carried', async () => {
+        const wall = SWATCH_LIST.find(sw => sw.section === 'wall')!;
+        const { save, store, table } = await withPlacedTable(s => stock(s, wall.id, 1));
+        store.setCursor({ x: 2, y: 2 });
+        store.lift();
+        store.rotate();
+        store.setCursor({ x: 4, y: 2 });
+        const writes: unknown[] = [];
+        const update = save.updateHome.bind(save);
+        vi.spyOn(save, 'updateHome').mockImplementation(async patch => {
+            writes.push(structuredClone(patch));
+            return update(patch);
+        });
+
+        // A swatch …
+        expect(await store.applySwatch(wall.id)).toBe(true);
+        expect(savedIn(save)).toEqual([table]);
+        // … a room switch and a save from over there …
+        expect(store.nextRoom()).toBe(true);
+        await store.applyRooms(store.rooms());
+        expect(savedIn(save)).toEqual([table]);
+        expect(store.lifting()).toBe(true);
+        // … and every one of those writes, not only the last, had it.
+        expect(writes.length).toBeGreaterThanOrEqual(2);
+        for (const patch of writes) {
+            const rooms = (patch as { rooms: { id: string; placed: unknown[] }[] }).rooms;
+            expect(rooms.find(room => room.id === 'main')!.placed).toEqual([table]);
+        }
+
+        // Closing the editor puts it back in memory too, and a reload agrees.
+        store.close();
+        expect(store.lifting()).toBe(false);
+        expect(store.rooms()[0].placed).toEqual([table]);
+        await store.openEditor();
+        expect(store.room()!.placed).toEqual([table]);
+    });
+
+    it('keeps a lifted piece out of rooms a garden roll hands back with it still in them', async () => {
+        const { save, store, table } = await withPlacedTable();
+        const before = store.rooms();
+        store.setCursor({ x: 2, y: 2 });
+        store.lift();
+
+        await store.applyRooms(before); // read before the lift, so it holds the table
+
+        expect(store.lifting()).toBe(true);
+        expect(store.room()!.placed).toEqual([]);
+        expect(savedIn(save)).toEqual([table]);
+        store.setCursor({ x: 4, y: 2 });
+        expect(await store.place()).toBe(true);
+        expect(store.room()!.placed).toEqual([{ ...table, x: 4, y: 2, rot: table.rot }]);
+    });
+
+    it('puts a lifted piece away, and undo sets it back where it was lifted from', async () => {
+        const { save, store, table } = await withPlacedTable();
+        store.setCursor({ x: 2, y: 2 });
+        store.lift();
+        store.setCursor({ x: 4, y: 2 });
+
+        expect(await store.putAway()).toBe(true);
+
+        expect(store.lifting()).toBe(false);
+        expect(store.heldFurnitureId()).toBeNull();
+        expect(store.room()!.placed).toEqual([]);
+        expect(savedIn(save)).toEqual([]);
+        expect(save.storage).toEqual([{ itemId: 'table', qty: 1, lockedQty: 0 }]);
+        expect(store.announcement()?.key).toBe('story.home.editor.picked-up');
+
+        expect(await store.undo()).toBe(true);
+        expect(store.room()!.placed).toEqual([table]);
+        expect(savedIn(save)).toEqual([table]);
+        expect(save.storage).toEqual([]);
+    });
+
+    it('puts away the piece under the cursor with empty hands', async () => {
+        const { save, store } = await withPlacedTable();
+        store.setCursor({ x: 3, y: 2 });
+
+        expect(await store.putAway()).toBe(true);
+
+        expect(store.room()!.placed).toEqual([]);
+        expect(savedIn(save)).toEqual([]);
+        expect(save.storage).toEqual([{ itemId: 'table', qty: 1, lockedQty: 0 }]);
+    });
+
+    it('refuses to put a lifted piece away with nowhere to put it, and keeps it in hand', async () => {
+        const { save, store, table } = await withPlacedTable();
+        store.setCursor({ x: 2, y: 2 });
+        store.lift();
+        save.storageCap = 0;
+        save.bagCap = 0;
+
+        expect(await store.putAway()).toBe(false);
+
+        expect(store.announcement()).toMatchObject({ key: 'story.home.editor.no-storage-room', tone: 'refusal' });
+        expect(store.lifting()).toBe(true);
+        expect(savedIn(save)).toEqual([table]);
+        store.cancelHeld();
+        expect(store.room()!.placed).toEqual([table]);
+    });
+
+    it('takes a palette piece instead by putting the lifted one back first', async () => {
+        const { store, table } = await withPlacedTable(s => stock(s, 'lamp', 1));
+        store.setCursor({ x: 2, y: 2 });
+        store.lift();
+
+        store.select('lamp');
+
+        expect(store.lifting()).toBe(false);
+        expect(store.heldFurnitureId()).toBe('lamp');
+        expect(store.rot()).toBe(0);
+        expect(store.room()!.placed).toEqual([table]);
     });
 });
 
@@ -876,7 +1190,7 @@ describe('HomeEditorStore — the pointer places, and says why when it cannot', 
         const { store } = setup(s => stock(s, 'lamp', 1));
         await store.openEditor();
 
-        await store.pickUp(); // nothing under the cursor
+        await store.putAway(); // nothing under the cursor
         expect(store.announcement()).toMatchObject({
             key: 'story.home.editor.nothing-here',
             tone: 'refusal',
@@ -981,10 +1295,10 @@ describe('HomeEditorStore — furniture sets (doc 58 §4.2.1)', () => {
         await step(() => store.placeAt(CELLS[3]));
         // Pick a member up and undo that: the set goes and comes back again.
         store.setCursor(CELLS[0]);
-        await step(() => store.pickUp());
+        await step(() => store.putAway());
         await step(() => store.undo());
         // And once more by hand, for good measure.
-        await step(() => store.pickUp());
+        await step(() => store.putAway());
         store.select(COTTAGE[0]);
         await step(() => store.placeAt(CELLS[0]));
 
@@ -1016,9 +1330,9 @@ describe('HomeEditorStore — furniture sets (doc 58 §4.2.1)', () => {
         expect(await store.placeAt({ x: 5, y: 4 })).toBe(true);
         expect(store.announcement()?.key).toBe('story.home.editor.placed');
         store.setCursor(CELLS[1]);
-        expect(await store.pickUp()).toBe(true);
+        expect(await store.putAway()).toBe(true);
         store.setCursor(CELLS[2]);
-        expect(await store.pickUp()).toBe(true);
+        expect(await store.putAway()).toBe(true);
         store.select(COTTAGE[1]);
         expect(await store.placeAt(CELLS[1])).toBe(true);
         expect(store.announcement()?.key).toBe('story.home.editor.placed');

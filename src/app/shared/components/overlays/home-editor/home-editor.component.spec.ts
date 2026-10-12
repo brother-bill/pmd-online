@@ -487,7 +487,8 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         expect(seen['swatches']).toContain('Enter Apply');
         expect(seen['cursor']).toEqual([
             '↑↓←→ Move',
-            'Enter Pick up',
+            'Enter Lift',
+            'Del Put away',
             'Backspace Undo',
             'H Next room',
             'Esc Back',
@@ -501,6 +502,7 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
             '↑↓←→ Move',
             'Enter Place',
             'R Rotate',
+            'Del Put away',
             'Backspace Undo',
             'H Next room',
             'Esc Put back',
@@ -533,7 +535,7 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         expect(ui.root.textContent).toContain(
             lookupEn('story.home.editor.under-cursor').replace('{{item}}', name),
         );
-        // The whole point: the name is the same one "Pick up" would act on.
+        // The whole point: the name is the same one Lift and Put away act on.
         expect(ui.store.itemUnderCursor()?.furnitureId).toBe('table');
     });
 });
@@ -1619,6 +1621,127 @@ describe('HomeEditorComponent — the Controls entry', () => {
  * in hand, from the room, or while a panel is up over it, including on the
  * very press that closed that panel.
  */
+describe('HomeEditorComponent — lift and carry, and Put away', () => {
+    /** A table set down at (2,2) with nothing left in storage, the room pane showing. */
+    async function withPlacedTable(options: SetupOptions = {}) {
+        const ui = await setup([{ itemId: 'table', qty: 1 }], options);
+        ui.store.select('table');
+        expect(await ui.store.placeAt({ x: 2, y: 2 })).toBe(true);
+        ui.fixture.componentInstance['showPane']('cursor');
+        ui.fixture.detectChanges();
+        const table = { ...ui.store.room()!.placed[0] };
+        return { ...ui, table, root: ui.fixture.nativeElement as HTMLElement };
+    }
+
+    const button = (root: HTMLElement, cls: string) =>
+        root.querySelector<HTMLButtonElement>(`.actions .${cls}`)!;
+
+    it('Enter on a placed piece lifts it, and the next Enter moves it — no storeroom trip', async () => {
+        const ui = await withPlacedTable();
+        const takeItem = vi.spyOn(ui.save, 'takeHomeItem');
+        const placeItem = vi.spyOn(ui.save, 'placeHomeItem');
+
+        ui.press('Enter');
+        expect(ui.store.lifting()).toBe(true);
+        expect(ui.store.heldFurnitureId()).toBe('table');
+        expect(ui.store.room()!.placed).toEqual([]);
+
+        ui.press('ArrowRight');
+        ui.press('ArrowRight');
+        ui.press('Enter');
+        await vi.waitFor(() => expect(ui.store.lifting()).toBe(false));
+
+        expect(ui.store.room()!.placed).toEqual([{ ...ui.table, x: 4 }]);
+        expect(takeItem).not.toHaveBeenCalled();
+        expect(placeItem).not.toHaveBeenCalled();
+        expect(ui.save.storage).toEqual([]);
+    });
+
+    it('pad A lifts and places the same way', async () => {
+        const ui = await withPlacedTable();
+        ui.pad.press(LibGamepadButton.A);
+        expect(ui.store.lifting()).toBe(true);
+        ui.pad.press(LibGamepadButton.X); // turned in hand
+        ui.pad.press(LibGamepadButton.DPAD_RIGHT);
+        ui.pad.press(LibGamepadButton.A);
+        await vi.waitFor(() => expect(ui.store.lifting()).toBe(false));
+        expect(ui.store.room()!.placed).toEqual([{ ...ui.table, x: 3, rot: (ui.table.rot + 1) % 4 }]);
+    });
+
+    it('labels the confirm button by the hand: Lift when empty, Place when carrying', async () => {
+        const ui = await withPlacedTable();
+        expect(button(ui.root, 'confirm').textContent?.trim()).toBe('story.home.editor.action.lift');
+        button(ui.root, 'confirm').click();
+        await vi.waitFor(() => expect(ui.store.lifting()).toBe(true));
+        ui.fixture.detectChanges();
+        expect(button(ui.root, 'confirm').textContent?.trim()).toBe('story.home.editor.action.place');
+        expect(button(ui.root, 'put-away').textContent?.trim()).toBe('story.home.editor.action.put-away');
+    });
+
+    it('the Put away button stores a lifted piece', async () => {
+        const ui = await withPlacedTable();
+        ui.press('Enter');
+        expect(ui.store.lifting()).toBe(true);
+
+        button(ui.root, 'put-away').click();
+        await vi.waitFor(() => expect(ui.store.lifting()).toBe(false));
+
+        expect(ui.store.heldFurnitureId()).toBeNull();
+        expect(ui.store.room()!.placed).toEqual([]);
+        expect(ui.save.storage).toEqual([{ itemId: 'table', qty: 1, lockedQty: 0 }]);
+    });
+
+    it('the Put away button stores the piece under the cursor with empty hands', async () => {
+        const ui = await withPlacedTable();
+        ui.store.setCursor({ x: 3, y: 3 });
+        button(ui.root, 'put-away').click();
+        await vi.waitFor(() => expect(ui.store.room()!.placed).toEqual([]));
+        expect(ui.save.storage).toEqual([{ itemId: 'table', qty: 1, lockedQty: 0 }]);
+    });
+
+    it('Delete puts away, from either state, and is swallowed as the editor\'s', async () => {
+        const ui = await withPlacedTable();
+        ui.press('Enter');
+        expect(ui.store.lifting()).toBe(true);
+        const event = ui.press('Delete');
+        expect(event.defaultPrevented).toBe(true);
+        await vi.waitFor(() => expect(ui.store.lifting()).toBe(false));
+        expect(ui.save.storage).toEqual([{ itemId: 'table', qty: 1, lockedQty: 0 }]);
+
+        // Undo puts it back; Delete with empty hands stores it again.
+        expect(await ui.store.undo()).toBe(true);
+        expect(ui.store.room()!.placed).toEqual([ui.table]);
+        ui.store.setCursor({ x: 2, y: 2 });
+        ui.press('Delete');
+        await vi.waitFor(() => expect(ui.store.room()!.placed).toEqual([]));
+    });
+
+    it('answers to the key the player bound Put away to, and no longer to Delete', async () => {
+        const ui = await withPlacedTable({
+            remap: bindings => bindings.setBinding(INPUT_ACTIONS.HOME_PUT_AWAY, { keys: ['p'] }),
+        });
+        ui.store.setCursor({ x: 2, y: 2 });
+        expect(ui.press('Delete').defaultPrevented).toBe(false);
+        expect(ui.store.room()!.placed).toEqual([ui.table]);
+        ui.press('p');
+        await vi.waitFor(() => expect(ui.store.room()!.placed).toEqual([]));
+    });
+
+    it('B puts a lifted piece back where it was and stays in the room', async () => {
+        const ui = await withPlacedTable();
+        ui.pad.press(LibGamepadButton.A);
+        ui.pad.press(LibGamepadButton.DPAD_RIGHT);
+        expect(ui.store.lifting()).toBe(true);
+
+        ui.pad.press(LibGamepadButton.B);
+
+        expect(ui.store.lifting()).toBe(false);
+        expect(ui.store.room()!.placed).toEqual([ui.table]);
+        expect(ui.fixture.componentInstance['activePane']()).toBe('cursor');
+        expect(ui.store.open()).toBe(true);
+    });
+});
+
 describe('HomeEditorComponent — B backs out one step, and only then leaves', () => {
     /** A dialog layer whose state the test sets: open or not, and whether it took this press. */
     function dialogLayer() {

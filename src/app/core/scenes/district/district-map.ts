@@ -8,12 +8,13 @@
  * straight out of the tilemap cache) and a spec (which can `import` a map and
  * assert on what was read).
  *
- * Two map shapes are supported, because the town has both:
+ * Two map shapes are supported, though the town now ships only the second:
  *
  * - **the tile-layer shape** — `tilelayer`s drawn through a tileset image
- *   (`square.json`: "Below Player", "World (Collide)", "Above Player" over
- *   `5327.png`). The west road used to be one of these too; W5a moved it
- *   onto doc 33's painted camps, so the square is the last of them;
+ *   ("Below Player", "World (Collide)", "Above Player"). The west road and
+ *   then the square were the last of these; W5a moved the road onto doc
+ *   33's painted camps and #1887 (2026-10-12) made the square one painting.
+ *   The reader keeps it so a tile map can still be drawn;
  * - **the district shape** — an `imagelayer` below the player, optionally a
  *   second one above it, at whatever grid the painting was authored on.
  *   The painting IS the map (doc 32 §2): art layers are the identity

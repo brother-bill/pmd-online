@@ -1,4 +1,3 @@
-import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import { SQUARE_WINDOW_SEEDS } from '../../../core/scenes/hub-world/square-lighting';
 import { HUB_AMBIENT_PROPS } from '../../../core/scenes/hub-world/hub-ambient-props';
@@ -65,24 +64,22 @@ describe('square night regressions', () => {
         }
     });
 
-    it('grades every world tile layer, including Kecleon’s painted counter and above-player art', async () => {
+    it('grades the whole square, Kecleon’s painted counter included, as its one painting', async () => {
+        // #1887: the square is one 944×704 painting, not 2,596 tiles in three
+        // layers, so everything it shows is graded by grading that one image.
         const { scene } = sceneFixture();
-        // Exercise the allocation-free tint fallback: the same explicit layer set
-        // feeds the baked path, covered by district-lighting.spec.ts.
+        // Exercise the allocation-free tint fallback; the baked crossfade is
+        // covered by district-lighting.spec.ts and square-lighting.spec.ts.
         Object.assign(scene.game, { renderer: {} });
-        const layers = ['Below Player', 'World (Collide)', 'Above Player'].map(name => {
-            const tile = { index: 1, tint: 0xffffff };
-            const layer = { layer: { name, data: [[tile]] } } as unknown as Phaser.Tilemaps.TilemapLayer;
-            return { tile, layer };
-        });
+        const painting = new LightingSpriteFixture(textureFixture('HubWorld-below', 944, 704)).setOrigin(0);
         const clock = { now: () => newYorkTime(2026, 9, 4, 21), profile: (p: object) => p, subscribe: () => () => {} };
         const lighting = DistrictLighting.create(scene, { lighting: {} }, clock as unknown as TownLightingService)!;
-        lighting.mount({ tileLayers: layers.map(({ layer }) => layer) });
+        lighting.mount({ below: painting.asSprite(), tileLayers: [] });
         await lighting.ready();
-        for (const { tile } of layers) expect(tile.tint).not.toBe(0xffffff);
-        expect(new Set(layers.map(({ tile }) => tile.tint)).size).toBe(1);
+        expect(painting.tintTopLeft).not.toBe(0xffffff);
+        expect(new Set([painting.tintTopLeft, painting.tintTopRight, painting.tintBottomLeft, painting.tintBottomRight]).size).toBe(1);
         lighting.destroy();
-        for (const { tile } of layers) expect(tile.tint).toBe(0xffffff);
+        expect(painting.tintTopLeft).toBe(0xffffff);
     });
 
     it('removes only the two pale-fringed beds in front of Persian', () => {

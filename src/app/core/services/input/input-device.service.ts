@@ -122,7 +122,7 @@ export class InputDeviceService {
         const names: Record<string, string> = {
             arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→',
             enter: 'Enter', escape: 'Esc', backspace: 'Backspace', space: 'Space',
-            pageup: 'PgUp', pagedown: 'PgDn',
+            pageup: 'PgUp', pagedown: 'PgDn', delete: 'Del',
         };
         const key = keys[0]?.split('+').map(part => names[part] ?? part.toUpperCase()).join('+') ?? '';
         return this.choose(key, buttons.map(padGlyph).join('/'));

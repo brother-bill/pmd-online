@@ -28,11 +28,18 @@ export const INPUT_ACTIONS = {
     HOME_DOWN: 'home.down',
     HOME_LEFT: 'home.left',
     HOME_RIGHT: 'home.right',
-    /** Editor: take the pane's action — choose a row, place, or pick up. */
+    /** Editor: take the pane's action — choose a row, place, or lift a placed piece to move it. */
     HOME_CONFIRM: 'home.confirm',
     /** Editor: back out — put the carried piece back, else leave the editor. */
     HOME_BACK: 'home.back',
     HOME_ROTATE: 'home.rotate',
+    /**
+     * Editor: send a piece back to the storeroom — the one in hand if it was
+     * lifted off the floor, else the one under the cursor. Its own action
+     * since Enter lifts instead of storing (a placed piece is moved far more
+     * often than it is put away).
+     */
+    HOME_PUT_AWAY: 'home.put-away',
     /**
      * Editor: the next room (house → yard → …). There is no pane pair any
      * more: the editor's panes are tabs of the shared strip, so they cycle
@@ -141,6 +148,11 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.HOME_CONFIRM]: { keys: ['Enter'], buttons: [LibGamepadButton.A] },
     [INPUT_ACTIONS.HOME_BACK]: { keys: ['Escape'], buttons: [LibGamepadButton.B] },
     [INPUT_ACTIONS.HOME_ROTATE]: { keys: ['r'], buttons: [LibGamepadButton.X] },
+    // Delete is what a desktop editor stores a selection with. No pad
+    // button: every face button, both shoulder pairs, SELECT, START and L3
+    // already mean something in the editor and R3 is the 3D camera's
+    // recentre — a pad reaches the action bar's named Put away button.
+    [INPUT_ACTIONS.HOME_PUT_AWAY]: { keys: ['Delete'], buttons: [] },
     [INPUT_ACTIONS.HOME_ROOM_NEXT]: { keys: ['h'], buttons: [LibGamepadButton.Y] },
     [INPUT_ACTIONS.HOME_UNDO]: { keys: ['Backspace'], buttons: [LibGamepadButton.SELECT] },
     // No pad button since 2026-10-07: START is the editor's options button
@@ -230,6 +242,7 @@ export const HOME_EDITOR_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.HOME_CONFIRM,
     INPUT_ACTIONS.HOME_BACK,
     INPUT_ACTIONS.HOME_ROTATE,
+    INPUT_ACTIONS.HOME_PUT_AWAY,
     INPUT_ACTIONS.HOME_ROOM_NEXT,
     INPUT_ACTIONS.HOME_UNDO,
     INPUT_ACTIONS.HOME_DONE,

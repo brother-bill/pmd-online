@@ -2,6 +2,7 @@
     "name": "@singularity/pmd-online",
     "version": "0.0.1",
     "private": true,
+    "license": "GPL-3.0-only",
     "scripts": {
         "dev": "ng serve --port 4201 --host 0.0.0.0",
         "build": "ng build",
