@@ -24,10 +24,12 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
  * down while this one is up. The surface's claim is `selfDriven`: the
  * docked editor reads its own d-pad, A and B, as it does over the canvas.
  *
- * "2D view" writes the preference back to 2D and takes the surface down.
- * Escape, the pad's B and the toggle's own binding (V / L3 by default) do
- * the same — every route out lands in the 2D editor, still open, with the
- * same piece in hand.
+ * "2D view" and the toggle's own binding (J / L3 by default) write the
+ * preference back to 2D and take the surface down. Escape, the pad's B and
+ * the lost-context alert only take it down: they store nothing, so the
+ * next room visit and the next editor still open in the view the player
+ * last CHOSE (doc 56 section 4). Every route out lands in the 2D editor,
+ * still open, with the same piece in hand.
  *
  * The view is behind `@defer`, the only import of `features/home-3d`, so
  * three.js is fetched when a player first switches and never before.
@@ -50,7 +52,7 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
             labelledBy="home3d-title"
             describedBy="home3d-intro"
             [selfDriven]="true"
-            (dismiss)="to2d()">
+            (dismiss)="dismiss()">
             <div class="bar">
                 <div class="bar-info">
                     <h2 id="home3d-title" class="title">{{ t('story.home.view3d.title') }}</h2>
@@ -71,7 +73,7 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
                 <!-- The one dynamic import site, so three.js stays in the
                      home chunk and is fetched only when the toggle is used. -->
                 @defer (on immediate) {
-                    <app-home-3d-view (leave)="to2d()" />
+                    <app-home-3d-view (leave)="dismiss()" />
                 } @loading (minimum 200ms) {
                     <p class="room-status" role="status">{{ t('story.home.view3d.loading') }}</p>
                 } @error {
@@ -181,6 +183,11 @@ export class Home3dOverlayComponent {
     /** Back to the 2D room, remembered for next time. The view wakes Phaser on its way out. */
     protected to2d(): Promise<void> {
         return this.home3d.show2d();
+    }
+
+    /** Escape, B, or the view's lost-context alert: back to the 2D editor for now, nothing stored. */
+    protected dismiss(): Promise<void> {
+        return this.home3d.close();
     }
 
     /**

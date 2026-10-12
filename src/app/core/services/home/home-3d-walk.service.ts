@@ -16,6 +16,9 @@ export class Home3dWalkService extends FullViewHost {
     private readonly device = inject(HOME_3D_DEVICE);
     private readonly inside = signal(false);
     private readonly capable = signal(false);
+    /** A lost context keeps walk mode closed for the rest of this room visit. */
+    private readonly lost = signal(false);
+    /** The lost-context alert is up. */
     readonly interrupted = signal(false);
 
     constructor() {
@@ -24,7 +27,7 @@ export class Home3dWalkService extends FullViewHost {
             const room = this.editor.room();
             const show = !!room && !isOutdoorRoom(room) && this.inside() && this.capable() && this.overlay.enabled()
                 && this.preference.renderer() === '3d' && !this.editor.open()
-                && !this.overlay.isOpen() && !this.interrupted();
+                && !this.overlay.isOpen() && !this.lost();
             untracked(() => {
                 if (show && !this.isOpen()) void this.open();
                 else if (!show && this.isOpen()) void this.close();
@@ -35,32 +38,51 @@ export class Home3dWalkService extends FullViewHost {
     /** Called after the room has published its frame; never for the yard. */
     enterRoom(): void {
         this.capable.set(this.device() === null);
-        this.interrupted.set(false);
+        this.recover();
         this.inside.set(true);
     }
 
     /** Await disposal and loop restoration before handing off the room scene. */
     leaveRoom(): Promise<void> {
         this.inside.set(false);
-        this.interrupted.set(false);
+        this.recover();
         return this.close();
     }
 
+    /** J / L3 in the room: to the OTHER view than the one on screen, stored. After a lost context that is 3D. */
     toggle(): void {
         if (!this.inside() || !this.capable() || !this.overlay.enabled() || this.editor.open()) return;
-        this.interrupted.set(false);
-        this.preference.setRenderer(this.preference.renderer() === '3d' ? '2d' : '3d');
+        const showing3d = this.preference.renderer() === '3d' && !this.lost();
+        this.recover();
+        this.preference.setRenderer(showing3d ? '2d' : '3d');
     }
 
+    /** The walk chip's "2D view": an explicit choice, so it is stored. */
     to2d(): void {
         this.preference.setRenderer('2d');
-        this.interrupted.set(false);
+        this.recover();
         void this.close();
     }
 
+    /**
+     * The device lost the context. Walk mode stays closed until the player
+     * leaves the room or presses the toggle, and nothing is stored (doc 56
+     * section 4): a backgrounded phone tab is not a choice, and storing 2D
+     * here turned walk mode and the 3D editor off on that device for good.
+     */
     contextLost(): void {
-        this.preference.setRenderer('2d');
+        this.lost.set(true);
         this.interrupted.set(true);
         void this.close();
+    }
+
+    /** The alert's button: the alert goes, the room stays 2D for this visit, nothing is stored. */
+    dismissInterruption(): void {
+        this.interrupted.set(false);
+    }
+
+    private recover(): void {
+        this.lost.set(false);
+        this.interrupted.set(false);
     }
 }
