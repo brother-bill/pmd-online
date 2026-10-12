@@ -93,11 +93,28 @@ writer of its own messages; nothing is contested, nothing is persisted):
   the local send button; a receiver additionally drops a sender's messages
   arriving faster than `BALANCE.chatReceiveFloodMs = 250` apart, so a
   modified client cannot flood a room.
+  _(corrected 2026-10-12: no receive floor was built — `chatReceiveFloodMs`
+  is in no file under `src/` and never was. The client's rate limit is the
+  local `ChatSendThrottle` only (`shared/lib/chat/chat-protocol.ts:119-123`, on
+  `BALANCE.chatRateLimitMs`, `balance.config.ts:2906`); in Zosma the relay
+  also limits chat per connection (`apps/pmd-world/src/limits.ts:37`, rate 1,
+  burst 3), but the P2P party room has nothing like it. On receive, a peer's
+  lines are parsed (`parseChatPayload`, `:44`) and de-duplicated by
+  (peerId, seq) in `ChatLog`, and the only per-sender bound is the queue of
+  lines parked before that sender's presence lands (`PENDING_PER_PEER`,
+  `core/services/chat/chat.service.ts:66,478`). The "flood floor" that
+  `chat-protocol.ts:11` and `emote.service.ts:39` mention does not exist.)_
 - **Ordering** for the log is `(ts, peerId)`. Clocks differ between peers by
   seconds at most; a message that arrives with a `ts` older than the log's
   newest by more than `BALANCE.chatReorderWindowMs = 5000` is appended at the
   end rather than inserted, so nothing ever appears "above" what the reader
   already saw.
+  _(corrected 2026-10-12: there is no reorder window — `chatReorderWindowMs`
+  was never built. `ChatLog.insert` (`shared/lib/chat/chat-log.ts:225-236`)
+  always insertion-sorts by `compareChatEntries`, (ts, peerId, seq)
+  (`chat-protocol.ts:100-104`), however old the `ts`, then trims to
+  `BALANCE.chatLogCap` (200). So a late line CAN land above what the reader
+  already saw.)_
 - **No ack, no retry.** A lost message is lost; the sender's own bubble and
   log line render optimistically. This matches the `emote` channel and is
   the right choice for chat — a retry queue would be a persistence layer.
@@ -161,6 +178,17 @@ frames), and `SpeechBubbleOptions.frame` is the seam — hand it a loaded
 texture key and the bubble nine-slices instead, at an integer source scale.
 - word-wrap at `BALANCE.chatBubbleMaxWidthPx = 96` world px, max 4 lines,
   overflow ellipsised (the log has the full text, §9).
+  _(corrected 2026-10-12: there is no `chatBubbleMaxWidthPx`, line cap or
+  ellipsis. The chat bubbles in the hub and the dungeon pass no `maxWidthPx`,
+  so they wrap at `DEFAULT_MAX_WIDTH_PX = 110` world px
+  (`shared/lib/canvas-text/speech-bubble.ts:255`, read at `:350`), grown by
+  the text-size scale and capped at `BALANCE.chatBubbleMaxViewFraction` (0.9,
+  `balance.config.ts:2949`) of the visible world width, less the padding, by
+  `bubbleWrapWidth` (`shared/lib/canvas-text/screen-text-size.ts:164-174`).
+  The town's ambient chatter and the townsfolk emotes pass `maxWidthPx: 130`
+  (`hub-world.scene.ts:482`, `district.scene.ts:1390`). Text past the
+  width wraps to more lines, never cut off: the 140-character cap is the only
+  limit.)_
 
 **Anchoring.** Bubbles are glued to sprites on `postupdate`, never `update`
 — the hub's interact prompt (`:345-355`) exists because setting a position
@@ -191,6 +219,12 @@ position each postupdate, so it glides with it. In the dungeon, `updateGhost`
 sender replaces the bubble immediately; a third arriving inside
 `chatBubbleQueueMs = 400` is queued once, then the oldest queued is dropped
 — the log keeps everything, the bubble is a hint.
+_(corrected 2026-10-12: the numbers are `chatBubbleMinMs: 4500` and
+`chatBubblePerCharMs: 60` (`balance.config.ts:2919-2920`, raised on
+2026-09-29), with no cap — `chatBubbleMaxMs` and `chatBubbleQueueMs` do not
+exist. `ChatBubbleManager.show` (`shared/lib/chat/chat-bubbles.ts:60-74`)
+replaces a speaker's bubble on every message, with no queue; an emote passes
+its own `lifetimeMs`.)_
 
 **Motion.** Pop-in is a 140 ms `Back.easeOut` scale tween and a 120 ms alpha
 fade-out, the `emote()` numbers. Under the app-level reduced-motion opt-out

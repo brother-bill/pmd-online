@@ -2,9 +2,13 @@
 
 _Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
 
-The hub scene exists (`core/scenes/hub-world/hub-world.scene.ts`, Tiled map
-"pokemon-square-final.json", walkable player) but is a stub that auto-warps
-to the dungeon after 2s. This doc turns it into the game's home base. All hub
+When this doc was written the hub scene was a stub that auto-warped to the
+dungeon after 2s, on the Tiled map "pokemon-square-final.json". (Corrected
+2026-10-12: that is history. The hub is the town's home base today —
+`HubWorldScene extends DistrictScene`, `core/scenes/hub-world/hub-world.scene.ts:206`,
+configured by `HUB_DESCRIPTOR`, `hub-world/square-stations.ts:458`, whose
+map is the in-repo `public/maps/square.json`, `square-stations.ts:461`; the
+painting stays on the CDN.) This doc turns it into the game's home base. All hub
 UI is **Angular overlay** (Aria patterns, WCAG 2.2 AA — repo requirement),
 not Phaser-drawn text; Phaser handles the town, NPCs, and walk-up triggers.
 

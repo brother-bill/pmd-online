@@ -4,7 +4,7 @@ _Provenance: written 2026-09-29 by the planning run of ticket #1103, from the
 owner's vision the same day. **Plan only. No code has changed.** The children
 are the FLEET tickets filed under #1103; §16 lists them. Two things could not
 be read from this run: the api-time source (the submodule is empty in
-planning worktrees) and singularity-infra. Every brief tells its agent to
+planning worktrees) and the private infra repository. Every brief tells its agent to
 check the claims below against those before building on them._
 
 _Amended 2026-09-29 by the planning run of ticket #1114 (**plan only, no
@@ -948,7 +948,7 @@ The contract also exports:
 | 1 | Wire contract `world.ts` (+ a pmd-online spec pinning it) | singularity, pmd-online | — | — |
 | 2 | `apps/pmd-world` relay server, with load script and tests | singularity | 1 | 4, 5, 6 |
 | 3 | Deploy wiring: Dockerfile, registry entry, image workflow | singularity | 2 | 5, 6, 7 |
-| 4 | Infra: namespace, HelmRelease, secrets, HTTPRoute, tunnel hostname, DNS, runbook | singularity-infra | — (names from §14) | 2, 5, 6 |
+| 4 | Infra: namespace, HelmRelease, secrets, HTTPRoute, tunnel hostname, DNS, runbook | the infra repository | — (names from §14) | 2, 5, 6 |
 | 5 | api-time world ticket endpoint and allow-list | api-time | 1 | 2, 4, 6 |
 | 6 | Client `WorldRoom` adapter | pmd-online | 1 | 2, 4, 5 |
 | ~~7~~ | ~~Client world mode in `PartySessionService`~~. **Abandoned by #1114** (it assumed one room). Replaced by 1b-5 | | | |

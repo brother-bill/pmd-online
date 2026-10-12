@@ -27,7 +27,15 @@ PMD-canon ladder, 10 tiers. Points are cumulative rank points (RP).
 ¹ Friend Bow (+10% recruit) intentionally arrives at Gold, when revisit-
 recruiting bosses becomes a core loop.
 
-All numbers live in `shared/config/rank.config.ts` — tuning must be data-only.
+The ladder lives in `shared/config/rank.config.ts` (`RANK_TIER_ROWS`,
+`rank.config.ts:79`) — tuning must be data-only — EXCEPT the RP column, which
+is the server's: `RANK_TIER_RP` in `@singularity/pmd-contracts`
+(`libs/pmd-contracts/src/register.ts:261`, the thresholds api-time attests
+ranks with). `RANK_TIERS` fills each row's `rpNeeded` from it
+(`rank.config.ts:97-99`), so the client never types a threshold. The Trade
+Post stall slots are the contracts' too (`stallSlotsForTier()`,
+`libs/pmd-contracts/src/market.ts:204`). (Corrected 2026-10-12: this line
+said all numbers live in `rank.config.ts`.)
 The recruit bonus column is the `rankRecruitBonus` referenced in doc 03.
 
 ## RP awards (baseline)

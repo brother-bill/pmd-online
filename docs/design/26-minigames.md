@@ -345,14 +345,15 @@ side, so the sprites are decoration over an accessible board, not the board.
 **NPC policies** (`persona` from `YardPersona`, §4.4):
 
 - *Munchlax* — random legal move with a strong bias to captures and to
-  giving check (`BALANCE.yardMunchlaxCaptureBias`, default 0.7). This is his
+  giving check (`BALANCE.yardMunchlaxCaptureBias`, 0.75 as shipped). This is his
   tell made mechanical: he cannot resist taking a piece, and a player who
   offers one gets a free tempo. He talks about it (`story.yard.munchlax.
   took-it.1`: "I took it. I know. I *know*.").
 - *Alakazam* — minimax with alpha-beta, depth 3, material + mobility
-  evaluation, **node cap** `BALANCE.yardAiNodeCap` (default 60 000) after
+  evaluation, **node cap** `BALANCE.yardAlakazamNodeCap` (8 000 as shipped;
+  proposed as `yardAiNodeCap`, 60 000 — corrected 2026-10-12, §5) after
   which the best move so far is returned. Synchronous, on the host's main
-  thread, budgeted: at depth 3 with alpha-beta and a 60k cap a typical
+  thread, budgeted: at depth 3 with alpha-beta and a node cap a typical
   middlegame evaluates in well under 100 ms on a phone. A Web Worker is
   *not* used — it would need the pure game module bundled twice and the
   budget makes it unnecessary; revisit if depth 4 is ever wanted.
@@ -444,15 +445,25 @@ Doc 19 §5.1 decides this and it is restated as numbers:
 
 | Key (`balance.config.ts`) | Default | Meaning |
 |---|---|---|
-| `yardTicketsPerWin` | 2 | tickets for a win, any table, any opponent |
+| `yardTicketsPerWin` | 3 | tickets for a win, any table, any opponent |
 | `yardTicketsPerDraw` | 1 | |
-| `yardTicketsPerLoss` | 1 | showing up is rewarded; the cap is the balance |
-| `yardTicketCapPerDay` | 10 | per **day key** (doc 21 §4; `DayCycleService` when M-F lands, local key otherwise) |
+| — (no key) | 0 | a loss earns nothing: `recordYardResult` pays only a win or a draw (`shared/lib/minigames/yard-tickets.ts:108-113`); `yardTicketsPerLoss` was never built |
+| `yardTicketCapPerDay` | 12 | per **day key** (doc 21 §4; `DayCycleService` when M-F lands, local key otherwise) |
 | `yardLeaveGraceMs` | 20 000 | §3.3 |
 | `yardTableSweepMs` | 2 000 | §3.3 — the host's seat sweep, the clock the grace is measured on |
 | `yardHashEvery` | 8 | §3.3 — the proposal said 4; 8 shipped and was kept (owner, 2026-09-28) |
-| `yardAiNodeCap` | 60 000 | §4.1 |
-| `yardMunchlaxCaptureBias` | 0.7 | §4.1 |
+| `yardAlakazamDepth` | 3 | §4.1 — plies Alakazam searches |
+| `yardAlakazamNodeCap` | 8 000 | §4.1 — the search's node ceiling (proposed as `yardAiNodeCap`, 60 000) |
+| `yardMunchlaxCaptureBias` | 0.75 | §4.1 |
+
+_(corrected 2026-10-12: the table now carries the shipped values from the
+Play Yard block of `shared/config/balance.config.ts:2229-2292` —
+`yardTicketsPerWin: 3` (`:2236`), `yardTicketsPerDraw: 1` (`:2238`),
+`yardTicketCapPerDay: 12` (`:2245`), `yardLeaveGraceMs` (`:2258`),
+`yardHashEvery` (`:2263`), `yardTableSweepMs` (`:2268`), `yardAlakazamDepth`
+(`:2279`), `yardAlakazamNodeCap: 8_000` (`:2286`) and
+`yardMunchlaxCaptureBias: 0.75` (`:2292`). It used to say 2 per win, 1 per
+loss, a cap of 10, `yardAiNodeCap` 60 000 and a bias of 0.7.)_
 
 **Identical against NPCs and against peers.** That is the rule that makes
 MP-1 hold without a server: a P2P result cannot earn more than a solo one,

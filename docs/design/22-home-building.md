@@ -96,11 +96,19 @@ rectangle object named `plot` spanning the walkable strip at x ∈ [0, 12] for
 the road's height (authored around y ∈ [380, 440] — below the spring, above
 the storage path). Reading it follows the shared anchor pass — **shipped as
 `anchorPointsFrom()` / `exitRectsFrom()` in
-`core/scenes/district/district-map.ts` (`district-map.ts:451` reads the
+`core/scenes/district/district-map.ts` (`district-map.ts:452` reads the
 `Exits` layer for every district), not `applyStationAnchors` on the hub
 scene**: object layer by name, rects by name.
 **Hardcoded fallback** when the layer is absent, exactly as stations fall back
 today: `{ x: 0, y: 380, w: 12, h: 60 }`.
+_(corrected 2026-10-12: no `pokemon-square-final.json` exists in the repo or
+is loaded by any code. The square's map is in-repo `public/maps/square.json`
+(the `HUB_DESCRIPTOR` note, `hub-world/square-stations.ts:434-457`), and its
+layers are `Below Player`, `obstacles` and `canopy` — no `Exits` layer. The
+west exit is therefore the coded rect: the `plot` row of `SQUARE_ROADS`
+(`square-stations.ts:345-361`, `rect: { x: 0, y: 292, w: 12, h: 44 }`, moved
+into the fence gap after the 2026-09-15 playtest), which `HUB_DESCRIPTOR.exits`
+takes at `:479`. The `Exits` read is `district-map.ts:452`.)_
 
 Behaviour, in `HubWorldScene`:
 
@@ -170,6 +178,16 @@ scene, and `DungeonTileset` exposes `tileset_<variant>_<section>_<index>`
 frames in the `wall` / `secondary` / `floor` sections (`dungeon-tileset.ts:10,
 :86`). `TinyMeadow` is the authored default ground for the plot exterior.
 
+_(corrected 2026-10-12: neither `feature/plot/west-road.json` nor
+`west-road.png` was ever made, and `pokemon-square-final.json` is not a file
+here (§2.2's note). T2a shipped an in-repo `public/maps/plot.json` instead
+(added in 9f6fab7e, #17); doc 33 W5a deleted it (883bba9e, #119) and put the
+base on one of seven camp maps, `public/maps/<terrain>.json` with the painting
+at `feature/district/<terrain>.png` (`shared/config/terrain-registry.ts:110-111`).
+The square's painting is the one cited path that is real:
+`feature/hub-world/5327.png`, named by `public/maps/square.json` and
+`square-stations.ts:432`.)_
+
 Layers, as in the hub: `Below Player`, `World (Collide)`, `Above Player`, an
 `obstacles` object group, `Exits`, `Stations` (points: `door`, `mailbox`,
 `pond`, `table-1`, `table-2`, `spawn-east`).
@@ -206,6 +224,12 @@ are *re-skinned at runtime* from the `pmdHome` wallpaper/floor choice using
 `DungeonTileSelector`'s 47-rule autotiler (`dungeon-tile-selector.ts:26`
 `REMAP_RULES`) — the template carries the room *shape*, the atlas carries the
 *look*. This is what makes 104 free wallpapers possible (§5.3).
+_(corrected 2026-10-12: the Tiled templates `feature/plot/room-8x6.json` /
+`room-12x8.json` were never made. A room's map is built in code from its
+`RoomLayout` — `roomMap()` (`core/scenes/plot/room-map.ts:52`), put in the
+tilemap cache by `plot.scene.ts:454` under `roomDescriptor()`'s key (`:89`,
+`mapJson: ''`) — and the room is its own scene key, `HomeRoomScene`
+(`home-room.scene.ts:4`, a `PlotScene` subclass), not a camera cut.)_
 
 The interior is the same `PlotScene` with a camera cut and a depth band, not a
 separate scene: leaving is the door tile again, and the exterior stays loaded.
@@ -676,6 +700,12 @@ yields interchangeable files:
 - Delivered with a `FurnitureDef` row; `scripts/validate-content.ts`'s
   HEAD-check gate extends to every `baseTexture` in `FURNITURE_REGISTRY`, so a
   missing file fails CI rather than rendering a broken image.
+  _(corrected 2026-10-12: there is no `scripts/validate-content.ts`. The gate
+  is `scripts/audit-item-assets.ts`, which HEAD-checks `objects/<texture>.png`
+  for every furniture row that has art and skips the empty-`baseTexture`
+  placeholders (its header, lines 1-11). It runs as `pnpm run audit:items`
+  and inside `pnpm run validate:content` (`package.json:26`), which CI runs
+  in `.github/workflows/pr-checks.yml:451`.)_
 
 **Process.** Doc 14 §5's Tier-2 pipeline is the precedent: generated output
 needs a hand-truing pass, and that pass is where the time goes. Budget it as
@@ -769,8 +799,8 @@ advantage.
 
 ## Definition of done
 
-- [x] `Exits` layer + hardcoded fallback; forgotten-place sign and closed line; `Scenes.Plot` + `PlotScene`; return spawn at the west mouth — shipped; the `Exits` read is now the shared `exitRectsFrom()` (`district-map.ts:451`), and doc 33 replaced the west map entirely
-- [ ] `feature/plot/west-road.{json,png}` on the CDN with the three model homes; `validate:content` checks it
+- [x] `Exits` layer + hardcoded fallback; forgotten-place sign and closed line; `Scenes.Plot` + `PlotScene`; return spawn at the west mouth — shipped; the `Exits` read is now the shared `exitRectsFrom()` (`district-map.ts:452`), and doc 33 replaced the west map entirely
+- [ ] `feature/plot/west-road.{json,png}` on the CDN with the three model homes; `validate:content` checks it — never built (corrected 2026-10-12): T2a shipped in-repo `public/maps/plot.json` (#17), W5a deleted it for the camp maps (#119, §3.1's note), and `validate:content` checks no map
 - [ ] Interim primitive interior with the `?debug`-only label; tier props for 0–4
 - [x] `pmdHome` collection + Zod `PmdHomeSchema` in `pmd-contracts`; `home?` on the save blob after M-A — shipped (`libs/pmd-contracts/src/home.ts:183`)
 - [x] `'furniture'` category; `FURNITURE_REGISTRY`; `'wares'` shop kind with seeded daily stock; swatches gated on cleared dungeons — shipped (`furniture-registry.ts`, `swatch-registry.ts`, `e2e/tests/wares-shelves.spec.ts`)
@@ -802,6 +832,9 @@ interior set with the `?debug` label; `home.config.ts` with the five tier
 gates registered on the Charter page; Persian's `square.plot` scene at the
 bank (`story.home.persian.tier0.*`, three locales); `pmdHome` collection
 (schema only, tier + visibility written).
+_(corrected 2026-10-12: the map shipped in-repo as `public/maps/plot.json`,
+not under `feature/plot/` on the CDN, so no map was ever HEAD-checked; it was
+deleted in W5a — §3.1's note.)_
 **Touches:** `src/app/core/scenes/plot/**`,
 `src/app/core/scenes/hub-world/hub-world.scene.ts`,
 `src/app/shared/enums/scenes.ts`,

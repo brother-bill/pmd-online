@@ -459,6 +459,14 @@ the new third setting (§2.4). The wrangle has no deadline (§2.2).
 
 Phaser 3 has no 3D renderer. Five ways to get one are compared below.
 
+_(corrected 2026-10-12: this was written on 2026-09-23, when the game ran
+Phaser 3.90. It moved to Phaser 4 on 2026-09-25 (`phaser: 4.2.1`,
+`package.json:86`; [doc 47](47-phaser-4-upgrade.md) §14, PR #380), and the
+premise still holds: Phaser 4 has no 3D renderer either. Read "Phaser 3"
+below as the engine of the day. Option C is weaker under v4, not stronger:
+v4 removed `Mesh`/`Plane` and the Camera3D/Layer3D plugins (doc 47 §1.1,
+§1.3), and doc 47 §7.3 keeps the lake on its own canvas and context.)_
+
 | | **A. three.js, own canvas, layered** | B. enable3d | C. Phaser only (Mesh / Shader / pipelines) | D. raw WebGL2 | E. three.js sharing Phaser's GL context |
 |---|---|---|---|---|---|
 | **Bundle** | **measured:** three r185 + spike = 561.6 KB raw / 145.8 KB gz / **120.9 KB br**, all in one lazy chunk (§9.1) | three (peer-pinned to **0.171.0**, so a second copy beside the monorepo's 0.185.1) + its wrappers; ammo.js physics on top if used (the `@enable3d/ammo-physics` wrapper alone is 269 KB unpacked, before ammo itself) | 0 (Phaser is loaded) | ~15–25 KB for what the spike uses | as A |
