@@ -11,6 +11,8 @@ import type {
     StoryTextResult,
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
+import { bounded } from '../base/camera-fade';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 
 /** Everything the cold open needs from the hub scene. */
@@ -65,24 +67,6 @@ export function awakeningAnimations(script: StoryScript): CutsceneAnimationDecl 
  * a wedged render loop must degrade the staging, never hang the story.
  */
 const THEATER_DEADLINE_MS = 40_000;
-
-/** Per-fragment budget for post-dialog theater beats. */
-const BEAT_DEADLINE_MS = 8_000;
-
-/**
- * Await a piece of Phaser theater, but never past `ms`. Tweens and
- * delayedCalls only advance when the game loop steps — on a wedged or
- * starved loop (software-GL CI runners, throttled tabs) they simply never
- * resolve. The deadline is a DOM timer, which keeps firing regardless, so
- * the scene can fall back to its dialog-only form (CDK dialogs are
- * Angular-rendered and don't need the game loop at all).
- */
-function bounded<T>(work: Promise<T>, ms = BEAT_DEADLINE_MS): Promise<T | undefined> {
-    return Promise.race([
-        work,
-        new Promise<undefined>(resolve => setTimeout(resolve, ms)),
-    ]);
-}
 
 /**
  * Doc 15 A1-1 `awakening` — the game's first story scene. Dream cold open
@@ -281,7 +265,7 @@ export async function playAwakeningScene(ctx: AwakeningContext): Promise<StoryTe
     const walkOff = partner.walkTo({ x: gate.x, y: gate.y });
     await bounded(director.wait(900));
     void scene.tweens.add({ targets: partner.sprite, alpha: 0, duration: 1600 });
-    await bounded(walkOff, BEAT_DEADLINE_MS + 4000);
+    await bounded(walkOff, BALANCE.cutsceneBeatDeadlineMs + 4000);
 
     // ─── 7. Morning (tint lerp, control returns) ───
     await bounded(

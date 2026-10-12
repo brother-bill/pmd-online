@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { home3dWalkFollowX } from '../../../shared/config/home-3d-walk.config';
+import type { RoomLayout } from '../../../shared/lib/home/placement';
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from './home-3d-capability';
 import { Home3dOverlayService } from './home-3d-overlay.service';
 import { Home3dWalkService } from './home-3d-walk.service';
@@ -12,7 +13,9 @@ import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from './home
 
 function setup(block: Home3dDeviceBlock | null = null) {
     const editorOpen = signal(false);
-    const room = signal({ id: 'main', w: 8, h: 6, placed: [] });
+    const room = signal<RoomLayout | undefined>({ id: 'main', w: 8, h: 6, placed: [] });
+    // The room the scene draws (`PlotScene.viewRoom()`): at home, the editor's.
+    const sceneRoom = signal<RoomLayout | undefined>(room());
     const device = vi.fn(() => block);
     TestBed.configureTestingModule({ providers: [
         { provide: HomeEditorStore, useValue: { open: editorOpen, room } },
@@ -21,9 +24,10 @@ function setup(block: Home3dDeviceBlock | null = null) {
     const walk = TestBed.inject(Home3dWalkService);
     const overlay = TestBed.inject(Home3dOverlayService);
     overlay.setForced(true);
+    const detachScene = overlay.attachScene({ room: sceneRoom, facts: () => ({ style: 'house', residents: [] }), frame: () => null });
     const preference = TestBed.inject(HomeRendererPreferenceService);
     const flush = () => TestBed.tick();
-    return { walk, overlay, preference, editorOpen, room, device, flush };
+    return { walk, overlay, preference, editorOpen, room, sceneRoom, detachScene, device, flush };
 }
 
 describe('Home3dWalkService', () => {
@@ -69,8 +73,37 @@ describe('Home3dWalkService', () => {
     });
 
     it('never mounts the yard pane', () => {
-        const { walk, room, flush } = setup();
+        const { walk, room, sceneRoom, flush } = setup();
         room.set({ id: 'yard', w: 8, h: 6, placed: [] });
+        sceneRoom.set(room());
+        walk.enterRoom();
+        flush();
+        expect(walk.isOpen()).toBe(false);
+    });
+
+    it('a visitor walks the HOST\'s indoor room, never the yard, whatever their own editor holds', () => {
+        const { walk, overlay, room, sceneRoom, flush } = setup();
+        // Our own active room is our yard; the scene draws the host's study.
+        room.set({ id: 'yard', w: 8, h: 6, placed: [] });
+        const study: RoomLayout = { id: 'study', w: 5, h: 4, placed: [] };
+        sceneRoom.set(study);
+        walk.enterRoom();
+        flush();
+        expect(walk.isOpen()).toBe(true);
+        expect(overlay.sceneRoom()).toBe(study);
+        // The host's yard: closed, though our own editor holds an indoor room.
+        room.set({ id: 'main', w: 8, h: 6, placed: [] });
+        sceneRoom.set({ id: 'yard', w: 8, h: 6, placed: [] });
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        sceneRoom.set(study);
+        flush();
+        expect(walk.isOpen()).toBe(true);
+    });
+
+    it('stays closed with no room scene attached, whatever the editor holds', () => {
+        const { walk, detachScene, flush } = setup();
+        detachScene();
         walk.enterRoom();
         flush();
         expect(walk.isOpen()).toBe(false);

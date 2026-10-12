@@ -5,7 +5,7 @@ import type { LightingProfile, LightingTarget, LightingRegistration } from '../.
 import { setPokemonBaseTint } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
 import { overheadStackFor, type OverheadStack } from '../../../shared/lib/chat/overhead-stack';
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { SceneLoadCancelled, SceneLoadVisit } from '../../../shared/lib/dungeon/scene-load-visit';
 import { AppearanceService } from '../../services/appearance/appearance.service';
 import { LibGamepadButton } from '@singularity/ngx-ui';
@@ -112,7 +112,7 @@ import type { GhostLabelView } from './town-peers';
 import { resolveKeeperSwap } from './keeper-swap';
 import type { KeeperSwap } from './keeper-swap';
 import { deltaToDir } from '../../../shared/lib/dungeon/grid-util';
-import type { CameraFadeEvents } from './district-plumbing';
+import { CAMERA_FADE_EVENTS } from '../base/camera-fade-events';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { RaidScheduleService } from '../../services/raid/raid-schedule.service';
 import { runDisplayName } from '../../../shared/config/run-display-name';
@@ -122,16 +122,6 @@ import { TownRunFollow, claimRunStartSlot } from './town-run-follow';
 import type { Subscription } from 'rxjs';
 import { RosterIdentityService } from '../../services/save/roster-identity.service';
 import { debugQuery } from '../../../shared/lib/debug/debug-query';
-
-/**
- * The camera-fade event names, read off the real bundle here so
- * `district-plumbing` can stay `import type Phaser` only (a spec drives it
- * with plain strings against a camera double).
- */
-const CAMERA_FADE_EVENTS: CameraFadeEvents = {
-    outComplete: Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
-    inStart: Phaser.Cameras.Scene2D.Events.FADE_IN_START,
-};
 
 /** One walk-up target for the `[E]` prompt. */
 export interface DistrictPromptTarget extends MapPoint {

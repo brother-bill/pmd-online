@@ -30,7 +30,6 @@ import {
     addPaintingFrame,
     districtActorDepth,
     districtPropDepth,
-    fadeCameraToBlack,
     monDepth,
     sortMonByFeet,
 } from './district-plumbing';
@@ -42,19 +41,6 @@ import {
 } from './keeper-swap';
 import { Scenes } from '../../../shared/enums/scenes';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { PHASER_EVENTS } from '../../../../testing/phaser.mock';
-
-/**
- * The camera-fade event names, from the one place that keeps Phaser's
- * constants verbatim (reaching for `Phaser.Cameras.…` would import the real
- * bundle, which throws under jsdom). `DistrictScene` passes the bundle's own
- * values into the same helper.
- */
-const FADE = {
-    outComplete: PHASER_EVENTS.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
-    outStart: PHASER_EVENTS.Cameras.Scene2D.Events.FADE_OUT_START,
-    inStart: PHASER_EVENTS.Cameras.Scene2D.Events.FADE_IN_START,
-};
 
 /**
  * One district scene reads a real map (doc 32 §1/§6, H1).
@@ -751,95 +737,6 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         // Where the station names used to hang, so the one surviving label
         // lands where players already read it from.
         expect(PROMPT_LIFT_PX.target).toBe(30);
-    });
-
-    /**
-     * A camera double with real emitter semantics for the one pair of events
-     * the fade helper listens to — plus `fadeOut`/`fadeIn` that behave the
-     * way `Phaser.Cameras.Scene2D.Effects.Fade` does: ONE effect, and a
-     * `fadeIn` force-restarts it, so the fade-out it replaced never completes.
-     */
-    function fakeCamera() {
-        const listeners = new Map<string, (() => void)[]>();
-        let running: 'out' | 'in' | null = null;
-        const emit = (event: string): void => {
-            const fns = listeners.get(event) ?? [];
-            listeners.set(event, []);
-            for (const fn of fns) fn();
-        };
-        return {
-            fades: { out: 0, in: 0 },
-            once(event: string, fn: () => void) {
-                listeners.set(event, [...(listeners.get(event) ?? []), fn]);
-                return this;
-            },
-            off(event: string, fn: () => void) {
-                listeners.set(event, (listeners.get(event) ?? []).filter(l => l !== fn));
-                return this;
-            },
-            fadeOut(_ms: number) {
-                this.fades.out++;
-                running = 'out';
-                emit(FADE.outStart);
-                return this;
-            },
-            /** The arrival fade at the end of `onCreate`. */
-            fadeIn() {
-                this.fades.in++;
-                running = 'in';
-                emit(FADE.inStart);
-                return this;
-            },
-            /** The effect finishing on its own. */
-            finishFadeOut() {
-                if (running !== 'out') return;
-                running = null;
-                emit(FADE.outComplete);
-            },
-            /** Listeners still subscribed for either fade event. */
-            pending() {
-                return (
-                    (listeners.get(FADE.outComplete) ?? []).length +
-                    (listeners.get(FADE.inStart) ?? []).length
-                );
-            },
-        };
-    }
-
-    it('a fade-out settles even when the arrival fade-in takes the effect over', async () => {
-        // Normal path: the fade runs out and the promise resolves on its own
-        // completion, with both listeners cleaned up behind it.
-        const camera = fakeCamera();
-        let settled = false;
-        const fade = fadeCameraToBlack(camera as never, 300, FADE).then(() => {
-            settled = true;
-        });
-        expect(camera.fades.out).toBe(1);
-        expect(settled).toBe(false);
-        camera.finishFadeOut();
-        await fade;
-        expect(settled).toBe(true);
-        expect(camera.pending()).toBe(0);
-
-        // The regression: `DistrictScene.onCreate` fades the arrival IN as its
-        // last act. A camera owns ONE fade effect and `fadeIn` force-restarts
-        // it, so FADE_OUT_COMPLETE is never emitted for the fade it replaced —
-        // and a promise waiting only on that event never resolves. That wedged
-        // `PlotScene.enterInterior` with `dialogBusy`/`inputLocked` stuck true:
-        // a plot that takes no input again until the page is reloaded.
-        const raced = fakeCamera();
-        let racedSettled = false;
-        const wedged = fadeCameraToBlack(raced as never, 300, FADE).then(() => {
-            racedSettled = true;
-        });
-        raced.fadeIn();
-        await wedged;
-        expect(racedSettled).toBe(true);
-        expect(raced.pending()).toBe(0);
-        // …and the late completion of the fade it replaced settles nothing
-        // twice — the listeners came off with the first one.
-        raced.finishFadeOut();
-        expect(raced.pending()).toBe(0);
     });
 });
 

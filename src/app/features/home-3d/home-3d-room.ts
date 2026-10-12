@@ -116,6 +116,7 @@ export function home3dPieceMesh(
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = `home-3d-${piece.kind}:${piece.instanceId}`;
     mesh.userData['furnitureId'] = piece.furnitureId;
+    mesh.userData['instanceId'] = piece.instanceId;
     if (piece.flipX) mesh.scale.x = -1;
 
     if (piece.kind === 'card' || piece.kind === 'turnaround') {
@@ -211,6 +212,10 @@ export class Home3dRoom {
     private readonly repeats: THREE.Texture[] = [];
     /** The light's colour on the pieces: white indoors, the town's tint in the yard (`setLightTint`). */
     private readonly lightTint = new THREE.Color(0xffffff);
+    /** The standing pieces' meshes by instance id, rebuilt on demand after a `sync`. */
+    private standing: Map<string, THREE.Mesh> | null = null;
+    /** The selection highlight's piece (`setHighlight`), or null. */
+    private highlighted: string | null = null;
     private disposed = false;
 
     constructor(
@@ -250,6 +255,43 @@ export class Home3dRoom {
         return this.cards.map(card => card.mesh);
     }
 
+    /**
+     * The STANDING pieces — cards, turnarounds and boxes — by instance id:
+     * what `Home3dPicker.pickPiece` raycasts before the floor. Decals lie on
+     * the floor or the wall, where the cell pick already lands on them.
+     */
+    standingPieces(): ReadonlyMap<string, THREE.Mesh> {
+        if (!this.standing) {
+            this.standing = new Map();
+            for (const { piece, mesh } of this.pieces.values()) {
+                if (piece.kind === 'card' || piece.kind === 'turnaround' || piece.kind === 'box') this.standing.set(piece.instanceId, mesh);
+            }
+        }
+        return this.standing;
+    }
+
+    /**
+     * Light up one piece, by instance id, or none: its picture brightened by
+     * `HOME_3D.highlight.brighten` over the room's light. A piece re-drawn
+     * (moved, turned) under the same id keeps it.
+     */
+    setHighlight(instanceId: string | null): void {
+        if (this.disposed || instanceId === this.highlighted) return;
+        const before = this.highlighted;
+        this.highlighted = instanceId;
+        for (const visual of this.pieces.values()) {
+            if (visual.piece.instanceId === before || visual.piece.instanceId === instanceId) this.tintPiece(visual);
+        }
+    }
+
+    /** The highlighted piece's id, if it is drawn — for a spec and the probe. */
+    highlightedPiece(): string | null {
+        const id = this.highlighted;
+        if (id === null) return null;
+        for (const { piece } of this.pieces.values()) if (piece.instanceId === id) return id;
+        return null;
+    }
+
     /** The instance ids drawn, in placement order — the e2e probe's view of the room. */
     instanceIds(): string[] {
         return [...this.pieces.values()].map(({ piece }) => piece.instanceId);
@@ -263,6 +305,7 @@ export class Home3dRoom {
      */
     sync(pieces: readonly Home3dPiece[]): void {
         if (this.disposed) return;
+        this.standing = null;
         const wanted = new Map(pieces.map(piece => [pieceKey(piece), piece]));
         for (const [key, visual] of this.pieces) {
             if (wanted.has(key)) continue;
@@ -309,6 +352,7 @@ export class Home3dRoom {
         this.repeats.length = 0;
         this.cards.length = 0;
         this.pieces.clear();
+        this.standing = null;
     }
 
     /**
@@ -372,6 +416,7 @@ export class Home3dRoom {
         const material = visual.mesh.material as THREE.MeshBasicMaterial;
         const base = visual.hasArt && !visual.mesh.userData['artFailed'] ? 0xffffff : visual.piece.tint;
         material.color.set(base).multiply(this.lightTint);
+        if (visual.piece.instanceId === this.highlighted) material.color.multiplyScalar(HOME_3D.highlight.brighten);
     }
 
     private buildFloor(surface: Home3dSurfaceArt): void {
