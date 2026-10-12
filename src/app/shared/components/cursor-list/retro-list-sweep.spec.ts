@@ -61,7 +61,9 @@ const DIALOGS = 'src/app/shared/components/dialog';
 const OVERLAYS = 'src/app/shared/components/overlays';
 
 const SURFACES: readonly Surface[] = [
-    // The two that shipped before this sweep (§6, §6b).
+    // The two that shipped before this sweep (§6, §6b). The register has
+    // been a box of icons since 2026-10-12 (§6f): appPmdIconGrid in its
+    // external-page mode, paged by its store.
     { name: 'dungeon-select-dialog', file: `${DIALOGS}/dungeon-select-dialog/dungeon-select-dialog.component.ts`, windows: true },
     { name: 'team-management-dialog', file: `${DIALOGS}/team-management-dialog/team-management-dialog.component.ts`, windows: true },
     // The sweep (§7b), in the order it was committed.
@@ -108,15 +110,16 @@ describe('retro-list sweep (doc 29 §7b)', () => {
 
             it('windows its rows with one of the TWO patterns, never a third', () => {
                 const lists = count(text, /appPmdCursorList/g);
-                // Two grid helpers, ONE roving model. `appPmdGridWindow`
-                // reports a fit for a list whose data is paged elsewhere (the
-                // register's store); `appPmdIconGrid` owns the window for a
-                // grid of icons over a list already in hand (doc 29 §6c).
-                // Both put `@angular/aria`'s `ngGrid` in charge of the arrows
-                // and the roving tabindex, which is what "never a third"
-                // means — it is about who owns the cursor, not about how many
-                // directives measure a box.
-                const grids = count(text, /appPmdGridWindow|appPmdIconGrid/g);
+                // ONE grid helper, ONE roving model. `appPmdIconGrid` owns
+                // the window for a grid of icons over a list already in hand
+                // (doc 29 §6c) and reports it for a list whose data is paged
+                // elsewhere (the register's store, §6f). `appPmdGridWindow`
+                // did that second job until the register became a box and
+                // was retired with it. Either way `@angular/aria`'s `ngGrid`
+                // owns the arrows and the roving tabindex, which is what
+                // "never a third" means — it is about who owns the cursor,
+                // not about how many directives measure a box.
+                const grids = count(text, /appPmdIconGrid/g);
                 expect(lists + grids, 'windows nothing at all').toBeGreaterThan(0);
             });
 
@@ -179,7 +182,7 @@ describe('retro-list sweep (doc 29 §7b)', () => {
     for (const surface of free) {
         it(`${surface.name}: keeps free scrolling (doc 29 §8)`, () => {
             const text = source(surface);
-            expect(/appPmdCursorList|appPmdGridWindow|appPmdIconGrid/.test(text)).toBe(false);
+            expect(/appPmdCursorList|appPmdIconGrid/.test(text)).toBe(false);
             expect(text).not.toContain('<app-pmd-cursor-rail');
         });
     }

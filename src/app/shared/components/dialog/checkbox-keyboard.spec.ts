@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { TranslateService } from '@ngx-translate/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DialogService } from '../../../core/services/dialog/dialog.service';
@@ -102,9 +103,9 @@ function accessibleName(box: HTMLInputElement): string {
  * Can a keyboard reach this control at all (2.1.1)?
  *
  * A plain tab stop qualifies. So does `tabindex="-1"` INSIDE a widget that
- * owns a roving tabindex — the register's roster rows are an `@angular/aria`
- * grid, where -1 on the non-cursor controls is the entire point: it is what
- * turns ~300 tab stops into one, and the arrows reach the rest. The check
+ * owns a roving tabindex — an `@angular/aria` grid, where -1 on the
+ * non-cursor controls is the entire point: it is what turned the register's
+ * ~300 tab stops into one, and the arrows reach the rest. The check
  * for that case is the grid's own invariant (exactly one stop), because
  * "some other element has tabindex 0" would pass on a broken grid too.
  */
@@ -290,7 +291,14 @@ describe('checkbox keyboard operability', () => {
         });
     });
 
-    describe('Team register — shiny filter, per-member select', () => {
+    /**
+     * The register's ONE checkbox since its roster became a box of icons
+     * (doc 29 §6f, 2026-10-12): the shiny filter. Set free marks cells in a
+     * select mode (toggle buttons with aria-pressed) rather than ticking a
+     * checkbox per row, so the per-member boxes this block used to drive are
+     * gone — the selection itself is fenced in the dialog's own spec.
+     */
+    describe('Team register — shiny filter', () => {
         const roster: PmdRosterEntry[] = [
             {
                 id: 'mon-0001',
@@ -323,6 +331,7 @@ describe('checkbox keyboard operability', () => {
                 providers: [
                     { provide: DialogRef, useValue: { close: () => undefined } },
                     { provide: TranslationService, useValue: transStub },
+                    { provide: TranslateService, useValue: transStub },
                     {
                         provide: SaveService,
                         useValue: {
@@ -363,27 +372,35 @@ describe('checkbox keyboard operability', () => {
             });
         });
 
-        it('selects a roster member with SPACE on its select box', async () => {
+        /** Open the filter disclosure, so its controls are on screen. */
+        async function openFilters(): Promise<HTMLInputElement> {
+            document
+                .querySelector<HTMLElement>('cdk-dialog-container .filter-toggle')!
+                .click();
+            await settle();
+            return boxes('.filter.check input')[0];
+        }
+
+        it('toggles the shiny filter with SPACE', async () => {
             const dialog = openIn(TeamManagementDialogComponent);
             await settle();
-            // mon-0001 is the story anchor and its box is disabled; the
-            // second row is the one a player can actually free.
-            const box = boxes('.select-box:not([disabled])')[0];
+            const box = await openFilters();
             expect(box).toBeTruthy();
             expect(pressSpace(box)).toBe(true);
-            tick();
+            await settle();
             expect(
-                (dialog as unknown as { selected: () => Set<string> }).selected().has('mon-0002'),
+                (dialog as unknown as { store: { filters: () => { shiny: boolean | null } } })
+                    .store.filters().shiny,
             ).toBe(true);
         });
 
         it('is not stolen by the dialog’s own page-turn key handler', async () => {
-            // This dialog installs a CAPTURE-phase document keydown of its
-            // own (PageUp/PageDown). Anything it consumed would never reach
-            // the control, so SPACE has to come back out uncancelled.
+            // The box grid is a page owner (PgUp/PgDn, the triggers).
+            // Anything a page handler consumed would never reach the
+            // control, so SPACE has to come back out uncancelled.
             openIn(TeamManagementDialogComponent);
             await settle();
-            const box = boxes('.select-box:not([disabled])')[0];
+            const box = await openFilters();
             box.focus();
             const event = new KeyboardEvent('keydown', {
                 key: ' ',
@@ -395,17 +412,12 @@ describe('checkbox keyboard operability', () => {
             expect(event.defaultPrevented).toBe(false);
         });
 
-        it('exposes checkbox role, checked state and a name on every box', async () => {
+        it('exposes checkbox role, checked state and a name on its one box', async () => {
             openIn(TeamManagementDialogComponent);
             await settle();
+            await openFilters();
             const found = boxes();
-            // The shiny filter + one select box per FREEABLE member. mon-0001
-            // is the story anchor: its cell states the lock in words instead
-            // of carrying a checkbox that can never be ticked — a natively
-            // disabled control cannot take focus, and a hole in the grid's
-            // first column is worse than no control at all.
-            expect(found.length).toBe(2);
-            expect(boxes('.select-box').length).toBe(roster.length - 1);
+            expect(found.length).toBe(1);
             for (const box of found) expectCheckboxSemantics(box);
         });
     });
