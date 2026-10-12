@@ -83,7 +83,7 @@ export const GUILD_GROUNDS_POIS: readonly DistrictPoi[] = [
             },
         },
     },
-    // The east hedge of the lane that runs up past the yard to the café.
+    // The east hedge of the lane down the yard's east side, by the casino.
     {
         id: 'hedge-east',
         anchor: { x: 695, y: 236 },

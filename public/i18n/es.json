@@ -4128,7 +4128,7 @@
                     },
                     "hedge-east": {
                         "name": "Seto del este",
-                        "1": "Los setos flanquean el sendero hasta el café, y recorrerlo se siente como llegar a algún sitio.",
+                        "1": "Los setos flanquean el sendero del lado este del patio, y recorrerlo se siente como llegar a algún sitio.",
                         "2": "Hay una cinta atada a una rama. A alguien le dijeron que esperara aquí a alguien."
                     },
                     "shade-tree": {
@@ -4162,7 +4162,7 @@
                     },
                     "palm-east": {
                         "name": "Palmera del este",
-                        "1": "Una palmera se alza sobre el camino que baja del pueblo: lo primero que ven los viajeros del campamento.",
+                        "1": "Una palmera se alza junto al camino que baja del pueblo: lo primero que ven los viajeros del campamento.",
                         "2": "Los cocos parecen maduros. Nadie ha descubierto cómo alcanzarlos sin un amigo muy alto."
                     },
                     "plinth-west": {

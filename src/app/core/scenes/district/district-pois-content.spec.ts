@@ -182,6 +182,25 @@ for (const district of DISTRICTS) {
     describe(`${district.map}: points of interest (#1887)`, () => {
         const { stations, talkers, drawn, bodies, anchors, spawn, sceneKey } = layout(district);
         const placed = district.pois.map(poi => ({ poi, at: resolvePoiAnchor(poi, anchors) }));
+        // The floods are the slow part, so each runs once, at collection
+        // time, as `townsfolk-reach.spec.ts` lays its town out.
+        const reach = mapReach(district.fixture, spawn);
+        const before: PromptTarget[] = [...stations, ...talkers];
+        const after: PromptTarget[] = [
+            ...before,
+            ...placed.flatMap(({ poi, at }) => {
+                const row = at ? poiInspectInteractable(sceneKey, poi, at) : null;
+                return row ? [row] : [];
+            }),
+        ];
+        const problems = poiPlacementProblems(district.pois, {
+            map: sceneKey,
+            fixture: district.fixture,
+            spawn,
+            stations,
+            anchors,
+            interactables: talkers.map(row => ({ key: row.key, x: row.x, y: row.y })),
+        });
 
         it('is what the scene mounts, five to eight spots of it', () => {
             const scene = district.scene as { districtPois(): readonly DistrictPoi[] };
@@ -191,16 +210,7 @@ for (const district of DISTRICTS) {
         });
 
         it('passes the placement judge with the whole town registered', () => {
-            expect(
-                poiPlacementProblems(district.pois, {
-                    map: sceneKey,
-                    fixture: district.fixture,
-                    spawn,
-                    stations,
-                    anchors,
-                    interactables: talkers.map(row => ({ key: row.key, x: row.x, y: row.y })),
-                }),
-            ).toEqual([]);
+            expect(problems).toEqual([]);
         });
 
         it(`puts nothing within ${BALANCE.ambientNpcSpacingPx}px of a drawn townsfolk`, () => {
@@ -246,13 +256,6 @@ for (const district of DISTRICTS) {
         });
 
         it('leaves every townsfolk and sitter its best spot', () => {
-            const before: PromptTarget[] = [...stations, ...talkers];
-            const spots = placed.flatMap(({ poi, at }) => {
-                const row = at ? poiInspectInteractable(sceneKey, poi, at) : null;
-                return row ? [row] : [];
-            });
-            const after: PromptTarget[] = [...before, ...spots];
-            const reach = mapReach(district.fixture, spawn);
             for (const row of talkers) {
                 expect(reach.promptSpot(row.key, after), row.key).toEqual(reach.promptSpot(row.key, before));
             }
@@ -262,15 +265,6 @@ for (const district of DISTRICTS) {
             it('keeps the pier the pond is fished from', () => {
                 // `townsfolk-reach.spec.ts`'s check, with the spots added:
                 // every spot on the deck that named the pond still does.
-                const before: PromptTarget[] = [...stations, ...talkers];
-                const after: PromptTarget[] = [
-                    ...before,
-                    ...placed.flatMap(({ poi, at }) => {
-                        const row = at ? poiInspectInteractable(sceneKey, poi, at) : null;
-                        return row ? [row] : [];
-                    }),
-                ];
-                const reach = mapReach(district.fixture, spawn);
                 const deck = PIER_DECK.deck;
                 let onDeck = 0;
                 for (let y = deck.y - 8; y <= deck.y + deck.h - 8; y += 2) {

@@ -5013,7 +5013,7 @@
                     },
                     "hedge-east": {
                         "name": "East Hedgerow",
-                        "1": "Hedges flank the lane up to the café, so walking it feels like arriving somewhere.",
+                        "1": "Hedges flank the lane down the yard's east side, so walking it feels like arriving somewhere.",
                         "2": "A ribbon is tied around one branch. Somebody was told to meet somebody here."
                     },
                     "shade-tree": {
@@ -5047,7 +5047,7 @@
                     },
                     "palm-east": {
                         "name": "East Palm",
-                        "1": "A palm stands over the road down from town: the first thing travellers see of the camp.",
+                        "1": "A palm stands beside the road down from town: the first thing travellers see of the camp.",
                         "2": "The coconuts look ripe. Nobody has worked out how to reach them without a very tall friend."
                     },
                     "plinth-west": {

@@ -62,7 +62,7 @@ export const LANDING_POIS: readonly DistrictPoi[] = [
             },
         },
     },
-    // The palm over the road down from the square, behind the post's sign.
+    // The palm beside the road down from the square, above the post's sign.
     {
         id: 'palm-east',
         anchor: { x: 368, y: 200 },
