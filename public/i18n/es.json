@@ -4122,6 +4122,163 @@
         "town": {
             "talkTo": "Hablar con {{name}}"
         },
+        "townsfolk": {
+            "north": {
+                "Swap_Owner": {
+                    "1": "Antes tenía un puesto de trueque. Tú me traes una cosa y yo te doy otra distinta. Aquí nadie quiso cambiar nada.",
+                    "2": "El puesto del mercado cobra DINERO por las cosas. ¡Dinero! ¿Dónde está la gracia?",
+                    "3": "Si alguna vez encuentras algo brillante y no sabes si lo quieres... Yo sí lo sé. Lo quiero yo."
+                },
+                "Appraisal_Owner": {
+                    "1": "Tráeme lo que sea y te diré cuánto vale. Casi siempre digo «menos de lo que esperabas».",
+                    "2": "Una vez tasé la comida del café. Me pidieron que me fuera. Fui muy justo. Le puse una cifra."
+                },
+                "Locator_Owner": {
+                    "1": "Siempre sé dónde está el norte. Siempre. Es lo único que sé, y lo sé con todas mis fuerzas.",
+                    "2": "La gente me pregunta dónde dejó sus cosas. Les digo: al norte. Acierto más de lo que creerías.",
+                    "3": "El puesto de música de al lado toca en el tono equivocado. No lo puedo demostrar. Lo noto."
+                },
+                "Music_Owner": {
+                    "1": "Cada tarde toco para el césped. El césped no se ha quejado ni una sola vez.",
+                    "2": "Mi vecino dice que desafino. Mi vecino es una roca que señala cosas.",
+                    "3": "El club del césped oeste toca los mismos cuatro golpes toda la noche. ¡Cuatro! Podría enseñarles un quinto."
+                },
+                "Juice_Owner": {
+                    "1": "El zumo lleva su tiempo. Metes una baya en una concha y esperas. A nadie le gusta la parte de esperar.",
+                    "2": "El café del otro lado del césped llama «servicio» a lo que hace. Yo lo llamo prisas.",
+                    "3": "Mis repartidores están ahí detrás. No los distraigas. Ya se distraen solos de sobra."
+                },
+                "NPC_Elder": {
+                    "1": "Cuando era joven, todo esto era hierba. Luego llegó el gremio, y ahora es hierba con un gremio encima.",
+                    "2": "Me siento aquí porque el sol llega primero a esta esquina. Se lo he dicho a todos los que han intentado quitármela.",
+                    "3": "Los jóvenes se van a las mazmorras con la bolsa llena y sin plan. En mis tiempos teníamos un plan. Uno malo. Pero lo teníamos."
+                },
+                "NPC_Food": {
+                    "1": "Busco el sitio perfecto para un pícnic. Este casi lo es. El jaleo del club le hace perder puntos.",
+                    "2": "Alguien se come las manzanas que dejo en el tocón. Tengo sospechas. Sospechas pequeñas y rápidas.",
+                    "3": "Si alguna vez ves el café con una mesa libre, ven a decírmelo. Corriendo."
+                },
+                "NPC_Queen": {
+                    "1": "NO estamos discutiendo. Estamos hablando, a voces, de dónde sentarnos.",
+                    "2": "Treinta años, y sigue escogiendo el asiento de cara al sol. ¡De cara!"
+                },
+                "NPC_King": {
+                    "1": "Ella quiere la sombra. Yo quiero las vistas. Las vistas son todo el sentido de sentarse.",
+                    "2": "No tomes partido. Elijas el bando que elijas, ella te explicará por qué es el equivocado."
+                },
+                "NPC_Nonbeliever": {
+                    "1": "Un gremio. Insignias. Rangos. Es un club con papeleo, eso es lo que es.",
+                    "2": "Todos dicen que el pueblo está olvidando cosas. Yo olvido cosas todo el rato. Nadie me escribe una canción.",
+                    "3": "...Vale. Una vez fui a mirar el tablón. Solo por ver. No se lo digas a nadie."
+                },
+                "NPC_Treasure": {
+                    "1": "La primavera pasada enterré algo en este césped. Estoy casi seguro de que fue en este.",
+                    "2": "Un tesoro no es más que algo que esperó lo suficiente. Yo soy muy paciente. Con las cosas.",
+                    "3": "El almacén del bar de zumos dice que les «tomé prestada» una caja. La estaba guardando. En otro sitio."
+                },
+                "NPC_Broke": {
+                    "1": "Esta mañana tenía dinero. Luego el casino tenía dinero esta mañana.",
+                    "2": "¿Te sobra algo de cambio? Tengo una apuesta segura. ...La misma apuesta segura que ayer."
+                },
+                "NPC_Hesitant": {
+                    "1": "Voy a unirme al gremio. Hoy. Seguramente hoy.",
+                    "2": "¿Y si me preguntan para qué valgo? Valgo para estar a punto de unirme al gremio.",
+                    "3": "¿Entraste en una mazmorra? ¿A propósito? ...¿Cómo fue? No, no me lo cuentes. Sí, cuéntamelo."
+                },
+                "NPC_Settling": {
+                    "1": "Me mudé aquí la semana pasada. Todo el mundo sabe dónde está cada cosa menos yo.",
+                    "2": "En mi tierra las noches eran más oscuras. Aquí las luces del club entran por mi ventana. Empieza a gustarme. No se lo digas."
+                },
+                "NPC_Interactive": {
+                    "1": "El dojo acepta a todo el que llegue. Yo llegué. Me dijeron que volviera con un cinturón.",
+                    "2": "Soy el más simpático de estos terrenos. Pregunta a quien quieras. Venga, pregunta. Te espero aquí mismo.",
+                    "3": "La puerta del gremio siempre está abierta. Nadie la cierra nunca. Me molesta más de lo que debería."
+                },
+                "NPC_Solo": {
+                    "1": "Yo exploro solo. Los equipos te frenan. Los equipos también llevan la comida, cosa que siempre olvido.",
+                    "2": "Los de las mesas se pasan el día jugando. Les he ganado a todos. ...En mi cabeza."
+                },
+                "NPC_Storehouse": {
+                    "1": "Guardo el almacén del bar de zumos. Todo entra. Parte vuelve a salir.",
+                    "2": "Los dos de atrás deberían estar repartiendo. Llevan a punto de salir desde el desayuno.",
+                    "3": "Alguien «tomó prestada» una caja. Pregúntale al cazatesoros del césped este dónde la está «guardando»."
+                },
+                "Family_Sister": {
+                    "1": "¡Es nuestro pícnic! Ha venido toda la familia. Hasta la abuela, y eso que odia la caminata.",
+                    "2": "Mi hermano dice que aguanta la respiración más que yo. Vive en el agua. Eso es trampa."
+                },
+                "Family_Mother": {
+                    "1": "Seis de nosotros y una sola manta. Cada año digo que necesitamos una manta más grande.",
+                    "2": "La pareja del camino discute tan alto que los bocadillos se ponen duros."
+                },
+                "Family_Father": {
+                    "1": "Yo preparé la comida. Nadie la ha tocado. Todos esperan la tarta de la abuela.",
+                    "2": "Nuestra mascota mordió una vez el tablón del gremio. De eso no se habla."
+                },
+                "Family_Brother": {
+                    "1": "No me he perdido. Son los demás los que se han alejado de mí.",
+                    "2": "¿Quieres ver cuánto aguanto sin respirar? ...Mm mm mmm mm..."
+                },
+                "Family_Grandma": {
+                    "1": "Siéntate, siéntate. ¿Has comido? No has comido. En este pueblo no come nadie.",
+                    "2": "Vengo a este césped desde antes de que existiera el café. El café debería estar agradecido.",
+                    "3": "Nuestra mascota da miedo, pero es un trozo de pan. Llora en las bodas."
+                }
+            },
+            "south": {
+                "NPC_Entrance": {
+                    "1": "El camino a la plaza va por allí. La playa, por aquí. No hay más direcciones.",
+                    "2": "Yo vigilo el camino. Pasa el correo, pasan viajeros. El correo es más interesante.",
+                    "3": "El jefe de correos me grita por plantarme en el camino. No estoy EN el camino. Estoy al lado."
+                },
+                "NPC_Unlucky": {
+                    "1": "Encontré una moneda en la playa. Se me cayó al mar. Lo de siempre.",
+                    "2": "Cada vez que pesco en el muelle, se llevan el cebo y me dejan el anzuelo. Cada vez.",
+                    "3": "Subió la marea mientras echaba la siesta. Yo estoy bien. Mi comida no."
+                },
+                "NPC_Coast": {
+                    "1": "El viento del mar te lo cuenta todo. Hoy dice: peces.",
+                    "2": "Una vez fui en el ferri. Sé volar. Era una cuestión de principios."
+                },
+                "NPC_Steel_1": {
+                    "1": "Soy lo más duro de esta playa. Pregúntale a él. Te lo discutirá. Se equivoca.",
+                    "2": "¿Pulirme? Yo no me pulo. Soy así de natural."
+                },
+                "NPC_Steel_2": {
+                    "1": "Él es largo. Yo soy afilado. Ser largo no es ninguna virtud.",
+                    "2": "Yo me pulo dos veces al día. Uno de los dos se toma en serio eso de ser de acero."
+                }
+            },
+            "species": {
+                "rattata": {
+                    "1": "¡Tú la llevas! ...Ah, que no conoces el juego. No pasa nada, la sigues llevando.",
+                    "2": "Soy más rápido que mi amigo. Mi amigo es más rápido en las curvas. Todos los céspedes del pueblo tienen curvas.",
+                    "3": "Jugamos en todos los céspedes del pueblo. La playa es el mejor. Caerse en la arena no cuenta."
+                },
+                "zigzagoon": {
+                    "1": "No sé correr en línea recta. Pero corro muy rápido. En todas las direcciones.",
+                    "2": "Mi amigo dice que ir en zigzag es trampa. Mi amigo nunca me ha pillado.",
+                    "3": "Encontré un botón. Encontré una concha. ¡Te encontré a ti! ¿Ahora jugamos al escondite?"
+                }
+            },
+            "yard": {
+                "chess": {
+                    "1": "Siéntate si vas a jugar. Yo ya he empezado. Empecé cuando entraste.",
+                    "2": "El pájaro de la otra mesa da consejos. En cada jugada. En partidas en las que ni juega.",
+                    "3": "No juego para ganar. Juego para descubrir dónde pierdo. Lleva su tiempo."
+                },
+                "gummi": {
+                    "1": "¡Sip, sip! ¿Quieres jugar? ¡Ya he calentado! Creo. ¿Cómo se calienta para esto?",
+                    "2": "Esta mañana perdí cuatro seguidas. ¡Cada una estuvo un poquito más cerca! Creo.",
+                    "3": "Siéntate enfrente y te enseño todo lo que sé. No es mucho. Pero es muy divertido."
+                },
+                "memory": {
+                    "1": "No estoy jugando. Estoy ESPERANDO. Para jugar. Con mucha paciencia. Cuac.",
+                    "2": "Recuerdo dónde está cada carta. Lo recuerdo EN VOZ ALTA. Me han pedido que pare.",
+                    "3": "El del tablero de ajedrez piensa demasiado. Nadie debería pensar tanto. Es de mala educación."
+                }
+            }
+        },
         "emote": {
             "emoji": {
                 "heart": "Corazón",
