@@ -1,3 +1,4 @@
+import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import type { RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
 import { resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
@@ -1991,6 +1992,7 @@ export class TurnEngine implements TurnEngineContext {
             at,
             goal,
             pos => this.isWalkableFor(keeper, pos) && free(pos),
+            movementWallBlocker(keeper, this),
         );
         if (!step || !this.canMoveTo(keeper, step)) return null;
         return {
@@ -3515,6 +3517,7 @@ export class TurnEngine implements TurnEngineContext {
         // in reach (`STATUS_ACTIONS`).
         if (walkBlocker(entity)) return false;
         if (!this.isWalkableFor(entity, pos)) return false;
+        if (!movementCornersClear(entity.position, pos, movementWallBlocker(entity, this))) return false;
 
         // Mission clients are solid (2026-07-15): characters never share a
         // tile, so rescues trigger from an ADJACENT tile instead of by
