@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { homeCraftingOpening, resolveHomeInteract } from '../../../shared/lib/home/home-interact';
-import type { RoomLayout } from '../../../shared/lib/home/placement';
+import { EXTERIOR_ID, type RoomLayout } from '../../../shared/lib/home/placement';
 import { PlotScene } from './plot.scene';
 import { DistrictScene } from '../district/district.scene';
 
@@ -91,6 +91,8 @@ describe('dedicated base room input', () => {
 
 const staging = PlotScene.prototype as unknown as {
     mountRoom(): Promise<void>;
+    leaveInterior(): Promise<void>;
+    handoffInterior(fade: () => Promise<void>, preserve: () => void, transition: () => Promise<void>): Promise<void>;
     onDistrictCreate(): Promise<void>;
     onDistrictReady(): Promise<void>;
     loadAnimatedProps(room: RoomLayout): Promise<boolean>;
@@ -232,4 +234,49 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         }
     });
 
+
+    describe('a failed exit from the room re-arms walk', () => {
+        function exiting(opts: { active?: boolean; room?: RoomLayout } = {}) {
+            const order: string[] = [];
+            const subject = {
+                roomScene: true, departing: false, restaging: false, houseOpen: true,
+                scene: { isActive: () => opts.active ?? true },
+                player: { inputLocked: false },
+                suspendOutdoorLighting: vi.fn(), resumeOutdoorLighting: vi.fn(),
+                home3dWalk: {
+                    leaveRoom: vi.fn(() => { order.push('leave'); return Promise.resolve(); }),
+                    enterRoom: vi.fn(() => order.push('enter')),
+                },
+                editor: { setInsideHouse: vi.fn() },
+                visits: { readOnly: () => false },
+                viewRoom: () => opts.room ?? room,
+                fadeOut: () => Promise.resolve(),
+                transitionTo: vi.fn(() => Promise.reject(new Error('transition failed'))),
+                cameras: { main: { fadeIn: vi.fn() } },
+                // The real handoff: its catch is the subject.
+                handoffInterior: staging.handoffInterior,
+            };
+            return { subject, order };
+        }
+
+        it('walk comes back after leaveRoom took it down, and the walker is free again', async () => {
+            const { subject, order } = exiting();
+            await expect(staging.leaveInterior.call(subject)).rejects.toThrow('transition failed');
+            expect(order).toEqual(['leave', 'enter']);
+            expect(subject.home3dWalk.enterRoom).toHaveBeenCalledOnce();
+            expect(subject.departing).toBe(false);
+            expect(subject.player.inputLocked).toBe(false);
+            expect(subject.editor.setInsideHouse).toHaveBeenLastCalledWith(true);
+            expect(subject.resumeOutdoorLighting).not.toHaveBeenCalled();
+        });
+
+        it('not for a scene that is gone, nor for the yard, which never armed walk', async () => {
+            const gone = exiting({ active: false });
+            await expect(staging.leaveInterior.call(gone.subject)).rejects.toThrow('transition failed');
+            expect(gone.subject.home3dWalk.enterRoom).not.toHaveBeenCalled();
+            const yard = exiting({ room: { id: EXTERIOR_ID, w: 8, h: 6, placed: [] } });
+            await expect(staging.leaveInterior.call(yard.subject)).rejects.toThrow('transition failed');
+            expect(yard.subject.home3dWalk.enterRoom).not.toHaveBeenCalled();
+        });
+    });
 });
