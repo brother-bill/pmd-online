@@ -1790,9 +1790,10 @@ export class HomeEditorComponent {
      */
     protected back(): void {
         // In 3D, back is the way to the 2D editor — which stays open, with
-        // the piece still in hand (ticket #1583, step 3).
+        // the piece still in hand (ticket #1583, step 3). It stores nothing:
+        // only the toggle remembers a view, so walk mode comes back after.
         if (this.docked()) {
-            void this.home3d.show2d();
+            void this.home3d.close();
             return;
         }
         if (this.store.lifting()) {

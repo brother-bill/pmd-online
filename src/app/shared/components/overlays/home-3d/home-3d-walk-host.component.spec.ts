@@ -15,11 +15,12 @@ async function render() {
     const binding = signal('Shift+H');
     const detach = vi.fn();
     const input = vi.fn(() => binding());
+    const walk = { isOpen: open, interrupted: signal(false), attach: () => detach, to2d: vi.fn(), contextLost: vi.fn(), dismissInterruption: vi.fn() };
     TestBed.configureTestingModule({
         imports: [Home3dWalkHostComponent],
         deferBlockBehavior: DeferBlockBehavior.Manual,
         providers: [
-            { provide: Home3dWalkService, useValue: { isOpen: open, interrupted: signal(false), attach: () => detach, to2d: vi.fn(), contextLost: vi.fn() } },
+            { provide: Home3dWalkService, useValue: walk },
             { provide: InputDeviceService, useValue: { binding: input } },
             { provide: TranslationService, useValue: { instant: (key: string, params?: { binding: string }) => `${key}${params ? ` ${params.binding}` : ''}` } },
         ],
@@ -34,7 +35,7 @@ async function render() {
         fixture.componentInstance['mounted']();
         fixture.detectChanges();
     };
-    return { fixture, open, binding, input, detach, hint, el, mounted };
+    return { fixture, open, binding, input, detach, hint, el, mounted, walk };
 }
 
 describe('Home3dWalkHostComponent hint', () => {
@@ -99,6 +100,16 @@ describe('Home3dWalkHostComponent hint', () => {
         // Not the browser's black: nothing above the host sets a colour.
         expect(getComputedStyle(el).color).toBe('rgb(255, 255, 255)');
         expect(getComputedStyle(el.querySelector('[role="alert"]')!).color).toBe('rgb(255, 255, 255)');
+    });
+
+    it("the lost-context alert's button only dismisses it — it stores no 2D choice", async () => {
+        const { fixture, open, el, walk } = await render();
+        open.set(false);
+        walk.interrupted.set(true);
+        fixture.detectChanges();
+        el.querySelector<HTMLButtonElement>('.interrupted button')!.click();
+        expect(walk.dismissInterruption).toHaveBeenCalledOnce();
+        expect(walk.to2d).not.toHaveBeenCalled();
     });
 
     it('dismisses and detaches when the host is destroyed', async () => {

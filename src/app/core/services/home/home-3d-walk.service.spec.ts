@@ -139,17 +139,52 @@ describe('Home3dWalkService', () => {
         expect(settled).toHaveBeenCalledOnce();
     });
 
-    it('a lost context returns to 2D with an alert and can be dismissed', () => {
+    it('a lost context closes walk for the visit with an alert, and stores nothing', () => {
         const { walk, preference, flush } = setup();
         walk.enterRoom();
         flush();
         walk.contextLost();
         flush();
         expect(walk.isOpen()).toBe(false);
-        expect(preference.renderer()).toBe('2d');
         expect(walk.interrupted()).toBe(true);
-        walk.to2d();
+        expect(preference.choice()).toBeNull();
+        expect(preference.renderer()).toBe('3d');
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
+        // The alert goes; the room stays 2D until the visit ends, still unstored.
+        walk.dismissInterruption();
+        flush();
         expect(walk.interrupted()).toBe(false);
+        expect(walk.isOpen()).toBe(false);
+        expect(preference.choice()).toBeNull();
+    });
+
+    it('a lost context leaves a stored 3D choice as it was, and the next visit walks in 3D again', async () => {
+        localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '3d');
+        const { walk, preference, flush } = setup();
+        walk.enterRoom();
+        flush();
+        walk.contextLost();
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        expect(preference.choice()).toBe('3d');
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
+        await walk.leaveRoom();
+        walk.enterRoom();
+        flush();
+        expect(walk.isOpen()).toBe(true);
+    });
+
+    it('after a lost context the toggle leads to 3D, the view not on screen', () => {
+        const { walk, preference, flush } = setup();
+        walk.enterRoom();
+        flush();
+        walk.contextLost();
+        flush();
+        walk.toggle();
+        flush();
+        expect(preference.choice()).toBe('3d');
+        expect(walk.interrupted()).toBe(false);
+        expect(walk.isOpen()).toBe(true);
     });
 });
 

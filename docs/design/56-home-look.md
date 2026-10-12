@@ -235,7 +235,13 @@ opens in 3D for a player who has never chosen.**
   view key (J by default) lead back too.
   The choice is stored in `localStorage` `pmd:home-renderer`
   (`HomeRendererPreferenceService`), never in the save or on the wire, and
-  only when the player presses the toggle. With nothing stored the editor
+  only when the player presses the toggle. Exactly these routes store:
+  the editor's "3D view" button, the 3D bar's "2D view" button, walk
+  mode's "2D view" chip, and the J / L3 binding (in the editor, in the 3D
+  view, or in the room). Nothing else does: not Escape or B out of the 3D
+  view, not a lost GPU context, and not the button on the lost-context
+  alert, which only acknowledges it (walk mode stays closed for the rest of
+  that room visit). With nothing stored the editor
   opens in 3D; a stored choice wins once made. The 3D chunk is still fetched
   only when the editor opens. On a device that
   fails the gate (`core/services/home/home-3d-capability.ts`: save-data, or no
@@ -285,7 +291,10 @@ down and its live region goes quiet. No rule moved into the view.
   Every gesture has a named camera button (2.5.7), and the touch d-pad
   stays.
 - **Escape and B** go back to 2D with the editor still open and the piece
-  still in hand; focus returns to the "3D view" button.
+  still in hand; focus returns to the "3D view" button. They store
+  nothing (`Home3dOverlayService.close()`, not `show2d()`), so closing the
+  editor afterwards returns to walk mode, and the next editor opens in 3D
+  again. Only the "2D view" button and J / L3 remember 2D.
 
 **Why the camera is not on Q/E/R (owner decision, 2026-10-06).** The brief
 for step 3 asked for Q/E to rotate the camera and R to recentre it. In the

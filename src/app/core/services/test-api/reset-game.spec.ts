@@ -319,7 +319,12 @@ describe('installed resetGame lifecycle', () => {
             onCreate: async () => { await opened; h.order.push('old-walk-write'); },
         });
         BaseScene.prototype.create.call(h.hub);
-        const walk = Object.assign(view, { inside: signal(true), interrupted: signal(false) }) as unknown as Home3dWalkService;
+        const walk = Object.assign(view, {
+            inside: signal(true),
+            lost: signal(false),
+            interrupted: signal(false),
+            recover: Home3dWalkService.prototype['recover'],
+        }) as unknown as Home3dWalkService;
         const leaveRoom = vi.fn(() => Home3dWalkService.prototype.leaveRoom.call(walk));
         Object.assign(h.service, { home3dWalk: { leaveRoom } });
         const reset = h.reset();
