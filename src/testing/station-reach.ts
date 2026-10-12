@@ -53,13 +53,19 @@ import type { ColliderSpec, Facing, MapPoint, MapRect } from '../app/core/scenes
  * The colliders above are the WHOLE of what is solid outdoors. That is a
  * claim about the game, not a modelling choice, and it is true today: the
  * only Arcade bodies a district ever creates are the map's own obstacle
- * objects (`buildColliders`) and the walker's own 16×16 (`HubWorldPlayer`).
- * No keeper, ghost, prop or townsfolk has one.
+ * objects (`buildColliders`), the walker's own 16×16 (`HubWorldPlayer`) and
+ * the declared prop footprints below. No keeper, ghost or townsfolk has one.
  *
  * **Give any of them a body and this file goes quietly optimistic** — it
  * would keep reporting a town that is fully walkable while the real one had
  * grown a wall the flood never saw. So a runtime body must arrive here in the
  * same change that creates it, as extra colliders passed into `mapReach`.
+ *
+ * One family does: a point of interest's prop may declare a `solid`
+ * footprint (`district/district-poi.ts`), which the scene adds to its
+ * obstacle group. Those rects are `mapReach`'s / `reachGrid`'s `extra`
+ * argument, and `poi-placement.ts` is what passes them — a map's POI spec
+ * floods with them added and proves every station is still reachable.
  *
  * The keeper place-swap (`district/keeper-swap.ts`, owner 2026-09-20)
  * deliberately does NOT add one: a swap changes who is standing where, never
@@ -319,8 +325,13 @@ export function reachGrid(
     fixture: ObstacleFixture,
     spawn: MapPoint,
     body: WalkerBodyBox = DEFAULT_BODY,
+    extra: readonly MapRect[] = [],
 ): ReachGrid {
-    const { mapWidth: mapW, mapHeight: mapH, colliders } = fixture;
+    const { mapWidth: mapW, mapHeight: mapH } = fixture;
+    const colliders: ColliderSpec[] = [
+        ...fixture.colliders,
+        ...extra.map(rect => ({ kind: 'rect' as const, ...rect })),
+    ];
     const { dx: BODY_DX, dy: BODY_DY, halfWidth, halfHeight } = body;
 
     /** Does the body centred here overlap a collider or leave the map? */
@@ -406,13 +417,18 @@ export function reachGrid(
  * `body` is the walker's box, defaulting to the one a 32×32 frame gives.
  * Pass `walkerBodyBox(width, height)` for a real roster frame to ask the
  * question for a species of that size; see this file's header.
+ *
+ * `extra` is solid ground the map's own layer does not carry — a point of
+ * interest's prop footprints (`poiSolidRects`), each a rect in map px —
+ * flooded exactly like the fixture's own rects.
  */
 export function mapReach(
     fixture: ObstacleFixture,
     spawn: MapPoint,
     body: WalkerBodyBox = DEFAULT_BODY,
+    extra: readonly MapRect[] = [],
 ): MapReach {
-    const grid = reachGrid(fixture, spawn, body);
+    const grid = reachGrid(fixture, spawn, body, extra);
     const { blocked, cellAt, open, cols, rows } = grid;
     const { dx: BODY_DX, dy: BODY_DY, halfWidth, halfHeight } = body;
 

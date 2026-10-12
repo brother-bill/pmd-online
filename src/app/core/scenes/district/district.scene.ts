@@ -72,6 +72,10 @@ import {
     runInteractable,
     sitterInteractable,
 } from './district-interactables';
+import { mountDistrictPois } from './district-poi';
+import type { DistrictPoi, PlacedPoiNpc } from './district-poi';
+import type { DistrictPropSet } from './district-props';
+import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { ServerClock } from '../../services/clock/server-clock.service';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
 import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
@@ -174,6 +178,8 @@ export interface DistrictInteractableBody extends DistrictStationNpc {
  * - `onDistrictPreload()` — extra art for this map;
  * - `onDistrictCreate()` — props, stations, stores (the player, colliders and
  *   camera all exist by now);
+ * - `districtPois()` — this map's points of interest (`district-poi.ts`),
+ *   mounted right after `onDistrictCreate` and not waited for;
  * - `onDistrictReady()` — input handlers and extra update listeners, after the
  *   prompt and the exits are live and just before the scene fades in.
  *
@@ -306,6 +312,15 @@ export abstract class DistrictScene extends BaseScene {
     /** The bubbles and emote stage an `emote` row plays on, made on first use. */
     private interactableBubbles?: ChatBubbleManager;
     private interactableEmotes?: EmoteStage;
+    /**
+     * The `objects/` sheets a point of interest's props are drawn from. Its
+     * own name: the maps that draw their own dressing keep a private
+     * `sheetLoader`, and it is the same root service either way.
+     */
+    private readonly poiSheets = inject(SheetLoaderService);
+    /** This visit's point-of-interest art and townsfolk (`districtPois`). */
+    private poiProps?: DistrictPropSet;
+    private readonly poiNpcs: DistrictInteractableBody[] = [];
 
     /** True while a scripted scene owns input (gates stations and exits). */
     protected cutsceneActive = false;
@@ -371,6 +386,10 @@ export abstract class DistrictScene extends BaseScene {
 
     override onPreload(): void {
         if (!this.resolvesDescriptorLate) this.queueDistrictAssets(this.descriptor);
+        // A map with points of interest needs the objects manifest to name
+        // their art by; every outdoor map queues it already, and this skips
+        // whatever is held.
+        if (this.districtPois().length > 0) this.poiSheets.preloadManifests(this, ['objects']);
         this.onDistrictPreload();
     }
 
@@ -499,6 +518,8 @@ export abstract class DistrictScene extends BaseScene {
             this.swappableKeepers.clear();
             this.keeperSwapping = false;
             this.clearInteractables();
+            this.poiProps = undefined;
+            this.poiNpcs.length = 0;
             this.resetVisitState();
 
             // The Tab / START menu (doc 08) opens on every town map, not just the
@@ -578,6 +599,10 @@ export abstract class DistrictScene extends BaseScene {
 
             await this.onDistrictCreate();
             if (!alive()) return;
+            // …then this map's points of interest, on the terms the townsfolk
+            // already have: the map works without any of them, and each is an
+            // atlas fetch, so nothing waits on them.
+            void this.trackDebugLifecycle(this.mountPois(alive), false, 'points of interest');
 
             this.interactPrompt = this.addDistrictText(0, 0, '', 12, { color: '#ffd54f' })
                 .setOrigin(0.5, 1)
@@ -687,6 +712,90 @@ export abstract class DistrictScene extends BaseScene {
 
     /** Props, stations and stores — the player and camera already exist. */
     protected async onDistrictCreate(): Promise<void> {}
+
+    /**
+     * This map's points of interest (`district-poi.ts`): props, townsfolk and
+     * things to inspect, as rows. Each map lists its own in a file beside its
+     * stations and returns them here; `src/testing/poi-placement.ts` is the
+     * spec-side judge of where they stand.
+     */
+    protected districtPois(): readonly DistrictPoi[] {
+        return [];
+    }
+
+    /**
+     * Mount `districtPois()` for this visit. Footprints join the obstacle
+     * group, so the walker's existing collider bumps into them; townsfolk
+     * stand up the way a sitter does and register as interactables once
+     * drawn. See `mountDistrictPois` for the order.
+     */
+    private async mountPois(alive: () => boolean): Promise<void> {
+        const pois = this.districtPois();
+        if (pois.length === 0) return;
+        if (!this.poiSheets.isReady('objects')) this.poiSheets.initFromCache(this, ['objects']);
+        const props = await mountDistrictPois<DistrictInteractableBody>(this, pois, {
+            map: this.descriptor.key,
+            anchors: this.map.anchors,
+            loader: this.poiSheets,
+            reducedMotion: prefersReducedMotion(),
+            alive,
+            addSolid: rect => this.addPoiSolid(rect),
+            addInteractable: (def, body) => this.addInteractable(def, body),
+            standNpc: placed => this.standPoiNpc(placed, alive),
+        });
+        if (alive()) this.poiProps = props;
+    }
+
+    /** One footprint, as the map's own rect colliders are built. */
+    private addPoiSolid(rect: MapRect): void {
+        if (!this.obstacles) return;
+        const collider = this.add.rectangle(
+            rect.x + rect.w / 2,
+            rect.y + rect.h / 2,
+            rect.w,
+            rect.h,
+            0xff0000,
+            0,
+        );
+        this.physics.add.existing(collider, true);
+        this.obstacles.add(collider);
+    }
+
+    /**
+     * One point-of-interest townsfolk: one Idle group like a sitter (they
+     * stand; nobody walks them), y-sorted by their feet, no collider. Null
+     * when they could not be drawn — silent, the way every townsfolk is.
+     */
+    private async standPoiNpc(
+        placed: PlacedPoiNpc,
+        alive: () => boolean,
+    ): Promise<DistrictInteractableBody | null> {
+        const { npc, x, y } = placed;
+        try {
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                String(npc.dexNo).padStart(4, '0'),
+                npc.species,
+                { animations: HUB_STATION_ANIMATIONS },
+            );
+            if (!manager || !alive()) return null;
+            const driver = new PMDAnimationDriver(this, manager);
+            const sprites = driver.initSprites(x, y);
+            driver.ensureAnimations();
+            driver.setIdle(npc.facing);
+            sortMonByFeet(sprites.sprite, sprites.shadow);
+            // Arriving mid-cutscene, they wait in the wings with the sitters.
+            if (this.cutsceneActive) {
+                sprites.sprite.setVisible(false);
+                sprites.shadow.setVisible(false);
+            }
+            const body = { ...sprites, driver, facing: npc.facing };
+            this.poiNpcs.push(body);
+            return body;
+        } catch {
+            return null;
+        }
+    }
 
     /** Input handlers and extra update listeners, just before the fade-in. */
     protected async onDistrictReady(): Promise<void> {}
@@ -1141,7 +1250,8 @@ export abstract class DistrictScene extends BaseScene {
      * the chair the first one is already in.
      */
     protected setStationSittersVisible(visible: boolean): void {
-        for (const sitter of this.stationSitters.values()) {
+        // A point of interest's townsfolk step out with them.
+        for (const sitter of [...this.stationSitters.values(), ...this.poiNpcs]) {
             sitter.sprite.setVisible(visible);
             sitter.shadow.setVisible(visible);
         }
@@ -2017,6 +2127,9 @@ export abstract class DistrictScene extends BaseScene {
         this.stationNpcs.clear();
         this.stationSitters.clear();
         this.clearInteractables();
+        this.poiProps?.destroy();
+        this.poiProps = undefined;
+        this.poiNpcs.length = 0;
         this.swappableKeepers.clear();
         this.keeperSwapping = false;
         this.ghostLayer?.reset();
