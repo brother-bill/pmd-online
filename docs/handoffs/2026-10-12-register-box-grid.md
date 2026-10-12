@@ -110,8 +110,7 @@ From `apps/pmd-online/`:
   memory.
 - `pnpm run typecheck` passes.
 - `pnpm run validate:story-keys`: 4154 keys, 0 warnings.
-- Full `pnpm run test`: 813 files, 12,073 tests green before the last two
-  small fixes. The final full run is reported in the job's closing message.
+- Full `pnpm run test`: 813 files, 12,074 tests, all green.
 - Built-app probe (e2e build, 41-Pokémon roster):
   - 1920×1080: 7×2 window, Page 1/3, pane beside the box, 0 cells clipped;
   - 390×844: 5×6 window, Page 1/2, pane below the box, 0 cells clipped;
