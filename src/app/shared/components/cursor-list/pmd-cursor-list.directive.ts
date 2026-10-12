@@ -189,8 +189,8 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
      * back. So the event is left entirely alone — not prevented, not
      * stopped — and reaches the overlay's own `document:keydown`.
      *
-     * This is the same seam `PmdGridWindowDirective` spends its `(declined)`
-     * output on. Stated as a mode rather than an output because there is no
+     * This is the same seam `PmdIconGridDirective` hands a clamped arrow to
+     * `DialogService.walkFocus` through. Stated as a mode rather than an output because there is no
      * honest way to ask an Angular output whether anybody is listening, and
      * "declined into the void" is precisely the keyboard trap above.
      *

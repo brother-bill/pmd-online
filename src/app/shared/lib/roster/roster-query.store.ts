@@ -1,4 +1,5 @@
 import { computed, signal } from '@angular/core';
+import type { WritableSignal } from '@angular/core';
 import { BALANCE } from '../../config/balance.config';
 import {
     applyRosterQuery,
@@ -35,7 +36,7 @@ export class RosterQueryStore {
     private readonly _page = signal(0);
     private readonly _pageSize = signal<number>(BALANCE.rosterPageSize);
     private readonly _sort = signal<RosterSort>('recruited-desc');
-    private readonly _filters = signal<RosterFilters>(defaultRosterFilters());
+    private readonly _filters: WritableSignal<RosterFilters>;
     private readonly _result = signal<RosterPage>(EMPTY_PAGE);
     private readonly _loading = signal(false);
     /** Guards against an older in-flight load overwriting a newer one. */
@@ -55,7 +56,21 @@ export class RosterQueryStore {
     readonly hasPrev = computed(() => this._result().page > 0);
     readonly hasNext = computed(() => this._result().page < this._result().pageCount - 1);
 
-    constructor(private readonly source: RosterQuerySource) {}
+    /**
+     * The filters this view starts from and `clearFilters` returns to. The
+     * register's box is the roster's storage shelf (`shelf: 'storage'`, its
+     * party is a strip of its own), so "clear" must not pour the party back
+     * into it.
+     */
+    readonly baseFilters: RosterFilters;
+
+    constructor(
+        private readonly source: RosterQuerySource,
+        base: Partial<RosterFilters> = {},
+    ) {
+        this.baseFilters = { ...defaultRosterFilters(), ...base };
+        this._filters = signal(this.baseFilters);
+    }
 
     /** An in-memory source — the default for specs and offline fallbacks. */
     static fromEntries(entries: readonly PmdRosterEntry[]): RosterQueryStore {
@@ -132,7 +147,7 @@ export class RosterQueryStore {
     }
 
     async clearFilters(): Promise<void> {
-        this._filters.set(defaultRosterFilters());
+        this._filters.set(this.baseFilters);
         this._page.set(0);
         await this.reload();
     }

@@ -4,9 +4,9 @@
  *
  * Extracted rather than duplicated: `PmdCursorListDirective` uses it for
  * `pageSize="auto"` (it windows an array it already holds) and
- * `PmdGridWindowDirective` uses it to size a DATA page (the register, whose
- * rows come a page at a time out of `RosterQueryStore`). Two consumers, two
- * very different lists, but exactly one set of pixel traps — and each of the
+ * `PmdIconGridDirective` uses it for the rows of a grid of icons — including
+ * the register's box, whose window becomes a DATA page out of
+ * `RosterQueryStore` (doc 29 §6f). Two consumers, two very different lists, but exactly one set of pixel traps — and each of the
  * three below produced a visible bug before it was written down:
  *
  * **Stride, not row height.** Rows carry a bottom margin; the space a row
