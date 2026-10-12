@@ -103,9 +103,15 @@ export function defaultRosterFilters(): RosterFilters {
  * away behind a disclosure has to say on the closed control how many are in
  * force — "Filters (2)" is the only thing standing between a collapsed panel
  * and a player wondering why their Pokémon is missing.
+ *
+ * Counted against `base` — a view's own resting state. The register's box
+ * is `shelf: 'storage'` before the player touches anything, and a filter
+ * the player did not set is not one the closed control should count.
  */
-export function activeFilterCount(filters: RosterFilters): number {
-    const base = defaultRosterFilters();
+export function activeFilterCount(
+    filters: RosterFilters,
+    base: RosterFilters = defaultRosterFilters(),
+): number {
     return (Object.keys(base) as (keyof RosterFilters)[]).filter(
         key => filters[key] !== base[key],
     ).length;

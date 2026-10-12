@@ -257,8 +257,8 @@ async function measureDungeonGate(page) {
             res.team = await measureStation(
                 page,
                 'team',
-                [['roster', '.roster-list']],
-                '.roster-list .member:not(.empty)',
+                [['roster', '.box-grid']],
+                '.box-grid .icon',
             );
             res.gate = await measureDungeonGate(page);
             // …and again with the pit and the weekly raid open, which pins

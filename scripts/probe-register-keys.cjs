@@ -14,6 +14,13 @@
  * has no layout (so no measured window) and no browser tab order (so "one
  * press to the footer" is a simulation there and a fact here). Exit code is
  * 1 if any check fails.
+ *
+ * STALE since 2026-10-12: it walks the ROW markup (.roster-list, .row-open,
+ * a Set-free checkbox column), and the register is now a party strip over a
+ * box of icons (doc 29 §6f). Everything it asserted has a unit-spec home in
+ * team-management-dialog.component.spec.ts (one tab stop per grid, Tab to
+ * the footer, absolute row numbers, paging off the edge); porting the walk
+ * to the box is a follow-up, not something to run as-is.
  */
 const path = require('node:path');
 const { chromium } = require(

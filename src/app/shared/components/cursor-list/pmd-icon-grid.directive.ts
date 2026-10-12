@@ -4,11 +4,14 @@ import {
     ElementRef,
     afterRenderEffect,
     computed,
+    effect,
     inject,
     input,
+    output,
     signal,
     untracked,
 } from '@angular/core';
+import type { Signal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
@@ -40,6 +43,34 @@ export interface PmdIconRow<T> {
     cells: readonly PmdIconSlot<T>[];
 }
 
+/**
+ * The pages of a list the CONSUMER holds one page at a time — the external
+ * mode (`[appPmdIconGridPages]`, doc 29 §6f). The register's roster is the
+ * case: a thousand Pokémon paged out of RxDB by `RosterQueryStore` (doc 28
+ * §7), so the directive never has the whole list and cannot slice it.
+ *
+ * In this mode `items` IS the current page. The directive still measures the
+ * window and still owns the cursor inside the page, but the page itself is
+ * the consumer's: the measured fit goes OUT through `(windowFit)` (to
+ * `RosterQueryStore.setPageSize`), and every page turn — PgUp/PgDn and the
+ * triggers through `PageOwnerService`, a rail chevron, an arrow pushed past
+ * the edge of the page — comes back IN through `pageBy`.
+ *
+ * `RosterQueryStore` satisfies it with a three-line adapter; nothing here
+ * knows about rosters.
+ */
+export interface PmdIconGridPages {
+    /** Items in the WHOLE list, for `aria-rowcount` and the rail. */
+    readonly total: Signal<number>;
+    /** 0-based index of the page `items` currently holds. */
+    readonly pageIndex: Signal<number>;
+    readonly pageCount: Signal<number>;
+    /** Items a full page holds — what the absolute indices are counted in. */
+    readonly pageSize: Signal<number>;
+    /** Turn one page; resolve once `items` holds the new one. */
+    pageBy(direction: 1 | -1): Promise<void>;
+}
+
 
 const ROW = '[role="row"]';
 const CELL = '[role="gridcell"]';
@@ -63,11 +94,13 @@ const CELL = '[role="gridcell"]';
  * IS the grid case — the arrows, the roving tabindex and the one tab stop
  * are `ngGrid`'s, exactly as in the register. What this directive adds is
  * the half `ngGrid` has no opinion about: how many cells fit, which page of
- * the list they are, and what to do with an arrow the grid clamped.
- * `PmdGridWindowDirective` answers the same three questions for a list
- * whose DATA is paged elsewhere (the register's `RosterQueryStore`); this
- * one answers them for a list already in hand, which is why it owns the
- * cursor and the window the way `PmdCursorListDirective` does.
+ * the list they are, and what to do with an arrow the grid clamped. For a
+ * list already in hand it owns the cursor and the window the way
+ * `PmdCursorListDirective` does; for one whose DATA is paged elsewhere (the
+ * register's `RosterQueryStore`) it owns the cursor and reports the window
+ * — see "External pages" below. That second job was `PmdGridWindowDirective`'s
+ * until the register became a box of icons (2026-10-12); it had no other
+ * consumer and was retired, so this is now the only grid window helper.
  *
  * A directive rather than a component, for the reason the cursor list gives:
  * a component that PROJECTED cells could not render a slice at all, since
@@ -97,6 +130,20 @@ const CELL = '[role="gridcell"]';
  * bottom" true at once). `colWrap="continuous"` is the other half: Right at
  * the end of a row lands on the NEXT row's first cell, so the grid reads in
  * text order and a player sweeping Right walks the whole page.
+ *
+ * ## External pages (doc 29 §6f)
+ *
+ * Bind `[appPmdIconGridPages]` and the directive stops slicing: `items` is
+ * the page the consumer already fetched, the measured fit (columns × rows)
+ * is emitted as `(windowFit)` for the consumer to page its DATA by, and a
+ * page turn is the consumer's `pageBy`. Everything else — the measurement,
+ * the cursor inside the page, the clamp-to-page-turn arrows, the hand-back
+ * to the dialog walk, focus landing on the new page's edge row, the page
+ * owner registration — is the same code in both modes. `(windowFit)` fires
+ * only for a MEASURED window, never the `BALANCE.iconGrid*` fallback: a grid
+ * that is re-created (a sub-panel closing) re-measures the same box and the
+ * store's no-op on an unchanged size keeps the page, where a fallback emit
+ * would reset it to page one on every return.
  *
  * Two things the consumer owes the measurement:
  *
@@ -144,6 +191,14 @@ const CELL = '[role="gridcell"]';
 export class PmdIconGridDirective<T> implements PmdCursorRailHost {
     readonly items = input.required<readonly T[]>({ alias: 'appPmdIconGrid' });
     readonly ariaLabel = input('');
+    /** External mode: the consumer's pages, and `items` is just the current one. */
+    readonly pages = input<PmdIconGridPages | null>(null, { alias: 'appPmdIconGridPages' });
+
+    /**
+     * The MEASURED window (columns × rows), whenever it changes — what an
+     * external-mode consumer pages its data by. Never the fallback.
+     */
+    readonly windowFit = output<number>();
 
     private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly documentRef = inject(DOCUMENT);
@@ -172,8 +227,10 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
      */
     private landingColumn = 0;
     private landingEdge: 1 | -1 | 0 = 0;
+    /** An external page turn resolves later; a destroyed grid ignores it. */
+    private destroyed = false;
 
-    readonly total = computed(() => this.items().length);
+    readonly total = computed(() => this.pages()?.total() ?? this.items().length);
     readonly columns = computed(() => this.measuredCols() ?? BALANCE.iconGridColumns);
     readonly rowsPerPage = computed(() => this.measuredRows() ?? BALANCE.iconGridRows);
     /** Cells per page. Never 0 — a zero window would divide by it below. */
@@ -182,12 +239,24 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
     readonly rowCount = computed(() => Math.ceil(this.total() / this.columns()));
 
     /**
-     * Clamped, so a list that SHRANK under the cursor (an item deposited, a
-     * resident moved out) cannot leave it pointing past the end.
+     * Where `items[0]` sits in the whole list: 0 when the directive holds the
+     * whole list, the page's first absolute index when the consumer does.
      */
-    readonly cursor = computed(() =>
-        Math.min(Math.max(0, this.rawCursor()), Math.max(0, this.total() - 1)),
-    );
+    private readonly itemsOffset = computed(() => {
+        const pages = this.pages();
+        return pages ? pages.pageIndex() * pages.pageSize() : 0;
+    });
+
+    /**
+     * Clamped, so a list that SHRANK under the cursor (an item deposited, a
+     * resident moved out) cannot leave it pointing past the end — and, with
+     * external pages, so it cannot point off the page that is in hand.
+     */
+    readonly cursor = computed(() => {
+        const first = this.itemsOffset();
+        const last = first + Math.max(0, this.items().length - 1);
+        return Math.min(Math.max(first, this.rawCursor()), last);
+    });
 
     /**
      * Page-ALIGNED, as the cursor list's window is too (since 2026-09-29).
@@ -196,25 +265,42 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
      * `aria-rowindex` a lie. So the page is derived from the cursor and the
      * offset is always a multiple of the window, which is also what lets the
      * counter and the rendered rows agree by construction (doc 29 §3.1).
+     * With external pages it is simply the consumer's page.
      */
-    readonly pageIndex = computed(() => Math.floor(this.cursor() / this.windowSize()));
-    readonly pageCount = computed(() => pageCountFor(this.total(), this.windowSize()));
+    readonly pageIndex = computed(
+        () => this.pages()?.pageIndex() ?? Math.floor(this.cursor() / this.windowSize()),
+    );
+    readonly pageCount = computed(
+        () => this.pages()?.pageCount() ?? pageCountFor(this.total(), this.windowSize()),
+    );
     readonly atStart = computed(() => this.pageIndex() === 0);
     readonly atEnd = computed(() => this.pageIndex() >= this.pageCount() - 1);
+
+    /** Absolute index of the rendered page's first cell. */
+    private readonly pageStart = computed(() =>
+        this.pages() ? this.itemsOffset() : this.pageIndex() * this.windowSize(),
+    );
+
+    /** The rendered page: a slice of the list, or the consumer's whole page. */
+    private readonly pageItems = computed(() => {
+        if (this.pages()) return this.items();
+        const start = this.pageStart();
+        return this.items().slice(start, start + this.windowSize());
+    });
 
     /** The page, chunked into rows of `columns()`. */
     readonly rows = computed<readonly PmdIconRow<T>[]>(() => {
         const cols = this.columns();
-        const size = this.windowSize();
-        const offset = this.pageIndex() * size;
+        const offset = this.pageStart();
         const cursor = this.cursor();
-        const slice = this.items().slice(offset, offset + size);
+        const slice = this.pageItems();
         const out: PmdIconRow<T>[] = [];
         for (let first = 0; first < slice.length; first += cols) {
             out.push({
                 // offset is a whole number of rows (page-aligned), so this is
-                // the true row number rather than an approximation.
-                index: (offset + first) / cols + 1,
+                // the true row number rather than an approximation. Floored
+                // for the one frame an external page size lags a re-measure.
+                index: Math.floor((offset + first) / cols) + 1,
                 cells: slice.slice(first, first + cols).map((item, column) => ({
                     item,
                     index: offset + first + column,
@@ -227,12 +313,24 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
     });
 
     /** The cursor's item, for a details pane that follows focus. */
-    readonly activeItem = computed<T | null>(() => this.items()[this.cursor()] ?? null);
+    readonly activeItem = computed<T | null>(
+        () => this.items()[this.cursor() - this.itemsOffset()] ?? null,
+    );
 
     constructor() {
         afterRenderEffect(() => {
             if (this.focusRequest() === 0) return;
             untracked(() => this.focusLanding());
+        });
+
+        // The measured window, out — external mode pages its data by it.
+        // Both halves or nothing: a fit made of one measurement and one
+        // fallback is a number nobody measured.
+        effect(() => {
+            const cols = this.measuredCols();
+            const rows = this.measuredRows();
+            if (cols === null || rows === null) return;
+            untracked(() => this.windowFit.emit(cols * rows));
         });
 
         // Explicit page turning — PgUp/PgDn and the TRIGGERS (the tab strip
@@ -266,6 +364,7 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
         });
 
         this.destroyRef.onDestroy(() => {
+            this.destroyed = true;
             observer?.disconnect();
             unpage();
         });
@@ -326,6 +425,11 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
      * first one, not the one directly below it.
      */
     pageBy(delta: 1 | -1, column = this.cursorColumn()): void {
+        const pages = this.pages();
+        if (pages) {
+            void this.turnExternal(pages, delta, column);
+            return;
+        }
         const size = this.windowSize();
         const page = clampPage(this.pageIndex() + delta, this.total(), size);
         if (page === this.pageIndex()) return;
@@ -333,9 +437,38 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
         // previous page at its LAST, so the cursor keeps travelling the way
         // the player pushed it — the one thing a page turn must not lose.
         const edge: 1 | -1 = delta === 1 ? -1 : 1;
-        this.rawCursor.set(this.edgeIndex(page, edge, column));
+        const start = page * size;
+        this.rawCursor.set(
+            this.edgeIndex(start, Math.min(start + size, this.total()) - 1, edge, column),
+        );
         this.requestFocus(column, edge);
         this.blip();
+    }
+
+    /**
+     * The same turn, when the page is the consumer's. Whether focus was in
+     * the grid is read BEFORE the turn: the new page's cells replace the old
+     * ones, so by the time the data is back the focused cell has been
+     * destroyed and focus is on `<body>` — asking then would always say no,
+     * and a keyboard player would be dropped out of the box on every page.
+     */
+    private async turnExternal(
+        pages: PmdIconGridPages,
+        delta: 1 | -1,
+        column: number,
+    ): Promise<void> {
+        if (delta === 1 ? this.atEnd() : this.atStart()) return;
+        const hadFocus = this.holdsFocus();
+        const edge: 1 | -1 = delta === 1 ? -1 : 1;
+        this.blip();
+        await pages.pageBy(delta);
+        if (this.destroyed) return;
+        const start = this.itemsOffset();
+        this.rawCursor.set(this.edgeIndex(start, start + this.items().length - 1, edge, column));
+        if (!hadFocus) return;
+        this.landingColumn = column;
+        this.landingEdge = edge;
+        this.focusRequest.update(n => n + 1);
     }
 
     /**
@@ -391,17 +524,17 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
 
     /** Zero-based column the cursor sits in. */
     private cursorColumn(): number {
-        return this.cursor() % this.columns();
+        return (this.cursor() - this.pageStart()) % this.columns();
     }
 
-    /** First/last row of `page`, in `column`, clamped to what exists. */
-    private edgeIndex(page: number, edge: 1 | -1, column: number): number {
-        const size = this.windowSize();
+    /**
+     * First/last row of the page running `start`..`last` (absolute), in
+     * `column`, clamped to what exists.
+     */
+    private edgeIndex(start: number, last: number, edge: 1 | -1, column: number): number {
         const cols = this.columns();
-        const start = page * size;
-        const last = Math.min(start + size, this.total()) - 1;
         const rowStart = edge === -1 ? start : last - ((last - start) % cols);
-        return Math.min(rowStart + column, last);
+        return Math.max(start, Math.min(rowStart + column, last));
     }
 
     /**
@@ -459,10 +592,11 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
 
     /**
      * Did that arrow have nowhere to go? Decided POSITIONALLY and
-     * synchronously, for the reason `PmdGridWindowDirective` spells out: the
-     * Aria grid moves DOM focus in an `afterRenderEffect`, so a before/after
-     * comparison of `document.activeElement` reports "declined" on every
-     * press.
+     * synchronously: the Aria grid moves DOM focus in an `afterRenderEffect`,
+     * not in its keydown handler, so a before/after comparison of
+     * `document.activeElement` reports "declined" on every press — and
+     * reading the grid's own `_pattern.activeCell` would be reaching into an
+     * underscore-prefixed API for an answer the DOM already has.
      *
      * Read off the rendered cells rather than off `cursor()`, because the
      * two can differ for one frame after a click — and because a partial
@@ -513,7 +647,7 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
     private focusLanding(): void {
         if (this.landingEdge === 0) {
             const cells = this.element.querySelectorAll<HTMLElement>(CELL);
-            const cell = cells[this.cursor() - this.pageIndex() * this.windowSize()] ?? cells[0];
+            const cell = cells[this.cursor() - this.pageStart()] ?? cells[0];
             if (cell) this.focusNode(cell);
             return;
         }

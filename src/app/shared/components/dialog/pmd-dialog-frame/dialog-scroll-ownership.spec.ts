@@ -66,8 +66,13 @@ const DECLARES_NO_SCROLL = /(?:\sscroll="none"|\[scroll\]=)/;
 const STATIC_CHILD_SCROLL = /\sscroll="child"/;
 /** The consumer's scroller is marked as the frame's scroll region. */
 const MARKS_SCROLL_REGION = /<[a-z][^>]*\sappPmdDialogScroll[\s>]/;
-/** The dialog windows its rows instead of scrolling them — either pattern. */
-const WINDOWS_ITS_ROWS = /appPmdCursorList|appPmdGridWindow|appPmdIconGrid/;
+/**
+ * The dialog windows its rows instead of scrolling them — either pattern:
+ * the cursor list, or the icon grid (which also pages the register's box
+ * out of its store, doc 29 §6f, the job `appPmdGridWindow` had until it
+ * was retired on 2026-10-12).
+ */
+const WINDOWS_ITS_ROWS = /appPmdCursorList|appPmdIconGrid/;
 
 /**
  * The sources of the sibling components a dialog imports that window rows

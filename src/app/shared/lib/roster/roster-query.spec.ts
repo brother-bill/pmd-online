@@ -1,4 +1,5 @@
 import {
+    activeFilterCount,
     applyRosterQuery,
     buildRosterSelector,
     clampPage,
@@ -240,6 +241,26 @@ describe('RosterQueryStore', () => {
 
         await store.clearFilters();
         expect(store.total()).toBe(BALANCE.rosterCap);
+    });
+
+    it('starts from, and clears back to, the filters its view is built on', async () => {
+        // The register's box is the storage shelf; its party is a strip of
+        // its own. "Clear filters" must not pour the party back into it,
+        // and the shelf is not a filter the player set, so it is not counted.
+        const store = new RosterQueryStore(q => Promise.resolve(applyRosterQuery(roster, q)), {
+            shelf: 'storage',
+        });
+        await store.reload();
+        const stored = roster.filter(r => r.partySlot < 0).length;
+        expect(store.total()).toBe(stored);
+        expect(activeFilterCount(store.filters(), store.baseFilters)).toBe(0);
+
+        await store.patchFilters({ shiny: true });
+        expect(activeFilterCount(store.filters(), store.baseFilters)).toBe(1);
+
+        await store.clearFilters();
+        expect(store.filters().shelf).toBe('storage');
+        expect(store.total()).toBe(stored);
     });
 
     it('returns to page 1 when the sort changes', async () => {

@@ -79,7 +79,7 @@ export type AutoScrollPhase = 'idle' | 'dwell-start' | 'scrolling' | 'dwell-end'
  * `appAutoScrollLine`, the same directive with the axis already answered.
  *
  * Overflow is set through host style bindings rather than a stylesheet on
- * purpose, the same way `PmdGridWindowDirective` does it: the literal string
+ * purpose, the same way `PmdIconGridDirective` does it: the literal string
  * `overflow-y: auto` never enters a dialog's source, so
  * `dialog-scroll-ownership.spec.ts`'s regex audit of who owns the scroll
  * stays honest. Binding it also means `[appAutoScrollOverflow]="false"` puts
