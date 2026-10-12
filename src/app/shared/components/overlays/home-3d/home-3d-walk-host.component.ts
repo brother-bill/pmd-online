@@ -33,7 +33,7 @@ import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
         @if (walk.interrupted()) {
             <div class="interrupted" role="alert">
                 <p>{{ t('story.home.view3d.interrupted') }}</p>
-                <button class="pmd-button" type="button" (click)="walk.to2d()">{{ t('story.home.view3d.to-2d') }}</button>
+                <button class="pmd-button" type="button" (click)="walk.dismissInterruption()">{{ t('story.home.view3d.to-2d') }}</button>
             </div>
         }
     `,

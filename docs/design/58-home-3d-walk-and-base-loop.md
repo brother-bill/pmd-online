@@ -121,10 +121,19 @@ maps furniture:
 - **When it closes.**
   - Leaving the room: the door verb closes the 3D view before the scene
     transition.
-  - The toggle.
-  - A lost context: back to 2D, with the alert panel the editor view already has.
+  - The toggle: walk mode's "2D view" chip, or J / L3 in the room. These
+    are the only walk-mode routes that store a choice (2D).
+  - A lost context: back to 2D for the rest of this room visit, with the
+    alert panel the editor view already has. Nothing is stored, and the
+    alert's button only dismisses the alert: a backgrounded phone tab can
+    lose the context, and that is not a choice. The next room visit walks
+    in 3D again; J / L3 in the room tries 3D at once (and stores it).
   - Opening the editor: it hands over to the existing full-view editor, and
-    returns to walk mode when the editor closes.
+    returns to walk mode when the editor closes. That holds however the
+    editor's 3D view was left: Escape and B (and its lost-context alert)
+    close it without storing, landing in the 2D editor, so closing the
+    editor still returns to walk mode. Only the 3D bar's "2D view" button
+    and J / L3 store 2D, and then walk mode stays off until the toggle.
 - **Yard and plot: never.** Only the interior is a room to walk in.
   `district.scene.ts` and the plot's outdoor map are untouched.
 
