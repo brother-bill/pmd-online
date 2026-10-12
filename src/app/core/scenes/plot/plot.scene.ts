@@ -896,7 +896,7 @@ export class PlotScene extends DistrictScene {
                 return;
             }
             if (this.editor.open() && this.editor.heldFurnitureId()) {
-                void this.editor.placeAt(cell);
+                void this.editor.placeAt(cell).catch(this.plotCrashReports.reportRejection('PlotScene.placeAt'));
                 return;
             }
             if (this.inRoom(room, cell)) this.editor.setCursor(cell);

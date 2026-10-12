@@ -653,6 +653,119 @@ describe('Home3dActorBillboards — live room actors', () => {
     });
 });
 
+describe('Home3dActorBillboards — a failed load', () => {
+    it('drops its entry, so a later sync asks again — after the retry delay, not every frame', async () => {
+        const actor = home3dActors(ROOM, actorFrame())[0];
+        const attach = vi.fn();
+        const registry = new Home3dActorBillboards(attach, 2000);
+        const billboard = { dispose: vi.fn() } as unknown as PmdBillboard;
+        const load = vi.fn<(actor: unknown) => Promise<PmdBillboard>>()
+            .mockRejectedValueOnce(new Error('offline'))
+            .mockResolvedValue(billboard);
+        registry.sync([actor], load, 0);
+        await settle();
+        expect(registry.ids()).toEqual([]);
+        registry.sync([actor], load, 1000);
+        expect(load).toHaveBeenCalledOnce();
+        registry.sync([actor], load, 2000);
+        expect(load).toHaveBeenCalledTimes(2);
+        await settle();
+        expect(attach).toHaveBeenCalledExactlyOnceWith(billboard);
+        expect(registry.billboards().map(entry => entry.billboard)).toEqual([billboard]);
+        registry.dispose();
+    });
+
+    it('with no delay, the very next sync retries', async () => {
+        const actor = home3dActors(ROOM, actorFrame())[0];
+        const registry = new Home3dActorBillboards(undefined, 0);
+        const load = vi.fn<(actor: unknown) => Promise<PmdBillboard>>().mockRejectedValue(new Error('404'));
+        registry.sync([actor], load);
+        await settle();
+        registry.sync([actor], load);
+        expect(load).toHaveBeenCalledTimes(2);
+        registry.dispose();
+    });
+
+    it('a failure that lands after the actor was replaced leaves the replacement alone', async () => {
+        const actor = home3dActors(ROOM, actorFrame())[0];
+        const registry = new Home3dActorBillboards(undefined, 0);
+        let fail!: (error: Error) => void;
+        registry.sync([actor], () => new Promise((_, reject) => { fail = reject; }));
+        const coat = { dispose: vi.fn() } as unknown as PmdBillboard;
+        registry.sync([{ ...actor, variant: {} }], async () => coat);
+        fail(new Error('late'));
+        await settle();
+        expect(registry.billboards().map(entry => entry.billboard)).toEqual([coat]);
+        registry.dispose();
+    });
+});
+
+describe('Home3dScene — one room frame and stable billboards per tick', () => {
+    const art = { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null };
+    const pose = { az: 0, polar: HOME_3D_WALK.polar, dist: HOME_3D.orbit.startDistance };
+
+    function sheet() {
+        return {
+            dexId: '0025', variantId: '0000', animations: new Map([['Idle', {
+                name: 'Idle', texture: new THREE.Texture(), imageSize: { w: 16, h: 128 }, frameSize: { w: 16, h: 16 },
+                durations: [1], feetTexels: 0,
+                frames: new Map(Array.from({ length: 8 }, (_, row) => [`${row}_0`, { x: 0, y: row * 16, w: 16, h: 16 }])),
+            }]]),
+        };
+    }
+
+    it('reads the frame once a tick, hands the camera and the view that same frame, and adds each billboard mesh once', async () => {
+        let callback: FrameRequestCallback | undefined;
+        const raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(next => {
+            callback = next;
+            return 1;
+        });
+        const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined);
+        const frames: Home3dRoomFrame[] = [];
+        const frame = vi.fn(() => {
+            const next = actorFrame();
+            frames.push(next);
+            return next;
+        });
+        const step = vi.fn((_dt: number, _frame: Home3dRoomFrame | null) => pose);
+        const framed = vi.fn();
+        const scene = new HeadlessHome3dScene(document.createElement('canvas'), { ...ROOM, placed: [] }, {
+            camera: { step },
+            frame,
+            framed,
+            resolveAssetUrl: path => path,
+            onContextLost: vi.fn(),
+            onFrameError: vi.fn(),
+            art,
+        });
+        const internals = scene as unknown as { scene: THREE.Scene; sprites: { load(): Promise<unknown> } };
+        const load = vi.spyOn(internals.sprites, 'load').mockImplementation(async () => sheet());
+        const add = vi.spyOn(internals.scene, 'add');
+        try {
+            scene.start();
+            callback!(16);
+            await settle();
+            for (let tick = 2; tick <= 12; tick++) callback!(16 * tick);
+            expect(frame).toHaveBeenCalledTimes(12);
+            frames.forEach((built, i) => {
+                expect(step.mock.calls[i][1]).toBe(built);
+                expect(framed.mock.calls[i][0]).toBe(built);
+            });
+            // Leader, ghost and resident: one load and one add each, however many frames.
+            expect(load).toHaveBeenCalledTimes(3);
+            const meshes = add.mock.calls.flat();
+            expect(meshes).toHaveLength(3);
+            expect(new Set(meshes).size).toBe(3);
+            for (const mesh of meshes) expect(mesh.parent).toBe(internals.scene);
+            expect(scene.counts().residentsShown).toBe(1);
+        } finally {
+            scene.dispose();
+            raf.mockRestore();
+            cancel.mockRestore();
+        }
+    });
+});
+
 function actorFrame(): Home3dRoomFrame {
     const actor = { species: 'Pikachu', variant: { shiny: true }, x: 0, y: 0, dir: 'down' as const, moving: false };
     return { roomId: 'main', leader: { ...actor, running: false, sitting: false }, ghosts: [{ ...actor, id: 'peer' }], residents: [{ ...actor, id: 'resident' }], prompt: null };

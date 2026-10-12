@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { disposeObject } from '../../shared/lib/three/dispose-object';
 import type { Home3dImageArt } from './home-3d-art';
-import { cardYaw, home3dShell, type Home3dCursorRect, type Home3dPiece } from './home-3d-layout';
+import { cardYaw, home3dShell, type Home3dCursorRect, type Home3dPiece, type Home3dRoomShape } from './home-3d-layout';
 import { home3dPieceMesh, type Home3dTextureSource } from './home-3d-room';
 
 /** What the cursor shows: the editor's cursor, footprint and verdict, and the piece in hand. */
@@ -55,12 +55,15 @@ export class Home3dCursor {
     private ghostKey = '';
     private ghost: THREE.Mesh | null = null;
     private ghostPiece: Home3dPiece | null = null;
+    /** The back wall's face: fixed for this cursor's life (a different shell builds a new cursor). */
+    private readonly wallZ: number;
     private disposed = false;
 
     constructor(
-        private readonly room: { readonly w: number; readonly h: number },
+        room: Home3dRoomShape,
         private readonly textures: Home3dTextureSource,
     ) {
+        this.wallZ = home3dShell(room).wallZ;
         this.group.name = 'home-3d-cursor';
         for (let i = 0; i < 6; i++) {
             const black = new THREE.Mesh(this.floorUnit, this.blackMaterial);
@@ -165,7 +168,7 @@ export class Home3dCursor {
      */
     private place(bar: Bar, surface: Home3dCursorRect['surface'], u: number, v: number, length: number, line: number, angle: number, visible = true): void {
         const lift = HOME_3D.cursor.lift;
-        const wallZ = home3dShell(this.room).wallZ;
+        const wallZ = this.wallZ;
         for (const [mesh, width] of [
             [bar.black, line * BAND],
             [bar.white, line],
