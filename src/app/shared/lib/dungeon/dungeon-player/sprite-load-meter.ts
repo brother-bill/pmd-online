@@ -1,4 +1,5 @@
 import { isDevMode } from '@angular/core';
+import { debugQuery } from '../../debug/debug-query';
 
 /**
  * What one scene entry asked the CDN for, in sprite files.
@@ -86,7 +87,7 @@ class SpriteLoadMeter {
      * Turn the meter on. Called once at startup; pass a value to force it
      * (the specs do), omit it for the standard dev-or-?debug gate.
      */
-    install(enabled = isDevMode() || hasDebugParam()): void {
+    install(enabled = isDevMode() || debugQuery()): void {
         this.enabled = enabled;
     }
 
@@ -243,12 +244,6 @@ class SpriteLoadMeter {
     }
 }
 
-function hasDebugParam(): boolean {
-    return (
-        typeof window !== 'undefined' &&
-        new URLSearchParams(window.location.search).has('debug')
-    );
-}
 
 /** One meter for the whole game — the managers reach it directly. */
 export const spriteLoadMeter = new SpriteLoadMeter();

@@ -70,6 +70,7 @@ import { confirmFriendlyFire } from './friendly-fire-confirm';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
+import { debugQuery } from '../../../lib/debug/debug-query';
 
 type MenuState =
     | 'closed'
@@ -651,7 +652,7 @@ export class DungeonGroundMenuComponent {
     private stickDirection: MenuDirection | null = null;
 
     /** ?debug reserves ESC for the dungeon-generator dialog (scene hotkey). */
-    private readonly debugMode = new URLSearchParams(window.location.search).has('debug');
+    private readonly debugMode = debugQuery();
 
     protected readonly menuState = signal<MenuState>('closed');
     protected readonly selectedIndex = signal(0);

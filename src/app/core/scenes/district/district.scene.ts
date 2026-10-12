@@ -102,6 +102,7 @@ import { Scenes } from '../../../shared/enums/scenes';
 import { TownRunFollow, claimRunStartSlot } from './town-run-follow';
 import type { Subscription } from 'rxjs';
 import { RosterIdentityService } from '../../services/save/roster-identity.service';
+import { debugQuery } from '../../../shared/lib/debug/debug-query';
 
 /**
  * The camera-fade event names, read off the real bundle here so
@@ -329,7 +330,7 @@ export abstract class DistrictScene extends BaseScene {
 
     /** Placeholder markers and the click logger show only under ?debug. */
     protected get debugMarkers(): boolean {
-        return new URLSearchParams(window.location.search).has('debug');
+        return debugQuery();
     }
 
     // ─── preload ───

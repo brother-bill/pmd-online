@@ -112,6 +112,7 @@ import {
     signFlips,
 } from '../../../shared/lib/rendering/camera-jitter-model';
 import { TEAM_NAMED_FLAG } from '../../../shared/lib/team/team-name';
+import { debugQuery } from '../../../shared/lib/debug/debug-query';
 
 /** One damage number a screen drew (`CombatTrace.labels`). */
 export interface CombatTraceLabel {
@@ -774,7 +775,7 @@ export class TestApiService {
         // configuration turns it: that build is optimised, so `isDevMode()` is
         // false there, and putting `?debug` on every spec URL would have
         // changed how the app plays (see `environment.ts`).
-        const debugParam = new URLSearchParams(window.location.search).has('debug');
+        const debugParam = debugQuery();
         if (!isDevMode() && !environment.debugHooks && !debugParam) return;
         this.shopDiagnosticsInstalled = true;
         this.turnEngine?.enableShopCheckoutDiagnostics?.();
