@@ -189,6 +189,49 @@ describe('Home3dRoom — the room the 3D view draws', () => {
         expect(named(room, 'home-3d-wall:')).toHaveLength(1);
     });
 
+    it('hands the picker its STANDING pieces by instance id — cards and boxes, never the decals', () => {
+        const room = build();
+        const standing = room.standingPieces();
+        expect([...standing.keys()]).toEqual([ROOM.placed[0].instanceId, ROOM.placed[1].instanceId]);
+        expect(standing.get(ROOM.placed[1].instanceId)!.name).toBe(`home-3d-card:${ROOM.placed[1].instanceId}`);
+        // A sync builds the list again: a piece gone is no longer there to hit.
+        room.sync(home3dPieces({ ...ROOM, placed: ROOM.placed.slice(1) }, fixtureDefs));
+        expect([...room.standingPieces().keys()]).toEqual([ROOM.placed[1].instanceId]);
+        room.dispose();
+    });
+
+    it('lights one piece by brightening its picture, keeps it lit through a re-draw and the yard\'s light, and lets it go', () => {
+        const room = build();
+        const colour = (instanceId: string) => {
+            const mesh = room.group.getObjectByName(`home-3d-card:${instanceId}`) as THREE.Mesh;
+            return (mesh.material as THREE.MeshBasicMaterial).color.clone();
+        };
+        const [card, table] = ROOM.placed;
+        const lit = new THREE.Color(0xffffff).multiplyScalar(HOME_3D.highlight.brighten);
+        room.setHighlight(table.instanceId);
+        expect(room.highlightedPiece()).toBe(table.instanceId);
+        expect(colour(table.instanceId).equals(lit)).toBe(true);
+        expect(colour(card.instanceId).getHex()).toBe(0xffffff);
+        // Under the town's light it is that light, brightened.
+        room.setLightTint(0x6070a0);
+        expect(colour(table.instanceId).equals(new THREE.Color(0x6070a0).multiplyScalar(HOME_3D.highlight.brighten))).toBe(true);
+        room.setLightTint(0xffffff);
+        // Moved, it is a new mesh under the same id, and still lit.
+        const moved = ROOM.placed.map(item => (item === table ? { ...item, x: 5 } : item));
+        room.sync(home3dPieces({ ...ROOM, placed: moved }, fixtureDefs));
+        expect(colour(table.instanceId).equals(lit)).toBe(true);
+        room.setHighlight(card.instanceId);
+        expect(colour(table.instanceId).getHex()).toBe(0xffffff);
+        expect(colour(card.instanceId).equals(lit)).toBe(true);
+        room.setHighlight(null);
+        expect(colour(card.instanceId).getHex()).toBe(0xffffff);
+        expect(room.highlightedPiece()).toBeNull();
+        // An id the room does not draw lights nothing.
+        room.setHighlight('gone-1');
+        expect(room.highlightedPiece()).toBeNull();
+        room.dispose();
+    });
+
     it('makes furniture cards meshes that face the view plane about the vertical axis only — never a THREE.Sprite', () => {
         const room = build();
         let sprites = 0;
@@ -1050,6 +1093,36 @@ describe('Home3dScene — the stage camera\'s view plane and framing (doc 56 §4
             done();
             faceView.mockRestore();
             cursorFrame.mockRestore();
+        }
+    });
+
+    it('picks a piece through the room it draws, and carries the highlight into a rebuilt room', () => {
+        const table: PlacedItem = { instanceId: 'table-1', furnitureId: 'table', x: 3, y: 3, rot: 0, layer: 'object' };
+        const pose = { az: 0, polar: HOME_3D_STAGE.editor.startPitch, dist: 6 };
+        const { scene, camera, done } = oneFrame(pose, built => {
+            built.resize(1000, 500, 1);
+            built.showRoom({ ...ROOM, placed: [table] }, art, '');
+            built.setHighlight(table.instanceId);
+        });
+        try {
+            expect(scene.drawn().highlighted).toBe(table.instanceId);
+            const rect = { left: 0, top: 0, width: 1000, height: 500 };
+            // Half way up the table's picture, wherever its mesh stands.
+            const mesh = (scene as unknown as { room: Home3dRoom }).room.standingPieces().get(table.instanceId)!;
+            mesh.updateWorldMatrix(true, false);
+            mesh.geometry.computeBoundingBox();
+            const middle = mesh.geometry.boundingBox!.getCenter(new THREE.Vector3());
+            const ndc = mesh.localToWorld(middle).project(camera);
+            const x = ((ndc.x + 1) / 2) * rect.width;
+            const y = ((1 - ndc.y) / 2) * rect.height;
+            expect(scene.pickPiece(rect, x, y)).toEqual({ cell: { x: 3, y: 3 }, instanceId: table.instanceId });
+            // Another shell: a new room, the same piece lit.
+            scene.showRoom({ ...ROOM, placed: [table] }, art, 'other-swatch');
+            expect(scene.drawn().highlighted).toBe(table.instanceId);
+            scene.setHighlight(null);
+            expect(scene.drawn().highlighted).toBeNull();
+        } finally {
+            done();
         }
     });
 

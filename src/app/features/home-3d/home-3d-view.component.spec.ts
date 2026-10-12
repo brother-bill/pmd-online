@@ -1,4 +1,4 @@
-import { ApplicationRef, signal } from '@angular/core';
+import { ApplicationRef, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type * as THREE from 'three';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -14,7 +14,8 @@ import { SceneService } from '../../core/services/scene/scene.service';
 import { TownLightingService } from '../../core/services/town-lighting/town-lighting.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { SheetLoaderService } from '../../shared/lib/dungeon/sheets/sheet-loader.service';
-import type { RoomLayout } from '../../shared/lib/home/placement';
+import { getFurnitureDef, type FurnitureDef } from '../../shared/config/furniture-registry';
+import type { PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
 import { ThreeQualitySettingService } from '../../shared/lib/three/three-quality.service';
 import { Home3dScene } from './home-3d-scene';
 import { Home3dViewComponent } from './home-3d-view.component';
@@ -27,6 +28,9 @@ const renderer = {
 
 describe('Home3dViewComponent mount notification', () => {
     const room = signal<RoomLayout | undefined>({ id: 'main', w: 8, h: 6, placed: [] });
+    const heldDef = signal<FurnitureDef | null>(null);
+    const itemUnderCursor = signal<PlacedItem | undefined>(undefined);
+    const previewAt = vi.fn();
     const observe = vi.fn();
     const disconnect = vi.fn();
     const originalStep = vi.fn();
@@ -53,6 +57,8 @@ describe('Home3dViewComponent mount notification', () => {
         vi.spyOn(Home3dScene.prototype, 'start').mockImplementation(() => renderer.start());
         vi.spyOn(Home3dScene.prototype, 'resize').mockImplementation(() => renderer.resize());
         room.set({ id: 'main', w: 8, h: 6, placed: [] });
+        heldDef.set(null);
+        itemUnderCursor.set(undefined);
         translate.instant.mockImplementation((key: string) => key);
         game.loop.callback = originalStep;
         game.canvas.style.visibility = 'visible';
@@ -66,7 +72,19 @@ describe('Home3dViewComponent mount notification', () => {
                 { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
                 { provide: CrashReportService, useValue: crashReports },
                 { provide: DialogService, useValue: { hasOpenDialogs: () => false, drivesInput: () => true } },
-                { provide: HomeEditorStore, useValue: { room, cursor: signal({ x: 0, y: 0 }), heldDef: signal(null) } },
+                {
+                    provide: HomeEditorStore,
+                    useValue: {
+                        room,
+                        cursor: signal({ x: 0, y: 0 }),
+                        heldDef,
+                        heldFurnitureId: computed(() => heldDef()?.id ?? null),
+                        itemUnderCursor,
+                        rot: signal(0),
+                        validity: signal(null),
+                        previewAt,
+                    },
+                },
                 { provide: Home3dOverlayService, useValue: { sceneFacts: () => null, roomFrame: () => null } },
                 InputBindingsService,
                 { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
@@ -184,6 +202,58 @@ describe('Home3dViewComponent mount notification', () => {
         expect(translate.instant.mock.calls.length).toBeGreaterThan(worded);
         component.updateWalkFrame({ ...frame(), prompt: { text: '[E] Chest', x: 48, y: 48 } });
         expect(component.promptChip()).toMatchObject({ text: '[E] Chest' });
+    });
+
+    it('lights the pointed piece, else the piece under the cursor — never with a piece in hand, and never in walk mode', async () => {
+        const rug: PlacedItem = { instanceId: 'rug-1', furnitureId: 'rug', x: 0, y: 0, rot: 0, layer: 'rug' };
+        itemUnderCursor.set(rug);
+        const setHighlight = vi.spyOn(Home3dScene.prototype, 'setHighlight');
+        const pickPiece = vi.spyOn(Home3dScene.prototype, 'pickPiece').mockReturnValue({ cell: { x: 2, y: 3 }, instanceId: 'table-1' });
+        const pick = vi.spyOn(Home3dScene.prototype, 'pick').mockReturnValue({ x: 5, y: 2 });
+        const { fixture } = view(false);
+        await render(fixture);
+        const canvas = (fixture.nativeElement as HTMLElement).querySelector('canvas')!;
+        const mouse = (type: string) => {
+            const event = new MouseEvent(type, { clientX: 10, clientY: 10, buttons: 0 });
+            Object.defineProperty(event, 'pointerId', { value: 1 });
+            Object.defineProperty(event, 'pointerType', { value: 'mouse' });
+            canvas.dispatchEvent(event);
+            fixture.detectChanges();
+        };
+        expect(setHighlight).toHaveBeenLastCalledWith('rug-1');
+        mouse('pointermove');
+        expect(pickPiece).toHaveBeenCalled();
+        expect(setHighlight).toHaveBeenLastCalledWith('table-1');
+        // A hover moves no cursor: the store heard nothing.
+        expect(previewAt).not.toHaveBeenCalled();
+        mouse('pointerleave');
+        expect(setHighlight).toHaveBeenLastCalledWith('rug-1');
+        mouse('pointermove');
+        expect(setHighlight).toHaveBeenLastCalledWith('table-1');
+        // Any change to the room forgets what the pointer was over.
+        room.set({ ...room()!, placed: [] });
+        fixture.detectChanges();
+        expect(setHighlight).toHaveBeenLastCalledWith('rug-1');
+
+        // A piece in hand: nothing lit, and a hover previews the floor cell.
+        heldDef.set(getFurnitureDef('table')!);
+        fixture.detectChanges();
+        expect(setHighlight).toHaveBeenLastCalledWith(null);
+        pickPiece.mockClear();
+        mouse('pointermove');
+        expect(pickPiece).not.toHaveBeenCalled();
+        expect(pick).toHaveBeenCalled();
+        expect(previewAt).toHaveBeenCalledWith({ x: 5, y: 2 });
+        expect(setHighlight).toHaveBeenLastCalledWith(null);
+        fixture.destroy();
+
+        heldDef.set(null);
+        setHighlight.mockClear();
+        const walk = view(true);
+        await render(walk.fixture);
+        expect(setHighlight).toHaveBeenCalled();
+        expect(setHighlight).not.toHaveBeenCalledWith('rug-1');
+        walk.fixture.destroy();
     });
 
     it('does not offer a hint when the renderer fails to mount', async () => {
