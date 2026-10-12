@@ -3449,6 +3449,20 @@
                 "label": "Versión",
                 "revision": "singularity {{singularity}}, pmd-online {{app}}",
                 "revisionSingularity": "singularity {{singularity}}"
+            },
+            "credits": {
+                "open": "Créditos…",
+                "title": "Créditos",
+                "madeBy": "Creado por {{author}}",
+                "source": "Código fuente",
+                "newTab": "(se abre en una pestaña nueva)",
+                "englishNote": "Los avisos siguientes se muestran en inglés, tal como se publican con el juego.",
+                "spriteArtists": "Artistas de sprites y retratos",
+                "spriteArtistsHint": "Todas las personas que SpriteCollab acredita en un sprite o retrato que usa este juego.",
+                "spriteArtistsUnnamed": "…y {{count}} artistas más que SpriteCollab solo registra por un ID de Discord.",
+                "fileCredits": "Créditos registrados en archivos concretos",
+                "fileCreditsHint": "Tomados de las etiquetas de los propios archivos de música y sonido y de los registros del juego, por función.",
+                "done": "Listo"
             }
         },
         "issueReport": {
@@ -7271,7 +7285,7 @@
     },
     "title": {
         "game": "PMD Online",
-        "by": "by brotherbill",
+        "credits": "Créditos en {{settings}}",
         "footer": "Fan project · Pokémon © Nintendo / Creatures / GAME FREAK",
         "boot": {
             "assets": "Loading…",
