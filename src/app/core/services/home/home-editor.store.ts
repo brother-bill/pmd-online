@@ -27,10 +27,12 @@ import type { FurnitureSetProgress } from '../../../shared/lib/home/furniture-se
 import {
     EXTERIOR_ID,
     exteriorSize,
+    footprintCells,
     itemAt,
     refusalKey,
     roomsForTier,
     slotCap,
+    surfaceHostAt,
     validatePlacement,
 } from '../../../shared/lib/home/placement';
 import type {
@@ -104,10 +106,18 @@ export interface EditorAnnouncement {
     tone: 'info' | 'refusal';
 }
 
+/** A placed piece and the room it stands in — where a lifted piece came from. */
+interface Placement {
+    roomId: string;
+    item: PlacedItem;
+}
+
 /** The single reversible step "undo" walks back (doc 22 §5.4). */
 type UndoStep =
     | { kind: 'place'; roomId: string; item: PlacedItem }
     | { kind: 'pick-up'; roomId: string; item: PlacedItem }
+    /** A lifted piece set down somewhere new: `from` is where it stood. */
+    | { kind: 'move'; from: Placement; instanceId: string }
     | { kind: 'swatch'; roomId: string; section: 'wall' | 'floor'; previous?: SwatchRef };
 
 /** Re-exported for the T2b call sites; the rule lives in `placement`. */
@@ -164,6 +174,25 @@ export class HomeEditorStore {
 
     /** The piece the cursor is carrying, or null when browsing/picking up. */
     private readonly _held = signal<string | null>(null);
+
+    /**
+     * The placed piece in hand, when what is carried was LIFTED off the floor
+     * rather than taken from the palette — and the room and cell it was
+     * lifted from.
+     *
+     * While it is set the piece is out of `_rooms` (so validity, the slot
+     * count and both renderers see the room without it, and the ghost is the
+     * only place it is drawn) but NOT out of the save: `homePatch` writes it
+     * back at this origin on every persist that is not the move or the
+     * put-away itself. A swatch, a garden roll or anything else saved
+     * mid-carry therefore writes the room as it was, never a room with a
+     * hole where the player's furniture stood. Nothing is debited or credited
+     * by a lift, so there is nothing to journal: a closed tab simply reloads
+     * the piece where it was.
+     */
+    private readonly _lifted = signal<Placement | null>(null);
+    /** Is the piece in hand one lifted off the floor (a move), not a palette take? */
+    readonly lifting = computed(() => this._lifted() !== null);
     readonly heldFurnitureId = this._held.asReadonly();
     readonly heldDef = computed(() => {
         const id = this._held();
@@ -224,7 +253,7 @@ export class HomeEditorStore {
         return result.ok ? 'story.home.editor.fits' : refusalKey(result.reason);
     });
 
-    /** The placed piece under the cursor — what "pick up" would take. */
+    /** The placed piece under the cursor — what Lift or Put away would take. */
     readonly itemUnderCursor = computed<PlacedItem | undefined>(() => {
         const room = this.room();
         return room ? itemAt(room, this._cursor()) : undefined;
@@ -298,6 +327,10 @@ export class HomeEditorStore {
     }
 
     private async load(): Promise<boolean> {
+        // Before the first await: the save already has a lifted piece at its
+        // origin, so the memory copy goes back there too — whether this load
+        // then succeeds, fails or throws, no room is left with a hole in it.
+        this.putLiftedBack();
         this._saving.set(true);
         try {
             // Before the layout and the palette are read, not after: both are
@@ -450,6 +483,7 @@ export class HomeEditorStore {
      */
     close(): void {
         if (this.refuseWhileSaving()) return;
+        this.putLiftedBack();
         this._open.set(false);
         this._held.set(null);
         this._undo.set(null);
@@ -508,6 +542,7 @@ export class HomeEditorStore {
     select(furnitureId: string | null): void {
         if (this.refuseWhileSaving()) return;
         if (furnitureId === null) {
+            this.putLiftedBack();
             this._held.set(null);
             return;
         }
@@ -518,6 +553,8 @@ export class HomeEditorStore {
             this.refuse('story.home.editor.none-left', def.nameKey);
             return;
         }
+        // A palette take swaps out a lifted piece: it goes back where it was.
+        this.putLiftedBack();
         this._held.set(furnitureId);
         this._rot.set(0);
         this.announce('story.home.editor.selected', def.nameKey);
@@ -565,14 +602,66 @@ export class HomeEditorStore {
      * Put the carried piece back without placing it — the "cancel" half of
      * the editor's back button. Nothing is committed, so this is only the
      * held state plus the words for it (the palette row's `aria-pressed`
-     * follows `heldFurnitureId` and un-presses itself).
+     * follows `heldFurnitureId` and un-presses itself). A LIFTED piece goes
+     * back to the cell it was lifted from, turned the way it was; the save
+     * never stopped having it there, so that is memory only too.
      */
     cancelHeld(): void {
         if (this.refuseWhileSaving()) return;
         if (!this._held()) return;
+        const lifted = this.putLiftedBack();
         this._held.set(null);
         this._rot.set(0);
+        if (lifted) {
+            this.announce('story.home.editor.lift-cancelled', getFurnitureDef(lifted.furnitureId)?.nameKey);
+            return;
+        }
         this.announce('story.home.editor.empty-hands');
+    }
+
+    /**
+     * Lift the placed piece under the cursor to move it — Enter / pad A /
+     * the action bar's "Lift" with empty hands (`confirm`).
+     *
+     * Moving used to be put away → find it in the palette → take it (which
+     * forgot its rotation) → turn it again → place. Now the piece itself is
+     * carried, turned the way it stood, and the cursor jumps to its anchor so
+     * the ghost starts exactly where the piece was. Nothing is written: see
+     * `_lifted` for why a lift needs no save and cannot leave a hole.
+     *
+     * Refused while something sits ON the piece: a table carried away from
+     * its vase would leave the vase standing on nothing.
+     */
+    lift(): boolean {
+        if (this.refuseWhileSaving()) return false;
+        // Whatever is already in hand goes back first: a palette piece never
+        // left the storeroom, and a lifted one returns to its own cell.
+        if (this._held()) {
+            this.putLiftedBack();
+            this._held.set(null);
+            this._rot.set(0);
+        }
+        const room = this.room();
+        const target = this.itemUnderCursor();
+        if (!room || !target) {
+            this.refuse('story.home.editor.nothing-here');
+            return false;
+        }
+        const def = getFurnitureDef(target.furnitureId);
+        if (this.carriesLoad(room, target)) {
+            this.refuse('story.home.editor.lift-loaded', def?.nameKey);
+            return false;
+        }
+        this.mutateRoom(room.id, r => ({
+            ...r,
+            placed: r.placed.filter(p => p.instanceId !== target.instanceId),
+        }));
+        this._lifted.set({ roomId: room.id, item: target });
+        this._held.set(target.furnitureId);
+        this._rot.set(target.rot);
+        this._cursor.set({ x: target.x, y: target.y });
+        this.announce('story.home.editor.lifted', def?.nameKey);
+        return true;
     }
 
     rotate(): void {
@@ -592,7 +681,7 @@ export class HomeEditorStore {
 
     // ─── the four commits ───
 
-    /** Place the carried piece at the cursor. */
+    /** Place the carried piece at the cursor — or set a lifted one down there. */
     async place(): Promise<boolean> {
         if (this.refuseWhileSaving()) return false;
         const def = this.heldDef();
@@ -602,11 +691,13 @@ export class HomeEditorStore {
         }
         this._saving.set(true);
         try {
+            const lifted = this._lifted();
             // Resolve the day BEFORE reading the room: a garden refresh can
             // land during that await. Input stays steady until the commit.
-            if (isFlowerRow(def.id)) await this.daily.resolve();
+            // A lifted flower keeps the state it already has.
+            if (!lifted && isFlowerRow(def.id)) await this.daily.resolve();
             const room = this.room()!;
-            const candidate = this.candidate(def);
+            const candidate = lifted ? this.movedCandidate(lifted.item) : this.candidate(def);
             const result = validatePlacement(this.contextFor(room), candidate);
             if (!result.ok) {
                 this.refuse(refusalKey(result.reason), def.nameKey);
@@ -615,6 +706,22 @@ export class HomeEditorStore {
             const placedRoom = { ...room, placed: [...room.placed, candidate] };
             const rooms = this._rooms().map(r => r.id === room.id ? placedRoom : r);
             this.announce('story.home.editor.saving');
+            if (lifted) {
+                // A move is ONE layout write and no transfer: the piece was
+                // never out of the save, it only changes cell. The new rooms
+                // hold its instance, so `homePatch` does not add the origin.
+                await this.save.updateHome(this.homePatch(rooms));
+                this._rooms.set(rooms);
+                this._lifted.set(null);
+                this._held.set(null);
+                this._rot.set(0);
+                this._undo.set({ kind: 'move', from: lifted, instanceId: candidate.instanceId });
+                this.sync.markDirty();
+                if (!this.announceSetCompleted(placedRoom)) {
+                    this.announce('story.home.editor.moved', def.nameKey);
+                }
+                return true;
+            }
             const patch = this.homePatch(rooms);
             if (!(await this.save.placeHomeItem(def.id, patch))) {
                 // The debit reads usable storage and the bag. A copy parked in
@@ -688,9 +795,49 @@ export class HomeEditorStore {
         return this.place();
     }
 
-    /** Take the piece under the cursor back into the storeroom. */
-    async pickUp(): Promise<boolean> {
+    /**
+     * "Put away" (the action bar, Delete): send a piece back to the
+     * storeroom. A lifted piece in hand goes; otherwise the piece under the
+     * cursor does, as "Pick up" always did — with a palette piece still in
+     * hand, which never left the storeroom and stays in hand for the next
+     * placement.
+     */
+    async putAway(): Promise<boolean> {
         if (this.refuseWhileSaving()) return false;
+        const lifted = this._lifted();
+        return lifted ? this.storeLifted(lifted) : this.storeUnderCursor();
+    }
+
+    /**
+     * The lifted piece, into the storeroom. The rooms in memory already lack
+     * it, and this is the one write allowed to persist them that way (the
+     * explicit `null` origin); a refusal writes nothing and leaves it in
+     * hand, so the save still has it where it stood.
+     */
+    private async storeLifted(lifted: Placement): Promise<boolean> {
+        this._saving.set(true);
+        try {
+            const def = getFurnitureDef(lifted.item.furnitureId);
+            const rooms = this._rooms();
+            if (!(await this.returnToInventory(lifted.item.furnitureId, rooms, this.homePatch(rooms, null)))) {
+                this.refuse('story.home.editor.no-storage-room', def?.nameKey);
+                return false;
+            }
+            this._lifted.set(null);
+            this._held.set(null);
+            this._rot.set(0);
+            this._undo.set({ kind: 'pick-up', roomId: lifted.roomId, item: lifted.item });
+            this.sync.markDirty();
+            await this.refreshCatalogue();
+            this.announce('story.home.editor.picked-up', def?.nameKey);
+            return true;
+        } finally {
+            this._saving.set(false);
+        }
+    }
+
+    /** Take the piece under the cursor back into the storeroom. */
+    private async storeUnderCursor(): Promise<boolean> {
         this._saving.set(true);
         try {
             const room = this.room();
@@ -737,9 +884,13 @@ export class HomeEditorStore {
         }
     }
 
-    /** Enter places the carried piece; with empty hands it picks one up. */
+    /**
+     * Enter / pad A: places the carried piece; with empty hands it LIFTS the
+     * piece under the cursor to move it (the Animal Crossing convention).
+     * Storing one is Put away's job, one press away.
+     */
     async confirm(): Promise<boolean> {
-        return this._held() ? this.place() : this.pickUp();
+        return this._held() ? this.place() : this.lift();
     }
 
     /** Re-skin the active room from an owned swatch (doc 22 §5.3). */
@@ -798,6 +949,12 @@ export class HomeEditorStore {
                 return false;
             }
             this._undo.set(null);
+            // Carrying is not a commit, so undo walks back the last one with
+            // the room whole: a lifted piece goes back where it stood first.
+            if (this.putLiftedBack()) {
+                this._held.set(null);
+                this._rot.set(0);
+            }
             // Undoing a place or a pick-up IS a transfer, so those two cases
             // commit through the journalled paths themselves — which also
             // write the layout. Only the swatch case still needs the blanket
@@ -806,7 +963,7 @@ export class HomeEditorStore {
             let committed = false;
             switch (step.kind) {
                 case 'place': {
-                    // Same shape as `pickUp`: drop the placement in memory,
+                    // Same shape as `storeUnderCursor`: drop the placement in memory,
                     // then let the journalled transfer credit and persist as
                     // one write. Refusing restores both the rooms and the undo
                     // step, so the player can make room and undo then.
@@ -841,6 +998,18 @@ export class HomeEditorStore {
                         this.refuse('story.home.editor.nothing-to-undo');
                         return false;
                     }
+                    this._rooms.set(rooms);
+                    this.sync.markDirty();
+                    committed = true;
+                    break;
+                }
+                case 'move': {
+                    // Back to the cell (and room, and turn) it was lifted
+                    // from: one layout write, as the move itself was.
+                    const rooms = this._rooms()
+                        .map(r => ({ ...r, placed: r.placed.filter(p => p.instanceId !== step.instanceId) }))
+                        .map(r => r.id === step.from.roomId ? { ...r, placed: [...r.placed, step.from.item] } : r);
+                    await this.save.updateHome(this.homePatch(rooms));
                     this._rooms.set(rooms);
                     this.sync.markDirty();
                     committed = true;
@@ -1014,6 +1183,7 @@ export class HomeEditorStore {
         this._rooms.update(current =>
             current.map(room => byId.get(room.id) ?? room),
         );
+        this.keepLiftedOutOfRooms();
         // A seedling is a placement the editor did not make, so its instance
         // counter has to move too — otherwise the next piece placed by hand
         // could collide with a seed bred this morning.
@@ -1037,10 +1207,16 @@ export class HomeEditorStore {
         this.sync.markDirty();
     }
 
-    private homePatch(rooms: RoomLayout[]) {
+    /**
+     * The `pmdHome` patch for these rooms. A lifted piece is written back at
+     * its origin unless the rooms already hold it (a move) — `origin` is
+     * `null` only for the put-away that takes it out of the house for good.
+     */
+    private homePatch(rooms: RoomLayout[], origin: Placement | null = this._lifted()) {
+        const laid = origin ? withPlacement(rooms, origin) : rooms;
         return {
             tier: this._tier(),
-            rooms: rooms.map(r => ({
+            rooms: laid.map(r => ({
                 id: r.id,
                 w: r.w,
                 h: r.h,
@@ -1156,6 +1332,50 @@ export class HomeEditorStore {
         };
     }
 
+    /** A lifted piece at the cursor, in hand's turn — same instance, same state. */
+    private movedCandidate(item: PlacedItem): PlacedItem {
+        const cursor = this._cursor();
+        return { ...item, x: cursor.x, y: cursor.y, rot: this._rot() as 0 | 1 | 2 | 3 };
+    }
+
+    /**
+     * Put a lifted piece back where it stood, in memory, and forget the lift.
+     * The hand is the caller's to clear. Returns the piece, or null when
+     * nothing was lifted.
+     */
+    private putLiftedBack(): PlacedItem | null {
+        const lifted = this._lifted();
+        if (!lifted) return null;
+        this._lifted.set(null);
+        this._rooms.set(withPlacement(this._rooms(), lifted));
+        return lifted.item;
+    }
+
+    /**
+     * Rooms handed in from outside (a garden roll replays a layout read
+     * before the lift) may carry the lifted instance. It is in hand, not on
+     * the floor, so the incoming copy becomes its origin and leaves the room.
+     */
+    private keepLiftedOutOfRooms(): void {
+        const lifted = this._lifted();
+        if (!lifted) return;
+        const id = lifted.item.instanceId;
+        const room = this._rooms().find(r => r.placed.some(p => p.instanceId === id));
+        if (!room) return;
+        this._lifted.set({ roomId: room.id, item: room.placed.find(p => p.instanceId === id)! });
+        this.mutateRoom(room.id, r => ({ ...r, placed: r.placed.filter(p => p.instanceId !== id) }));
+    }
+
+    /** Does anything sit ON this piece (a vase on a table)? */
+    private carriesLoad(room: RoomLayout, target: PlacedItem): boolean {
+        return room.placed.some(item => {
+            if (item.layer !== 'surface' || item.instanceId === target.instanceId) return false;
+            const def = getFurnitureDef(item.furnitureId);
+            return !!def && footprintCells(def, item)
+                .some(cell => surfaceHostAt(room, cell)?.instanceId === target.instanceId);
+        });
+    }
+
     private contextFor(room: RoomLayout) {
         const exterior = room.id === EXTERIOR_ID;
         const placedInBucket = this._rooms()
@@ -1250,4 +1470,13 @@ export class HomeEditorStore {
             tone: 'refusal',
         });
     }
+}
+
+/** `rooms` with the piece back in its room — unless some room already holds that instance. */
+function withPlacement(rooms: RoomLayout[], placement: Placement): RoomLayout[] {
+    const id = placement.item.instanceId;
+    if (rooms.some(room => room.placed.some(item => item.instanceId === id))) return rooms;
+    return rooms.map(room => room.id === placement.roomId
+        ? { ...room, placed: [...room.placed, placement.item] }
+        : room);
 }

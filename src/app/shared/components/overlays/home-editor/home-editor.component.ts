@@ -428,7 +428,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                     </p>
                     <!-- Names what the cursor is standing on. A room of
                          16px props is otherwise a guessing game about which
-                         one "Pick up" would take. -->
+                         one Lift or Put away would take. -->
                     <p class="cursor-pos">{{ underCursorText() }}</p>
                 </div>
                 } }
@@ -486,11 +486,14 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                         <button type="button" class="pmd-button action" [disabled]="store.saving()" (click)="rotate()">
                             {{ t('story.home.editor.action.rotate') }}
                         </button>
-                        <button type="button" class="pmd-button action" [disabled]="store.saving()" (click)="confirm()">
-                            {{ t('story.home.editor.action.place') }}
+                        <!-- The confirm route's verb follows the hand, as A's
+                             and Enter's do: Place with a piece in it, Lift
+                             (pick a placed piece up to move it) without. -->
+                        <button type="button" class="pmd-button action confirm" [disabled]="store.saving()" (click)="confirm()">
+                            {{ t(store.heldFurnitureId() ? 'story.home.editor.action.place' : 'story.home.editor.action.lift') }}
                         </button>
-                        <button type="button" class="pmd-button action" [disabled]="store.saving()" (click)="pickUp()">
-                            {{ t('story.home.editor.action.pick-up') }}
+                        <button type="button" class="pmd-button action put-away" [disabled]="store.saving()" (click)="putAway()">
+                            {{ t('story.home.editor.action.put-away') }}
                         </button>
                         <button
                             type="button"
@@ -1337,7 +1340,7 @@ export class HomeEditorComponent {
 
     /**
      * What the cursor is standing on, by name. The store already knows —
-     * `itemUnderCursor` is what "Pick up" acts on — and saying it is the
+     * `itemUnderCursor` is what Lift and Put away act on — and saying it is the
      * cheapest answer to "hard to distinguish things": the room is 16px
      * props with no labels once real art replaces the placeholders.
      */
@@ -1365,8 +1368,8 @@ export class HomeEditorComponent {
      * (START has no key) is left out rather than printed as a blank chip.
      *
      * The verbs follow the state because the buttons do: A TAKES on the
-     * palette, PLACES with a piece in hand and PICKS UP with empty hands,
-     * and B puts a piece back before it ever closes anything.
+     * palette, PLACES with a piece in hand and LIFTS with empty hands, and
+     * B puts a piece back before it ever closes anything.
      */
     protected readonly legend = computed<readonly LegendEntry[]>(() => {
         const pane = this.activePane();
@@ -1398,10 +1401,13 @@ export class HomeEditorComponent {
                       ? 'story.home.editor.legend.apply'
                       : held
                         ? 'story.home.editor.action.place'
-                        : 'story.home.editor.action.pick-up',
+                        : 'story.home.editor.action.lift',
         });
         if (held) {
             entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_ROTATE), key: 'story.home.editor.action.rotate' });
+        }
+        if (pane === 'cursor') {
+            entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_PUT_AWAY), key: 'story.home.editor.action.put-away' });
         }
         entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_UNDO), key: 'story.home.editor.action.undo' });
         if (this.store.rooms().length > 1) {
@@ -1601,8 +1607,9 @@ export class HomeEditorComponent {
      * Keyboard: the same actions, resolved through the same bindings — the
      * defaults are up/down to walk the palette on a list pane and move the
      * cursor on the cursor pane, left/right to move the cursor, `R` to
-     * rotate, Enter to take the pane's action (take a row / place or pick
-     * up), `H` for the next room, Backspace to undo and Esc to back out.
+     * rotate, Enter to take the pane's action (take a row / place or lift),
+     * Delete to put a piece away, `H` for the next room, Backspace to undo
+     * and Esc to back out.
      * `Q`/`E` cycle the panes, and are not here: the tab strip listens for
      * them, as it does in every dialog. Typing in a field is not a thing
      * this overlay has, so the keys are unguarded apart from an open dialog.
@@ -1708,6 +1715,9 @@ export class HomeEditorComponent {
             case INPUT_ACTIONS.HOME_ROTATE:
                 this.rotate();
                 return true;
+            case INPUT_ACTIONS.HOME_PUT_AWAY:
+                this.putAway();
+                return true;
             case INPUT_ACTIONS.HOME_ROOM_NEXT:
                 // One room, nothing to walk to: leave the press alone.
                 return this.store.nextRoom();
@@ -1744,8 +1754,8 @@ export class HomeEditorComponent {
         void this.store.confirm();
     }
 
-    protected pickUp(): void {
-        void this.store.pickUp();
+    protected putAway(): void {
+        void this.store.putAway();
     }
 
     protected undo(): void {
@@ -1775,13 +1785,18 @@ export class HomeEditorComponent {
      * the palette, on that piece's row. On a list pane a piece in hand goes
      * back, and with empty hands the editor closes. Before the first of
      * these there was no way at all to put a piece down again without
-     * placing it somewhere.
+     * placing it somewhere. A LIFTED piece goes back to its own cell and the
+     * player stays where they are: it came off the room, not the palette.
      */
     protected back(): void {
         // In 3D, back is the way to the 2D editor — which stays open, with
         // the piece still in hand (ticket #1583, step 3).
         if (this.docked()) {
             void this.home3d.show2d();
+            return;
+        }
+        if (this.store.lifting()) {
+            this.store.cancelHeld();
             return;
         }
         const held = this.store.heldFurnitureId();

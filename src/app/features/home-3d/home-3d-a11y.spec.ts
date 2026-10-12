@@ -329,7 +329,7 @@ describe('The home in 3D — accessibility', () => {
             expect(said()).toContain('story.home.editor.blocked.');
             expect(ui.store.announcement()?.tone).toBe('refusal');
             ui.store.setCursor({ x: 2, y: 2 });
-            expect(await ui.store.pickUp()).toBe(true);
+            expect(await ui.store.putAway()).toBe(true);
             expect(said()).toContain('story.home.editor.picked-up');
         });
 
