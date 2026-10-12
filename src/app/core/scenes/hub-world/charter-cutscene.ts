@@ -11,6 +11,8 @@ import type {
     StoryTextResult,
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
+import { bounded } from '../base/camera-fade';
+import { BALANCE } from '../../../shared/config/balance.config';
 
 /** Everything the charter beat needs from the hub scene. */
 export interface CharterContext {
@@ -46,23 +48,6 @@ export const CHARTER_DEX_NOS = [AMPHAROS.dexNo, KANGASKHAN.dexNo];
  */
 export function charterAnimations(): CutsceneAnimationDecl {
     return [{ species: AMPHAROS.species, animations: CUTSCENE_WALK_ANIMATIONS }];
-}
-
-/** Per-fragment theater budget (cutscene deadline-hardening rule). */
-const BEAT_DEADLINE_MS = 8_000;
-
-/**
- * Await a piece of Phaser theater, but never past `ms`. Tweens and walks
- * only advance when the game loop steps — on a wedged or starved loop they
- * never resolve. The deadline is a DOM timer, which fires regardless, so
- * the beat always degrades to its dialog-only form (CDK dialogs are
- * Angular-rendered and don't need the game loop at all).
- */
-function bounded<T>(work: Promise<T>, ms = BEAT_DEADLINE_MS): Promise<T | undefined> {
-    return Promise.race([
-        work,
-        new Promise<undefined>(resolve => setTimeout(resolve, ms)),
-    ]);
 }
 
 /**
@@ -104,7 +89,7 @@ export async function playCharterScene(ctx: CharterContext): Promise<void> {
             const doorstep = { x: storage.x + 30, y: storage.y + 6 };
             const walk = walker.walkTo(doorstep);
             void bounded(director.panTo(doorstep, 900));
-            await bounded(walk, BEAT_DEADLINE_MS + 4000);
+            await bounded(walk, BALANCE.cutsceneBeatDeadlineMs + 4000);
             walker.faceToward(storage);
         }
     }
@@ -126,7 +111,7 @@ export async function playCharterScene(ctx: CharterContext): Promise<void> {
     if (walker && guild) {
         const walkBack = walker.walkTo(guild);
         void bounded(director.panTo(guild, 900));
-        await bounded(walkBack, BEAT_DEADLINE_MS + 4000);
+        await bounded(walkBack, BALANCE.cutsceneBeatDeadlineMs + 4000);
     }
     stage.destroyAll();
     ctx.setStationNpcVisible('guild', true);

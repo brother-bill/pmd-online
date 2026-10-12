@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import type {
     CutsceneAnimationDecl,
@@ -11,6 +11,8 @@ import type {
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
 import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import { fadeCameraOut } from '../base/camera-fade';
+import { CAMERA_FADE_EVENTS } from '../base/camera-fade-events';
 
 /** Everything the guild induction needs from the hub scene. */
 export interface GuildInductionContext {
@@ -77,10 +79,7 @@ export async function playGuildInduction(ctx: GuildInductionContext): Promise<vo
     const clerk = script.as({ ...CLERK, name: ctx.speciesName(CLERK.species) });
 
     // ─── Into the interior (fade through black; player is "inside") ───
-    await new Promise<void>(resolve => {
-        scene.cameras.main.fadeOut(400, 0, 0, 0);
-        scene.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => resolve());
-    });
+    await fadeCameraOut(scene.cameras.main, 400, CAMERA_FADE_EVENTS);
     ctx.setPlayerVisible(false);
     const camera = scene.cameras.main;
     camera.stopFollow();
@@ -143,10 +142,7 @@ export async function playGuildInduction(ctx: GuildInductionContext): Promise<vo
     await ctx.say([master('story.act1.guild.badge.1'), script.partner('story.act1.guild.board.1', 'Happy')]);
 
     // ─── Back out to the square ───
-    await new Promise<void>(resolve => {
-        scene.cameras.main.fadeOut(400, 0, 0, 0);
-        scene.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => resolve());
-    });
+    await fadeCameraOut(scene.cameras.main, 400, CAMERA_FADE_EVENTS);
     interior.destroy();
     stage.destroyAll();
     ctx.setPlayerVisible(true);
