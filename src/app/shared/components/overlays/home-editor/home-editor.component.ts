@@ -26,6 +26,7 @@ import type { CatalogueRow } from '../../../../core/services/home/home-editor.st
 import type { FurnitureSetProgress } from '../../../lib/home/furniture-sets';
 import { getFurnitureDef } from '../../../config/furniture-registry';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { AssetService } from '../../../../core/services/asset.service';
@@ -1212,6 +1213,7 @@ export class HomeEditorComponent {
     private readonly gamepad = inject(LibGamepadService);
     private readonly bindings = inject(InputBindingsService);
     private readonly dialogService = inject(DialogService);
+    private readonly pageOwners = inject(PageOwnerService);
     private readonly trans = inject(TranslationService);
     private readonly assets = inject(AssetService);
     protected readonly inputDevice = inject(InputDeviceService);
@@ -1532,7 +1534,17 @@ export class HomeEditorComponent {
                 this.dispatch(event.action as InputAction, 'pad');
             });
 
+        // The one input this overlay does not read itself: PgUp/PgDn and
+        // LT/RT page the palette that is showing, with focus on a tab, on
+        // <body> after the open, or in the list (`PageOwnerService`). Docked,
+        // the full view's claim is the pane already and says the same.
+        const unpage = this.pageOwners.holdOverlay({
+            element: this.host.nativeElement,
+            live: () => this.store.open() && this.inputLive(),
+        });
+
         this.destroyRef.onDestroy(() => {
+            unpage();
             // The registrations are shared by name with the 2D copy, which
             // outlives a docked one: only the 2D copy takes them down.
             if (this.docked()) return;

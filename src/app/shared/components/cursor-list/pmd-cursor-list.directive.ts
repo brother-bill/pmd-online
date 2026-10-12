@@ -13,10 +13,8 @@ import type { Signal, WritableSignal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { DialogPageInputService } from '../../../core/services/input/dialog-page-input.service';
-import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
+import { PageOwnerService } from '../../../core/services/input/page-owner.service';
 import { BALANCE } from '../../config/balance.config';
-import { DIALOG_PAGE_ACTIONS, INPUT_ACTIONS } from '../../config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../config/ui-sfx.config';
 import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
 import { measureRowFit } from './row-fit';
@@ -114,10 +112,12 @@ export interface PmdCursorRailHost {
  * Keyboard and pad are ONE code path: `data-pmd-arrow-owner` tells
  * `DialogService` to stop consuming the arrows, and its `forwardToArrowOwner`
  * re-dispatches the d-pad as a real `keydown` on the focused row, which
- * bubbles to this host. Only page turning needs its own pad source (the
- * triggers), because no key event carries it: `DialogPageInputService`,
- * shared with every other paged surface. Arrowing past a page's edge needs
- * no hook of its own: the page follows the cursor, so it is a page turn.
+ * bubbles to this host. Page turning (PgUp/PgDn, LT/RT) is not this host's
+ * to hear at all: the list registers as a page owner (`PageOwnerService`),
+ * which turns the active list of the pane input is driving whether or not
+ * focus is in it — focus on the dialog's tab is the common case. Arrowing
+ * past a page's edge needs no hook of its own: the page follows the cursor,
+ * so it is a page turn.
  */
 @Directive({
     selector: '[appPmdCursorList]',
@@ -131,6 +131,8 @@ export interface PmdCursorRailHost {
         '[attr.aria-label]': 'ariaLabel() || null',
         '[attr.aria-describedby]': 'describedBy() || null',
         '[attr.data-pmd-arrow-owner]': '""',
+        // PMD_PAGE_OWNER_ATTR: DialogService does not also scroll this pane.
+        '[attr.data-pmd-page-owner]': '""',
         // A host binding, not a stylesheet rule, so the literal string
         // "overflow-y: auto" never appears in a consumer's source and
         // dialog-scroll-ownership.spec.ts's regex audit stays honest.
@@ -215,10 +217,8 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     protected readonly dialogLists = inject(PmdDialogLists, { optional: true });
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly documentRef = inject(DOCUMENT);
-    private readonly pageInput = inject(DialogPageInputService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly dialog = inject(DialogService);
-    private readonly bindings = inject(InputBindingsService);
     private readonly destroyRef = inject(DestroyRef);
 
     private readonly rawCursor = signal(0);
@@ -318,11 +318,12 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
             untracked(() => this.focusCursorRow());
         });
 
-        const pad = this.pageInput.turns().subscribe(direction => {
-            // Page turns are global: without this every list in the app
-            // would turn its page on one pull of LT.
-            if (!this.host.nativeElement.contains(this.documentRef.activeElement)) return;
-            this.pageBy(direction);
+        // A page owner: PgUp/PgDn and LT/RT reach this list whenever it is
+        // the active one of the pane input is driving (`PageOwnerService`).
+        const unpage = inject(PageOwnerService).register({
+            element: this.element,
+            selected: () => !this.dialogLists || this.dialogLists.active() === this,
+            pageBy: direction => this.pageBy(direction),
         });
 
         // `pageSize="auto"`: re-measure whenever the container changes size
@@ -370,7 +371,7 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
 
         this.destroyRef.onDestroy(() => {
             observer?.disconnect();
-            pad.unsubscribe();
+            unpage();
         });
     }
 
@@ -493,15 +494,8 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     // ─── Internals ───
 
     protected onKeydown(event: KeyboardEvent): void {
-        // The keyboard half of `DIALOG_PAGE_*`, from the binding the rail's
-        // cue is labelled from, so a remap cannot make the cue lie.
-        const page = this.bindings.actionFor(event, DIALOG_PAGE_ACTIONS);
-        if (page) {
-            this.pageBy(page === INPUT_ACTIONS.DIALOG_PAGE_NEXT ? 1 : -1);
-            event.preventDefault();
-            event.stopPropagation();
-            return;
-        }
+        // The page keys are not here: `PageOwnerService` hears them for the
+        // whole pane, focus in this list or not.
         switch (event.key) {
             case 'ArrowUp':
             case 'ArrowDown':
