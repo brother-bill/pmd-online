@@ -104,6 +104,13 @@ From `apps/pmd-online/`:
 - View spec: the highlight follows pointed ?? under-cursor, a leave or a room
   change drops back to the cursor's piece, a piece in hand gives `null` and
   previews through `pick` (never `pickPiece`), and walk mode lights nothing.
-- `ng test` over the feature folder and the full `pnpm run test`: results in
-  the job's final report.
+- `ng test` over the feature folder passed: 11 files, 234 tests. It was run
+  as `pnpm run test --include='src/app/features/home-3d/**/*.spec.ts'`. The
+  bare `ng test …` in the ticket's gate dies on this box: the spec program's
+  AOT compile runs out of Node's default heap, and the parallel TS worker
+  surfaces that as `The expression evaluated to a falsy value: (compilation)`.
+  The base commit fails the same way. The `test` script's
+  `--max-old-space-size=4096` is what makes it pass.
+- The full `pnpm run test` passed: 817 files, 12,168 tests. It was needed
+  because `shared/config/home-3d.config.ts` changed.
 - No Playwright (ticket).
