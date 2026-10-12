@@ -2,7 +2,7 @@ import { districtArtVisit, registerDistrictArt } from './district-lighting';
 import type { LightingRegistration } from '../../../shared/lib/lighting/lighting.types';
 import type Phaser from 'phaser';
 import type { DistrictObject, MapPoint } from './district-map';
-import { DISTRICT_DEPTHS } from './district-plumbing';
+import { DISTRICT_DEPTHS, sortMonByFeet } from './district-plumbing';
 import type { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import {
     animatedPropHandle,
@@ -11,9 +11,17 @@ import {
     stillFrameName,
 } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { animatedObject } from '../../../shared/config/animated-objects.config';
+import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { chebyshev, PMD_DIRECTIONS } from '../../../shared/lib/dungeon/grid-util';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { HUB_STATION_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
+import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { townsfolkFor } from '../../../shared/config/townsfolk.config';
+import type { TownsfolkMap } from '../../../shared/config/townsfolk.config';
+import { TALK_TO_KEY, interactableKey } from './district-interactables';
+import type { DistrictInteractable } from './district-interactables';
 
 /**
  * The set dressing a painted district ships ON the map (doc 32 §2, H2).
@@ -30,6 +38,10 @@ import { BALANCE } from '../../../shared/config/balance.config';
  * Nothing here throws. Scenery is decoration on a path that is already
  * running: a missing sheet is a lawn with one less flower on it, and a
  * species outside sprite coverage is a townsfolk who is not there today.
+ *
+ * The NPCs are no longer only scenery (ticket #1887): each drawn one comes
+ * back with the walk-up interactable its `townsfolk.config.ts` row makes,
+ * and the scene registers it next to its body.
  */
 
 /** A `dir` property off the map, as a driver facing. Unknown reads as 'down'. */
@@ -171,4 +183,135 @@ export function ambientNpcPlacements(
         placed.push(npc);
         return true;
     });
+}
+
+/**
+ * The walk-up interactable a drawn placement becomes: "Talk to <species>"
+ * at the body's own point, answering with its `townsfolk.config.ts` row and
+ * speaking with its own face. Null when the row is scenery or there is none.
+ *
+ * Keyed `npc:<scene>:<object name>` — the map JSON's own name for it, which
+ * is unique per map and never a station key (no station key has a colon).
+ */
+export function ambientNpcInteractable(
+    sceneKey: string,
+    map: TownsfolkMap,
+    placement: DistrictObject,
+    info: { name: string; spriteId: string },
+): DistrictInteractable | null {
+    const row = townsfolkFor(map, {
+        name: placement.name,
+        species: String(placement.props['species'] ?? ''),
+    });
+    const response = row?.response;
+    if (!response) return null;
+    return {
+        key: interactableKey('npc', sceneKey, placement.name),
+        x: placement.x,
+        y: placement.y,
+        label: { key: TALK_TO_KEY, speciesParams: { name: info.name } },
+        response:
+            response.kind === 'talk'
+                ? {
+                      kind: 'talk',
+                      lines: response.lines,
+                      ...(response.pick ? { pick: response.pick } : {}),
+                      speaker: {
+                          species: info.name,
+                          dexNo: Number(info.spriteId),
+                          ...(response.emotion ? { emotion: response.emotion } : {}),
+                      },
+                  }
+                : response,
+    };
+}
+
+/** One drawn townsfolk: its body, and what `[E]` at it does (if anything). */
+export interface AmbientNpc {
+    placement: DistrictObject;
+    sprite: Phaser.GameObjects.Sprite;
+    shadow: Phaser.GameObjects.Sprite;
+    driver: PMDAnimationDriver;
+    /** The facing the map gave them — what a talk turns them back to. */
+    facing: Direction8;
+    interactable: DistrictInteractable | null;
+}
+
+/** The map's drawn townsfolk, torn down together. */
+export interface AmbientNpcSet extends DistrictPropSet {
+    readonly npcs: readonly AmbientNpc[];
+}
+
+/**
+ * Draw the map's `NPCs` layer — the placements `ambientNpcPlacements` keeps
+ * — and pair each body with its interactable.
+ *
+ * The Guild Grounds and the Landing each had a copy of this; it is one now.
+ * Every townsfolk stands where the map put them with no walk path, so the
+ * load is the hub keepers' one Idle group (`HUB_STATION_ANIMATIONS`), and
+ * each is y-sorted by its feet (W8) — flat at 39 they were in front of the
+ * leader from every side, including from south of them.
+ *
+ * Un-awaited by the map's fade-in: they are the town being busy, and nobody
+ * notices which second one turns up. A visit that ends mid-load stops
+ * drawing; whatever was drawn is the scene's to tear down with the rest.
+ */
+export async function mountAmbientNpcs(
+    scene: Phaser.Scene,
+    pokemon: Pick<PokemonLoaderService, 'loadPokemon'>,
+    opts: {
+        npcs: readonly DistrictObject[];
+        /** Live station points: a townsfolk on a keeper's marker is not drawn. */
+        stations: readonly MapPoint[];
+        /** The scene key the interactables are namespaced under. */
+        sceneKey: string;
+        /** Which `townsfolk.config.ts` rows answer for this map. */
+        map: TownsfolkMap;
+        stillAlive?: () => boolean;
+    },
+): Promise<AmbientNpcSet> {
+    const npcs: AmbientNpc[] = [];
+    const visit = districtArtVisit(scene);
+    const alive = () => visit() && (opts.stillAlive?.() ?? true);
+    const placements = ambientNpcPlacements(opts.npcs, opts.stations, {
+        hasSprite: species => getPMDSpriteInfo(species).hasSprite,
+        // A townsfolk inside a keeper's own footprint would be drawn over
+        // them; the square's ambient rule is the same 24px.
+        minStationDistance: 24,
+    });
+    for (const placement of placements) {
+        if (!alive()) break;
+        try {
+            const info = getPMDSpriteInfo(String(placement.props['species']));
+            const manager = await pokemon.loadPokemon(scene, info.spriteId, info.name, {
+                animations: HUB_STATION_ANIMATIONS,
+            });
+            if (!manager || !alive()) continue;
+            const driver = new PMDAnimationDriver(scene, manager);
+            const sprites = driver.initSprites(placement.x, placement.y);
+            driver.ensureAnimations();
+            const facing = facingFor(placement.props['dir']);
+            driver.setIdle(facing);
+            sortMonByFeet(sprites.sprite, sprites.shadow);
+            npcs.push({
+                placement,
+                ...sprites,
+                driver,
+                facing,
+                interactable: ambientNpcInteractable(opts.sceneKey, opts.map, placement, info),
+            });
+        } catch {
+            /* one absent neighbour is a quieter town, never an error */
+        }
+    }
+    return {
+        npcs,
+        count: () => npcs.length,
+        destroy: () => {
+            for (const npc of npcs.splice(0)) {
+                npc.sprite.destroy();
+                npc.shadow.destroy();
+            }
+        },
+    };
 }

@@ -1,9 +1,8 @@
 import { inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from './district.scene';
-import type { DistrictPropSet } from './district-props';
-import { ambientNpcPlacements, facingFor, mountMapDecorations } from './district-props';
-import { sortMonByFeet } from './district-plumbing';
+import type { AmbientNpcSet, DistrictPropSet } from './district-props';
+import { mountAmbientNpcs, mountMapDecorations } from './district-props';
 import type { MountedAnimLayer } from './district-anim-layer';
 import { createLandingPierDeck, mountLandingSea, prepareLandingPier } from './landing-lighting';
 import { districtArtVisit } from './district-lighting';
@@ -21,9 +20,6 @@ import { PondOverlayService } from '../../services/fishing/pond-overlay.service'
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { FeatureGateService } from '../../services/town/feature-gate.service';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
-import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { HUB_STATION_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
-import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
@@ -61,7 +57,7 @@ export class LandingScene extends DistrictScene {
     private readonly sheetLoader = inject(SheetLoaderService);
 
     private decorations?: DistrictPropSet;
-    private ambientNpcs: { destroy(): void }[] = [];
+    private ambientNpcs?: AmbientNpcSet;
     private sea?: MountedAnimLayer;
     /**
      * The pond's town-feature row (doc 19 §3.1 row 2), resolved per visit
@@ -86,7 +82,7 @@ export class LandingScene extends DistrictScene {
         this.sheetLoader.initFromCache(this);
         prepareLandingPier(this, belowTextureKey(this.descriptor));
         this.decorations = undefined;
-        this.ambientNpcs = [];
+        this.ambientNpcs = undefined;
         this.sea = undefined;
         this.lastFishingPhase = 'idle';
     }
@@ -458,44 +454,21 @@ export class LandingScene extends DistrictScene {
         await this.createAmbientNpcs();
     }
 
+    /** The map's own townsfolk, talkable where they have a row (#1887). */
     private async createAmbientNpcs(): Promise<void> {
         const currentVisit = districtArtVisit(this);
         const alive = () => currentVisit() && this.scene.isActive();
-        const stations = SOUTH_STATIONS.map(station => this.stationPoint(station));
-        const placements = ambientNpcPlacements(this.map.npcs, stations, {
-            hasSprite: species => getPMDSpriteInfo(species).hasSprite,
-            // A townsfolk inside a keeper's own footprint would be drawn over
-            // them; the square's ambient rule is the same 24px.
-            minStationDistance: 24,
+        const npcs = await mountAmbientNpcs(this, this.pokemonLoader, {
+            npcs: this.map.npcs,
+            stations: SOUTH_STATIONS.map(station => this.stationPoint(station)),
+            sceneKey: this.descriptor.key,
+            map: 'south',
+            stillAlive: alive,
         });
-        for (const npc of placements) {
-            if (!alive()) return;
-            const species = String(npc.props['species']);
-            try {
-                const info = getPMDSpriteInfo(species);
-                // Townsfolk on the beach stand where the map put them —
-                // no walk path, so no Walk atlas.
-                const manager = await this.pokemonLoader.loadPokemon(this, info.spriteId, info.name, {
-                    animations: HUB_STATION_ANIMATIONS,
-                });
-                if (!manager || !alive()) continue;
-                const driver = new PMDAnimationDriver(this, manager);
-                const sprites = driver.initSprites(npc.x, npc.y);
-                driver.ensureAnimations();
-                driver.setIdle(facingFor(npc.props['dir']));
-                // The map's own townsfolk stand on it like anything else
-                // with feet (W8) — flat at 39 they were in front of the
-                // leader from every side, including from south of them.
-                sortMonByFeet(sprites.sprite, sprites.shadow);
-                this.ambientNpcs.push({
-                    destroy: () => {
-                        sprites.sprite.destroy();
-                        sprites.shadow.destroy();
-                    },
-                });
-            } catch {
-                /* one absent neighbour is a quieter town, never an error */
-            }
+        if (!alive()) { npcs.destroy(); return; }
+        this.ambientNpcs = npcs;
+        for (const npc of npcs.npcs) {
+            if (npc.interactable) this.addInteractable(npc.interactable, npc);
         }
     }
 
@@ -509,8 +482,8 @@ export class LandingScene extends DistrictScene {
     protected override onShutdown(): void {
         this.sea?.destroy();
         this.sea = undefined;
-        for (const npc of this.ambientNpcs) npc.destroy();
-        this.ambientNpcs = [];
+        this.ambientNpcs?.destroy();
+        this.ambientNpcs = undefined;
         this.decorations?.destroy();
         this.decorations = undefined;
         super.onShutdown();
