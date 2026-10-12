@@ -120,16 +120,6 @@ export function isWholePixel(value: number): boolean {
     return Math.abs(value - Math.round(value)) < 1e-6;
 }
 
-/**
- * Where a quad's top-left corner lands in device pixels after the renderer's
- * rounding — the number the R22 probe reports as "offset". `rounds` is the
- * object's `willRoundVertices` answer for the draw (Phaser 4 rounds every
- * vertex with `Math.round`, see `TransformerImage`).
- */
-export function renderedCorner(backingPx: number, rounds: boolean): number {
-    return rounds ? Math.round(backingPx) : backingPx;
-}
-
 /** Sub-pixel distance from the nearest whole device pixel, in [0, 0.5]. */
 export function subPixelOffset(devicePx: number): number {
     const f = devicePx - Math.floor(devicePx);

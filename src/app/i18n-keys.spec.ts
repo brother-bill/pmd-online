@@ -20,7 +20,7 @@ import { CRAFT_STATIONS } from './shared/config/craft-recipes.config';
 import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from './shared/config/daily-visitor';
 import { DOJO_BELTS, DOJO_BOUTS, DOJO_RULESETS } from './shared/config/dojo.config';
 import { EMOTE_REGISTRY, type EmoteKind } from './shared/config/emote-registry';
-import { FLOWER_COLOURS, FLOWER_SPECIES, type FlowerStage } from './shared/config/flower-genetics';
+import { FLOWER_COLOURS, FLOWER_SPECIES } from './shared/config/flower-genetics';
 import { FURNITURE_LAYERS, FURNITURE_REGISTRY } from './shared/config/furniture-registry';
 import { HOME_TIERS } from './shared/config/home.config';
 import { HUB_CAST, HUB_CHATTER, chatterLineKeys } from './shared/config/hub-chatter';
@@ -347,9 +347,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.home.house.tent_*.name': one(STARTER_HOME_THEMES),
     'story.home.garden.species.*': one(FLOWER_SPECIES),
     'story.home.garden.colour.*': one(FLOWER_COLOURS),
-    'story.home.garden.stage.*': one(
-        members<FlowerStage>()(['seed', 'sprout', 'bud', 'bloom', 'wilted']),
-    ),
     'story.home.visit.visibility.*': one(HOME_VISIBILITIES),
     'story.home.visit.visibility.set.*': one(HOME_VISIBILITIES),
     'story.home.residents.refused.*': one(

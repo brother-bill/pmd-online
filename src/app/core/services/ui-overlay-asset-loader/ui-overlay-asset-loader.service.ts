@@ -86,15 +86,6 @@ export class UiOverlayAssetLoaderService {
     }
 
     /**
-     * Load the border image using AssetService to resolve the correct URL
-     * @param path The asset path relative to assets folder
-     */
-    loadBorderImageFromPath(path: string): void {
-        const url = this.assetService.getAssetUrl(path);
-        this.loadBorderImage(url);
-    }
-
-    /**
      * Load the cursor image using AssetService to resolve the correct URL
      * @param path The asset path relative to assets folder (e.g., 'ui/Cursor.png')
      */

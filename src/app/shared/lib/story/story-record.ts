@@ -51,13 +51,6 @@ export interface StoryRecordV2 {
     campaigns: StoryCampaignsRecord;
 }
 
-/** The v1 shape (and the shape a brand-new save has). */
-export interface StoryRecordV1 {
-    beats?: Record<string, boolean>;
-    choices?: Record<string, string>;
-    witnessed?: Record<string, boolean>;
-}
-
 export function emptyCampaignsRecord(): StoryCampaignsRecord {
     return { rest: 0, byId: {} };
 }

@@ -697,11 +697,6 @@ export function teamOf(state: FloorSimState, peerId: string): string {
     return state.teams?.[peerId] ?? CO_OP_TEAM;
 }
 
-/** Do these two fight on the same side? (friendly-fire confirm, targeting) */
-export function areSameTeam(state: FloorSimState, a: string, b: string): boolean {
-    return teamOf(state, a) === teamOf(state, b);
-}
-
 /** Seats that are out of the current game — KO'd or forfeited. */
 function eliminated(state: FloorSimState): Set<string> {
     const match = state.match;
