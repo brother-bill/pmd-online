@@ -31,6 +31,10 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
  *
  * The view is behind `@defer`, the only import of `features/home-3d`, so
  * three.js is fetched when a player first switches and never before.
+ *
+ * The docked palette covers the room's right-hand side; this surface owns
+ * both, so it publishes that inset (`--home3d-dock-inset` on `.room`) and
+ * the view frames the room in the rest.
  */
 @Component({
     selector: 'app-home-3d-overlay',
@@ -123,12 +127,27 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
                 margin-inline-end: 4px;
                 color: var(--pmd-gold, #ffd54a);
             }
+            /* The docked palette's footprint, PUBLISHED for the view: how
+               much of the room's right-hand side it covers, so the room is
+               framed in what is left (doc 56 section 4) without the view
+               ever reading the editor's layout. It restates the docked
+               palette's geometry (home-editor.component.ts, .palette-frame:
+               min(560px, box width - 32px) wide, 16px from the right) in
+               the room's own px: the docked editor is a design-space island
+               zoomed by 1 / --ui-design-font-scale, whose box is the room,
+               so 100cqw (the room's width, resolved inside the view's
+               stage) times that scale is its box width. Plus a 16px gap
+               beside the palette. home-3d-overlay.component.spec.ts pins
+               the numbers against the editor's rule. */
             .room {
                 position: relative;
                 flex: 1 1 auto;
                 min-height: 0;
                 display: flex;
                 flex-direction: column;
+                --home3d-dock-inset: calc(
+                    (min(560px, 100cqw * var(--ui-design-font-scale, 3) - 32px) + 32px) / var(--ui-design-font-scale, 3)
+                );
             }
             .room > app-home-3d-view {
                 flex: 1 1 auto;

@@ -179,11 +179,13 @@ describe('ControlsDialogComponent', () => {
         expect(h.row('Done decorating').textContent).toContain('Keyboard: none');
         // Every control has a name that contains its visible text (2.5.3).
         expect(h.change('Rotate').getAttribute('aria-label')).toBe('Change Rotate');
-        // The 3D camera's rows (doc 56 §4): Z / X, with the right stick
-        // named as the orbit's pad route, which is not a button.
-        const orbit = h.row('3D camera: orbit left').textContent ?? '';
-        expect(orbit).toContain('Keyboard: Z');
-        expect(orbit).toContain('Controller: Right stick left');
+        // The 3D camera's rows (doc 56 §4): Z / X, a look one stop per
+        // press, with the right stick's FLICK named as its pad route, which
+        // is not a button.
+        const look = h.row('3D camera: look left').textContent ?? '';
+        expect(look).toContain('Keyboard: Z');
+        expect(look).toContain('Controller: Right stick flick left');
+        expect(h.row('3D camera: look right').textContent).toContain('Controller: Right stick flick right');
         expect(h.row('3D camera: recentre').textContent).toContain('Keyboard: C');
         expect(h.reset('Rotate').getAttribute('aria-label')).toBe('Reset Rotate');
     });

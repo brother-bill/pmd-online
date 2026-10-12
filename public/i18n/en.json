@@ -3376,7 +3376,7 @@
                     "back": "Back",
                     "put-back": "Put back",
                     "close": "Close",
-                    "orbit": "Orbit",
+                    "orbit": "Look",
                     "zoom": "Zoom",
                     "recentre": "Recentre"
                 },
@@ -3715,10 +3715,10 @@
                 "no-room": "There is no room to show in 3D.",
                 "camera": {
                     "label": "Camera",
-                    "orbit-left": "Orbit the camera left",
-                    "orbit-right": "Orbit the camera right",
-                    "raise": "Raise the camera",
-                    "lower": "Lower the camera",
+                    "orbit-left": "Look left",
+                    "orbit-right": "Look right",
+                    "raise": "Plan view",
+                    "lower": "Stage view",
                     "zoom-in": "Zoom in",
                     "zoom-out": "Zoom out"
                 },
@@ -6419,8 +6419,8 @@
                 "issueReport": "Send a report",
                 "sprint": "Sprint (hold)",
                 "homeView3d": "Switch between the 2D and 3D view",
-                "homeCameraLeft": "3D camera: orbit left",
-                "homeCameraRight": "3D camera: orbit right",
+                "homeCameraLeft": "3D camera: look left",
+                "homeCameraRight": "3D camera: look right",
                 "homeCameraZoomIn": "3D camera: zoom in",
                 "homeCameraZoomOut": "3D camera: zoom out",
                 "homeCameraRecentre": "3D camera: recentre",
@@ -6464,12 +6464,12 @@
                 "dpadLeft": "D-pad left",
                 "dpadRight": "D-pad right",
                 "other": "Button {{n}}",
-                "rightStickLeft": "Right stick left",
-                "rightStickRight": "Right stick right"
+                "rightStickLeft": "Right stick flick left",
+                "rightStickRight": "Right stick flick right"
             },
             "intro": {
                 "homeTouch": "On a touch screen, tap a square to move the cursor there, then use the editor's named buttons.",
-                "home3d": "With a mouse or a finger: point at the room to aim, click or tap to place, drag with the right button or two fingers to orbit, and scroll or pinch to zoom. The camera buttons at the top left do the same."
+                "home3d": "With a mouse or a finger: point at the room to aim, click or tap to place, drag with the right button or two fingers to slide the room sideways, and scroll or pinch to zoom. On a controller, flick the right stick left or right to look that way, or down and up for the plan and stage views. The camera buttons at the top left do the same."
             }
         },
         "partner_select": {

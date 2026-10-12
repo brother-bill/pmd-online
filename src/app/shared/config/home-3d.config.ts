@@ -9,9 +9,6 @@
  */
 export type Home3dQuality = 'full' | 'light';
 
-/** ~40 degrees either side of straight on: past that, a card's edge shows. */
-const FRONT_ARC = 0.7;
-
 export const HOME_3D = {
     cellWorld: 0.5,
     /**
@@ -21,55 +18,24 @@ export const HOME_3D = {
     worldPerTexel: 0.5 / 16,
     /** The back wall's extrusion behind its face. */
     wallThickness: 0.12,
-    /** The side walls: low, so the camera's front arc never looks over a cliff. */
+    /** The side walls: low, so a peek to either side never looks over a cliff. */
     sideWallHeight: 0.28,
     sideWallThickness: 0.08,
     cameraFovDeg: 40,
     cameraNear: 0.05,
     cameraFar: 60,
     /**
-     * The orbit. The arc is the front one because card art is 3/4 art and
-     * has no back, and the polar band keeps the camera between "nearly top
-     * down" (the 2D view's own angle) and "eye level with the shelves".
-     * `startDistance` is a floor: the view pulls back to fit the room
-     * (`fitPerWorldUnit` times its larger side), within min/max. Typed
-     * against `OrbitConfig` where the view hands it to the camera; this file
-     * stays out of `shared/lib/three`, which only the lazy chunks import.
-     */
-    orbit: {
-        startAzimuth: 0,
-        minAzimuth: -FRONT_ARC,
-        maxAzimuth: FRONT_ARC,
-        startPolar: 0.85,
-        minPolar: 0.6,
-        maxPolar: 1.1,
-        startDistance: 5,
-        minDistance: 2.5,
-        maxDistance: 14,
-        dragRadPerPx: 0.005,
-        stickRadPerSec: 1.6,
-        keyRadPerSec: 1.2,
-        stickDeadzone: 0.15,
-        zoomPerWheelPx: 0.001,
-        zoomPerSec: 6,
-        damping: 10,
-        // The left stick and the d-pad are the editor's; the triggers zoom
-        // only while they are not turning a list's page (the view does it).
-        leftStickOrbits: false,
-        triggersZoom: false,
-        // …and R3 is the recentre BINDING's default, read from the bindings
-        // (`Home3dControls`), so a remap moves it.
-        r3Recentres: false,
-    },
-    /**
      * Input (step 3). A press that moves less than `tapSlopPx` CSS px is a
-     * tap; more is a drag. One camera button press turns `buttonTurnRad`
-     * or zooms by `buttonZoom` world units.
+     * tap; more is a drag. One zoom button press moves `buttonZoom` world
+     * units; a held zoom key (or a trigger at full travel) `zoomPerSec`. A
+     * trigger under `triggerDeadzone` is resting drift. The camera's stops
+     * and clamps are `HOME_3D_STAGE`'s (`home-3d-stage.config.ts`).
      */
     input: {
         tapSlopPx: 8,
-        buttonTurnRad: 0.25,
         buttonZoom: 1,
+        zoomPerSec: 6,
+        triggerDeadzone: 0.15,
     },
     /**
      * The cursor (WCAG 2.4.11, 1.4.11): a floor outline 2 CSS px wide in
@@ -82,14 +48,25 @@ export const HOME_3D = {
         lift: 0.01,
         ghostOpacity: 0.6,
     },
-    fitPerWorldUnit: 1.15,
+    /**
+     * Framing (`home3dFrameDistance`): the room keeps this share of the
+     * framed area clear at its edges, as a fraction of the half-height
+     * (and half-width) in normalised device coordinates.
+     */
+    frameMargin: 0.08,
+    /**
+     * The docked palette's inset is honoured only while it leaves at least
+     * this share of the canvas's width: on a phone it covers nearly all of
+     * it, and framing the room into a sliver would help nobody.
+     */
+    minFrameShare: 0.4,
     /**
      * A room actor whose sprite sheet failed to load is asked for again
      * after this long. Not on the very next frame: offline, a fetch fails
      * in a millisecond, and a retry every frame is a request every frame.
      */
     actorRetryMs: 2000,
-    /** The orbit's pivot, above the floor's centre. */
+    /** The camera's pivot, above the floor's centre. */
     pivotRise: 0.35,
     /** Floor decals sit just over the floor, rugs over floor pieces. */
     floorLift: { floor: 0.002, rug: 0.004, shadow: 0.006 },

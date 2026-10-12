@@ -133,31 +133,43 @@ maps furniture:
 Paper Mario's camera is fixed and follows the player. The home's rooms are
 small: `homeRoomsByTier` tops out at 12×8 cells, which is 6×4 world units.
 
-- **Framing.** Fit the whole room at the start distance where it fits
-  (landscape). Where it does not (a portrait phone), follow the leader
-  along x only, with damping, clamped so the side walls stay on screen.
-- **Arc.** The walking arc is narrower than the editor's: azimuth
-  ±0.35 rad, and polar pinned at the editor's 0.85 (no tilt in walk mode).
-  The camera actions stay Z/X, C and the right stick, as in doc 56 §4.
-- **Reduced motion.** The follow snaps instead of easing, the same rule
-  `PmdOrbitCamera` already applies to orbiting.
-- **Numbers** live in `shared/config/home-3d-walk.config.ts`, a sibling of
-  `home-3d.config.ts`. This is so the walk tickets and the furniture tickets
-  do not edit the same const.
+**Revised 2026-10-12 (owner: "less rotating perspective"): the stage
+camera.** Walk mode and the editor share `Home3dStageCamera`; doc 56 §4 has
+the whole camera. For walking:
+
+- **Framing.** Fit the whole room where it fits (landscape), measured by
+  `home3dFrameDistance` at the stage pitch. Where it does not (a portrait
+  phone), fit the depth and follow the leader along x only, past a small
+  dead zone, with damping, clamped so the side walls stay on screen.
+- **No arc.** The yaw is fixed at 0 and the pitch is the stage's (1.0 rad,
+  the editor's default view too, so switching never tilts). There are no
+  turn keys, buttons or stick in walk mode: Z/X reach the game, the look
+  and Plan / Stage buttons are not shown, and a right-stick flick does
+  nothing. Zoom (clamped) and Recentre stay, on their bindings and buttons.
+  Before 2026-10-12 this was a ±0.35 rad arc at polar 0.85.
+- **The entry.** When walk mode mounts, the camera swings from the 2D view's
+  overhead angle down to the stage over 0.6 s (`enter()`) — the one
+  deliberate rotation.
+- **Reduced motion.** The follow and the entry snap instead of easing.
+- **Numbers.** The stops, clamps, flick and entry live in
+  `shared/config/home-3d-stage.config.ts`; the follow's damping stays in
+  `shared/config/home-3d-walk.config.ts`. Both are siblings of
+  `home-3d.config.ts`, so the camera tickets and the furniture tickets do
+  not edit the same const.
 
 ### 1.5 Input — Decided
 
 **Room-relative, exactly as in 2D.** Up on the stick walks toward the back
-wall. With the arc at ±0.35 rad (20°), screen-up and room-up never differ
-by more than that. This keeps `HubWorldPlayer` untouched: there is no
-input rotation in a shared class, and no difference between what a key
-does in 2D and in 3D.
+wall. With the yaw fixed at 0, screen-up and room-up are the same
+direction. This keeps `HubWorldPlayer` untouched: there is no input
+rotation in a shared class, and no difference between what a key does in
+2D and in 3D.
 
 | | Keyboard | Pad | Touch |
 |---|---|---|---|
 | Walk / run | arrows, WASD; sprint as bound | left stick / d-pad; sprint as bound | the touch stick (`virtual-pad.ts`), unchanged |
 | Interact | E / Space | X | the pad's button |
-| Camera | Z / X, C | right stick, R3 | the view's camera buttons (2.5.7) |
+| Camera | zoom (- / =), C | LT / RT, R3 | the view's zoom and Recentre buttons (2.5.7); no look in walk mode |
 | 2D ↔ 3D | J (remappable) | L3 | walk mode's "2D view" chip; the editor's "3D view" button |
 
 J is the default selected on 2026-10-07: V remains the global emote
@@ -210,7 +222,7 @@ SwiftShader floor (doc 44 §9.3) is the reference.
   with the camera. In walk mode the description also says where the leader
   stands ("by the Crafting Table") and the current prompt.
 - **Reduced motion.** The camera moves only when the player walks or
-  orbits it. There is no drift, shake or zoom punch, and the follow snaps
+  zooms it. There is no drift, shake or zoom punch, and the follow snaps
   instead of easing (§1.4). Actors animate as they do in the 2D room.
 - **Focus.** In walk mode, the canvas is not a focus trap and takes no
   keys. Movement keys reach Phaser on `window`, as in 2D, and
@@ -373,9 +385,9 @@ Excluded:
 - the §2.4 box rows;
 - **the seven round stools**: they do not turn, so a turnaround would show exactly one view, which is a redraw, not a turnaround. A card reads nearly right for a cylinder.
 
-**How many views a row shows.** The walk camera's azimuth is ±0.35 rad (±20°). PixelLab's eight views are 45° apart, so the edge between two views is 22.5° from each, and the camera never crosses it.
+**How many views a row shows.** The walk camera's yaw is fixed at 0, and the editor's looks stop at ±0.35 rad (±20°) (the stage camera, doc 56 §4). PixelLab's eight views are 45° apart, so the edge between two views is 22.5° from each, and the camera never crosses it.
 - So a piece is always seen in the one view for its rotation: rot 0 → S, rot 1 → E, rot 2 → N, rot 3 → W. Rotations are quarter-turns clockwise, so a quarter-turn brings the piece's east side to face the camera.
-- The diagonal views are never shown. The 3D editor's wider ±40° arc keeps the same view and turns the card rather than switching.
+- The diagonal views are never shown. The 3D editor's looks keep the same view and turn the card to the view plane rather than switching.
 - So a row needs **one view per rotation**. A piece that looks the same turned half-way round needs two, S and E, drawn mirrored for N and W.
 
 | # | Row id | Footprint | Rotations now → after §2.6 | Views shown | Why a box cannot draw it |

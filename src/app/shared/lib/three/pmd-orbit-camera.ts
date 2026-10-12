@@ -17,10 +17,11 @@ export interface PullVector {
 
 /**
  * The numbers an orbit is made of — every rate, clamp and start the camera
- * reads. Each view hands in its own (`FISHING_3D.orbit` is the lake's,
- * `HOME_3D.orbit` the home's), so a new view tunes its camera without touching the
- * lake's. A config with more keys (the lake's pivot and look-ahead, which
- * its scene reads) fits as it is.
+ * reads. Each view hands in its own (`FISHING_3D.orbit` is the lake's), so a
+ * new view tunes its camera without touching the lake's. A config with more
+ * keys (the lake's pivot and look-ahead, which its scene reads) fits as it
+ * is. The home does not orbit: its camera is `Home3dStageCamera`, which
+ * returns the same `OrbitPose`.
  */
 export interface OrbitConfig {
     /** Radians. */
@@ -33,26 +34,25 @@ export interface OrbitConfig {
     readonly minPolar: number;
     readonly maxPolar: number;
     /**
-     * Radians. A view whose scenery has no back (the home's card art, ticket
-     * #1583) keeps the camera in a front arc; absent, it orbits all the way
-     * round, as the lake does.
+     * Radians. A view whose scenery has no back keeps the camera in a front
+     * arc; absent, it orbits all the way round, as the lake does.
      */
     readonly minAzimuth?: number;
     readonly maxAzimuth?: number;
     /**
-     * Does the pad's left stick orbit (default true)? The home's 3D view
-     * says no: there the left stick and the d-pad are the editor's, and the
-     * right stick alone turns the camera (ticket #1583, step 3).
+     * Does the pad's left stick orbit (default true)? A view whose left
+     * stick and d-pad belong to something else says no, and the right stick
+     * alone turns the camera.
      */
     readonly leftStickOrbits?: boolean;
     /**
-     * Do LT/RT zoom (default true)? The home's 3D view says no and zooms
-     * on them itself, only while they are not turning a list's page.
+     * Do LT/RT zoom (default true)? A view that shares them with list paging
+     * says no and zooms on them itself.
      */
     readonly triggersZoom?: boolean;
     /**
-     * Does R3 recentre (default true)? The home's 3D view says no: its
-     * recentre is a remappable action whose default is R3, read there.
+     * Does R3 recentre (default true)? A view whose recentre is a remappable
+     * action says no, and reads it there.
      */
     readonly r3Recentres?: boolean;
     /** Mouse or one-finger drag, radians per CSS pixel. */
@@ -236,8 +236,7 @@ export class PmdOrbitCamera {
     /**
      * Swing the goal by a thumb vector already in radians (x right, y down —
      * the sign convention below), within the config's clamps. For a view
-     * that maps its own keys, buttons or gestures onto the orbit (the
-     * home's: rotate keys, camera buttons, a two-finger drag).
+     * that maps its own keys, buttons or gestures onto the orbit.
      */
     turn(x: number, y: number): void {
         this.orbitBy(x, y);

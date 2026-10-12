@@ -2,8 +2,8 @@
  * The home's Paper Mario stage camera (`Home3dStageCamera`, owner
  * 2026-10-12: "more like Paper Mario, less rotating perspective"). A
  * sibling of `home-3d.config.ts` and `home-3d-walk.config.ts`, so the
- * wiring ticket and the furniture tickets never edit the same const (doc 58
- * §1.4's reason).
+ * camera and the furniture tickets never edit the same const (doc 58 §1.4's
+ * reason). Walk mode and the editor both stand on it (doc 56 §4).
  *
  * The camera has no free orbit. Yaw and pitch sit on discrete STOPS, and
  * every input moves one stop; only zoom is continuous. Angles are radians:
@@ -67,6 +67,13 @@ export interface Home3dStageConfig {
      */
     readonly trackDeadZone: number;
     /**
+     * The editor's follow keeps the cursor this far (world units) inside
+     * the framed area's side edges, and otherwise leaves the camera where
+     * it is: the cursor is followed to the edge of the view, never centred,
+     * so a slide of the stage is not undone by the next frame.
+     */
+    readonly cursorMargin: number;
+    /**
      * `enter()`: the one deliberate rotation, from the 2D view's overhead
      * angle down to the stage over `sec`. `fromPolar` is not 0: a camera
      * looking straight down has no defined up for `lookAt`.
@@ -94,5 +101,6 @@ export const HOME_3D_STAGE: Home3dStageConfig = {
     damping: 10,
     flick: { enter: 0.6, release: 0.3 },
     trackDeadZone: 0.25,
+    cursorMargin: 0.75,
     enter: { fromPolar: 0.3, sec: 0.6 },
 };

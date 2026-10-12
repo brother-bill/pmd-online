@@ -45,7 +45,7 @@ export class Home3dStageCamera {
     private readonly config: Home3dStageConfig;
     private readonly goalPose: OrbitPose;
     private readonly pose: OrbitPose;
-    private readonly startDistance: number;
+    private startDistance: number;
 
     private stops: Home3dStageStops;
     private yawIndex = 0;
@@ -136,21 +136,42 @@ export class Home3dStageCamera {
         this.goalPose.dist = this.clampDistance(dist);
     }
 
+    /**
+     * The view framed the room at `dist`: go there, and make it where
+     * `recentre` comes back to. Within the clamps.
+     */
+    fitTo(dist: number): void {
+        this.startDistance = this.clampDistance(dist);
+        this.goalPose.dist = this.startDistance;
+    }
+
     // ─── the follow, and the entry ───
 
     /**
      * Follow the leader along x and return the camera's x. The leader roams
-     * `trackDeadZone` either side first; past that the follow is
-     * `home3dWalkFollowX`'s, so it clamps at the side walls and keeps a room
-     * that fits centred.
+     * `deadZone` (`trackDeadZone` unless given) either side first; past that
+     * the follow is `home3dWalkFollowX`'s, so it clamps at the side walls and
+     * keeps a room that fits centred. The editor passes a dead zone as wide
+     * as the view less `cursorMargin`, so its cursor is kept in view rather
+     * than centred.
      */
     track(targetX: number, roomHalfWidth: number, visibleHalfWidth: number, dtSec: number,
-        reducedMotion: boolean): number {
+        reducedMotion: boolean, deadZone: number = this.config.trackDeadZone): number {
         const off = targetX - this.follow;
-        const zone = this.config.trackDeadZone;
+        const zone = Math.max(0, deadZone);
         const leader = Math.abs(off) <= zone ? this.follow : targetX - Math.sign(off) * zone;
         this.follow = home3dWalkFollowX(this.follow, leader, roomHalfWidth, visibleHalfWidth, dtSec, reducedMotion);
         return this.follow;
+    }
+
+    /**
+     * Slide the stage along x by `dx` world units (a right-drag or a
+     * two-finger drag in the editor): the camera's x moves at once, as a
+     * hand on the stage would move it. The next `track` keeps it inside the
+     * side walls.
+     */
+    slide(dx: number): void {
+        if (Number.isFinite(dx)) this.follow += dx;
     }
 
     /**

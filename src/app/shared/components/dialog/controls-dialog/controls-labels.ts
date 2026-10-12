@@ -72,9 +72,10 @@ export const GROUP_INTRO_KEYS: Readonly<Partial<Record<InputActionGroupId, reado
 
 /**
  * A pad route that is not a button, so not remappable, named beside the
- * buttons an action has: the 3D camera's orbit is the right stick, read as
- * an axis (`PmdOrbitCamera`). Without it the row would say "none" for a
- * control the pad does have.
+ * buttons an action has: the 3D camera's look left and right is a flick of
+ * the right stick, read as an axis (`Home3dStageCamera`) — one step per
+ * flick, not a held turn. Without it the row would say "none" for a control
+ * the pad does have.
  */
 export const FIXED_PAD_ROUTE_KEYS: Readonly<Partial<Record<InputAction, string>>> = {
     [INPUT_ACTIONS.HOME_CAMERA_LEFT]: 'story.controls.pad.rightStickLeft',
