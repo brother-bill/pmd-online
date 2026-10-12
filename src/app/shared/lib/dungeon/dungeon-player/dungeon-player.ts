@@ -21,6 +21,7 @@ import {
     maxCatchUpStepPx,
     walkDurationMs,
 } from '../grid-walk';
+import { movementCornersClear } from '../turn-system/movement-corners';
 import { followDungeonLeader } from '../../rendering/camera-pixel-grid';
 
 interface MovementInput {
@@ -1121,39 +1122,13 @@ export class DungeonPlayer {
             return false;
         }
 
-        // If purely orth
-        if (dx === 0 || dy === 0) {
-            // We stand directly on that tile => must be standable
-            return this.canStandOn(nx, ny);
-        }
-
-        // Ghost-types phase through walls, so corner blocking can't apply —
-        // only the destination tile itself has to be enterable.
-        if (this.terrainPolicy?.(0)) {
-            return this.canStandOn(nx, ny);
-        }
-
-        // Diagonal => typical corner blocking logic
-        // We do *not* let you pass if either orth side is type 1 (wall).
-        // We DO allow you to pass if the orth side is type 0 (lava),
-        // as long as the diagonal tile is actually standable (type≥2 or a tile that is lava but we can stand on, if you override).
-        // const canOrthX = this.canStandOn(sx + dx, sy); // horizontally
-        // const canOrthY = this.canStandOn(sx, sy + dy); // vertically
-
-        // If EITHER orth side is a wall => block diagonal
-        // i.e. canStandOn(...) would be false if it's type=1.
-        // If it's type=0 => that might also be false, but we *don't* block diagonal for that alone,
-        // so let's *not* require both orth to be standable, we only require that they are *not walls (type=1)*.
-        const orthXIsWall = this.isWall(sx + dx, sy);
-        const orthYIsWall = this.isWall(sx, sy + dy);
-        if (orthXIsWall || orthYIsWall) {
-            return false;
-        }
-
-        // Also check if the diagonal tile itself is standable
-        // If the diagonal tile is type=0 lava, canStandOn(...) is false by default
-        // => can't stand on it unless you override canStandOnLava(...) to true
-        return this.canStandOn(nx, ny);
+        return (
+            movementCornersClear(
+                { x: sx, y: sy },
+                { x: nx, y: ny },
+                pos => this.isWall(pos.x, pos.y) && !(this.terrainPolicy?.(0) ?? false),
+            ) && this.canStandOn(nx, ny)
+        );
     }
 
     /**
@@ -1187,7 +1162,7 @@ export class DungeonPlayer {
     }
 
     /**
-     * Check if tile is a wall (type=1).
+     * Check if tile is a wall (DmaType 0).
      */
     private isWall(x: number, y: number): boolean {
         const tile = this.dataManager.getTileAt(x, y);

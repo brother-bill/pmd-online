@@ -1,3 +1,4 @@
+import { movementCornersClear } from './movement-corners';
 import type { GridPosition } from './entity-types';
 
 const SQRT2 = Math.SQRT2;
@@ -18,38 +19,11 @@ const CARDINAL_OFFSETS: readonly GridPosition[] = [
     { x: -1, y: 0 }, // left
 ];
 
-const DIAGONAL_OFFSETS: readonly {
-    offset: GridPosition;
-    cardinals: [GridPosition, GridPosition];
-}[] = [
-    {
-        offset: { x: 1, y: -1 },
-        cardinals: [
-            { x: 1, y: 0 },
-            { x: 0, y: -1 },
-        ],
-    }, // up-right
-    {
-        offset: { x: 1, y: 1 },
-        cardinals: [
-            { x: 1, y: 0 },
-            { x: 0, y: 1 },
-        ],
-    }, // down-right
-    {
-        offset: { x: -1, y: 1 },
-        cardinals: [
-            { x: -1, y: 0 },
-            { x: 0, y: 1 },
-        ],
-    }, // down-left
-    {
-        offset: { x: -1, y: -1 },
-        cardinals: [
-            { x: -1, y: 0 },
-            { x: 0, y: -1 },
-        ],
-    }, // up-left
+const DIAGONAL_OFFSETS: readonly GridPosition[] = [
+    { x: 1, y: -1 },
+    { x: 1, y: 1 },
+    { x: -1, y: 1 },
+    { x: -1, y: -1 },
 ];
 
 function posKey(x: number, y: number): string {
@@ -71,6 +45,7 @@ export class DungeonPathfinder {
         start: GridPosition,
         goal: GridPosition,
         isWalkable: (pos: GridPosition) => boolean,
+        blocksWall: (pos: GridPosition) => boolean,
     ): GridPosition[] {
         if (start.x === goal.x && start.y === goal.y) return [];
         if (!isWalkable(goal)) return [];
@@ -121,21 +96,12 @@ export class DungeonPathfinder {
 
             // Diagonal neighbors (with corner-cutting check)
             for (const diag of DIAGONAL_OFFSETS) {
-                const nx = current.x + diag.offset.x;
-                const ny = current.y + diag.offset.y;
+                const nx = current.x + diag.x;
+                const ny = current.y + diag.y;
                 if (closedSet.has(posKey(nx, ny))) continue;
                 if (!isWalkable({ x: nx, y: ny })) continue;
 
-                // PMD corner-cutting rule: both adjacent cardinals must be walkable
-                const c1 = {
-                    x: current.x + diag.cardinals[0].x,
-                    y: current.y + diag.cardinals[0].y,
-                };
-                const c2 = {
-                    x: current.x + diag.cardinals[1].x,
-                    y: current.y + diag.cardinals[1].y,
-                };
-                if (!isWalkable(c1) || !isWalkable(c2)) continue;
+                if (!movementCornersClear(current, { x: nx, y: ny }, blocksWall)) continue;
 
                 const g = current.g + SQRT2;
                 addOrUpdate(openSet, nx, ny, g, g + heuristic(nx, ny, goal.x, goal.y), current);
@@ -152,8 +118,9 @@ export class DungeonPathfinder {
         start: GridPosition,
         goal: GridPosition,
         isWalkable: (pos: GridPosition) => boolean,
+        blocksWall: (pos: GridPosition) => boolean,
     ): GridPosition | null {
-        const path = this.findPath(start, goal, isWalkable);
+        const path = this.findPath(start, goal, isWalkable, blocksWall);
         return path.length > 0 ? path[0] : null;
     }
 
