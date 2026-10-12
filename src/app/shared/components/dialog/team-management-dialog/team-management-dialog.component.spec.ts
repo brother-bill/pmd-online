@@ -600,6 +600,26 @@ describe('team & guild register — a party strip over a box of icons', () => {
         expect(dialog.hoverDetail()!.subtitle).toContain('Registered');
     });
 
+    it('drops the hover card when its Pokémon is paged off the screen', async () => {
+        await windowOf(COLS);
+        // A resting MOUSE on the cell, and a chevron press: focus is on the
+        // chevron, so nothing follows the turn into the new page.
+        const hover = new Event('pointerenter');
+        Object.defineProperty(hover, 'pointerType', { value: 'mouse' });
+        cell(BOX_ORDER[1]).dispatchEvent(hover);
+        tick();
+        expect(dialog.hoverDetail()!.title).toBe('Psyduck');
+        const next = pane().querySelectorAll<HTMLElement>('app-pmd-cursor-rail button.chev')[1];
+        next.focus();
+        next.click();
+        await settle();
+        // Not the leader in Psyduck's place: a card describing somebody else
+        // where a cell used to be. Null is what dismisses it.
+        expect(dialog.hoverDetail()).toBeNull();
+        // The pane, which is not anchored to anything, still has a subject.
+        expect(detailText()).toContain('Bulbasaur');
+    });
+
     // ─── a cell's actions are a menu ───
 
     it('opens a menu of the five actions, anchored to the cell that was pressed', async () => {

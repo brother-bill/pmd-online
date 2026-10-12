@@ -1354,9 +1354,17 @@ export class TeamManagementDialogComponent {
      * The hover card (doc 29 §6d), off the SAME cursor as the pane, so the
      * two cannot say different things. Descriptive only: every action is in
      * the menu a press opens.
+     *
+     * Unlike the pane it does NOT fall back to the leader once the Pokémon
+     * it was opened on has left the screen (a page turn under a resting
+     * mouse, measured in the built app): the card would float where that
+     * cell was, describing somebody else. Null dismisses it instead, and
+     * the next hover opens it on whatever is under the pointer now.
      */
     protected readonly hoverDetail = computed<PmdHoverDetail | null>(() => {
-        const member = this.cursorMember();
+        const id = this.cursorId();
+        const member =
+            id === null ? this.cursorMember() : (this.onScreen().find(m => m.id === id) ?? null);
         if (!member) return null;
         return {
             title: member.species,
