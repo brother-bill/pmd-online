@@ -57,14 +57,19 @@ Three facts that follow from it and are worth having in one place:
   the carpet" rule; thief mode = every enemy aggros, is a post-launch gag.)
 
 ### 4. Kangaskhan Storage
-- Two inventories: **item storage** (cap by rank, doc 04) and the **Pokémon
-  roster** (recruit list). Deposit/withdraw items; inspect roster members
-  (level, moves, held item).
+- **Item storage** (cap by rank, doc 04; the two limits are doc 57).
+  Deposit/withdraw items.
+- _Corrected 2026-10-12:_ this section used to give Kangaskhan the **Pokémon
+  roster** as well. The roster moved to the Register at Chansey's desk on
+  2026-07-21 (`storage-dialog.component.ts:205`), and doc 59 §3.7 makes the
+  Register the Pokémon storage box.
 - In-game menu UI: list + detail panes, keyboard navigable.
 
 ### 5. Team management
 - Choose leader + up to 2 party members from roster (doc 03 §4); assign held
   items; view badge/rank card. Editing allowed only here.
+- Where every other way into this dialog goes, and what Tab → Team shows
+  instead: [doc 59 §3.1](59-menus-and-entry-points.md).
 
 ### 6. Quiz tent
 - NPC that re-runs the personality quiz (scene exists) any number of times.
