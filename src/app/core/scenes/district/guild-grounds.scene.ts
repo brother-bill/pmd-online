@@ -7,14 +7,9 @@ import { inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from './district.scene';
 import type { MapPoint } from './district-map';
-import type { DistrictPropSet } from './district-props';
-import {
-    ambientNpcPlacements,
-    facingFor,
-    mountMapDecorations,
-    objectSheetFor,
-} from './district-props';
-import { DISTRICT_DEPTHS, sortMonByFeet } from './district-plumbing';
+import type { AmbientNpcSet, DistrictPropSet } from './district-props';
+import { mountAmbientNpcs, mountMapDecorations, objectSheetFor } from './district-props';
+import { DISTRICT_DEPTHS } from './district-plumbing';
 import { CLUB_MARQUEE, ClubMarquee } from './club-marquee';
 import { RESTAURANT_FACADE_TEXTURE, RestaurantFacade, picnicBaskets } from './restaurant-facade';
 import { RestaurantRecordsService } from '../../services/restaurant/restaurant-records.service';
@@ -40,9 +35,6 @@ import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loa
 import { FeatureGateService } from '../../services/town/feature-gate.service';
 import { getTownFeature } from '../../../shared/config/town-features';
 import { dailySpecial } from '../restaurant/daily-special';
-import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { HUB_STATION_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
-import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { stillFrameName } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
@@ -111,7 +103,7 @@ export class GuildGroundsScene extends DistrictScene {
     private readonly tableStandIns = new Map<NorthStationKey, TableProp>();
     private decorations?: DistrictPropSet;
     private cafeBaskets?: DistrictPropSet;
-    private ambientNpcs: { destroy(): void }[] = [];
+    private ambientNpcs?: AmbientNpcSet;
     /** The Stadium's lit doorway, outside the club (doc 32 §7). */
     private marquee?: ClubMarquee;
     /** Spinda's Café, from outside (doc 45 §5.2). */
@@ -152,7 +144,7 @@ export class GuildGroundsScene extends DistrictScene {
         this.tableStandIns.clear();
         this.decorations = undefined;
         this.cafeBaskets = undefined;
-        this.ambientNpcs = [];
+        this.ambientNpcs = undefined;
         this.marquee = undefined;
         this.cafe = undefined;
         this.selectOpen = false;
@@ -469,45 +461,25 @@ export class GuildGroundsScene extends DistrictScene {
         await this.createAmbientNpcs();
     }
 
+    /**
+     * The map's own townsfolk (`mountAmbientNpcs`), each one that has a
+     * `townsfolk.config.ts` row registered as a walk-up interactable at its
+     * body (ticket #1887).
+     */
     private async createAmbientNpcs(): Promise<void> {
-        const stations = NORTH_STATIONS.map(station => this.stationPoint(station));
-        const placements = ambientNpcPlacements(this.map.npcs, stations, {
-            hasSprite: species => getPMDSpriteInfo(species).hasSprite,
-            // A townsfolk inside a keeper's own footprint would be drawn over
-            // them; the square's ambient rule is the same 24px.
-            minStationDistance: 24,
+        const currentVisit = districtArtVisit(this);
+        const alive = () => currentVisit() && this.scene.isActive();
+        const npcs = await mountAmbientNpcs(this, this.pokemonLoader, {
+            npcs: this.map.npcs,
+            stations: NORTH_STATIONS.map(station => this.stationPoint(station)),
+            sceneKey: this.descriptor.key,
+            map: 'north',
+            stillAlive: alive,
         });
-        for (const npc of placements) {
-            if (!this.scene.isActive()) return;
-            const species = String(npc.props['species']);
-            try {
-                const info = getPMDSpriteInfo(species);
-                // Townsfolk on the Grounds stand where the map put them —
-                // no walk path, so no Walk atlas.
-                const manager = await this.pokemonLoader.loadPokemon(
-                    this,
-                    info.spriteId,
-                    info.name,
-                    { animations: HUB_STATION_ANIMATIONS },
-                );
-                if (!manager || !this.scene.isActive()) continue;
-                const driver = new PMDAnimationDriver(this, manager);
-                const sprites = driver.initSprites(npc.x, npc.y);
-                driver.ensureAnimations();
-                driver.setIdle(facingFor(npc.props['dir']));
-                // The map's own townsfolk stand on it like anything else
-                // with feet (W8) — flat at 39 they were in front of the
-                // leader from every side, including from south of them.
-                sortMonByFeet(sprites.sprite, sprites.shadow);
-                this.ambientNpcs.push({
-                    destroy: () => {
-                        sprites.sprite.destroy();
-                        sprites.shadow.destroy();
-                    },
-                });
-            } catch {
-                /* one absent neighbour is a quieter town, never an error */
-            }
+        if (!alive()) { npcs.destroy(); return; }
+        this.ambientNpcs = npcs;
+        for (const npc of npcs.npcs) {
+            if (npc.interactable) this.addInteractable(npc.interactable, npc);
         }
     }
 
@@ -828,8 +800,8 @@ export class GuildGroundsScene extends DistrictScene {
         this.stationProps = [];
         for (const stand of this.tableStandIns.values()) stand.destroy();
         this.tableStandIns.clear();
-        for (const npc of this.ambientNpcs) npc.destroy();
-        this.ambientNpcs = [];
+        this.ambientNpcs?.destroy();
+        this.ambientNpcs = undefined;
         this.marquee?.destroy();
         this.marquee = undefined;
         this.cafe?.destroy();
