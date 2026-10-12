@@ -2,7 +2,7 @@ import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { getPMDMove, calcPMDTypeEffectiveness, moveDamageRule, pmdGenerations } from '../../pokemon-data';
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../config/balance.config';
-import { chance, randInt, weightedIndex } from '../rng';
+import { chance, randInt, shuffleInPlace, weightedIndex } from '../rng';
 import { chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../grid-util';
 import { areHostile, isEnemy, isNeutralToAi, swapsPastShopkeeper } from './entity-queries';
 import type {
@@ -1435,10 +1435,7 @@ export class EnemyAI {
         );
 
         // Shuffle for variety
-        for (let i = candidates.length - 1; i > 0; i--) {
-            const j = randInt(i + 1);
-            [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
-        }
+        shuffleInPlace(candidates);
 
         for (const { pos, dir } of candidates) {
             if (context.canMoveTo(entity, pos)) {
@@ -1463,10 +1460,7 @@ export class EnemyAI {
      */
     private static randomWander(entity: DungeonEntity, context: TurnEngineContext): EntityAction {
         const adjacent = getAdjacentPositions(entity.position);
-        for (let i = adjacent.length - 1; i > 0; i--) {
-            const j = randInt(i + 1);
-            [adjacent[i], adjacent[j]] = [adjacent[j], adjacent[i]];
-        }
+        shuffleInPlace(adjacent);
 
         for (const { pos, dir } of adjacent) {
             if (context.canMoveTo(entity, pos)) {

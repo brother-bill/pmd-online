@@ -1,5 +1,5 @@
 import { BALANCE } from '../../config/balance.config';
-import { chance, randInt } from '../dungeon/rng';
+import { chance, randInt, shuffleInPlace } from '../dungeon/rng';
 
 const RULES = BALANCE.casino;
 export type CoinSide = 'heads' | 'tails';
@@ -66,11 +66,7 @@ export function casinoDeck(): number[] {
         { length: RULES.ranks * RULES.suits * RULES.decks },
         (_, i) => (i % RULES.ranks) + 1,
     );
-    for (let i = deck.length - 1; i > 0; i--) {
-        const j = randInt(i + 1);
-        [deck[i], deck[j]] = [deck[j], deck[i]];
-    }
-    return deck;
+    return shuffleInPlace(deck);
 }
 
 export function tossCoin(): CoinSide {

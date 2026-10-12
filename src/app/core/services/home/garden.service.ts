@@ -25,6 +25,7 @@ import {
 } from '../../../shared/lib/home/garden';
 import type { GardenEvent, PmdGardenRecord } from '../../../shared/lib/home/garden';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
+import { freshSeed } from '../../../shared/lib/dungeon/rng';
 
 /**
  * The garden's day roll and its watering can (design doc 31 §2.1, ticket D4)
@@ -427,7 +428,7 @@ export class GardenService {
  * derived from it (`garden.ts`), so nothing downstream is random at all.
  */
 function mintPlotSeed(): number {
-    return Math.floor(Math.random() * 0x7fffffff) || 1;
+    return freshSeed({ nonZero: 'one' });
 }
 
 /** Flowers only: a convenience the scene uses before it offers the verb. */

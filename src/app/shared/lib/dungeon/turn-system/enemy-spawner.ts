@@ -9,7 +9,7 @@ import type { EntityGrid } from './entity-grid';
 import { EnemyEntity } from './enemy-entity';
 import type { DungeonEntity, GridPosition } from './entity-types';
 import { createEntityStats, createKecleonStats, getDefaultMoveset } from './entity-stats-factory';
-import { chance, randInt, weightedIndex } from '../rng';
+import { chance, randInt, shuffleInPlace, weightedIndex } from '../rng';
 import { isKecleonShopEnemy } from '../../../config/kecleon-shop.config';
 import { BALANCE } from '../../../config/balance.config';
 import { animationsForMoves } from '../../../config/sprite-animation-sets';
@@ -425,10 +425,7 @@ export class EnemySpawner {
             const tile = listTiles[pos.x]?.[pos.y];
             return tile?.terrain_flags.terrain_type === 1 && !entityGrid.getAt(pos);
         });
-        for (let i = free.length - 1; i > 0; i--) {
-            const j = randInt(i + 1);
-            [free[i], free[j]] = [free[j], free[i]];
-        }
+        shuffleInPlace(free);
         const picks = free.slice(0, Math.min(waveSize, free.length));
 
         const waveStamp = Date.now();

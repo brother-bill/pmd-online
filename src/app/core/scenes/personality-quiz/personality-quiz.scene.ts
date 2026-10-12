@@ -21,6 +21,7 @@ import type { PartnerSelectData } from '../../../shared/components/dialog/partne
 
 import { quizExit } from './quiz-return';
 import type { PersonalityQuizSceneData, QuizReturn } from './quiz-return';
+import { shuffleInPlace } from '../../../shared/lib/dungeon/rng';
 
 export class PersonalityQuizScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -76,11 +77,7 @@ export class PersonalityQuizScene extends BaseScene {
     }
 
     private getRandomQuestions(questions: string[], count: number): string[] {
-        const shuffled = [...questions];
-        for (let i = shuffled.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-        }
+        const shuffled = shuffleInPlace([...questions], Math.random);
         return shuffled.slice(0, Math.min(count, shuffled.length));
     }
 
