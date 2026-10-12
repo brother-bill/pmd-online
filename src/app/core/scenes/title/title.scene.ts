@@ -95,8 +95,12 @@ export class TitleScene extends BaseScene {
 
         this.drawPicture(camera, still);
 
-        // The maker's line, under the film's wordmark, in the same cream.
-        addWorldText(this, 1, camera.centerX, BYLINE_Y, String(this.trans.instant('title.by')), 30, {
+        // Under the film's wordmark, in the same cream: where the credits
+        // are. The maker's name and everyone else's live in Settings → Credits.
+        const credits = this.trans.instant('title.credits', {
+            settings: this.trans.instant('common_settings'),
+        });
+        addWorldText(this, 1, camera.centerX, BYLINE_Y, String(credits), 30, {
             color: '#fff4dc',
             align: 'center',
             stroke: '#2a1a33',

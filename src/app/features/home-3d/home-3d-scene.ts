@@ -19,9 +19,13 @@ import { Home3dRoom, type Home3dRoomArt, type Home3dRoomCounts } from './home-3d
 
 export interface Home3dSceneOptions {
     readonly resolveAssetUrl: (relative: string) => string;
-    /** The orbit pose for this frame (`PmdOrbitCamera.step`, plus the view's pad poll). */
+    /**
+     * The orbit pose for this frame (`PmdOrbitCamera.step`, plus the view's
+     * pad poll), given the room frame this draw reads (`frame`) — read ONCE
+     * a tick and shared, never rebuilt by the camera.
+     */
     readonly camera: {
-        step(dtSec: number): Readonly<OrbitPose>;
+        step(dtSec: number, frame: Home3dRoomFrame | null): Readonly<OrbitPose>;
         /** Walk mode's damped/clamped x pivot, read AFTER step; null keeps the room centred. */
         targetX?(): number | null;
     };
@@ -34,13 +38,16 @@ export interface Home3dSceneOptions {
     readonly onFrameError: (error: unknown) => void;
     readonly reducedMotion?: boolean;
     readonly art: Home3dRoomArt;
+    /** The live room (walker, ghosts, residents, prompt): asked for once per drawn frame. */
+    readonly frame?: () => Home3dRoomFrame | null;
+    /** The frame this draw read, once the camera stands where it will render from. */
+    readonly framed?: (frame: Home3dRoomFrame | null) => void;
     /**
      * The town lighting's tint for now (`LightingFrame.tint`), and how far
      * into the night it is — read while the YARD is on screen, which is lit
      * like the town outside rather than like a room (owner playtest
      * 2026-10-07). Absent: the yard is lit at noon.
      */
-    readonly frame?: () => Home3dRoomFrame | null;
     readonly outdoorLight?: () => { readonly tint: number; readonly nightStrength: number };
 }
 
@@ -89,7 +96,12 @@ export class Home3dScene {
     private cursor: Home3dCursor;
     private readonly picker = new Home3dPicker();
     private readonly cursorAt = new THREE.Vector3();
-    private readonly actors = new Home3dActorBillboards();
+    /** A loaded billboard joins the scene once, when its sheet lands; `dispose` takes it out. */
+    private readonly actors = new Home3dActorBillboards(billboard => this.scene.add(billboard.mesh));
+    /** Scratch for an actor's feet: `setAnchor` copies it. */
+    private readonly anchor = new THREE.Vector3();
+    /** This draw's animation clock, for `drawActor`. */
+    private actorClock = 0;
     private cssHeight = 1;
     private raf = 0;
     private lastMs = 0;
@@ -366,11 +378,24 @@ export class Home3dScene {
         return art.region ? this.textures.imageRegion(art.image, art.region) : this.textures.image(art.image);
     }
 
-    private async mountActor(actor: Home3dActor): Promise<PmdBillboard> {
+    private readonly mountActor = async (actor: Home3dActor): Promise<PmdBillboard> => {
         const sheet = await this.sprites.load(getPMDSpriteInfo(actor.species).spriteId, actor.animations, actor.variant);
-        const billboard = new PmdBillboard(sheet, { facing: actor.facing, animation: actor.animation });
-        return billboard;
-    }
+        return new PmdBillboard(sheet, { facing: actor.facing, animation: actor.animation });
+    };
+
+    /** One mounted actor, this draw: stand it, face it, animate it. */
+    private readonly drawActor = (actor: Home3dActor, billboard: PmdBillboard): void => {
+        const clock = this.actorClock;
+        billboard.setAnchor(this.anchor.set(actor.anchor.x, 0, actor.anchor.z));
+        billboard.facing = actor.facing;
+        if (billboard.animationName !== actor.animation) billboard.play(actor.animation, clock);
+        billboard.update(clock, {
+            camera: this.camera,
+            viewportPx: this.viewport,
+            tint: this.tint,
+            worldPerTexel: HOME_3D.worldPerTexel,
+        });
+    };
 
     /**
      * One animation frame. The next one is asked for only after this one
@@ -395,8 +420,11 @@ export class Home3dScene {
         const dt = Math.min(0.1, frameMs / 1000);
         this.lastMs = nowMs;
         for (const sample of this.benches.values()) sample.frames += 1;
-        const pose = this.options.camera.step(dt);
-        this.pivot.x = this.options.camera.targetX?.() ?? home3dShell(this.layout).centre.x;
+        // The room frame, once: the camera follows its walker, the view
+        // places its prompt from it, and its actors are drawn from it.
+        const roomFrame = this.options.frame?.() ?? null;
+        const pose = this.options.camera.step(dt, roomFrame);
+        this.pivot.x = this.options.camera.targetX?.() ?? this.room.shell.centre.x;
         placeOrbitCamera(this.camera, this.pivot, pose);
         this.light(nowMs);
         this.room.faceCamera(this.camera.position.x, this.camera.position.z);
@@ -404,21 +432,11 @@ export class Home3dScene {
         const distance = this.camera.position.distanceTo(this.cursorAt);
         const worldPerPx = (2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) / this.cssHeight;
         this.cursor.frame(worldPerPx, this.camera.position.x, this.camera.position.z);
-        this.actors.sync(home3dActors(this.layout, this.options.frame?.() ?? null), actor => this.mountActor(actor));
+        this.options.framed?.(roomFrame);
+        this.actors.sync(home3dActors(this.layout, roomFrame), this.mountActor, nowMs);
         // Reduced motion holds every actor on its first frame.
-        const clock = this.reducedMotion ? 0 : nowMs;
-        for (const { actor, billboard } of this.actors.billboards()) {
-            this.scene.add(billboard.mesh);
-            billboard.setAnchor(new THREE.Vector3(actor.anchor.x, 0, actor.anchor.z));
-            billboard.facing = actor.facing;
-            if (billboard.animationName !== actor.animation) billboard.play(actor.animation, clock);
-            billboard.update(clock, {
-                camera: this.camera,
-                viewportPx: this.viewport,
-                tint: this.tint,
-                worldPerTexel: HOME_3D.worldPerTexel,
-            });
-        }
+        this.actorClock = this.reducedMotion ? 0 : nowMs;
+        this.actors.each(this.drawActor);
         this.renderer.render(this.scene, this.camera);
         this.frames += 1;
     }
@@ -429,20 +447,35 @@ export class Home3dScene {
     };
 }
 
-/** Async loads belong to an id's current entry; departed actors can never reappear. */
+/** One actor's slot: the latest frame of it, its billboard once loaded, and the sync that last saw it. */
+interface ActorEntry {
+    actor: Home3dActor;
+    billboard?: PmdBillboard;
+    seen: number;
+}
+
+/**
+ * Async loads belong to an id's current entry; departed actors can never
+ * reappear. A billboard is handed to `attach` once, when its load lands (the
+ * scene adds its mesh then, not every frame); `dispose` takes it out again.
+ * A failed load drops its entry, so a later sync asks again — after
+ * `retryMs`, so a sheet that cannot load is not fetched every frame.
+ */
 export class Home3dActorBillboards {
-    private readonly entries = new Map<string, { actor: Home3dActor; billboard?: PmdBillboard }>();
+    private readonly entries = new Map<string, ActorEntry>();
+    /** When each failed id may be asked for again (`sync`'s clock). */
+    private readonly retryAt = new Map<string, number>();
+    private generation = 0;
     private disposed = false;
 
-    sync(actors: readonly Home3dActor[], load: (actor: Home3dActor) => Promise<PmdBillboard>): void {
+    constructor(
+        private readonly attach: (billboard: PmdBillboard) => void = () => undefined,
+        private readonly retryMs: number = HOME_3D.actorRetryMs,
+    ) {}
+
+    sync(actors: readonly Home3dActor[], load: (actor: Home3dActor) => Promise<PmdBillboard>, nowMs = 0): void {
         if (this.disposed) return;
-        const ids = new Set(actors.map(actor => actor.id));
-        for (const [id, entry] of this.entries) {
-            if (!ids.has(id)) {
-                entry.billboard?.dispose();
-                this.entries.delete(id);
-            }
-        }
+        const generation = ++this.generation;
         for (const actor of actors) {
             const previous = this.entries.get(actor.id);
             if (previous && previous.actor.species === actor.species &&
@@ -450,17 +483,33 @@ export class Home3dActorBillboards {
                 previous.actor.variant.mega === actor.variant.mega &&
                 previous.actor.variant.variantId === actor.variant.variantId) {
                 previous.actor = actor;
+                previous.seen = generation;
                 continue;
             }
+            if (!previous && nowMs < (this.retryAt.get(actor.id) ?? -Infinity)) continue;
             previous?.billboard?.dispose();
-            const entry: { actor: Home3dActor; billboard?: PmdBillboard } = { actor };
+            this.retryAt.delete(actor.id);
+            const entry: ActorEntry = { actor, seen: generation };
             this.entries.set(actor.id, entry);
             void load(actor).then(billboard => {
-                if (this.disposed || this.entries.get(actor.id) !== entry) billboard.dispose();
-                else entry.billboard = billboard;
+                if (this.disposed || this.entries.get(actor.id) !== entry) {
+                    billboard.dispose();
+                    return;
+                }
+                entry.billboard = billboard;
+                this.attach(billboard);
             }).catch(() => {
-                // A missing sheet leaves this actor absent, as in the 2D room.
+                // A missing sheet leaves this actor absent, as in the 2D
+                // room, until a later sync asks for it again.
+                if (this.disposed || this.entries.get(actor.id) !== entry) return;
+                this.entries.delete(actor.id);
+                this.retryAt.set(actor.id, nowMs + this.retryMs);
             });
+        }
+        for (const [id, entry] of this.entries) {
+            if (entry.seen === generation) continue;
+            entry.billboard?.dispose();
+            this.entries.delete(id);
         }
     }
 
@@ -470,9 +519,15 @@ export class Home3dActorBillboards {
         return [...this.entries].flatMap(([id, entry]) => entry.billboard ? [{ id, actor: entry.actor, billboard: entry.billboard }] : []);
     }
 
+    /** Every loaded actor, without building a list: the draw loop's walk. */
+    each(visit: (actor: Home3dActor, billboard: PmdBillboard) => void): void {
+        for (const entry of this.entries.values()) if (entry.billboard) visit(entry.actor, entry.billboard);
+    }
+
     dispose(): void {
         this.disposed = true;
         for (const entry of this.entries.values()) entry.billboard?.dispose();
         this.entries.clear();
+        this.retryAt.clear();
     }
 }

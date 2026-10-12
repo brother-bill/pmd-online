@@ -3,7 +3,6 @@ import {
     leaveLegacyCutscene,
     localCutsceneForLegacyPeer,
     parseSharedCutsceneRequest,
-    parseSharedCutsceneSignal,
     parseSharedCutsceneState,
 } from './cutscene-barrier';
 import type {
@@ -40,19 +39,15 @@ const request: SharedCutsceneRequest = {
 };
 
 describe('shared cutscene wire parsing', () => {
-    const signal: SharedCutsceneSignal = { ...request, step: 2, final: true };
-
-    it('accepts exact state/request/signal shapes', () => {
+    it('accepts exact state/request shapes', () => {
         expect(parseSharedCutsceneState(state)).toEqual(state);
         expect(parseSharedCutsceneRequest(request)).toEqual(request);
-        expect(parseSharedCutsceneSignal(signal)).toEqual(signal);
     });
 
-    it('rejects malformed rosters, steps and ambiguous signals', () => {
+    it('rejects malformed rosters and floors', () => {
         expect(parseSharedCutsceneState({ ...state, ready: ['intruder'] })).toBeNull();
         expect(parseSharedCutsceneState({ ...state, participants: ['a-host', 'a-host'] })).toBeNull();
         expect(parseSharedCutsceneRequest({ ...request, floor: -1 })).toBeNull();
-        expect(parseSharedCutsceneSignal({ ...signal, final: true, leave: true })).toBeNull();
     });
 });
 
@@ -76,7 +71,6 @@ describe('retired cutscene channel compatibility', () => {
             const leave = leaveLegacyCutscene({ ...state, phase }, 'a-host', 'b-guest');
             const expected: SharedCutsceneSignal = { ...request, step: 2, leave: true };
             expect(leave).toEqual(expected);
-            expect(parseSharedCutsceneSignal(leave)).toEqual(expected);
         }
     });
 

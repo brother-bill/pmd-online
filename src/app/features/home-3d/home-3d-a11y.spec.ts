@@ -47,6 +47,7 @@ import { Home3dViewComponent } from './home-3d-view.component';
 
 /** Keys back, with their params, so a name's ingredients can be read. */
 const transStub = {
+    getCurrentLang: () => 'en',
     instant: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key),
 };
 
@@ -246,10 +247,9 @@ describe('The home in 3D — accessibility', () => {
             TestBed.inject(UiSettingsService).setReduceMotion(true);
             fixture.detectChanges();
             const frame = { leader: { x: 10000 } } as Home3dRoomFrame;
-            vi.spyOn(TestBed.inject(Home3dOverlayService), 'roomFrame').mockReturnValue(frame);
-            const component = fixture.componentInstance as unknown as { cameraFrame(dt: number): { dist: number }; followX: number; aspect: number };
+            const component = fixture.componentInstance as unknown as { cameraFrame(dt: number, frame: Home3dRoomFrame | null): { dist: number }; followX: number; aspect: number };
             component.aspect = 0.1;
-            const pose = component.cameraFrame(0.01);
+            const pose = component.cameraFrame(0.01, frame);
             const halfWidth = store.room()!.w * HOME_3D.cellWorld / 2;
             const visible = pose.dist * Math.tan(HOME_3D.cameraFovDeg * Math.PI / 180 / 2) * component.aspect;
             expect(component.followX).toBe(halfWidth - visible);

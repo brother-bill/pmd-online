@@ -54,5 +54,3 @@ export function fakeStoryDirector(options: { held?: string[]; cleared?: string[]
         },
     };
 }
-
-export type FakeStoryDirector = ReturnType<typeof fakeStoryDirector>;

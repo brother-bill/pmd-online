@@ -86,14 +86,3 @@ function trapObjectConfigs(): Record<string, ObjectConfig> {
     }
     return configs;
 }
-
-// Helper to get frame dimensions
-export function getObjectDimensions(config: ObjectConfig): {
-    width: number;
-    height: number;
-} {
-    return {
-        width: config.frameWidth || 24,
-        height: config.frameHeight || 24,
-    };
-}

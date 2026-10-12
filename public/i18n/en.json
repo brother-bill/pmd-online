@@ -1781,6 +1781,80 @@
                 "notice": "NOTICE: Spinda's Café is open on the Guild Grounds! Cook with friends, feed the town, get paid in Poké. —Spinda",
                 "special": "Today: {{dish}}",
                 "busy": "Busy — {{count}} inside"
+            },
+            "townsfolk": {
+                "lotad": {
+                    "1": "The current's gentle by the bridge. I drift up, I drift down, I drift up again. It's a living.",
+                    "2": "Things fall off the bridge all the time. Apples, mostly. Once, a whole Oran Berry pie.",
+                    "3": "Upriver the water gets colder. It comes all the way down from the hills past the north road."
+                },
+                "sentret": {
+                    "1": "I keep watch on the west road. Nothing gets past me! ...Except naps. Naps get past me.",
+                    "2": "The Kecleon brothers open up before anyone's awake. I've never once beaten them to it.",
+                    "3": "See the gap in the fence out west? A road starts there. Somebody ought to remember where it goes."
+                },
+                "starly": {
+                    "1": "From up on this fence you can see the whole square. Everybody's always hurrying somewhere!",
+                    "2": "The trees in that walled grove are older than the town. Nobody's allowed to perch in them. I checked.",
+                    "3": "Chirp! Sorry. Habit."
+                },
+                "pachirisu": {
+                    "1": "Did you hear? A team came back from a dungeon with a bag full of nothing but pebbles!",
+                    "2": "I bury acorns along this road, then I forget where. Then I find them again! It's like a present every time.",
+                    "3": "The Guild Grounds are right up this road. Everyone up there is SO serious about training."
+                },
+                "buizel": {
+                    "1": "Off on an expedition? The dungeon gate's right down this road. I'd race you there, but I just ate.",
+                    "2": "I tried swimming laps in the moat up north once. Turns out the town likes its moat calm.",
+                    "3": "Chansey says a good team checks in at the Register before heading out. I keep meaning to."
+                },
+                "smeargle": {
+                    "1": "Every stone and every leaf in this square is a brushstroke, if you look closely enough.",
+                    "2": "I'm painting Xatu's house. It keeps staring back at me. Very distracting.",
+                    "3": "At dusk the whole square turns gold. That's the hour I live for."
+                },
+                "shroomish": {
+                    "1": "It's cool and damp under these hedges. Perfect, really. Just don't step on me!",
+                    "2": "The forest south of here goes on and on. Things grow in there that don't grow anywhere else.",
+                    "3": "When it rains, Kangaskhan lets me wait it out by her storage. She's kind like that."
+                }
+            },
+            "poi": {
+                "crossroads": {
+                    "name": "Crossroads Stone",
+                    "1": "A circle of stone is set into the crossroads. Its rings are worn smooth by countless feet.",
+                    "2": "Every road out of town starts here. You can feel the square's bustle all around you."
+                },
+                "grove": {
+                    "name": "Walled Grove",
+                    "1": "Old trees stand inside a ring of mossy stone. No path leads in.",
+                    "2": "The leaves rustle softly, though there's no wind at all."
+                },
+                "moat": {
+                    "name": "Still Moat",
+                    "1": "A ring of still water wraps around the grove's wall. Your reflection looks back at you.",
+                    "2": "A few fallen leaves turn slow circles on the surface."
+                },
+                "mailbox": {
+                    "name": "Mailbox",
+                    "1": "A little mailbox on a post. It's empty. Someone has already collected today's letters.",
+                    "2": "Scratched into its side: \"PELIPPER WAS HERE.\""
+                },
+                "stone": {
+                    "name": "Standing Stone",
+                    "1": "A pointed stone stands alone in the grass. Nobody seems to remember who put it there.",
+                    "2": "It's warm to the touch, as if it has been soaking up sunlight for a very long time."
+                },
+                "stump": {
+                    "name": "Old Stump",
+                    "1": "A broad stump at the edge of the forest. You count the rings... and lose track somewhere past a hundred.",
+                    "2": "Someone has left a single acorn on top of it."
+                },
+                "river": {
+                    "name": "River",
+                    "1": "Clear water rushes under the bridge on its way south. Smooth pebbles shine on the riverbed.",
+                    "2": "The sound of the water drowns out the square's chatter for a moment."
+                }
             }
         },
         "daily": {
@@ -4364,6 +4438,20 @@
                 "label": "Version",
                 "revision": "singularity {{singularity}}, pmd-online {{app}}",
                 "revisionSingularity": "singularity {{singularity}}"
+            },
+            "credits": {
+                "open": "Credits…",
+                "title": "Credits",
+                "madeBy": "Made by {{author}}",
+                "source": "Source code",
+                "newTab": "(opens in a new tab)",
+                "englishNote": "The notices below are shown in English, exactly as published with the game.",
+                "spriteArtists": "Sprite and portrait artists",
+                "spriteArtistsHint": "Everyone SpriteCollab credits on a sprite or portrait this game uses.",
+                "spriteArtistsUnnamed": "…and {{count}} more artists SpriteCollab records only by a Discord ID.",
+                "fileCredits": "Credits recorded on individual files",
+                "fileCreditsHint": "Taken from the music and sound files' own tags and the game's hand-kept records, by role.",
+                "done": "Done"
             }
         },
         "issueReport": {
@@ -7303,7 +7391,7 @@
     },
     "title": {
         "game": "PMD Online",
-        "by": "by brotherbill",
+        "credits": "Credits are in {{settings}}",
         "footer": "Fan project · Pokémon © Nintendo / Creatures / GAME FREAK",
         "boot": {
             "assets": "Loading…",

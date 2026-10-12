@@ -896,6 +896,80 @@
                 "notice": "AVISO: ¡El Café de Spinda ha abierto en el Recinto del Gremio! Cocina con amigos, da de comer al pueblo y cobra en Poké. —Spinda",
                 "special": "Hoy: {{dish}}",
                 "busy": "Ocupado: {{count}} dentro"
+            },
+            "townsfolk": {
+                "lotad": {
+                    "1": "Junto al puente la corriente es suave. Floto río arriba, floto río abajo, y otra vez arriba. Así es la vida.",
+                    "2": "Siempre se cae algo del puente. Manzanas, sobre todo. Una vez, una tarta entera de baya Aranja.",
+                    "3": "Río arriba el agua está más fría. Baja desde las colinas, más allá del camino del norte."
+                },
+                "sentret": {
+                    "1": "Vigilo el camino del oeste. ¡Nada se me escapa! ...Salvo las siestas. Las siestas sí se me escapan.",
+                    "2": "Los hermanos Kecleon abren antes de que nadie se despierte. Nunca he conseguido llegar antes que ellos.",
+                    "3": "¿Ves el hueco en la valla, al oeste? Ahí empieza un camino. Alguien debería recordar adónde lleva."
+                },
+                "starly": {
+                    "1": "Desde esta valla se ve toda la plaza. ¡Todo el mundo va siempre con prisa a alguna parte!",
+                    "2": "Los árboles de ese bosquecillo amurallado son más viejos que el pueblo. No se puede posar nadie en ellos. Lo comprobé.",
+                    "3": "¡Pío! Perdón. La costumbre."
+                },
+                "pachirisu": {
+                    "1": "¿Te has enterado? ¡Un equipo volvió de una mazmorra con la bolsa llena de piedrecitas y nada más!",
+                    "2": "Entierro bellotas a lo largo de este camino y luego olvido dónde. ¡Y luego las encuentro! Es como un regalo cada vez.",
+                    "3": "Los Terrenos del Gremio están justo subiendo este camino. Allí arriba todos se toman el entrenamiento MUY en serio."
+                },
+                "buizel": {
+                    "1": "¿Te vas de expedición? La puerta de la mazmorra está aquí mismo, camino abajo. Te echaría una carrera, pero acabo de comer.",
+                    "2": "Una vez intenté hacer largos en el foso del norte. Resulta que al pueblo le gusta el foso en calma.",
+                    "3": "Chansey dice que un buen equipo pasa por el Registro antes de salir. Siempre quiero hacerlo y siempre se me pasa."
+                },
+                "smeargle": {
+                    "1": "Cada piedra y cada hoja de esta plaza es una pincelada, si miras con la atención suficiente.",
+                    "2": "Estoy pintando la casa de Xatu. No deja de devolverme la mirada. Distrae muchísimo.",
+                    "3": "Al atardecer toda la plaza se vuelve dorada. Vivo para esa hora."
+                },
+                "shroomish": {
+                    "1": "Bajo estos setos se está fresquito y húmedo. Perfecto, la verdad. ¡Pero no me pises!",
+                    "2": "El bosque al sur de aquí no se acaba nunca. Allí crecen cosas que no crecen en ningún otro sitio.",
+                    "3": "Cuando llueve, Kangaskhan me deja esperar junto a su almacén. Es así de amable."
+                }
+            },
+            "poi": {
+                "crossroads": {
+                    "name": "Piedra del cruce",
+                    "1": "Un círculo de piedra está incrustado en el cruce. Sus anillos están lisos de tantos pasos.",
+                    "2": "Todos los caminos que salen del pueblo empiezan aquí. El bullicio de la plaza te rodea."
+                },
+                "grove": {
+                    "name": "Bosquecillo amurallado",
+                    "1": "Unos árboles viejos se alzan dentro de un anillo de piedra cubierta de musgo. Ningún sendero lleva hasta ellos.",
+                    "2": "Las hojas susurran suavemente, aunque no sopla nada de viento."
+                },
+                "moat": {
+                    "name": "Foso tranquilo",
+                    "1": "Un anillo de agua quieta rodea el muro del bosquecillo. Tu reflejo te devuelve la mirada.",
+                    "2": "Unas pocas hojas caídas giran despacio sobre la superficie."
+                },
+                "mailbox": {
+                    "name": "Buzón",
+                    "1": "Un pequeño buzón sobre un poste. Está vacío: alguien ya ha recogido las cartas de hoy.",
+                    "2": "Grabado en un costado: «PELIPPER ESTUVO AQUÍ»."
+                },
+                "stone": {
+                    "name": "Piedra erguida",
+                    "1": "Una piedra puntiaguda se alza sola entre la hierba. Nadie parece recordar quién la puso ahí.",
+                    "2": "Está tibia al tacto, como si llevara muchísimo tiempo empapándose de sol."
+                },
+                "stump": {
+                    "name": "Tocón viejo",
+                    "1": "Un tocón ancho al borde del bosque. Cuentas los anillos... y pierdes la cuenta pasados los cien.",
+                    "2": "Alguien ha dejado una sola bellota encima."
+                },
+                "river": {
+                    "name": "Río",
+                    "1": "El agua clara corre bajo el puente camino del sur. En el lecho brillan guijarros lisos.",
+                    "2": "Por un momento, el rumor del agua tapa el bullicio de la plaza."
+                }
             }
         },
         "daily": {
@@ -3479,6 +3553,20 @@
                 "label": "Versión",
                 "revision": "singularity {{singularity}}, pmd-online {{app}}",
                 "revisionSingularity": "singularity {{singularity}}"
+            },
+            "credits": {
+                "open": "Créditos…",
+                "title": "Créditos",
+                "madeBy": "Creado por {{author}}",
+                "source": "Código fuente",
+                "newTab": "(se abre en una pestaña nueva)",
+                "englishNote": "Los avisos siguientes se muestran en inglés, tal como se publican con el juego.",
+                "spriteArtists": "Artistas de sprites y retratos",
+                "spriteArtistsHint": "Todas las personas que SpriteCollab acredita en un sprite o retrato que usa este juego.",
+                "spriteArtistsUnnamed": "…y {{count}} artistas más que SpriteCollab solo registra por un ID de Discord.",
+                "fileCredits": "Créditos registrados en archivos concretos",
+                "fileCreditsHint": "Tomados de las etiquetas de los propios archivos de música y sonido y de los registros del juego, por función.",
+                "done": "Listo"
             }
         },
         "issueReport": {
@@ -7301,7 +7389,7 @@
     },
     "title": {
         "game": "PMD Online",
-        "by": "by brotherbill",
+        "credits": "Créditos en {{settings}}",
         "footer": "Fan project · Pokémon © Nintendo / Creatures / GAME FREAK",
         "boot": {
             "assets": "Loading…",

@@ -51,6 +51,14 @@ describe('environments', () => {
         expect(e2e.worldUrl).toBe('');
     });
 
+    it('the source link is empty or an https URL in every build', () => {
+        // Settings → Credits shows the link only when this is set; a typo'd
+        // scheme would ship a link that goes nowhere (or somewhere unsafe).
+        for (const env of [dev, e2e, prod]) {
+            expect(env.repositoryUrl).toMatch(/^(?:https:\/\/\S+)?$/);
+        }
+    });
+
     it('the e2e build skips the password gate and keeps the real CDN', () => {
         // `password-gate.ts` returns early when production is false; a gate
         // in front of the suite would fail every spec at the first goto.

@@ -242,11 +242,6 @@ export function sceneClaimsEnter(key: string): boolean {
     return SCENE_REGISTRY.find(entry => entry.key === key)?.claimsEnter === true;
 }
 
-/** Scene keys the Tab / START menu opens on (the town-side scenes). */
-export const HUB_MENU_SCENES: readonly string[] = SCENE_REGISTRY.filter(
-    entry => entry.hubMenu,
-).map(entry => entry.key);
-
 /**
  * True when the Tab / START menu belongs on this scene (see `hubMenu`).
  *

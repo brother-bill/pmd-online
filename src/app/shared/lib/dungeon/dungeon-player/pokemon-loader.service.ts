@@ -1,7 +1,5 @@
 // pokemon-loader.service.ts
 import { Injectable, inject } from '@angular/core';
-import type { Observable } from 'rxjs';
-import { BehaviorSubject } from 'rxjs';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import { spriteVariantKey } from './sprite-variant';
 import type { SpriteVariant } from './sprite-variant';
@@ -38,29 +36,6 @@ export class PokemonLoaderService {
     private assetService = inject(AssetService);
 
     private loadedPokemon = new Map<string, PokemonLoad>();
-    private loadingState$ = new BehaviorSubject<Map<string, LoadedPokemon>>(new Map());
-
-    /**
-     * Get loading state as observable
-     */
-    getLoadingState(): Observable<Map<string, LoadedPokemon>> {
-        return this.loadingState$.asObservable();
-    }
-
-    /**
-     * Check if Pokemon manifest exists (for validation)
-     */
-    async checkPokemonExists(pokemonId: string): Promise<boolean> {
-        const paddedId = pokemonId.padStart(4, '0');
-        const manifestUrl = this.assetService.getAssetUrl(`sprites/${paddedId}/manifest.json`);
-
-        try {
-            const response = await fetch(manifestUrl, { method: 'HEAD' });
-            return response.ok;
-        } catch {
-            return false;
-        }
-    }
 
     /**
      * Load Pokemon on demand. Requests for the same key share a promise only
@@ -127,20 +102,16 @@ export class PokemonLoaderService {
                 scene.events?.off('shutdown', entry.cancel);
                 scene.events?.off('destroy', entry.cancel);
                 manager.destroy();
-                if (this.loadedPokemon.get(cacheKey) === entry) {
-                    this.loadedPokemon.delete(cacheKey);
-                    this.loadingState$.next(new Map(this.loadedPokemon));
-                }
+                if (this.loadedPokemon.get(cacheKey) === entry) this.loadedPokemon.delete(cacheKey);
                 settle(undefined);
             },
         };
         this.loadedPokemon.set(cacheKey, entry);
         scene.events?.once('shutdown', entry.cancel);
         scene.events?.once('destroy', entry.cancel);
-        this.loadingState$.next(new Map(this.loadedPokemon));
 
-        // Install the entry before starting work: synchronous subscribers and
-        // concurrent callers must join the same request, including its cancellation.
+        // Install the entry before starting work: concurrent callers must join
+        // the same request, including its cancellation.
         void (async () => {
             try {
                 if (cancellation.signal.aborted) return;
@@ -167,7 +138,6 @@ export class PokemonLoaderService {
                 await manager.initialize(variant);
                 if (cancellation.signal.aborted || this.loadedPokemon.get(cacheKey) !== entry) return;
                 entry.loadState = 'loaded';
-                this.loadingState$.next(new Map(this.loadedPokemon));
                 settle(manager);
             } catch (error) {
                 if (cancellation.signal.aborted || this.loadedPokemon.get(cacheKey) !== entry) return;
@@ -177,25 +147,10 @@ export class PokemonLoaderService {
                 scene.events?.off('destroy', entry.cancel);
                 entry.loadState = 'error';
                 entry.error = String(error);
-                this.loadingState$.next(new Map(this.loadedPokemon));
                 settle(undefined);
             }
         })();
         return pending;
-    }
-
-    /**
-     * Preload a small set of Pokemon
-     */
-    async preloadInitialPokemon(
-        scene: Phaser.Scene,
-        pokemonList: { id: string; name: string }[],
-    ): Promise<void> {
-        const promises = pokemonList.map(pokemon =>
-            this.loadPokemon(scene, pokemon.id, pokemon.name),
-        );
-
-        await Promise.allSettled(promises);
     }
 
     /**
@@ -218,7 +173,6 @@ export class PokemonLoaderService {
             if (baseSpeciesOf(key) !== paddedId) continue;
             pokemon.cancel();
         }
-        this.loadingState$.next(new Map(this.loadedPokemon));
     }
 
     /**
@@ -244,8 +198,6 @@ export class PokemonLoaderService {
             if (keepSet.has(baseSpeciesOf(key))) continue;
             pokemon.cancel();
         }
-
-        this.loadingState$.next(new Map(this.loadedPokemon));
     }
 
 }
