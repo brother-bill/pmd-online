@@ -18,6 +18,8 @@ import type { DistrictStationDef } from './district-stations';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { NorthStationKey } from './guild-grounds-stations';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
+import type { DistrictPoi } from './district-poi';
+import { GUILD_GROUNDS_POIS } from './guild-grounds-pois';
 import { TableProp } from '../hub-world/table-prop';
 import { Scenes } from '../../../shared/enums/scenes';
 // The concrete scenes this map hands off to, imported directly rather than
@@ -162,6 +164,11 @@ export class GuildGroundsScene extends DistrictScene {
             if (station.key === 'relearner') return BALANCE.moveRelearnerEnabled || BALANCE.eggMovesEnabled;
             return true;
         });
+    }
+
+    /** The picnic, the stall row, the hedge avenues (`guild-grounds-pois.ts`). */
+    protected override districtPois(): readonly DistrictPoi[] {
+        return GUILD_GROUNDS_POIS;
     }
 
     /**

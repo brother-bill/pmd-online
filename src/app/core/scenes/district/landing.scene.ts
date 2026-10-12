@@ -8,6 +8,8 @@ import { createLandingPierDeck, mountLandingSea, prepareLandingPier } from './la
 import { districtArtVisit } from './district-lighting';
 import type { DistrictStationDef } from './district-stations';
 import type { SouthStationKey } from './landing-stations';
+import type { DistrictPoi } from './district-poi';
+import { LANDING_POIS } from './landing-pois';
 import {
     SOUTH_DESCRIPTOR,
     SOUTH_SEA_PROPS,
@@ -89,6 +91,11 @@ export class LandingScene extends DistrictScene {
 
     protected override districtStations(): readonly DistrictStationDef[] {
         return SOUTH_STATIONS;
+    }
+
+    /** The dock, the palms, the plinths, the tide line (`landing-pois.ts`). */
+    protected override districtPois(): readonly DistrictPoi[] {
+        return LANDING_POIS;
     }
 
     /**
