@@ -9,6 +9,7 @@ import { BuildVersionService } from '../../../../core/services/build-version/bui
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { openIssueReport } from '../issue-report-dialog/issue-report-dialog.component';
+import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
 import {
     BrobotTransferService,
     linkStartKey,
@@ -212,6 +213,13 @@ import {
                 <li><span class="ctrl">Run</span><span class="desc">{{ inputDevice.choose('Shift / B', 'Ⓑ', 'B') }}</span></li>
                 <li><span class="ctrl">Message history</span><span class="desc">{{ inputDevice.choose('T', '', '') }}</span></li>
             </ul>
+            <!-- The remap screen, opened over this dialog like the issue
+                 report below, so its Done comes back here. -->
+            <div class="report-row">
+                <button type="button" class="pmd-button change-controls" (click)="openControls()">
+                    {{ t('story.settings.controls.change') }}
+                </button>
+            </div>
 
             <!-- The build, exactly enough for a bug report: the same string
                  as the main menu's corner, plus the two commits it was cut
@@ -507,6 +515,11 @@ export class AudioSettingsDialogComponent {
 
     protected openIssueReport(): void {
         openIssueReport(this.dialogs);
+    }
+
+    /** Keyboard and pad remapping, stacked over Settings rather than replacing it. */
+    protected openControls(): void {
+        this.dialogs.open(ControlsDialogComponent);
     }
 
     protected onReduceMotionToggle(event: Event): void {

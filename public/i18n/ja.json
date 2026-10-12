@@ -3437,6 +3437,9 @@
                 "motionOn": "オン",
                 "motionOff": "オフ"
             },
+            "controls": {
+                "change": "そうさ設定を変える…"
+            },
             "version": {
                 "label": "バージョン",
                 "revision": "singularity {{singularity}}、pmd-online {{app}}",

@@ -75,38 +75,12 @@ export class MainMenuScene extends BaseScene {
             },
             {
                 label: this.trans.instant('common_settings'),
-                description: 'Adjust audio, video, and control settings.',
-                submenu: [
-                    {
-                        label: 'Audio',
-                        description: 'Change volume, music, and sound effects.',
-                        action: () => {
-                            this.playSfx('menuClick');
-                            this.dialogService.open(AudioSettingsDialogComponent);
-                        },
-                    },
-                    {
-                        label: 'Video',
-                        description: 'Set resolution, brightness, etc.',
-                        action: () => {
-                            console.info('Video settings selected');
-                        },
-                    },
-                    {
-                        label: 'Controls',
-                        description: 'Customize key bindings and gamepad layout.',
-                        action: () => {
-                            console.info('Control settings selected');
-                        },
-                    },
-                    {
-                        label: 'Back',
-                        description: 'Return to the main menu.',
-                        action: () => {
-                            this.menuController.back();
-                        },
-                    },
-                ],
+                description:
+                    'Volume, interface size, motion, daylight, chat, your Twitch link, and the controls to view or remap.',
+                action: () => {
+                    this.playSfx('menuClick');
+                    this.dialogService.open(AudioSettingsDialogComponent);
+                },
             },
         ];
         // Keyboard + gamepad navigation is now driven by the ngx-ui
