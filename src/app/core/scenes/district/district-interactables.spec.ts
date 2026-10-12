@@ -354,11 +354,11 @@ describe('a station sitter that declares talk', () => {
         expect(def!.key).not.toBe(talking.key);
     });
 
-    it('nobody in town declares one yet — this ticket is the mechanism only', () => {
-        const sitters = [...NORTH_STATIONS, ...SOUTH_STATIONS, ...SQUARE_STATIONS]
-            .map(station => station.sitter)
-            .filter(sitter => sitter?.talk);
-        expect(sitters).toEqual([]);
+    it("the Play Yard's three sitters declare one, and nobody else in town does (#1887)", () => {
+        const talking = [...NORTH_STATIONS, ...SOUTH_STATIONS, ...SQUARE_STATIONS]
+            .filter(station => station.sitter?.talk)
+            .map(station => station.key);
+        expect(talking.sort()).toEqual(['yard-chess', 'yard-gummi', 'yard-memory']);
     });
 });
 

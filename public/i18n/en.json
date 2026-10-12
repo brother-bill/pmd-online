@@ -5007,6 +5007,163 @@
         "town": {
             "talkTo": "Talk to {{name}}"
         },
+        "townsfolk": {
+            "north": {
+                "Swap_Owner": {
+                    "1": "I used to run a swap stall. You bring me a thing, I give you a different thing. Nobody here wanted to swap.",
+                    "2": "The stall on the market takes MONEY for things. Money! Where's the romance in that?",
+                    "3": "If you ever find something shiny and you're not sure you want it... I'm sure. I want it."
+                },
+                "Appraisal_Owner": {
+                    "1": "Bring me anything and I'll tell you what it's worth. Mostly I say 'less than you hoped.'",
+                    "2": "I appraised the café's cooking once. They asked me to leave. I was very fair. I gave it a number."
+                },
+                "Locator_Owner": {
+                    "1": "I always know which way is north. Always. It's the one thing I know, and I know it hard.",
+                    "2": "People ask me where they left things. I say: north. I'm right more often than you'd think.",
+                    "3": "The music stall beside me plays in the wrong key. I can't prove it. I can feel it."
+                },
+                "Music_Owner": {
+                    "1": "Every evening I play for the lawn. The lawn has never once complained.",
+                    "2": "My neighbour says I'm out of tune. My neighbour is a rock that points at things.",
+                    "3": "The club on the west lawn plays the same four beats all night. Four! I could teach them a fifth."
+                },
+                "Juice_Owner": {
+                    "1": "Juice takes time. You put a berry in a shell and you wait. Nobody likes the waiting part.",
+                    "2": "The café across the lawn calls what it does 'service.' I call it rushing.",
+                    "3": "My delivery runners are out back. Don't distract them. They distract themselves well enough."
+                },
+                "NPC_Elder": {
+                    "1": "When I was young this was all grass. Then the guild came, and now it's grass with a guild on it.",
+                    "2": "I sit here because the sun hits this corner first. I've told that to everyone who's tried to take it.",
+                    "3": "Young ones run off to dungeons with a full bag and no plan. In my day we had a plan. A bad one. But we had one."
+                },
+                "NPC_Food": {
+                    "1": "I'm looking for the perfect picnic spot. This one's close. The club's racket keeps knocking it down a place.",
+                    "2": "Somebody keeps eating the apples I leave on the stump. I have suspicions. Small, fast suspicions.",
+                    "3": "If you ever see the café with an empty table, come and tell me. Run."
+                },
+                "NPC_Queen": {
+                    "1": "We are NOT arguing. We are discussing, loudly, where to sit.",
+                    "2": "Thirty years, and he still picks the seat facing the sun. Facing it!"
+                },
+                "NPC_King": {
+                    "1": "She wants the shade. I want the view. The view is the whole point of sitting.",
+                    "2": "Don't take sides. Whichever side you take, she'll explain why it's the wrong one."
+                },
+                "NPC_Nonbeliever": {
+                    "1": "A guild. Badges. Ranks. It's a club with paperwork, that's what it is.",
+                    "2": "Everyone says the town is forgetting things. I forget things all the time. Nobody writes a song about me.",
+                    "3": "...Fine. I went to look at the notice board once. Just to see. Don't tell anyone."
+                },
+                "NPC_Treasure": {
+                    "1": "I buried something on this lawn last spring. I'm almost sure it was this lawn.",
+                    "2": "Treasure is just stuff that waited long enough. I'm very patient. With stuff.",
+                    "3": "The storehouse by the juice bar says I 'borrowed' a crate. I was storing it. Somewhere else."
+                },
+                "NPC_Broke": {
+                    "1": "I had money this morning. Then the casino had money this morning.",
+                    "2": "Got any spare change? I've got a sure thing. ...It's the same sure thing as yesterday."
+                },
+                "NPC_Hesitant": {
+                    "1": "I'm going to join the guild. Today. Probably today.",
+                    "2": "What if they ask what I'm good at? I'm good at being about to join the guild.",
+                    "3": "You went into a dungeon? On purpose? ...What was it like? No, don't tell me. Yes, tell me."
+                },
+                "NPC_Settling": {
+                    "1": "I only moved here last week. Everyone knows where everything is except me.",
+                    "2": "Back home the nights were darker. Here the club's lights come through my window. I've started to like it. Don't tell them."
+                },
+                "NPC_Interactive": {
+                    "1": "The dojo takes all comers. I came. They said come back with a belt.",
+                    "2": "I'm the friendliest one on these grounds. Ask anyone. Go on, ask. I'll wait right here.",
+                    "3": "The guild's door is always open. Nobody ever closes it. It bothers me more than it should."
+                },
+                "NPC_Solo": {
+                    "1": "I explore alone. Teams slow you down. Teams also carry the food, which I keep forgetting.",
+                    "2": "That lot at the tables play games all day. I've beaten every one of them. ...In my head."
+                },
+                "NPC_Storehouse": {
+                    "1": "I keep the juice bar's storehouse. Everything goes in. Some of it comes back out.",
+                    "2": "The two out back are meant to be making deliveries. They've been about to leave since breakfast.",
+                    "3": "Somebody 'borrowed' a crate. Ask the treasure hunter on the east lawn where it's being 'stored.'"
+                },
+                "Family_Sister": {
+                    "1": "It's our picnic! The whole family came. Even Grandma, and she hates the walk.",
+                    "2": "My brother says he can hold his breath longer than me. He lives in water. That's cheating."
+                },
+                "Family_Mother": {
+                    "1": "Six of us and one blanket. Every year I say we need a bigger blanket.",
+                    "2": "The couple by the road argue so loudly the sandwiches go stale."
+                },
+                "Family_Father": {
+                    "1": "I packed the lunch. Nobody's touched the lunch. They're all waiting for Grandma's cake.",
+                    "2": "Our pet bit the guild's notice board once. We don't talk about it."
+                },
+                "Family_Brother": {
+                    "1": "I'm not lost. Everyone else wandered off from me.",
+                    "2": "Want to see me hold my breath? ...Mm hm hmm mm..."
+                },
+                "Family_Grandma": {
+                    "1": "Sit, sit. Have you eaten? You haven't eaten. Nobody in this town eats.",
+                    "2": "I've been coming to this lawn since before there was a café. The café should be grateful.",
+                    "3": "Our pet looks frightening. It's a softie. It cries at weddings."
+                }
+            },
+            "south": {
+                "NPC_Entrance": {
+                    "1": "Road up to the square is that way. Beach is this way. That's all the directions there are.",
+                    "2": "I watch the road. Mail goes past, travellers go past. The mail is more interesting.",
+                    "3": "The postmaster shouts at me for standing in the road. I'm not IN the road. I'm next to it."
+                },
+                "NPC_Unlucky": {
+                    "1": "Found a coin on the beach. Dropped it in the sea. Classic.",
+                    "2": "Every time I fish off the pier, they take the bait and leave the hook. Every time.",
+                    "3": "The tide came in while I was napping. I'm fine. My lunch isn't."
+                },
+                "NPC_Coast": {
+                    "1": "The wind off the water tells you everything. Today it says: fish.",
+                    "2": "I rode the ferry once. I can fly. It was the principle of the thing."
+                },
+                "NPC_Steel_1": {
+                    "1": "I am the hardest thing on this beach. Ask him. He'll argue. He's wrong.",
+                    "2": "Polish? I don't polish. I am naturally like this."
+                },
+                "NPC_Steel_2": {
+                    "1": "He's long. I'm sharp. Long is not a virtue.",
+                    "2": "I polish twice a day. One of us takes being steel seriously."
+                }
+            },
+            "species": {
+                "rattata": {
+                    "1": "Tag! You're it! ...Oh, you don't know the game. That's fine, you're still it.",
+                    "2": "I'm faster than my friend. My friend is faster round corners. Every lawn in town has corners.",
+                    "3": "We play on every lawn in town. The beach is the best one. Sand doesn't count as falling over."
+                },
+                "zigzagoon": {
+                    "1": "I can't run straight. I can run very fast, though. In every direction.",
+                    "2": "My friend says zigzagging is cheating. My friend has never caught me.",
+                    "3": "Found a button. Found a shell. Found you! Is this hide-and-seek now?"
+                }
+            },
+            "yard": {
+                "chess": {
+                    "1": "Sit down if you are playing. I have already begun. I began when you walked in.",
+                    "2": "The bird at the other table offers advice. On every move. On games he is not in.",
+                    "3": "I do not play to win. I play to find out where I lose. It takes a while."
+                },
+                "gummi": {
+                    "1": "Yup yup! Wanna play? I'm all warmed up! I think. How do you warm up for this?",
+                    "2": "I lost four in a row this morning. Each one was a little bit closer! I think.",
+                    "3": "Sit across from me and I'll teach you everything I know. It's not a lot. It's very fun though."
+                },
+                "memory": {
+                    "1": "I am not playing. I am WAITING. To play. Very patiently. Squawk.",
+                    "2": "I remember where every card is. I remember it LOUDLY. They have asked me to stop.",
+                    "3": "The one at the chess board thinks too long. Nobody should think that long. It is rude."
+                }
+            }
+        },
         "emote": {
             "emoji": {
                 "heart": "Heart",

@@ -193,6 +193,12 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
     // near corner — the chair PMDO's stump table already suggests, and the
     // side that leaves the eastern approach (which is where a player arriving
     // from the notice board walks in from) clear.
+    //
+    // Each sitter also TALKS (`talk`, ticket #1887): "Talk to <species>" at
+    // their seat, beside the table's own prompt. Nearest wins, so the table
+    // keeps the board and its east side and the sitter answers from theirs —
+    // the default the owner was asked about (a seated player at a table gets
+    // the game, not the sitter's line), held by `townsfolk-reach.spec.ts`.
     {
         key: 'yard-chess',
         anchor: 'yard-chess',
@@ -204,7 +210,22 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         // node ceiling, the yard's one hard persona, and the only seat in the
         // yard whose occupant the opening scene bothers to introduce as a
         // threat.
-        sitter: { npcId: '0065', npcName: 'Alakazam', dx: -24, dy: 8, facing: 'right' },
+        sitter: {
+            npcId: '0065',
+            npcName: 'Alakazam',
+            dx: -24,
+            dy: 8,
+            facing: 'right',
+            // He answers from his own side of the board; the table's prompt
+            // still wins from the table's (`townsfolk-reach.spec.ts`).
+            talk: {
+                lines: [
+                    'story.townsfolk.yard.chess.1',
+                    'story.townsfolk.yard.chess.2',
+                    'story.townsfolk.yard.chess.3',
+                ],
+            },
+        },
     },
     {
         key: 'yard-gummi',
@@ -217,7 +238,20 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         // first (`yard-personas.ts`) — mid-game before the player ever says
         // hello, which is the opening's whole argument staged rather than
         // stated.
-        sitter: { npcId: '0399', npcName: 'Bidoof', dx: -22, dy: 8, facing: 'right' },
+        sitter: {
+            npcId: '0399',
+            npcName: 'Bidoof',
+            dx: -22,
+            dy: 8,
+            facing: 'right',
+            talk: {
+                lines: [
+                    'story.townsfolk.yard.gummi.1',
+                    'story.townsfolk.yard.gummi.2',
+                    'story.townsfolk.yard.gummi.3',
+                ],
+            },
+        },
     },
     {
         key: 'yard-memory',
@@ -242,7 +276,22 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         // scenery, not an opponent list. A loud bird leaning over somebody
         // else's memory game, waiting for a seat, is in character for the one
         // persona the yard describes as greedy and unable to keep quiet.
-        sitter: { npcId: '0441', npcName: 'Chatot', dx: -22, dy: 8, facing: 'right' },
+        sitter: {
+            npcId: '0441',
+            npcName: 'Chatot',
+            dx: -22,
+            dy: 8,
+            facing: 'right',
+            // Leaning over a game he is not in, waiting for a seat — so
+            // his lines are about the seat, not the game.
+            talk: {
+                lines: [
+                    'story.townsfolk.yard.memory.1',
+                    'story.townsfolk.yard.memory.2',
+                    'story.townsfolk.yard.memory.3',
+                ],
+            },
+        },
     },
     // Meowth's casino, on the east edge of the Play Yard's existing tables.
     // This open lawn has eight approach directions and keeps prompts ≥64px apart.
