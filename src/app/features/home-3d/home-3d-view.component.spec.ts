@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetService } from '../../core/services/asset.service';
 import { CrashReportService } from '../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../core/services/dialog/dialog.service';
-import { Home3dOverlayService } from '../../core/services/home/home-3d-overlay.service';
+import { Home3dOverlayService, type Home3dRoomFrame } from '../../core/services/home/home-3d-overlay.service';
 import { HomeEditorStore } from '../../core/services/home/home-editor.store';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { SceneService } from '../../core/services/scene/scene.service';
@@ -32,6 +32,7 @@ describe('Home3dViewComponent mount notification', () => {
     const originalStep = vi.fn();
     const reported = vi.fn();
     const crashReports = { reportRejection: vi.fn((where: string) => (error: unknown) => reported(where, error)) };
+    const translate = { instant: vi.fn((key: string) => key), getCurrentLang: () => 'en' };
     const game = {
         canvas: document.createElement('canvas'),
         loop: { callback: originalStep },
@@ -52,6 +53,7 @@ describe('Home3dViewComponent mount notification', () => {
         vi.spyOn(Home3dScene.prototype, 'start').mockImplementation(() => renderer.start());
         vi.spyOn(Home3dScene.prototype, 'resize').mockImplementation(() => renderer.resize());
         room.set({ id: 'main', w: 8, h: 6, placed: [] });
+        translate.instant.mockImplementation((key: string) => key);
         game.loop.callback = originalStep;
         game.canvas.style.visibility = 'visible';
         vi.stubGlobal('ResizeObserver', class {
@@ -69,7 +71,7 @@ describe('Home3dViewComponent mount notification', () => {
                 InputBindingsService,
                 { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
                 { provide: SheetLoaderService, useValue: { get: () => undefined } },
-                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: TranslationService, useValue: translate },
                 { provide: UiSettingsService, useValue: { reduceMotion: signal(false) } },
                 { provide: ThreeQualitySettingService, useValue: { mode: signal('full'), autoPicked: signal(null) } },
                 { provide: TownLightingService, useValue: {} },
@@ -152,6 +154,37 @@ describe('Home3dViewComponent mount notification', () => {
             expect(game.loop.callback).toBe(originalStep);
         });
     }
+
+    it('an identical walk frame changes no signal: the chip keeps its identity and the position is not re-worded', async () => {
+        const { fixture } = view(true);
+        await render(fixture);
+        const component = fixture.componentInstance as unknown as {
+            updateWalkFrame(frame: Home3dRoomFrame | null): void;
+            promptChip(): unknown;
+            walkPosition(): string;
+            scene: { cameraState(): { x: number; y: number; z: number } } | null;
+        };
+        component.scene!.cameraState = () => ({ x: 0, y: 4, z: 5 });
+        const canvas = (fixture.nativeElement as HTMLElement).querySelector('canvas')!;
+        Object.defineProperty(canvas, 'clientWidth', { configurable: true, value: 800 });
+        Object.defineProperty(canvas, 'clientHeight', { configurable: true, value: 600 });
+        const leader = { species: 'Pikachu', variant: {}, x: 32, y: 48, dir: 'down' as const, moving: false, running: false, sitting: false };
+        const frame = (): Home3dRoomFrame => ({ roomId: 'main', leader: { ...leader }, residents: [], ghosts: [], prompt: { text: '[E] Bed', x: 48, y: 48 } });
+        component.updateWalkFrame(frame());
+        const chip = component.promptChip();
+        const position = component.walkPosition();
+        expect(chip).toMatchObject({ text: '[E] Bed' });
+        const worded = translate.instant.mock.calls.length;
+        for (let i = 0; i < 5; i++) component.updateWalkFrame(frame());
+        expect(component.promptChip()).toBe(chip);
+        expect(component.walkPosition()).toBe(position);
+        expect(translate.instant.mock.calls.length).toBe(worded);
+        // A step into the next cell is news, and so is a new prompt.
+        component.updateWalkFrame({ ...frame(), leader: { ...leader, x: 32 + 16 * 2 } });
+        expect(translate.instant.mock.calls.length).toBeGreaterThan(worded);
+        component.updateWalkFrame({ ...frame(), prompt: { text: '[E] Chest', x: 48, y: 48 } });
+        expect(component.promptChip()).toMatchObject({ text: '[E] Chest' });
+    });
 
     it('does not offer a hint when the renderer fails to mount', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
