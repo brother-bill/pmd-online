@@ -930,10 +930,12 @@ guidelines/
 
 ## Prod DB Access (read-only)
 
-When the user launches Claude via the `claude-prod` wrapper, the env var
+When the user launches Claude via `claude-prod` or an interactive Codex session
+via `codex-prod` (with no prompt or with `--operator`), the env var
 `$PROD_RO_DATABASE_URL` is set. It points at the `tahatime_prod` RDS instance
 as the `claude_ro` role — a database-enforced read-only role with a 30s
-`statement_timeout` and `default_transaction_read_only = on`.
+`statement_timeout` and `default_transaction_read_only = on`. The two Codex
+paths are described in [`workflow/codex-prod.md`](../../guidelines/workflow/codex-prod.md).
 
 Rules:
 - **Only** use `$PROD_RO_DATABASE_URL` for ad-hoc prod queries.
