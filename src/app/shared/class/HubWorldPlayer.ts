@@ -486,33 +486,3 @@ export class HubWorldPlayer {
         this.pokemonManager?.destroy();
     }
 }
-
-// const updates$ = new Observable<void>(subscriber => {
-//     const handler = () => subscriber.next();
-//     this.scene.events.on('update', handler);
-//     return () => this.scene.events.off('update', handler);
-// });
-//
-// updates$
-//     .pipe(
-//         buffer(animationFrames()),
-//         map(() => ({
-//             position: `(${this.sprite.x.toFixed(
-//                 1,
-//             )}, ${this.sprite.y.toFixed(1)})`,
-//             direction: this.currentDirection,
-//             attacking: this.isAttacking,
-//         })),
-//         observeOn(asyncScheduler),
-//     )
-//     .subscribe(state => {
-//         if (this.debugText?.visible) {
-//             this.debugText.setText(
-//                 [
-//                     `Position: ${state.position}`,
-//                     `Direction: ${state.direction}`,
-//                     `Attacking: ${state.attacking}`,
-//                 ].join('\n'),
-//             );
-//         }
-//     });

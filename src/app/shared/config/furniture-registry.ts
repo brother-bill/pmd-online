@@ -4073,11 +4073,6 @@ export function furnitureAnimation(def: FurnitureDef): AnimatedObject | undefine
     return def.animated ? animatedObject(def.baseTexture) : undefined;
 }
 
-/** Every piece drawn from an animated strip — what a scene has to preload. */
-export function animatedFurniture(): FurnitureDef[] {
-    return Object.values(FURNITURE_REGISTRY).filter(def => def.animated);
-}
-
 /** Buy/sell price for a piece, from its size band (doc 22 §9). */
 export function furniturePrice(def: FurnitureDef): { buy: number; sell: number } {
     return BALANCE.furniturePriceBand[def.size];

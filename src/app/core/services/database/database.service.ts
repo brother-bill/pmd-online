@@ -1084,17 +1084,6 @@ export class DatabaseService {
         }
     }
 
-    async logAllData() {
-        if (!this.database) {
-            throw new Error('Database not initialized');
-        }
-        const answers = await this.database.quizAnswers.find().exec();
-        this.logger.info(
-            'All quiz answers:',
-            answers.map(doc => doc.toJSON()),
-        );
-    }
-
     async saveQuizAnswer(questionId: string, selectedOption: number): Promise<void> {
         if (!this.database) {
             throw new Error('Database not initialized');
@@ -1111,21 +1100,5 @@ export class DatabaseService {
             this.logger.error('Failed to save quiz answer:', error);
             throw error;
         }
-    }
-
-    async getQuizAnswers() {
-        if (!this.database) {
-            throw new Error('Database not initialized');
-        }
-
-        return this.database.quizAnswers.find().exec();
-    }
-
-    subscribeToAnswers() {
-        if (!this.database) {
-            throw new Error('Database not initialized');
-        }
-
-        return this.database.quizAnswers.find().$;
     }
 }

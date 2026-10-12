@@ -51,8 +51,3 @@ export const TEAM_RASCAL: ChessSet = {
 
 /** By seat index. */
 export const CHESS_SETS: readonly ChessSet[] = [BIDOOF_GANG, TEAM_RASCAL];
-
-/** Dex numbers a caller must pre-warm to render a full board. */
-export const CHESS_SET_DEX_NOS: readonly number[] = CHESS_SETS.flatMap(set =>
-    Object.values(set.pieces).map(piece => piece.dexNo),
-);
