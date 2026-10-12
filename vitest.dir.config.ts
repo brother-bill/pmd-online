@@ -16,7 +16,7 @@ import { vitestWorkers } from '../../config/test-workers.mjs';
  * AOT compile) before vitest sees a file: 72s of build for 3.6s of tests on
  * `src/app/shared/lib/kitchen` (fleet box, 2026-10-12). This config lets
  * vitest load the sources itself, so only the modules the chosen specs import
- * get transformed. The same directory takes about ten seconds.
+ * get transformed. The same directory takes 8s.
  *
  * It is the builder's test run rebuilt by hand. Each part names what it
  * copies from `@angular/build/src/builders/unit-test/runners/vitest/`, so it
@@ -46,13 +46,18 @@ const workspaceRoot = resolve(appRoot, '../..');
 const MiB = 1024 ** 2;
 
 /**
- * What a scoped run costs in memory, for the worker cap (see
- * `vitest.config.ts` for the full suite's). Main is vitest plus vite's
- * transforms, with no `ng test` bundle in the process: under 1 GiB peak
- * RSS for a 165-spec directory on 2026-10-12. Workers carry the same
- * per-file growth as the full suite's, so the same 512 MiB.
+ * What a run costs in memory, for the worker cap (see `vitest.config.ts`
+ * for the full suite's). Measured 2026-10-12 on the fleet box by sampling
+ * every vitest process's RSS each 250ms over `test:dir src` (all 805 files,
+ * the worst case; a directory costs less):
+ *
+ * - main: the vitest process peaked at 813 MiB with a cold module cache,
+ *   428 MiB warm. No `ng test` bundle lives in it.
+ * - workers: 3.7 GiB summed at 3 workers, 5.2 GiB at 6, i.e. ~2.2 GiB the
+ *   suite costs whatever the split plus ~0.5 GiB per worker (each one loads
+ *   the shared modules again). The fixed part is counted under main.
  */
-const DIR_RUN_MEMORY = { mainBytes: 1024 * MiB, workerBytes: 512 * MiB };
+const DIR_RUN_MEMORY = { mainBytes: 3072 * MiB, workerBytes: 512 * MiB };
 
 interface AngularJson {
     projects: Record<string, { architect: { test: { options: { setupFiles?: string[] } } } }>;
