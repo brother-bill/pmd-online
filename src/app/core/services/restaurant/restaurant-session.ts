@@ -172,11 +172,6 @@ export interface KitchenInterpolation {
     alpha: number;
 }
 
-/** Integer-unit lerp for the view (the machine never sees it). */
-export function lerpUnits(a: number, b: number, alpha: number): number {
-    return a + (b - a) * alpha;
-}
-
 interface SentRecord {
     seq: number;
     intent: KitchenIntent;

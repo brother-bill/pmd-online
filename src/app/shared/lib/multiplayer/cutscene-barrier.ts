@@ -108,26 +108,6 @@ export function parseSharedCutsceneRequest(value: unknown): SharedCutsceneReques
     return instanceId && scriptId && floor !== null ? { instanceId, scriptId, floor } : null;
 }
 
-/** Parse a dismissal/final/cancellation signal. Sender identity is transport-owned. */
-export function parseSharedCutsceneSignal(value: unknown): SharedCutsceneSignal | null {
-    const request = parseSharedCutsceneRequest(value);
-    const raw = record(value);
-    if (!request || !raw) return null;
-    const step = uint(raw['step']);
-    if (step === null) return null;
-    const final = raw['final'];
-    const leave = raw['leave'];
-    if (final !== undefined && typeof final !== 'boolean') return null;
-    if (leave !== undefined && typeof leave !== 'boolean') return null;
-    if (final === true && leave === true) return null;
-    return {
-        ...request,
-        step,
-        ...(final === true ? { final: true } : {}),
-        ...(leave === true ? { leave: true } : {}),
-    };
-}
-
 /**
  * Compatibility only: give an older guest its own presentation authority.
  * Its existing barrier then plays every line with a one-player roster. New

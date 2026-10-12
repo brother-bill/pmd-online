@@ -93,6 +93,3 @@
  *     those squares, so it is refused by name.
  */
 export const GENERATOR_VERSION = 5;
-
-/** Widest version the 8-bit `generator` field of a code can carry. */
-export const MAX_GENERATOR_VERSION = 255;

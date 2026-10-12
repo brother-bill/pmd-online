@@ -29,24 +29,6 @@ export const MAX_BEAT_DEFERRALS = 3;
 /** Moments of quiet enforced after a pushed beat plays (doc 35 §5 brake 2). */
 export const BEAT_REST_MOMENTS = 2;
 
-/**
- * The chrome a pushed beat is wrapped in (doc 35 §3). Declared here as
- * literals rather than built at the call site so `validate:story-keys` — which
- * scans for `'story.*'` string literals — can see them; a summons whose
- * "Not now" button has no translation is exactly the gap that check exists
- * to catch.
- */
-export const STORY_SUMMONS_KEYS = {
-    /** Confirm label on a dismissible summons. */
-    accept: 'story.campaign.dismiss.now',
-    /** Decline label — always present on a dismissible summons. */
-    later: 'story.campaign.dismiss.later',
-    /** Said once when the player declines. */
-    declined: 'story.campaign.deferred.1',
-    /** Said once when a beat gives up pushing and settles at its home. */
-    settled: 'story.campaign.settled.1',
-} as const;
-
 /** How the player is meeting this beat. */
 export type StoryBeatDelivery = 'home' | 'push';
 

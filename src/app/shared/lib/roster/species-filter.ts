@@ -56,9 +56,3 @@ export function resolveSpeciesFilter(filters: RosterFilters): string[] | null {
     const pool = filters.type ? speciesOfType(filters.type) : index().allNames;
     return text ? pool.filter(name => name.toLowerCase().includes(text)) : [...pool];
 }
-
-/** Set form of the same answer — the in-memory query path takes a Set. */
-export function resolveTypeMembers(filters: RosterFilters): ReadonlySet<string> | null {
-    if (!filters.type) return null;
-    return new Set(speciesOfType(filters.type));
-}
