@@ -74,11 +74,18 @@ export interface DistrictDescriptor {
     /** Optional second painting drawn OVER the player (cliffs, hut tops). */
     imageAbove?: string;
     /**
-     * Tile-layer maps (the plot shape) name their tileset instead of an image.
+     * Tile-layer maps name their tileset instead of an image. No outdoor map
+     * ships one today (the square became a painting on 2026-10-12, #1887);
+     * the path stays so the app can still draw a tile map.
      * `imageUrl` is loaded only when the texture is not already in the game.
      */
     tileset?: { name: string; textureKey: string; imageUrl?: string };
-    /** Fixed camera zoom: 4 for the 16px maps, 3 for the 24px districts. */
+    /**
+     * Fixed camera zoom. Every outdoor map uses the same integer, 3 (doc 32
+     * §2), whatever grid its painting was authored on: the painting is drawn
+     * 1:1 in world px, so the grid never enters the scale.
+     * `district.scene.spec.ts` fails on an outdoor map that differs.
+     */
     zoom: number;
     bgm: string;
     presence: PresenceLocation;
@@ -179,7 +186,7 @@ export function mountDistrictMap(
     const art: DistrictWorldArt = { tileLayers: [] };
 
     if (descriptor.tileset) {
-        // The plot shape: tile layers through an image-as-tileset.
+        // The tile shape: tile layers through an image-as-tileset.
         const map = scene.make.tilemap({ key: districtCacheKey(descriptor) });
         const tileset = map.addTilesetImage(
             descriptor.tileset.name,
@@ -188,7 +195,16 @@ export function mountDistrictMap(
         if (tileset) {
             for (const name of data.tileLayers) {
                 const layer = map.createLayer(name, tileset, 0, 0, false) as Phaser.Tilemaps.TilemapLayer;
-                if (layer) art.tileLayers.push(layer);
+                if (!layer) continue;
+                // Phaser 4 rounds tile corners only under a translate-only
+                // matrix, and a zoomed camera on a device-pixel backing store
+                // is a fractional scale: unrounded, each 16px tile edge lands
+                // between device pixels and samples its neighbour's border
+                // (the square's white hairlines, #1887). 'full' snaps every
+                // corner, which is what a static map wants.
+                layer.setVertexRoundMode('full');
+                layer.setDepth(name === 'Above Player' ? DISTRICT_DEPTHS.above : DISTRICT_DEPTHS.below);
+                art.tileLayers.push(layer);
             }
         } else {
             console.error(`[District] tileset '${descriptor.tileset.name}' not found`);

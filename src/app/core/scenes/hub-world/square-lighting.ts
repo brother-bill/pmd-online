@@ -3,7 +3,7 @@ import type { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscen
 import type {
     BuildingShadow, GroundPool, LightingProfile, LightingRegistration, LightingSprite, Point, WindowSeed,
 } from '../../../shared/lib/lighting/lighting.types';
-import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from '../district/district-plumbing';
+import { DISTRICT_LIGHTING_DEPTHS } from '../district/district-plumbing';
 import type { SquareStationKey } from './square-stations';
 
 /** Pixel-selection palette from town-r3/core.js windowBlobs/litCanvas. This is
@@ -153,18 +153,14 @@ export const OPEN_AIR_SQUARE_STATIONS: readonly SquareStationKey[] = ['gate', 'b
 /** The film's 23 openings, in its order (`square-night.spec.ts` pins it). */
 export const SQUARE_WINDOW_SEEDS: readonly WindowSeed[] = SQUARE_BUILDINGS.flatMap(building => building.windows);
 
-/** Pools sit on the painted doorsteps; neither table follows a keeper when they swap places. */
+/** Pools sit on the painted doorsteps; neither table follows a keeper when they swap places.
+ * The openings ride on the square's painting (`DistrictLighting.mount`), which is
+ * the art they were measured on. */
 export const SQUARE_LIGHTING: LightingProfile = {
     pools: SQUARE_BUILDINGS.map(building => building.pool),
     buildingShadows: SQUARE_BUILDINGS.flatMap(building => building.footprint ? [building.footprint] : []),
+    windows: SQUARE_WINDOW_SEEDS,
 };
-
-/** The current painting lives in World (Collide); keep it below pools/shadows.
- * An above-player tile remains above actors even if today's layer is empty. */
-export function squareLightingLayers(layers: readonly Phaser.Tilemaps.TilemapLayer[]): Phaser.Tilemaps.TilemapLayer[] {
-    for (const layer of layers) layer.setDepth(layer.layer.name === 'Above Player' ? DISTRICT_DEPTHS.above : DISTRICT_DEPTHS.below);
-    return layers.filter(layer => layer.layer.name !== 'Above Player');
-}
 
 /** One invisible, zero-size light anchor: Pokémon already register their own
  * grade/shadow in PMDAnimationDriver. Registering them again would double-grade.

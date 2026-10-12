@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import NORTH from '../../../../../public/maps/north.json';
 import SOUTH from '../../../../../public/maps/south.json';
 import SQUARE from '../../../../../public/maps/square.json';
+import CANYON from '../../../../../public/maps/canyon.json';
+import CAVESTOP from '../../../../../public/maps/cavestop.json';
+import CLIFF from '../../../../../public/maps/cliff.json';
+import FOREST from '../../../../../public/maps/forest.json';
+import GARDEN from '../../../../../public/maps/garden.json';
+import SNOW from '../../../../../public/maps/snow.json';
+import SPRING from '../../../../../public/maps/spring.json';
 import {
     animLayerPlacement,
     nearestWithin,
@@ -10,7 +17,8 @@ import {
     readDistrictMap,
     type TiledMapJson,
 } from './district-map';
-import { mountDistrictMap } from './district-descriptor';
+import { belowTextureKey, mountDistrictMap, type DistrictDescriptor } from './district-descriptor';
+import { TERRAINS, type TerrainId } from '../../../shared/config/terrain-registry';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import { PIER_DECK, SOUTH_DESCRIPTOR, SOUTH_STATIONS, pierPlankFrame } from './landing-stations';
 import { HUB_DESCRIPTOR, SQUARE_ROADS } from '../hub-world/square-stations';
@@ -262,7 +270,20 @@ function fakeScene(opts: { tileset?: boolean; textures?: FakeTextures } = {}): F
                 addTilesetImage: (name: string) => (opts.tileset ? { name } : null),
                 createLayer: (name: string) => {
                     tileLayers.push(name);
-                    return {};
+                    const layer = {
+                        name,
+                        depth: 0,
+                        vertexRoundMode: 'safeAuto',
+                        setVertexRoundMode(mode: string) {
+                            layer.vertexRoundMode = mode;
+                            return layer;
+                        },
+                        setDepth(depth: number) {
+                            layer.depth = depth;
+                            return layer;
+                        },
+                    };
+                    return layer;
                 },
             }),
         },
@@ -296,6 +317,89 @@ function fakeScene(opts: { tileset?: boolean; textures?: FakeTextures } = {}): F
 
 const north = NORTH as unknown as TiledMapJson;
 
+/** A tile map of the shape no outdoor map ships any more: 4×3 cells of 16px. */
+const TILE_MAP = {
+    width: 4,
+    height: 3,
+    tilewidth: 16,
+    tileheight: 16,
+    layers: ['Below Player', 'World (Collide)', 'Above Player'].map(name => ({
+        name,
+        type: 'tilelayer',
+    })),
+} as unknown as TiledMapJson;
+
+const TILE_DESCRIPTOR: DistrictDescriptor = {
+    key: 'TileMapProbe',
+    mapJson: 'maps/tile-probe.json',
+    tileset: { name: 'probe', textureKey: 'probe-tiles' },
+    zoom: 3,
+    bgm: '',
+    presence: 'hub',
+    spawnDefault: { x: 8, y: 8 },
+    exits: {},
+};
+
+/** The seven camps' committed maps, by terrain id. */
+const CAMP_MAPS: Record<TerrainId, unknown> = {
+    forest: FOREST,
+    canyon: CANYON,
+    cliff: CLIFF,
+    snow: SNOW,
+    garden: GARDEN,
+    spring: SPRING,
+    cavestop: CAVESTOP,
+};
+
+/**
+ * Every outdoor map, as the camera sees it (#1887).
+ *
+ * The square was the one map drawn as tiles (2,596 quads of its painting) and
+ * the one at zoom 4. Under a zoomed camera on a device-pixel canvas the tile
+ * edges fell between device pixels and showed as white hairlines, and the
+ * extra zoom made it look blurrier and closer than the rest of town. Both are
+ * held here: every outdoor map is ONE painting at 1:1, and they all share one
+ * integer zoom, so walking from one into the next never changes the scale.
+ */
+const OUTDOOR_MAPS: readonly (readonly [string, DistrictDescriptor, unknown])[] = [
+    ['square', HUB_DESCRIPTOR, SQUARE],
+    ['north', NORTH_DESCRIPTOR, NORTH],
+    ['south', SOUTH_DESCRIPTOR, SOUTH],
+    ...TERRAINS.map(terrain => [`camp ${terrain.id}`, terrain.descriptor, CAMP_MAPS[terrain.id]] as const),
+];
+
+describe('every outdoor map is one painting at the town zoom (#1887)', () => {
+    it.each(OUTDOOR_MAPS)('%s mounts its painting and no tile layers', (_name, descriptor, json) => {
+        expect(json, `${descriptor.mapJson} is not imported here`).toBeDefined();
+        const textures = fakeTextures();
+        const map = readDistrictMap(json as TiledMapJson);
+        textures.addImage(belowTextureKey(descriptor), map.widthPx, map.heightPx);
+        const scene = fakeScene({ textures });
+        const mounted = mountDistrictMap(scene as never, descriptor, json as TiledMapJson);
+
+        expect(descriptor.tileset).toBeUndefined();
+        expect(map.tileLayers).toEqual([]);
+        expect(scene.tileLayers).toEqual([]);
+        expect(mounted.art.tileLayers).toEqual([]);
+        expect(mounted.art.below).toBeDefined();
+        expect(mounted.art.below).toMatchObject({ x: 0, y: 0, texture: belowTextureKey(descriptor) });
+        // The painting's own frame, at its real size: drawn 1:1, never resampled.
+        expect((mounted.art.below as unknown as FakeShape).frame).toMatchObject({
+            name: '__BASE',
+            w: map.widthPx,
+            h: map.heightPx,
+        });
+    });
+
+    it('every outdoor map shares one integer zoom', () => {
+        const zooms = [...new Set(OUTDOOR_MAPS.map(([, descriptor]) => descriptor.zoom))];
+        expect(zooms, 'outdoor maps disagree on the camera zoom').toHaveLength(1);
+        // An integer zoom puts every texel on a whole number of CSS px.
+        expect(Number.isInteger(zooms[0])).toBe(true);
+        expect(OUTDOOR_MAPS.length).toBe(3 + TERRAINS.length);
+    });
+});
+
 describe('a district scene reads its map (doc 32 §2)', () => {
     it.each([
         ['north', NORTH_DESCRIPTOR, NORTH],
@@ -304,8 +408,8 @@ describe('a district scene reads its map (doc 32 §2)', () => {
     ] as const)('%s: the descriptor loads the below-player image its map declares', (name, descriptor, json) => {
         const map = readDistrictMap(json as unknown as TiledMapJson);
         expect(descriptor.mapJson).toBe(`maps/${name}.json`);
-        // The tile-based square has neither image; painted districts must
-        // load the exact art version declared by their committed map.
+        // Every outdoor map, the square included since #1887, must load the
+        // exact art version declared by its committed map.
         expect(descriptor.image).toBe(map.belowImage);
     });
 
@@ -446,7 +550,7 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         ['south', 'up', { x: 524, y: 656 }],
     ] as const)('returning from %s lands on its hub road facing %s', (from, facing, spawn) => {
         const mounted = mountDistrictMap(
-            fakeScene({ tileset: true }) as never,
+            fakeScene() as never,
             HUB_DESCRIPTOR,
             SQUARE as unknown as TiledMapJson,
             { from },
@@ -484,28 +588,32 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         }
     });
 
-    it('the tile-layer shape still draws through its tileset, in layer order', () => {
+    it('the tile-layer shape still draws through its tileset, in layer order, snapped', () => {
         // The other map shape H1 has to keep working: tile layers over an
-        // image-as-tileset. That used to be the west road's shape and is now
-        // the SQUARE's alone — W5a moved the plot onto doc 33's painted
-        // camps and retired `plot.json`, so the square is what this asserts
-        // against. Same question, and now against the only map that answers
-        // it in production.
+        // image-as-tileset. The west road and then the square were the last
+        // of these in production (W5a, #1887), so a map of that shape is
+        // stated here rather than borrowed from a shipped one.
         const scene = fakeScene({ tileset: true });
-        const mounted = mountDistrictMap(
-            scene as never,
-            HUB_DESCRIPTOR,
-            SQUARE as unknown as TiledMapJson,
-        );
+        const mounted = mountDistrictMap(scene as never, TILE_DESCRIPTOR, TILE_MAP);
 
         expect(scene.tileLayers).toEqual(['Below Player', 'World (Collide)', 'Above Player']);
-        expect(mounted.art.tileLayers).toHaveLength(3);
-        expect(new Set(mounted.art.tileLayers).size).toBe(3);
+        const layers = mounted.art.tileLayers as unknown as { name: string; depth: number; vertexRoundMode: string }[];
+        expect(layers.map(layer => layer.name)).toEqual(scene.tileLayers);
+        // #1887's seam: Phaser 4 rounds a tile's corners only under a
+        // translate-only matrix, and a zoomed camera is never that. Every
+        // layer a tile map draws snaps its corners regardless.
+        expect(layers.every(layer => layer.vertexRoundMode === 'full')).toBe(true);
+        // The same bands a painted map's two images take.
+        expect(layers.map(layer => layer.depth)).toEqual([
+            DISTRICT_DEPTHS.below,
+            DISTRICT_DEPTHS.below,
+            DISTRICT_DEPTHS.above,
+        ]);
         expect(mounted.art.below).toBeUndefined();
         expect(mounted.art.above).toBeUndefined();
         expect(scene.shapes.filter(shape => shape.kind === 'image')).toHaveLength(0);
-        expect([mounted.data.widthPx, mounted.data.heightPx]).toEqual([944, 704]);
-        expect(mounted.spawn).toEqual(HUB_DESCRIPTOR.spawnDefault);
+        expect([mounted.data.widthPx, mounted.data.heightPx]).toEqual([64, 48]);
+        expect(mounted.spawn).toEqual(TILE_DESCRIPTOR.spawnDefault);
     });
 
     it('the Landing carries its animated sea band, and H3 draws it', () => {
@@ -596,14 +704,14 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         // all, so every road home resolves through `spawnFallbacks`.
         const square = SQUARE as unknown as TiledMapJson;
         expect(
-            mountDistrictMap(fakeScene({ tileset: true }) as never, HUB_DESCRIPTOR, square, {
+            mountDistrictMap(fakeScene() as never, HUB_DESCRIPTOR, square, {
                 from: 'south',
             }).spawn,
         ).toEqual(HUB_DESCRIPTOR.spawnFallbacks!['south']);
         // An arrival with neither an anchor nor a fallback (home from a
         // dungeon) still lands on the descriptor's own default.
         expect(
-            mountDistrictMap(fakeScene({ tileset: true }) as never, HUB_DESCRIPTOR, square, {
+            mountDistrictMap(fakeScene() as never, HUB_DESCRIPTOR, square, {
                 from: 'dungeon',
             }).spawn,
         ).toEqual(HUB_DESCRIPTOR.spawnDefault);

@@ -38,15 +38,16 @@ import { backingStoreFor } from './device-pixel-canvas';
 const EPSILON = 1e-9;
 
 describe('worldTextRaster — one texel per canvas pixel', () => {
-    it('leaves the hub alone: zoom 4, size 8 is already exact', () => {
-        // The square's own numbers (HUB_DESCRIPTOR.zoom 4, bubbles at 8).
+    it('leaves a zoom-4 map alone: size 8 is already exact', () => {
+        // The square's old numbers (zoom 4, bubbles at 8). Since #1887 it
+        // shares the districts' zoom 3, and the case below is its own.
         const raster = worldTextRaster(4, 8);
         expect(raster.resolution).toBe(2);
         expect(raster.sizeWorldPx).toBe(8);
         expect(raster.scale).toBe(0.5);
     });
 
-    it('snaps the districts, where size 8 at zoom 3 was never legal', () => {
+    it('snaps the districts and the square, where size 8 at zoom 3 was never legal', () => {
         // doc 32 §2's rule is "pick sizes where zoom × size/16 is an
         // integer", and 3 × 8/16 = 1.5 is not one. The old code rounded that
         // to 2 and NEAREST threw away every fourth texel row.
