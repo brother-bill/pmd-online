@@ -1024,13 +1024,6 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         .map(item => [item.id, item]),
 );
 
-/** Items the Trade Post may carry (doc 24 §5), sorted by id. */
-export function vaultEligibleItems(): ItemDef[] {
-    return Object.values(ITEM_REGISTRY)
-        .filter(item => item.vaultEligible === true)
-        .sort((a, b) => a.id.localeCompare(b.id));
-}
-
 /**
  * Floor loot pool (dungeon pickups roll from this). Weighted: each floorLoot
  * item appears `max(1, shopWeight)` times, so staples (Apple, Oran Berry)

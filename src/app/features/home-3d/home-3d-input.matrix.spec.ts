@@ -129,7 +129,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             camera,
             {
                 hover: (x, y) => home3dHover(store, cellAt(x, y)),
-                tap: (x, y) => home3dTap(store, cellAt(x, y)),
+                tap: (x, y) => home3dTap(store, cellAt(x, y), error => { throw error; }),
             },
             home3dCameraRoutes(bindings),
         );
@@ -222,6 +222,19 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             ui.press('c');
             ui.frame(0);
             expect(ui.pose()).toEqual(ui.start);
+        });
+
+        it('a held zoom key lets go on a Shift-modified keyup: the release is the physical key, not the character', async () => {
+            const ui = await setup();
+            const target = document.activeElement ?? document.body;
+            target.dispatchEvent(new KeyboardEvent('keydown', { key: '=', code: 'Equal', bubbles: true, cancelable: true }));
+            ui.frame(0.05);
+            const zoomed = ui.pose().dist;
+            expect(zoomed).toBeLessThan(ui.start.dist);
+            // Shift (sprint) goes down mid-hold, so the release reports '+'.
+            target.dispatchEvent(new KeyboardEvent('keyup', { key: '+', code: 'Equal', shiftKey: true, bubbles: true }));
+            ui.frame(0.05);
+            expect(ui.pose().dist).toBe(zoomed);
         });
 
         it('Q/E stay the editor\'s pane tabs and R stays its rotate: the camera never takes an editor key', async () => {

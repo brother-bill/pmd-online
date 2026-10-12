@@ -305,8 +305,16 @@ export class Home3dViewComponent {
         const position = this.walkPosition();
         return this.walk() && position ? `${room} ${position}` : room;
     });
+    /** Set only when its text or its whole-px spot moves: a new value is a change-detection pass. */
     protected readonly promptChip = signal<{ text: string; x: number; y: number } | null>(null);
     private readonly walkPosition = signal('');
+    /** What `walkPosition` was last worded from, so a still frame does not word it again. */
+    private walkSaid: { x: number; y: number; prompt: string | null; lang: string } | null = null;
+    /** The room's shell, built when the room changes rather than every frame. */
+    private readonly shell = computed(() => {
+        const room = this.editor.room();
+        return room ? home3dShell(room) : null;
+    });
     private readonly promptCamera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, 1, HOME_3D.cameraNear, HOME_3D.cameraFar);
     private readonly promptPoint = new THREE.Vector3();
 
@@ -432,7 +440,7 @@ export class Home3dViewComponent {
             }
             // Step computes the walk follow before the scene reads its target.
             const camera = {
-                step: (dt: number) => this.cameraFrame(dt),
+                step: (dt: number, frame: Home3dRoomFrame | null) => this.cameraFrame(dt, frame),
                 targetX: () => this.walk() ? this.followX : null,
             };
             this.scene = new Home3dScene(
@@ -440,11 +448,10 @@ export class Home3dViewComponent {
                 room,
                 {
                     resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
-                    frame: () => {
-                        const frame = this.overlay.roomFrame();
-                        this.updateWalkFrame(frame);
-                        return frame;
-                    },
+                    // Built once a tick (`PlotScene.home3dFrame`), and shared
+                    // by the camera, the prompt chip and the actors.
+                    frame: () => this.overlay.roomFrame(),
+                    framed: frame => this.updateWalkFrame(frame),
                     camera,
                     onContextLost: () => this.interrupt(),
                     // A throwing frame stopped the loop: report it, then the
@@ -553,7 +560,7 @@ export class Home3dViewComponent {
      * no list has focus and no list is the page owner a pull goes to
      * (`cameraPages`) — and the held camera keys.
      */
-    private cameraFrame(dtSec: number) {
+    private cameraFrame(dtSec: number, frame: Home3dRoomFrame | null) {
         const pad = this.driving() ? activeGamepad() : null;
         const pages = this.pageOwners.active();
         const triggersFree =
@@ -563,7 +570,7 @@ export class Home3dViewComponent {
         const pose = this.camera.step(dtSec, pad);
         if (this.walk()) {
             const room = this.editor.room();
-            const leader = this.overlay.roomFrame()?.leader;
+            const leader = frame?.leader;
             if (room && leader) {
                 const halfWidth = room.w * HOME_3D.cellWorld / 2;
                 const visibleHalfWidth = pose.dist * Math.tan(HOME_3D.cameraFovDeg * Math.PI / HOME_3D_WALK.degreesPerHalfTurn / 2) * this.aspect;
@@ -577,17 +584,25 @@ export class Home3dViewComponent {
     /** Semantic position is independent of the camera; only the visual chip is projected. */
     private updateWalkFrame(frame: Home3dRoomFrame | null): void {
         const room = this.editor.room();
-        if (!this.walk() || !frame || !room) {
+        const shell = this.shell();
+        if (!this.walk() || !frame || !room || !shell) {
+            this.walkSaid = null;
             this.walkPosition.set('');
             this.promptChip.set(null);
             return;
         }
         const cellPx = HOME_3D.cellWorld / HOME_3D_WORLD_PER_PX;
-        this.walkPosition.set(this.t('story.home.view3d.walk-position', {
-            x: Math.floor(frame.leader.x / cellPx) + 1,
-            y: Math.floor(frame.leader.y / cellPx) + 1,
-            prompt: frame.prompt?.text ?? this.t('story.home.view3d.none'),
-        }));
+        const x = Math.floor(frame.leader.x / cellPx) + 1;
+        const y = Math.floor(frame.leader.y / cellPx) + 1;
+        const said = this.walkSaid;
+        const promptText = frame.prompt?.text ?? null;
+        const lang = this.trans.getCurrentLang();
+        if (!said || said.x !== x || said.y !== y || said.prompt !== promptText || said.lang !== lang) {
+            this.walkSaid = { x, y, prompt: promptText, lang };
+            this.walkPosition.set(this.t('story.home.view3d.walk-position', {
+                x, y, prompt: promptText ?? this.t('story.home.view3d.none'),
+            }));
+        }
         const prompt = frame.prompt;
         const at = this.scene?.cameraState();
         if (!prompt || !at) {
@@ -595,7 +610,7 @@ export class Home3dViewComponent {
             return;
         }
         const canvas = this.canvas().nativeElement;
-        const centre = home3dShell(room).centre;
+        const centre = shell.centre;
         this.promptCamera.aspect = this.aspect;
         this.promptCamera.position.set(at.x, at.y, at.z);
         this.promptCamera.lookAt(this.followX, centre.y, centre.z);
@@ -604,9 +619,13 @@ export class Home3dViewComponent {
         this.promptPoint.set(prompt.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2,
             0, prompt.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2).project(this.promptCamera);
         // CSS px inside the stage, including when an ancestor applies zoom.
-        this.promptChip.set({ text: prompt.text,
-            x: (this.promptPoint.x + 1) / 2 * canvas.clientWidth,
-            y: (1 - this.promptPoint.y) / 2 * canvas.clientHeight });
+        // Whole px: a camera easing to rest moves the point by fractions of
+        // one for many frames, and each would be a change-detection pass.
+        const chipX = Math.round((this.promptPoint.x + 1) / 2 * canvas.clientWidth);
+        const chipY = Math.round((1 - this.promptPoint.y) / 2 * canvas.clientHeight);
+        const chip = this.promptChip();
+        if (chip?.text === prompt.text && chip.x === chipX && chip.y === chipY) return;
+        this.promptChip.set({ text: prompt.text, x: chipX, y: chipY });
     }
 
     /** Is this surface the thing input is for (no prompt raised over it)? */
@@ -630,16 +649,15 @@ export class Home3dViewComponent {
 
     /** A tap or a click on the room (`home3dTap`): place, or aim. */
     private tap(clientX: number, clientY: number): void {
-        if (!this.walk() && this.driving()) home3dTap(this.editor, this.cellAt(clientX, clientY));
+        if (!this.walk() && this.driving()) home3dTap(this.editor, this.cellAt(clientX, clientY), this.crashReports.reportRejection('home-3d/place'));
     }
 
     private fit(canvas: HTMLCanvasElement): void {
         const rect = canvas.getBoundingClientRect();
         this.aspect = Math.max(rect.width / Math.max(rect.height, 1), HOME_3D_WALK.minAspect);
         if (this.walk()) {
-            const room = this.editor.room();
-            if (room) {
-                const shell = home3dShell(room);
+            const shell = this.shell();
+            if (shell) {
                 const halfFov = HOME_3D.cameraFovDeg * Math.PI / HOME_3D_WALK.degreesPerHalfTurn / 2;
                 const verticalFit = shell.floor.d / (2 * Math.sin(HOME_3D_WALK.polar) * Math.tan(halfFov));
                 const horizontalFit = shell.floor.w / (2 * Math.tan(halfFov) * this.aspect);

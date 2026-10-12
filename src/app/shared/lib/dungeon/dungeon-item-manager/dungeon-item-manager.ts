@@ -105,8 +105,6 @@ export class DungeonItemManager {
             this.updateStackDisplay(placedItem);
         }
 
-        this.addFloatAnimation(sprite);
-
         return placedItem;
     }
 
@@ -128,17 +126,6 @@ export class DungeonItemManager {
         // Track it on the item — an untracked label survived the pickup
         // (sprite vanished, the number stayed floating on the tile)
         item.countText = countText;
-    }
-
-    private addFloatAnimation(_sprite: Phaser.GameObjects.Sprite) {
-        // this.scene.tweens.add({
-        //     targets: sprite,
-        //     y: sprite.y - 2,
-        //     duration: 1000,
-        //     ease: 'Sine.easeInOut',
-        //     yoyo: true,
-        //     repeat: -1,
-        // });
     }
 
     removeItem(x: number, y: number) {

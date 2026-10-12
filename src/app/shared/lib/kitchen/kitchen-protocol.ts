@@ -32,8 +32,6 @@ export const KITCHEN_ACTIONS = {
     hist: 'ckHist',
 } as const;
 
-export type KitchenAction = (typeof KITCHEN_ACTIONS)[keyof typeof KITCHEN_ACTIONS];
-
 /**
  * Movement direction on the wire: 0 = stop, 1…8 = `DIR_ORDER` + 1
  * (up, up-right, right, down-right, down, down-left, left, up-left).

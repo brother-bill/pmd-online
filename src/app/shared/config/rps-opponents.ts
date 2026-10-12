@@ -48,8 +48,6 @@ export const RPS_LINE_SUFFIXES = [
     'again',
 ] as const;
 
-export type RpsLineSuffix = (typeof RPS_LINE_SUFFIXES)[number];
-
 export interface RpsOpponentDef {
     id: string;
     species: string;

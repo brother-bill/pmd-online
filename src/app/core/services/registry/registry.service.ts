@@ -46,9 +46,6 @@ const LEGACY_HELD_PRIZE_SOURCE: Record<PendingPrize['origin'], PrizeSource> = {
     raid: 'weekly-raid',
 };
 
-/** Where an answer came from, carried through like RaidScheduleService. */
-export type RegistrySource = 'server' | 'local';
-
 interface RegistryFailure {
     key: string;
     status?: number;

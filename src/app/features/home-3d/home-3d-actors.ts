@@ -17,18 +17,19 @@ export interface Home3dActor extends Home3dActorFrame {
 /** Room-frame feet in cell-space px → the centred XZ ground, without three.js. */
 export function home3dActors(room: Pick<RoomLayout, 'w' | 'h'>, frame: Home3dRoomFrame | null): Home3dActor[] {
     if (!frame) return [];
+    const grid = { w: room.w, h: room.h, cellWorld: HOME_3D.cellWorld };
     const map = (actor: Home3dActorFrame, id: string, animations: typeof HUB_PLAYER_ANIMATIONS): Home3dActor => {
         const direction = DIRECTION_OFFSETS[actor.dir];
         return {
             ...actor, id, animations,
-            anchor: gridToWorld({ ...room, cellWorld: HOME_3D.cellWorld }, actor.x / CELL_PX, actor.y / CELL_PX),
+            anchor: gridToWorld(grid, actor.x / CELL_PX, actor.y / CELL_PX),
             facing: { x: direction.x, z: direction.y },
             animation: actor.moving ? 'Walk' : 'Idle',
         };
     };
-    return [
-        map(frame.leader, 'leader', HUB_PLAYER_ANIMATIONS),
-        ...frame.ghosts.map(actor => map(actor, `peer:${actor.id}`, HUB_PLAYER_ANIMATIONS)),
-        ...frame.residents.map(actor => map(actor, `roster:${actor.id}`, HUB_NPC_ANIMATIONS)),
-    ];
+    // One list, filled in place: this runs every drawn frame.
+    const actors = [map(frame.leader, 'leader', HUB_PLAYER_ANIMATIONS)];
+    for (const actor of frame.ghosts) actors.push(map(actor, `peer:${actor.id}`, HUB_PLAYER_ANIMATIONS));
+    for (const actor of frame.residents) actors.push(map(actor, `roster:${actor.id}`, HUB_NPC_ANIMATIONS));
+    return actors;
 }

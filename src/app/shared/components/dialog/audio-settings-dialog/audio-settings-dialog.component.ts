@@ -10,6 +10,7 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { openIssueReport } from '../issue-report-dialog/issue-report-dialog.component';
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
+import { openCredits } from '../credits-dialog/credits-dialog.component';
 import {
     BrobotTransferService,
     linkStartKey,
@@ -239,6 +240,14 @@ import {
             <div class="report-row">
                 <button type="button" class="pmd-button issue-report" (click)="openIssueReport()">
                     {{ t('story.issueReport.open') }}
+                </button>
+            </div>
+
+            <!-- Who made the game and everything it is built from, stacked
+                 over this dialog like the two above. -->
+            <div class="report-row">
+                <button type="button" class="pmd-button credits-open" (click)="openCredits()">
+                    {{ t('story.settings.credits.open') }}
                 </button>
             </div>
 
@@ -515,6 +524,11 @@ export class AudioSettingsDialogComponent {
 
     protected openIssueReport(): void {
         openIssueReport(this.dialogs);
+    }
+
+    /** The Credits screen, stacked over Settings so its Done lands back here. */
+    protected openCredits(): void {
+        openCredits(this.dialogs);
     }
 
     /** Keyboard and pad remapping, stacked over Settings rather than replacing it. */

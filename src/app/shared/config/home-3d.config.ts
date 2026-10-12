@@ -83,6 +83,12 @@ export const HOME_3D = {
         ghostOpacity: 0.6,
     },
     fitPerWorldUnit: 1.15,
+    /**
+     * A room actor whose sprite sheet failed to load is asked for again
+     * after this long. Not on the very next frame: offline, a fetch fails
+     * in a millisecond, and a retry every frame is a request every frame.
+     */
+    actorRetryMs: 2000,
     /** The orbit's pivot, above the floor's centre. */
     pivotRise: 0.35,
     /** Floor decals sit just over the floor, rugs over floor pieces. */

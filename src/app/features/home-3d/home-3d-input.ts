@@ -104,6 +104,11 @@ interface Tracked {
     y: number;
 }
 
+/** The physical key, which no modifier changes; a synthetic event with no `code` falls back to its key. */
+function heldKey(event: Pick<KeyboardEvent, 'key' | 'code'>): string {
+    return event.code || event.key.toLowerCase();
+}
+
 const ORBIT = HOME_3D.orbit;
 const INPUT = HOME_3D.input;
 
@@ -139,7 +144,12 @@ export class Home3dControls {
     private midX = 0;
     private midY = 0;
     private span = 0;
-    /** Held camera keys, by the key that holds them — its release ends it, whatever the modifiers did meanwhile. */
+    /**
+     * Held camera keys, by the physical key that holds them (`heldKey`) — its
+     * release ends it, whatever the modifiers did meanwhile. Not by
+     * `event.key`: hold `=`, press Shift (sprint) and let go, and the keyup
+     * says `+`, so a map keyed on it never let the zoom go.
+     */
     private readonly held = new Map<string, Home3dCameraCommand>();
     /** The recentre buttons were down last frame (a press recentres once). */
     private recentreWas = true; // the press that opened the view may still be down
@@ -159,14 +169,14 @@ export class Home3dControls {
         if (command === 'recentre') {
             if (!event.repeat) this.camera.recentre();
         } else {
-            this.held.set(event.key.toLowerCase(), command);
+            this.held.set(heldKey(event), command);
         }
         return true;
     }
 
     /** Released wherever focus went, so a key cannot stick. */
-    keyUp(event: Pick<KeyboardEvent, 'key'>): void {
-        this.held.delete(event.key.toLowerCase());
+    keyUp(event: Pick<KeyboardEvent, 'key' | 'code'>): void {
+        this.held.delete(heldKey(event));
     }
 
     private holding(command: Home3dCameraCommand): boolean {
@@ -385,13 +395,15 @@ export function home3dHover(editor: Home3dEditorTarget, cell: Cell | null): void
  * A tap or click on a cell — the 2D scene's pointer, verbatim
  * (`PlotScene`'s pointerdown): with a piece in hand it PUTS IT DOWN
  * (`placeAt`, which refuses a cell outside the room out loud), and without
- * one it aims the cursor at a cell inside the room.
+ * one it aims the cursor at a cell inside the room. Nobody awaits the
+ * placement, so a rejection goes to `report`
+ * (`CrashReportService.reportRejection`, passed in: this file injects nothing).
  */
-export function home3dTap(editor: Home3dEditorTarget, cell: Cell | null): void {
+export function home3dTap(editor: Home3dEditorTarget, cell: Cell | null, report: (error: unknown) => void): void {
     const room = editor.room();
     if (!cell || !room) return;
     if (editor.heldFurnitureId()) {
-        void editor.placeAt(cell);
+        editor.placeAt(cell).catch(report);
         return;
     }
     if (cell.x >= 0 && cell.y >= 0 && cell.x < room.w && cell.y < room.h) editor.setCursor(cell);

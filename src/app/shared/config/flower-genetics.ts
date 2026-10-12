@@ -290,7 +290,3 @@ export function flowerSpeciesKey(species: FlowerSpecies): string {
 export function flowerColourKey(colour: FlowerColour): string {
     return `story.home.garden.colour.${colour}`;
 }
-
-export function flowerStageKey(stage: FlowerStage): string {
-    return `story.home.garden.stage.${stage}`;
-}

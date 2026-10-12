@@ -133,15 +133,6 @@ export async function mountMapDecorations(
     };
 }
 
-/** What `mountAmbientNpcs` needs of the sprite loader, and nothing more. */
-export interface AmbientNpcLoader {
-    load(
-        species: string,
-        point: MapPoint,
-        facing: Direction8,
-    ): Promise<{ destroy(): void } | null>;
-}
-
 /**
  * Which of the map's NPC placements actually get drawn.
  *
