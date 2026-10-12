@@ -118,7 +118,8 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
  * `features/home-3d` chunk, behind the editor and walk hosts' two @defer sites.
  *
  * `HomeEditorStore` is the one authority, as it is in 2D. This view draws
- * the store's room, cursor and piece in hand, and turns a pointer into a
+ * the store's room, cursor and piece in hand (walk mode draws the room the
+ * scene draws instead, `room`: a visitor's is the host's), and turns a pointer into a
  * cell (`Home3dScene.pick`, a `THREE.Raycaster`) for the same store calls
  * the 2D scene makes: `previewAt` on hover, `placeAt` on a tap with a piece
  * in hand, `setCursor` on a tap without — at the anchor of the piece whose
@@ -317,8 +318,16 @@ export class Home3dViewComponent {
     private readonly facts = this.overlay.sceneFacts();
     private readonly residents: readonly Home3dSceneResident[] = this.facts?.residents ?? [];
     private readonly style = HOME_STYLES[this.facts?.style ?? 'house'];
-    /** The room they are standing in: the residents are not drawn, or named, in another. */
-    private readonly residentsRoomId = this.editor.room()?.id ?? null;
+    /** The room they are standing in — the scene's: the residents are not drawn, or named, in another. */
+    private readonly residentsRoomId = this.overlay.sceneRoom()?.id ?? null;
+
+    /**
+     * The room this view draws. Walk mode draws the room the SCENE is
+     * drawing: for a visitor that is the host's room from the visit snapshot
+     * (doc 58 §1.6), never their own save. The editor is owner-only (MP-1),
+     * so it draws the editor's.
+     */
+    private readonly room = computed(() => this.walk() ? this.overlay.sceneRoom() : this.editor.room());
 
     /** The stage camera, on the editor's stops until `mount` knows the mode. */
     camera = new Home3dStageCamera({ reducedMotion: this.ui.reduceMotion(), mode: 'editor' });
@@ -328,7 +337,7 @@ export class Home3dViewComponent {
 
     /** The canvas's name: the room as it stands, never the camera — it does not change while you look around. */
     protected readonly description = computed(() => {
-        const room = this.describe(this.editor.room());
+        const room = this.describe(this.room());
         const position = this.walkPosition();
         return this.walk() && position ? `${room} ${position}` : room;
     });
@@ -339,7 +348,7 @@ export class Home3dViewComponent {
     private walkSaid: { x: number; y: number; prompt: string | null; lang: string } | null = null;
     /** The room's shell, built when the room changes rather than every frame. */
     private readonly shell = computed(() => {
-        const room = this.editor.room();
+        const room = this.room();
         return room ? home3dShell(room) : null;
     });
     private readonly promptCamera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, 1, HOME_3D.cameraNear, HOME_3D.cameraFar);
@@ -421,9 +430,10 @@ export class Home3dViewComponent {
             }
         });
         // The room follows the editor: a placement, a pick-up, an undo, a
-        // swatch or another room is drawn as soon as the store has it.
+        // swatch or another room is drawn as soon as the store has it. In
+        // walk mode it follows the scene (a visitor's door to another room).
         effect(() => {
-            const room = this.editor.room();
+            const room = this.room();
             untracked(() => {
                 // What the pointer was over may have moved or gone.
                 this.pointedPiece.set(null);
@@ -486,7 +496,7 @@ export class Home3dViewComponent {
 
     /** Build the renderer while the room continues simulating. False when there is nothing to draw or no context. */
     private mount(canvas: HTMLCanvasElement): boolean {
-        const room = this.editor.room();
+        const room = this.room();
         if (!room || this.destroyed) {
             this.interrupted.set(true);
             return false;
@@ -652,7 +662,7 @@ export class Home3dViewComponent {
             (pages === null || pages === this.cameraPages);
         this.controls.step(dtSec, pad, triggersFree);
         const pose = this.camera.step(dtSec, pad);
-        const room = this.editor.room();
+        const room = this.room();
         if (!room) return pose;
         const halfWidth = room.w * HOME_3D.cellWorld / 2;
         const visible = home3dVisibleHalfWidth(pose.dist, this.frameAspect);
@@ -677,7 +687,7 @@ export class Home3dViewComponent {
 
     /** Semantic position is independent of the camera; only the visual chip is projected. */
     private updateWalkFrame(frame: Home3dRoomFrame | null): void {
-        const room = this.editor.room();
+        const room = this.room();
         const shell = this.shell();
         if (!this.walk() || !frame || !room || !shell) {
             this.walkSaid = null;
@@ -825,7 +835,7 @@ export class Home3dViewComponent {
         const benchPark = new PhaserLoopPark();
         const probe = {
             state: () => {
-                const room = this.editor.room();
+                const room = this.room();
                 return {
                     frames: this.scene?.frameCount() ?? 0,
                     quality: this.scene?.currentQuality ?? this.quality(),
