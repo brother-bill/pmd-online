@@ -121,6 +121,12 @@ export class SaveDatabaseOpenError extends Error {
         readonly detail: string,
         /** The error as RxDB threw it. */
         readonly source?: unknown,
+        /**
+         * True when the browser's storage itself never came up, so nothing
+         * the game does (a reload, a restore) can open a save here. The
+         * dialog then sends the player to the browser instead.
+         */
+        readonly storageFailed = false,
     ) {
         super(`Save database failed to open: ${code}${collection ? ` in ${collection}` : ''} — ${detail}`);
         this.name = 'SaveDatabaseOpenError';
@@ -143,7 +149,11 @@ function errorDetail(error: unknown): string {
     return String(error);
 }
 
-export function toSaveDatabaseOpenError(error: unknown, collection: string | null): SaveDatabaseOpenError {
+export function toSaveDatabaseOpenError(
+    error: unknown,
+    collection: string | null,
+    storageFailed = false,
+): SaveDatabaseOpenError {
     if (error instanceof SaveDatabaseOpenError) return error;
     const named = (error as { parameters?: { collection?: unknown } } | null)?.parameters?.collection;
     return new SaveDatabaseOpenError(
@@ -151,6 +161,7 @@ export function toSaveDatabaseOpenError(error: unknown, collection: string | nul
         typeof named === 'string' ? named : collection,
         errorDetail(error),
         error,
+        storageFailed,
     );
 }
 
@@ -235,8 +246,8 @@ export function openLockName(name: string): string {
 /**
  * Open (creating, resetting, migrating) the save database. Resolves with a
  * database whose every collection is at this build's version; rejects with a
- * `SaveDatabaseOpenError` after closing whatever it opened, so the name is
- * free for a retry or a `removeRxDatabase`.
+ * `SaveDatabaseOpenError` after closing whatever it opened (`closeOrRelease`),
+ * so the name is free for a retry or a `removeRxDatabase`.
  */
 export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promise<RxDatabase> {
     const lock = options.lock ?? webLock;
@@ -289,14 +300,15 @@ export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promis
             }
             return database;
         } catch (error) {
-            if (database) await closeUnlessStorageFailed(database);
-            throw toSaveDatabaseOpenError(error, current);
+            const storageFailed = database ? await closeOrRelease(database) : false;
+            throw toSaveDatabaseOpenError(error, current, storageFailed);
         }
     });
 }
 
 /**
- * Close a database that failed to open — unless its storage never came up.
+ * Close a database that failed to open — or, when its storage never came up,
+ * release its name without closing it. Resolves true in that second case.
  *
  * RxDB's `close()` does its teardown in a detached async block and resolves
  * its promise only at the end of it. When the storage itself failed (no
@@ -306,12 +318,23 @@ export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promis
  * failure path, and a failure that is never reported is the dead Play button
  * this module exists to remove. Such a database holds nothing open to close.
  *
+ * It does still hold its NAME: RxDB frees that only at the end of the same
+ * `close()`, through the `onClosed` callback it handed the database. Skipping
+ * the close therefore left `pmd_online_db` registered for the life of the
+ * page, and the recovery dialog's restore, which opens the database again,
+ * died on DB8 ("name already used") instead of reporting the storage error
+ * (2026-10-12). So the callback is called here, by hand.
+ *
  * `storageToken` always settles (RxDB catches into `startupErrors`), and its
  * write is the first thing any storage is asked to do, so a non-empty
  * `startupErrors` means exactly "this storage never worked".
  */
-async function closeUnlessStorageFailed(database: RxDatabase): Promise<void> {
+async function closeOrRelease(database: RxDatabase): Promise<boolean> {
     await database.storageToken;
-    if (database.startupErrors.length > 0) return;
+    if (database.startupErrors.length > 0) {
+        (database as unknown as { onClosed?: () => void }).onClosed?.();
+        return true;
+    }
     await database.close().catch(() => undefined);
+    return false;
 }

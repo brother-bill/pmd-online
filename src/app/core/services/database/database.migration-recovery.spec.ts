@@ -227,6 +227,30 @@ describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot l
         );
         expect(failure).toBeInstanceOf(SaveDatabaseOpenError);
         expect((failure as SaveDatabaseOpenError).detail).toContain('IndexedDB API missing');
+        expect((failure as SaveDatabaseOpenError).storageFailed).toBe(true);
+    });
+
+    it('a storage that never opens frees the name, so the recovery dialog\'s second open reports the storage and not DB8', async () => {
+        // 2026-10-12: a player whose IndexedDB would not open pressed
+        // "Restore from your cloud save" and got "error code DB8" — the
+        // first open had skipped close(), which is the only thing that
+        // un-registers the name.
+        const name = uniqueDbName('unopenable-twice');
+        const open = () =>
+            openSaveDatabase({
+                name,
+                storage: unopenableStorage(),
+                collections: creators(),
+                lock: noLock,
+                multiInstance: false,
+            }).then(
+                () => null,
+                (error: unknown) => error as SaveDatabaseOpenError,
+            );
+        await open();
+        const second = await open();
+        expect(second?.code).toBe('MissingAPIError');
+        expect(second?.storageFailed).toBe(true);
     });
 
     it('a migration that never finishes (a tab holding the leader election) ends in a reported failure', async () => {

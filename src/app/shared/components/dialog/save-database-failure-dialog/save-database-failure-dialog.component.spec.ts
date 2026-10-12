@@ -93,6 +93,26 @@ describe('SaveDatabaseFailureDialogComponent', () => {
         );
     });
 
+    it('sends the player to the browser only when its storage is what failed', async () => {
+        expect((await render()).el.textContent).not.toContain("clear this site's data");
+        TestBed.resetTestingModule();
+        const broken = new SaveDatabaseOpenError('UnknownError', null, 'Internal error.', undefined, true);
+        const text = (await render({ failure: broken })).el.textContent ?? '';
+        expect(text).toContain("Your browser couldn't open this site's storage at all");
+        expect(text).toContain("clear this site's data in your browser's settings");
+    });
+
+    it('says so too when the storage fails on the restore\'s own open', async () => {
+        const { button, settle, el, openFailure } = await render({ restores: false });
+        openFailure.set(new SaveDatabaseOpenError('UnknownError', null, 'Internal error.', undefined, true));
+        button(/Restore from your cloud save/)!.click();
+        await settle();
+        button(/Replace this device's save/)!.click();
+        await settle();
+        expect(el.textContent).toContain("The restore didn't finish (error code UnknownError)");
+        expect(el.textContent).toContain("clear this site's data in your browser's settings");
+    });
+
     it('offers exactly the two ways out, and Reload reloads', async () => {
         const { button, reload } = await render();
         expect(button(/^\s*Reload\s*$/)).not.toBeNull();
