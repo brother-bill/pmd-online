@@ -1,0 +1,33 @@
+PMD Online
+Copyright (C) 2024-2026 the PMD Online contributors
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the Free
+Software Foundation, version 3 (see LICENSE).
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+Why GPL-3.0 and not MIT
+-----------------------
+The dungeon floor generator in src/app/shared/lib/dungeon-mystery/ is a
+modified copy of dungeon-mystery by EpicYoshiMaster
+(https://github.com/EpicYoshiMaster/dungeon-mystery), which is licensed under
+the GNU GPL v3. The game is built on that code and ships in one bundle with
+it, so the program as a whole has to be distributed under GPL-3.0. The rest
+of the code is this project's own and is released under the same licence.
+
+What the licence does NOT cover
+-------------------------------
+The GPL grant covers this project's own code and text only. It does not
+cover the Pokémon sprites, portraits, tiles, music, sound effects, the game
+font, or any other third-party art, audio or text the game uses. Each of
+those keeps its own owner and terms, some of them non-commercial, and
+THIRD_PARTY_NOTICES.md lists every one with its author, licence and source.
+
+Pokémon and all Pokémon characters, names, designs, sounds and music are the
+property of Nintendo, Creatures Inc., GAME FREAK inc. and The Pokémon
+Company. Pokémon Mystery Dungeon was developed by Chunsoft (now Spike
+Chunsoft). PMD Online is an unofficial, non-commercial fan project with no
+affiliation with any of them and no endorsement from them.
