@@ -16,13 +16,13 @@
  *
  * Run: pnpm --filter @singularity/pmd-online run generate:recruit-data
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Dex } from '@pkmn/dex';
+import { readFaqSource } from './faq-source.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const RAW = join(HERE, '..', 'docs', 'faq', 'recruitment.txt');
 const OUT = join(
     HERE,
     '..',
@@ -50,7 +50,7 @@ interface Row {
     fixed?: boolean;
 }
 
-const lines = readFileSync(RAW, 'utf8').split('\n');
+const lines = readFaqSource('recruitment.txt').split('\n');
 const start = lines.findIndex(l => /^Pokémon\tNormal Recruit Rate/.test(l));
 const data: Record<string, Row> = {};
 const unmapped: string[] = [];
