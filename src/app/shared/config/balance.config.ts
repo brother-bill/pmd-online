@@ -605,6 +605,16 @@ export const BALANCE = {
     issueReportSendTimeoutMs: 20_000,
 
     /**
+     * How long a cutscene awaits one piece of staged theater (a pan, a walk,
+     * an emote) before carrying on without it — `bounded()` in
+     * `core/scenes/base/camera-fade.ts`. Phaser tweens only advance when the
+     * game loop steps, so on a wedged or starved loop the beat degrades to
+     * its dialog-only form instead of hanging the story. A give-up bound,
+     * not balance; a long walk adds its own headroom on top.
+     */
+    cutsceneBeatDeadlineMs: 8_000,
+
+    /**
      * The front door (doc 40): loading screen → intro film → title screen.
      *
      * Every number here is presentation or a give-up bound; none of it is
@@ -1602,10 +1612,11 @@ export const BALANCE = {
     /** What Kecleon PAYS for your item, as a share of his own asking price. */
     dungeonShopSellShare: 0.35,
     /**
-     * Shopkeepers and their posse use the Lv90 row in docs/faq/level-up-stats.txt,
-     * #352: 330 HP and 255 in every combat stat, independent of floor depth.
-     * This is our chosen threat level, not a claim about EoS's spawn level.
-     * recruitment.txt, "Fighting Kecleon", supplies double-speed pursuit.
+     * Shopkeepers and their posse use the Lv90 row of ZappedAmpharos's Level
+     * Up Stats FAQ (v1.01a), #352: 330 HP and 255 in every combat stat,
+     * independent of floor depth. This is our chosen threat level, not a
+     * claim about EoS's spawn level. Stargleam's Recruitment Guide, "Fighting
+     * Kecleon", supplies double-speed pursuit.
      */
     kecleonStats: { level: 90, maxHp: 330, atk: 255, def: 255, spAtk: 255, spDef: 255 },
     kecleonTravelSpeed: 2,

@@ -5,6 +5,7 @@ import type {
     StoryTextResult,
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
+import { bounded } from '../base/camera-fade';
 
 /** Everything the plot-grant beat needs from the hub scene. */
 export interface PlotGrantContext {
@@ -24,22 +25,6 @@ const PERSIAN = { species: 'Persian', dexNo: 53 };
 
 /** Portrait dex numbers, for the caller's portrait pre-warm. */
 export const PLOT_GRANT_DEX_NOS = [PERSIAN.dexNo];
-
-/** Per-beat theater budget — same posture as awakening-cutscene. */
-const BEAT_DEADLINE_MS = 8_000;
-
-/**
- * Await a piece of Phaser theater, but never past `ms`. Tweens/delayedCalls
- * only advance when the game loop steps; the deadline is a DOM timer that
- * fires regardless, so a wedged render loop degrades the staging while the
- * Angular-rendered dialog carries the scene (awakening-cutscene precedent).
- */
-function bounded<T>(work: Promise<T>, ms = BEAT_DEADLINE_MS): Promise<T | undefined> {
-    return Promise.race([
-        work,
-        new Promise<undefined>(resolve => setTimeout(resolve, ms)),
-    ]);
-}
 
 /**
  * Doc 22 §2 `square.plot` — Persian grants the west-road plot. The guild

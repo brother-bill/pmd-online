@@ -18,6 +18,8 @@ import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { LibGamepadButton } from '@singularity/ngx-ui';
+import { fadeCameraOut } from '../base/camera-fade';
+import { CAMERA_FADE_EVENTS } from '../base/camera-fade-events';
 
 /**
  * Design-space layout (the game renders 1920×1080 and FITs it). The film's
@@ -232,8 +234,7 @@ export class TitleScene extends BaseScene {
         // stacking. `stop()` detaches the element, so the menu's own play()
         // builds a fresh one and neither fade fights the other.
         void this.music.stop(fade);
-        this.cameras.main.fadeOut(fade, 0, 0, 0);
-        this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        void fadeCameraOut(this.cameras.main, fade, CAMERA_FADE_EVENTS).then(() => {
             this.transitionToKey(Scenes.MainMenu);
         });
     }

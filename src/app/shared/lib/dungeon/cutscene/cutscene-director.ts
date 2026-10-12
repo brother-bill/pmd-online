@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { addCrispText } from '../../canvas-text/canvas-text';
+import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
+import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
 
 /**
  * Awaitable screen-effect primitives for scripted boss/story sequences
@@ -37,15 +39,12 @@ export class CutsceneDirector {
         }
     }
 
-    /** Fade the screen out to solid white. Resolves when fully white. */
+    /**
+     * Fade the screen out to solid white. Resolves when fully white, or when
+     * a fade-in takes the camera's one fade effect over (`fadeCameraOut`).
+     */
     fadeToWhite(ms = 600): Promise<void> {
-        return new Promise(resolve => {
-            this.scene.cameras.main.fadeOut(ms, 255, 255, 255);
-            this.scene.cameras.main.once(
-                Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
-                () => resolve(),
-            );
-        });
+        return fadeCameraOut(this.scene.cameras.main, ms, CAMERA_FADE_EVENTS, 'white');
     }
 
     /** Fade back in from white. Resolves when fully visible. */

@@ -1761,10 +1761,9 @@ export class RestaurantScene extends DistrictScene {
         if (!exit || this.departing) return;
         this.departing = true;
         this.player.inputLocked = true;
-        this.cameras.main.fadeOut(300, 0, 0, 0);
-        this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-            void this.departTo(exit);
-        });
+        // The settling fade: a bare FADE_OUT_COMPLETE wait never fires if the
+        // arrival fade-in takes the effect over, and the player is locked.
+        void this.fadeOut(300).then(() => this.departTo(exit));
     }
 
     /** Arrows / WASD, then the stick (pad or touch deck) — the walker's own precedence. */

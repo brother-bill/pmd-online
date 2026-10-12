@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import type {
     CutsceneAnimationDecl,
@@ -12,6 +12,8 @@ import type {
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
 import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import { fadeCameraOut } from '../base/camera-fade';
+import { CAMERA_FADE_EVENTS } from '../base/camera-fade-events';
 
 /** Everything the bell vignette needs from the hub scene. */
 export interface VignetteBellContext {
@@ -57,10 +59,7 @@ export async function playVignetteBell(ctx: VignetteBellContext): Promise<StoryT
     const camera = scene.cameras.main;
 
     // ─── The evening hill (Tier 1: live map + palette tint + framing) ───
-    await new Promise<void>(resolve => {
-        camera.fadeOut(500, 0, 0, 0);
-        camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => resolve());
-    });
+    await fadeCameraOut(camera, 500, CAMERA_FADE_EVENTS);
     ctx.setPlayerVisible(false);
     const evening = scene.add
         .rectangle(camera.width / 2, camera.height / 2, camera.width * 2, camera.height * 2, 0xff8a4a)
@@ -138,10 +137,7 @@ export async function playVignetteBell(ctx: VignetteBellContext): Promise<StoryT
     // Fade out on the two silhouettes
     if (partner) partner.face('down');
     await director.wait(900);
-    await new Promise<void>(resolve => {
-        camera.fadeOut(1200, 0, 0, 0);
-        camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => resolve());
-    });
+    await fadeCameraOut(camera, 1200, CAMERA_FADE_EVENTS);
 
     bell.destroy();
     evening.destroy();
