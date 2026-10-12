@@ -165,6 +165,9 @@ test('the editor shows the room in 3D and comes back to 2D with Phaser awake', a
     expect(state.cards).toBe(1);
     expect(state.boxes).toBe(1);
     expect(state.wallDecals).toBe(1);
+    // The stage camera (doc 56 §4): the editor opens straight on, on the
+    // room's centre line — a fixed yaw, and a room that fits needs no follow.
+    expect(state.camera.x).toBeCloseTo(0, 3);
     // The canvas's name is the room, not the camera.
     await expect(canvas).toHaveAccessibleName(/Main Room in three dimensions, 8 by 6 squares\. Furniture: .*Table/);
 

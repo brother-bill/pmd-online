@@ -1,10 +1,9 @@
-/** Walk camera (doc 58 §1.4): room-relative movement, a narrow front arc. */
+/**
+ * Walk camera (doc 58 §1.4): the follow along x. Its yaw and pitch are the
+ * stage camera's walk stops (`HOME_3D_STAGE.walk`).
+ */
 export const HOME_3D_WALK = {
-    minAzimuth: -0.35,
-    maxAzimuth: 0.35,
-    polar: 0.85,
     followDamping: 8,
-    degreesPerHalfTurn: 180,
     minAspect: 0.1,
 } as const;
 
