@@ -6,7 +6,7 @@ import { composeLightingTint, lightingCrossfadeMode, TownLighting } from '../../
 import type { LightingFrame, LightingProfile, LightingRegistration, LightingTarget, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
 import type { TownLightingService } from '../../services/town-lighting/town-lighting.service';
 import type { DistrictDescriptor, DistrictWorldArt } from './district-descriptor';
-import { DISTRICT_LIGHTING_DEPTHS } from './district-plumbing';
+import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from './district-plumbing';
 
 let rasterSerial = 0;
 const active = new WeakMap<object, DistrictLighting>();
@@ -76,6 +76,8 @@ export function cloneLightingTileLayer(
             if (copy) copy.tintMode = tile.tintMode;
         }
         layer.setRenderOrder(source.tilemap.renderOrder);
+        // The dusk copy draws over its source, so it seams wherever the source would.
+        layer.vertexRoundMode = source.vertexRoundMode;
         layer.once('destroy', () => map.destroy());
         return layer;
     } catch (error) { map.destroy(); throw error; }
@@ -163,13 +165,19 @@ export class DistrictLighting {
         return this.renderer.register(target);
     }
 
+    /** The map's art, and the profile's `windows` on it: openings belong to the
+     * below painting where there is one, otherwise to the tile layers under the
+     * player (an above-player layer would paint roofs into the raster). */
     mount(art: DistrictWorldArt): void {
-        if (art.below) this.register({ sprite: art.below, kind: 'surface' });
+        const windows = this.profile.windows ?? [];
+        if (art.below) this.register({ sprite: art.below, kind: 'surface',
+            ...(windows.length ? { windows, emissionDepth: DISTRICT_LIGHTING_DEPTHS.windows } : {}) });
         if (art.above) this.register({ sprite: art.above, kind: 'surface' });
         if (this.dead) return;
         for (const source of art.tileLayers) this.pairs.push({ source,
             tiles: source.layer.data.flat().filter(tile => tile && tile.index >= 0)
                 .map(tile => ({ source: tile, tint: tile.tint })) });
+        if (!art.below) this.tileWindows(art.tileLayers.filter(layer => layer.depth < DISTRICT_DEPTHS.above), windows);
         this.tick();
     }
 

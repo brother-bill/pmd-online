@@ -71,6 +71,13 @@ world px; the Guild Grounds is 2× the plot's area, so **districts use zoom
 3** (integer; text rule `size/16 × zoom` stays clean at 16/32). One code
 touch-up: `hub-world.scene.ts:1582` hard-codes `TILE = 16`.
 
+**The square is a painted map too (#1887, 2026-10-12).** `square.json` names
+`feature/hub-world/5327.png` in one image layer and the square draws it with
+`add.image` at zoom 3, like every other outdoor map. It used to be 2,596
+tiles of 16 px at zoom 4, which seamed and looked closer than the rest of
+town. `district.scene.spec.ts` now fails on an outdoor map with tile layers
+or a different zoom.
+
 ## 3. Who lives where
 
 Rule: the **daily loop** stays on the square (board → shops → storage → gate);
