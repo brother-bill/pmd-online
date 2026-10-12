@@ -70,7 +70,8 @@ const panel = {
 
 const rail = {
     gap: number(RAIL, /\.rail\s*\{[^}]*gap:\s*(\d+)px/, 'rail gap'),
-    chevron: number(RAIL, /\.chev\s*\{[^}]*min-width:\s*calc\((\d+)px/, 'chevron width'),
+    // The exact box (not a min-width floor the icon could push past).
+    chevron: number(RAIL, /\.chev\s*\{[^}]*[\s;{]width:\s*calc\((\d+)px/, 'chevron width'),
     counterFont: number(RAIL, /\.counter\s*\{[^}]*font-size:\s*calc\((\d+)px/, 'counter font'),
     cueFont: number(CUE, /\.cue\s*\{[^}]*font-size:\s*calc\((\d+)px/, 'cue font'),
     cuePadX: number(CUE, /\.cue\s*\{[^}]*padding:\s*0 (\d+)px/, 'cue padding'),
