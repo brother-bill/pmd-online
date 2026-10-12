@@ -28,7 +28,8 @@ import { PhaserLoopPark } from '../../shared/lib/three/phaser-park';
 import { TownLightingService } from '../../core/services/town-lighting/town-lighting.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { getFurnitureDef, rotatedFootprint } from '../../shared/config/furniture-registry';
-import { HOME_3D_WALK, home3dWalkFollowX } from '../../shared/config/home-3d-walk.config';
+import { HOME_3D_STAGE } from '../../shared/config/home-3d-stage.config';
+import { HOME_3D_WALK } from '../../shared/config/home-3d-walk.config';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { HOME_3D_CAMERA_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../shared/config/input-bindings.config';
 import { keyName } from '../../shared/components/dialog/controls-dialog/controls-labels';
@@ -38,15 +39,16 @@ import type { Cell, PlacedItem, RoomLayout } from '../../shared/lib/home/placeme
 import { isOutdoorRoom } from '../../shared/lib/home/yard-ground';
 import { lightingAtTime } from '../../shared/lib/lighting/lighting-clock';
 import { activeGamepad } from '../../shared/lib/input/gamepad-poll';
-import { PmdOrbitCamera, type OrbitConfig } from '../../shared/lib/three/pmd-orbit-camera';
 import { ThreeAutoQuality } from '../../shared/lib/three/three-auto-quality';
 import { ThreeQualitySettingService, type ThreeQuality } from '../../shared/lib/three/three-quality.service';
 import { home3dFurnitureArt, home3dSurfaceArt, type Home3dSheetLookup } from './home-3d-art';
 import type { Home3dCursorState } from './home-3d-cursor';
+import { home3dFrameDistance, home3dVisibleHalfWidth } from './home-3d-frame';
 import {
     Home3dControls,
     bindHome3dInput,
     home3dCameraKeyGate,
+    home3dCameraTarget,
     home3dCameraRoutes,
     home3dHover,
     home3dTap,
@@ -56,6 +58,7 @@ import {
 import { HOME_3D_WORLD_PER_PX, home3dCursorRect, home3dPiece, home3dShell, home3dYardShell } from './home-3d-layout';
 import type { Home3dRoomArt, Home3dYardArt } from './home-3d-room';
 import { Home3dScene, type Home3dSceneResident } from './home-3d-scene';
+import { Home3dStageCamera } from './home-3d-stage-camera';
 
 /** The editor's keys the canvas answers to: its four directions and confirm. W/A/S/D are fixed beside them. */
 const CANVAS_EDITOR_ACTIONS: readonly InputAction[] = [
@@ -85,15 +88,28 @@ interface CameraButton {
     readonly key: string;
 }
 
-/** Every gesture's button twin (WCAG 2.5.7), in reading order. Literal keys, for `i18n-keys.spec.ts`. */
+/**
+ * Every gesture's button twin (WCAG 2.5.7), in reading order. Literal keys,
+ * for `i18n-keys.spec.ts` — and the ORBIT / raise / lower keys are kept on
+ * purpose: they name a look and the Plan and Stage views since the stage
+ * camera (2026-10-12), and only their words changed.
+ */
 const CAMERA_BUTTONS: readonly CameraButton[] = [
-    { command: 'turnLeft', glyph: '⟲', key: 'story.home.view3d.camera.orbit-left' },
-    { command: 'turnRight', glyph: '⟳', key: 'story.home.view3d.camera.orbit-right' },
-    { command: 'raise', glyph: '⌃', key: 'story.home.view3d.camera.raise' },
-    { command: 'lower', glyph: '⌄', key: 'story.home.view3d.camera.lower' },
+    { command: 'turnLeft', glyph: '‹', key: 'story.home.view3d.camera.orbit-left' },
+    { command: 'turnRight', glyph: '›', key: 'story.home.view3d.camera.orbit-right' },
+    { command: 'plan', glyph: '⌃', key: 'story.home.view3d.camera.raise' },
+    { command: 'stage', glyph: '⌄', key: 'story.home.view3d.camera.lower' },
     { command: 'zoomIn', glyph: '+', key: 'story.home.view3d.camera.zoom-in' },
     { command: 'zoomOut', glyph: '−', key: 'story.home.view3d.camera.zoom-out' },
 ];
+
+/** Walk mode's yaw is fixed and its pitch is the stage: it keeps zoom alone (and the recentre). */
+const WALK_CAMERA_COMMANDS: ReadonlySet<Home3dCameraButton> = new Set(['zoomIn', 'zoomOut']);
+
+/** The camera actions walk mode answers to: zoom and recentre, never a look. */
+const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filter(
+    action => action !== INPUT_ACTIONS.HOME_CAMERA_LEFT && action !== INPUT_ACTIONS.HOME_CAMERA_RIGHT,
+);
 
 /**
  * The home's 3D view (ticket #1583): the room being decorated, drawn in
@@ -109,6 +125,13 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
  * the room (`Home3dOverlayComponent`) shows and speaks them. Its keys and
  * pad are the editor's own; this view adds only the camera
  * (`Home3dControls`), on keys and buttons the editor does not use.
+ *
+ * The camera is Paper Mario's stage (`Home3dStageCamera`, doc 56 §4): a
+ * fixed yaw and pitch that only ever step between stops, and a follow along
+ * x — the leader in walk mode, the editor's cursor in the editor. The room is
+ * framed in the part of the canvas the docked palette leaves, which the
+ * overlay publishes as `--home3d-dock-inset` (the `.frame-area` probe
+ * measures it, so this view never reads the editor's layout).
  *
  * The room keeps simulating while this renderer draws its live actor frame.
  * On the way out everything is disposed and the context is force-lost.
@@ -133,6 +156,9 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
                 [attr.aria-keyshortcuts]="keyShortcuts()"
                 [attr.aria-label]="description()"
                 aria-describedby="home3d-controls"></canvas>
+            <!-- The framed area: the stage less the docked palette's inset,
+                 which the overlay publishes. Measured, never seen. -->
+            <div #frameArea class="frame-area" aria-hidden="true"></div>
             @if (walk()) {
                 <button type="button" class="pmd-button walk-toggle" (click)="close()">{{ t('story.home.view3d.to-2d') }}</button>
             }
@@ -177,7 +203,10 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
         /* Screen space inside the full view's zoom (FullViewComponent):
            lengths that must be real pixels divide by it. */
         :host { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-        .stage { position: relative; flex: 1 1 auto; min-height: calc(132px * var(--ui-dialog-zoom-inv, 0.3333)); background: #0a0c14; overflow: hidden; }
+        /* A container, so a length the overlay publishes in cqw (the dock
+           inset) resolves against the stage's own width. */
+        .stage { position: relative; flex: 1 1 auto; min-height: calc(132px * var(--ui-dialog-zoom-inv, 0.3333)); background: #0a0c14; overflow: hidden; container-type: inline-size; }
+        .frame-area { position: absolute; top: 0; left: 0; height: 0; width: calc(100% - var(--home3d-dock-inset, 0px)); visibility: hidden; pointer-events: none; }
         canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
         /* The focus ring is two-tone, white over black, so it holds at least
            3:1 against whatever the room behind it is papered with (WCAG
@@ -237,6 +266,7 @@ export class Home3dViewComponent {
         pageBy: () => undefined,
     };
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+    private readonly frameArea = viewChild.required<ElementRef<HTMLElement>>('frameArea');
 
     /**
      * What the canvas answers to, for `aria-keyshortcuts`: the editor's
@@ -249,7 +279,7 @@ export class Home3dViewComponent {
             ...CANVAS_EDITOR_ACTIONS.flatMap(action => this.bindings.keysFor(action)),
             'w', 'a', 's', 'd',
             ...(this.walk() ? [INPUT_ACTIONS.HOME_INTERACT, INPUT_ACTIONS.HOME_VIEW_3D] : [INPUT_ACTIONS.HOME_CONFIRM]).flatMap(action => this.bindings.keysFor(action)),
-            ...HOME_3D_CAMERA_ACTIONS.flatMap(action => this.bindings.keysFor(action)),
+            ...(this.walk() ? WALK_CAMERA_ACTIONS : HOME_3D_CAMERA_ACTIONS).flatMap(action => this.bindings.keysFor(action)),
             ...this.bindings.keysFor(INPUT_ACTIONS.HOME_CONTROLS),
         ];
         return [...new Set(tokens.map(ariaKey))].join(' ');
@@ -275,7 +305,7 @@ export class Home3dViewComponent {
         };
     });
     protected readonly visibleCameraButtons = computed(() => this.walk()
-        ? CAMERA_BUTTONS.filter(button => button.command !== 'raise' && button.command !== 'lower')
+        ? CAMERA_BUTTONS.filter(button => WALK_CAMERA_COMMANDS.has(button.command))
         : CAMERA_BUTTONS);
     protected readonly interrupted = signal(false);
 
@@ -286,18 +316,11 @@ export class Home3dViewComponent {
     /** The room they are standing in: the residents are not drawn, or named, in another. */
     private readonly residentsRoomId = this.editor.room()?.id ?? null;
 
-    /** The camera: the front arc, pulled back to fit the room the view opened on. */
-    camera = new PmdOrbitCamera({ reducedMotion: this.ui.reduceMotion(), orbit: this.orbitFor(this.editor.room()) });
+    /** The stage camera, on the editor's stops until `mount` knows the mode. */
+    camera = new Home3dStageCamera({ reducedMotion: this.ui.reduceMotion(), mode: 'editor' });
 
     /** Keys, buttons and gestures for the camera, and what a pointer means for the editor. */
-    controls = new Home3dControls(
-        this.camera,
-        {
-            hover: (x, y) => this.hover(x, y),
-            tap: (x, y) => this.tap(x, y),
-        },
-        home3dCameraRoutes(this.bindings),
-    );
+    controls = this.buildControls(false);
 
     /** The canvas's name: the room as it stands, never the camera — it does not change while you look around. */
     protected readonly description = computed(() => {
@@ -346,8 +369,14 @@ export class Home3dViewComponent {
     private readonly autoQuality = new ThreeAutoQuality(this.qualityService, HOME_3D.autoQuality);
     private destroyed = false;
     private left = false;
-    private followX = 0;
+    /** The canvas's width over its height. */
     private aspect = 1;
+    /** The framed area's: the canvas less the docked palette. */
+    private frameAspect = 1;
+    /** The editor's cursor as the follow last saw it; a new cell is followed again after a slide. */
+    private trackedCursor: Cell | null = null;
+    /** False from a slide until the cursor next moves: the stage stays where the hand put it. */
+    private followCursor = true;
 
     constructor() {
         let unbind = (): void => undefined;
@@ -389,6 +418,7 @@ export class Home3dViewComponent {
             unbind = bindHome3dInput(canvas, this.controls, home3dCameraKeyGate(this.bindings, () => this.driving()));
             observer = new ResizeObserver(() => this.fit(canvas));
             observer.observe(canvas);
+            observer.observe(this.frameArea().nativeElement);
             uninstallProbe = this.installProbe();
             // The surface took focus first so its name was read; the room
             // is where a keyboard player starts from — its keys are the
@@ -434,14 +464,13 @@ export class Home3dViewComponent {
             return false;
         }
         try {
-            if (this.walk()) {
-                this.camera = new PmdOrbitCamera({ reducedMotion: this.ui.reduceMotion(), orbit: this.orbitFor(room) });
-                this.controls = new Home3dControls(this.camera, { hover: () => undefined, tap: () => undefined }, home3dCameraRoutes(this.bindings));
-            }
-            // Step computes the walk follow before the scene reads its target.
+            const walk = this.walk();
+            this.camera = new Home3dStageCamera({ reducedMotion: this.ui.reduceMotion(), mode: walk ? 'walk' : 'editor' });
+            this.controls = this.buildControls(walk);
+            // Step computes the follow before the scene reads its target.
             const camera = {
                 step: (dt: number, frame: Home3dRoomFrame | null) => this.cameraFrame(dt, frame),
-                targetX: () => this.walk() ? this.followX : null,
+                targetX: () => this.camera.followX,
             };
             this.scene = new Home3dScene(
                 canvas,
@@ -488,6 +517,9 @@ export class Home3dViewComponent {
         this.scene.setCursor(this.cursorState());
         // The room keeps simulating so the frame reports live resident movement.
         this.fit(canvas);
+        // Walking in from 2D swings down from the 2D view's overhead angle
+        // to the stage (a snap under reduced motion). The editor opens on it.
+        if (this.walk()) this.camera.enter();
         this.scene.start();
         this.autoQuality.measure(() => this.scene);
         return true;
@@ -554,11 +586,30 @@ export class Home3dViewComponent {
         this.restoreCanvas = () => undefined;
     }
 
+    /** Keys, buttons and gestures for this mode's camera; walk mode's pointer means nothing to the editor. */
+    private buildControls(walk: boolean): Home3dControls {
+        const target = home3dCameraTarget(this.camera, () => this.worldPerPx(), () => {
+            this.followCursor = false;
+        });
+        const intents = walk
+            ? { hover: () => undefined, tap: () => undefined }
+            : { hover: (x: number, y: number) => this.hover(x, y), tap: (x: number, y: number) => this.tap(x, y) };
+        return new Home3dControls(target, intents, home3dCameraRoutes(this.bindings), { walk });
+    }
+
+    /** How far one CSS px of the canvas reaches at the pivot, world units: a slide's scale. */
+    private worldPerPx(): number {
+        const height = this.canvas().nativeElement.getBoundingClientRect().height;
+        if (height <= 0) return 0;
+        return (2 * home3dVisibleHalfWidth(this.camera.goal.dist, 1)) / height;
+    }
+
     /**
      * One camera frame: the pad, when this surface is the one driving it —
-     * the right stick and R3 (the camera's own step), and the triggers while
-     * no list has focus and no list is the page owner a pull goes to
-     * (`cameraPages`) — and the held camera keys.
+     * the right stick's flick (the camera's own step), the bound buttons,
+     * and the triggers while no list has focus and no list is the page
+     * owner a pull goes to (`cameraPages`) — the held camera keys, and the
+     * follow along x: the leader in walk mode, the cursor in the editor.
      */
     private cameraFrame(dtSec: number, frame: Home3dRoomFrame | null) {
         const pad = this.driving() ? activeGamepad() : null;
@@ -568,16 +619,26 @@ export class Home3dViewComponent {
             (pages === null || pages === this.cameraPages);
         this.controls.step(dtSec, pad, triggersFree);
         const pose = this.camera.step(dtSec, pad);
+        const room = this.editor.room();
+        if (!room) return pose;
+        const halfWidth = room.w * HOME_3D.cellWorld / 2;
+        const visible = home3dVisibleHalfWidth(pose.dist, this.frameAspect);
+        const reducedMotion = this.ui.reduceMotion();
         if (this.walk()) {
-            const room = this.editor.room();
             const leader = frame?.leader;
-            if (room && leader) {
-                const halfWidth = room.w * HOME_3D.cellWorld / 2;
-                const visibleHalfWidth = pose.dist * Math.tan(HOME_3D.cameraFovDeg * Math.PI / HOME_3D_WALK.degreesPerHalfTurn / 2) * this.aspect;
-                this.followX = home3dWalkFollowX(this.followX, leader.x * HOME_3D_WORLD_PER_PX - halfWidth,
-                    halfWidth, visibleHalfWidth, dtSec, this.ui.reduceMotion());
-            }
+            if (leader) this.camera.track(leader.x * HOME_3D_WORLD_PER_PX - halfWidth, halfWidth, visible, dtSec, reducedMotion);
+            return pose;
         }
+        // The editor follows its cursor to the edge of the view, not to
+        // its centre, and not at all from a slide until the cursor moves.
+        const cursor = this.editor.cursor();
+        if (cursor.x !== this.trackedCursor?.x || cursor.y !== this.trackedCursor.y) {
+            this.trackedCursor = cursor;
+            this.followCursor = true;
+        }
+        const rect = this.cursorState()?.rect;
+        const target = this.followCursor && rect ? (rect.u0 + rect.u1) / 2 : this.camera.followX;
+        this.camera.track(target, halfWidth, visible, dtSec, reducedMotion, visible - HOME_3D_STAGE.cursorMargin);
         return pose;
     }
 
@@ -613,7 +674,7 @@ export class Home3dViewComponent {
         const centre = shell.centre;
         this.promptCamera.aspect = this.aspect;
         this.promptCamera.position.set(at.x, at.y, at.z);
-        this.promptCamera.lookAt(this.followX, centre.y, centre.z);
+        this.promptCamera.lookAt(this.camera.followX, centre.y, centre.z);
         this.promptCamera.updateProjectionMatrix();
         this.promptCamera.updateMatrixWorld();
         this.promptPoint.set(prompt.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2,
@@ -652,36 +713,44 @@ export class Home3dViewComponent {
         if (!this.walk() && this.driving()) home3dTap(this.editor, this.cellAt(clientX, clientY), this.crashReports.reportRejection('home-3d/place'));
     }
 
+    /**
+     * Frame the room in the area the docked palette leaves: the lens's
+     * centre moves there (`Home3dScene.setFrameInset`) and the distance is
+     * the one that holds the room at every pitch the mode can reach
+     * (`home3dFrameDistance`) — the yard by the same rule as a room. The
+     * editor fits the whole room; walk mode on a portrait screen fits its
+     * depth and follows the leader along x. Where even the farthest zoom
+     * cannot hold a room's width, the follow takes over there too.
+     */
     private fit(canvas: HTMLCanvasElement): void {
         const rect = canvas.getBoundingClientRect();
         this.aspect = Math.max(rect.width / Math.max(rect.height, 1), HOME_3D_WALK.minAspect);
-        if (this.walk()) {
-            const shell = this.shell();
-            if (shell) {
-                const halfFov = HOME_3D.cameraFovDeg * Math.PI / HOME_3D_WALK.degreesPerHalfTurn / 2;
-                const verticalFit = shell.floor.d / (2 * Math.sin(HOME_3D_WALK.polar) * Math.tan(halfFov));
-                const horizontalFit = shell.floor.w / (2 * Math.tan(halfFov) * this.aspect);
-                this.camera.goal.dist = Math.min(HOME_3D.orbit.maxDistance, Math.max(HOME_3D.orbit.minDistance,
-                    rect.width >= rect.height ? Math.max(verticalFit, horizontalFit) : verticalFit));
-            }
+        const inset = this.frameInset(rect.width);
+        this.frameAspect = Math.max(this.aspect * (1 - inset), HOME_3D_WALK.minAspect);
+        const shell = this.shell();
+        if (shell && rect.width > 0 && rect.height > 0) {
+            const walk = this.walk();
+            this.camera.fitTo(home3dFrameDistance(shell, {
+                pitches: HOME_3D_STAGE[walk ? 'walk' : 'editor'].pitchStops,
+                aspect: this.frameAspect,
+                fitWidth: !walk || rect.width >= rect.height,
+            }));
         }
+        this.scene?.setFrameInset(inset);
         const dpr = window.devicePixelRatio || 1;
         this.scene?.resize(Math.round(rect.width * dpr), Math.round(rect.height * dpr), dpr);
     }
 
-    private orbitFor(room: RoomLayout | undefined): OrbitConfig {
-        const orbit = this.walk() ? {
-            ...HOME_3D.orbit,
-            minAzimuth: HOME_3D_WALK.minAzimuth,
-            maxAzimuth: HOME_3D_WALK.maxAzimuth,
-            startPolar: HOME_3D_WALK.polar,
-            minPolar: HOME_3D_WALK.polar,
-            maxPolar: HOME_3D_WALK.polar,
-        } : HOME_3D.orbit;
-        if (!room) return orbit;
-        const fit = home3dShell(room).span * HOME_3D.fitPerWorldUnit;
-        const startDistance = Math.min(orbit.maxDistance, Math.max(orbit.startDistance, fit));
-        return { ...orbit, startDistance };
+    /**
+     * The share of the canvas's width, on the right, that the docked
+     * palette covers — the overlay's `--home3d-dock-inset`, as the
+     * `.frame-area` probe measures it. Zero without one (walk mode), and
+     * zero when what it leaves is under `HOME_3D.minFrameShare`.
+     */
+    private frameInset(canvasWidth: number): number {
+        if (canvasWidth <= 0) return 0;
+        const free = Math.min(1, Math.max(0, this.frameArea().nativeElement.getBoundingClientRect().width / canvasWidth));
+        return free < HOME_3D.minFrameShare ? 0 : 1 - free;
     }
 
     private describe(room: RoomLayout | undefined): string {

@@ -20,13 +20,13 @@ import { Home3dRoom, type Home3dRoomArt, type Home3dRoomCounts } from './home-3d
 export interface Home3dSceneOptions {
     readonly resolveAssetUrl: (relative: string) => string;
     /**
-     * The orbit pose for this frame (`PmdOrbitCamera.step`, plus the view's
-     * pad poll), given the room frame this draw reads (`frame`) — read ONCE
-     * a tick and shared, never rebuilt by the camera.
+     * The pose for this frame (`Home3dStageCamera.step`, plus the view's pad
+     * poll), given the room frame this draw reads (`frame`) — read ONCE a
+     * tick and shared, never rebuilt by the camera.
      */
     readonly camera: {
         step(dtSec: number, frame: Home3dRoomFrame | null): Readonly<OrbitPose>;
-        /** Walk mode's damped/clamped x pivot, read AFTER step; null keeps the room centred. */
+        /** The follow's damped, clamped x pivot, read AFTER step; null keeps the room centred. */
         targetX?(): number | null;
     };
     readonly onContextLost: () => void;
@@ -103,6 +103,8 @@ export class Home3dScene {
     /** This draw's animation clock, for `drawActor`. */
     private actorClock = 0;
     private cssHeight = 1;
+    /** The share of the canvas's width, on the right, the room is framed clear of (`setFrameInset`). */
+    private inset = 0;
     private raf = 0;
     private lastMs = 0;
     private frames = 0;
@@ -282,8 +284,22 @@ export class Home3dScene {
         this.renderer.setPixelRatio(Math.min(maxRatio, devicePixelRatio));
         this.renderer.setSize(Math.max(1, width / devicePixelRatio), Math.max(1, height / devicePixelRatio), false);
         this.camera.aspect = width / Math.max(1, height);
-        this.camera.updateProjectionMatrix();
+        this.project(width, height);
         this.renderer.getDrawingBufferSize(this.viewport);
+    }
+
+    /**
+     * Frame the room clear of the right-hand `fraction` of the canvas (the
+     * docked palette's): the lens's centre moves to the middle of what is
+     * left, so the pivot — the room, or the follow — is drawn there. The
+     * picture still fills the canvas; the pick and the probe's projection
+     * read the same matrix, so a click lands where it is drawn.
+     */
+    setFrameInset(fraction: number): void {
+        const inset = Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : 0;
+        if (this.disposed || inset === this.inset) return;
+        this.inset = inset;
+        if (this.lastSize) this.project(this.lastSize[0], this.lastSize[1]);
     }
 
     /** Light: one pixel per CSS pixel and no contact shadows. The room itself is the same. */
@@ -359,6 +375,13 @@ export class Home3dScene {
         this.scene.clear();
     }
 
+    /** The projection: the camera's aspect, shifted left by half the inset. */
+    private project(width: number, height: number): void {
+        if (this.inset > 0) this.camera.setViewOffset(width, height, (width * this.inset) / 2, 0, width, height);
+        else this.camera.clearViewOffset();
+        this.camera.updateProjectionMatrix();
+    }
+
     private buildRoom(layout: RoomLayout, art: Home3dRoomArt): Home3dRoom {
         const shell = home3dShell(layout);
         this.pivot.set(shell.centre.x, shell.centre.y, shell.centre.z);
@@ -427,11 +450,12 @@ export class Home3dScene {
         this.pivot.x = this.options.camera.targetX?.() ?? this.room.shell.centre.x;
         placeOrbitCamera(this.camera, this.pivot, pose);
         this.light(nowMs);
-        this.room.faceCamera(this.camera.position.x, this.camera.position.z);
+        // Cards face the view plane, at the camera's yaw (doc 56 §4).
+        this.room.faceView(pose.az);
         // One CSS px at the cursor's distance, so its lines keep their width at any zoom.
         const distance = this.camera.position.distanceTo(this.cursorAt);
         const worldPerPx = (2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) / this.cssHeight;
-        this.cursor.frame(worldPerPx, this.camera.position.x, this.camera.position.z);
+        this.cursor.frame(worldPerPx, pose.az);
         this.options.framed?.(roomFrame);
         this.actors.sync(home3dActors(this.layout, roomFrame), this.mountActor, nowMs);
         // Reduced motion holds every actor on its first frame.

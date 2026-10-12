@@ -6,6 +6,7 @@ import { disposeObject } from '../../shared/lib/three/dispose-object';
 
 import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
+import { HOME_3D_STAGE } from '../../shared/config/home-3d-stage.config';
 import { HOME_STYLES } from '../../shared/config/home-style.config';
 import { furniture3dKind } from '../../shared/lib/home/furniture-3d-kind';
 import { CELL_PX, propDrawBox } from '../../shared/lib/home/furniture-draw';
@@ -15,7 +16,6 @@ import { yardGroundCut } from '../../shared/lib/home/yard-ground';
 import { home3dFurnitureArt, home3dTurnaroundArt, home3dSurfaceArt, type Home3dSheetLookup, type Home3dArt } from './home-3d-art';
 import {
     HOME_3D_WORLD_PER_PX,
-    cardYaw,
     home3dBoxFaces,
     home3dCursorRect,
     home3dPickCell,
@@ -117,12 +117,6 @@ describe('home 3D pieces', () => {
         const card = home3dPiece(room([placed]), placed) as Home3dCard;
         expect(card.y).toBeCloseTo(-def.feet! * HOME_3D_WORLD_PER_PX, 12);
         expect(card.y).toBeLessThan(0);
-    });
-
-    it('turns a card about the vertical axis only, towards the camera', () => {
-        expect(cardYaw(0, 0, 0, 5)).toBeCloseTo(0, 12);
-        expect(cardYaw(0, 0, 5, 5)).toBeCloseTo(Math.PI / 4, 12);
-        expect(cardYaw(0, 0, -5, 5)).toBeCloseTo(-Math.PI / 4, 12);
     });
 
     it('hangs a wall piece on the face, centred as the 2D room hangs it', () => {
@@ -537,7 +531,7 @@ describe('turnaround meshes', () => {
         disposeObject(mesh);
         texture.dispose();
     });
-    it('yaws through the editor arc without selecting another frame, then reloads on rotation', async () => {
+    it('faces the view plane at every look stop without selecting another frame, then reloads on rotation', async () => {
         const placed = item(pilot.id, 2, 2);
         const r = room([placed]);
         const piece = home3dPiece(r, placed)!;
@@ -549,10 +543,9 @@ describe('turnaround meshes', () => {
         }, { load });
         await Promise.resolve();
         const mesh = view.cardMeshes()[0];
-        for (const angle of [-40, -20, 0, 20, 40]) {
-            const yaw = angle * Math.PI / 180;
-            view.faceCamera(piece.x + Math.sin(yaw) * 10, piece.z + Math.cos(yaw) * 10);
-            expect(mesh.rotation.y).toBeCloseTo(yaw, 12);
+        for (const yaw of HOME_3D_STAGE.editor.yawStops) {
+            view.faceView(yaw);
+            expect(mesh.rotation.y).toBe(yaw);
         }
         expect(load).toHaveBeenCalledTimes(1);
         view.sync([home3dPiece(r, { ...placed, rot: 1 })!]);
@@ -565,7 +558,7 @@ describe('turnaround meshes', () => {
 });
 
 describe('turnaround cursor regression', () => {
-    it('yaws the real cursor ghost without changing frames, then selects the rotated view', async () => {
+    it('turns the real cursor ghost to the view plane without changing frames, then selects the rotated view', async () => {
         const pilot = getFurnitureDef('driftwood_table')!;
         const placed = item(pilot.id, 2, 2);
         const r = room([placed]);
@@ -581,11 +574,10 @@ describe('turnaround cursor regression', () => {
         cursor.set({ rect, valid: true, ghost: { piece, art } });
         await Promise.resolve();
         const ghost = cursor.ghostMesh!;
-        for (const angle of [-40, -20, 20, 40]) {
-            const yaw = angle * Math.PI / 180;
-            cursor.frame(0.01, piece.x + Math.sin(yaw) * 10, piece.z + Math.cos(yaw) * 10);
+        for (const yaw of HOME_3D_STAGE.editor.yawStops) {
+            cursor.frame(0.01, yaw);
             expect(cursor.ghostMesh).toBe(ghost);
-            expect(ghost.rotation.y).toBeCloseTo(yaw, 12);
+            expect(ghost.rotation.y).toBe(yaw);
         }
         expect(load).toHaveBeenCalledTimes(1);
         expect(load.mock.calls[0][0]).toMatchObject({ region: { x: 0, y: 0, w: 68, h: 68 } });
@@ -598,8 +590,9 @@ describe('turnaround cursor regression', () => {
         expect(ghost.parent).toBeNull();
         expect(load).toHaveBeenCalledTimes(2);
         expect(load.mock.calls[1][0]).toMatchObject({ region: { x: 136, y: 0, w: 68, h: 68 } });
-        cursor.frame(0.01, rotated.x + 4, rotated.z + 6);
-        expect(turnedGhost.rotation.y).toBeCloseTo(cardYaw(rotated.x, rotated.z, rotated.x + 4, rotated.z + 6), 12);
+        // The view plane is one yaw for the whole room: the ghost's own spot never turns it.
+        cursor.frame(0.01, HOME_3D_STAGE.editor.yawStops[2]);
+        expect(turnedGhost.rotation.y).toBe(HOME_3D_STAGE.editor.yawStops[2]);
         cursor.dispose();
         texture.dispose();
     });

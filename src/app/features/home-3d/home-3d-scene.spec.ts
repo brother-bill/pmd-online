@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
+import { HOME_3D_STAGE } from '../../shared/config/home-3d-stage.config';
 import { HOME_3D_WALK, home3dWalkFollowX } from '../../shared/config/home-3d-walk.config';
 import { BALANCE } from '../../shared/config/balance.config';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
@@ -38,6 +39,8 @@ class HeadlessHome3dScene extends Home3dScene {
             dispose: () => HeadlessHome3dScene.gpu.dispose(),
             forceContextLoss: () => HeadlessHome3dScene.gpu.forceContextLoss(),
             renderLists: { dispose: () => undefined },
+            setPixelRatio: () => undefined,
+            setSize: () => undefined,
             getDrawingBufferSize: (target: THREE.Vector2) => target.set(640, 360),
             info: { render: { calls: 7 } },
         } as unknown as THREE.WebGLRenderer;
@@ -186,19 +189,24 @@ describe('Home3dRoom — the room the 3D view draws', () => {
         expect(named(room, 'home-3d-wall:')).toHaveLength(1);
     });
 
-    it('makes furniture cards meshes that turn about the vertical axis only — never a THREE.Sprite', () => {
+    it('makes furniture cards meshes that face the view plane about the vertical axis only — never a THREE.Sprite', () => {
         const room = build();
         let sprites = 0;
         room.group.traverse(child => {
             if (child instanceof THREE.Sprite) sprites++;
         });
         expect(sprites).toBe(0);
-        room.faceCamera(6, 9);
-        for (const mesh of room.cardMeshes()) {
+        room.faceView(0.35);
+        const cards = room.cardMeshes();
+        expect(cards.length).toBeGreaterThan(1);
+        // Every card at the camera's yaw, wherever it stands: a flat prop
+        // facing the view plane, not one turned to the lens's position.
+        expect(new Set(cards.map(mesh => mesh.position.x)).size).toBeGreaterThan(1);
+        for (const mesh of cards) {
             expect(mesh).toBeInstanceOf(THREE.Mesh);
             expect(mesh.rotation.x).toBe(0);
             expect(mesh.rotation.z).toBe(0);
-            expect(mesh.rotation.y).toBeGreaterThan(0);
+            expect(mesh.rotation.y).toBe(0.35);
             // Anchored at the bottom-centre: the geometry starts at the feet.
             mesh.geometry.computeBoundingBox();
             expect(mesh.geometry.boundingBox!.min.y).toBeCloseTo(0, 12);
@@ -323,7 +331,7 @@ describe('Home3dCursor — the editor cursor in 3D (WCAG 2.4.11, 1.4.1)', () => 
     it('outlines the footprint in white inside black, drawn over everything', () => {
         const { c } = cursor();
         c.set({ rect: home3dCursorRect(ROOM, { x: 2, y: 3 }, 2, 1), valid: true, ghost: null });
-        c.frame(0.01, 0, 5);
+        c.frame(0.01, 0);
         const white = lines(c).filter(mesh => mesh.visible);
         const black = bands(c).filter(mesh => mesh.visible);
         expect(white).toHaveLength(4);
@@ -340,9 +348,9 @@ describe('Home3dCursor — the editor cursor in 3D (WCAG 2.4.11, 1.4.1)', () => 
     it('keeps the line 2 CSS px wide at any zoom', () => {
         const { c } = cursor();
         c.set({ rect: home3dCursorRect(ROOM, { x: 2, y: 3 }, 1, 1), valid: true, ghost: null });
-        c.frame(0.01, 0, 5);
+        c.frame(0.01, 0);
         const near = lines(c)[0].scale.z;
-        c.frame(0.04, 0, 5);
+        c.frame(0.04, 0);
         const far = lines(c)[0].scale.z;
         expect(near).toBeCloseTo(0.02, 12);
         expect(far).toBeCloseTo(0.08, 12);
@@ -353,21 +361,21 @@ describe('Home3dCursor — the editor cursor in 3D (WCAG 2.4.11, 1.4.1)', () => 
     it('crosses a refused cell out, so the verdict is a shape and not only a colour', () => {
         const { c } = cursor();
         c.set({ rect: home3dCursorRect(ROOM, { x: 2, y: 3 }, 1, 1), valid: true, ghost: null });
-        c.frame(0.01, 0, 5);
+        c.frame(0.01, 0);
         expect(c.crossed).toBe(false);
         expect(lines(c).filter(mesh => mesh.visible)).toHaveLength(4);
         c.set({ rect: home3dCursorRect(ROOM, { x: 2, y: 3 }, 1, 1), valid: false, ghost: null });
-        c.frame(0.01, 0, 5);
+        c.frame(0.01, 0);
         expect(c.crossed).toBe(true);
         expect(lines(c).filter(mesh => mesh.visible)).toHaveLength(6);
     });
 
-    it('carries the piece in hand as a see-through ghost card, turned to the camera', () => {
+    it('carries the piece in hand as a see-through ghost card, turned to the view plane', () => {
         const { c } = cursor();
         const candidate = { ...item(CARD.id, 3, 2), instanceId: 'home-3d-ghost' };
         const piece = home3dPiece(ROOM, candidate, fixtureDefs)!;
         c.set({ rect: home3dCursorRect(ROOM, { x: 3, y: 2 }, 1, 1), valid: true, ghost: { piece, art: null } });
-        c.frame(0.01, 4, 6);
+        c.frame(0.01, 0.35);
         const ghost = c.ghostMesh!;
         expect(ghost.name).toBe('home-3d-ghost');
         const material = ghost.material as THREE.MeshBasicMaterial;
@@ -375,7 +383,7 @@ describe('Home3dCursor — the editor cursor in 3D (WCAG 2.4.11, 1.4.1)', () => 
         expect(material.opacity).toBeLessThan(1);
         expect(material.depthWrite).toBe(false);
         expect(ghost.position.x).toBeCloseTo(piece.kind === 'card' ? piece.x : 0, 12);
-        expect(ghost.rotation.y).not.toBe(0);
+        expect(ghost.rotation.y).toBe(0.35);
         // Moving the cursor moves the same ghost; empty hands drop it.
         const moved = home3dPiece(ROOM, { ...candidate, x: 5 }, fixtureDefs)!;
         c.set({ rect: home3dCursorRect(ROOM, { x: 5, y: 2 }, 1, 1), valid: true, ghost: { piece: moved, art: null } });
@@ -485,7 +493,7 @@ describe('Home3dRoom — a boxy piece is one box mesh (doc 58 §2.3)', () => {
         const box = named(room, 'home-3d-box:')[0];
         const piece = home3dPiece(ROOM, table, defs) as Home3dBox;
         expect(box.position.toArray()).toEqual([piece.x, 0, piece.z]);
-        room.faceCamera(6, 9);
+        room.faceView(0.35);
         expect(box.rotation.toArray().slice(0, 3)).toEqual([0, 0, 0]);
         box.geometry.computeBoundingBox();
         expect(box.geometry.boundingBox!.min.y).toBeCloseTo(0, 6);
@@ -508,7 +516,7 @@ describe('Home3dRoom — a boxy piece is one box mesh (doc 58 §2.3)', () => {
         const candidate: PlacedItem = { ...table, instanceId: 'home-3d-ghost', x: 1, y: 3 };
         const piece = home3dPiece(ROOM, candidate, defs)!;
         c.set({ rect: home3dCursorRect(ROOM, { x: 1, y: 3 }, 2, 2), valid: true, ghost: { piece, art: null } });
-        c.frame(0.01, 4, 6);
+        c.frame(0.01, 0.35);
         const ghost = c.ghostMesh!;
         expect(ghost.geometry.getAttribute('position').count).toBe(20);
         const material = ghost.material as THREE.MeshBasicMaterial;
@@ -702,7 +710,7 @@ describe('Home3dActorBillboards — a failed load', () => {
 
 describe('Home3dScene — one room frame and stable billboards per tick', () => {
     const art = { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null };
-    const pose = { az: 0, polar: HOME_3D_WALK.polar, dist: HOME_3D.orbit.startDistance };
+    const pose = { az: 0, polar: HOME_3D_STAGE.walk.startPitch, dist: HOME_3D_STAGE.startDistance };
 
     function sheet() {
         return {
@@ -784,7 +792,7 @@ describe('Home3dScene — independent benchmark windows', () => {
         });
         const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined);
         const scene = new HeadlessHome3dScene(document.createElement('canvas'), { ...ROOM, placed: [] }, {
-            camera: { step: () => ({ az: 0, polar: HOME_3D_WALK.polar, dist: HOME_3D.orbit.startDistance }) },
+            camera: { step: () => ({ az: 0, polar: HOME_3D_STAGE.walk.startPitch, dist: HOME_3D_STAGE.startDistance }) },
             resolveAssetUrl: path => path,
             onContextLost: vi.fn(),
             onFrameError: vi.fn(),
@@ -898,7 +906,7 @@ describe('Home3dScene — the walk target moves the real camera pivot', () => {
         }
     }
 
-    const pose = { az: 0, polar: HOME_3D_WALK.polar, dist: HOME_3D.orbit.startDistance };
+    const pose = { az: 0, polar: HOME_3D_STAGE.walk.startPitch, dist: HOME_3D_STAGE.startDistance };
 
     function expectAim(camera: THREE.Camera, x: number) {
         const centre = home3dShell(ROOM).centre;
@@ -1000,9 +1008,81 @@ describe('Home3dScene — the walk target moves the real camera pivot', () => {
     });
 });
 
+describe('Home3dScene — the stage camera\'s view plane and framing (doc 56 §4)', () => {
+    const art = { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null };
+
+    function oneFrame(pose: { az: number; polar: number; dist: number }, setup: (scene: HeadlessHome3dScene) => void = () => undefined) {
+        let callback: FrameRequestCallback | undefined;
+        const raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(frame => {
+            callback = frame;
+            return 1;
+        });
+        const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined);
+        const scene = new HeadlessHome3dScene(document.createElement('canvas'), { ...ROOM, placed: [] }, {
+            camera: { step: () => pose },
+            resolveAssetUrl: path => path,
+            onContextLost: vi.fn(),
+            onFrameError: vi.fn(),
+            art,
+        });
+        setup(scene);
+        scene.start();
+        callback!(16);
+        return {
+            scene,
+            camera: scene.rendered.mock.lastCall![1] as THREE.PerspectiveCamera,
+            done: () => {
+                scene.dispose();
+                raf.mockRestore();
+                cancel.mockRestore();
+            },
+        };
+    }
+
+    it('turns every card, and the ghost in hand, to the pose\'s yaw — the view plane, not the lens\'s position', () => {
+        const faceView = vi.spyOn(Home3dRoom.prototype, 'faceView');
+        const cursorFrame = vi.spyOn(Home3dCursor.prototype, 'frame');
+        const { done } = oneFrame({ az: HOME_3D_STAGE.editor.yawStops[0], polar: HOME_3D_STAGE.editor.startPitch, dist: 6 });
+        try {
+            expect(faceView).toHaveBeenLastCalledWith(HOME_3D_STAGE.editor.yawStops[0]);
+            expect(cursorFrame.mock.lastCall![1]).toBe(HOME_3D_STAGE.editor.yawStops[0]);
+        } finally {
+            done();
+            faceView.mockRestore();
+            cursorFrame.mockRestore();
+        }
+    });
+
+    it('draws the pivot in the middle of what the inset leaves, and picks back what it projects there', () => {
+        const pose = { az: 0, polar: HOME_3D_STAGE.editor.startPitch, dist: 6 };
+        const { scene, camera, done } = oneFrame(pose, built => {
+            built.resize(1000, 500, 1);
+            built.setFrameInset(0.4);
+        });
+        try {
+            const centre = home3dShell(ROOM).centre;
+            const ndc = new THREE.Vector3(centre.x, centre.y, centre.z).project(camera);
+            // The free area is the left 60%: x from -1 to 0.2 in NDC, centred on -0.4.
+            expect(ndc.x).toBeCloseTo(-0.4, 9);
+            expect(ndc.y).toBeCloseTo(0, 9);
+            const rect = { left: 0, top: 0, width: 1000, height: 500 };
+            for (const cell of [{ x: 0, y: 1 }, { x: 3, y: 3 }, { x: 7, y: 5 }]) {
+                const at = scene.cellToClient(rect, cell);
+                expect(at.x).toBeLessThan(600);
+                expect(scene.pick(rect, at.x, at.y)).toEqual(cell);
+            }
+            scene.setFrameInset(0);
+            scene.resize(1000, 500, 1);
+            expect(new THREE.Vector3(centre.x, centre.y, centre.z).project(camera).x).toBeCloseTo(0, 9);
+        } finally {
+            done();
+        }
+    });
+});
+
 describe('Home3dScene — a failure never strands the renderer', () => {
     const art = { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null };
-    const pose = { az: 0, polar: HOME_3D_WALK.polar, dist: HOME_3D.orbit.startDistance };
+    const pose = { az: 0, polar: HOME_3D_STAGE.walk.startPitch, dist: HOME_3D_STAGE.startDistance };
 
     it('a frame that throws calls the failure hook once and asks for no further frame', () => {
         const callbacks: FrameRequestCallback[] = [];

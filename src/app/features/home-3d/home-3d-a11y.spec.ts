@@ -24,6 +24,7 @@ import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.s
 import { bindHome3dInput, home3dCameraKeyGate } from './home-3d-input';
 import { HOME_3D_WORLD_PER_PX } from './home-3d-layout';
 import { HOME_3D } from '../../shared/config/home-3d.config';
+import { home3dVisibleHalfWidth } from './home-3d-frame';
 import { Home3dViewComponent } from './home-3d-view.component';
 
 /**
@@ -141,11 +142,22 @@ describe('The home in 3D — accessibility', () => {
         });
 
         it("its name follows the room — a placed piece is in it — and never the camera", async () => {
-            const { store, fixture, canvas } = await view();
+            const { store, fixture, el, canvas } = await view();
             const before = canvas.getAttribute('aria-label');
-            fixture.componentInstance.controls.press('turnLeft');
+            const described = () => el.querySelector('#home3d-controls')!.textContent;
+            const description = described();
+            // Every look stop, both views, a zoom and a slide: neither the
+            // name nor the description moves with the camera.
+            for (const command of ['turnLeft', 'turnLeft', 'turnRight', 'turnRight', 'plan', 'stage', 'zoomIn', 'zoomOut'] as const) {
+                fixture.componentInstance.controls.press(command);
+                fixture.detectChanges();
+                expect(canvas.getAttribute('aria-label'), command).toBe(before);
+                expect(described(), command).toBe(description);
+            }
+            fixture.componentInstance.camera.slide(0.5);
             fixture.detectChanges();
             expect(canvas.getAttribute('aria-label')).toBe(before);
+            expect(described()).toBe(description);
             store.select('table');
             await store.placeAt({ x: 2, y: 2 });
             fixture.detectChanges();
@@ -184,7 +196,6 @@ describe('The home in 3D — accessibility', () => {
                 updateWalkFrame(frame: Home3dRoomFrame | null): void;
                 scene: { cameraState(): { x: number; y: number; z: number }; dispose(): void; setCursor(): void } | null;
                 cameraFrame(dt: number): unknown;
-                followX: number;
                 aspect: number;
             };
             const leader = { species: 'Pikachu', variant: {}, x: 32, y: 48, dir: 'down' as const, moving: false, running: false, sitting: false };
@@ -247,13 +258,28 @@ describe('The home in 3D — accessibility', () => {
             TestBed.inject(UiSettingsService).setReduceMotion(true);
             fixture.detectChanges();
             const frame = { leader: { x: 10000 } } as Home3dRoomFrame;
-            const component = fixture.componentInstance as unknown as { cameraFrame(dt: number, frame: Home3dRoomFrame | null): { dist: number }; followX: number; aspect: number };
-            component.aspect = 0.1;
+            const component = fixture.componentInstance as unknown as { cameraFrame(dt: number, frame: Home3dRoomFrame | null): { dist: number }; frameAspect: number };
+            component.frameAspect = 0.1;
             const pose = component.cameraFrame(0.01, frame);
             const halfWidth = store.room()!.w * HOME_3D.cellWorld / 2;
-            const visible = pose.dist * Math.tan(HOME_3D.cameraFovDeg * Math.PI / 180 / 2) * component.aspect;
-            expect(component.followX).toBe(halfWidth - visible);
+            const visible = home3dVisibleHalfWidth(pose.dist, component.frameAspect);
+            expect(fixture.componentInstance.camera.followX).toBeCloseTo(halfWidth - visible, 12);
             expect(frame.leader.x * HOME_3D_WORLD_PER_PX).toBeGreaterThan(halfWidth);
+        });
+
+        it('walk mode has no look: its camera buttons are zoom and recentre, and Z / X are not its shortcuts', async () => {
+            const { fixture, el, canvas } = await view();
+            fixture.componentRef.setInput('walk', true);
+            fixture.detectChanges();
+            const names = Array.from(el.querySelectorAll('.stage-tools button')).map(button => button.getAttribute('aria-label') ?? button.textContent!.trim());
+            expect(names).toEqual([
+                'story.home.view3d.camera.zoom-in',
+                'story.home.view3d.camera.zoom-out',
+                'story.home.view3d.recentre',
+            ]);
+            const keys = canvas.getAttribute('aria-keyshortcuts')!.split(' ');
+            for (const key of ['-', '=', 'C']) expect(keys).toContain(key);
+            for (const key of ['Z', 'X']) expect(keys).not.toContain(key);
         });
 
         it('every camera button has a name of its own, in a named group', async () => {
@@ -264,6 +290,14 @@ describe('The home in 3D — accessibility', () => {
             const buttons = Array.from(group.querySelectorAll('button'));
             expect(buttons.length).toBe(7);
             const names = buttons.map(button => button.getAttribute('aria-label') ?? button.textContent!.trim());
+            // The look and view buttons keep their keys; only their words changed
+            // (Look left / right, Plan view, Stage view — the stage camera).
+            expect(names.slice(0, 4)).toEqual([
+                'story.home.view3d.camera.orbit-left',
+                'story.home.view3d.camera.orbit-right',
+                'story.home.view3d.camera.raise',
+                'story.home.view3d.camera.lower',
+            ]);
             for (const name of names) expect(name).toMatch(/^story\.home\.view3d\./);
             expect(new Set(names).size).toBe(names.length);
             for (const button of buttons) expect(button.type).toBe('button');

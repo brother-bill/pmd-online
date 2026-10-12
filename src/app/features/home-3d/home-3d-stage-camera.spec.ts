@@ -316,6 +316,54 @@ describe('Home3dStageCamera — track', () => {
     });
 });
 
+describe('Home3dStageCamera — the editor: slide, a cursor kept in view, and the fit', () => {
+    const ROOM = 3;
+    const VISIBLE = 1.5;
+    const LIMIT = ROOM - VISIBLE;
+    const EDGE = VISIBLE - S.cursorMargin;
+
+    it('a slide moves the camera along x at once and turns nothing; the next track keeps it inside the walls', () => {
+        const cam = camera('editor');
+        const before = { ...cam.step(0) };
+        cam.slide(0.4);
+        expect(cam.followX).toBe(0.4);
+        expect(cam.step(1 / 60)).toEqual(before);
+        // The cursor where the camera now is: nothing to follow, the slide stands.
+        expect(cam.track(0.4, ROOM, VISIBLE, 1 / 60, true, EDGE)).toBe(0.4);
+        cam.slide(10);
+        expect(cam.track(cam.followX, ROOM, VISIBLE, 1 / 60, true, EDGE)).toBe(LIMIT);
+        cam.slide(Number.NaN);
+        expect(cam.followX).toBe(LIMIT);
+    });
+
+    it('follows the cursor to the edge of the view, never to its centre', () => {
+        const cam = camera('editor');
+        // Anywhere inside the view less the margin: the camera stays put.
+        for (const x of [-EDGE, -0.2, 0, EDGE]) expect(cam.track(x, ROOM, VISIBLE, 1 / 60, true, EDGE)).toBe(0);
+        // Past it: the camera moves just enough to bring it back to the margin.
+        expect(cam.track(EDGE + 0.5, ROOM, VISIBLE, 1 / 60, true, EDGE)).toBeCloseTo(0.5, 9);
+        expect(cam.track(EDGE + 0.5, ROOM, VISIBLE, 1 / 60, true, EDGE)).toBeCloseTo(0.5, 9);
+    });
+
+    it('a negative dead zone (a view narrower than its margin) centres the cursor rather than flinging it', () => {
+        const cam = camera('editor');
+        expect(cam.track(1, ROOM, VISIBLE, 1 / 60, true, -2)).toBe(1);
+    });
+
+    it('fitTo moves the goal there, and makes it where recentre comes back to, within the clamps', () => {
+        const cam = camera('editor');
+        cam.fitTo(9);
+        expect(cam.goal.dist).toBe(9);
+        cam.zoom(-3);
+        cam.recentre();
+        expect(cam.goal.dist).toBe(9);
+        cam.fitTo(1000);
+        expect(cam.goal.dist).toBe(S.maxDistance);
+        cam.fitTo(0);
+        expect(cam.goal.dist).toBe(S.minDistance);
+    });
+});
+
 describe('Home3dStageCamera — the pose placeOrbitCamera draws', () => {
     it('is exactly { az, polar, dist }, finite', () => {
         const pose = camera('editor').step(1 / 60);

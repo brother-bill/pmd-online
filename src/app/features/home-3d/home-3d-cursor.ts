@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { disposeObject } from '../../shared/lib/three/dispose-object';
 import type { Home3dImageArt } from './home-3d-art';
-import { cardYaw, home3dShell, type Home3dCursorRect, type Home3dPiece, type Home3dRoomShape } from './home-3d-layout';
+import { home3dShell, type Home3dCursorRect, type Home3dPiece, type Home3dRoomShape } from './home-3d-layout';
 import { home3dPieceMesh, type Home3dTextureSource } from './home-3d-room';
 
 /** What the cursor shows: the editor's cursor, footprint and verdict, and the piece in hand. */
@@ -120,9 +120,10 @@ export class Home3dCursor {
     /**
      * Lay the lines out for this frame: `worldPerPx` is how many world units
      * one CSS px spans at the cursor, so a line is the same width on screen
-     * near and far. The ghost card or turnaround turns to the camera.
+     * near and far. The ghost card or turnaround faces the view plane, at
+     * the camera's `yaw`, as the placed cards do (`Home3dRoom.faceView`).
      */
-    frame(worldPerPx: number, cameraX: number, cameraZ: number): void {
+    frame(worldPerPx: number, yaw: number): void {
         const state = this.state;
         if (!state || this.disposed) return;
         const line = HOME_3D.cursor.linePx * worldPerPx;
@@ -145,7 +146,7 @@ export class Home3dCursor {
         this.place(this.bars[4], rect.surface, midU, midV, diagonal, line, slope, cross);
         this.place(this.bars[5], rect.surface, midU, midV, diagonal, line, -slope, cross);
         if (this.ghost && this.ghostPiece && ['card', 'turnaround'].includes(this.ghostPiece.kind)) {
-            this.ghost.rotation.y = cardYaw(this.ghostPiece.x, this.ghostPiece.z, cameraX, cameraZ);
+            this.ghost.rotation.y = yaw;
         }
     }
 

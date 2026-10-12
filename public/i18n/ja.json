@@ -2491,7 +2491,7 @@
                     "back": "戻る",
                     "put-back": "しまう",
                     "close": "閉じる",
-                    "orbit": "回す",
+                    "orbit": "見る",
                     "zoom": "ズーム",
                     "recentre": "もどす"
                 },
@@ -2830,10 +2830,10 @@
                 "no-room": "3Dで表示できる部屋がありません。",
                 "camera": {
                     "label": "カメラ",
-                    "orbit-left": "カメラを左に回す",
-                    "orbit-right": "カメラを右に回す",
-                    "raise": "カメラを上げる",
-                    "lower": "カメラを下げる",
+                    "orbit-left": "左を見る",
+                    "orbit-right": "右を見る",
+                    "raise": "見取り図ビュー",
+                    "lower": "ステージビュー",
                     "zoom-in": "ズームイン",
                     "zoom-out": "ズームアウト"
                 },
@@ -5534,8 +5534,8 @@
                 "issueReport": "報告を送る",
                 "sprint": "ダッシュ（長押し）",
                 "homeView3d": "2Dと3Dの表示をきりかえる",
-                "homeCameraLeft": "3Dカメラ: 左に回す",
-                "homeCameraRight": "3Dカメラ: 右に回す",
+                "homeCameraLeft": "3Dカメラ: 左を見る",
+                "homeCameraRight": "3Dカメラ: 右を見る",
                 "homeCameraZoomIn": "3Dカメラ: ズームイン",
                 "homeCameraZoomOut": "3Dカメラ: ズームアウト",
                 "homeCameraRecentre": "3Dカメラ: もとにもどす",
@@ -5579,12 +5579,12 @@
                 "dpadLeft": "十字キー左",
                 "dpadRight": "十字キー右",
                 "other": "ボタン{{n}}",
-                "rightStickLeft": "右スティック左",
-                "rightStickRight": "右スティック右"
+                "rightStickLeft": "右スティックを左にはじく",
+                "rightStickRight": "右スティックを右にはじく"
             },
             "intro": {
                 "homeTouch": "タッチ画面では、マスをタップしてカーソルを動かし、エディターの名前つきボタンを使ってください。",
-                "home3d": "マウスや指でも操作できます。部屋をさしてねらい、クリックかタップで置きます。右ボタンドラッグか2本指でカメラを回し、ホイールかピンチでズームします。左上のカメラボタンでも同じことができます。"
+                "home3d": "マウスや指でも操作できます。部屋をさしてねらい、クリックかタップで置きます。右ボタンドラッグか2本指で部屋を横にずらし、ホイールかピンチでズームします。コントローラーでは右スティックを左右にはじくとその向きを見て、下と上にはじくと見取り図ビューとステージビューになります。左上のカメラボタンでも同じことができます。"
             }
         },
         "partner_select": {

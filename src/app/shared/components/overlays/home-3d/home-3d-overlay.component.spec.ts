@@ -185,4 +185,24 @@ describe('The home in 3D — full view', () => {
         await Promise.resolve();
         expect(settled).toBe(true);
     });
+    it('publishes the docked palette\'s inset for the view, from the same numbers the docked palette is drawn with', () => {
+        // The view frames the room clear of the palette by measuring this
+        // property; it never reads the editor. So the two have to agree:
+        // the palette's width cap and right margin here are the editor's.
+        const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf-8');
+        const editor = read('src/app/shared/components/overlays/home-editor/home-editor.component.ts');
+        const overlay = read('src/app/shared/components/overlays/home-3d/home-3d-overlay.component.ts');
+        const palette = /\.palette-frame \{[^}]*?right: (\d+)px;[^}]*?width: min\((\d+)px, calc\(var\(--ui-box-w, 1920px\) - (\d+)px\)\);/.exec(editor);
+        expect(palette, 'the docked palette rule moved: re-derive --home3d-dock-inset').not.toBeNull();
+        const [, right, cap, gutter] = palette!.map(Number);
+        const inset = /--home3d-dock-inset: calc\(\s*\(min\((\d+)px, 100cqw \* var\(--ui-design-font-scale, 3\) - (\d+)px\) \+ (\d+)px\) \/ var\(--ui-design-font-scale, 3\)\s*\);/.exec(overlay);
+        expect(inset, '--home3d-dock-inset is not where the view expects it').not.toBeNull();
+        const [, insetCap, insetGutter, reach] = inset!.map(Number);
+        expect(insetCap).toBe(cap);
+        expect(insetGutter).toBe(gutter);
+        // The palette's right margin, and as much again of a gap beside it.
+        expect(reach).toBe(right * 2);
+        // The design font scale the docked editor zooms by.
+        expect(editor).toContain('zoom: calc(1 / var(--ui-design-font-scale, 3));');
+    });
 });

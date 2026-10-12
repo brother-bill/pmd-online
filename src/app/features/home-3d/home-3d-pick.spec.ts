@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { HOME_3D } from '../../shared/config/home-3d.config';
-import type { RoomLayout } from '../../shared/lib/home/placement';
+import { HOME_3D_STAGE } from '../../shared/config/home-3d-stage.config';
+import { EXTERIOR_ID, type RoomLayout } from '../../shared/lib/home/placement';
 import { gridToWorld } from '../../shared/lib/three/grid-world';
 import { placeOrbitCamera } from '../../shared/lib/three/orbit-placement';
+import { home3dFrameDistance } from './home-3d-frame';
 import { home3dCursorRect, home3dPickCell, home3dShell, type Home3dRay } from './home-3d-layout';
 import { Home3dPicker } from './home-3d-pick';
 
@@ -28,15 +30,33 @@ function centre(col: number, row: number) {
     return gridToWorld(shell.grid, col + 0.5, row + 0.5);
 }
 
-/** The camera at the view's own start pose (and two more), aimed at the room. */
-function camera(az: number = HOME_3D.orbit.startAzimuth, polar: number = HOME_3D.orbit.startPolar): THREE.PerspectiveCamera {
-    const cam = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, 16 / 9, HOME_3D.cameraNear, HOME_3D.cameraFar);
-    const pivot = new THREE.Vector3(shell.centre.x, shell.centre.y, shell.centre.z);
-    const dist = Math.max(HOME_3D.orbit.startDistance, shell.span * HOME_3D.fitPerWorldUnit);
+const STOPS = HOME_3D_STAGE.editor;
+
+/**
+ * The stage camera at one of the editor's stops, framed as the view frames
+ * the room (`home3dFrameDistance`), and drawn clear of the docked palette's
+ * `inset` (the scene's `setViewOffset`) when there is one.
+ */
+function camera(
+    az: number = STOPS.startYaw,
+    polar: number = STOPS.startPitch,
+    inset = 0,
+    room: RoomLayout = ROOM,
+): THREE.PerspectiveCamera {
+    const aspect = 16 / 9;
+    const cam = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, aspect, HOME_3D.cameraNear, HOME_3D.cameraFar);
+    const framed = home3dShell(room);
+    const pivot = new THREE.Vector3(framed.centre.x, framed.centre.y, framed.centre.z);
+    const fit = home3dFrameDistance(framed, { pitches: STOPS.pitchStops, aspect: aspect * (1 - inset), fitWidth: true });
+    const dist = Math.min(HOME_3D_STAGE.maxDistance, Math.max(HOME_3D_STAGE.minDistance, fit));
     placeOrbitCamera(cam, pivot, { az, polar, dist });
+    if (inset > 0) cam.setViewOffset(1600, 900, (1600 * inset) / 2, 0, 1600, 900);
     cam.updateProjectionMatrix();
     return cam;
 }
+
+/** Every stop the editor's camera can stand on: three looks, Plan and Stage. */
+const EVERY_STOP = STOPS.yawStops.flatMap(az => STOPS.pitchStops.map(polar => [az, polar] as const));
 
 const RECT = { left: 100, top: 50, width: 1600, height: 900 };
 
@@ -78,21 +98,37 @@ describe('home3dPickCell — a ray to a cell', () => {
 describe('Home3dPicker — the raycaster, through a real camera', () => {
     const picker = new Home3dPicker();
 
-    for (const [label, az, polar] of [
-        ['the start pose', HOME_3D.orbit.startAzimuth, HOME_3D.orbit.startPolar],
-        ['the left edge of the arc, near top-down', HOME_3D.orbit.minAzimuth, HOME_3D.orbit.minPolar],
-        ['the right edge of the arc, near eye level', HOME_3D.orbit.maxAzimuth, HOME_3D.orbit.maxPolar],
-    ] as const) {
-        it(`picks back every cell it projects, from ${label}`, () => {
-            const cam = camera(az, polar);
-            for (let row = 0; row < ROOM.h; row++) {
-                for (let col = 0; col < ROOM.w; col++) {
-                    const at = picker.project(cam, ROOM, RECT, { x: col, y: row });
-                    expect(picker.pick(cam, ROOM, RECT, at.x, at.y), `cell ${col},${row}`).toEqual({ x: col, y: row });
+    it('has six stops to stand on: three looks, each at Plan and at Stage', () => {
+        expect(EVERY_STOP).toHaveLength(6);
+    });
+
+    for (const [az, polar] of EVERY_STOP) {
+        for (const inset of [0, 0.35]) {
+            it(`picks back every cell it projects, at look ${az} and pitch ${polar}${inset ? ', clear of the docked palette' : ''}`, () => {
+                const cam = camera(az, polar, inset);
+                for (let row = 0; row < ROOM.h; row++) {
+                    for (let col = 0; col < ROOM.w; col++) {
+                        const at = picker.project(cam, ROOM, RECT, { x: col, y: row });
+                        if (inset) expect(at.x, `cell ${col},${row} is under the palette`).toBeLessThan(RECT.left + RECT.width * (1 - inset));
+                        expect(picker.pick(cam, ROOM, RECT, at.x, at.y), `cell ${col},${row}`).toEqual({ x: col, y: row });
+                    }
+                }
+            });
+        }
+    }
+
+    it('picks back every cell of the yard (no wall row) at every stop', () => {
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 12, h: 8, placed: [] };
+        for (const [az, polar] of EVERY_STOP) {
+            const cam = camera(az, polar, 0.35, yard);
+            for (let row = 0; row < yard.h; row++) {
+                for (let col = 0; col < yard.w; col++) {
+                    const at = picker.project(cam, yard, RECT, { x: col, y: row });
+                    expect(picker.pick(cam, yard, RECT, at.x, at.y), `${az},${polar} cell ${col},${row}`).toEqual({ x: col, y: row });
                 }
             }
-        });
-    }
+        }
+    });
 
     it('reads client px against the canvas box, so an offset canvas picks the same cell', () => {
         const cam = camera();

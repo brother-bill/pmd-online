@@ -8,7 +8,6 @@ import { home3dTurnaroundArt } from './home-3d-art';
 import type { Home3dArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
 import {
     HOME_3D_WORLD_PER_PX,
-    cardYaw,
     home3dYardShell,
     type Home3dBox,
     type Home3dCard,
@@ -192,8 +191,8 @@ function pieceKey(piece: Home3dPiece): string {
  *   once per column; the side walls are low trim-coloured boxes, and the
  *   front is open.
  * - Standing pieces are CARDS: a plane anchored at its bottom-centre that
- *   turns about the vertical axis only (`faceCamera`), never a
- *   `THREE.Sprite`, which would tip back to meet a camera above it.
+ *   turns about the vertical axis only, to the view plane (`faceView`),
+ *   never a `THREE.Sprite`, which would tip back to meet a camera above it.
  * - …or BOXES, for a boxy row (doc 58 §2.3): cut from the same picture,
  *   turned with the piece and never towards the camera.
  * - Floor and rug pieces are decals on the floor, wall pieces decals on the
@@ -278,9 +277,14 @@ export class Home3dRoom {
         }
     }
 
-    /** Turn every card to the camera, about the vertical axis only. */
-    faceCamera(cameraX: number, cameraZ: number): void {
-        for (const { piece, mesh } of this.cards) mesh.rotation.y = cardYaw(piece.x, piece.z, cameraX, cameraZ);
+    /**
+     * Turn every card and turnaround to face the VIEW PLANE: all of them at
+     * the camera's yaw, as Paper Mario's flat props stand, about the vertical
+     * axis only. Not towards the camera's position — that fanned the cards
+     * out across a wide room, each at its own angle.
+     */
+    faceView(yaw: number): void {
+        for (const { mesh } of this.cards) mesh.rotation.y = yaw;
     }
 
     setShadowsVisible(on: boolean): void {

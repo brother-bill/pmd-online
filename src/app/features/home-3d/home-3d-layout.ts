@@ -537,15 +537,6 @@ export function home3dResidentSpots(
     });
 }
 
-/**
- * The yaw that turns a card at (x, z) to face a camera at (cx, cz): about
- * the vertical axis ONLY, so a card never tips back to meet a camera above
- * it (which is what a `THREE.Sprite` would do, and why it is not one).
- */
-export function cardYaw(x: number, z: number, cx: number, cz: number): number {
-    return Math.atan2(cx - x, cz - z);
-}
-
 /** A ray in world units: where it starts and which way it goes (`THREE.Ray`'s shape). */
 export interface Home3dRay {
     readonly origin: { readonly x: number; readonly y: number; readonly z: number };
