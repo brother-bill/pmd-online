@@ -235,7 +235,13 @@ opens in 3D for a player who has never chosen.**
   view key (J by default) lead back too.
   The choice is stored in `localStorage` `pmd:home-renderer`
   (`HomeRendererPreferenceService`), never in the save or on the wire, and
-  only when the player presses the toggle. With nothing stored the editor
+  only when the player presses the toggle. Exactly these routes store:
+  the editor's "3D view" button, the 3D bar's "2D view" button, walk
+  mode's "2D view" chip, and the J / L3 binding (in the editor, in the 3D
+  view, or in the room). Nothing else does: not Escape or B out of the 3D
+  view, not a lost GPU context, and not the button on the lost-context
+  alert, which only acknowledges it (walk mode stays closed for the rest of
+  that room visit). With nothing stored the editor
   opens in 3D; a stored choice wins once made. The 3D chunk is still fetched
   only when the editor opens. On a device that
   fails the gate (`core/services/home/home-3d-capability.ts`: save-data, or no
@@ -273,6 +279,19 @@ down and its live region goes quiet. No rule moved into the view.
   same store calls the 2D scene makes. Hover is `previewAt`; a click or a
   one-finger tap is `placeAt` with a piece in hand and `setCursor` without.
   A cell outside the room goes to `placeAt`, which refuses it out loud.
+- **Picking a piece** (empty hands only): the ray meets the standing
+  pieces first (`Home3dPicker.pickPiece` over `Home3dRoom.standingPieces`,
+  the nearest card, turnaround or box) and a hit is that placement's ANCHOR
+  cell, so a click on the top of a tall card aims at the card, not at the
+  floor cell behind it. A hit counts only where the picture is drawn: the
+  texture's alpha is sampled at the hit's uv against the material's
+  `alphaTest` (`home3dOpaqueAt`), so a gap in a card falls through to the
+  floor; a piece with no readable picture is hit on its bounds. With a
+  piece in hand the pick stays the floor cell, where the piece will land.
+- **The selection highlight** brightens the piece a click or Lift would
+  take (`HOME_3D.highlight`): the piece a mouse points at — a view-local
+  "pointed piece" that moves nothing in the store — else the piece under
+  the cursor. None with a piece in hand.
 - **The cursor** is a floor outline, 2 CSS px of white inside a black band,
   drawn over everything; a refused cell is crossed out, so the verdict is
   never colour alone (2.4.11, 1.4.1). The piece in hand is a ghost card.
@@ -285,7 +304,10 @@ down and its live region goes quiet. No rule moved into the view.
   Every gesture has a named camera button (2.5.7), and the touch d-pad
   stays.
 - **Escape and B** go back to 2D with the editor still open and the piece
-  still in hand; focus returns to the "3D view" button.
+  still in hand; focus returns to the "3D view" button. They store
+  nothing (`Home3dOverlayService.close()`, not `show2d()`), so closing the
+  editor afterwards returns to walk mode, and the next editor opens in 3D
+  again. Only the "2D view" button and J / L3 remember 2D.
 
 **Why the camera is not on Q/E/R (owner decision, 2026-10-06).** The brief
 for step 3 asked for Q/E to rotate the camera and R to recentre it. In the

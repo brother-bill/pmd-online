@@ -54,6 +54,7 @@ import {
     home3dTap,
     home3dTriggersFree,
     type Home3dCameraButton,
+    type Home3dPointerPick,
 } from './home-3d-input';
 import { HOME_3D_WORLD_PER_PX, home3dCursorRect, home3dPiece, home3dShell, home3dYardShell } from './home-3d-layout';
 import type { Home3dRoomArt, Home3dYardArt } from './home-3d-room';
@@ -120,7 +121,10 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
  * the store's room, cursor and piece in hand, and turns a pointer into a
  * cell (`Home3dScene.pick`, a `THREE.Raycaster`) for the same store calls
  * the 2D scene makes: `previewAt` on hover, `placeAt` on a tap with a piece
- * in hand, `setCursor` on a tap without. No rule lives here — the verdict,
+ * in hand, `setCursor` on a tap without — at the anchor of the piece whose
+ * picture was clicked (`Home3dScene.pickPiece`), else the floor cell. An
+ * empty-handed hover only lights the piece it points at (`highlighted`).
+ * No rule lives here — the verdict,
  * the refusal and its words are the store's, and the docked editor beside
  * the room (`Home3dOverlayComponent`) shows and speaks them. Its keys and
  * pad are the editor's own; this view adds only the camera
@@ -359,6 +363,24 @@ export class Home3dViewComponent {
         };
     });
 
+    /**
+     * The piece a mouse or pen is pointing at, empty-handed — VIEW-LOCAL: it
+     * lights the piece and moves nothing in the store, so the keyboard's
+     * cursor stays where the keys left it. Null over the floor, off the
+     * canvas, and from any change to the room until the pointer next moves.
+     */
+    private readonly pointedPiece = signal<string | null>(null);
+
+    /**
+     * The selection highlight: what a click or Lift would take — the pointed
+     * piece, else the one under the editor's cursor. Empty hands only: with a
+     * piece in hand the ghost and the outline say where it goes.
+     */
+    private readonly highlighted = computed<string | null>(() => {
+        if (this.walk() || this.editor.heldDef()) return null;
+        return this.pointedPiece() ?? this.editor.itemUnderCursor()?.instanceId ?? null;
+    });
+
     private readonly quality = computed<ThreeQuality>(() => {
         const mode = this.qualityService.mode();
         return mode === 'auto' ? (this.qualityService.autoPicked() ?? 'full') : mode;
@@ -403,12 +425,18 @@ export class Home3dViewComponent {
         effect(() => {
             const room = this.editor.room();
             untracked(() => {
+                // What the pointer was over may have moved or gone.
+                this.pointedPiece.set(null);
                 if (room && this.scene) this.scene.showRoom(room, this.artFor(room), this.surfaceKey(room));
             });
         });
         effect(() => {
             const cursor = this.cursorState();
             untracked(() => this.scene?.setCursor(cursor));
+        });
+        effect(() => {
+            const highlighted = this.highlighted();
+            untracked(() => this.scene?.setHighlight(highlighted));
         });
 
         afterNextRender(() => {
@@ -515,6 +543,7 @@ export class Home3dViewComponent {
         }
         this.scene.setQuality(this.quality());
         this.scene.setCursor(this.cursorState());
+        this.scene.setHighlight(this.highlighted());
         // The room keeps simulating so the frame reports live resident movement.
         this.fit(canvas);
         // Walking in from 2D swings down from the 2D view's overhead angle
@@ -593,7 +622,11 @@ export class Home3dViewComponent {
         });
         const intents = walk
             ? { hover: () => undefined, tap: () => undefined }
-            : { hover: (x: number, y: number) => this.hover(x, y), tap: (x: number, y: number) => this.tap(x, y) };
+            : {
+                hover: (x: number, y: number) => this.hover(x, y),
+                tap: (x: number, y: number) => this.tap(x, y),
+                leave: () => this.pointedPiece.set(null),
+            };
         return new Home3dControls(target, intents, home3dCameraRoutes(this.bindings), { walk });
     }
 
@@ -698,19 +731,29 @@ export class Home3dViewComponent {
         return this.scene ? this.canvas().nativeElement.getBoundingClientRect() : null;
     }
 
-    private cellAt(clientX: number, clientY: number): Cell | null {
-        const rect = this.canvasRect();
-        return rect ? (this.scene?.pick(rect, clientX, clientY) ?? null) : null;
+    /** The raycasts at a client point, for `home3dHover` / `home3dTap` to choose between. */
+    private pickAt(clientX: number, clientY: number): Home3dPointerPick {
+        return aim => {
+            const rect = this.canvasRect();
+            if (!rect || !this.scene) return null;
+            if (aim === 'piece') return this.scene.pickPiece(rect, clientX, clientY);
+            const cell = this.scene.pick(rect, clientX, clientY);
+            return cell ? { cell, instanceId: null } : null;
+        };
     }
 
-    /** A mouse or pen over the room (`home3dHover`). */
+    /** A mouse or pen over the room (`home3dHover`): preview the piece in hand, or point at a piece. */
     private hover(clientX: number, clientY: number): void {
-        if (!this.walk() && this.driving()) home3dHover(this.editor, this.cellAt(clientX, clientY));
+        if (this.walk() || !this.driving()) {
+            this.pointedPiece.set(null);
+            return;
+        }
+        home3dHover(this.editor, this.pickAt(clientX, clientY), id => this.pointedPiece.set(id));
     }
 
     /** A tap or a click on the room (`home3dTap`): place, or aim. */
     private tap(clientX: number, clientY: number): void {
-        if (!this.walk() && this.driving()) home3dTap(this.editor, this.cellAt(clientX, clientY), this.crashReports.reportRejection('home-3d/place'));
+        if (!this.walk() && this.driving()) home3dTap(this.editor, this.pickAt(clientX, clientY), this.crashReports.reportRejection('home-3d/place'));
     }
 
     /**
@@ -792,7 +835,7 @@ export class Home3dViewComponent {
                     camera: this.scene?.cameraState() ?? null,
                     lighting: this.scene?.lighting() ?? null,
                     ...(this.scene?.counts() ?? { furniture: 0, cards: 0, boxes: 0, floorDecals: 0, wallDecals: 0, residents: 0, residentsShown: 0 }),
-                    ...(this.scene?.drawn() ?? { instanceIds: [], cursorCrossed: false, ghost: false }),
+                    ...(this.scene?.drawn() ?? { instanceIds: [], cursorCrossed: false, ghost: false, highlighted: null }),
                 };
             },
             /** Where cell (x, y)'s centre is on screen, client px — so a spec clicks the room as a player does. */
