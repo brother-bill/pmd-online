@@ -17,8 +17,6 @@ import { PMD_DIRECTIONS } from '../dungeon/grid-util';
 /** PMD SpriteCollab row order — owned by grid-util, re-exported for the billboard. */
 export { PMD_DIRECTIONS };
 
-export type PmdDirection = (typeof PMD_DIRECTIONS)[number];
-
 /**
  * How far past a sector edge the view has to go before the row changes
  * (doc 44 §5.2): about 5 degrees, so a camera parked on a boundary does not

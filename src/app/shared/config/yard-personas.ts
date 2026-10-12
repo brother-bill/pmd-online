@@ -41,7 +41,6 @@ import type { MinigameDef } from '../lib/minigames/minigame-def';
 
 /** i18n line suffixes every persona must provide under its `keyBase`. */
 export const PERSONA_LINE_SUFFIXES = ['name', 'greet', 'tell', 'win', 'lose', 'draw'] as const;
-export type PersonaLine = (typeof PERSONA_LINE_SUFFIXES)[number];
 
 export interface YardPersona {
     id: string;

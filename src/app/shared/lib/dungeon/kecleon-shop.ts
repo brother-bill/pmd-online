@@ -18,7 +18,6 @@
  *    the run-end rank penalty.
  */
 import { AppEvents, EventBus } from '../../events';
-import { dungeonBuyPrice } from '../../config/kecleon-shop.config';
 import { getItemDef } from '../../config/item-registry';
 import type { DungeonStateManager } from './dungeon-state';
 import type { DungeonTurnStore, UnpaidItem } from './turn-system/dungeon-turn.store';
@@ -53,16 +52,6 @@ export function checkoutSheet(store: DungeonTurnStore): ShopCheckoutSheet {
     const total = lines.reduce((sum, line) => sum + line.price, 0);
     const money = store.runMoney();
     return { lines, total, money, canPay: total > 0 && money >= total };
-}
-
-/**
- * Kecleon's price for a ware nobody priced yet — a tile whose stack lost its
- * `shopPrice` (a resumed floor re-stocks from the seed, so this is a
- * belt-and-braces fallback rather than a normal path).
- */
-export function fallbackPrice(itemKey: string, count: number, dungeonLevel: number): number {
-    const base = (getItemDef(itemKey)?.buyPrice ?? 10) * Math.max(1, count);
-    return dungeonBuyPrice(base, dungeonLevel);
 }
 
 /**
