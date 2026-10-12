@@ -8,6 +8,9 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { HubMenuService } from '../../../../core/services/hub-menu/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';
+import { pullPageTrigger } from '../../../../../testing/fake-gamepad';
+import { BALANCE } from '../../../config/balance.config';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { Scenes } from '../../../enums/scenes';
 import { LastRunLogDialogComponent } from '../../dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
@@ -59,6 +62,8 @@ function harness(options: {
         { provide: DialogService, useValue: {
             hasOpenDialogs: options.hasOpenDialogs ?? (() => false),
             open: options.openDialog ?? vi.fn(),
+            // No CDK pane: the menu is an overlay pane of its own.
+            inputPane: () => null,
         } },
         { provide: LibGamepadService, useValue: {
             registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
@@ -181,6 +186,59 @@ describe('hub menu — Bag counter', () => {
             expect(counter.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe('capacity.bag:7/20');
             expect(counter.querySelector('.sr-only')!.textContent!.trim()).toBe('capacity.aria.bag:7/20');
             expect(root.querySelectorAll('.item-entry')).toHaveLength(3);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * The Bag's rail shows the LT/RT (PgUp/PgDn) cue, so those page it — while
+ * the menu is open, with DOM focus left on the canvas (the menu never takes
+ * it), through `PageOwnerService`'s overlay pane.
+ */
+describe('hub menu — Bag pages', () => {
+    it('turns on PgDn and RT/LT with focus on the canvas, and not once the menu is shut', async () => {
+        // jsdom has no layout, so `pageSize="auto"` keeps its fallback window.
+        const page = BALANCE.cursorListWindow;
+        const bag = Array.from({ length: page * 2 + 2 }, (_, i) => ({ itemId: `item-${i}`, qty: 1 }));
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), bag });
+        const root = fixture.nativeElement as HTMLElement;
+        const pages = TestBed.inject(DialogPageInputService);
+        const first = () => root.querySelector('.item-entry .item-name')?.textContent?.trim();
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            await fixture.whenStable();
+            const bagRow = () =>
+                [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'Bag')!;
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(bagRow().disabled).toBe(false);
+            });
+            bagRow().click();
+            fixture.detectChanges();
+            expect(first()).toBe('item-0');
+            (document.activeElement as HTMLElement | null)?.blur();
+
+            const key = new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true });
+            document.body.dispatchEvent(key);
+            fixture.detectChanges();
+            expect(key.defaultPrevented).toBe(true);
+            expect(first()).toBe(`item-${page}`);
+            pullPageTrigger(pages, 1);
+            fixture.detectChanges();
+            expect(first()).toBe(`item-${page * 2}`);
+            pullPageTrigger(pages, -1);
+            fixture.detectChanges();
+            expect(first()).toBe(`item-${page}`);
+            expect(document.activeElement).toBe(document.body);
+
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            fixture.detectChanges();
+            const shut = new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true });
+            document.body.dispatchEvent(shut);
+            expect(shut.defaultPrevented).toBe(false);
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();

@@ -12,6 +12,7 @@ import { INPUT_ACTIONS } from '../../config/input-bindings.config';
 import { DialogPageInputService } from '../../../core/services/input/dialog-page-input.service';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { pullPageTrigger } from '../../../../testing/fake-gamepad';
 
 /**
@@ -362,16 +363,25 @@ describe('appPmdCursorList', () => {
             expect(windowStart()).toBe(PAGE + 1); // no longer bound
         });
 
-        it('LT/RT turn the focused list, and only while focus is in it', async () => {
+        it('LT/RT turn the list of the pane being driven, with focus anywhere in it', async () => {
             const pages = TestBed.inject(DialogPageInputService);
             pullPageTrigger(pages, 1);
             await press('Shift'); // settle, through the same path a key takes
             expect(windowStart()).toBe(PAGE + 1);
             expect(counter()).toBe('Page 2 / 3');
+            // Focus leaves the list (a tab, a filter, the canvas): the list
+            // still pages while its pane is the one input drives…
             (document.activeElement as HTMLElement).blur();
+            const release = TestBed.inject(DialogService).claimInput({ element: host, cancel: () => undefined });
             pullPageTrigger(pages, 1);
             await press('Shift');
-            expect(counter()).toBe('Page 2 / 3');
+            expect(counter()).toBe('Page 3 / 3');
+            expect(document.activeElement).toBe(document.body);
+            // …and with no pane at all, only a list holding focus is meant.
+            release();
+            pullPageTrigger(pages, -1);
+            await press('Shift');
+            expect(counter()).toBe('Page 3 / 3');
         });
     });
 

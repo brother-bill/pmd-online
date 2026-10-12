@@ -1011,10 +1011,11 @@ export class DungeonGroundMenuComponent {
             });
 
         // The triggers (DIALOG_PAGE_*), read off their analog travel by the
-        // one service every paged list shares. The list answers them itself
-        // only while DOM focus is inside it, which this menu's own cursor
-        // never needs — so this answers them the rest of the time, and
-        // stands down when the list would, so one pull is one page.
+        // one service every paged list shares. Outside any pane the list is
+        // a page owner only while DOM focus is inside it
+        // (`PageOwnerService`), which this menu's own cursor never needs —
+        // so this answers them the rest of the time, and stands down when
+        // the list would, so one pull is one page.
         this.pageInput
             .turns()
             .pipe(takeUntilDestroyed(this.destroyRef))
@@ -1169,9 +1170,12 @@ export class DungeonGroundMenuComponent {
 
         // The page keys come from the binding the bag's page cue is labelled
         // from (DIALOG_PAGE_*), so a remap cannot make the cue lie. Left
-        // alone when there is no page to turn.
+        // alone when there is no page to turn — or when the bag list already
+        // turned it: with focus in the list it is the page owner that
+        // answers (`PageOwnerService`), as it does for the triggers.
         const page = this.bindings.actionFor(event, DIALOG_PAGE_ACTIONS);
         if (page) {
+            if (event.defaultPrevented) return;
             if (this.turnPage(page === INPUT_ACTIONS.DIALOG_PAGE_NEXT ? 1 : -1)) {
                 event.preventDefault();
             }
