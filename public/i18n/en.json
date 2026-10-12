@@ -2404,9 +2404,7 @@
                 "unsealed": "{{origin}} · joined {{date}}",
                 "slot_lead": "leader",
                 "slot_party": "party member {{slot}}",
-                "slot_rest": "resting",
-                "holding": " Holding {{item}}.",
-                "actions_aria": "{{species}}, level {{level}}, {{slot}}, {{seal}}.{{held}} Open actions menu."
+                "slot_rest": "resting"
             },
             "menu": {
                 "title": "{{species}} · Lv {{level}}",
@@ -2482,9 +2480,6 @@
                 "dex-asc": "Dex number"
             },
             "free": {
-                "button": "Set free",
-                "selected": "{{count}} selected",
-                "select_aria": "Select {{species}} (Lv {{level}}) to set free",
                 "anchor_aria": "{{species}} anchors your story and cannot be set free",
                 "confirm_title": "Set them free?",
                 "confirm_body": "Set {{count}} Pokémon free? They leave your team for good.",
@@ -2494,7 +2489,12 @@
                 "done": "{{count}} Pokémon set free.",
                 "cancelled": "Nobody was set free.",
                 "refused_hero": "Your partner in this story cannot be set free — you woke up in that body.",
-                "refused_partner": "Your Partner cannot be set free. Some bonds are the story itself."
+                "refused_partner": "Your Partner cannot be set free. Some bonds are the story itself.",
+                "select": "Select",
+                "select_hint": "Select mode: press Pokémon to mark them, then Set free.",
+                "select_on": "Select mode on. Pressing a Pokémon marks it to set free.",
+                "select_off": "Select mode off. Marks cleared.",
+                "button_count": "Set free ({{count}})"
             },
             "prize": {
                 "held": "A shiny {{species}} is waiting at the register for a free roster place.",
@@ -2503,7 +2503,6 @@
                 "claimed": "✨ {{species}} was sent to Kangaskhan Storage.",
                 "no_room": "Your roster is still full — {{species}} will keep waiting."
             },
-            "list_label": "Roster rows. Up and down move between Pokémon, left and right between that row's controls.",
             "panel": {
                 "back": "Back to the list"
             },
@@ -2513,6 +2512,37 @@
             "give": {
                 "title": "Give a held item to {{species}}",
                 "empty": "No held items in the bag."
+            },
+            "party": {
+                "caption": "Party",
+                "label": "Your party. Left and right move between members; press one for its actions.",
+                "empty": "Nobody is in the party."
+            },
+            "box": {
+                "label": "Pokémon in storage. Arrow keys move between them; press one for its actions."
+            },
+            "cell": {
+                "name": "{{species}}, level {{level}}",
+                "shiny": "shiny",
+                "leader": "leading the party",
+                "party": "in party",
+                "registered": "registered",
+                "unregistered": "not registered",
+                "holding": "holding {{item}}",
+                "holding_stuck": "holding {{item}}, stuck fast",
+                "anchor": "anchors your story, cannot be set free",
+                "selected": "selected to set free",
+                "unselected": "not selected",
+                "join": ", "
+            },
+            "detail": {
+                "label": "Selected Pokémon",
+                "types": "Type",
+                "ability": "Ability",
+                "held": "Held",
+                "nothing": "Nothing",
+                "hint": "Move the cursor onto a Pokémon to see it here.",
+                "summary": "Lv {{level}} · {{types}} · {{seal}}"
             }
         },
         "yard": {

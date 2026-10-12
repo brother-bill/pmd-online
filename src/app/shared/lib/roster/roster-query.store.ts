@@ -45,7 +45,8 @@ export class RosterQueryStore {
     readonly page = this._page.asReadonly();
     readonly pageSize = this._pageSize.asReadonly();
     readonly sort = this._sort.asReadonly();
-    readonly filters = this._filters.asReadonly();
+    /** Lazy, because `_filters` is only built in the constructor (its base). */
+    readonly filters = computed(() => this._filters());
     readonly loading = this._loading.asReadonly();
 
     readonly rows = computed(() => this._result().rows);

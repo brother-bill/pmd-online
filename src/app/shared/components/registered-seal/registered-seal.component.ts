@@ -51,7 +51,9 @@ import { REGISTERED_LABEL_KEY, UNREGISTERED_LABEL_KEY } from '../../config/regis
                     stroke-dasharray="2 1.6" />
                 }
             </svg>
+            @if (!glyphOnly()) {
             <span class="label">{{ label() }}</span>
+            }
         </span>
     `,
     styles: [
@@ -94,6 +96,14 @@ export class RegisteredSealComponent {
 
     /** Does this Pokémon (or peer) carry the register's seal? */
     readonly registered = input.required<boolean>();
+
+    /**
+     * The rosette without the word, for a box cell too small to print it
+     * (`PokemonIconComponent`). Only where the word is said elsewhere — the
+     * cell's own accessible name and the detail pane beside it — because
+     * the glyph alone is the icon-only seal this component exists to avoid.
+     */
+    readonly glyphOnly = input(false);
 
     protected readonly label = computed(
         () =>
