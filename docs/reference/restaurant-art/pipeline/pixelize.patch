@@ -1,5 +1,5 @@
---- /tmp/pixelize-before-688.py	2026-09-25 07:48:38.888285446 -0400
-+++ ~/pokemon-assets/scripts/sheet/pixelize.py	2026-09-25 07:48:38.897341813 -0400
+--- a/scripts/sheet/pixelize.py	2026-09-25 07:48:38.888285446 -0400
++++ b/scripts/sheet/pixelize.py	2026-09-25 07:48:38.897341813 -0400
 @@ -111,7 +111,10 @@
  
  

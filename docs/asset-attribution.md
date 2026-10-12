@@ -14,7 +14,7 @@ material and fan contributions retain their own authorship and reuse terms.
 | `audio.json` | Every track in the captured `sound/manifest.json`, with its CDN path, title, embedded artist/composer/encoder tags and tag hash where served; unverified roles remain explicit. Plus hand-recorded rows (`evidence: "manual"` — today the café kitchen's nine `sound/battle/` stand-ins, each byte-checked against the pinned DumpAsset source), which the generator carries over |
 | `manual.json` | Runtime-referenced UI/feature images, menu/quiz music, menu/fanfare SFX and the dynamic battle-SFX prefix, with missing contributor roles and known provenance |
 | `evidence.json` | SHA-256 of the fetched manifests, or an explicit HTTP 404; network failures never count as absence |
-| `versions.lock.json` | The CDN's provenance stamp, preserved as fetched, including its dirty flags |
+| `versions.lock.json` | The CDN's provenance stamp, preserved as fetched, including its dirty flags. The one change: the pipeline checkout's absolute path (`root`, and any path under it) is written relative to that checkout (`scripts/assets/repo-relative.ts`). `src/public-files.spec.ts` fails on any absolute path in `public/` |
 
 Paths are relative to `https://assets.tahatime.com/`. Sprite `members` are
 animation names (covering their generated image/atlas/offset files); portrait

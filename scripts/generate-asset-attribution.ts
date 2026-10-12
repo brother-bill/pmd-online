@@ -8,6 +8,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { id3Credits, id3Size } from './assets/id3.ts';
+import { repoRelativeStamp } from './assets/repo-relative.ts';
 
 const CDN = 'https://assets.tahatime.com';
 const OUT = 'public/asset-attribution';
@@ -208,7 +209,8 @@ async function write(file: string, value: unknown): Promise<void> {
         await writeFile(`${OUT}/${file}`, `${JSON.stringify(value, null, 2)}\n`);
     }
 }
-await write('versions.lock.json', JSON.parse(stampText));
+// The CDN stamp names the operator's checkout by absolute path; public/ is served.
+await write('versions.lock.json', repoRelativeStamp(JSON.parse(stampText)));
 await write('spritecollab.json', {
     schemaVersion: 1, observedOn: new Date().toISOString().slice(0, 10), cdn: CDN,
     status: commits.length > 1 ? 'snapshot-conflict' : 'source-recorded-not-byte-verified',

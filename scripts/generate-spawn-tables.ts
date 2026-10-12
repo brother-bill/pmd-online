@@ -14,7 +14,7 @@
  *
  * Run: node --experimental-strip-types scripts/generate-spawn-tables.ts
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Dex } from '@pkmn/dex';
@@ -26,6 +26,7 @@ import {
     type ThemeTag,
 } from '../src/app/shared/config/dungeon-registry.ts';
 import { hasSprite } from '../src/app/shared/config/sprite-coverage.ts';
+import { readFaqSource } from './faq-source.ts';
 
 const MAX_SPRITE_ID = 1025;
 const POOL_MIN = 8;
@@ -165,7 +166,7 @@ interface EosSpawn {
     weight: number;
 }
 function parseEosSpawns(): Record<string, EosSpawn[]> {
-    const lines = readFileSync(join(scriptDir, '../docs/faq/dungeon-pokemon.txt'), 'utf8').split(/\r?\n/);
+    const lines = readFaqSource('dungeon-pokemon.txt').split(/\r?\n/);
     const out: Record<string, EosSpawn[]> = {};
     let key: string | null = null;
     let floors: readonly [number, number] | null = null;

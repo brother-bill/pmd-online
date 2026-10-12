@@ -1,6 +1,6 @@
 {
   "generated_at": "2026-07-16T07:36:27+00:00",
-  "root": "~/pokemon-assets",
+  "root": ".",
   "repos": {
     "PMDODump": {
       "remote": "git@github.com:audinowho/PMDODump.git",
