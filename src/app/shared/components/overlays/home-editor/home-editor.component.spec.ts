@@ -18,7 +18,7 @@ import { getFurnitureDef } from '../../../config/furniture-registry';
 import { BALANCE } from '../../../config/balance.config';
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../../../core/services/home/home-3d-capability';
 import { Home3dOverlayService } from '../../../../core/services/home/home-3d-overlay.service';
-import { HOME_RENDERER_STORAGE_KEY } from '../../../../core/services/home/home-renderer-preference.service';
+import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../../../../core/services/home/home-renderer-preference.service';
 import { FakeHomeSave as FakeSave, FakeEditorPad as FakePad } from '../../../../../testing/home-editor-fakes';
 import { ControlsDialogComponent } from '../../dialog/controls-dialog/controls-dialog.component';
 import {
@@ -1311,13 +1311,18 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
      * toggle's own tests start. `null` is a player who never chose, who gets
      * the default (3D, on a device that can).
      */
-    async function setup3d(opts: { enabled?: boolean; block?: Home3dDeviceBlock | null; stored?: '2d' | '3d' | null } = {}) {
+    async function setup3d(opts: {
+        enabled?: boolean;
+        block?: Home3dDeviceBlock | null;
+        stored?: '2d' | '3d' | null;
+        stocked?: { itemId: string; qty: number }[];
+    } = {}) {
         const stored = opts.stored === undefined ? '2d' : opts.stored;
         if (stored) localStorage.setItem(HOME_RENDERER_STORAGE_KEY, stored);
         // The flag ships on (step 3); "off" is the balance knob turned down for one test.
         (BALANCE as { home3dEnabled: boolean }).home3dEnabled = opts.enabled ?? true;
         const device = vi.fn(() => opts.block ?? null);
-        const ui = await setup([], {
+        const ui = await setup(opts.stocked ?? [], {
             open: false,
             providers: [{ provide: HOME_3D_DEVICE, useValue: device }],
         });
@@ -1419,6 +1424,28 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         ui.press('ArrowDown');
         ui.fixture.detectChanges();
         expect(ui.device).toHaveBeenCalledOnce();
+    });
+
+    it('docked, back (B / Escape) takes the 3D view down and stores nothing — the editor stays open, the piece in hand', async () => {
+        const ui = await setup3d({ stored: null, stocked: [{ itemId: 'table', qty: 1 }] });
+        expect(ui.home3d.isOpen()).toBe(true);
+        ui.fixture.componentRef.setInput('docked', true);
+        ui.fixture.detectChanges();
+        ui.store.select('table');
+        ui.fixture.detectChanges();
+        const preference = TestBed.inject(HomeRendererPreferenceService);
+        const setRenderer = vi.spyOn(preference, 'setRenderer');
+        const close = vi.spyOn(ui.home3d, 'close');
+        // B and Escape both reach `back()`; the docked copy's pad route
+        // needs the real full-view claim, which this module does not mount.
+        ui.fixture.componentInstance['back']();
+        expect(close).toHaveBeenCalledOnce();
+        expect(setRenderer).not.toHaveBeenCalled();
+        expect(preference.choice()).toBeNull();
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
+        expect(ui.home3d.isOpen()).toBe(false);
+        expect(ui.store.open()).toBe(true);
+        expect(ui.store.heldFurnitureId()).toBe('table');
     });
 
     it('reopens in 3D for a player who left it in 3D — on a device that can', async () => {
