@@ -126,9 +126,15 @@ async function render(
             {
                 provide: DialogService,
                 // `drivesInput` is what the shared tab strip asks before it
-                // answers a shoulder or its keyboard pair; a stub without it
-                // throws out of a document listener, where nothing catches.
-                useValue: { confirm: async () => confirm, drivesInput: () => true },
+                // answers a shoulder or its keyboard pair, and `inputPane`
+                // what a page key asks (PageOwnerService); a stub without
+                // them throws out of a document listener, where nothing
+                // catches. The dialog is the surface being driven.
+                useValue: {
+                    confirm: async () => confirm,
+                    drivesInput: () => true,
+                    inputPane: () => document.body,
+                },
             },
             { provide: StoryStateService, useValue: { speciesName: (s: string) => s } },
             { provide: TranslationService, useValue: transStub },
