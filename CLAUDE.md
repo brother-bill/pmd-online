@@ -128,10 +128,13 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     at `--workers=2` put 2.5 GB into swap and `chrome-headless-shell` took a
     SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
   - A spec that needs a genuinely cold page takes Playwright's own
-    `{ page }` and **says why in its header** (grep `COLD BOOT` — ten do:
-    the reload specs, `move-wheel`'s viewports, `ui-scale-probe`'s phone
-    and its three DPRs, `dungeon-run`, `quiz`, `zosma-party`'s two
-    players). Every one of those is a page load back on the bill.
+    `{ page }` and **says why in its header** (grep `COLD BOOT` — eight
+    files do: `persistence` (the reload), `move-wheel`'s viewports,
+    `ui-scale-probe`'s phone and its two fractional DPRs, `dungeon-run`,
+    `quiz`, the two first-entry cutscenes, `zosma-party`'s two players).
+    Every one of those is a page load back on the bill, so a new one is
+    folded into an existing boot where it can be (2026-10-13 merged
+    `mission-board` into `persistence` and five `move-wheel` boots into three).
   - **Zosma has one e2e, `zosma-party.spec.ts`**, on a local
     `apps/pmd-world` that `e2e/helpers/world-relay.ts` builds and starts
     (skipped in a checkout without one). The client reaches it through

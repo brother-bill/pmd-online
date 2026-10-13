@@ -114,8 +114,9 @@ describe('worldTextRaster — one texel per canvas pixel', () => {
 /**
  * R22: the render scale is device px per game px, measured from the canvas's
  * device box. These are the boxes the Playwright probe runs (the shared
- * page's 1280×720 at four DPRs), a full 1080p screen, a 125 % 1440p screen,
- * and the portrait phone, whose game is 2338 wide.
+ * page's 1280×720 at DPR 1, 1.25 and 1.5), its @2, which only this file and
+ * `speech-bubble.spec.ts` now cover, a full 1080p screen, a 125 % 1440p
+ * screen, and the portrait phone, whose game is 2338 wide.
  */
 describe('worldTextRaster — one texel per DEVICE pixel (R22)', () => {
     const SCREENS = [

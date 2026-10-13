@@ -33,12 +33,19 @@ import { expect, test } from '../helpers/fixtures';
  *   cap would part the canvas from the HUD. A resize is a real thing a player
  *   does, so measuring after `setViewportSize` is not a compromise — the
  *   fixture puts the viewport back for the next test.
- * - **World text at four DPRs** (R22): a chat bubble and the square's
+ * - **World text at three DPRs** (R22): a chat bubble and the square's
  *   labels, measured off the quad Phaser hands the GPU against the canvas's
  *   device-pixel box (`__pmdTestApi.worldTextPixelGrid()`). DPR 1 runs on
- *   the shared page. DPR 1.25, 1.5 and 2 are a COLD BOOT each, in a browser
+ *   the shared page. DPR 1.25 and 1.5 are a COLD BOOT each, in a browser
  *   of their own launched with `--force-device-scale-factor`, because
  *   nothing cheaper reaches the device box in chrome-headless-shell.
+ *   Those two are the fractional scales (Windows' 125 % and 150 %), where a
+ *   texel lands between device pixels if anything rounds wrong. DPR 2 was a
+ *   third browser and the slowest case in the file (10–17 s locally); its
+ *   arithmetic is `speech-bubble.spec.ts`'s "1280x720 @2" row and
+ *   `canvas-text.spec.ts`'s R22 block, against the real
+ *   `installDevicePixelCanvas`, and the seam it added — the compositor's
+ *   scale reaching the device box — is the one 1.25 and 1.5 already cross.
  *   Measured 2026-09-24: CDP's `Emulation.setDeviceMetricsOverride` (which
  *   is all Playwright's `deviceScaleFactor` context option sends, too)
  *   changes `devicePixelRatio` and leaves `device-pixel-content-box` at CSS
@@ -428,7 +435,7 @@ test.describe('world text at every DPR (R22)', () => {
         await measureWorldText(game.page, VIEWPORT, 1, LINE);
     });
 
-    for (const dpr of [1.25, 1.5, 2]) {
+    for (const dpr of [1.25, 1.5]) {
         test(`dpr ${dpr}: a chat bubble and the square labels draw one texel per device pixel, on one`, async ({
             playwright,
             launchOptions,
