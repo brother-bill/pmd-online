@@ -28,7 +28,13 @@ the Wonder Tile cure rule (`wonderTileCureLists`), traps (`TRAP_TABLE`),
 abilities (`PMD_ABILITY_EFFECTS`), IQ skills (`IQ_SKILLS`), items
 (`ITEM_REGISTRY` + `describeItem`), the rank ladder (`RANK_TIERS`), town
 features (`TOWN_FEATURES`), dungeon scale (`dungeon-registry`) and the
-implemented/blocked move split (`isMoveImplemented` over the gen-9 dex).
+implemented/blocked move split (`isMoveImplemented` over the gen-9 dex),
+the crafting stations and recipes (`CRAFT_STATIONS`, `CRAFT_RECIPES`), the
+biome haul (`BALANCE.crafting.haul`), the furniture sets (`FURNITURE_SETS`),
+what a party trade may carry (`TRADE_CATEGORY_RULES`), what the Trade Post
+lists (`isVaultEligible`, the contracts' rule — not `ItemDef.vaultEligible`),
+which rank badges have art, and where the first-clear level cap starts
+(`firstClearLevelCap` asked of every dungeon).
 A hand-kept list of 900 moves is wrong within a week and nothing tells you;
 a derived one cannot be.
 
@@ -50,6 +56,15 @@ stops agreeing with `BALANCE.dungeonZoomRequiresSpecs`.
 
 So a mechanic that ships turns a test red rather than leaving the page
 quietly lying. When that happens, move the row out — do not loosen the test.
+
+A few English names cannot be imported without dragging Angular or a 400 KB
+language pack into this chunk, so they are copied and fenced against the
+source instead: the town menu's rows (`HUB_MENU_ROWS`, against hub-menu's
+`MAIN_ROWS` and en.json), the crafting stations (`CRAFT_STATION_NAMES`) and
+the furniture sets (`FURNITURE_SET_NAMES` / `_EFFECTS`), both against
+en.json. The refresh of 2026-10-13 also pinned the claims it retired — "no
+game server in the middle", "no acknowledgement", "local calendar day" and
+the rest — so a revert of the prose fails the spec rather than shipping.
 
 ## Sources and accuracy
 
