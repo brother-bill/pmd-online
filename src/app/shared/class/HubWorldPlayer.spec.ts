@@ -64,6 +64,71 @@ afterEach(() => {
     TestBed.resetTestingModule();
 });
 
+/**
+ * `ready` is what a scene waits on (`DistrictScene.waitForPlayerInitialization`).
+ *
+ * It replaced a five-second poll of `player.sprite`: on a connection where
+ * the leader's sheet took longer than that, the square's `onCreate` threw
+ * with the camera still hidden and the map stayed black. So these pin the
+ * three ways the promise settles, and that elapsed time is not one of them.
+ */
+describe('HubWorldPlayer.ready', () => {
+    async function settledState(promise: Promise<void>): Promise<'pending' | 'resolved' | 'rejected'> {
+        let state: 'pending' | 'resolved' | 'rejected' = 'pending';
+        promise.then(() => { state = 'resolved'; }, () => { state = 'rejected'; });
+        // Several turns: the manifest await, the manager's, the caller's own.
+        for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+        return state;
+    }
+
+    it('stays pending for as long as the sheet is in flight, then resolves with the sprites built', async () => {
+        vi.useFakeTimers();
+        try {
+            const f = mount(true);
+            f.fake.flush(); // the manifest lands; the atlas is now in flight
+            await vi.advanceTimersByTimeAsync(60_000);
+            expect(await settledState(f.player.ready)).toBe('pending');
+            expect(f.player.isReady()).toBe(false);
+
+            f.fake.flush();
+            await f.player.ready;
+            expect(f.player.isReady()).toBe(true);
+            expect(f.player.sprite).toBeDefined();
+            f.player.destroy();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('resolves when the scene shuts down before the manifest lands, with no walker built', async () => {
+        const f = mount(true);
+        f.events.emit('shutdown');
+        // No flush: an aborted loader pass never emits `complete`.
+        expect(await settledState(f.player.ready)).toBe('resolved');
+        expect(f.player.isReady()).toBe(false);
+        expect(f.fake.sprites).toHaveLength(0);
+    });
+
+    it('resolves when the scene shuts down with the atlas still in flight', async () => {
+        const f = mount();
+        f.fake.deferLoads(true);
+        await Promise.resolve(); // manifest done, atlas load now in flight
+        f.events.emit('shutdown');
+        expect(await settledState(f.player.ready)).toBe('resolved');
+        expect(f.player.isReady()).toBe(false);
+    });
+
+    it('rejects with the load\'s own error when the manifest never arrives', async () => {
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const f = mount(true);
+        f.fake.seedJson('pokemon_0025_manifest', null);
+        f.fake.flush();
+        await expect(f.player.ready).rejects.toThrow('Manifest not found for Pokemon 0025');
+        expect(f.player.isReady()).toBe(false);
+        expect(logged).toHaveBeenCalledWith('Failed to initialize HubWorldPlayer:', expect.any(Error));
+    });
+});
+
 describe('HubWorldPlayer teardown', () => {
     it('cannot initialize or reattach when a manifest completes after shutdown', async () => {
         const f = mount(true);

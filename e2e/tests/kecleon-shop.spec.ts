@@ -1,6 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { enterDungeon } from '../helpers/boot';
+import { KECLEON_SHOP_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
 
 /**
  * In-dungeon Kecleon shop e2e (doc 30 §1.3): stand a stall around the leader
@@ -236,8 +237,11 @@ test.describe('a Kecleon shop underfoot (doc 30 §1.3)', () => {
         try {
             await game.skipWithoutAssets();
 
-
-            await enterDungeon(page);
+            // A pinned floor, not a fresh `Math.random()` one: the stall needs
+            // clear ground two tiles every way from the spawn, or the carpet's
+            // edge can have rock on one side and a wild Pokémon on the other
+            // (`KECLEON_SHOP_RUN_SEED`, guarded by `e2e-floor-seeds.spec.ts`).
+            await enterDungeon(page, 'tiny-woods', { seed: KECLEON_SHOP_RUN_SEED });
 
             await page.waitForFunction(
                 () => {

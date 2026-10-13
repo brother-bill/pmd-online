@@ -990,16 +990,21 @@ export abstract class DistrictScene extends BaseScene {
         });
     }
 
+    /**
+     * Wait for the walker's own load, for as long as it takes.
+     *
+     * This polled `player.sprite` for five seconds and then threw. The load
+     * is a manifest, an AnimData file and an atlas off the CDN, so on a slow
+     * connection (or a loaded CI runner) the bound ran out first, `onCreate`
+     * rejected with the camera still at alpha 0, and the map stayed black
+     * with the walker arriving a moment later into a scene nobody finished
+     * building. `HubWorldPlayer.ready` settles on the load itself: built,
+     * retired by a shutdown, or failed with the loader's own error.
+     */
     protected async waitForPlayerInitialization(): Promise<void> {
-        const maxWait = 5000;
-        const pollInterval = 50;
-        let waited = 0;
-        while (!this.player?.sprite && waited < maxWait) {
-            if (!this.scene.isActive()) return;
-            await new Promise(resolve => setTimeout(resolve, pollInterval));
-            waited += pollInterval;
-        }
-        if (!this.player?.sprite && this.scene.isActive()) {
+        const player = this.player;
+        await player?.ready;
+        if (!player?.sprite && this.scene.isActive()) {
             throw new Error(`${this.descriptor.key} player sprite failed to initialize`);
         }
     }
