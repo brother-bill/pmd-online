@@ -1059,7 +1059,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "PKMN Mystery Dungeon font (public/fonts/PKMN-Mystery-Dungeon.ttf, in this repository)"
+                                    "text": "Pixel Operator font (public/fonts/PixelOperator.ttf)"
                                 }
                             ],
                             "fields": [
@@ -1067,7 +1067,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Author",
                                     "value": [
                                         {
-                                            "text": "David Fens, 2013, built with FontStruct"
+                                            "text": "Jayvee Enaguas (HarvettFox96), 2009–2018; version 2018.10.04-1"
                                         }
                                     ]
                                 },
@@ -1075,7 +1075,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Licence or terms",
                                     "value": [
                                         {
-                                            "text": "FontStruct Non-Commercial License, as the font's own metadata states: FontStruct's \"Non-Commercial Software End User License Agreement 1.0\", whose §2.3 forbids redistributing the font and §2.6 forbids serving it as a web font"
+                                            "text": "CC0 1.0 Universal; full text in public/fonts/LICENSE.txt"
                                         }
                                     ]
                                 },
@@ -1083,8 +1083,8 @@ export const CREDITS: CreditsData = {
                                     "label": "Source",
                                     "value": [
                                         {
-                                            "text": "https://fontstruct.com/fontstructions/show/877600",
-                                            "href": "https://fontstruct.com/fontstructions/show/877600"
+                                            "text": "https://www.dafont.com/pixel-operator.font",
+                                            "href": "https://www.dafont.com/pixel-operator.font"
                                         }
                                     ]
                                 }
