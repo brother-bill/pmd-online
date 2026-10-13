@@ -6887,6 +6887,32 @@
         "results": {
             "lootStored": "📦 Bag was full — sent to storage:",
             "lootOwed": "🧺 No room left — waiting for you in the square:"
+        },
+        "reward": {
+            "thanks": {
+                "client": {
+                    "1": "Thank you, {{player}} — truly. Please, take this for your team!"
+                },
+                "rescued": {
+                    "1": "Th-thank you for coming to find me!"
+                },
+                "rescue": {
+                    "1": "You came all that way for us… Thank you, {{player}}!",
+                    "2": "We'll never forget it. Please, take this with our thanks."
+                }
+            },
+            "handout": {
+                "item": "{{giver}} offers you a reward: {{item}}!",
+                "items": "{{giver}} offers you a reward: {{item}} x{{count}}!",
+                "money": "{{giver}} offers you a reward: {{amount}} Poké!",
+                "rp": "{{giver}} vouches for your team: {{amount}} rank points!"
+            },
+            "handout_anon": {
+                "item": "A reward for your team: {{item}}!",
+                "items": "A reward for your team: {{item}} x{{count}}!",
+                "money": "A reward for your team: {{amount}} Poké!",
+                "rp": "Your team earns {{amount}} rank points!"
+            }
         }
     },
     "species": {

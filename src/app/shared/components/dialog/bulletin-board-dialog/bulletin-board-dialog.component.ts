@@ -57,6 +57,9 @@ import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.compon
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import { missionBoardView } from '../../../lib/missions/mission-status';
+import { claimRewardScene } from '../../../lib/missions/claim-reward-scene';
+import { RewardSceneService } from '../../../../core/services/story/reward-scene.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 
 /**
  * One posting on the board, whichever tab pinned it up.
@@ -751,6 +754,8 @@ export class BulletinBoardDialogComponent {
     private readonly progression = inject(ProgressionService);
     private readonly storyQuestService = inject(StoryQuestService);
     private readonly trans = inject(TranslationService);
+    private readonly rewardScene = inject(RewardSceneService);
+    private readonly crashReports = inject(CrashReportService);
 
     /** A1-8 wrongness posting text (null = no note this open). */
     protected readonly wrongnessNote = signal<string | null>(null);
@@ -1029,33 +1034,43 @@ export class BulletinBoardDialogComponent {
         void this.sync.completeBoardMission(doc.boardDate, doc.id);
         this.sync.markDirty();
 
-        // Make-room step BEFORE the outro (owner, 2026-09-12): the case he
-        // hit is a reward handed over inside a cutscene he could not skip,
-        // so the "discard or leave it" panel has to come first. Anything
-        // that fitted was already placed silently and this is a no-op; a
-        // grant the player leaves undecided stays owed for the hub drain,
-        // so the outro below plays either way.
+        // Make-room step BEFORE the reward scene (owner, 2026-09-12): the
+        // case he hit is a reward handed over inside a cutscene he could not
+        // skip, so the "discard or leave it" panel has to come first.
+        // Anything that fitted was already placed silently and this is a
+        // no-op; a grant the player leaves undecided stays owed for the hub
+        // drain, so the scene below plays either way.
         await this.grants.drain({ interactive: true });
 
-        // Story quests write their flags and play the outro (doc 05 §3)
-        if (mission.kind === 'story') {
-            const quest = getStoryQuest(mission.id.replace(/^story-/, ''));
-            if (quest) {
-                // Read inside the lock: the RP award above and the notice
-                // flags written on board open are profile writes too, and a
-                // spread of a stale flag map would undo them.
-                await this.save.mutateProfile(current => {
-                    const storyFlags = { ...current.storyFlags };
-                    for (const flag of quest.setsFlags) storyFlags[flag] = true;
-                    return { patch: { storyFlags }, result: null };
-                });
-                this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
-                    StoryTextDialogComponent,
-                    { data: { lines: quest.outro } },
-                );
-            }
+        // Story quests write their flags (doc 05 §3)
+        const quest =
+            mission.kind === 'story'
+                ? getStoryQuest(mission.id.replace(/^story-/, ''))
+                : undefined;
+        if (quest) {
+            // Read inside the lock: the RP award above and the notice
+            // flags written on board open are profile writes too, and a
+            // spread of a stale flag map would undo them.
+            await this.save.mutateProfile(current => {
+                const storyFlags = { ...current.storyFlags };
+                for (const flag of quest.setsFlags) storyFlags[flag] = true;
+                return { patch: { storyFlags }, result: null };
+            });
         }
         await this.refresh();
+
+        // The reward scene (owner brief 2026-10-13): the client steps up,
+        // thanks the team and hands over what was paid above — a story
+        // quest's outro is read inside it. Everything is already paid, so
+        // the scene grants nothing. The board closes first, because the
+        // scene is staged on the map behind it.
+        const scene = claimRewardScene(mission, quest?.outro);
+        if (scene) {
+            this.dialogRef.close();
+            await this.rewardScene
+                .play(scene)
+                .catch(this.crashReports.reportRejection('board/reward-scene'));
+        }
 
         for (const tier of crossed) {
             this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
