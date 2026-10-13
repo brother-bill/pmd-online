@@ -17,6 +17,7 @@ import { SheetLoaderService } from '../../shared/lib/dungeon/sheets/sheet-loader
 import { getFurnitureDef, type FurnitureDef } from '../../shared/config/furniture-registry';
 import type { PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
 import { ThreeQualitySettingService } from '../../shared/lib/three/three-quality.service';
+import { home3dCursorRect, home3dPiece, home3dPieceTop } from './home-3d-layout';
 import { Home3dScene } from './home-3d-scene';
 import { Home3dViewComponent } from './home-3d-view.component';
 
@@ -32,6 +33,7 @@ describe('Home3dViewComponent mount notification', () => {
     const hostRoom = signal<RoomLayout | undefined>(undefined);
     const heldDef = signal<FurnitureDef | null>(null);
     const itemUnderCursor = signal<PlacedItem | undefined>(undefined);
+    const cursor = signal({ x: 0, y: 0 });
     const previewAt = vi.fn();
     const observe = vi.fn();
     const disconnect = vi.fn();
@@ -62,6 +64,7 @@ describe('Home3dViewComponent mount notification', () => {
         hostRoom.set(undefined);
         heldDef.set(null);
         itemUnderCursor.set(undefined);
+        cursor.set({ x: 0, y: 0 });
         translate.instant.mockImplementation((key: string) => key);
         game.loop.callback = originalStep;
         game.canvas.style.visibility = 'visible';
@@ -79,7 +82,7 @@ describe('Home3dViewComponent mount notification', () => {
                     provide: HomeEditorStore,
                     useValue: {
                         room,
-                        cursor: signal({ x: 0, y: 0 }),
+                        cursor,
                         heldDef,
                         heldFurnitureId: computed(() => heldDef()?.id ?? null),
                         itemUnderCursor,
@@ -289,6 +292,64 @@ describe('Home3dViewComponent mount notification', () => {
         await render(walk.fixture);
         expect(setHighlight).toHaveBeenCalled();
         expect(setHighlight).not.toHaveBeenCalledWith('rug-1');
+        walk.fixture.destroy();
+    });
+
+    it('empty-handed, snaps the cursor to the piece under it and names it over its top; never in walk mode', async () => {
+        const table: PlacedItem = { instanceId: 'table-1', furnitureId: 'table', x: 2, y: 2, rot: 0, layer: 'object' };
+        const layout: RoomLayout = { id: 'main', w: 8, h: 6, placed: [table] };
+        room.set(layout);
+        cursor.set({ x: 3, y: 3 });
+        itemUnderCursor.set(table);
+        const setCursor = vi.spyOn(Home3dScene.prototype, 'setCursor');
+        const toCanvas = vi.spyOn(Home3dScene.prototype, 'toCanvas').mockReturnValue({ x: 120.4, y: 80.6 });
+        const { fixture } = view(false);
+        await render(fixture);
+        const el = fixture.nativeElement as HTMLElement;
+        const component = fixture.componentInstance as unknown as { updateNameChip(): void };
+        // The table's whole 2 x 2 footprint, from its anchor, not the cursor's cell.
+        expect(setCursor.mock.lastCall![0]).toEqual({
+            rect: home3dCursorRect(layout, table, 2, 2),
+            cells: { x: 2, y: 2, w: 2, h: 2 },
+            target: 'table-1',
+            valid: true,
+            ghost: null,
+        });
+        component.updateNameChip();
+        fixture.detectChanges();
+        expect(toCanvas.mock.lastCall![0]).toEqual(home3dPieceTop(home3dPiece(layout, table)!));
+        const chip = el.querySelector<HTMLElement>('.name-chip')!;
+        expect(chip.textContent?.trim()).toBe(getFurnitureDef('table')!.nameKey);
+        expect(chip.getAttribute('aria-hidden')).toBe('true');
+        expect([chip.style.left, chip.style.top]).toEqual(['120px', '81px']);
+        // A still frame words nothing again.
+        const worded = translate.instant.mock.calls.length;
+        component.updateNameChip();
+        expect(translate.instant.mock.calls.length).toBe(worded);
+        // Behind the lens: no chip.
+        toCanvas.mockReturnValueOnce(null);
+        component.updateNameChip();
+        fixture.detectChanges();
+        expect(el.querySelector('.name-chip')).toBeNull();
+
+        // A piece in hand: its own footprint at the cursor, no piece named.
+        heldDef.set(getFurnitureDef('table')!);
+        fixture.detectChanges();
+        component.updateNameChip();
+        fixture.detectChanges();
+        expect(setCursor.mock.lastCall![0]).toMatchObject({ cells: { x: 3, y: 3, w: 2, h: 2 } });
+        expect(setCursor.mock.lastCall![0]?.target).toBeUndefined();
+        expect(el.querySelector('.name-chip')).toBeNull();
+        fixture.destroy();
+
+        // Walk mode: no cursor, so nothing goes see-through, and no name chip.
+        heldDef.set(null);
+        const walk = view(true);
+        await render(walk.fixture);
+        expect(setCursor).toHaveBeenLastCalledWith(null);
+        (walk.fixture.componentInstance as unknown as { updateNameChip(): void }).updateNameChip();
+        walk.fixture.detectChanges();
+        expect((walk.fixture.nativeElement as HTMLElement).querySelector('.name-chip')).toBeNull();
         walk.fixture.destroy();
     });
 

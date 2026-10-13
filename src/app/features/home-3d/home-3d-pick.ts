@@ -169,5 +169,7 @@ export function home3dOpaqueAt(hit: THREE.Intersection): boolean {
     // v runs up the picture; the mask's rows run down it.
     const x = Math.min(mask.width - 1, Math.max(0, Math.floor(uv.x * mask.width)));
     const y = Math.min(mask.height - 1, Math.max(0, Math.floor((1 - uv.y) * mask.height)));
-    return mask.alpha[y * mask.width + x] / 255 >= material.alphaTest;
+    // The GPU's cut is the texel's alpha times the opacity against
+    // `alphaTest`; a see-through piece scales both (`Home3dRoom.setSeeThrough`).
+    return (mask.alpha[y * mask.width + x] / 255) * material.opacity >= material.alphaTest;
 }

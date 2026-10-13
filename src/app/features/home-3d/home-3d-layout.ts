@@ -8,7 +8,7 @@ import {
     propDrawBox,
     shadowBox,
 } from '../../shared/lib/home/furniture-draw';
-import { roomDoor, surfaceHostAt, type Cell, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
+import { itemAt, roomDoor, surfaceHostAt, type Cell, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
 import { gridToWorld, worldToGrid, type WorldGrid } from '../../shared/lib/three/grid-world';
 import {
     isOutdoorRoom,
@@ -602,4 +602,73 @@ export function home3dCursorRect(room: Home3dRoomShape, cell: Cell, w: number, h
     const to = gridToWorld(shell.grid, cell.x + Math.max(1, w), cell.y + Math.max(1, h));
     if (cell.y <= 0 && !shell.outdoors) return { surface: 'wall', u0: from.x, u1: to.x, v0: 0, v1: shell.faceHeight };
     return { surface: 'floor', u0: from.x, u1: to.x, v0: from.z, v1: to.z };
+}
+
+/** A block of cells: `w` x `h` from (`x`, `y`). */
+export interface Home3dCells {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+}
+
+/** The empty-handed cursor: where its outline goes, the cells it covers, and the piece it is on. */
+export interface Home3dEmptyHandCursor {
+    readonly rect: Home3dCursorRect;
+    readonly cells: Home3dCells;
+    /** The piece under the cursor (`itemAt`), or null over bare floor. */
+    readonly instanceId: string | null;
+}
+
+/**
+ * The cursor with empty hands is a POINTER, as the 2D editor's is
+ * (`plot.scene.ts`): over a piece it outlines that piece's WHOLE footprint,
+ * turned as it stands — the piece `itemAt` finds, which is what Lift and
+ * Put away take — and over bare floor the one cell. The registry's rows,
+ * as `itemAt`'s are.
+ */
+export function home3dEmptyHandCursor(room: RoomLayout, cell: Cell): Home3dEmptyHandCursor {
+    const item = itemAt(room, cell);
+    const def = item ? getFurnitureDef(item.furnitureId) : undefined;
+    if (!item || !def) return { rect: home3dCursorRect(room, cell, 1, 1), cells: { ...cell, w: 1, h: 1 }, instanceId: null };
+    const size = rotatedFootprint(def, item.rot);
+    return {
+        rect: home3dCursorRect(room, item, size.w, size.h),
+        cells: { x: item.x, y: item.y, w: size.w, h: size.h },
+        instanceId: item.instanceId,
+    };
+}
+
+/**
+ * The placed pieces whose footprint shares a cell with `cells`: what stands
+ * AT the cursor (the piece it outlines, the host under a tabletop piece, a
+ * blocker), as against what stands in front of it.
+ */
+export function home3dPiecesOn(room: RoomLayout, cells: Home3dCells, defs: Home3dDefLookup = getFurnitureDef): Set<string> {
+    const on = new Set<string>();
+    for (const item of room.placed) {
+        const def = defs(item.furnitureId);
+        if (!def) continue;
+        const size = rotatedFootprint(def, item.rot);
+        if (item.x < cells.x + cells.w && cells.x < item.x + size.w && item.y < cells.y + cells.h && cells.y < item.y + size.h) on.add(item.instanceId);
+    }
+    return on;
+}
+
+/**
+ * The top of a piece as drawn, at its middle: a card's or box's top edge,
+ * a decal's centre. The name chip stands on it.
+ */
+export function home3dPieceTop(piece: Home3dPiece): { readonly x: number; readonly y: number; readonly z: number } {
+    switch (piece.kind) {
+        case 'card':
+        case 'turnaround':
+            return { x: piece.x, y: piece.y + piece.h, z: piece.z };
+        case 'box':
+            return { x: piece.x, y: piece.y + piece.height, z: piece.z };
+        case 'wall':
+            return { x: piece.x, y: piece.y + piece.h / 2, z: piece.z };
+        case 'floor':
+            return { x: piece.x, y: piece.y, z: piece.z };
+    }
 }
