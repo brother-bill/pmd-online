@@ -23,6 +23,27 @@ combat starts on the same turn engine.
   flee-and-chase (boss teleports across arena at HP thresholds), or
   add-waves. Defined per-entry via an optional `bossScript` field in the
   registry.
+- **Which scene plays** (owner brief 2026-10-13) is a keyed table,
+  `BOSS_ENCOUNTERS` in `shared/config/boss-encounters.config.ts`:
+  dungeon id → `{ first, revisit }`, each an encounter script (an `intro`
+  and an `outro`, both functions of the cutscene context — stage, script,
+  party). A bespoke scene is a row there; `dungeon.scene.ts` never names a
+  dungeon. The shared guardian template (`boss-cutscene.ts`, "You have come
+  here to destroy me!" … "PREPARE TO PERISH", then the 1,000 Poké chest) is
+  every guardian's `revisit`, and the `first` of any dungeon without its own
+  scene. **Bidoof (Tiny Woods) keeps the template on its first battle** —
+  that is the joke — with the `bidoof-savings` ripple choice in its outro,
+  asked on that battle only. Mewtwo and Lugia have bespoke firsts (doc 15
+  A1-7, A1-9); the rest of Act 1 is listed with the template as its first
+  until its own scene lands.
+  - *First or revisit* is decided once, at run start: a dungeon already
+    cleared (`ProgressService.isCleared`) or whose first encounter is on
+    record (story flag `bossFirstMet.<id>`) is a revisit. The flag is
+    written when a first encounter's guardian falls, and back-filled at run
+    start for a clear that predates it. A lost first battle is not a clear,
+    so the retry plays the first scene again.
+  - **Raids and the pit always play the template.** A raid wears its source
+    dungeon's id, but it is not that dungeon's story guardian.
 - **Victory:** clear cutscene → rewards (money, rank points per doc 04, first-
   clear item) → next dungeon unlocked → return to hub. **Defeat:** standard
   dungeon-fail rules (§4 collapse).

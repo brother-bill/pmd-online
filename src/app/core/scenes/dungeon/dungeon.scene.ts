@@ -223,16 +223,10 @@ import { GhostStepQueue } from '../../../shared/lib/dungeon/ghost-step-queue';
 import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../../../shared/lib/dungeon/item-throw-animation';
 import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-animation';
 import { itemThrowPath } from '../../../shared/lib/dungeon/turn-system/item-throw-path';
-import {
-    playBossIntro,
-    playBossOutro,
-    bossCutsceneCast,
-    BIDOOF_SAVINGS_CHOICE_ID,
-} from './boss-cutscene';
-import type { BossCutsceneContext, CutsceneActor } from './boss-cutscene';
-import { playLugiaIntro, playLugiaOutro } from './lugia-cutscene';
-import type { LugiaCutsceneContext } from './lugia-cutscene';
-import { playMewtwoIntro, playMewtwoOutro } from './mewtwo-cutscene';
+import { bossCutsceneCast } from './boss-cutscene';
+import type { BossCutsceneContext, BossEncounterContext, CutsceneActor } from './boss-cutscene';
+import { bossEncounterScript, bossFirstMetFlag, bossVisitFor } from '../../../shared/config/boss-encounters.config';
+import type { BossEncounterScript, BossVisit } from '../../../shared/config/boss-encounters.config';
 import { GraypatchRoom, chooseGraypatchRoom } from './graypatch-room';
 import {
     WeatherOverlayLayer,
@@ -866,6 +860,12 @@ export class DungeonScene extends BaseScene {
      * rebuild keeps the answer rather than asking again.
      */
     private bossStoryBeat: Promise<DueStoryBeat | null> | null = null;
+    /**
+     * First visit or revisit (boss-encounters.config.ts), decided once at
+     * run start from the save — never from `bossIntroDone`, which is per
+     * boss-floor visit. Never rejects.
+     */
+    private bossVisit: Promise<BossVisit> = Promise.resolve('revisit');
     /** Live boss HP/positions captured across a mid-fight floor rebuild. */
     private bossCarry: { id: string; position: GridPosition; hp: number }[] | null = null;
     /**
@@ -967,6 +967,8 @@ export class DungeonScene extends BaseScene {
         // Latched before the roster read, so a failed read never leaves the
         // previous visit's cap standing.
         this.firstClearCap = await this.resolveFirstClearCap();
+        // Not awaited: only the boss floor needs the answer.
+        this.bossVisit = this.decideBossVisit();
 
         // The saved leader decides which sprite/species the player runs as
         try {
@@ -10080,6 +10082,52 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * Whether this run meets its guardian for the first time. A raid or the
+     * pit is never a story guardian, so it is always a revisit (and gets the
+     * template). A clear from before the `bossFirstMet` flag existed gets
+     * the flag here, so the record says what the save already proves.
+     */
+    private async decideBossVisit(): Promise<BossVisit> {
+        const def = this.run.dungeon();
+        if (!def || !this.isStoryGuardianRun()) return 'revisit';
+        let cleared = false;
+        try {
+            await this.progress.whenLoaded();
+            cleared = this.progress.isCleared(def.id);
+            const flag = bossFirstMetFlag(def.id);
+            const firstMet = await this.saveService.getStoryFlag(flag);
+            if (cleared && !firstMet) await this.saveService.setStoryFlag(flag);
+            return bossVisitFor({ cleared, firstMet });
+        } catch (error) {
+            // An unreadable record never strands a player in a scene: fall
+            // back to whatever the clear list said.
+            this.crashReports.reportRejection('dungeon/boss-visit')(error);
+            return bossVisitFor({ cleared, firstMet: false });
+        }
+    }
+
+    /**
+     * A raid wears a real dungeon's id to borrow its tileset and spawn
+     * table, but it is not that dungeon's story guardian; the pit's guardian
+     * descends rather than clears. Neither plays a story scene.
+     */
+    private isStoryGuardianRun(): boolean {
+        return !this.run.isRaid() && !this.run.isPit();
+    }
+
+    /** The encounter this boss floor plays (boss-encounters.config.ts). */
+    private async bossEncounterFor(
+        ctx: BossEncounterContext,
+    ): Promise<{ script: BossEncounterScript; visit: BossVisit }> {
+        const visit = await this.bossVisit;
+        const storyGuardian = this.isStoryGuardianRun();
+        return {
+            script: bossEncounterScript(ctx.dungeonId, visit, { storyGuardian }),
+            visit,
+        };
+    }
+
+    /**
      * The bout's authored team, on the mat's EAST spawn slots — the mirror
      * of the entrant's west ones, which is the whole fairness promise of
      * dojo-arena-builder made concrete. Opponents are ordinary enemies (not
@@ -10652,7 +10700,7 @@ export class DungeonScene extends BaseScene {
     // ─── Cinematic boss interaction (doc 03 §1, full variant) ───
 
     /** Shared context handed to the boss cutscene script. */
-    private async buildBossCutsceneCtx(): Promise<BossCutsceneContext | null> {
+    private async buildBossCutsceneCtx(): Promise<BossEncounterContext | null> {
         const def = this.run.dungeon();
         const arena = this.bossArena;
         const player = this.player;
@@ -10701,6 +10749,10 @@ export class DungeonScene extends BaseScene {
             walkAlliesTo: center => this.walkAlliesToFlank(center),
             walkInTarget,
             bossTile,
+            // The stage a bespoke encounter may reach for (Lugia's gray sea).
+            scene: this,
+            setGraypatch: on => this.setGraypatch(on),
+            healGraypatch: ms => this.healGraypatch(ms),
         };
     }
 
@@ -10903,16 +10955,6 @@ export class DungeonScene extends BaseScene {
                 },
             });
         });
-    }
-
-    /** Lugia's bespoke finale needs the scene + graypatch on top of the ctx. */
-    private lugiaCtx(ctx: BossCutsceneContext): LugiaCutsceneContext {
-        return {
-            ...ctx,
-            scene: this,
-            setGraypatch: on => this.setGraypatch(on),
-            healGraypatch: ms => this.healGraypatch(ms),
-        };
     }
 
     /**
@@ -11258,13 +11300,8 @@ export class DungeonScene extends BaseScene {
                 ...bossCutsceneFlanks(ctx.walkInTarget, this.bossFlankCount()),
             ]);
             try {
-                if (ctx.dungeonId === 'surrounded-sea') {
-                    await playLugiaIntro(this.lugiaCtx(ctx));
-                } else if (ctx.dungeonId === 'western-cave') {
-                    await playMewtwoIntro(ctx);
-                } else {
-                    await playBossIntro(ctx);
-                }
+                const { script } = await this.bossEncounterFor(ctx);
+                await script.intro(ctx);
             } finally {
                 // Own the whole presentation cast, including a stand-in whose
                 // asset load finished late and an actor left by a failed beat.
@@ -11339,23 +11376,21 @@ export class DungeonScene extends BaseScene {
             // The party stands where the fight left it.
             this.openBossScene(ctx, null);
 
-            // Raids skip the authored guardian outros for the same reason
-            // they skip the story beats: the scripted scene is about meeting
-            // that legendary for the first time in the story, which a weekly
-            // raid is not. They get the generic victory beat instead.
-            const dungeonId = this.run.isRaid() ? '' : ctx.dungeonId;
-            if (dungeonId === 'surrounded-sea') {
-                await playLugiaOutro(this.lugiaCtx(ctx));
-            } else if (dungeonId === 'western-cave') {
-                await playMewtwoOutro(ctx);
-            } else {
-                const picks = await playBossOutro(ctx);
-                const savings = picks[BIDOOF_SAVINGS_CHOICE_ID];
-                if (savings) {
-                    await this.storyState.setChoice(BIDOOF_SAVINGS_CHOICE_ID, savings);
-                }
+            // The same encounter the intro played: raids and the pit get the
+            // template (bossEncounterFor), for the same reason they skip the
+            // story beats — a weekly raid is not meeting that legendary in
+            // the story.
+            const { script, visit } = await this.bossEncounterFor(ctx);
+            const picks = await script.outro(ctx);
+            for (const [choiceId, option] of Object.entries(picks ?? {})) {
+                await this.storyState.setChoice(choiceId, option);
             }
             await this.recordBossStoryBeat();
+            // The first encounter is on record: a save whose clear never
+            // lands (or predates the table) still never replays it.
+            if (visit === 'first') {
+                await this.saveService.setStoryFlag(bossFirstMetFlag(ctx.dungeonId));
+            }
         } catch (error) {
             this.logger.error('Boss outro cutscene failed', error);
         } finally {

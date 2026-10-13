@@ -46,17 +46,25 @@ looking. Doc 35 §4 is the table of exactly which, and by how much._
 
 _Status column updated 2026-07-12 (Sprint A implementation pass)._
 
+The three boss-floor scenes below (A1-2, A1-7, A1-9) are rows of the
+boss-encounter table, `BOSS_ENCOUNTERS` in
+`shared/config/boss-encounters.config.ts` (doc 03 §1): each dungeon
+has a `first` and a `revisit` scene. Every guardian's revisit is the shared
+template; Bidoof's first IS the template (owner, 2026-10-13); every Act 1
+guardian without a scene of its own yet is listed with the template as its
+first, so a new first-visit scene is a one-row change.
+
 | # | Scene id | Where | Tier | Status |
 |---|---|---|---|---|
 | A1-1 | `awakening` | the beach (`BeachIntroScene`), between the quiz and the first square entry | S | ✅ rebuilt 2026-10-13 as the beach cold open (`core/scenes/beach-intro/`); placeholder backdrop pending art |
-| A1-2 | `bidoof-gauntlet` | dungeon 1 boss floor | S | ✅ keyed + `bidoof-savings` choice |
+| A1-2 | `bidoof-gauntlet` | dungeon 1 boss floor | S | ✅ keyed + `bidoof-savings` choice (first battle only; revisits get the plain template) |
 | A1-3 | `alakazam-intro` | hub, after dungeon 1 | E | ✅ keyed + rewritten (grounded lines, townsfolk react — 2026-07-12 feedback) |
 | A1-4 | `guild-induction` | hub guild station, after A1-3 | E | ✅ built (primitive placeholder interior, labelled on-screen; swap for a Tiled set) |
 | A1-5 | `first-graypatch` | dungeon 3, floor 3 (injected room) | E | ✅ built (`graypatch-room.ts`: room-transition state machine over the generated layout — music cut + desat overlay in-room, 2s silence hole + one Partner line on exit; unit-tested) |
 | A1-6 | `vignette-bell` | evening hill, after dungeon 4 | E | ✅ built (bell prop = glyph placeholder; 'hill' Tiled anchor overridable) |
-| A1-7 | `mewtwo` | dungeon 5 boss floor | H | ✅ built (`mewtwo-cutscene.ts`: full Testing-mood replacement — no longer splices into the guardian comedy template) |
+| A1-7 | `mewtwo` | dungeon 5 boss floor | H | ✅ built (`mewtwo-cutscene.ts`: full Testing-mood replacement — no longer splices into the guardian comedy template). First visit only; revisits play the template |
 | A1-8 | `wrongness-canceled-escort` | bulletin board, after dungeon 6 unlock | A | ✅ built (pinned paper note on the daily board: request → next open cancellation (writes `spine.act1.wrongness-1`) → gone; e2e-verified) |
-| A1-9 | `lugia` | dungeon 10 boss floor | S | ✅ built (`lugia-cutscene.ts`; whole-arena tint fallback for the graypatch) |
+| A1-9 | `lugia` | dungeon 10 boss floor | S | ✅ built (`lugia-cutscene.ts`; whole-arena tint fallback for the graypatch). First visit only; revisits play the template |
 
 Coded Q arcs (Whismur 1–2, Magnemite outlaw + Torchic escort 3–4, roaming
 beasts 7–9) run unchanged on the quest runtime; their only Sprint A work is
@@ -169,6 +177,10 @@ comedy register. Sprint A work is surgical:
     dungeon 3+ board notices (doc 13 §8 table) — none authored in Sprint A
     beyond the flag existing.
 - **No staging changes.** The scene is the house style; touch nothing else.
+- **First battle only** (owner, 2026-10-13): Bidoof keeps the template on
+  the first battle because it is the joke. The choice is asked there and
+  nowhere else; a revisit plays the plain template with the classic chest
+  (`BOSS_ENCOUNTERS['tiny-woods']`).
 
 reads: (existing boss-floor trigger). writes: existing flags +
 `spine.act1.bidoof`, the ripple above.
