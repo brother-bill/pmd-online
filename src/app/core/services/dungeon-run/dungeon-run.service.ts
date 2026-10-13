@@ -40,6 +40,7 @@ import {
     getDojoRuleset,
     type DojoBout,
 } from '../../../shared/config/dojo.config';
+import { tutorialDungeonDef } from '../../../shared/config/tutorial.config';
 import { TownRecordsService } from '../town-records/town-records.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
 
@@ -268,6 +269,7 @@ export class DungeonRunService {
     private readonly _runSeed = signal<number>(0);
     /** Endless-mode state (pit-config): 0 = not a pit run. */
     private readonly _pitFloor = signal(0);
+    private readonly _tutorial = signal(false);
     /** Weekly-raid state (raid-config): the ISO week key, or null. */
     private readonly _raidWeekKey = signal<string | null>(null);
     /** Dojo state (dojo-config): the bout id being fought, or null. */
@@ -335,16 +337,17 @@ export class DungeonRunService {
     readonly onBossFloor = this._onBossFloor.asReadonly();
     readonly isActive = computed(() => this._dungeon() !== null);
     readonly isPit = computed(() => this._pitFloor() > 0);
+    readonly isTutorial = computed(() => this._tutorial());
     readonly isRaid = computed(() => this._raidWeekKey() !== null);
     readonly isDojo = computed(() => this._dojoBoutId() !== null || this._sparring() !== null);
 
     /**
      * Which entry rule governs this run's levels. Only an `'expedition'` —
      * a registry dungeon entered as itself, rescues and party runs included —
-     * takes the first-clear cap (doc 02 §3.1); the pit, a raid and the dojo
-     * keep their own.
+     * takes the first-clear cap (doc 02 §3.1); the other modes never take it.
      */
     capRunKind(): CapRunKind {
+        if (this.isTutorial()) return 'tutorial';
         if (this.isPit()) return 'pit';
         if (this.isRaid()) return 'raid';
         if (this.isDojo()) return 'dojo';
@@ -387,6 +390,7 @@ export class DungeonRunService {
         this._hostFirstClear = false;
         this._dungeon.set(def);
         this._onBossFloor.set(false);
+        this._tutorial.set(false);
         this._pitFloor.set(0);
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(null);
@@ -412,6 +416,7 @@ export class DungeonRunService {
         if (!bout) return false;
         this._dungeon.set(dojoDungeonDef(bout));
         this._onBossFloor.set(false);
+        this._tutorial.set(false);
         this._pitFloor.set(0);
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(bout.id);
@@ -500,6 +505,7 @@ export class DungeonRunService {
         if (!def) return false;
         this._dungeon.set(def);
         this._onBossFloor.set(false);
+        this._tutorial.set(false);
         this._pitFloor.set(0);
         this._dojoBoutId.set(null);
         this._sparring.set(null);
@@ -509,6 +515,18 @@ export class DungeonRunService {
         this._partyRun.set(this._partyPresent);
         this.resetRested(false);
         return true;
+    }
+
+    /** Enter the solo, authored tutorial without missions or an expedition cap. */
+    startTutorialRun(runSeed?: number): void {
+        this.endRun();
+        this._joinFloor = null;
+        this._dungeon.set(tutorialDungeonDef());
+        this._tutorial.set(true);
+        this._dojoUnrestricted.set(false);
+        this._runSeed.set(this.seedForNewRun(runSeed));
+        this._partyRun.set(this._partyPresent);
+        this.resetRested(false);
     }
 
     /** The ISO week key of the active raid run (null outside a raid). */
@@ -528,7 +546,8 @@ export class DungeonRunService {
      * - no run at all (we're in town — the hub answer),
      * - a DOJO bout or a SPAR: both are authored, seated matches. A bout is
      *   a solo ladder fight and a spar's seats were agreed in the lobby, so
-     *   neither has a seat for someone who just walked in.
+     *   neither has a seat for someone who just walked in,
+     * - the solo, authored tutorial.
      *
      * The mission plan is retained: a late joiner needs the same physical
      * objectives before the floor snapshot tells it which are already done.
@@ -536,7 +555,7 @@ export class DungeonRunService {
      * under the same cap as the party it is rejoining.
      */
     describeForParty(floor: number): RunStartPayload | null {
-        if (this.isDojo()) return null;
+        if (this.isDojo() || this.isTutorial()) return null;
         const def = this._dungeon();
         if (!def) return null;
         const dungeonId = this.isPit() ? PIT_ID : this.isRaid() ? RAID_ID : def.id;
@@ -553,6 +572,7 @@ export class DungeonRunService {
     startPitRun(runSeed?: number): void {
         this._dungeon.set(pitSegmentDef(1));
         this._onBossFloor.set(false);
+        this._tutorial.set(false);
         this._pitFloor.set(1);
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(null);
@@ -592,6 +612,7 @@ export class DungeonRunService {
     endRun(): void {
         this._dungeon.set(null);
         this._onBossFloor.set(false);
+        this._tutorial.set(false);
         this._pitFloor.set(0);
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(null);
@@ -790,8 +811,9 @@ export class DungeonRunService {
         return enemyLevelForFloor(this.dl(), floorNumber, this.totalFloors());
     }
 
-    /** Regular floors in the active dungeon (the pit is endless — no ramp). */
+    /** Run depth: tutorial floor plus room; the pit is endless with no ramp. */
     totalFloors(): number {
+        if (this.isTutorial()) return 2;
         return this._dungeon()?.floors ?? MIN_DUNGEON_FLOORS;
     }
 
@@ -803,8 +825,8 @@ export class DungeonRunService {
 
     /** Whether stepping on this floor's stairs leads to the boss arena. */
     stairsLeadToBoss(currentFloor: number): boolean {
-        // A dojo arena has no stairs at all — nothing to route.
-        if (this.isDojo()) return false;
+        // Dojo arenas have no stairs; tutorial stairs lead to the authored room.
+        if (this.isDojo() || this.isTutorial()) return false;
         if (this.isPit()) return isPitBossFloor(currentFloor + 1);
         const def = this._dungeon();
         return !!def && currentFloor >= def.floors;
@@ -824,6 +846,7 @@ export class DungeonRunService {
      * its EoS-authentic `level` when set. Omit `floor` for the whole-dungeon pool.
      */
     buildEnemyPool(floor?: number): WeightedPokemonConfig[] {
+        if (this.isTutorial()) return [];
         const def = this._dungeon();
         if (!def) return [];
         const table = DUNGEON_SPAWN_TABLES[def.id] ?? [];
