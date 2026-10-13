@@ -34,6 +34,7 @@
         "generate:credits": "node --experimental-strip-types scripts/generate-credits.ts",
         "validate:credits": "node --experimental-strip-types scripts/generate-credits.ts --check",
         "generate:asset-attribution": "node --experimental-strip-types scripts/generate-asset-attribution.ts",
+        "verify:spritecollab-bytes": "node --experimental-strip-types scripts/verify-spritecollab-bytes.ts",
         "test:asset-attribution": "node --experimental-strip-types --test scripts/assets/*.spec.ts",
         "test:lint-rules": "node --test eslint-rules/*.test.mjs",
         "measure:sprite-load": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-sprite-load.ts",
