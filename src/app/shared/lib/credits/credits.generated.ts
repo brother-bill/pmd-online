@@ -1,6 +1,6 @@
 // GENERATED FILE — DO NOT EDIT BY HAND.
 //
-// Source: THIRD_PARTY_NOTICES.md and public/asset-attribution/{spritecollab,audio,manual}.json,
+// Source: THIRD_PARTY_NOTICES.md and public/asset-attribution/{spritecollab,spritecollab-bytes,audio,manual}.json,
 // through `buildCredits` (notice-credits.ts). Regenerate with `pnpm run generate:credits`;
 // `notice-credits.spec.ts` fails when this file and its sources disagree.
 
@@ -31,7 +31,7 @@ export const CREDITS: CreditsData = {
                     "kind": "text",
                     "text": [
                         {
-                            "text": "Each licence below was read from the project's own repository or site on 2026-10-12. Where none could be found, the entry says so."
+                            "text": "Each licence below was read from the project's own repository or site on 2026-10-12, and PixelLab's terms on 2026-10-13. Where none could be found, the entry says so."
                         }
                     ]
                 }
@@ -812,7 +812,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "Music from Red/Blue Rescue Team, Explorers of Sky and Rescue Team DX"
+                                    "text": "Music and jingles from Red/Blue Rescue Team, Explorers of Sky and Rescue Team DX, including the title menu's and the personality quiz's themes"
                                 }
                             ],
                             "fields": [
@@ -845,7 +845,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "Title-menu theme (feature/main-menu/002-TopMenuTheme.mp3)"
+                                    "text": "Menu and fanfare sound effects (sound/menu/, sound/fanfare/Item.ogg, NewArea.ogg), the menu cursor and the menu border"
                                 }
                             ],
                             "fields": [
@@ -853,7 +853,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Author",
                                     "value": [
                                         {
-                                            "text": "Artist tag: @ShinxHijinx"
+                                            "text": "Byte-identical to files in PMDO's DumpAsset (the border is a crop of one, pixel-identical)"
                                         }
                                     ]
                                 },
@@ -861,7 +861,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Licence or terms",
                                     "value": [
                                         {
-                                            "text": "No licence known"
+                                            "text": "As PMDO's art above: no reuse licence granted"
                                         }
                                     ]
                                 },
@@ -878,7 +878,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "Menu and fanfare sound effects, the cursor, UI and title art, district paintings"
+                                    "text": "District paintings (feature/district/, except the café facade)"
                                 }
                             ],
                             "fields": [
@@ -886,7 +886,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Author",
                                     "value": [
                                         {
-                                            "text": "Byte-matched to PMDO's DumpAsset where the record says so. Otherwise unknown"
+                                            "text": "Rendered from PMDO's ground maps (DumpAsset Data/Ground)"
                                         }
                                     ]
                                 },
@@ -894,7 +894,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Licence or terms",
                                     "value": [
                                         {
-                                            "text": "No licence known"
+                                            "text": "As PMDO's art above: no reuse licence granted"
                                         }
                                     ]
                                 },
@@ -903,6 +903,114 @@ export const CREDITS: CreditsData = {
                                     "value": [
                                         {
                                             "text": "public/asset-attribution/manual.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Title paintings (feature/main-menu/1.png to 6.png), also seen in the title film"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Author",
+                                    "value": [
+                                        {
+                                            "text": "Rescue Team DX's main-menu artwork, identified by what they show: the official site uses five of the six as \"Main Menu art\". Which copy was downloaded is not recorded"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Licence or terms",
+                                    "value": [
+                                        {
+                                            "text": "The original games' rights holders. No licence"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Source",
+                                    "value": [
+                                        {
+                                            "text": "public/asset-attribution/manual.json, "
+                                        },
+                                        {
+                                            "text": "the official site's record",
+                                            "href": "https://mysterydungeonwiki.com/wiki/Meta:Rescue_Team_DX_Official_Website_%28TPCi%29"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Town square painting (feature/hub-world/5327.png), also seen in the title film"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Author",
+                                    "value": [
+                                        {
+                                            "text": "Pokémon Square from Red Rescue Team, ripped by Mario's fan for The Spriters Resource. Ours is a pixel-identical crop of that sheet"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Licence or terms",
+                                    "value": [
+                                        {
+                                            "text": "The original games' rights holders. No licence"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Source",
+                                    "value": [
+                                        {
+                                            "text": "https://www.spriters-resource.com/game_boy_advance/pokemonmysterydungeonredrescueteam/asset/5327/",
+                                            "href": "https://www.spriters-resource.com/game_boy_advance/pokemonmysterydungeonredrescueteam/asset/5327/"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Stadium Rave (sound/custom/stadium-rave.mp3), the Stadium's song"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Author",
+                                    "value": [
+                                        {
+                                            "text": "\"Stadium Rave A\" by Mark Governor, a production-library cue from APM Music (the one heard in SpongeBob SquarePants). Identified by matching the recording; the served file carries no tags"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Licence or terms",
+                                    "value": [
+                                        {
+                                            "text": "APM Music's library licence, which this project does not hold. No licence"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Source",
+                                    "value": [
+                                        {
+                                            "text": "public/asset-attribution/manual.json, "
+                                        },
+                                        {
+                                            "text": "https://archive.org/details/tvtunes_19937",
+                                            "href": "https://archive.org/details/tvtunes_19937"
                                         }
                                     ]
                                 }
@@ -1028,6 +1136,391 @@ export const CREDITS: CreditsData = {
                         },
                         {
                             "text": "). The lines are this game's own (story.guardian.*). The scene's idea is credited to its author."
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "heading": "Generated art",
+            "blocks": [
+                {
+                    "kind": "text",
+                    "text": [
+                        {
+                            "text": "Some of the game's art was made for this project with AI image generators. It is listed here so nobody takes it for hand-drawn work, or for PMDO's. Where a generator was given PMDO objects as style references, those objects keep the terms in the table above."
+                        }
+                    ]
+                },
+                {
+                    "kind": "text",
+                    "text": [
+                        {
+                            "text": "PixelLab ("
+                        },
+                        {
+                            "text": "https://pixellab.ai",
+                            "href": "https://pixellab.ai"
+                        },
+                        {
+                            "text": ") is an AI pixel-art generator. Its "
+                        },
+                        {
+                            "text": "terms of service",
+                            "href": "https://pixellab.ai/termsofservice"
+                        },
+                        {
+                            "text": " (last updated 2025-11-23) give its output to whoever made it and ask for no credit. §1.3: \"You own the copyrights to your creations, permitting usage for both commercial and non-commercial purposes with no need for permission.\" §3.3: \"You retain ownership of any content you create using PixelLab. You are free to use, modify, and distribute the outputs from our tools for any purpose, except for training other models without our explicit permission.\" The terms draw no line between free and subscription output. §4 binds every use to the use restrictions of the "
+                        },
+                        {
+                            "text": "Open RAIL-M licence",
+                            "href": "https://github.com/CompVis/stable-diffusion/blob/main/LICENSE"
+                        },
+                        {
+                            "text": ". The credit here is given anyway."
+                        }
+                    ]
+                },
+                {
+                    "kind": "entries",
+                    "entries": [
+                        {
+                            "work": [
+                                {
+                                    "text": "Furniture: the 2026-10-04 collection (fifteen themed sets, extras and large pieces), its second batch, the crafted pieces and the long rug"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled from PMDO objects"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "154"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/ on the CDN, listed in src/app/shared/config/furniture-registry.ts"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Furniture that used to draw a labelled square (aquarium, bed, bookshelf, lamps, paintings, window and 24 more)"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled from PMDO objects"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "30"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Crafting stations (workbench, anvil, spinning wheel, loom, sewing machine, potter's wheel, tool rack)"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "7"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Starter tents, one per starter species"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "16"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/Tent_*"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Turnaround sheets for the 3D home walk"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, from each piece's own 2D sheet"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "22"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/Turn2_*, Turn4_*, Turn8_*"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Wardrobe accessories (hats, glasses, scarves and more)"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, redrawn as pixel rows in the game's code"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "48"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "src/app/shared/lib/wardrobe/, from docs/art/wardrobe-src/"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Item icons: crafting materials and tools, mega stones, evolution items, TM discs, café dishes"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "136"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "item/ on the CDN"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Rank badges, Normal to Master"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "6"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "item/Rank_Badge_*"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Spinda's Café furniture, kitchen stations and stove"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "An AI image generator, recorded only as \"imagegen\" (the prompts were written for Retro Diffusion's RD Plus). The model is not recorded"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "21"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/, sources in docs/reference/restaurant-art/"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Spinda's Café facade"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Generated by the project's operator. The tool is not recorded"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "feature/district/restaurant-facade.png"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "kind": "text",
+                    "text": [
+                        {
+                            "text": "No 3D model made with a generator is in the game. Tripo is planned for a few pieces and parked (design doc 58)."
                         }
                     ]
                 }
@@ -1242,7 +1735,6 @@ export const CREDITS: CreditsData = {
             "Sugi",
             "Sunny",
             "SuperFabbioGuy",
-            "SuperLean23",
             "Tacocoa",
             "Tainted#3886",
             "TawnySoup",
@@ -1265,7 +1757,7 @@ export const CREDITS: CreditsData = {
             "ZoZoBab",
             "◥θ┴θ◤"
         ],
-        "unnamed": 28
+        "unnamed": 26
     },
     "assetRoles": [
         {
@@ -1277,7 +1769,6 @@ export const CREDITS: CreditsData = {
         {
             "role": "artist",
             "names": [
-                "@ShinxHijinx",
                 "Arata Iiyoshi",
                 "Atsuhiro Ishizuna",
                 "Hideki Sakamoto",
@@ -1294,6 +1785,7 @@ export const CREDITS: CreditsData = {
                 "Hideki Sakamoto",
                 "Keisuke Ito",
                 "Ken-ichi Saito",
+                "Mark Governor",
                 "Yoshihiro Maeda"
             ]
         },
@@ -1301,6 +1793,18 @@ export const CREDITS: CreditsData = {
             "role": "encoder",
             "names": [
                 "Rat +_+"
+            ]
+        },
+        {
+            "role": "publisher",
+            "names": [
+                "APM Music"
+            ]
+        },
+        {
+            "role": "ripper",
+            "names": [
+                "Mario's fan"
             ]
         }
     ]
