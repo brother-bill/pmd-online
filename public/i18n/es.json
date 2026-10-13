@@ -208,6 +208,7 @@
         "title": "Mapa del mundo",
         "list": "Mapa del mundo, {{total}} lugares",
         "close": "Cerrar el mapa",
+        "loading": "Cargando el mapa…",
         "routes": "{{count}} ruta(s)",
         "node_name": ", {{name}}. {{details}}",
         "short": {

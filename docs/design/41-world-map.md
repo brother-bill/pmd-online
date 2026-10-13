@@ -8,6 +8,15 @@ art decision and needs no code.** The art keys of §9 are wired
 behind a per-asset load check, so W2 is an upload, not a code change. Audited
 against `main` @ `38110cd`.
 
+**W2 art: PUBLISHED.** The fourteen keys have been live on
+`assets.tahatime.com` since 2026-10-04 07:46 UTC (`last-modified`). Checked
+2026-10-13 (fleet job #2841): all fourteen answer 200 and are byte-identical
+to the package below, and the backdrop's ETag (R2's MD5) matches the file.
+`sea.png`, `sky.png` and `marker-party.png` 404, as intended. The paragraph
+below is the 2026-10-04 state, kept for its provenance.
+Since 2026-10-13 the overlay also never shows the placeholder as the first
+frame when the art exists: see §9 W2 "Loading".
+
 **W2 art package: committed, staged, NOT published (fleet job #2070,
 2026-10-04).** The fourteen runtime PNGs — `backdrop.png`, `node-frame.png`
 and the twelve emblems — are in the repo at
@@ -558,10 +567,14 @@ geometry would be noise.
 | `marker-party.png` 24×32 | ~1 KB |
 | **total** | **~210 KB**, once, cached |
 
-Loaded lazily on the map's first open (via `AssetService.getAssetUrl`, the
-path `personality-quiz-overlay.component.ts:176` already takes for a DOM
-background), never by the preloader — the title sequence's budget (doc 40 §1)
-must not grow for a screen the player may not open this session.
+Loaded via `AssetService.getAssetUrl`, never by the preloader — the title
+sequence's budget (doc 40 §1) must not grow for a screen the player may not
+open this session. _Revised 2026-10-13:_ it was lazy on the map's first
+open, which made the first open the placeholder followed by the painting
+(owner: "very jarring"). The square now starts it as it comes up
+(`HubWorldScene.onDistrictReady`). The title sequence still pays nothing,
+and the 64 KB actually shipped has usually landed by the time the player
+reaches the gate.
 
 ---
 
@@ -938,6 +951,26 @@ publication is outstanding.**
   `aws s3 cp` and the 200-check are in the package README. (3) Optionally,
   a generator pass over the same briefs, if the owner wants that look
   instead; the previews and `verify.mjs` work unchanged on its output.
+  _(2) was done on 2026-10-04 — see the status at the top of this doc._
+
+**Loading (2026-10-13, owner: "it first shows a weird simplistic drawing of
+the map and then the map image loads and overlays on top").** Each open
+draws ONE picture (`WorldMapArtView` in the overlay):
+
+- `WorldMapArtService.status` is `loading` until the backdrop and node frame
+  have **decoded** (`img.decode()`, not bare `onload`) and every emblem has
+  settled. It is `ready` after that, and `missing` the moment the backdrop
+  fails.
+- While it is `loading`, the overlay shows a dim panel in the stage's rect
+  with three pulsing pips (`role="status"`, "Loading the map…"), and nothing
+  else: no landmass, no nodes, no card. Escape and B still close it.
+- On `ready` it freezes a snapshot of what has decoded and reveals it.
+  The art layer, the nodes and the card fade in together over 200 ms, and
+  not at all when the art was already decoded at open. On `missing`, or
+  after `BALANCE.worldMapArtWaitMs` (4 s), it reveals the CSS placeholder.
+- Nothing that decodes after the reveal is drawn until the **next** open. The
+  placeholder is never swapped for the painting under the player, and an
+  emblem disc is never swapped for its emblem either.
 
 ### W3 — motion and polish
 

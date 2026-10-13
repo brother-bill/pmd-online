@@ -3067,6 +3067,14 @@ export const BALANCE = {
      * `hub-station-reach.spec.ts` are both measured against.
      */
     walkUpPromptRadiusPx: 56,
+    /**
+     * How long the world map (doc 41) holds its loading panel for the
+     * painting before it opens on the CSS placeholder instead. The art is
+     * ~64 KB and `WorldMapArtService` starts it when the square comes up, so
+     * this only bites on a slow or dead CDN. A painting that lands later
+     * shows on the NEXT open — it is never swapped in under the player.
+     */
+    worldMapArtWaitMs: 4000,
     /** `HubWorldPlayer`'s walk pace, world px a second (≈ 10 cells/s at 16 px). The café shift derives from it. */
     walkerWalkPxPerSecond: WALKER_WALK_PX_PER_SECOND,
     /**
