@@ -28,6 +28,18 @@ describe('home cold start', () => {
         expect(coldStartAtHome(snapshot, state, [campaign])).toBe(true);
     });
 
+    it('respects push rest and dismissal limits for a plaza summons', () => {
+        const pushed = defineCampaign({ ...campaign, beats: [
+            { id: 'summons', home: { kind: 'station', id: 'guild' }, spawn: 'plaza' },
+        ] });
+        const snapshot = { ...emptyGateSnapshot(), beats: new Set([HOME_ARRIVAL_BEAT]) };
+        expect(coldStartAtHome(snapshot, emptyCampaignsRecord(), [pushed])).toBe(false);
+        expect(coldStartAtHome(snapshot, { rest: 1, byId: {} }, [pushed])).toBe(true);
+        expect(coldStartAtHome(snapshot, {
+            rest: 0, byId: { 'arrival-test': { deferred: { summons: 3 } } },
+        }, [pushed])).toBe(true);
+    });
+
     it('leaves an unflagged summon waiting for the walk east', () => {
         const pushed = defineCampaign({ ...campaign, beats: [{ id: 'summon', home: { kind: 'station', id: 'guild' } }] });
         const snapshot = { ...emptyGateSnapshot(), beats: new Set([HOME_ARRIVAL_BEAT]) };

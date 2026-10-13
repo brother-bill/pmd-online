@@ -9,6 +9,7 @@ function setup(beats = ['square.plot']) {
         partner: { species: 'Squirtle', dexNo: 7, name: 'Partner' },
     });
     const scene = {
+        stagingGeneration: 1,
         storyState: { hasBeat: async (id: string) => beats.includes(id), markBeat },
         buildStoryScript: vi.fn(async () => script),
         scene: { isActive: () => true },
@@ -38,6 +39,16 @@ describe('PlotScene welcome persistence', () => {
         const { scene, play, markBeat } = setup(beats);
         await play();
         expect(scene.runStoryScene).not.toHaveBeenCalled();
+        expect(markBeat).not.toHaveBeenCalled();
+    });
+
+    it('does not stamp a welcome after the same scene restarts during dialogue', async () => {
+        const { scene, play, markBeat } = setup();
+        scene.sayStory.mockImplementationOnce(async () => {
+            scene.stagingGeneration += 1;
+            return {};
+        });
+        await play();
         expect(markBeat).not.toHaveBeenCalled();
     });
 

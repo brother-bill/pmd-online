@@ -42,6 +42,14 @@ export const ACT1_CAMPAIGN = defineCampaign({
             dismissible: false,
         },
         {
+            // The welcome is scene-owned, never a town summons; legacy completion stays valid.
+            id: 'home.arrival',
+            requires: { kind: 'beat', beat: 'square.plot' },
+            home: { kind: 'district', id: Scenes.Plot },
+            pushAt: [],
+            required: false,
+        },
+        {
             // A1-2. The boss fight IS the beat — nothing to dismiss.
             id: 'act1.bidoof',
             home: { kind: 'boss', dungeonId: 'tiny-woods' },

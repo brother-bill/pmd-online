@@ -713,10 +713,11 @@ export class PlotScene extends DistrictScene {
 
     /** The grant gate also supports saves made before the tutorial handoff existed. */
     private async maybeWelcomeHome(): Promise<void> {
+        const visit = this.stagingGeneration;
         if (await this.storyState.hasBeat(HOME_ARRIVAL_BEAT)) return;
         if (!(await this.storyState.hasBeat('square.plot'))) return;
         const script = await this.buildStoryScript('original');
-        if (!script || !this.scene.isActive()) return;
+        if (!script || !this.scene.isActive() || visit !== this.stagingGeneration) return;
         await this.homeDeeds.healGrantedPlot();
         const road = this.exitRects.get('hub');
         if (!road) return;
@@ -735,7 +736,9 @@ export class PlotScene extends DistrictScene {
                     say: lines => this.sayStory(lines),
                 });
                 // A scene interrupted by leaving the plot still owes its welcome.
-                if (this.scene.isActive()) await this.storyState.markBeat(HOME_ARRIVAL_BEAT);
+                if (this.scene.isActive() && visit === this.stagingGeneration) {
+                    await this.storyState.markBeat(HOME_ARRIVAL_BEAT);
+                }
             },
             homeArrivalAnimations(script),
         );
