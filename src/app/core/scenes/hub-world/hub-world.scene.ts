@@ -109,6 +109,7 @@ import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-sta
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { ChatService } from '../../services/chat/chat.service';
 import { TeamNameService } from '../../services/team/team-name.service';
+import { WorldMapArtService } from '../../services/world-map/world-map-art.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import type { StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
@@ -227,6 +228,7 @@ export class HubWorldScene extends DistrictScene {
     private readonly homeDeeds = inject(HomeDeedsService);
     private readonly chat = inject(ChatService);
     private readonly teamNames = inject(TeamNameService);
+    private readonly worldMapArt = inject(WorldMapArtService);
 
     /** The F3 gallery's preview stage while this visit is live (doc 30 §4). */
     private galleryStage: HubGalleryStage | null = null;
@@ -497,6 +499,10 @@ export class HubWorldScene extends DistrictScene {
         );
 
         this.input.keyboard?.on('keydown-ENTER', () => void this.openDungeonSelect());
+        // The gate's world map waits for its painting before it shows
+        // anything (doc 41), so fetch it now, while the player walks over —
+        // ~64 KB, once a session; every later call is a no-op.
+        this.worldMapArt.ensureLoaded();
         if (isDevMode()) this.setupDevZoomKeys();
 
         // Reload → rejoin (doc 10 §2). The hub is where this runs, not boot:

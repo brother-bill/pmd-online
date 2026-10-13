@@ -7,9 +7,9 @@ already asks for. Nothing in `src/` changed. The overlay and
 `WorldMapArtService` already swap each placeholder for its file once that
 file decodes, and they keep the CSS placeholder for any file that 404s.
 
-**Status: committed and verified here. STAGED ONLY — NOT PUBLISHED.** None
-of these files is on `assets.tahatime.com` yet, so the live game still
-draws the W1 placeholders. Publication is the owner's upload (§Publication).
+**Status: PUBLISHED.** All fourteen files have been on `assets.tahatime.com`
+since 2026-10-04 07:46 UTC. On 2026-10-13 each key answered 200 with these
+exact bytes. (Until then this line said "staged only".)
 
 ## Provenance
 
@@ -187,7 +187,7 @@ Check three things at ×3:
 Clear the override afterwards with `?assets=` or the F3 menu's
 "clear & reload". The override persists in localStorage.
 
-## Publication (the owner's step — NOT done here)
+## Publication (done 2026-10-04)
 
 `feature/` is the hand-managed prefix: no ingest category, no manifest and
 no `validate:content` row. The keys are unversioned (no `?v=`), so do not
@@ -206,8 +206,8 @@ for k in backdrop node-frame $(ls feature/world-map/emblem | sed 's/\.png$//;s/^
 done
 ```
 
-Each key currently returns 404. Cloudflare may have cached those misses,
-so if a key still 404s after the upload, purge
+Before that upload each key returned 404. Cloudflare may have cached those
+misses, so if a key still 404s after an upload, purge
 `https://assets.tahatime.com/feature/world-map/*`.
 
 No app deploy is needed: the next time a player opens the map, each probe
