@@ -59,7 +59,12 @@ const VIEWPORTS = [
     // The other half of the report. An iPad's long/short ratio clamps to
     // 16:9, so touch emulation gives the same container a window does.
     { label: '768x1024 iPad portrait', width: 768, height: 1024, touch: true },
-    { label: '1920x1080', width: 1920, height: 1080, touch: false },
+    // No 1920x1080 case (dropped 2026-10-13, a cold boot of its own). It is
+    // the design size, the one box every panel is authored for, and it is
+    // wider AND taller in design px than the 360x780 phone's 1000x562, which
+    // makes every assertion here strictly easier: less wrapping, more height,
+    // bigger tap targets. `ui-scale.config.spec.ts` holds its arithmetic,
+    // and `quiz.spec.ts` answers the desktop quiz through these options.
 ] as const;
 
 async function reachTheQuiz(page: Page): Promise<void> {
@@ -175,7 +180,7 @@ for (const vp of VIEWPORTS) {
 
             // .menu-region can scroll — the safety valve for a box too short
             // to hold the pair, which a real phone's device-aspect canvas
-            // strip is. At these three sizes nothing should need it: every
+            // strip is. At these sizes nothing should need it: every
             // answer must be inside the scroll region AND a real tap target.
             expect(region, '.menu-region not rendered').not.toBeNull();
             const problems = await page.evaluate(() => {
