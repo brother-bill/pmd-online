@@ -55,3 +55,23 @@ python3 pipeline/bin/repo_relative.py < pipeline/versions.lock.json > /tmp/versi
 ```
 
 This is a write to the production bucket, so it happens only on the owner's go-ahead.
+
+## Source font wiring prepared under the recovery lease
+
+`credits-generated.patch` is the generator's exact output for the final
+Pixel Operator notices, preserving current main's newer provenance.
+`wiki-font-reference.patch` updates the wiki's source citation. Both pass
+`git apply --check` from the app root. The worker's lease incorrectly names
+`shared/config/credits.generated.ts` instead of the actual
+`shared/lib/credits/credits.generated.ts`, and does not include the wiki.
+Apply these in a lane owning those files before combined validation:
+
+```bash
+git apply docs/reference/asset-pipeline/credits-generated.patch
+git apply docs/reference/asset-pipeline/wiki-font-reference.patch
+pnpm run validate:credits
+```
+
+No external pipeline/live write is needed for these two local source patches.
+If notices change in the combined batch, regenerate credits instead of
+applying stale output.

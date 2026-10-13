@@ -1,10 +1,88 @@
 # Public-beta release blockers for the owner — 2026-10-13
 
-Job: the 2026-10-13 pre-beta scan left six release blockers that only the
-owner can decide (`2026-10-12-publishable-tree.md`, "Questions for the
-owner" and "Not done here"). This job prepares each one and parks on one
-owner gate. Nothing below has been run against GitHub, the CDN bucket or
-any other live system.
+## Source implementation — job 2928
+
+All six recommendations were approved on 2026-10-13; no owner decision is
+pending. The source implementation supersedes the historical research below.
+Published PR851 history is preserved: merged `origin/main` at
+`d9dfa0c93a4d1958fa0cc78fbe877f4c677bc713`, retaining its newer zone,
+painting and audio provenance alongside the researched DumpAsset caveat.
+The three recovery snapshots contain only already-retained app gitlinks.
+
+### Behaviour (decided)
+
+- Production password gate and digest stay unchanged.
+- Ship the unmodified CC0 Pixel Operator regular face under the existing
+  `Pokemon-MD` family alias. Full licence and download/hash provenance ship
+  beside it. Remove the FontStruct font from the current tree.
+- Actual hhea and OS/2 typo metrics are 1300 / -300 / 72 over 1600,
+  with USE_TYPO_METRICS set: **1.045 em**, correcting the earlier candidate
+  estimate of 1.0 which omitted line gap. The cmap helper now counts only
+  nonzero glyph mappings. Spanish Latin characters are covered.
+- Preserve the former cap height with CSS `size-adjust: 88.8888888889%`
+  (8/9); actual glyph advances and normal line boxes in the helper account
+  for it. Explicit heading, counter, rhythm title, rejoin banner and version-caption
+  boxes use 1.045 × 8/9 (0.9288888889). Reserve 34 design px below the main menu for the version
+  plate. Below 600 CSS px, the quiz uses 18px authored text for questions
+  and answers; the existing magnification floor, 24px tap targets and
+  scrolling remain. The arithmetic tests derive these overrides from CSS.
+- Retain conservative es/ja fallback heading boxes (emoji/kana still need
+  fallback), plus the two existing English annotations for ampersand/em dash.
+  The tests pin those exceptions rather than permit new needless markings.
+- Remove 31 restaurant originals (15,104,577 bytes), after the operator's
+  copy and hash verification at `pokemon-assets/archive/pmd-restaurant-source-20261013`.
+  Remove the four obsolete café3d captures (228,744 bytes). Keep all lighting
+  and home-editor evidence. Published sheets and pipeline sidecars stay.
+- Keep credited PMDO art and the Audino clarification draft; written
+  permission has not been granted. No external contact from this worker.
+- Keep the tested repository-relative stamp helper for the operator's
+  external pipeline and live CDN writes. Prepare one coordinated history
+  scrub after source changes land; see `../reference/history-scrub/README.md`.
+
+### Remaining wiring outside this dispatch's exact lease
+
+The credits generator's actual target is
+`src/app/shared/lib/credits/credits.generated.ts`; this dispatch leases
+`src/app/shared/config/credits.generated.ts`, which does not exist. The
+runtime file was preserved through the main merge but cannot be edited in
+this lane. `../reference/asset-pipeline/credits-generated.patch` is the exact
+generator output for the final notices. It must be applied (or regenerated)
+before combined validation. `validate:credits` currently fails on that drift.
+The wiki's source list also still names the removed font in
+`src/app/features/wiki/wiki.content.ts`, outside this lane; its exact
+`wiki-font-reference.patch` is beside the credits patch and passes apply-check.
+
+### Validation
+
+- Focused run: 58 files / 1,279 tests passed; the scale spec initially had
+  a malformed assertion loop, corrected and rerun: 179 tests passed. Total
+  final passing focused evidence: 59 files / 1,458 tests. Earlier genuine
+  failures (quiz height and page-rail width) were fixed in the shipped styles
+  and effective font metrics, without tolerance increases or skipped tests.
+- Cached `pnpm run lint`: passed, including 25 ESLint-rule tests. Uncached
+  `NODE_OPTIONS=--max-old-space-size=6144 pnpm exec eslint . --no-cache`
+  also passed. Its initial run without the script’s heap setting aborted
+  with V8 out-of-memory; the correctly bounded rerun completed with exit 0.
+  Final changed-file uncached lint passed too.
+- Incremental `pnpm run typecheck`: app and spec projects passed after the
+  final font/style/spec edits.
+- Python pipeline helper: 4 unittest cases passed.
+- `pnpm run validate:credits`: FAILED, expected stale unleased runtime target;
+  `git apply --check docs/reference/asset-pipeline/credits-generated.patch`
+  passed. This is a release blocker until the generated patch is applied.
+- `git diff --check`: passed. Full Angular units/build and browser
+layout verification remain the operator's combined-batch gates. The existing
+desktop/phone browser probes now explicitly require the Pixel Operator file
+to load before measuring layout; they were not run in this fleet worker.
+
+Checked final font/layout input fingerprint (SHA-256 over ordered path, NUL,
+bytes, NUL for the font, styles, config/spec, metrics helper and browser probe):
+`41e8eb8821c6fabe3cbaf2b309f1b2cb4201249e901fd65346500bfd579c9766`. No source inputs changed after these checks.
+
+## Historical pre-approval evidence
+
+The following scan records why the approved work was needed. Its original
+recommendations and proposed follow-up steps are historical, not new gates.
 
 **Item 1, the production password gate: decided 2026-10-13, it STAYS.** No
 diff that removes or rotates it has been prepared, and none is in this
@@ -24,7 +102,7 @@ in the scrub because it costs nothing there.
   (item 3's DumpAsset licence and item 2's licence clauses), and
   `credits.generated.ts` regenerated from it (`validate:credits` passes).
 
-Nothing in the game's code or assets changes.
+That was the research-only stage; the source implementation above now changes the font and removes approved media.
 
 ---
 
@@ -264,6 +342,9 @@ git filter-repo \
   --invert-paths \
   --path-glob 'docs/faq/*.txt' \
   --path scripts/data/pmd-eos-moves.raw.txt \
+  --path public/fonts/PKMN-Mystery-Dungeon.ttf \
+  --path docs/reference/restaurant-art/source/ \
+  --path-glob 'docs/handoffs/2026-09-25-cafe3d-*.png' \
   --replace-text <path-to>/docs/reference/history-scrub/scrub-expressions.txt
 # 4. Verify: every line prints 0, and the tip tree equals today's main.
 git log --all --format= --name-only | grep -cE '^docs/faq/.*\.txt$|pmd-eos-moves\.raw\.txt'
@@ -344,23 +425,7 @@ eight of the home-editor captures are named in their README.
 Dropping a file from the tree does not shrink a clone; only the item 5
 rewrite does.
 
-## Behaviour (decided)
-
-- **No diff for item 1**, per the owner's decision. The gate stays as it is.
-- **No font swap and no media deletion in this branch.** Both wait for the
-  owner. The font swap needs a metrics re-derivation (above), and is its own
-  job.
-- **THIRD_PARTY_NOTICES corrected.** The DumpAsset row had said "no licence
-  file". DumpAsset has one, and the row now quotes it. The font row names
-  the EULA and the clauses it breaks. These are statements of fact, not
-  decisions.
-- **The pipeline fix is a file in this repo, not a patch.** `snapshot.py`
-  could not be read from here, so a line-exact patch would have been a guess.
-- **The scrub's expressions match by shape.** They name neither the password
-  nor the user name, and the expressions file does not match itself, so
-  committing it is safe even before the rewrite.
-
-## For the follow-up job
+## Recorded candidate download
 
 - Pixel Operator: <https://www.dafont.com/pixel-operator.font>
   (`dl.dafont.com/dl/?f=pixel_operator`), `PixelOperator.ttf`, sha256

@@ -60,9 +60,8 @@ EpicYoshiMaster, which is GPL-3.0. `NOTICE` has the details.
 
 **That licence does not cover third-party material.** The Pokémon sprites
 and portraits (PMDCollab / SpriteCollab, CC BY-NC 4.0), the dungeon art from
-PMD: Origins, the music and sound effects, the game font (FontStruct
-Non-Commercial License) and all Pokémon names and game text keep their own
-owners and terms. Some of those terms forbid commercial use. Several grant no
+PMD: Origins, the music and sound effects, the game font (Pixel Operator,
+CC0 1.0) and all Pokémon names and game text keep their own owners and terms. Some of those terms forbid commercial use. Several grant no
 licence at all. [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) lists each
 one with its author, licence and source. Do not reuse any of it on the
 strength of this repository's licence.

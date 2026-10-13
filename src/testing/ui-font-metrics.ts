@@ -15,7 +15,16 @@ const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 /** The app root: specs run from it. */
 export const APP_ROOT = nodeProcess?.cwd() ?? '';
 
-export const UI_FONT_PATH = 'public/fonts/PKMN-Mystery-Dungeon.ttf';
+export const UI_FONT_PATH = 'public/fonts/PixelOperator.ttf';
+
+/** Effective glyph scale from the actual shipped @font-face descriptor. */
+export function uiFontFaceScale(): number {
+    const styles = readFileSync(join(APP_ROOT, 'src/styles.scss'), 'utf8');
+    const face = /@font-face\s*\{([^}]+)\}/.exec(styles)?.[1];
+    const percent = /size-adjust:\s*([\d.]+)%/.exec(face ?? '')?.[1];
+    if (percent === undefined) throw new Error('UI font size-adjust missing');
+    return Number(percent) / 100;
+}
 
 /** The shipped UI font as a DataView plus its table offsets, by tag. */
 export function readUiFont() {
@@ -30,29 +39,9 @@ export function readUiFont() {
     return { view, tables };
 }
 
-/**
- * Every codepoint the font can actually render, from its format-4 `cmap`
- * subtables. This face carries 80 of them — ASCII and a handful more — so
- * "is this string in the game font" is a real question, not a formality.
- */
+/** Actual nonzero glyph mappings, excluding cmap ranges mapped to .notdef. */
 export function uiFontCodepoints(): Set<number> {
-    const { view, tables } = readUiFont();
-    const cmap = tables.get('cmap');
-    if (cmap === undefined) throw new Error('cmap table missing');
-    const covered = new Set<number>();
-    for (let i = 0; i < view.getUint16(cmap + 2); i++) {
-        const subtable = cmap + view.getUint32(cmap + 4 + 8 * i + 4);
-        if (view.getUint16(subtable) !== 4) continue;
-        const segments = view.getUint16(subtable + 6) / 2;
-        const startsAt = subtable + 16 + segments * 2;
-        for (let seg = 0; seg < segments; seg++) {
-            const end = view.getUint16(subtable + 14 + seg * 2);
-            const start = view.getUint16(startsAt + seg * 2);
-            if (start === 0xffff && end === 0xffff) continue;
-            for (let cp = start; cp <= end; cp++) covered.add(cp);
-        }
-    }
-    return covered;
+    return new Set(uiFontAdvances().keys());
 }
 
 /** Advance width per codepoint, in em, from the shipped font's `hmtx`. */
@@ -67,10 +56,11 @@ export function uiFontAdvances(): Map<number, number> {
     }
     const unitsPerEm = view.getUint16(head + 18);
     const numberOfHMetrics = view.getUint16(hhea + 34);
+    const faceScale = uiFontFaceScale();
     // Past numberOfHMetrics the last advance repeats — that is the point
     // of the table's trailing shape, not a fallback.
     const advanceOf = (glyph: number) =>
-        view.getUint16(hmtx + 4 * Math.min(glyph, numberOfHMetrics - 1)) / unitsPerEm;
+        (view.getUint16(hmtx + 4 * Math.min(glyph, numberOfHMetrics - 1)) / unitsPerEm) * faceScale;
 
     const advances = new Map<number, number>();
     for (let i = 0; i < view.getUint16(cmap + 2); i++) {

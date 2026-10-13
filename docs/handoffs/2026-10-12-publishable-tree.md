@@ -55,7 +55,7 @@ operator tool rewrites it.
 | pkmn/ps, smogon/damage-calc, smogon/pokemon-showdown | MIT | npm |
 | Angular, NgRx, ngx-translate, Phaser, three, Trystero, Sentry | MIT | npm |
 | RxDB, RxJS, posthog-js | Apache-2.0 | npm |
-| PKMN Mystery Dungeon font (David Fens) | FontStruct Non-Commercial License (from the font's metadata) | **In the repo**, `public/fonts/` |
+| Pixel Operator font (Jayvee Enaguas / HarvettFox96) | CC0 1.0 Universal; full licence in `public/fonts/LICENSE.txt` | **In the repo**, `public/fonts/`; replaced the FontStruct font on 2026-10-13 |
 | Soundtrack | Rights holders. No licence | CDN |
 
 ## Behaviour (decided)
@@ -149,19 +149,21 @@ git filter-repo --invert-paths \
   --path docs/faq/sos.txt \
   --path docs/faq/wondermail.txt \
   --path scripts/data/pmd-eos-moves.raw.txt \
-  --replace-text ../pmd-history-replacements.txt \
-  --replace-message ../pmd-history-replacements.txt
+  --path public/fonts/PKMN-Mystery-Dungeon.ttf \
+  --path docs/reference/restaurant-art/source/ \
+  --path-glob 'docs/handoffs/2026-09-25-cafe3d-*.png' \
+  --replace-text ../scrub-expressions.txt \
+  --replace-message ../scrub-expressions.txt
 ```
 
-The operator must prepare `pmd-history-replacements.txt` outside either
-repository, with `literal:<old value>==><replacement>` rows for the historical
-plaintext gate password and private absolute filesystem paths. Recover the
-values privately from history; never paste them into a public runbook or
-shell command. Keep the current gate digest. `--replace-text` removes the
-values in historical blobs without deleting today's gate implementation;
-`--replace-message` covers commit/tag messages. Inspect historical renames
-before running: filter-repo does not follow renames automatically. Add any
-additional historical names to this **same** invocation.
+Use the reviewed `docs/reference/history-scrub/scrub-expressions.txt` outside
+both repositories. Match historical password comments by shape, never replace
+the common password word globally (it also appears in locale text). Inspect
+private values and historical renames without printing them in public logs;
+add precise expressions/additional paths to this same invocation as needed.
+Keep today's gate and digest. The full coordinated backup/ref verification,
+publication, pointer repair and clone recovery runbook is now
+`docs/reference/history-scrub/README.md`.
 
 Verify the rewritten refs contain none of the removed paths or literal
 values, that the current tree still boots with the unchanged gate, and that
@@ -205,3 +207,18 @@ The asset pipeline workspace is not mounted here. E2E is left to CI.
   getContext warnings, with zero failing tests.
 - `git diff --check`: passed. E2E left to CI under the fleet exemption.
 - Only this handoff changed; the gate implementation and digest are unchanged.
+
+### Source implementation update (job 2928)
+
+Merged current main (`d9dfa0c93`) without rewriting PR851 history, preserving
+newer attribution. The CC0 Pixel Operator swap and metrics/layout overrides
+are implemented; 31 archived restaurant originals and four obsolete café3d
+captures are removed. Lighting/home-editor evidence is retained. Details and
+final focused-check results are in `2026-10-13-release-blockers.md`.
+
+The exact lease names `shared/config/credits.generated.ts`, but the actual
+generator target is `shared/lib/credits/credits.generated.ts`. Its prepared
+patch needs application outside this lane before the credits validator and
+combined release checks can pass. The wiki source list still names the old
+font; update it in its own lane. External pipeline/CDN writes, Audino contact,
+and the single coordinated history publication remain with the operator.
