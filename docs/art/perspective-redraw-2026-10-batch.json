@@ -323,7 +323,7 @@
      "asset": "Dining_Table_V2.None",
      "sourcePx": {
       "w": 48,
-      "h": 29
+      "h": 28
      },
      "art": {
       "w": 32,
@@ -332,7 +332,7 @@
      "kind3dAfter": "box",
      "why": "a card whose top stands on end in 3D; the runner breaks the front edge, so no box cut (BOX_CUT_REJECTED)",
      "description": "a long wooden dining table on four legs, two white plates on its top, seen front-on; a short cloth runner lies along the top and stops before the front edge.",
-     "prompt": "Subject: a long wooden dining table on four legs, two white plates on its top, seen front-on; a short cloth runner lies along the top and stops before the front edge.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 48×29 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame. A 1 px outline runs unbroken across the full width where the top meets the front, and nothing on the top hangs over that line.\nPalette: warm wood ramp with paper cream plates, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base."
+     "prompt": "Subject: a long wooden dining table on four legs, two white plates on its top, seen front-on; a short cloth runner lies along the top and stops before the front edge.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 48×28 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame. A 1 px outline runs unbroken across the full width where the top meets the front, and nothing on the top hangs over that line.\nPalette: warm wood ramp with paper cream plates, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base."
     },
     {
      "rank": 5,

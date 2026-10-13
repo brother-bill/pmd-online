@@ -179,8 +179,26 @@ stumps, because it measures the rate the stumps are estimated from.
 - `kotatsu`'s S view reads as a cream box, but the owner accepted that sheet
   on 2026-10-08.
 
-## 4. After the operator picks (step 3)
+## 4. Picking, then wiring (step 3)
 
+The owner approved the run on 2026-10-13 and asked the fleet agent to make
+the picks, listed with their files in the PR so any can be swapped later.
+
+0. **Pick.** Copy each call's candidates into one folder per asset, named
+   as the batch names it (`<dir>/Crate_Wood_Front.None/03.png`, a whole
+   strip for a turnaround). Then run
+   `pnpm run score:redraw-candidates <dir>`.
+   - It applies the audit's own measures to every candidate
+     (`shared/lib/home/redraw-candidate.ts`): feet gap, rule (d), the box
+     cut and its stretch, and the turnaround's baselines and fitted
+     `art`/`feet`.
+   - It adds the two the stage camera needs. A box must fill its width
+     (`FRONT_MIN_FILL`, 0.9): the five live boxes with back-panel wings
+     fill 0.79–0.88. A box must stand on its whole front edge
+     (`BOX_MIN_BASE_SHARE`, 0.75): the live corner-on crate measures 0.33.
+   - It ranks the passing candidates. The pick is made by eye from that
+     shortlist, and a piece with no passing candidate is the one to
+     re-roll.
 1. **Publish.** `publish.py --live` under the new keys above. Nothing
    overwrites a live key. Refresh `src/testing/fixtures/objects-manifest.json`
    by appending the new entries.
