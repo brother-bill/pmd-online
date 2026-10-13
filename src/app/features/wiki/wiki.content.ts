@@ -1499,10 +1499,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'PMDO’s collection is an upstream source, not a claim that Audino personally drew every asset. It includes material with its own provenance; original PMD art and fan additions must retain their respective credits.',
                 'PMD Online converts these sources into Phaser atlases and serves them through assets.tahatime.com on Cloudflare R2. Hosting and conversion do not transfer authorship.',
             ], links: [{ label: 'Audino and contributors — PMD: Origins / PMDODump', href: 'https://github.com/audinowho/PMDODump' }],
-            note: 'The source collection does not establish every world-art contributor. The manual inventory records individual attribution gaps for UI images, title art and converted district paintings; “manually managed” does not establish who drew them.' },
+            note: 'The source collection does not establish every world-art contributor. The manual inventory records individual attribution gaps for UI images, title art and converted district paintings; “manually managed” does not establish who drew them. The title paintings are Rescue Team DX’s own main-menu artwork, and the town square painting is Red Rescue Team’s Pokémon Square as ripped by Mario’s fan for The Spriters Resource.' },
             { title: 'Audio and manually managed assets', paragraphs: [
                 'The downloadable soundtrack inventory preserves artist, composer and encoder credits embedded in the shipped MP3 files, where present. These tags may describe the whole album; they do not prove who composed a particular track. Missing roles remain listed separately.',
-                'The manual inventory records menu and quiz music, UI art, district paintings and sound effects by CDN path. Original artists, sound designers, rippers and editors still need source records where no individual credit is established. An empty contributor list means unknown, not uncredited public-domain work.',
+                'The manual inventory records the quiz and Stadium music, UI art, title and district paintings and sound effects by CDN path. Original artists, sound designers, rippers and editors still need source records where no individual credit is established. An empty contributor list means unknown, not uncredited public-domain work.',
             ], table: {
                 caption: 'Credits embedded in the served audio files (album-level metadata)',
                 headings: ['Recording group', 'Credited names', 'Role recorded in the file'],
@@ -1511,7 +1511,6 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                     ['Explorers of Sky', 'Arata Iiyoshi; Hideki Sakamoto; Keisuke Ito; Ken-ichi Saito; Yoshihiro Maeda', 'Composer / artist'],
                     ['Rescue Team DX', 'Keisuke Ito; Arata Iiyoshi; Atsuhiro Ishizuna', 'Composer / artist'],
                     ['Explorers of Sky MP3s', 'Rat +_+', 'Encoder'],
-                    ['Menu theme', '@ShinxHijinx', 'Artist (most likely the YouTube uploader the file was downloaded from)'],
                     ['Quiz theme', 'Arata Iiyoshi; Rat +_+', 'Artist; encoder (Vorbis comments)'],
                 ],
             }, links: [
@@ -1519,7 +1518,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 { label: 'Download UI, feature art and sound-effect attribution gaps (JSON)', href: '/asset-attribution/manual.json' },
                 { label: 'Captured CDN source versions (JSON)', href: '/asset-attribution/versions.lock.json' },
                 { label: 'Captured manifest fingerprints (JSON)', href: '/asset-attribution/evidence.json' },
-            ], note: 'This is an inventory of public manifests and runtime references, not a complete bucket listing. It captures tags from 321 of the 322 soundtrack files and jingles in the sound manifest; the Stadium’s song carries none. Battle sound effects are dynamically named and remain a prefix-level inventory gap. The asset owner’s upload and acquisition records are needed to resolve the remaining credits.' },
+            ], note: 'This is an inventory of public manifests and runtime references, not a complete bucket listing. It captures tags from 321 of the 322 soundtrack files and jingles in the sound manifest; the Stadium’s song carries none, and is “Stadium Rave A”, an APM Music library cue, by its recording. Battle sound effects are dynamically named and remain a prefix-level inventory gap. The asset owner’s upload and acquisition records are needed to resolve the remaining credits.' },
             { title: 'Generated art', paragraphs: [
                 'Some of the game’s art was made for it with AI image generators, and is credited as such rather than passed off as hand-drawn. PixelLab made the furniture collections, the crafting stations, the starter tents, the 3D home turnarounds, the wardrobe accessories, the rank badges and the material, tool, mega stone, evolution item, TM and café dish icons — 419 pieces, many styled from PMDO’s own objects. PixelLab’s terms leave the output with its maker and ask for no credit; it is credited anyway.',
                 'Spinda’s Café furniture, kitchen stations and stove came from an image generator recorded only as “imagegen”, and the café’s painted facade was generated by the project’s operator with a tool that was not recorded. No generated 3D model is in the game.',

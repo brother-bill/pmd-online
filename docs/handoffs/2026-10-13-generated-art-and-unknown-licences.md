@@ -47,7 +47,7 @@ assets with no known licence and nobody had decided what to do about them.
 - **The café tool is "imagegen".** The README says imagegen and doc 42's
   prompts say RD Plus, so the notices name neither as the model.
 
-## Unknown-licence list — OWNER DECISION, nothing removed
+## Unknown-licence list — as put to the owner
 
 Each group with no known licence, where it came from, and the choice. The
 recommendation is mine; the choice is yours. "Keep with credit" is what
@@ -66,8 +66,37 @@ ships today.
 The font (FontStruct Non-Commercial) has a known licence and is Q2 of the
 2026-10-12 handoff, so it is not repeated here.
 
+## Owner's decision, applied (2026-10-13)
+
+Approved as recommended. KEEP with credit: PMDO art and SFX (ask Audino for
+terms; credit meanwhile), the game music rips, the café art (name the tool)
+and the move texts. REPLACE the YouTube menu theme with
+`explorers_of_sky/1-2-top-menu-theme`. Title paintings, `5327.png`, the
+quiz dream layers and Stadium Rave: KEEP where a source can be named,
+otherwise REPLACE before beta.
+
+| Group | Outcome | How it was settled |
+|---|---|---|
+| 3. Title-menu theme | **Replaced** | `MENU_BGM` is `explorers_of_sky/1-2-top-menu-theme`; the old row left `manual.json` and the notices |
+| 4a. Square painting `5327.png` | **Kept, credited** | Pixel-identical crop of The Spriters Resource asset 5327 (Red Rescue Team's Pokémon Square, ripped by Mario's fan). The ripper is credited; the map is the game's |
+| 4b. Title paintings 1–6 | **Kept, credited** | Rescue Team DX's main-menu artwork, identified by subject (five of the six are named "Main Menu art" in the official site's record). Not byte-verified; the copy's origin is not recorded |
+| 4c. Quiz dream layers | **Replaced** | No source found. `personality-quiz-overlay/dream-layers.ts` draws both layers as SVG, at the old strips' sizes, colours and band widths, so the overlay's scroll and hue cycle are unchanged |
+| 5. Stadium Rave | **Kept, credited** | "Stadium Rave A" by Mark Governor (APM Music), matched by recording (envelope correlation 0.957 against archive.org's copy; 0.234 control). See the note below |
+| 1, 2, 6, 7 | Kept, credited, as before | No change needed beyond this PR's credits |
+
+**Still open for the owner, not for an agent:**
+- Write to Audino / PMDCollab for terms on PMDO's art (group 1).
+- Name the café's generator and model (group 6). The notices still say
+  "recorded only as imagegen" until someone who ran it says which model it was.
+- Stadium Rave is commercial production-library music. APM licenses it for
+  a fee and enforces it, which is a different risk from fan rips of the
+  games. Your rule kept it, because its source can be named. Replacing it
+  means a new track plus a re-cut chart (`scripts/README-beatmap.md`).
+- The retired menu theme and dream-layer PNGs are still in the bucket,
+  unrequested. Deleting them is a bucket write.
+
 ## Not done here
 
-- Nothing was removed or swapped, including the menu theme (group 3).
+- No file was deleted from the bucket.
 - The CDN was not written to. The capture and the byte check only read the
   public CDN and GitHub.

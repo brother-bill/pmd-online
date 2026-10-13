@@ -812,7 +812,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "Music and jingles from Red/Blue Rescue Team, Explorers of Sky and Rescue Team DX, and the personality quiz's theme"
+                                    "text": "Music and jingles from Red/Blue Rescue Team, Explorers of Sky and Rescue Team DX, including the title menu's and the personality quiz's themes"
                                 }
                             ],
                             "fields": [
@@ -837,46 +837,6 @@ export const CREDITS: CreditsData = {
                                     "value": [
                                         {
                                             "text": "public/asset-attribution/audio.json"
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        {
-                            "work": [
-                                {
-                                    "text": "Title-menu theme (feature/main-menu/002-TopMenuTheme.mp3)"
-                                }
-                            ],
-                            "fields": [
-                                {
-                                    "label": "Author",
-                                    "value": [
-                                        {
-                                            "text": "Artist tag: @ShinxHijinx. The file's own tags title it Explorers of Sky's \"Top Menu Theme\" and carry the YouTube video it was downloaded from ("
-                                        },
-                                        {
-                                            "text": "https://www.youtube.com/watch?v=Yx1OWa8NM30",
-                                            "href": "https://www.youtube.com/watch?v=Yx1OWa8NM30"
-                                        },
-                                        {
-                                            "text": ", 2015-02-20), so @ShinxHijinx is most likely its uploader, not its composer"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "label": "Licence or terms",
-                                    "value": [
-                                        {
-                                            "text": "No licence known. If it is the original track, the original games' rights holders"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "label": "Source",
-                                    "value": [
-                                        {
-                                            "text": "public/asset-attribution/manual.json"
                                         }
                                     ]
                                 }
@@ -951,7 +911,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "Title paintings (feature/main-menu/1.png to 6.png), the town square painting (feature/hub-world/5327.png), the personality quiz's dream layers"
+                                    "text": "Title paintings (feature/main-menu/1.png to 6.png), also seen in the title film"
                                 }
                             ],
                             "fields": [
@@ -959,7 +919,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Author",
                                     "value": [
                                         {
-                                            "text": "Unknown. No source was recorded"
+                                            "text": "Rescue Team DX's main-menu artwork, identified by what they show: the official site uses five of the six as \"Main Menu art\". Which copy was downloaded is not recorded"
                                         }
                                     ]
                                 },
@@ -967,7 +927,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Licence or terms",
                                     "value": [
                                         {
-                                            "text": "No licence known"
+                                            "text": "The original games' rights holders. No licence"
                                         }
                                     ]
                                 },
@@ -975,7 +935,45 @@ export const CREDITS: CreditsData = {
                                     "label": "Source",
                                     "value": [
                                         {
-                                            "text": "public/asset-attribution/manual.json"
+                                            "text": "public/asset-attribution/manual.json, "
+                                        },
+                                        {
+                                            "text": "the official site's record",
+                                            "href": "https://mysterydungeonwiki.com/wiki/Meta:Rescue_Team_DX_Official_Website_%28TPCi%29"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Town square painting (feature/hub-world/5327.png), also seen in the title film"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Author",
+                                    "value": [
+                                        {
+                                            "text": "Pokémon Square from Red Rescue Team, ripped by Mario's fan for The Spriters Resource. Ours is a pixel-identical crop of that sheet"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Licence or terms",
+                                    "value": [
+                                        {
+                                            "text": "The original games' rights holders. No licence"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Source",
+                                    "value": [
+                                        {
+                                            "text": "https://www.spriters-resource.com/game_boy_advance/pokemonmysterydungeonredrescueteam/asset/5327/",
+                                            "href": "https://www.spriters-resource.com/game_boy_advance/pokemonmysterydungeonredrescueteam/asset/5327/"
                                         }
                                     ]
                                 }
@@ -992,7 +990,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Author",
                                     "value": [
                                         {
-                                            "text": "Unknown. The file carries no tags and no source was recorded"
+                                            "text": "\"Stadium Rave A\" by Mark Governor, a production-library cue from APM Music (the one heard in SpongeBob SquarePants). Identified by matching the recording; the served file carries no tags"
                                         }
                                     ]
                                 },
@@ -1000,7 +998,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Licence or terms",
                                     "value": [
                                         {
-                                            "text": "No licence known"
+                                            "text": "APM Music's library licence, which this project does not hold. No licence"
                                         }
                                     ]
                                 },
@@ -1008,7 +1006,11 @@ export const CREDITS: CreditsData = {
                                     "label": "Source",
                                     "value": [
                                         {
-                                            "text": "public/asset-attribution/audio.json"
+                                            "text": "public/asset-attribution/manual.json, "
+                                        },
+                                        {
+                                            "text": "https://archive.org/details/tvtunes_19937",
+                                            "href": "https://archive.org/details/tvtunes_19937"
                                         }
                                     ]
                                 }
@@ -1767,7 +1769,6 @@ export const CREDITS: CreditsData = {
         {
             "role": "artist",
             "names": [
-                "@ShinxHijinx",
                 "Arata Iiyoshi",
                 "Atsuhiro Ishizuna",
                 "Hideki Sakamoto",
@@ -1784,6 +1785,7 @@ export const CREDITS: CreditsData = {
                 "Hideki Sakamoto",
                 "Keisuke Ito",
                 "Ken-ichi Saito",
+                "Mark Governor",
                 "Yoshihiro Maeda"
             ]
         },
@@ -1791,6 +1793,18 @@ export const CREDITS: CreditsData = {
             "role": "encoder",
             "names": [
                 "Rat +_+"
+            ]
+        },
+        {
+            "role": "publisher",
+            "names": [
+                "APM Music"
+            ]
+        },
+        {
+            "role": "ripper",
+            "names": [
+                "Mario's fan"
             ]
         }
     ]

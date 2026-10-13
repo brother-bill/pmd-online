@@ -39,9 +39,23 @@ test('audio metadata never turns missing recordings or uncredited roles into nam
         }
         assert.ok(row.missingRoles.includes('ripper'));
     }
-    const menu = read('manual').assets.find((row: { path: string }) => row.path === 'feature/main-menu/002-TopMenuTheme.mp3');
-    assert.deepEqual(menu.contributors, [{ role: 'artist', credit: '@ShinxHijinx' }]);
-    assert.ok(menu.missingRoles.includes('composer'));
+});
+
+test('hand-recorded credits name a role only alongside the evidence for it, and never fill the rest in', () => {
+    const manual = read('manual').assets as { path: string; contributors: { role: string }[]; missingRoles: string[];
+        provenance: string; sourceUrl?: string; metadata?: Record<string, string> }[];
+    for (const row of manual) {
+        for (const credit of row.contributors) assert.ok(!row.missingRoles.includes(credit.role), row.path);
+        // The evidence is the file's own tags, or a source someone can open.
+        if (row.contributors.length) assert.ok(row.metadata || /^https:\/\//.test(row.sourceUrl ?? ''), row.path);
+    }
+    // The square painting's ripper is the one named person; the original map stays the game's.
+    const square = manual.find(row => row.path === 'feature/hub-world/5327.png')!;
+    assert.deepEqual(square.contributors, [{ role: 'ripper', credit: "Mario's fan" }]);
+    // Retired 2026-10-13: the client no longer requests them, so they are no longer credited.
+    for (const gone of ['feature/main-menu/002-TopMenuTheme.mp3', 'feature/personality-quiz/dreambackloop.png']) {
+        assert.equal(manual.find(row => row.path === gone), undefined, gone);
+    }
 });
 
 test('the byte check covers exactly the inventory, and each verdict follows from its counts', () => {

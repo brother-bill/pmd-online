@@ -12,7 +12,7 @@ material and fan contributions retain their own authorship and reuse terms.
 |---|---|
 | `spritecollab.json` | Every sprite/portrait variant listed by the CDN manifests for species in the pinned trackers, its CDN directory, animation/emotion names, pinned upstream credit-record URL, and contributor IDs resolved through that snapshot's artist directory |
 | `audio.json` | Every track in the captured `sound/manifest.json`, with its CDN path, title, embedded artist/composer/encoder tags and tag hash where served; unverified roles remain explicit. Plus hand-recorded rows (`evidence: "manual"` — today the café kitchen's nine `sound/battle/` stand-ins, each byte-checked against the pinned DumpAsset source), which the generator carries over |
-| `manual.json` | Runtime-referenced UI/feature images, menu/quiz music, menu/fanfare SFX and the dynamic battle-SFX prefix, with missing contributor roles and known provenance |
+| `manual.json` | Runtime-referenced UI/feature images, the quiz and Stadium music, menu/fanfare SFX and the dynamic battle-SFX prefix, with missing contributor roles and known provenance |
 | `spritecollab-bytes.json` | Per variant, how many of its served PNGs are byte-identical to each candidate commit, and the verdict (`pnpm run verify:spritecollab-bytes`, below) |
 | `evidence.json` | SHA-256 of the fetched manifests, or an explicit HTTP 404; network failures never count as absence |
 | `versions.lock.json` | The CDN's provenance stamp, preserved as fetched, including its dirty flags. The one change: the pipeline checkout's absolute path (`root`, and any path under it) is written relative to that checkout (`scripts/assets/repo-relative.ts`). `src/public-files.spec.ts` fails on any absolute path in `public/` |
@@ -68,7 +68,8 @@ at the default 128 in flight.
 `sound/manifest.json` supplies filenames/titles, not individual credits. The
 capture reads ID3 tags directly from the served files: of its **322 files**,
 321 carry credit tags (297 music tracks and all 24 jingles) and one, Stadium
-Rave (`sound/custom/stadium-rave.mp3`), carries none. The manifest groups a
+Rave (`sound/custom/stadium-rave.mp3`), carries none (identified by its
+recording instead, below). The manifest groups a
 game's tracks by kind, and the bucket keeps the jingles in their own folder,
 `sound/fanfare/<game>/` (where `musicTrackPath` finds them). Until 2026-10-13
 the capture read them at `sound/<game>/` and recorded all 24 as 404s; it now
@@ -81,7 +82,6 @@ record. The observed album-level credits are:
 | Blue Rescue Team | Arata Iiyoshi / Atsuhiro Ishizuna | Album artist: The Pokémon Company |
 | Explorers of Sky | Arata Iiyoshi / Hideki Sakamoto / Keisuke Ito / Ken-ichi Saito / Yoshihiro Maeda | Album artist: The Pokémon Company; encoder: Rat +_+ |
 | Rescue Team DX | Keisuke Ito / Arata Iiyoshi / Atsuhiro Ishizuna | Album artist: The Pokémon Company |
-| Menu theme (`feature/main-menu/002-TopMenuTheme.mp3`) | Artist tag: @ShinxHijinx | Title tag names Explorers of Sky's track 002; purl/comment tags carry https://www.youtube.com/watch?v=Yx1OWa8NM30 and the encoder tag is Lavf, so this is most likely a YouTube download and @ShinxHijinx its uploader. No composer/ripper/editor tag |
 | Quiz theme (`feature/personality-quiz/quiz-music.ogg`) | Artist: Arata Iiyoshi; composer field lists the five Explorers of Sky composers above | Encoder: Rat +_+ (Vorbis comments) |
 
 These are **file metadata claims**, not independently verified track-by-track
@@ -93,9 +93,34 @@ matches to pinned DumpAsset files, and for the menu border a pixel-identical
 crop of DumpAsset's `Content/UI/MenuBorder.png` (its top-left tile, checked
 2026-10-13); matching bytes establish the source copy, not an individual's
 authorship. The district paintings are renders of DumpAsset's ground maps, so
-they share PMDO's terms too. The six title paintings, the square painting
-(`feature/hub-world/5327.png`) and the quiz's two dream layers match no file
-in DumpAsset at the pinned commit (by blob hash), and no source is recorded. Other individual UI/art and extraction credits
+they share PMDO's terms too. None of the six title paintings or the
+square painting (`feature/hub-world/5327.png`) matches a file in DumpAsset at
+the pinned commit (by blob hash). Their sources, found 2026-10-13:
+
+- **The square painting** is a pixel-identical 944×704 crop, at offset
+  (52, 32), of The Spriters Resource asset 5327: "Pokémon Square" from Red
+  Rescue Team, 1064×1007, submitted by Mario's fan. Every pixel was compared.
+  `manual.json` credits the ripper; the map itself is the original game's.
+- **The title paintings** are Rescue Team DX's main-menu artwork, by what
+  they show: DX's title menu rotates these starter pairs, and the official
+  site (as the Mystery Dungeon Franchise Wiki records it) uses five of the
+  six as "Main Menu art". That is identification by subject, not by bytes,
+  and which copy was downloaded is not recorded.
+- **Stadium Rave** is "Stadium Rave A" by Mark Governor, an APM Music
+  production cue (the one in SpongeBob SquarePants). Its 50 ms loudness
+  envelope correlates 0.957 with archive.org's copy (`tvtunes_19937`,
+  150.9 s) over that copy's whole length at a 0.15 s offset; the best window
+  of an unrelated track scores 0.234. A production-library licence is
+  commercial, and naming the cue grants no rights.
+
+Retired the same day, by the owner's call to replace whatever had no
+nameable source: the title-menu theme `feature/main-menu/002-TopMenuTheme.mp3`
+(a YouTube download of Explorers of Sky's "Top Menu Theme", uploaded by
+@ShinxHijinx per its own tags; the menu now plays the soundtrack's
+`explorers_of_sky/1-2-top-menu-theme`), and the quiz's two dream layers
+(no source could be found; `personality-quiz-overlay/dream-layers.ts` now
+draws them). Both files are still in the bucket, unrequested; `manual.json`
+no longer lists them. Other individual UI/art and extraction credits
 remain unknown. Empty `contributors` arrays and `missingRoles` preserve that
 fact per file. A game title, filename, familiar melody, or an
 upstream project's maintainer is insufficient evidence of a particular
@@ -103,9 +128,8 @@ person's role in a shipped recording or image. Even an original game's
 composer credit does not identify the ripper or editor of this copy.
 
 There is no public feature/UI manifest. `manual.json` records the paths the
-client actually requests, including six randomized title images, the menu
-theme's `.mp3` filename (added by `MusicService`), the two quiz layers, district paintings and
-animation strips. The dynamic `sound/battle/*.ogg` entry remains a **prefix
+client actually requests, including six randomized title images, the quiz
+theme, district paintings and animation strips. The dynamic `sound/battle/*.ogg` entry remains a **prefix
 gap**, not a claim to enumerate all 759 files mentioned in its loader.
 Completing individual credits requires the original acquisition records and
 a bucket listing from the asset owner; neither is present in this checkout.
