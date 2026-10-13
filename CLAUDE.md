@@ -197,11 +197,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   were deleted on 2026-09-22; every one had been raised by somebody whose
   spec went red. A spec that cannot finish in 90s is a bug to file. The one
   escape hatch is `test.slow()` (×3) with a comment naming why, and today
-  eight tests have it: `garden-breeding` (both), `landing-round-trip`,
+  nine tests have it: `garden-breeding` (both), `landing-round-trip`,
   `move-wheel`'s size probe, `restaurant`, `secondary-terrain`,
-  `turn-pacing-probe`, `weather-overlay`. Each boots more than once, waits
-  on a day roll, or (the restaurant) runs a one-minute shift on the real
-  clock.
+  `story-act1`'s beach cold open, `turn-pacing-probe`, `weather-overlay`.
+  Each boots more than once, waits on a day roll, reads a whole story scene
+  through the real box (the cold open), or (the restaurant) runs a
+  one-minute shift on the real clock.
 - No e2e spec asserts wall-clock. `turn-pacing-probe.spec.ts` used to
   (`rounds.max < 2000`) and failed on `main` whenever the box was busy;
   it now asserts the engine's own stall tally (`awaitAnimation` counts the

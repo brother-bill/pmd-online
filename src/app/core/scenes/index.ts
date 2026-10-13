@@ -6,6 +6,7 @@ export * from './intro/intro.scene';
 export * from './title/title.scene';
 export * from './main-menu/main-menu.scene';
 export * from './personality-quiz/personality-quiz.scene';
+export * from './beach-intro/beach-intro.scene';
 export * from './plot/plot.scene';
 export * from './district/guild-grounds.scene';
 export * from './district/landing.scene';

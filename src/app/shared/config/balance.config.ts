@@ -615,6 +615,27 @@ export const BALANCE = {
     cutsceneBeatDeadlineMs: 8_000,
 
     /**
+     * The beach cold open (doc 15 A1-1, `BeachIntroScene`). Presentation,
+     * not balance.
+     *
+     * `duskHour` is the New York civil hour the stage is lit at, through the
+     * same keyframes as the town (`lighting.keyframes` above): 18:00 is most
+     * of the way from the golden 16:00 frame to the violet 19:00 one, which
+     * keeps a little warmth on the sun and the sand. A player with "always
+     * daytime" on sees the beach in daylight, as they would the square.
+     */
+    beachIntro: {
+        duskHour: 18,
+        /**
+         * Whole budget for the staging before the Partner's first line (the
+         * hero and the Partner spawned, the fade up, the Partner's walk in).
+         * Generous for slow machines, but bounded: a wedged render loop must
+         * degrade the scene to its dialog-only form, never hang the story.
+         */
+        theaterDeadlineMs: 40_000,
+    },
+
+    /**
      * The front door (doc 40): loading screen → intro film → title screen.
      *
      * Every number here is presentation or a give-up bound; none of it is

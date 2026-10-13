@@ -20,6 +20,9 @@ import { PartnerSelectDialogComponent } from '../../../shared/components/dialog/
 import type { PartnerSelectData } from '../../../shared/components/dialog/partner-select-dialog/partner-select-dialog.component';
 
 import { quizExit } from './quiz-return';
+import { BeachIntroScene } from '../beach-intro/beach-intro.scene';
+import { introOwed } from '../beach-intro/intro-owed';
+import { StoryStateService } from '../../services/story/story-state.service';
 import type { PersonalityQuizSceneData, QuizReturn } from './quiz-return';
 import { shuffleInPlace } from '../../../shared/lib/dungeon/rng';
 
@@ -31,6 +34,7 @@ export class PersonalityQuizScene extends BaseScene {
     private readonly music = inject(MusicService);
     private readonly dialogService = inject(DialogService);
     private readonly guildRegistry = inject(RegistryService);
+    private readonly storyState = inject(StoryStateService);
 
     private currentQuestionIndex = 0;
     private selectedQuestionIds: string[] = [];
@@ -244,8 +248,14 @@ export class PersonalityQuizScene extends BaseScene {
             this.transitionToKey(exit.scene, { from: exit.from });
             return;
         }
-        // The first run, out of the main menu: the square is the only place
-        // to arrive, and HubWorld has never been started at this point.
+        // The first run, out of the main menu: nothing has been started to go
+        // back to. The story begins on the beach (doc 15 A1-1) when there is a
+        // Partner to find the hero there; without one (the pick failed to
+        // save) the square is the only place to arrive.
+        if (await introOwed(this.storyState)) {
+            await this.transitionTo(Scenes.BeachIntro, BeachIntroScene);
+            return;
+        }
         await this.transitionTo(Scenes.HubWorld, HubWorldScene);
     }
 }

@@ -48,7 +48,7 @@ _Status column updated 2026-07-12 (Sprint A implementation pass)._
 
 | # | Scene id | Where | Tier | Status |
 |---|---|---|---|---|
-| A1-1 | `awakening` | first hub entry after quiz + partner pick | S | ✅ built (`awakening-cutscene.ts`) |
+| A1-1 | `awakening` | the beach (`BeachIntroScene`), between the quiz and the first square entry | S | ✅ rebuilt 2026-10-13 as the beach cold open (`core/scenes/beach-intro/`); placeholder backdrop pending art |
 | A1-2 | `bidoof-gauntlet` | dungeon 1 boss floor | S | ✅ keyed + `bidoof-savings` choice |
 | A1-3 | `alakazam-intro` | hub, after dungeon 1 | E | ✅ keyed + rewritten (grounded lines, townsfolk react — 2026-07-12 feedback) |
 | A1-4 | `guild-induction` | hub guild station, after A1-3 | E | ✅ built (primitive placeholder interior, labelled on-screen; swap for a Tiled set) |
@@ -65,52 +65,92 @@ cadence rule counts between the scenes above.
 
 ---
 
-## A1-1 `awakening` — the cold open (S, new)
+## A1-1 `awakening` — the cold open on the beach (S)
 
-The game's first story scene and the pipeline's proof piece: it exercises
-keys, cast, a tone choice, the dream format, and hub staging in one scene.
+_Rewritten 2026-10-13 (owner brief) to describe what is built. It replaced the
+square's night cold open — the Partner's one question, "Hey. Is your name
+Anthony?", and the walk-off — which moves to an NPC in its own ticket; its
+`story.act1.awakening.*` keys stay in the packs for that._
 
-- **Trigger**: first hub entry with quiz + partner pick complete.
-  reads: `!spine.act1.awakening`. writes: `spine.act1.awakening`,
-  `choice.spine.awakening-first-words` (tone).
-- **Cast**: hero (staged actor — the player has not "become" them yet this
-  once), Partner. No one else; the town must feel asleep.
-- **Format**: dream cold open (Tier 1.5) → live hub set, night palette tint.
+The game's first story scene: black, sounds, a beach at dusk, and the Partner
+finding a hero who remembers nothing. It is its own scene,
+`BeachIntroScene` (`core/scenes/beach-intro/`), a one-screen stage with no
+walker, no HUD and no presence (`world: false`).
 
-Beat-by-beat:
+- **Where and when.** `introOwed()` (`beach-intro/intro-owed.ts`) is the one
+  question: `!spine.act1.awakening` AND a cast exists (quiz done, a Partner
+  to find the hero). Three doors ask it — the quiz's first-run exit, the main
+  menu's Play, and the square on entry (a legacy save that only now has a
+  Partner, a debug reset) — and send the player to the beach instead of the
+  square. A save that closed the tab mid-scene goes back to the beach.
+- **The beat.** `act1.awakening` in `ACT1_CAMPAIGN`, kept rather than
+  renamed so every save that saw the old scene keeps it spent and never sees
+  the beach (`story-director.service.spec.ts` pins exactly that save shape).
+  Its home is `{ kind: 'district', id: BeachIntroScene }` and `pushAt: []`:
+  the scene raises `hub-enter` with `where: BeachIntroScene`, plays the beat
+  it is handed, and records it through `StoryDirectorService.played`. A scene
+  that throws still records it, so a broken cold open cannot loop.
+  reads: `!spine.act1.awakening`, the cast. writes: `spine.act1.awakening`
+  (and its flat mirror `act1-awakening`). No choice.
+- **Cast.** The recorded pair (`cast().original`): the hero as the quiz's
+  starter, the Partner from the pick. Nobody else. Nothing in the party or
+  the roster is touched.
+- **The set.** `BEACH_STAGE` (`beach-stage.ts`): 640×360 world px at zoom 3,
+  which is the whole 1920×1080 canvas, so the camera never moves. The art is
+  a **runtime placeholder** (`paintPlaceholderBeach`): sky, a sun on the
+  horizon, open sea with glints, foam, sand, painted in DAY colours. The dusk
+  is the town-lighting grade (`DistrictLighting` on a clock pinned to
+  `BALANCE.beachIntro.duskHour`, 18:00 New York), the same keyframes the
+  square uses, and "always daytime" is respected. The glints breathe through
+  `mountPaintedWater` (the square river's shimmer), its water window derived
+  from the painted pixels like every painted map's. The commissioned painting
+  goes in `BEACH_STAGE.backdrop` as `{ kind: 'painting', url }`; the anchors
+  and the water window are then re-read off it.
+- **Music.** Silence for the cold open; `explorers_of_sky / On the Beach at
+  Dusk` (2s fade) as the beach comes up. The square's own theme takes over on
+  arrival there.
 
-1. **The wish (dream format).** Black screen. No music — the game opens in
-   silence on purpose (the Silence gets the first word). Two unattributed
-   dialog lines, no portrait: a child's voice, mid-sentence, cut off —
-   `story.act1.awakening.wish.1–2` ("Please. Somebody—"). `director.wait(900)`.
-   A single faint bell-shaped SFX **does not play** — the bell is silent for
-   100 dungeons; the absence is authored here as a comment in the script.
-2. **Waking.** `fadeFromWhite(1200)` onto the hub's well waypoint, night
-   tint. Music in: `explorers_of_sky / On the Beach at Dusk` (fade 2s).
-   Hero actor lies at the well (spawn with `setAlpha(0)`, fade in via tween;
-   **dep: a `lieDown`/frame-hold nicety is optional — first frame can simply
-   be the sleep sprite variant if available, else facing-down idle**).
-3. **The approach — SILENT** (revised 2026-07-18). No exclaim, no emote,
-   no greeting: the Partner notices the collapsed stranger, walks over,
-   and holds a beat of mutual staring (`wait(1100)`). The silence is the
-   setup.
-4. **The question** (choice #1, teaches the choice UI): exactly one line —
-   `anthony` ("Hey. Is your name Anthony?"), options `yes` / `no`
-   (choice id `awakening-anthony`).
-   - **No** → `reply.no.1` ("Best of luck.").
-   - **Yes** → `reply.yes.1` ("AKHTOOP.") — the spit lands, the hero gets
-     the `exclaim('!')` — then `reply.yes.2` ("Best of luck.").
-5. **The walk-off.** Either answer ends the same way: the Partner walks
-   toward the gate and fades out mid-walk — off into the distance.
-   (Mechanically they remain in the party; the walk-off is theater. The
-   town warms to morning around a hero who has learned nothing.)
-6. Fade to morning palette over 1.5s (same set, tint lerp), control returns
-   to the player as the hero (leader unchanged mechanically — the scene
-   never touched the roster). Music crossfades to the hub theme.
+Beat-by-beat (`playBeachIntro`, `beach-intro-cutscene.ts`):
 
-Line budget: ~16 keys + 3 choice variants. Deps: **P0.1 keyed say, P0.2
-choices, P0.3 cast** — nothing else. This scene is deliberately achievable
-with zero P1 systems.
+1. **Cold open (black).** Five narrator lines, no portrait, second person,
+   each after its sound (`COLD_OPEN`): surf, wind, a cry a long way off (the
+   lost child the tutorial rescue goes looking for, heard first), two clock
+   ticks, and a memory that is not there — `story.act1.intro.coldopen.1–5`.
+   The sounds are one-shots from `sound/battle/` picked by name; the asset
+   set has no surf, wind or heartbeat loop (operator ask in the 2026-10-13
+   handoff). Held as one passage, so the box stays up between them.
+2. **The beach at dusk.** The hero is spawned lying down (`setAsleep`, the
+   Sleep pose and its fallbacks), the cover lifts over 1.8s, and the sea and
+   the sleeper hold for a beat.
+3. **The Partner finds them.** Ambles in along the wet sand, stops ("!"),
+   hurries over. `find.1–2` ("There's a {{player}} on my beach." / "You
+   breathing? You'd better be."), the hero's "!" as they wake, `wake.1–2`.
+4. **The sea.** The box goes away; the hero turns their back on the Partner
+   to look at the water. `awe.1–4`.
+5. **Names.** `who.1` (the question), the hero's "?", `who.2–6` (nothing
+   there — "The sea must've rinsed your head out."), `names.1–6`: the Partner
+   gives their name and hands the hero one, the species they are looking at
+   ("you look like a {{player}}, so that's you now").
+6. **The seam, then off the beach.** The tutorial rescue's opening — a parent
+   running in about a child lost in Tiny Woods — goes between the
+   introductions and `leave.1`, at the marked line in `playBeachIntro`, and is
+   its own ticket. `leave.1`, the two walk off west toward town fading as they
+   go, the beach fades to black, and the player arrives in the square on its
+   default spawn.
+
+Afterwards: the team-name prompt (`maybeAskTeamName`) is asked on that first
+square entry, which has no beat of its own — it stays in the square rather
+than on the beach, because no team exists yet in the fiction. It belongs with
+the tutorial rescue, where the two of them become one.
+
+Failure posture: the staging up to the Partner's "!" runs under
+`BALANCE.beachIntro.theaterDeadlineMs` (40s); every staging beat after it is
+`bounded()`. A sprite that will not load or a wedged render loop drops the
+scene to its dialog-only form — the cover comes off, the whole conversation
+plays as one batch, the beach fades out — and the story never soft-locks on
+theater.
+
+Line budget: 5 subtitles + 21 lines (`story.act1.intro.*`, en/es/ja).
 
 ## A1-2 `bidoof-gauntlet` — dungeon 1 boss (S, built → migrate)
 

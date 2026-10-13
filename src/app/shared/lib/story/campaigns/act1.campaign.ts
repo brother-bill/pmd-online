@@ -11,6 +11,7 @@
  * previously waited at a station or a board are the whole behavioural delta
  * (doc 35 §4).
  */
+import { Scenes } from '../../../enums/scenes';
 import { defineCampaign } from '../campaign';
 
 export const ACT1_CAMPAIGN = defineCampaign({
@@ -22,11 +23,20 @@ export const ACT1_CAMPAIGN = defineCampaign({
     completionBeat: 'act1.complete',
     beats: [
         {
-            // A1-1. The cast is what gates it in the scene (null pre-quiz);
-            // there is no beat/gate expression for "the quiz is done", so the
-            // scene keeps that check and the director only decides ordering.
+            // A1-1, the beach cold open (`BeachIntroScene`). The id is the one
+            // the square's old cold open wrote, kept on purpose: every save
+            // that already saw that scene carries `spine.act1.awakening`, and
+            // that is what keeps a returning player off the beach.
+            //
+            // The cast is what gates it (null pre-quiz, or a save with no
+            // Partner); there is no gate expression for "the Partner exists",
+            // so `introOwed()` keeps that check. Never PUSHED: the menu, the
+            // quiz and the square route a player who owes it to the beach
+            // before any moment is raised, so its home is the only place it
+            // is ever handed out.
             id: 'act1.awakening',
-            home: { kind: 'hub' },
+            home: { kind: 'district', id: Scenes.BeachIntro },
+            pushAt: [],
             patience: 0,
             priority: 100,
             dismissible: false,

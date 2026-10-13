@@ -164,6 +164,21 @@ describe('BaseScene teardown ordering', () => {
         expect(scene.teardown).toEqual(['onShutdown', 'cleanupScene']);
     });
 
+    it('leaves the game’s animations alone on the way out', () => {
+        // `scene.anims` is the GAME's manager. Pausing it from a teardown froze
+        // whatever the incoming scene had just made in its create (a 0ms
+        // transition creates it first) — the beach cold open's water, on the
+        // menu's shutdown — and nothing ever resumed it.
+        const scene = createScene();
+        const anims = (scene as unknown as { anims: { pauseAll: () => void } }).anims;
+        const pauseAll = vi.spyOn(anims, 'pauseAll');
+
+        scene.shutdownNow();
+        scene.destroyNow();
+
+        expect(pauseAll).not.toHaveBeenCalled();
+    });
+
     it('runs the scene’s own destroy before emptying the display list', () => {
         const scene = createScene();
 

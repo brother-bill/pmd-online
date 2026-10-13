@@ -3,13 +3,15 @@ import { assetsReachable, openApp } from '../helpers/boot';
 import type { Locator, Page } from '@playwright/test';
 
 /**
- * Act 1 story systems (doc 15): the awakening cold open plays on the first
- * hub entry once quiz + partner pick exist, records its tone choice in the
- * structured story record, and never replays. The F3 debug menu resets
+ * Act 1 story systems (doc 15): the beach cold open (A1-1, `BeachIntroScene`)
+ * is where Play lands once the quiz and the partner pick exist; reading it to
+ * the end records `act1.awakening` and hands the player to the square, and the
+ * next Play never goes back to the beach. The F3 debug menu resets
  * story/progression/levels on demand.
  *
  * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): the cold
- * open plays on the FIRST hub entry, which is the thing being asserted.
+ * open is the FIRST thing Play does on a save that owes it, which is the thing
+ * being asserted, and the never-again half is a reload.
  */
 
 
@@ -37,36 +39,44 @@ async function advanceLine(page: Page, box: Locator, press: () => Promise<void>)
         .toBeTruthy();
 }
 
-test.describe('act 1 awakening scene', () => {
-    test('plays on first hub entry, records the Anthony answer, marks the beat', async ({
+test.describe('act 1 beach cold open', () => {
+    test('Play lands on the beach, reading it through records the beat, and the next Play is the square', async ({
         page,
     }) => {
+        // Reads the whole scene through the real story box — five subtitles
+        // and two dozen lines of banter, a press to finish each line's typing
+        // and one to move on — then reloads to prove it never plays again.
+        test.slow();
         await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
-        // Arrange: quiz + partner pick done (the awakening trigger state)
+        // Arrange: quiz + partner pick done, the cold open not yet played
         await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
         await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));
 
-        // Enter the hub — the cold open owns the screen
+        // Play goes to the beach, not the square
         await page.getByRole('option', { name: /^play$/i }).click();
+        await page.waitForFunction(
+            () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
+            { timeout: 60_000 },
+        );
 
+        // The cold open's first subtitle is narration: no speaker, no face
         const dialog = page.locator('app-story-text-dialog');
-        await expect(dialog).toBeVisible({ timeout: 90_000 });
+        await expect(dialog).toBeVisible({ timeout: 60_000 });
+        await expect(dialog).toContainText(/waves/i, { timeout: 30_000 });
 
-        // Advance until the Anthony choice renders, pick the first option,
-        // then keep advancing until the dialog is gone for good
+        // Read it to the end: the scene hands over to the square by itself
         await expect(async () => {
-            const option = page.locator('.choice-option').first();
-            if (await option.isVisible()) {
-                await advanceLine(page, dialog, () => option.click());
-            } else if (await dialog.isVisible()) {
+            if (await dialog.isVisible()) {
                 await advanceLine(page, dialog, () => page.keyboard.press('Enter'));
             }
-            await expect(dialog).toBeHidden({ timeout: 2500 });
-        }).toPass({ timeout: 120_000 });
+            expect(
+                await page.evaluate(() => (window as any).__pmdTestApi.currentScene()),
+            ).toBe('HubWorldScene');
+        }).toPass({ timeout: 180_000 });
 
-        // The structured record has the beat, the mirror flag, and a choice
+        // The structured record has the beat and its flat mirror
         await page.waitForFunction(
             async () => {
                 const api = (window as any).__pmdTestApi;
@@ -76,11 +86,32 @@ test.describe('act 1 awakening scene', () => {
                 ]);
                 return (
                     record?.beats?.['spine.act1.awakening'] === true &&
-                    flags?.['act1-awakening'] === true &&
-                    typeof record?.choices?.['spine.awakening-anthony'] === 'string'
+                    flags?.['act1-awakening'] === true
                 );
             },
             { timeout: 30_000 },
+        );
+
+        // A returning player: Play is the square, and the beach never starts.
+        // Every scene the page stands in is noted a frame at a time, so a
+        // beach that flashed past on the way would still be caught.
+        await openApp(page);
+        await page.evaluate(() => {
+            const seen = new Set<string>();
+            (window as any).__scenesSeen = seen;
+            const note = () => {
+                seen.add((window as any).__pmdTestApi.currentScene());
+                requestAnimationFrame(note);
+            };
+            note();
+        });
+        await page.getByRole('option', { name: /^play$/i }).click();
+        await page.waitForFunction(
+            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
+            { timeout: 60_000 },
+        );
+        expect(await page.evaluate(() => [...(window as any).__scenesSeen])).not.toContain(
+            'BeachIntroScene',
         );
     });
 });

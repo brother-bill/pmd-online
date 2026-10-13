@@ -572,6 +572,48 @@
                     }
                 }
             },
+            "intro": {
+                "coldopen": {
+                    "1": "Olas. Muy cerca.",
+                    "2": "Viento, frío y salado. No amaina.",
+                    "3": "A lo lejos, algo grita. Luego, nada.",
+                    "4": "Tic… tac… Algo está contando. Lleva mucho tiempo haciéndolo.",
+                    "5": "Buscas un recuerdo. El que sea. …No hay nada."
+                },
+                "find": {
+                    "1": "Anda. Hay un {{player}} en mi playa.",
+                    "2": "Oye. ¡OYE! ¿Respiras? Más te vale. No pienso cargar contigo."
+                },
+                "wake": {
+                    "1": "Mmm… cinco minutitos más…",
+                    "2": "Llevas boca abajo en la arena desde que llegué. ESOS eran tus cinco minutos."
+                },
+                "awe": {
+                    "1": "…Hala.",
+                    "2": "¿Qué? Es el mar. Hace eso todas las tardes.",
+                    "3": "¿Dónde… estoy?",
+                    "4": "En la playa. Arena, agua, tú. Sigue el ritmo."
+                },
+                "who": {
+                    "1": "¿Y tú quién eres? ¿De dónde has salido?",
+                    "2": "Soy… Soy…",
+                    "3": "…No lo sé.",
+                    "4": "¿No sabes ni cómo te LLAMAS?",
+                    "5": "No sé nada. Está todo… en blanco.",
+                    "6": "Vaya. El mar te ha lavado la cabeza."
+                },
+                "names": {
+                    "1": "Bueno, yo soy {{partner}}. ¿Ves? Fácil. Así funcionan los nombres.",
+                    "2": "Y tú tienes pinta de {{player}}, así que ya eres {{player}}.",
+                    "3": "{{player}}… Vale. Puedo apañarme con {{player}}.",
+                    "4": "¡Genial! De nada.",
+                    "5": "No te he dado las gracias.",
+                    "6": "Ibas a hacerlo."
+                },
+                "leave": {
+                    "1": "Venga, el pueblo está por aquí. Intenta no caerte otra vez."
+                }
+            },
             "alakazam": {
                 "react": {
                     "1": "¡Es el Equipo Alakazam! ¡EL Equipo Alakazam, de rango Oro! No vienen hasta aquí por NADA."

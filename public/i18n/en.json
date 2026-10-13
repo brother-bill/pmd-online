@@ -1457,6 +1457,48 @@
                     }
                 }
             },
+            "intro": {
+                "coldopen": {
+                    "1": "Waves. Somewhere close.",
+                    "2": "Wind, cold and salty. It doesn't let up.",
+                    "3": "Far away, something cries out. Then nothing.",
+                    "4": "Tick… tick… Something is counting. It has been for a long time.",
+                    "5": "You reach for a memory. Any memory. …There's nothing there."
+                },
+                "find": {
+                    "1": "Whoa. There's a {{player}} on my beach.",
+                    "2": "Hey. HEY. You breathing? You'd better be. I'm not carrying you anywhere."
+                },
+                "wake": {
+                    "1": "Nngh… five more minutes…",
+                    "2": "You've been face-down in the sand since I got here. That WAS your five minutes."
+                },
+                "awe": {
+                    "1": "…Whoa.",
+                    "2": "What? It's the sea. It does that every evening.",
+                    "3": "Where… am I?",
+                    "4": "The beach. Sand, water, you. Keep up."
+                },
+                "who": {
+                    "1": "So who are you? Where'd you wash in from?",
+                    "2": "I'm… I'm…",
+                    "3": "…I don't know.",
+                    "4": "You don't know your own NAME?",
+                    "5": "I don't know anything. It's all just… blank.",
+                    "6": "Huh. The sea must've rinsed your head out."
+                },
+                "names": {
+                    "1": "Well, I'm {{partner}}. See? Easy. That's how names work.",
+                    "2": "And you look like a {{player}}, so that's you now.",
+                    "3": "{{player}}… Okay. I can work with {{player}}.",
+                    "4": "Great! You're welcome.",
+                    "5": "I didn't say thank you.",
+                    "6": "You were going to."
+                },
+                "leave": {
+                    "1": "Come on, town's this way. Try not to fall over again."
+                }
+            },
             "alakazam": {
                 "react": {
                     "1": "That's Team Alakazam! THE Team Alakazam — gold rank! They don't come this far out for ANYTHING."

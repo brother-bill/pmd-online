@@ -20,6 +20,12 @@ export interface PaintedWaterSpec {
 
 export interface PaintedWaterOptions {
     fps: number;
+    /**
+     * The painting's pixels, when the caller already has them — a backdrop
+     * painted at runtime (`paintPlaceholderBeach`) has no URL to re-read.
+     * Absent, they are fetched from `spec.imageUrl`.
+     */
+    pixels?: PixelBuffer;
     reducedMotion?: boolean;
     depth?: number;
     aboveDepth?: number;
@@ -64,7 +70,7 @@ export async function mountPaintedWater(
     const key = `district:${mapKey}:water-shimmer`;
     let texture = scene.textures.exists(key) ? scene.textures.get(key) : null;
     if (!texture) {
-        const pixels = await readPaintingPixels(assets.getAssetUrl(spec.imageUrl));
+        const pixels = opts.pixels ?? (await readPaintingPixels(assets.getAssetUrl(spec.imageUrl)));
         if (!pixels || !scene.scene.isActive()) return null;
         const mask = extractWaterMask(pixels, spec.mask);
         if (!mask.bounds) return null;
