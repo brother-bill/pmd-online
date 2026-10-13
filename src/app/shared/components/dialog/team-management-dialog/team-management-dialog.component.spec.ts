@@ -25,8 +25,9 @@ import { pullPageTrigger } from '../../../../../testing/fake-gamepad';
 import { TeamManagementDialogComponent } from './team-management-dialog.component';
 
 /**
- * The Team & Guild Register as a BOX — a party strip over a grid of icons,
- * the way mainline box storage reads (doc 29 §6f, 2026-10-12).
+ * The Team & Guild Register as a BOX — one grid of icons whose first cells
+ * are the party, the way mainline box storage reads (doc 29 §6f; the party
+ * moved into the grid at the owner's call, 2026-10-12).
  *
  * It was a list of rows, and before that a list nobody could leave: the
  * three playtest reports of 2026-09-14 ("Page 1/1 no matter how long the
@@ -93,11 +94,20 @@ function roster(): PmdRosterEntry[] {
     }));
 }
 
-/** The box's order: newest first, the two party members not in it. */
+/** Storage's order: newest first, the two party members not in it. */
 const BOX_ORDER = roster()
     .filter(r => r.partySlot < 0)
     .reverse()
     .map(r => r.id);
+
+/** The party, in slot order: the first cells of every page. */
+const PARTY = ['mon-0001', 'mon-0002'];
+const PARTY_CELLS = PARTY.length;
+
+/** Pages of storage behind a measured window of `window` cells. */
+function pagesFor(window: number): number {
+    return Math.ceil(BOX_ORDER.length / (window - PARTY_CELLS));
+}
 
 function tick(): void {
     TestBed.inject(ApplicationRef).tick();
@@ -116,24 +126,26 @@ function box(): HTMLElement {
     return pane().querySelector<HTMLElement>('.box-grid')!;
 }
 
-function strip(): HTMLElement {
-    return pane().querySelector<HTMLElement>('.party-strip')!;
-}
-
 function boxRows(): HTMLElement[] {
     return [...box().querySelectorAll<HTMLElement>('[role="row"]')];
 }
 
-/** The box's cell buttons, in reading order — what the grid focuses. */
+/** Every cell button of the page, party first, in reading order — what the grid focuses. */
 function boxCells(): HTMLElement[] {
     return [...box().querySelectorAll<HTMLElement>('.icon')];
 }
 
-function stripCells(): HTMLElement[] {
-    return [...strip().querySelectorAll<HTMLElement>('.icon')];
+/** The party's cells at the head of the page. */
+function partyCells(): HTMLElement[] {
+    return [...box().querySelectorAll<HTMLElement>('.cell.party .icon')];
 }
 
-/** A cell by roster id, wherever it is — strip or box. */
+/** The page's resting Pokémon — the cells after the party's. */
+function storageCells(): HTMLElement[] {
+    return [...box().querySelectorAll<HTMLElement>('.cell:not(.party) .icon')];
+}
+
+/** A cell by roster id, wherever it is — party or storage. */
 function cell(id: string): HTMLElement {
     const found = [...pane().querySelectorAll<HTMLElement>('.icon')].find(
         el => el.dataset['memberId'] === id,
@@ -180,7 +192,7 @@ interface DialogInternals {
     hoverDetail(): { title: string; subtitle?: string } | null;
 }
 
-describe('team & guild register — a party strip over a box of icons', () => {
+describe('team & guild register — the party as the first cells of one box of icons', () => {
     let dialog: DialogInternals;
     let save: SaveStub;
     let session: SessionStub;
@@ -212,6 +224,7 @@ describe('team & guild register — a party strip over a box of icons', () => {
         release.mockClear();
         media = new FakeMediaMatcher();
         const entries = roster();
+        const entry = (id: string) => entries.find(e => e.id === id)!;
         save = {
             getProfile: () =>
                 Promise.resolve({
@@ -225,7 +238,11 @@ describe('team & guild register — a party strip over a box of icons', () => {
             getBag: () => Promise.resolve([]),
             setLeader: vi.fn(() => Promise.resolve()),
             moveToParty: vi.fn(() => Promise.resolve(true)),
-            moveToStorage: vi.fn(() => Promise.resolve()),
+            // Writes through, so the refresh that follows sees an open slot.
+            moveToStorage: vi.fn((id: string) => {
+                entry(id).partySlot = -1;
+                return Promise.resolve();
+            }),
             feedableGummis: () =>
                 Promise.resolve([{ itemId: 'gummi-blue', name: 'Blue Gummi' }]),
             feedGummi: vi.fn(() => Promise.resolve(2)),
@@ -346,19 +363,32 @@ describe('team & guild register — a party strip over a box of icons', () => {
         expect(notice.textContent).not.toContain(clock);
     });
 
-    // ─── the layout: a party strip over a box ───
+    // ─── the layout: the party's cells, then storage, in one grid ───
 
-    it('puts the party in a strip — leader first — and everyone else in the box', () => {
-        expect(stripCells().map(c => c.dataset['memberId'])).toEqual(['mon-0001', 'mon-0002']);
-        expect(boxCells().map(c => c.dataset['memberId'])).toEqual(BOX_ORDER);
+    it('puts the party in the box’s first cells — leader first — and everyone else after', () => {
+        expect(boxCells().map(c => c.dataset['memberId'])).toEqual([...PARTY, ...BOX_ORDER]);
+        expect(partyCells().map(c => c.dataset['memberId'])).toEqual(PARTY);
         // Chips in words on the face, not a coloured border.
-        expect(stripCells()[0].querySelector('.slot')!.textContent).toContain('LEAD');
-        expect(stripCells()[1].querySelector('.slot')!.textContent).toContain('P1');
-        expect(boxCells()[0].querySelector('.slot')).toBeNull();
+        expect(partyCells()[0].querySelector('.slot')!.textContent).toContain('LEAD');
+        expect(partyCells()[1].querySelector('.slot')!.textContent).toContain('P1');
+        expect(storageCells()[0].querySelector('.slot')).toBeNull();
+        // No strip of its own any more: one grid, and it is the box.
+        expect(pane().querySelector('.party-strip')).toBeNull();
+        expect(pane().querySelectorAll('[role="grid"]').length).toBe(1);
+    });
+
+    it('marks the party’s cells with a class the frame hangs on, not with colour alone', () => {
+        const gridcells = [...box().querySelectorAll<HTMLElement>('[role="gridcell"]')];
+        expect(gridcells.map(c => c.classList.contains('party'))).toEqual(
+            gridcells.map((_, i) => i < PARTY_CELLS),
+        );
+        // The frame's rule is a different LINE (double), not just a tint.
+        const styles = [...document.querySelectorAll('style')].map(n => n.textContent).join('');
+        expect(styles).toMatch(/\.cell\.party[^{,]*\.icon[^{,]*\{\s*border:\s*3px double/);
     });
 
     it('draws every cell as a portrait with a level badge, chunked into rows', () => {
-        expect(boxRows().length).toBe(Math.ceil(BOX_ORDER.length / COLS));
+        expect(boxRows().length).toBe(Math.ceil((PARTY_CELLS + BOX_ORDER.length) / COLS));
         for (const c of boxCells()) {
             expect(c.querySelector('app-pokemon-icon')).not.toBeNull();
             expect(c.querySelector('.level')!.textContent).toMatch(/^Lv\d+$/);
@@ -376,11 +406,12 @@ describe('team & guild register — a party strip over a box of icons', () => {
 
     // ─── "we have to tab through every list item to get past the list" ───
 
-    it('is ONE tab stop per grid, however many Pokémon are in the box', () => {
+    it('is ONE tab stop for the party and the box, however many Pokémon are in it', () => {
         expect(box().querySelectorAll('[tabindex="0"]').length).toBe(1);
-        expect(strip().querySelectorAll('[tabindex="0"]').length).toBe(1);
         // One control a cell — no checkbox column, no inline actions.
-        expect(box().querySelectorAll('button, input').length).toBe(BOX_ORDER.length);
+        expect(box().querySelectorAll('button, input').length).toBe(
+            PARTY_CELLS + BOX_ORDER.length,
+        );
         expect(box().querySelectorAll('.pmd-button.action').length).toBe(0);
     });
 
@@ -409,40 +440,39 @@ describe('team & guild register — a party strip over a box of icons', () => {
         expect(document.activeElement).toBe(cells[1]);
     });
 
-    it('walks out of the party strip onto the box, and back up out of the box', () => {
+    it('crosses from the party into storage and back on the grid’s own arrows', () => {
         // Spied, not followed: the walk skips anything without an
         // offsetParent, and jsdom has no layout to give one.
         const walk = vi.spyOn(TestBed.inject(DialogService), 'walkFocus');
-        stripCells()[0].focus();
-        press(stripCells()[0], 'ArrowRight');
+        const cells = boxCells();
+        cells[PARTY_CELLS - 1].focus();
+        press(cells[PARTY_CELLS - 1], 'ArrowRight');
         tick();
-        // Inside the strip the grid has the arrow.
-        expect(document.activeElement).toBe(stripCells()[1]);
+        // The last party cell's neighbour is the first resting Pokémon…
+        expect(document.activeElement).toBe(storageCells()[0]);
+        press(document.activeElement!, 'ArrowLeft');
+        tick();
+        // …and back again; Down leaves the party for the row below.
+        expect(document.activeElement).toBe(partyCells()[PARTY_CELLS - 1]);
+        press(document.activeElement!, 'ArrowDown');
+        tick();
+        expect(document.activeElement).toBe(cells[PARTY_CELLS - 1 + COLS]);
         expect(walk).not.toHaveBeenCalled();
 
-        // Down has nowhere to go in a one-row grid: it walks on to the box
-        // rather than being eaten (a pad has no Tab)…
-        const down = press(stripCells()[1], 'ArrowDown');
-        expect(walk).toHaveBeenLastCalledWith(1);
-        expect(down.defaultPrevented).toBe(true);
-        // …and so do Right off the last member and Left off the first.
-        press(stripCells()[1], 'ArrowRight');
-        expect(walk).toHaveBeenLastCalledWith(1);
-        press(stripCells()[0], 'ArrowLeft');
+        // Up off the first row walks back to the header, there being no
+        // page before — the party is no wall either.
+        cells[0].focus();
+        const up = press(cells[0], 'ArrowUp');
         expect(walk).toHaveBeenLastCalledWith(-1);
-        expect(walk).toHaveBeenCalledTimes(3);
-
-        // Up off the box's first row walks back, there being no page before.
-        boxCells()[0].focus();
-        press(boxCells()[0], 'ArrowUp');
+        expect(up.defaultPrevented).toBe(true);
+        press(cells[0], 'ArrowLeft');
         expect(walk).toHaveBeenLastCalledWith(-1);
     });
 
-    it('declares both grids arrow owners, so DialogService stops walking', () => {
+    it('declares the box an arrow owner, so DialogService stops walking', () => {
         // `role="grid"` is what ARROW_OWNER_SELECTOR matches. The pad path IS
         // the key path: the d-pad reaches here as a re-dispatched keydown.
         expect(box().getAttribute('role')).toBe('grid');
-        expect(strip().getAttribute('role')).toBe('grid');
     });
 
     // ─── "Page 1/1 no matter how long the list is" ───
@@ -450,14 +480,29 @@ describe('team & guild register — a party strip over a box of icons', () => {
     it('pages the box by the measured WINDOW, not the 50-row data page', async () => {
         expect(counter()).toBe('Page 1 / 1');
         await windowOf(COLS);
+        // The window holds the party's cells AND a storage page that fills
+        // the rest of it — the store pages storage by the window less them.
         expect(boxCells().length).toBe(COLS);
-        expect(counter()).toBe(`Page 1 / ${Math.ceil(BOX_ORDER.length / COLS)}`);
+        expect(storageCells().length).toBe(COLS - PARTY_CELLS);
+        expect(counter()).toBe(`Page 1 / ${pagesFor(COLS)}`);
+    });
+
+    it('heads EVERY page with the party’s cells, in party order', async () => {
+        await windowOf(COLS);
+        await turnPageDown();
+        expect(counter()).toBe(`Page 2 / ${pagesFor(COLS)}`);
+        expect(partyCells().map(c => c.dataset['memberId'])).toEqual(PARTY);
+        expect(storageCells().map(c => c.dataset['memberId'])).toEqual(
+            BOX_ORDER.slice(COLS - PARTY_CELLS, 2 * (COLS - PARTY_CELLS)),
+        );
     });
 
     it('numbers rows against the WHOLE box, not the page', async () => {
         await windowOf(2 * COLS);
+        // Storage, plus the party's cells once for every page they head.
+        const pages = pagesFor(2 * COLS);
         expect(box().getAttribute('aria-rowcount')).toBe(
-            String(Math.ceil(BOX_ORDER.length / COLS)),
+            String(Math.ceil((BOX_ORDER.length + pages * PARTY_CELLS) / COLS)),
         );
         expect(boxRows().map(r => r.getAttribute('aria-rowindex'))).toEqual(['1', '2']);
         expect(boxCells()[1].closest('[role="gridcell"]')!.getAttribute('aria-colindex')).toBe(
@@ -465,16 +510,34 @@ describe('team & guild register — a party strip over a box of icons', () => {
         );
 
         await turnPageDown();
-        expect(boxRows().map(r => r.getAttribute('aria-rowindex'))).toEqual(['3']);
+        expect(boxRows().map(r => r.getAttribute('aria-rowindex'))).toEqual(['3', '4']);
     });
 
     it('turns the page when the cursor runs off the bottom of the box', async () => {
         await windowOf(2 * COLS);
-        await turnPageDown(1);
+        await turnPageDown(PARTY_CELLS);
         expect(counter()).toBe('Page 2 / 2');
-        // …and lands on the new page's FIRST row, in the column it left.
-        expect(document.activeElement).toBe(boxCells()[1]);
-        expect(document.activeElement!.getAttribute('data-member-id')).toBe(BOX_ORDER[2 * COLS + 1]);
+        // …and lands on the new page's FIRST row, in the column it left —
+        // past the party's cells, the first storage cell of the new page.
+        expect(document.activeElement).toBe(boxCells()[PARTY_CELLS]);
+        expect(document.activeElement!.getAttribute('data-member-id')).toBe(
+            BOX_ORDER[2 * COLS - PARTY_CELLS],
+        );
+    });
+
+    it('backs over the party’s cells into the previous page on Left', async () => {
+        await windowOf(COLS);
+        await turnPageDown();
+        // The first cell of page 2 is the leader; Left reads back, in text
+        // order, to the last cell of page 1.
+        const lead = boxCells()[0];
+        lead.focus();
+        press(lead, 'ArrowLeft');
+        await settle();
+        expect(counter()).toBe(`Page 1 / ${pagesFor(COLS)}`);
+        expect(document.activeElement!.getAttribute('data-member-id')).toBe(
+            BOX_ORDER[COLS - PARTY_CELLS - 1],
+        );
     });
 
     it('backs into the previous page at its LAST row', async () => {
@@ -506,7 +569,7 @@ describe('team & guild register — a party strip over a box of icons', () => {
         pane().querySelector<HTMLElement>('[role="tab"]')!.focus();
         pullPageTrigger(TestBed.inject(DialogPageInputService), 1);
         await settle();
-        expect(counter()).toBe(`Page 2 / ${Math.ceil(BOX_ORDER.length / COLS)}`);
+        expect(counter()).toBe(`Page 2 / ${pagesFor(COLS)}`);
         expect(document.activeElement!.getAttribute('role')).toBe('tab');
     });
 
@@ -516,7 +579,7 @@ describe('team & guild register — a party strip over a box of icons', () => {
         next.focus();
         next.click();
         await settle();
-        expect(counter()).toBe(`Page 2 / ${Math.ceil(BOX_ORDER.length / COLS)}`);
+        expect(counter()).toBe(`Page 2 / ${pagesFor(COLS)}`);
         expect(document.activeElement).toBe(next);
     });
 
@@ -556,7 +619,7 @@ describe('team & guild register — a party strip over a box of icons', () => {
         expect(text).toContain('Registered');
         expect(text).not.toContain('Bulbasaur');
         // The cursor cell is marked, alongside the focus ring — and it is
-        // the ONLY marked cell, strip and box together.
+        // the ONLY marked cell, party and storage together.
         expect(cell('mon-0003').classList).toContain('pmd-cursor-active');
         expect(pane().querySelectorAll('.icon.pmd-cursor-active').length).toBe(1);
     });
@@ -586,15 +649,12 @@ describe('team & guild register — a party strip over a box of icons', () => {
         expect(box().compareDocumentPosition(detail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('hangs the hover card on both grids, off the same cursor as the pane', () => {
+    it('hangs the hover card on the box, off the same cursor as the pane', () => {
         // The card itself (timers, the top layer) is fenced in the directive's
         // own spec and storage's; what this dialog owes it is the detail.
-        // Only the box pages — the strip is no page owner, or LT/RT would
-        // find it first in the document and page nothing.
         expect(box().hasAttribute('data-pmd-page-owner')).toBe(true);
         cell('mon-0003').focus();
         tick();
-        expect(strip().hasAttribute('data-pmd-page-owner')).toBe(false);
         expect(dialog.hoverDetail()!.title).toBe('Pikachu');
         expect(dialog.hoverDetail()!.subtitle).toContain('Lv 12');
         expect(dialog.hoverDetail()!.subtitle).toContain('Registered');
@@ -624,7 +684,7 @@ describe('team & guild register — a party strip over a box of icons', () => {
 
     it('opens a menu of the five actions, anchored to the cell that was pressed', async () => {
         expect(menu()).toBeNull();
-        await pressCell(boxCells()[0]);
+        await pressCell(storageCells()[0]);
 
         expect(menu()).not.toBeNull();
         expect(menu()!.getAttribute('role')).toBe('menu');
@@ -637,13 +697,13 @@ describe('team & guild register — a party strip over a box of icons', () => {
         ]);
         const heading = document.getElementById(menu()!.getAttribute('aria-labelledby')!)!;
         expect(heading.textContent).toContain('Poliwag');
-        expect(boxCells()[0].getAttribute('aria-expanded')).toBe('true');
+        expect(storageCells()[0].getAttribute('aria-expanded')).toBe('true');
         expect(menu()!.closest('.cdk-overlay-container')).not.toBeNull();
         expect(pane().contains(menu())).toBe(false);
     });
 
     it('focuses the first item on open and walks the rest with the arrows', async () => {
-        await pressCell(boxCells()[0]);
+        await pressCell(storageCells()[0]);
         expect(document.activeElement).toBe(menuItems()[0]);
         press(document.activeElement!, 'ArrowDown');
         tick();
@@ -657,7 +717,7 @@ describe('team & guild register — a party strip over a box of icons', () => {
     });
 
     it('Escape closes the menu and puts focus back on the CELL, not on the dialog', async () => {
-        const target = boxCells()[3];
+        const target = storageCells()[3];
         await pressCell(target);
         press(document.activeElement!, 'Escape');
         await settle();
@@ -694,13 +754,37 @@ describe('team & guild register — a party strip over a box of icons', () => {
         expect(pane().querySelector('.panel-title')!.textContent).toContain('details');
     });
 
-    it('offers Rest, not Join, on a party member in the strip', async () => {
+    it('offers Rest, not Join, on a party member', async () => {
         await chooseFromMenu(cell('mon-0002'), 'Send to rest');
         expect(save.moveToStorage).toHaveBeenCalledWith('mon-0002');
     });
 
+    it('keeps an OPEN party slot when a member rests, so the page size does not move', async () => {
+        await windowOf(COLS);
+        await chooseFromMenu(cell('mon-0002'), 'Send to rest');
+        // Still two party cells: the leader, and P1 standing open.
+        expect(partyCells().length).toBe(PARTY_CELLS);
+        expect(partyCells()[0].dataset['memberId']).toBe('mon-0001');
+        const open = partyCells()[1];
+        expect(open.dataset['memberId']).toBeUndefined();
+        expect(open.getAttribute('aria-label')).toBe('Open party slot (P1)');
+        expect(open.textContent).toContain('P1');
+        // The same window, the same storage page — now with one more in it.
+        expect(boxCells().length).toBe(COLS);
+        expect(counter()).toBe(`Page 1 / ${Math.ceil((BOX_ORDER.length + 1) / (COLS - PARTY_CELLS))}`);
+
+        // Its press has no menu and nothing to mark: it says how it fills.
+        await pressCell(open);
+        expect(menu()).toBeNull();
+        expect(pane().querySelector('.notice')!.textContent).toContain('Join the party');
+        expect(detailText()).toContain('Open party slot (P1)');
+        await selectMode();
+        await pressCell(partyCells()[1]);
+        expect(pane().querySelector('.free')!.textContent!.trim()).toBe('Set free (0)');
+    });
+
     it('returns from Info to the cell the menu was opened from', async () => {
-        await chooseFromMenu(boxCells()[5], 'Info');
+        await chooseFromMenu(storageCells()[5], 'Info');
         expect(dialog.panel()).toBe('details');
 
         pane().querySelector<HTMLElement>('.panel .back')!.click();
@@ -714,12 +798,12 @@ describe('team & guild register — a party strip over a box of icons', () => {
     it('returns from Info to the PAGE it was opened on', async () => {
         await windowOf(COLS);
         await turnPageDown();
-        expect(counter()).toBe(`Page 2 / ${Math.ceil(BOX_ORDER.length / COLS)}`);
-        await chooseFromMenu(boxCells()[0], 'Info');
+        expect(counter()).toBe(`Page 2 / ${pagesFor(COLS)}`);
+        await chooseFromMenu(storageCells()[0], 'Info');
         pane().querySelector<HTMLElement>('.panel .back')!.click();
         await settle();
-        expect(counter()).toBe(`Page 2 / ${Math.ceil(BOX_ORDER.length / COLS)}`);
-        expect(document.activeElement).toBe(cell(BOX_ORDER[COLS]));
+        expect(counter()).toBe(`Page 2 / ${pagesFor(COLS)}`);
+        expect(document.activeElement).toBe(cell(BOX_ORDER[COLS - PARTY_CELLS]));
     });
 
     it('refuses the leader its two impossible actions without hiding them', async () => {
@@ -749,7 +833,7 @@ describe('team & guild register — a party strip over a box of icons', () => {
             await settle();
         };
 
-        boxCells()[0].focus();
+        storageCells()[0].focus();
         await pressPad(LibGamepadButton.A);
         expect(menu()).not.toBeNull();
         expect(document.activeElement).toBe(menuItems()[0]);
@@ -761,7 +845,7 @@ describe('team & guild register — a party strip over a box of icons', () => {
         await pressPad(LibGamepadButton.B);
         expect(menu()).toBeNull();
         expect(pane().querySelector('.box-grid')).not.toBeNull();
-        expect(document.activeElement).toBe(boxCells()[0]);
+        expect(document.activeElement).toBe(storageCells()[0]);
 
         await pressPad(LibGamepadButton.A);
         await pressPad(LibGamepadButton.DPAD_DOWN);
@@ -771,7 +855,7 @@ describe('team & guild register — a party strip over a box of icons', () => {
     });
 
     it('declares the menu an arrow owner, so the dialog walk hands the keys over', async () => {
-        await pressCell(boxCells()[0]);
+        await pressCell(storageCells()[0]);
         expect(menu()!.hasAttribute('data-pmd-arrow-owner')).toBe(true);
     });
 
@@ -821,16 +905,17 @@ describe('team & guild register — a party strip over a box of icons', () => {
         const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
         await windowOf(COLS);
         await selectMode();
-        await pressCell(boxCells()[0]);
+        await pressCell(storageCells()[0]);
         await turnPageDown();
-        await pressCell(boxCells()[0]);
+        await pressCell(storageCells()[0]);
         expect(pane().querySelector('.free')!.textContent!.trim()).toBe('Set free (2)');
 
         pane().querySelector<HTMLButtonElement>('.free')!.click();
         await settle();
         expect(confirm).toHaveBeenCalledTimes(1);
-        expect(save.removeFromRoster).toHaveBeenCalledWith([BOX_ORDER[0], BOX_ORDER[COLS]]);
-        expect(release).toHaveBeenCalledWith([BOX_ORDER[0], BOX_ORDER[COLS]]);
+        const marked = [BOX_ORDER[0], BOX_ORDER[COLS - PARTY_CELLS]];
+        expect(save.removeFromRoster).toHaveBeenCalledWith(marked);
+        expect(release).toHaveBeenCalledWith(marked);
         // Done is done: the marks and the mode go together.
         expect(pane().querySelector('.select-toggle')!.getAttribute('aria-pressed')).toBe('false');
     });
@@ -856,7 +941,7 @@ describe('team & guild register — a party strip over a box of icons', () => {
 
     // ─── helpers that need the DOM above ───
 
-    /** Down off the box's last row, in `column`. */
+    /** Down off the page's last row, in `column`. */
     async function turnPageDown(column = 0): Promise<void> {
         const rows = boxRows();
         const lastRow = rows[rows.length - 1];
