@@ -1,4 +1,8 @@
+import { requiresMet } from '../../../shared/config/hub-chatter';
+import type { ChatterConditions, ChatterRequires } from '../../../shared/config/hub-chatter';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import { spriteVariantKey } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import type { SpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import { TALK_TO_KEY, interactableKey } from '../district/district-interactables';
 import type {
     DistrictInteractable,
@@ -43,6 +47,19 @@ import { HUB_DESCRIPTOR } from './square-stations';
  * Coordinates were read off the 944×704 painting (`feature/hub-world/5327.png`)
  * with the reach flood laid over it; the comment on each row says what is
  * painted there.
+ *
+ * **What a townsfolk says can follow the story** (owner brief 2026-10-13). A
+ * talk is an ordered list of line sets, each with an optional `requires` in
+ * the ambient chatter's own shape (`ChatterRequires`, judged by its one
+ * matcher, `requiresMet`), and the first set that holds is the one they speak
+ * — so the ungated set goes LAST, as the fallback. A set may also change how
+ * they look (`TownsfolkSprite`: another species, a shiny or a manifest coat).
+ * The set is chosen when they are stood up and re-chosen whenever a dialog
+ * or a story scene ends (`HubWorldScene.refreshTownsfolkLines`), but a new
+ * set that would change their LOOK waits for the next visit: the lines and
+ * the body they come out of change together, never one without the other.
+ * A row with no set that holds is not stood up at all, which is the hook for
+ * a neighbour who only arrives later in the story.
  */
 
 /** One neighbour standing in the square. */
@@ -59,9 +76,49 @@ export interface SquareTownsfolk {
     facing: Direction8;
     /**
      * What `[E]` does. A talk speaks with this townsfolk's own face, so the
-     * row carries only the lines and how they are picked.
+     * row carries only its line sets.
      */
-    response: { kind: 'talk'; lines: readonly string[]; pick?: TalkLinePick } | InteractableEmote;
+    response: TownsfolkTalk | InteractableEmote;
+}
+
+/** A townsfolk's talk: line sets in priority order, the first that holds plays. */
+export interface TownsfolkTalk {
+    kind: 'talk';
+    sets: readonly TownsfolkLineSet[];
+}
+
+/** One set of things a townsfolk says, and when they say it. */
+export interface TownsfolkLineSet {
+    /**
+     * When this set is the one — beats / notBeats, a recorded choice, rank,
+     * weekday, the party — exactly as an ambient chatter line declares it.
+     * Omit for the fallback, which goes last.
+     */
+    requires?: ChatterRequires;
+    /** `story.square.townsfolk.<id>.<n>` keys, in order. One plays per talk. */
+    lines: readonly string[];
+    /** How the line is picked (`TalkLinePick`; `cycle` by default). */
+    pick?: TalkLinePick;
+    /** How they look while this set is theirs; omit for the row's own sprite. */
+    sprite?: TownsfolkSprite;
+}
+
+/**
+ * A line set's look, over the row's own: any field left out is the row's.
+ * Mega is a battle state and never shown in town (`MegaRule`), so a coat
+ * here is a shiny or a fixed manifest variant only.
+ */
+export interface TownsfolkSprite {
+    species?: string;
+    dexNo?: number;
+    variant?: Pick<SpriteVariant, 'shiny' | 'variantId'>;
+}
+
+/** Who actually stands there: species, dex number and coat, resolved. */
+export interface TownsfolkLook {
+    species: string;
+    dexNo: number;
+    variant: SpriteVariant;
 }
 
 /** One landmark the painting draws, that answers when walked up to. */
@@ -89,10 +146,14 @@ export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
         facing: 'down',
         response: {
             kind: 'talk',
-            lines: [
-                'story.square.townsfolk.lotad.1',
-                'story.square.townsfolk.lotad.2',
-                'story.square.townsfolk.lotad.3',
+            sets: [
+                {
+                    lines: [
+                        'story.square.townsfolk.lotad.1',
+                        'story.square.townsfolk.lotad.2',
+                        'story.square.townsfolk.lotad.3',
+                    ],
+                },
             ],
         },
     },
@@ -108,10 +169,14 @@ export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
         facing: 'left',
         response: {
             kind: 'talk',
-            lines: [
-                'story.square.townsfolk.sentret.1',
-                'story.square.townsfolk.sentret.2',
-                'story.square.townsfolk.sentret.3',
+            sets: [
+                {
+                    lines: [
+                        'story.square.townsfolk.sentret.1',
+                        'story.square.townsfolk.sentret.2',
+                        'story.square.townsfolk.sentret.3',
+                    ],
+                },
             ],
         },
     },
@@ -125,10 +190,14 @@ export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
         facing: 'right',
         response: {
             kind: 'talk',
-            lines: [
-                'story.square.townsfolk.starly.1',
-                'story.square.townsfolk.starly.2',
-                'story.square.townsfolk.starly.3',
+            sets: [
+                {
+                    lines: [
+                        'story.square.townsfolk.starly.1',
+                        'story.square.townsfolk.starly.2',
+                        'story.square.townsfolk.starly.3',
+                    ],
+                },
             ],
         },
     },
@@ -143,11 +212,15 @@ export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
         facing: 'left',
         response: {
             kind: 'talk',
-            pick: 'daily',
-            lines: [
-                'story.square.townsfolk.pachirisu.1',
-                'story.square.townsfolk.pachirisu.2',
-                'story.square.townsfolk.pachirisu.3',
+            sets: [
+                {
+                    pick: 'daily',
+                    lines: [
+                        'story.square.townsfolk.pachirisu.1',
+                        'story.square.townsfolk.pachirisu.2',
+                        'story.square.townsfolk.pachirisu.3',
+                    ],
+                },
             ],
         },
     },
@@ -162,11 +235,15 @@ export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
         facing: 'up',
         response: {
             kind: 'talk',
-            pick: 'daily',
-            lines: [
-                'story.square.townsfolk.buizel.1',
-                'story.square.townsfolk.buizel.2',
-                'story.square.townsfolk.buizel.3',
+            sets: [
+                {
+                    pick: 'daily',
+                    lines: [
+                        'story.square.townsfolk.buizel.1',
+                        'story.square.townsfolk.buizel.2',
+                        'story.square.townsfolk.buizel.3',
+                    ],
+                },
             ],
         },
     },
@@ -181,10 +258,14 @@ export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
         facing: 'left',
         response: {
             kind: 'talk',
-            lines: [
-                'story.square.townsfolk.smeargle.1',
-                'story.square.townsfolk.smeargle.2',
-                'story.square.townsfolk.smeargle.3',
+            sets: [
+                {
+                    lines: [
+                        'story.square.townsfolk.smeargle.1',
+                        'story.square.townsfolk.smeargle.2',
+                        'story.square.townsfolk.smeargle.3',
+                    ],
+                },
             ],
         },
     },
@@ -210,10 +291,14 @@ export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
         facing: 'up',
         response: {
             kind: 'talk',
-            lines: [
-                'story.square.townsfolk.shroomish.1',
-                'story.square.townsfolk.shroomish.2',
-                'story.square.townsfolk.shroomish.3',
+            sets: [
+                {
+                    lines: [
+                        'story.square.townsfolk.shroomish.1',
+                        'story.square.townsfolk.shroomish.2',
+                        'story.square.townsfolk.shroomish.3',
+                    ],
+                },
             ],
         },
     },
@@ -281,23 +366,85 @@ export const SQUARE_POIS: readonly SquarePoi[] = [
     },
 ];
 
-/** The sprite id a townsfolk loads: the dex number, four digits. */
-export function townsfolkSpriteId(row: SquareTownsfolk): string {
-    return String(row.dexNo).padStart(4, '0');
+/**
+ * The line set a townsfolk speaks from now: the first whose `requires`
+ * holds, in order. With no conditions (the save could not be read) only an
+ * ungated set can hold. Null when none does, and then they are not there.
+ */
+export function townsfolkLineSet(
+    row: SquareTownsfolk,
+    conditions: ChatterConditions | null,
+): TownsfolkLineSet | null {
+    if (row.response.kind !== 'talk') return null;
+    return (
+        row.response.sets.find(
+            set => !set.requires || (conditions !== null && requiresMet(set.requires, conditions)),
+        ) ?? null
+    );
 }
 
-/** A townsfolk as the interactable the scene registers once their sprite is up. */
-export function townsfolkInteractable(row: SquareTownsfolk): DistrictInteractable {
-    const response = row.response;
+/**
+ * Is this townsfolk in the square right now? An emote one always is; a talk
+ * one when a line set holds.
+ */
+export function townsfolkPresent(
+    row: SquareTownsfolk,
+    conditions: ChatterConditions | null,
+): boolean {
+    return row.response.kind !== 'talk' || townsfolkLineSet(row, conditions) !== null;
+}
+
+/** Who stands there under `set`: the row's own species and coat, overridden by the set's. */
+export function townsfolkLook(row: SquareTownsfolk, set?: TownsfolkLineSet | null): TownsfolkLook {
+    const sprite = set?.sprite;
     return {
-        key: interactableKey('npc', HUB_DESCRIPTOR.key, row.id),
+        species: sprite?.species ?? row.species,
+        dexNo: sprite?.dexNo ?? row.dexNo,
+        variant: { ...sprite?.variant },
+    };
+}
+
+/** Do two looks draw the same sprite? What decides whether a set may change mid-visit. */
+export function sameTownsfolkLook(a: TownsfolkLook, b: TownsfolkLook): boolean {
+    return (
+        a.species === b.species &&
+        a.dexNo === b.dexNo &&
+        spriteVariantKey(a.variant) === spriteVariantKey(b.variant)
+    );
+}
+
+/** The sprite id a look loads: the dex number, four digits. */
+export function townsfolkSpriteId(look: Pick<TownsfolkLook, 'dexNo'>): string {
+    return String(look.dexNo).padStart(4, '0');
+}
+
+/**
+ * A townsfolk as the interactable the scene registers once their sprite is
+ * up, speaking `set` (`townsfolkLineSet`'s pick; by default the one that
+ * holds with nothing known, i.e. the fallback) with the face of the look it
+ * carries. An emote townsfolk ignores `set`.
+ */
+export function townsfolkInteractable(
+    row: SquareTownsfolk,
+    set: TownsfolkLineSet | null = townsfolkLineSet(row, null),
+): DistrictInteractable {
+    const look = townsfolkLook(row, set);
+    const key = interactableKey('npc', HUB_DESCRIPTOR.key, row.id);
+    const label = { key: TALK_TO_KEY, speciesParams: { name: look.species } };
+    if (row.response.kind !== 'talk') {
+        return { key, x: row.x, y: row.y, label, response: row.response };
+    }
+    return {
+        key,
         x: row.x,
         y: row.y,
-        label: { key: TALK_TO_KEY, speciesParams: { name: row.species } },
-        response:
-            response.kind === 'talk'
-                ? { ...response, speaker: { species: row.species, dexNo: row.dexNo } }
-                : response,
+        label,
+        response: {
+            kind: 'talk',
+            lines: set?.lines ?? [],
+            ...(set?.pick ? { pick: set.pick } : {}),
+            speaker: { species: look.species, dexNo: look.dexNo },
+        },
     };
 }
 
