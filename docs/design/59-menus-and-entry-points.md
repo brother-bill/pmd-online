@@ -4,15 +4,20 @@ _Provenance: written 2026-10-12 by fleet job #2712 (docs only, no code). Every
 `file:line` was read at `ee3ca58c`. Line numbers drift, so a child ticket
 re-reads its lines first. Code paths are under `src/app/`. Each decision in
 §3 is **Decided** by this doc and names the alternative the owner can pick
-instead. None of them is built yet._
+instead. All seven are built (see Status)._
 
-> **Since built** (re-checked 2026-10-12, end of day): every §3 decision has
-> a matching PR from the same day — §3.6 the page arrow (#796), §3.5 paging
-> (#797), §3.3 one Settings dialog (#800), §3.1, §3.2 and §3.4 the
-> seven-row Tab menu with Chansey as the Register's one door and Escape
-> opening it in town (#808), and §3.7 the Register's box grid (#814, merged
-> under a `wip(register)` title). Only #796 cites this doc; the rest were
-> matched by what they change.
+**Status 2026-10-13: BUILT.** Every §3 decision landed on 2026-10-12, the
+day this doc was written: §3.6 the page arrow (#796), §3.5 paging (#797),
+§3.3 one Settings dialog (#800), §3.1, §3.2 and §3.4 the seven-row Tab menu
+with Chansey as the Register's one door and Escape opening it in town
+(#808), and §3.7 the Register's box grid (#814, merged under a
+`wip(register)` title, then #826, which made the party the grid's first
+cells). Only #796 cites this doc; the rest were matched by what they change.
+§4's edits to docs 29 and 08 are in place. Each §3 decision now ends with an
+*As built* note; §1 is the inventory **before** the build, kept as written
+because it is what the decisions answer, with a note at its end on what
+moved. The provenance line above said "None of them is built yet" until
+2026-10-13; that was the morning of 2026-10-12.
 
 The game has grown a second, and sometimes a third or fourth, way into most
 of its dialogs. This doc lists them, sets the rule for which way is the
@@ -62,6 +67,16 @@ Walk up, press E. Each map's `openStation` is the one switch.
 | **Home residents** | residents hotkey `plot.scene.ts:836`; home editor button `home-editor.component.ts:1798` |
 | **Restaurant lobby, records** | their stations; the title card's Cook together / Records |
 
+**What moved since this inventory** (2026-10-13; line numbers above are
+`ee3ca58c`'s and have drifted). The Tab menu is the seven rows of §3.2
+(`MAIN_ROWS`, `hub-menu.component.ts:83`), so Tab → Team no longer reaches
+the Register, and Status, Team name, Options and Controls are not rows.
+Escape opens that menu in the square, both districts, the plot and the
+house (`escOpensMenu` in `shared/config/scene-registry.ts`), and the
+square's Escape → Settings handler is gone; the Club and the Restaurant keep
+theirs. The title menu has one Settings row, with no Video or Controls stub.
+Every other door in the tables above is unchanged.
+
 ---
 
 ## §2 Rules
@@ -98,6 +113,11 @@ Tab row quietly made the desk optional.
 *Owner's alternative:* keep Tab → Team opening the full Register, and change
 doc 08 §5 to say editing is allowed anywhere in town.
 
+*As built* (#808): Team is an in-overlay page like Bag and Moves — the
+leader and party (`SaveService.getParty`, read when the page opens), each
+opening the dungeon's Status panel, then **Rename team**. The Register
+opens only at Chansey.
+
 ### 3.2 Tab's main rows
 
 **Decided.** **Bag, Moves, Team, Co-op, [Zosma], Logs, Settings.**
@@ -111,6 +131,11 @@ doc 08 §5 to say editing is allowed anywhere in town.
 pairs of them are the same subject.
 *Owner's alternative:* keep today's flat list and only drop Controls.
 
+*As built* (#808): exactly these rows (`MAIN_ROWS`,
+`hub-menu.component.ts:83`; Zosma only while the world is shown). Logs
+holds Team Log and Last expedition; Settings opens the §3.3 dialog. Every
+label and page title is keyed under `story.hub_menu.*` in en/es/ja.
+
 ### 3.3 Settings is one dialog
 
 **Decided.** `audio-settings-dialog` is THE settings dialog. It gains a
@@ -122,6 +147,12 @@ stubs go.
 submenu, and two of those three do nothing.
 *Owner's alternative:* keep Controls as its own Tab row and title row next
 to Settings.
+
+*As built* (#800): `AudioSettingsDialogComponent` has a **Change
+controls…** button that opens `ControlsDialogComponent` over it, so the
+remap screen's Done lands back in Settings, from every surface that opens
+Settings. The title menu's submenu is one Settings row. (The class name no
+longer fits what it holds; #800 left the rename as a follow-up.)
 
 ### 3.4 Escape opens the Tab menu in town
 
@@ -135,6 +166,12 @@ scenes. Players read the control reference and press it.
 *Owner's alternative:* keep Esc → Settings in the square and add it to the
 other four scenes.
 
+*As built* (#808): a per-scene `escOpensMenu` column in
+`shared/config/scene-registry.ts` (on for those five, off for Club and
+Restaurant). The hub menu's `escapeOpens` carries over the old square
+handler's guards — a repeated or prevented press, chat input, the world
+map, the gallery, a cutscene, a busy dialog, the home editor.
+
 ### 3.5 Paging acts on the active list, focus not required
 
 **Decided.** A page key (PageUp / PageDown) or LT/RT turns the page of the
@@ -145,8 +182,8 @@ other four scenes.
   (`PmdDialogLists.active`), else the only one.
 - **Hidden tabs are not instantiated**, so they never page.
 - This **supersedes [doc 29 §3.3](29-retro-lists.md)'s "filter by focus"**.
-  Today `pmd-cursor-list.directive.ts:324` still drops a turn unless focus is
-  inside the list.
+  When this was written, `pmd-cursor-list.directive.ts:324` still dropped a
+  turn unless focus was inside the list.
 
 *Why:* the owner's 2026-09-27 report ("I can't navigate between pages
 easily") came after the pad trigger was fixed (`DialogPageInputService`).
@@ -155,17 +192,31 @@ header, Close or a tab.
 *Owner's alternative:* keep the focus filter and move focus into the list
 when a dialog opens.
 
+*As built* (#797): `PageOwnerService` is the one registry. Cursor lists,
+icon grids and pagers register as page owners, and a page input goes to
+the active owner of the pane input is driving (`DialogService.inputPane()`,
+else a live overlay): the owner holding focus, else the frame's selected
+list, else the first. The hub Tab menu, the 2D home editor and the world
+map hold overlay panes; the 3D room's camera is a no-op owner, so a trigger
+on the room zooms and anywhere else pages the palette.
+
 ### 3.6 The page-arrow control
 
 **Decided.** The ▲/▼ glyph **fills the button and scales with it**. The
 button keeps the **WCAG 2.5.8 24 CSS px minimum** without extra padding. The
 glyph is sized from the button's box, inside the focus ring's clearance
-(`--pmd-ring-clearance`). Today it is a fixed 10px glyph in 6px of padding
-(`pmd-cursor-rail.component.ts:125`).
+(`--pmd-ring-clearance`). When this was written it was a fixed 10px glyph in
+6px of padding (`pmd-cursor-rail.component.ts:125`).
 
 *Why:* the target already meets 24px. The visible glyph is what reads as
 too small, and padding only made the button bigger around it.
 *Owner's alternative:* go back to the 44px boxes doc 29 first specified.
+
+*As built* (#796): the ▲/▼ are an inline `currentColor` SVG that fills the
+button's content box, and the button is exactly the 2.5.8 target (24px ×
+`--ui-font-scale`), with only the inset focus ring's clearance between
+edge and icon. The rail's width and height did not change.
+`pmd-cursor-rail.spec.ts` holds it.
 
 ### 3.7 Pokémon storage is the Register as a box grid
 
@@ -179,6 +230,14 @@ schema change. Named boxes would need one, and are not proposed.
 ([doc 29 §6b](29-retro-lists.md)) is close to a box already.
 *Owner's alternative:* named, player-sorted boxes. That needs a save-schema
 bump and its own doc.
+
+*As built* (#814, then #826): the Register is one box grid of icons with a
+detail pane for the selected Pokémon and a select mode for setting free; no
+schema change. #814 drew a party strip above the box, as decided here; #826
+replaced the strip with the party's slots as the first cells of every page
+(leader, then P1, framed with a double line and labelled LEAD / P1), so
+arrows, the pad and paging cross from party to storage like any other cell.
+There is no drag-to-reorganise.
 
 ---
 
