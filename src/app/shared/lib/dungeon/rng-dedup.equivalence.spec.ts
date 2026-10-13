@@ -1,6 +1,28 @@
 import { TestBed } from '@angular/core/testing';
-import { hashString } from '@singularity/pmd-contracts';
-import { floorSeedFrom, gameplayRng, mixSeed, resetGameplayRng, seedGameplayRng, withSeededRng } from './rng';
+import { hashString, mulberry32 } from '@singularity/pmd-contracts';
+import {
+    floorSeedFrom,
+    freshSeed,
+    gameplayRng,
+    gameplaySeedForFloor,
+    hash32,
+    mixSeed,
+    randInt,
+    resetGameplayRng,
+    seedGameplayRng,
+    shuffleInPlace,
+    unitHash,
+    withSeededRng,
+} from './rng';
+import { floorHasSealedStairs, hiddenStairsDestination, sealedStairsIndex } from './secret-room/dungeon-detour';
+import { chamberTreasure } from '../items/deposit-box';
+import { DEPOSIT_BOXES } from '../../config/deposit-box.config';
+import type { DepositBoxTier } from '../../config/deposit-box.config';
+import { dungeonShopPlacement, isPurpleStall } from '../../config/kecleon-shop.config';
+import { BALANCE } from '../../config/balance.config';
+import { casinoDeck } from '../minigames/casino';
+import { freshMatchSeed } from '../minigames/rock-paper-scissors';
+import { TableSessionService } from '../../../core/services/party/table-session.service';
 import { genderOf } from './turn-system/gender';
 import type { DungeonEntity } from './turn-system/entity-types';
 import { rollGender } from '../pokemon-data';
@@ -214,6 +236,191 @@ describe('RNG dedup round 2 — shared helpers are bit-identical to the copies t
             }
         } finally {
             TestBed.resetTestingModule();
+        }
+    });
+});
+
+// ─── Round 3: hash32, Fisher–Yates and the fresh-seed mint ───────────────
+//
+// Four byte-identical copies of the hash32 finaliser (kecleon-shop,
+// secret-bazaar, deposit-box, dungeon-detour), seven Fisher–Yates loops
+// and seven `Math.random() * 0x7fffffff` mints became `hash32` / `unitHash`,
+// `shuffleInPlace` and `freshSeed`; the scene's three
+// `floorSeed ^ 0x9e3779b9` and floor-fingerprint's mirror of them became
+// `gameplaySeedForFloor`. Each copy is frozen below as it stood.
+
+/** The finaliser all four files carried, verbatim. */
+function oldHash32(n: number): number {
+    let h = (n ^ 0x9e3779b9) >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0;
+    return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** dungeon-detour.ts's unitHash. */
+function oldUnitHash(seed: number, salt: number): number {
+    return oldHash32(seed ^ salt) / 4294967296;
+}
+
+/** kecleon-shop.config.ts's and shop.config.ts's loop: a private mulberry32 stream. */
+function oldStreamShuffle<T>(items: T[], rng: () => number): T[] {
+    for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+    }
+    return items;
+}
+
+/** enemy-spawner / casino / enemy-ai (twice): the gameplay stream through randInt. */
+function oldGameplayShuffle<T>(items: T[]): T[] {
+    for (let i = items.length - 1; i > 0; i--) {
+        const j = randInt(i + 1);
+        [items[i], items[j]] = [items[j], items[i]];
+    }
+    return items;
+}
+
+/** kecleon-shop.config.ts's dungeonShopPlacement. */
+function oldShopPlacement<T>(tiles: readonly T[], floorSeed: number, count: number): T[] {
+    const rng = mulberry32(oldHash32(floorSeed ^ 0x5bf03635));
+    const shuffled = [...tiles];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled.slice(0, Math.min(count, shuffled.length));
+}
+
+/** casino.ts's casinoDeck, on the gameplay stream. */
+function oldCasinoDeck(): number[] {
+    const RULES = BALANCE.casino;
+    const deck = Array.from(
+        { length: RULES.ranks * RULES.suits * RULES.decks },
+        (_, i) => (i % RULES.ranks) + 1,
+    );
+    for (let i = deck.length - 1; i > 0; i--) {
+        const j = randInt(i + 1);
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    return deck;
+}
+
+/** Rolls `Math.random` can return, the ends of [0, 1) included. */
+function platformRolls(count: number): number[] {
+    const draw = oldMulberry32(0xf2e5);
+    const out = [0, Number.MIN_VALUE, 2 ** -53, 1 / 0x7fffffff, 2 / 0x7fffffff, 0.5, 1 - 2 ** -53, 1 - 2 ** -31];
+    while (out.length < count) out.push(draw());
+    return out;
+}
+
+describe('RNG dedup round 3 — hash32, shuffleInPlace, freshSeed and gameplaySeedForFloor', () => {
+    afterEach(() => {
+        resetGameplayRng();
+        vi.restoreAllMocks();
+    });
+
+    it('hash32 and unitHash match the four private copies', () => {
+        const salts = [0x7bada2, 0x5ea1ed, 0x10cbed, 0xb0bed, 0x5bf03635, 0x632be5ab, 0, -1];
+        for (const n of numbers(5000, 7)) {
+            expect(hash32(n)).toBe(oldHash32(n));
+            for (const salt of salts) expect(unitHash(n, salt)).toBe(oldUnitHash(n, salt));
+        }
+    });
+
+    it('the floor-seed hashes (detour, sealed stairs, chamber box, purple stall) answer as before', () => {
+        const tierWeights: Record<DepositBoxTier, number> = { 1: 2, 2: 3, 3: 2 };
+        const bag = DEPOSIT_BOXES.flatMap(box => Array<string>(tierWeights[box.tier]).fill(box.id)).sort(
+            (a, b) => a.localeCompare(b),
+        );
+        for (const seed of numbers(3000, 8)) {
+            expect(hiddenStairsDestination(seed)).toBe(
+                oldUnitHash(seed, 0x7bada2) < BALANCE.secretBazaarChance ? 'bazaar' : 'room',
+            );
+            expect(floorHasSealedStairs(seed)).toBe(oldUnitHash(seed, 0x5ea1ed) < BALANCE.sealedChamberChance);
+            for (const count of [1, 2, 3, 7, 40]) {
+                expect(sealedStairsIndex(seed, count)).toBe(oldHash32(seed ^ 0x10cbed) % count);
+            }
+            expect(chamberTreasure(seed)).toBe(bag[oldHash32(seed ^ 0xb0bed) % bag.length]);
+            expect(isPurpleStall(seed)).toBe((oldHash32(seed ^ 0x632be5ab) & 1) === 1);
+        }
+    });
+
+    it('dungeonShopPlacement lays the wares where its private hash and shuffle did', () => {
+        const tiles = Array.from({ length: 24 }, (_, i) => ({ x: i % 6, y: Math.floor(i / 6) }));
+        for (const seed of numbers(2000, 9)) {
+            for (const take of [0, 1, 5, 24, 30]) {
+                for (const length of [0, 1, 2, 9, 24]) {
+                    const slice = tiles.slice(0, length);
+                    expect(dungeonShopPlacement(slice, seed, take)).toEqual(oldShopPlacement(slice, seed, take));
+                }
+            }
+        }
+    });
+
+    it('shuffleInPlace on a private stream permutes as the inline loop did, and leaves the stream where it did', () => {
+        for (const seed of numbers(1500, 10)) {
+            for (const length of [0, 1, 2, 3, 8, 33]) {
+                const items = Array.from({ length }, (_, i) => i);
+                const oldRng = mulberry32(seed | 0);
+                const newRng = mulberry32(seed | 0);
+                const expected = oldStreamShuffle([...items], oldRng);
+                const actual = [...items];
+                expect(shuffleInPlace(actual, newRng)).toBe(actual);
+                expect(actual).toEqual(expected);
+                expect(newRng()).toBe(oldRng());
+            }
+        }
+    });
+
+    it('shuffleInPlace on the gameplay stream draws exactly what randInt(i + 1) drew', () => {
+        for (const seed of numbers(1500, 11)) {
+            for (const length of [0, 1, 2, 7, 8, 52]) {
+                const items = Array.from({ length }, (_, i) => `t${i}`);
+                const expected = withSeededRng(seed, () => [oldGameplayShuffle([...items]), gameplayRng()]);
+                const actual = withSeededRng(seed, () => [shuffleInPlace([...items]), gameplayRng()]);
+                expect(actual).toEqual(expected);
+            }
+        }
+    });
+
+    it('casinoDeck deals the deck its inline loop dealt', () => {
+        for (const seed of numbers(500, 12)) {
+            expect(withSeededRng(seed, () => [casinoDeck(), gameplayRng()])).toEqual(
+                withSeededRng(seed, () => [oldCasinoDeck(), gameplayRng()]),
+            );
+        }
+    });
+
+    it('freshSeed keeps each caller\'s mint, including its non-zero rule', () => {
+        for (const roll of platformRolls(5000)) {
+            const random = () => roll;
+            // rps / table / rescue / dungeon-run: `| 0`; the scene's trap salt: Math.floor
+            expect(freshSeed({ random })).toBe((roll * 0x7fffffff) | 0);
+            expect(freshSeed({ random })).toBe(Math.floor(roll * 0x7fffffff));
+            // spar-lobby: + 1
+            expect(freshSeed({ random, nonZero: 'shift' })).toBe(Math.floor(roll * 0x7fffffff) + 1);
+            // garden: || 1
+            expect(freshSeed({ random, nonZero: 'one' })).toBe(Math.floor(roll * 0x7fffffff) || 1);
+        }
+    });
+
+    it('freshMatchSeed and TableSessionService.drawSeed mint from Math.random as they did', () => {
+        for (const roll of platformRolls(200)) {
+            vi.spyOn(Math, 'random').mockReturnValue(roll);
+            expect(freshMatchSeed()).toBe((roll * 0x7fffffff) | 0);
+            expect(TableSessionService.drawSeed()).toBe((roll * 0x7fffffff) | 0);
+            expect(freshSeed()).toBe((roll * 0x7fffffff) | 0);
+            vi.restoreAllMocks();
+        }
+    });
+
+    it('gameplaySeedForFloor seeds the stream the scene seeded with floorSeed ^ 0x9e3779b9', () => {
+        for (const seed of numbers(2000, 13)) {
+            expect(gameplaySeedForFloor(seed)).toBe(seed ^ 0x9e3779b9);
+            seedGameplayRng(gameplaySeedForFloor(seed));
+            const actual = Array.from({ length: 4 }, () => gameplayRng());
+            seedGameplayRng(seed ^ 0x9e3779b9);
+            expect(actual).toEqual(Array.from({ length: 4 }, () => gameplayRng()));
         }
     });
 });

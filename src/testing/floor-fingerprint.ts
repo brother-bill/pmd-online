@@ -11,7 +11,7 @@
  *
  * It mirrors `DungeonScene.buildDungeon`'s order deliberately, because the
  * ORDER is part of what is being pinned: the floor seed derives the layout,
- * the gameplay stream is seeded from `floorSeed ^ 0x9e3779b9`, the trap
+ * the gameplay stream is seeded from `gameplaySeedForFloor(floorSeed)`, the trap
  * salt is the raw floor seed, and item/money rolls are drawn during
  * `processGenerationResult`. Move any of those and this fingerprint moves,
  * which is exactly the alarm we want.
@@ -31,7 +31,7 @@ import {
 } from '../app/shared/lib/dungeon/dungeon-generator/dungeon-generator';
 import type { Tile } from '../app/shared/lib/dungeon-mystery';
 import { DungeonStateManager } from '../app/shared/lib/dungeon/dungeon-state';
-import { floorSeedFrom, gameplayRng, seedGameplayRng } from '../app/shared/lib/dungeon/rng';
+import { floorSeedFrom, gameplayRng, gameplaySeedForFloor, seedGameplayRng } from '../app/shared/lib/dungeon/rng';
 import { BALANCE } from '../app/shared/config/balance.config';
 import { dungeonLevel, getDungeonById } from '../app/shared/config/dungeon-registry';
 import { trapBandForDl, trapPoolForBand } from '../app/shared/config/trap-table';
@@ -125,7 +125,7 @@ export function fingerprintFloor(
 
     // Scene order: stream first, then the trap salt, then the pass that
     // spends the stream on items and money piles.
-    seedGameplayRng(floorSeed ^ 0x9e3779b9);
+    seedGameplayRng(gameplaySeedForFloor(floorSeed));
     const state = new DungeonStateManager();
     state.setTrapSalt(
         floorSeed,
