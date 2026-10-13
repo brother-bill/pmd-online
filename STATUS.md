@@ -2,7 +2,9 @@
 
 Multiplayer Pokemon Mystery Dungeon game built with Angular 21 + Phaser 4 (4.2.1).
 
-**Last updated: 2026-10-12** (docs-vs-code correction pass: counts
+**Last updated: 2026-10-13** (the player wiki brought up to date with
+the 2026-09-29 → 10-12 landings — see the last bullet of that section).
+Before that, **2026-10-12** (docs-vs-code correction pass: counts
 recounted, the raid entry gate corrected — it was reverted on 2026-09-22 —
 architecture rows for Zosma and three.js, and a themed summary of what
 landed 2026-09-29 → 2026-10-12). Before that, 2026-09-28 (status
@@ -124,6 +126,24 @@ than the one-line-per-PR list below; `git log --first-parent
   #808), `test:dir` (#798), Pokémon Square's townsfolk and points of
   interest (#803, #806, #812, #817, #820), dead-code removal (#811), the
   data-free `@smogon/calc` entry (#813).
+- **Player wiki, refreshed 2026-10-13** (`features/wiki/wiki.content.ts`,
+  "Mechanics reviewed 13 October 2026") — covers everything above: Zosma
+  (joining, worlds, what strangers see, invites, mute & hide), party trade
+  (doc 54) beside the Trade Post, a Crafting section (doc 53: stations,
+  recipes and scrolls, the biome haul, the Workshop shelf), the 3D home, walk
+  mode, furniture sets, Well rested, the Reviver Seed Bed and the home chest
+  (docs 56–58), the first-clear level cap, a Menus & controls section
+  (doc 59), and a ten-question player FAQ at the top (`/wiki#questions`;
+  `docs/faq/README.md` stays the maintainers' guide list and points there).
+  Stale lines fixed: "no game server in the middle", no upstream
+  acknowledgement (doc 39), the host resolving only enemies (doc 55), an
+  untranslated combat log (#483), no badge art (6 of 10 tiers have it), the
+  garden's local calendar day and sleep advancing it (both wrong since
+  #621–#631), 1–12 Trade Post stalls (the server's is 3–10), home tables
+  "not wired", the Stadium as party-only and solo, the Warp Seed doing
+  nothing for a non-host, and an item line that offered Mega stones to the
+  Post. New counts and names are derived from the registries, and
+  `wiki.content.spec.ts` pins each retired claim.
 
 ## Landed 2026-09-28
 
@@ -461,7 +481,7 @@ exists.
   2026-10-12. Today the raid row is offered and enabled from the first clear
   of Tiny Woods (`dungeon-select-dialog.component.ts:1504`) and nothing
   stops an under-levelled team walking in; the in-game guide says so
-  (`features/wiki/wiki.content.ts:769`, `:1472`).
+  (`features/wiki/wiki.content.ts:989`, `:1827`).
   [Doc 18](docs/design/18-raid-balance.md) measures the gap and lays out
   three options; its recommendation was built (#207) and reverted (#239).
   > Owner decision (2026-09-28): **not now — stability first.** A / B / C

@@ -24,7 +24,7 @@ because `uiOverlayReady$` gated the overlay and nothing gated the canvas.
 
 ## §1 The loading screen
 
-`PreloaderScene`, centred in the design space: the game's name, a progress
+`PreloaderScene`, centred in the design space: the game's wordmark, a progress
 bar, and a status line naming the thing currently being waited for. Text is
 rasterised through `addWorldText()` at the 16px grid the Pokémon-MD face is
 the only size it shapes cleanly at, and scaled — see
@@ -63,6 +63,53 @@ get wrong a second time:
   for font/text, 6s for the three tracks. A step that times out or rejects
   is recorded and skipped — boot never stalls on one, and the film missing
   its cap simply means the title screen comes next.
+
+### §1.1 The wordmark, the splash and the menus' frame (2026-10-13)
+
+Owner, 2026-10-13: the loading screen "looks tacky compared to the rest of
+the high quality material we use for our other menus". It was the name in
+80px type (in the fallback face, because the font was still loading), a
+1px gold outline for a bar, and a page that stayed blank white until
+Phaser had booted. Now:
+
+- **Pre-boot splash** (`src/index.html`). Plain DOM and CSS, no scripts,
+  drawn with the page: the letterbox (`#212121`) around a 16:9 stage
+  (`BOOT_BACKGROUND`, `#0b0d1c`), a soft indigo glow, and the wordmark as
+  an inline WebP data URI (~19 KB, under the 20 KB the spec allows). Its
+  numbers are the preloader's (`BOOT_WORDMARK_Y`, `_WIDTH`,
+  `BOOT_GLOW_RADIUS`, `BOOT_GLOW_STOPS` in `title-registry.ts`; a design
+  px is a 1920th of the stage), and `boot-splash.spec.ts` fails if either
+  side moves alone. It sits beside `<app-root>`, not in it, so bootstrap
+  does not wipe it; z-index 999 keeps it under the CDK overlay and the
+  password gate.
+- **Hand-over.** `BootScene` lifts the splash's decoded `<img>` into a
+  texture (`BOOT_WORDMARK_INLINE_KEY`, no fetch) and loads the CDN copy
+  (`BOOT_WORDMARK_KEY`, 1x or 2x by device density) and the menus' frame
+  (`MENU_BORDER_KEY`), each bounded by `bootArtTimeoutMs`. The preloader
+  draws the same picture and, after its first rendered frame, retires the
+  splash: a 250ms fade, or an instant removal under reduced motion
+  (`boot-splash.ts`). A first page that is not the game (the wiki) has
+  `AppComponent` retire it instead, keyed off the game route's
+  `OWNS_BOOT_SPLASH` data flag.
+- **The wordmark**, in order of preference: the CDN file, the inline copy,
+  then `title.game` in type. The CDN files are `feature/ui/wordmark.png`
+  (560 px) and `wordmark@2x.png` (1120 px), cut by
+  `scripts/export-boot-wordmark.sh` from a 4x render of the film's own
+  logo (`render.mjs v-town-final --logo town-final --dpr 4`). They are
+  sampled LINEAR; the game's nearest-neighbour default would stair-step
+  painted curves.
+- **The bar** is a menu panel: the `#242424` fill at 0.9, the green
+  `MenuBorder-0` ring nine-sliced over it at a whole 2x (16px corners), and
+  a `--pmd-gold` fill (`PMD_GOLD`) with a cream top light. Without the
+  frame texture it falls back to a gold rule.
+- **The status line** is Pokémon-MD at 32, re-rasterised once the font
+  step resolves. Spanish and Japanese lines borrow the glyphs the face
+  lacks from the fallback face, as every dialog does.
+- **Motion.** The glow breathes (alpha 1 to 0.7 over 2.4s) unless the
+  player prefers reduced motion; the splash then cuts rather than fades.
+  The bar fill steps with real progress and is never tweened.
+
+Screenshots: `docs/handoffs/2026-10-13-boot-*.jpg`.
 
 ## §2 The autoplay gate — why there is a "press anything" screen
 
@@ -243,7 +290,9 @@ the menu's), drifting very slowly over its spare cover and darkened 50 % so
 the prompt clears 4.5:1 over any of them; the game's name as **title art**
 rather than a line of text — a gradient face on a seven-layer extruded
 body, a shine that sweeps the letters every few seconds, a gentle bob, and
-`title.by` ("by brotherbill") beneath it; one blinking prompt; a small legal
+`title.by` ("by brotherbill") beneath it (since 2026-10-13 the byline is
+`title.byline`, "by brotherbill and friends", with the name from
+`GAME_AUTHOR`; the full credits stay in Settings → Credits); one blinking prompt; a small legal
 line. It opens from white after the film and from black after the loading
 screen (`fadeFrom` in the scene's init data). Under
 `prefers-reduced-motion` nothing moves: no drift, no bob, no shine, no
@@ -310,9 +359,9 @@ Every shared boot recipe passes it:
 
 ## §7 Open questions
 
-1. **Title art.** Resolved 2026-09-22 with rendered type (the layered logo
-   in `TitleScene.drawLogo`) rather than a painted wordmark. A painted logo
-   would still replace it in one place if one is ever made.
+1. **Title art.** Resolved 2026-09-22 with rendered type, then 2026-10-03
+   with the film's painted wordmark (baked into the title loop), which the
+   loading screen also draws since 2026-10-13 (§1.1).
 2. **The game's displayed name.** `title.game` is `"PMD Online"`, which is
    the repo's name rather than a decision. If the project has a title, that
    key is where it goes (and the loading screen picks it up for free).

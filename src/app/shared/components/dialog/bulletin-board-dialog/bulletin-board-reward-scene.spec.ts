@@ -1,0 +1,180 @@
+import { TestBed } from '@angular/core/testing';
+import { DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+import { vi } from 'vitest';
+import type { Mission } from '@singularity/pmd-contracts';
+import { BulletinBoardDialogComponent } from './bulletin-board-dialog.component';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { SyncService } from '../../../../core/services/sync/sync.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
+import { DatabaseService } from '../../../../core/services/database/database.service';
+import type { PmdMissionDoc } from '../../../../core/services/database/database.service';
+import { RescueService } from '../../../../core/services/rescue/rescue.service';
+import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { StoryStateService } from '../../../../core/services/story/story-state.service';
+import { ProgressService } from '../../../../core/services/progress/progress.service';
+import { RewardSceneService } from '../../../../core/services/story/reward-scene.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { getStoryQuest, storyQuestToMission } from '../../../config/story-quests';
+import { claimRewardScene } from '../../../lib/missions/claim-reward-scene';
+
+// The board's EventBus extends Phaser's emitter (see the board's own spec)
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+/**
+ * A board claim around the reward scene (owner brief 2026-10-13): the
+ * claim still pays — once — through `settleClaim`, and only THEN closes the
+ * board and hands the scene what it paid. The scene grants nothing.
+ */
+
+const PROFILE = {
+    money: 0,
+    rankPoints: 0,
+    storyFlags: {} as Record<string, boolean>,
+    story: { beats: {} as Record<string, boolean> },
+};
+
+function doc(mission: Mission): PmdMissionDoc {
+    return {
+        id: mission.id,
+        boardDate: '2026-10-13',
+        missionJson: mission,
+        status: 'completed',
+        progress: {},
+        acceptedAt: '2026-10-13T08:00:00.000Z',
+    } as unknown as PmdMissionDoc;
+}
+
+describe('BulletinBoardDialogComponent — claiming into the reward scene', () => {
+    let order: string[];
+    let statusAccepted: boolean;
+    const close = vi.fn();
+    const play = vi.fn();
+    const earnMoney = vi.fn();
+    const awardRp = vi.fn();
+    const grant = vi.fn();
+
+    beforeEach(async () => {
+        order = [];
+        statusAccepted = true;
+        for (const spy of [close, play, earnMoney, awardRp, grant]) spy.mockReset();
+        close.mockImplementation(() => void order.push('close'));
+        play.mockImplementation(async () => {
+            order.push('scene');
+            return { granted: true, accepted: [] };
+        });
+        earnMoney.mockImplementation(async () => void order.push('money'));
+        awardRp.mockImplementation(async () => {
+            order.push('rp');
+            return { crossed: [] };
+        });
+        grant.mockImplementation(async () => void order.push('item'));
+
+        await TestBed.configureTestingModule({
+            imports: [BulletinBoardDialogComponent],
+            providers: [
+                { provide: DialogRef, useValue: { close } },
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                {
+                    provide: SaveService,
+                    useValue: {
+                        getProfile: async () => PROFILE,
+                        getMissions: async () => [],
+                        setStoryFlag: async () => undefined,
+                        setMissionStatus: async () => {
+                            // The pay-once bound: the first flip wins
+                            const ok = statusAccepted;
+                            statusAccepted = false;
+                            return ok;
+                        },
+                        earnMoney,
+                        awardRp,
+                        mutateProfile: async () => null,
+                    },
+                },
+                {
+                    provide: SyncService,
+                    useValue: { markDirty: vi.fn(), completeBoardMission: vi.fn() },
+                },
+                { provide: DialogService, useValue: { open: vi.fn() } },
+                { provide: ItemGrantService, useValue: { grant, drain: vi.fn(async () => undefined) } },
+                {
+                    provide: DatabaseService,
+                    useValue: {
+                        listRunStates: async () => [],
+                        getProgress: async () => ({ clearedIds: [], highestUnlockedIndex: 1 }),
+                    },
+                },
+                {
+                    provide: RescueService,
+                    useValue: { listOpen: async () => [], listMine: async () => [] },
+                },
+                { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
+                {
+                    provide: StoryStateService,
+                    useValue: { hasBeat: async () => false, markBeat: async () => undefined },
+                },
+                {
+                    provide: ProgressService,
+                    useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set() },
+                },
+                { provide: RewardSceneService, useValue: { play } },
+                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+            ],
+        }).compileComponents();
+    });
+
+    function claim(target: PmdMissionDoc): Promise<void> {
+        const board = TestBed.createComponent(BulletinBoardDialogComponent).componentInstance;
+        return board['claim'](target);
+    }
+
+    const quest = getStoryQuest('whismur-lost-sibling')!;
+
+    it('pays first, then closes the board and plays the scene for what was paid', async () => {
+        const mission = storyQuestToMission(quest);
+        await claim(doc(mission));
+
+        expect(order).toEqual(['item', 'money', 'rp', 'close', 'scene']);
+        expect(play).toHaveBeenCalledTimes(1);
+        expect(play).toHaveBeenCalledWith(claimRewardScene(mission, quest.outro));
+        // Presentation only: the scene is handed no grant to make
+        expect(play.mock.calls[0][0].grant).toBeUndefined();
+    });
+
+    it('a double press pays and plays once', async () => {
+        const target = doc(storyQuestToMission(quest));
+        const board = TestBed.createComponent(BulletinBoardDialogComponent).componentInstance;
+        await Promise.all([board['claim'](target), board['claim'](target)]);
+
+        expect(earnMoney).toHaveBeenCalledTimes(1);
+        expect(awardRp).toHaveBeenCalledTimes(1);
+        expect(play).toHaveBeenCalledTimes(1);
+    });
+
+    it('a claim refused by the ledger plays nothing', async () => {
+        statusAccepted = false;
+        await claim(doc(storyQuestToMission(quest)));
+
+        expect(earnMoney).not.toHaveBeenCalled();
+        expect(play).not.toHaveBeenCalled();
+        expect(close).not.toHaveBeenCalled();
+    });
+
+    it('a daily job keeps the board open with its notice — no scene', async () => {
+        await claim(
+            doc({
+                ...storyQuestToMission(quest),
+                id: 'daily-1',
+                kind: 'daily',
+            }),
+        );
+
+        expect(earnMoney).toHaveBeenCalledTimes(1);
+        expect(play).not.toHaveBeenCalled();
+        expect(close).not.toHaveBeenCalled();
+    });
+});

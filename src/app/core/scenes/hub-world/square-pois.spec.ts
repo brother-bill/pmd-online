@@ -15,13 +15,19 @@ import type { DistrictInteractable } from '../district/district-interactables';
 import { WALKER_FEET_DY } from '../district/district-plumbing';
 import { NORTH_STATIONS } from '../district/guild-grounds-stations';
 import { SOUTH_STATIONS } from '../district/landing-stations';
+import type { ChatterConditions } from '../../../shared/config/hub-chatter';
 import {
     SQUARE_POIS,
     SQUARE_TOWNSFOLK,
     poiInteractable,
+    sameTownsfolkLook,
     townsfolkInteractable,
+    townsfolkLineSet,
+    townsfolkLook,
+    townsfolkPresent,
     townsfolkSpriteId,
 } from './square-pois';
+import type { SquareTownsfolk } from './square-pois';
 import { HUB_DESCRIPTOR, SQUARE_STATIONS, VISITOR_POINT } from './square-stations';
 
 /**
@@ -43,7 +49,7 @@ const STATIONS: PromptTarget[] = [
 ];
 
 const ROWS: DistrictInteractable[] = [
-    ...SQUARE_TOWNSFOLK.map(townsfolkInteractable),
+    ...SQUARE_TOWNSFOLK.map(row => townsfolkInteractable(row)),
     ...SQUARE_POIS.map(poiInteractable),
 ];
 
@@ -86,12 +92,58 @@ function lookup(pack: Record<string, unknown>, key: string): unknown {
         );
 }
 
-/** Every i18n key a row can show: its prompt name and its lines. */
+/**
+ * Every i18n key a row can show: its prompt name and its lines — for a
+ * townsfolk, the lines of EVERY set, not only the one that plays today.
+ */
 function rowKeys(row: DistrictInteractable): string[] {
     const keys = row.label.key === TALK_TO_KEY ? [] : [row.label.key];
-    if (row.response.kind === 'talk') keys.push(...row.response.lines);
+    const townsfolk = SQUARE_TOWNSFOLK.find(t => townsfolkInteractable(t).key === row.key);
+    if (townsfolk?.response.kind === 'talk') keys.push(...townsfolk.response.sets.flatMap(set => set.lines));
+    else if (row.response.kind === 'talk') keys.push(...row.response.lines);
     return keys;
 }
+
+/** The empty save's conditions, with whatever a case overrides. */
+function conditions(over: Partial<ChatterConditions> = {}): ChatterConditions {
+    return {
+        rankTier: 1,
+        beats: new Set(),
+        choices: {},
+        standing: {},
+        weekday: 5,
+        visitor: null,
+        partySize: 2,
+        partySpecies: new Set(['Pikachu', 'Eevee']),
+        hasCast: true,
+        ...over,
+    };
+}
+
+/** A made-up neighbour: one choice-gated set, with a coat of its own, over the fallback. */
+const GATED: SquareTownsfolk = {
+    id: 'psyduck',
+    species: 'Psyduck',
+    dexNo: 54,
+    x: 0,
+    y: 0,
+    facing: 'down',
+    response: {
+        kind: 'talk',
+        sets: [
+            {
+                requires: { choice: { id: 'act1.awakening', is: 'calm' } },
+                lines: ['story.square.townsfolk.psyduck.3', 'story.square.townsfolk.psyduck.4'],
+                pick: 'daily',
+                sprite: { variant: { shiny: true } },
+            },
+            { lines: ['story.square.townsfolk.psyduck.1', 'story.square.townsfolk.psyduck.2'] },
+        ],
+    },
+};
+
+/** `GATED`'s two sets, gated first. */
+const [GATED_SET, FALLBACK_SET] = GATED.response.kind === 'talk' ? GATED.response.sets : [];
 
 function speciesOnMap(map: { layers: { name: string; objects?: unknown[] }[] }): string[] {
     const npcs = map.layers.find(layer => layer.name === 'NPCs')?.objects ?? [];
@@ -172,7 +224,31 @@ describe('square townsfolk and points of interest (#1887)', () => {
             }
         });
 
+        it('keys every townsfolk line story.square.townsfolk.<id>.<n>', () => {
+            for (const row of SQUARE_TOWNSFOLK) {
+                if (row.response.kind !== 'talk') continue;
+                for (const key of row.response.sets.flatMap(set => set.lines)) {
+                    expect(key, row.id).toMatch(new RegExp(`^story\\.square\\.townsfolk\\.${row.id}\\.\\d+$`));
+                }
+            }
+        });
+
+        it('ends every talk on its fallback set: a set after one could never play', () => {
+            for (const row of SQUARE_TOWNSFOLK) {
+                if (row.response.kind !== 'talk') continue;
+                const sets = row.response.sets;
+                // Today every neighbour is always there. One who arrives only
+                // with the story (no fallback at all) is a content decision for
+                // the ticket that adds them, and loosens this line.
+                expect(sets.findIndex(set => !set.requires), row.id).toBe(sets.length - 1);
+            }
+        });
+
         it('says something on every walk-up: two lines or more, or a known emote', () => {
+            for (const row of SQUARE_TOWNSFOLK) {
+                if (row.response.kind !== 'talk') continue;
+                for (const set of row.response.sets) expect(set.lines.length, row.id).toBeGreaterThanOrEqual(2);
+            }
             for (const row of ROWS) {
                 const response = row.response;
                 if (response.kind === 'talk') {
@@ -228,6 +304,78 @@ describe('square townsfolk and points of interest (#1887)', () => {
             const today = (talks: number, day: string) =>
                 pickTalkLine(pachirisu.response as never, { key: pachirisu.key, talks, day });
             expect(today(0, '2026-10-12')).toBe(today(5, '2026-10-12'));
+        });
+    });
+
+    describe('line sets that follow the story', () => {
+        it('picks the gated set while its choice is recorded, the fallback otherwise', () => {
+            expect(townsfolkLineSet(GATED, conditions({ choices: { 'act1.awakening': 'calm' } }))).toBe(GATED_SET);
+            expect(townsfolkLineSet(GATED, conditions({ choices: { 'act1.awakening': 'brave' } }))).toBe(FALLBACK_SET);
+            expect(townsfolkLineSet(GATED, conditions())).toBe(FALLBACK_SET);
+            // An unreadable save knows no choice: only the fallback holds.
+            expect(townsfolkLineSet(GATED, null)).toBe(FALLBACK_SET);
+        });
+
+        it('takes the first set that holds, in order', () => {
+            const row: SquareTownsfolk = {
+                ...GATED,
+                response: {
+                    kind: 'talk',
+                    sets: [
+                        { requires: { beats: ['act1.lugia'] }, lines: ['a.1', 'a.2'] },
+                        { requires: { minRankTier: 2 }, lines: ['b.1', 'b.2'] },
+                        { lines: ['c.1', 'c.2'] },
+                    ],
+                },
+            };
+            const both = conditions({ beats: new Set(['act1.lugia']), rankTier: 3 });
+            expect(townsfolkLineSet(row, both)?.lines).toEqual(['a.1', 'a.2']);
+            expect(townsfolkLineSet(row, conditions({ rankTier: 3 }))?.lines).toEqual(['b.1', 'b.2']);
+            expect(townsfolkLineSet(row, conditions())?.lines).toEqual(['c.1', 'c.2']);
+        });
+
+        it('stands nobody up whose every set is gated and none holds', () => {
+            const arrivesLater: SquareTownsfolk = {
+                ...GATED,
+                response: { kind: 'talk', sets: [{ requires: { beats: ['act1.lugia'] }, lines: ['a.1', 'a.2'] }] },
+            };
+            expect(townsfolkPresent(arrivesLater, conditions())).toBe(false);
+            expect(townsfolkPresent(arrivesLater, null)).toBe(false);
+            expect(townsfolkPresent(arrivesLater, conditions({ beats: new Set(['act1.lugia']) }))).toBe(true);
+            // An emote townsfolk has no sets, and is always there.
+            expect(townsfolkPresent(SQUARE_TOWNSFOLK.find(row => row.id === 'jigglypuff')!, null)).toBe(true);
+        });
+
+        it("speaks the picked set's lines and pick, with the face of its look", () => {
+            const gated = townsfolkInteractable(GATED, GATED_SET);
+            expect(gated.response).toEqual({
+                kind: 'talk',
+                lines: ['story.square.townsfolk.psyduck.3', 'story.square.townsfolk.psyduck.4'],
+                pick: 'daily',
+                speaker: { species: 'Psyduck', dexNo: 54 },
+            });
+            // With no set named, the fallback: what plays when nothing is known.
+            const fallback = townsfolkInteractable(GATED);
+            expect(fallback.response).toEqual({
+                kind: 'talk',
+                lines: ['story.square.townsfolk.psyduck.1', 'story.square.townsfolk.psyduck.2'],
+                speaker: { species: 'Psyduck', dexNo: 54 },
+            });
+            expect(gated.key).toBe(fallback.key);
+        });
+
+        it("overrides the row's sprite field by field, and tells a changed look apart", () => {
+            expect(townsfolkLook(GATED, FALLBACK_SET)).toEqual({ species: 'Psyduck', dexNo: 54, variant: {} });
+            expect(townsfolkLook(GATED, GATED_SET)).toEqual({ species: 'Psyduck', dexNo: 54, variant: { shiny: true } });
+            expect(sameTownsfolkLook(townsfolkLook(GATED, GATED_SET), townsfolkLook(GATED, FALLBACK_SET))).toBe(false);
+            expect(sameTownsfolkLook(townsfolkLook(GATED, FALLBACK_SET), townsfolkLook(GATED, null))).toBe(true);
+
+            const golduck = { lines: ['x.1', 'x.2'], sprite: { species: 'Golduck', dexNo: 55 } };
+            expect(townsfolkLook(GATED, golduck)).toEqual({ species: 'Golduck', dexNo: 55, variant: {} });
+            expect(townsfolkSpriteId(townsfolkLook(GATED, golduck))).toBe('0055');
+            const row = townsfolkInteractable(GATED, golduck);
+            expect(row.label).toEqual({ key: TALK_TO_KEY, speciesParams: { name: 'Golduck' } });
+            expect(row.response).toMatchObject({ speaker: { species: 'Golduck', dexNo: 55 } });
         });
     });
 
