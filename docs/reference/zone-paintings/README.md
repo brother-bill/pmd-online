@@ -1,16 +1,26 @@
 # Zone paintings: the Rescue Team friend areas and boss arenas (2026-10-13)
 
 First deliverable of the friend-areas epic. The art is 69 Red/Blue Rescue Team
-scene captures (58 friend areas, 11 boss arenas), published under
+scene captures (58 friend areas, 11 boss arenas), prepared for publication under
 `feature/zone/` on the asset CDN with a `feature/zone/manifest.json` that the
 game reads through `ZoneManifestService` (`src/app/shared/lib/zones/`).
 
-**Status: pipeline written and tested, NOT yet run on the real files.** The
-job that wrote it ran in a fleet container without `~/pokemon-assets`, so the
-inbox (`~/pokemon-assets/custom/inbox/rescue-team-friend-areas/`, 70 PNGs +
-`catalogue.json`) was not reachable. Nothing is staged and nothing is
-uploaded yet. `ZONE_REGISTRY` and its spec land with the first real manifest
-(§After the upload).
+**Status: real inbox processed and reviewed; upload and deployment pending.**
+The committed `staging/feature/zone/` contains 69 native-size RGBA PNGs plus
+`manifest.json` (70 objects, one upload card). `pipeline/sheets/zone-paintings.png`
+and its HTML companion show all 69. `src/testing/fixtures/zone-manifest.json`
+is the real manifest, and the registry spec pins its identities, sizes and
+staged file hashes. No synthetic fixture is used.
+
+Reviewed 2026-10-13: no GBA UI/status bars in any painting. Only Transform
+Forest's flat outer padding (10px left/right, 3px top) and Final Island's
+2px side borders are removed. Transform Forest's dark canopy is scenery
+and stays. The explicit decisions are in `pipeline/crops.json` and the build
+report in `pipeline/reports/zone-paintings.json`. The seven live district
+paintings were downloaded and compared by decoded RGBA pixels: no reuse
+matches. No zone-to-zone pixel duplicates were found; SHA-256 comparison of
+all 70 original PNGs (including the dropped header) also found no duplicate
+files (`pipeline/reports/source-sha256.json`).
 
 ## Source
 
@@ -34,7 +44,7 @@ shells out to anything in that directory.
 | `zone_paintings.py` | `inspect` (edge report, writes nothing) and `build` (normalise, dedupe, stage, manifest, report, contact sheet). The module docstring is the spec |
 | `pngio.py` | PNG decode (every colour type, 1/2/4/8-bit, tRNS, Adam7) and a deterministic 8-bit RGBA encoder. Cross-checked against ImageMagick on 16 variants of the live district paintings |
 | `sheetfont.py` | 5×7 bitmap font for the contact-sheet labels |
-| `crops.json` | Reviewed crops for GBA UI bars, by slug. Empty until someone has looked |
+| `crops.json` | Reviewed crops for GBA UI bars, by slug. Two reviewed outer-border crops; no UI bars |
 | `test_zone_paintings.py` | 17 tests on a synthetic 70-entry inbox of the real shape |
 
 ```bash
@@ -57,31 +67,48 @@ when the picture is already on the CDN under another key. `image` is the key
 to load. Game code asks the manifest for it and never builds
 `feature/zone/<slug>.png` itself (doc 30 §3).
 
-## Run it (on the host that has `~/pokemon-assets`)
+## Host staging and bucket plan
+
+Run from the checkout containing this PR on the operator's host. The pipeline
+is stdlib-only; copying it into the asset workspace satisfies the existing
+pipeline layout. The inbox is only read as JSON/PNG bytes.
 
 ```bash
-P=~/singularity/apps/pmd-online/docs/reference/zone-paintings/pipeline
-IN=~/pokemon-assets/custom/inbox/rescue-team-friend-areas
-
-python3 $P/zone_paintings.py inspect --inbox $IN    # read every REVIEW line; add crops.json rows for UI bars
-python3 $P/zone_paintings.py build --inbox $IN --staging ~/pokemon-assets/pipeline/staging
-# → pipeline/sheets/zone-paintings.png (+ .html): look at all 69 before uploading
-
-fleet run cdn.plan --param dir=feature/zone          # HEADs the bucket; prints the cdn.upload line
+cd /home/bilal/singularity/apps/pmd-online
+mkdir -p /home/bilal/pokemon-assets/pipeline/zone-paintings
+cp docs/reference/zone-paintings/pipeline/{zone_paintings.py,pngio.py,sheetfont.py,crops.json} /home/bilal/pokemon-assets/pipeline/zone-paintings/
+python3 /home/bilal/pokemon-assets/pipeline/zone-paintings/zone_paintings.py build --inbox /home/bilal/singularity/tmp/rescue-team-friend-areas --staging /home/bilal/pokemon-assets/pipeline/staging
+fleet run cdn.plan --param dir=feature/zone
 ```
 
-`cdn.plan` prints the exact `fleet run cdn.upload --param dir=feature/zone
---param 'objects=…'` command. That is the approval-gated step. At most 68
-PNGs plus the manifest is under the 100-object card limit, so one card does.
-
-## After the upload
+The build reproduces the committed paintings and manifest; the contact sheet
+and report stay outside upload staging. Alternatively, to stage the exact
+reviewed bytes without fetching district paintings again:
 
 ```bash
-pnpm run generate:zone-registry ~/pokemon-assets/pipeline/staging/feature/zone/manifest.json
+mkdir -p /home/bilal/pokemon-assets/pipeline/staging/feature
+cp -a docs/reference/zone-paintings/staging/feature/zone /home/bilal/pokemon-assets/pipeline/staging/feature/
+fleet run cdn.plan --param dir=feature/zone
+```
+
+**Bucket plan not run in the fleet container:** neither the `fleet` CLI nor
+AWS CLI is installed here. District pixel dedupe succeeded against the live
+CDN, but that is not a bucket HEAD plan. The host command above HEADs the
+bucket, determines new/identical/conflicting objects and prints the exact
+`fleet run cdn.upload --param dir=feature/zone --param 'objects=…'` command.
+Use that output rather than an invented object list. The operator handles
+upload approval and deployment; no upload has been executed by this PR.
+69 paintings plus the manifest fit the 100-object limit in one card if all
+are new. Any already-present objects are handled by the host plan.
+
+## Regeneration and checks
+
+```bash
+pnpm run generate:zone-registry docs/reference/zone-paintings/staging/feature/zone/manifest.json
 pnpm run test:dir src/app/shared/config/zone-registry.spec.ts
+python3 -m unittest discover -s docs/reference/zone-paintings/pipeline -p 'test_*.py'
 ```
 
-That writes `src/app/shared/config/zone-registry.generated.ts` (`ZONE_REGISTRY`:
-slug, name, group, kind, plus the `ZoneSlug` type) and freezes the manifest as
-`src/testing/fixtures/zone-manifest.json`. The spec pins 69 zones (58 + 11),
-and holds the registry and the fixture together row for row.
+The registry contains identity fields only. Runtime image keys come from the
+typed `ZoneManifestService`, including any future district/zone reuse keys.
+The count remains 69 paintings (58 friend areas and 11 boss arenas).
