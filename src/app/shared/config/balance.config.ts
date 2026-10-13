@@ -397,6 +397,10 @@ export const BALANCE = {
      * to the party. `partyPresenceStaleMs` is three of these missed.
      */
     partyPresenceIntervalMs: 3_000,
+    /** Co-op voting deadline from the first arrival; solo choices have no deadline. */
+    partyVoteTimeoutMs: 20_000,
+    /** Ballot retries and host/deadline polling, until the host result arrives. */
+    partyVoteRetryMs: 250,
     /**
      * TURN credentials for the party room (doc 52 §2.4,
      * `TurnCredentialsService`). A join waits at most
