@@ -89,7 +89,9 @@ are not evidence that their particular work is in our manually managed files.
 The 69 zone paintings (58 friend areas, 11 boss arenas) are **captures of
 Red/Blue Rescue Team**, the Nintendo / Spike Chunsoft / The Pokémon Company
 game, collected from a third-party imgur album (owner, 2026-10-13). They are
-not PMDO assets and not fan art. `feature/zone/manifest.json` is their record:
+not PMDO assets and not fan art. The source album is
+[Rescue Team Friend Areas](https://imgur.com/a/hAVkJ), recorded in the inbox's
+`catalogue.json`. `feature/zone/manifest.json` is their record:
 each entry's `source` is the imgur id the capture came from, `sha256` hashes
 the file served at its `image` key, and `reuses` marks a capture found
 pixel-identical to a live `feature/district/` painting (served from that key,
