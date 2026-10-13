@@ -3,8 +3,11 @@ import type { TypeName } from '@pkmn/data';
 // bundled species/move/item tables (CommonJS, so esbuild keeps all of them)
 // only to resolve a generation NUMBER. Every call here passes our own
 // `pmdGenerations` generation instead, which the main entry hands straight
-// through to these same classes.
-import { calculate, Pokemon, Move, Field } from '@smogon/calc/dist/adaptable';
+// through to these same classes. The `.js` is load-bearing: the package has
+// no `exports` map, so plain Node ESM (the `scripts/` generators that reach
+// this file, e.g. `validate:evolution-edges`) resolves a deep path only by
+// its real filename, while the bundler and tsc accept either spelling.
+import { calculate, Pokemon, Move, Field } from '@smogon/calc/dist/adaptable.js';
 
 import { BALANCE } from '../../config/balance.config';
 
