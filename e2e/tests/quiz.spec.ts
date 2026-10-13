@@ -4,8 +4,10 @@ import { assetsReachable, openApp } from '../helpers/boot';
 /**
  * Personality quiz e2e (doc 11 §4): fresh profile → Play routes into the
  * quiz scene → answer the real DOM question menu → the quiz result becomes
- * the starter/leader → reload skips the quiz and Play goes straight to
- * the hub.
+ * the starter/leader → the first run ends on the beach, where the story
+ * starts (doc 15 A1-1) → reload skips the quiz, and Play goes back to the
+ * beach because the cold open was never read through. Reading it to the end
+ * is `story-act1.spec.ts`'s.
  *
  * Requires the game asset CDN (menu/quiz art + audio, hub tileset); the
  * whole suite skips itself when assets are unreachable (e.g. CI without
@@ -126,20 +128,25 @@ test.describe('personality quiz through the real scenes', () => {
         const profile = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
         expect(profile.quizNature.length).toBeGreaterThan(0);
 
-        // The quiz hands off to the hub
+        // The first run hands off to the beach, and the cold open's first
+        // subtitle comes up on black
         await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
+            () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
             { timeout: 60_000 },
         );
+        await expect(page.locator('app-story-text-dialog')).toContainText(/waves/i, {
+            timeout: 30_000,
+        });
 
-        // Reload: quizCompletedAt persists, so Play skips the quiz entirely
+        // Reload: quizCompletedAt persists, so Play skips the quiz entirely —
+        // and lands on the beach again, because the cold open is still owed
         await openApp(page);
         expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(
             true,
         );
         await page.getByRole('option', { name: /^play$/i }).click();
         await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
+            () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
             { timeout: 60_000 },
         );
         await expect(page.locator('app-personality-quiz-overlay')).toHaveCount(0);

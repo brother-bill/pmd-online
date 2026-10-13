@@ -118,11 +118,8 @@ import {
     teamAlakazamAnimations,
     TEAM_ALAKAZAM_DEX_NOS,
 } from './team-alakazam-cutscene';
-import {
-    playAwakeningScene,
-    awakeningAnimations,
-    AWAKENING_CHOICE_ID,
-} from './awakening-cutscene';
+import { BeachIntroScene } from '../beach-intro/beach-intro.scene';
+import { INTRO_BEAT, introOwed } from '../beach-intro/intro-owed';
 import {
     playGuildInduction,
     guildInductionAnimations,
@@ -1090,7 +1087,7 @@ export class HubWorldScene extends DistrictScene {
 
     /**
      * A story scene stages its own cast, so the townsfolk step out with the
-     * tables' sitters and come back with them — an awakening on the
+     * tables' sitters and come back with them — a charter scene on the
      * crossroads does not need Jigglypuff singing through it.
      */
     protected override setStationSittersVisible(visible: boolean): void {
@@ -1987,12 +1984,14 @@ export class HubWorldScene extends DistrictScene {
         }
         if (!alive()) return;
         const beat = await this.maybePlayStoryCutscenes();
-        // The team is named where it forms: right after the awakening on a
-        // new save, or — for a save from before naming existed — on the first
-        // entry with no beat of its own. Any other beat already had this
-        // entry's attention, and the prompt keeps until the next one.
+        // The team is named on the first entry with no beat of its own: on a
+        // new save that is the arrival off the beach (the cold open plays in
+        // `BeachIntroScene` and nothing else is due yet), and on a save from
+        // before naming existed it is the next quiet visit. Any other beat
+        // already had this entry's attention, and the prompt keeps until the
+        // next one.
         if (!alive()) return;
-        if (beat === null || beat === 'act1.awakening') await this.maybeAskTeamName();
+        if (beat === null) await this.maybeAskTeamName();
     }
 
     /**
@@ -2054,7 +2053,8 @@ export class HubWorldScene extends DistrictScene {
      * Which beat is next is the story director's call (doc 35 §2): the square
      * raises `hub-enter` and plays the beat it is handed, if that beat's home
      * is here. The campaign registry declares the same order the old `if`
-     * chain had (awakening, Team Alakazam, the bell, the charter, the plot).
+     * chain had (Team Alakazam, the bell, the charter, the plot; the
+     * awakening that used to lead it is the beach's now, `BeachIntroScene`).
      * What stays with the scene is what the registry cannot express: whether
      * there is a cast to stage a beat with, and the Team Alakazam story flag.
      *
@@ -2063,24 +2063,27 @@ export class HubWorldScene extends DistrictScene {
     private async maybePlayStoryCutscenes(): Promise<string | null> {
         try {
             await this.progress.whenLoaded();
+            // The cold open is on the beach, and the menu and the quiz send a
+            // save that owes it there before it ever reaches the square. One
+            // that arrives here anyway (a legacy save that only now has a
+            // Partner, a debug reset) is sent on, and this entry plays nothing.
+            if (await introOwed(this.storyState)) {
+                void this.transitionTo(Scenes.BeachIntro, BeachIntroScene);
+                return INTRO_BEAT;
+            }
             // Full cast (hero + Partner). Null pre-quiz or on partner-less
             // legacy saves — partner-driven scenes wait for it.
             const castScript = await this.buildStoryScript();
-            // Without a Partner the director is not asked. Its first answer
-            // would be `act1.awakening` (priority 100, and it has no gate the
-            // registry can write for "the Partner exists"), which cannot be
-            // staged — and one answer per moment means asking would hold back
-            // the two beats the leader stand-in plays here today.
+            // Without a Partner the director is not asked: what it hands the
+            // square is written for the Partner, and the two beats the leader
+            // stand-in can play keep the gates they had before the director
+            // (`castlessHubBeat`).
             const due = castScript ? await this.raiseStoryMoment({ kind: 'hub-enter' }) : null;
             const beat = castScript ? due?.beat.id : await this.castlessHubBeat();
             const script = castScript ?? (await this.buildLeaderStandInScript());
             if (!beat || !script) return null;
 
             switch (beat) {
-                case 'act1.awakening':
-                    await this.playAwakening(script);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
                 case 'act1.alakazam-sighting':
                     // The scene's own one-shot flag predates the beat and is
                     // still the gate it has always checked.
@@ -2142,38 +2145,6 @@ export class HubWorldScene extends DistrictScene {
             return 'square.charter';
         }
         return null;
-    }
-
-    /** A1-1 awakening: first hub entry with quiz + partner pick done. */
-    private async playAwakening(castScript: StoryScript): Promise<void> {
-        // The one scene ABOUT the recorded pair: the human wakes up
-        // as the quiz starter and the post-quiz pick finds them, so
-        // it casts `original` even if the party has moved on since.
-        const script = (await this.buildStoryScript('original')) ?? castScript;
-        const picks = await this.runStoryScene(
-            script,
-            [script.cast.hero.dexNo, script.cast.partner.dexNo],
-            () =>
-                playAwakeningScene({
-                    scene: this,
-                    stage: this.sceneStage!,
-                    director: this.sceneDirector!,
-                    script,
-                    say: lines => this.sayStory(lines),
-                    hold: work => this.storySay.hold(work),
-                    waypoint: (name, dx, dy) => this.storyWaypoint(name, dx, dy),
-                    setPlayerVisible: v => this.setPlayerVisible(v),
-                    playerSprite: this.player.sprite,
-                    stopMusic: () => void this.musicService.stop(400),
-                    playDuskTheme: () =>
-                        this.musicService.play(STORY_BGM.duskBeach, { fadeInMs: 2000 }),
-                    crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1500),
-                    restoreCamera: () => this.restoreCameraFollow(),
-                }),
-            awakeningAnimations(script),
-        );
-        const tone = picks?.[AWAKENING_CHOICE_ID];
-        if (tone) await this.storyState.setChoice(AWAKENING_CHOICE_ID, tone);
     }
 
     /**

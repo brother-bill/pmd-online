@@ -13,6 +13,8 @@ import {
 import { installBuiltInStoryCampaigns } from '../../../shared/lib/story/campaigns';
 import { defineCampaign } from '../../../shared/lib/story/campaign';
 import { MAX_BEAT_DEFERRALS } from '../../../shared/lib/story/story-director';
+import { Scenes } from '../../../shared/enums/scenes';
+import { introOwed } from '../../scenes/beach-intro/intro-owed';
 
 /**
  * A profile good enough for the director: the story record plus the two
@@ -79,6 +81,8 @@ function configure(profile: FakeProfile, cleared: string[] = []) {
 }
 
 const HUB = { kind: 'hub-enter' } as const;
+/** Arriving on the beach (`BeachIntroScene`) — the cold open's home. */
+const BEACH = { kind: 'hub-enter', where: Scenes.BeachIntro } as const;
 
 afterEach(() => {
     clearStoryCampaigns();
@@ -86,10 +90,30 @@ afterEach(() => {
 });
 
 describe('StoryDirectorService (doc 35 §2)', () => {
-    it('a brand-new save is offered the awakening at its first hub entry', async () => {
+    it('a brand-new save is offered the awakening on the beach, and only there', async () => {
         const { director } = configure({ rankPoints: 0, storyFlags: {} });
-        const answer = await director.moment(HUB);
+        const answer = await director.moment(BEACH);
         expect(answer.due?.beat.id).toBe('act1.awakening');
+        expect(answer.due?.delivery).toBe('home');
+        // Never pushed: the square is not handed it, and hands out nothing
+        // else ahead of it either.
+        expect((await director.moment(HUB)).due).toBeNull();
+    });
+
+    it('a save that saw the old square cold open is never sent to the beach', async () => {
+        // The shape every returning player has: the "Is your name Anthony?"
+        // scene wrote this beat, its flat mirror and its choice.
+        const { director, storyState } = configure({
+            rankPoints: 0,
+            storyFlags: { 'act1-awakening': true },
+            story: {
+                beats: { 'spine.act1.awakening': true },
+                choices: { 'spine.awakening-anthony': 'no' },
+                witnessed: {},
+            },
+        });
+        expect(await introOwed(storyState)).toBe(false);
+        expect((await director.moment(BEACH)).due).toBeNull();
     });
 
     it('pushes the guild induction once the player has had a hub entry to find it', async () => {
@@ -177,7 +201,7 @@ describe('StoryDirectorService (doc 35 §2)', () => {
 
     it('playing a beat marks it and never re-offers it', async () => {
         const { director, read, unlockRows } = configure({ rankPoints: 0, storyFlags: {} });
-        const first = await director.moment(HUB);
+        const first = await director.moment(BEACH);
         await director.played(first.due!);
 
         const story = read().story as { beats: Record<string, boolean> };
@@ -193,7 +217,7 @@ describe('StoryDirectorService (doc 35 §2)', () => {
         // changed how a beat is recorded (doc 35 §8).
         expect(read().storyFlags['act1-awakening']).toBe(true);
 
-        const again = await director.moment(HUB);
+        const again = await director.moment(BEACH);
         expect(again.due?.beat.id).not.toBe('act1.awakening');
     });
 

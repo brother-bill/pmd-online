@@ -12,6 +12,12 @@ export enum Scenes {
     Title = 'TitleScene',
     MainMenu = 'MainMenuScene',
     PersonalityQuiz = 'PersonalityQuizScene',
+    /**
+     * Act 1's cold open (doc 15 A1-1): the beach at dusk where the hero
+     * wakes and the Partner finds them. Played once, between the quiz (or
+     * the menu's Play) and the first arrival in the square.
+     */
+    BeachIntro = 'BeachIntroScene',
     HubWorld = 'HubWorldScene',
     Dungeon = 'DungeonScene',
     Plot = 'PlotScene',
