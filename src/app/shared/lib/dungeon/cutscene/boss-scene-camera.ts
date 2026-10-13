@@ -18,6 +18,11 @@
  *   line instead (`frameSpeaker`);
  * - re-frames, eased, when the scene says the picture changed (the boss
  *   appeared, the box measured taller than estimated);
+ * - on `settle()`, under the final white, frames the hero's COMBAT slot
+ *   (`frameSettled`) — co-op's `settleBossFormation` warps the hero there,
+ *   up to two tiles from where the scene framed it — and from then on
+ *   `pin()`s the camera against the warp, whose landing would otherwise
+ *   re-centre it on the leader and re-arm the follow;
  * - on `release()`, eases the centre back onto the leader and the zoom back
  *   to the one the scene started from, then re-arms the follow.
  *
@@ -32,7 +37,7 @@
 
 import { BALANCE } from '../../../config/balance.config';
 import type { CameraFraming, Cover, FramingTuning, FramingView, Rect } from './cutscene-framing';
-import { easeInOut, frameCast, frameSpeaker, legibleMinZoom } from './cutscene-framing';
+import { easeInOut, frameCast, frameSettled, frameSpeaker, legibleMinZoom } from './cutscene-framing';
 import { DungeonConfig } from '../../../config/dungeon.config';
 
 /** The slice of a Phaser camera this drives (structural, for the spec). */
@@ -104,6 +109,10 @@ export class BossSceneCamera {
     private move: Move | null = null;
     /** The speaker rect the pan fallback is currently pointed at. */
     private speakerAt: Rect | null = null;
+    /** Set by `settle()`: the hero's combat slot and the boss, WORLD px. */
+    private settled: { hero: Rect; boss: Rect } | null = null;
+    /** The pose last put on the camera — what `pin()` puts back. */
+    private lastPose: CameraPose | null = null;
 
     constructor(
         private readonly host: BossSceneCameraHost,
@@ -154,6 +163,35 @@ export class BossSceneCamera {
     }
 
     /**
+     * The hero is about to be put on its combat slot (`hero`, its body there,
+     * WORLD px) under the white: frame so that slot is in the clear strip —
+     * the whole cast, else the boss and the hero, else the hero alone
+     * (`frameSettled`) — and CUT, since the white hides the move. From here
+     * until `release()`, `pin()` holds the camera on that framing.
+     */
+    settle(hero: Rect, boss: Rect): void {
+        if (!this.held || this.releasing || this.destroyed) return;
+        this.settled = { hero, boss };
+        this.speakerAt = null;
+        this.goTo(this.compute(), 0);
+    }
+
+    /**
+     * Once settled, put the camera back on the pose this holds — called per
+     * frame AFTER everything else that moves the camera (the scene's
+     * POST_UPDATE). A warp's landing centres the camera on the hero and
+     * re-arms the follow from the player's own update, which runs after
+     * `step()`, and the follow would win the frame's render: the white would
+     * clear on the leader, not on the framing (handoff 2026-10-07).
+     * Before `settle()` it does nothing, so a script's own pan stands.
+     */
+    pin(): void {
+        if (!this.held || !this.settled || !this.lastPose) return;
+        this.host.camera.stopFollow();
+        this.apply(this.lastPose);
+    }
+
+    /**
      * Ease back onto the leader at the zoom the scene started from, then hand
      * the camera back to the follow. Resolves when the follow is re-armed —
      * the caller opens input after it. `immediate` cuts (a scene that
@@ -170,6 +208,8 @@ export class BossSceneCamera {
             this.releasing = false;
             this.framing = null;
             this.speakerAt = null;
+            this.settled = null;
+            this.lastPose = null;
             this.host.camera.setZoom(zoom);
             this.host.refollow();
         };
@@ -224,6 +264,8 @@ export class BossSceneCamera {
         this.held = false;
         this.releasing = false;
         this.framing = null;
+        this.settled = null;
+        this.lastPose = null;
     }
 
     private compute(): CameraFraming | null {
@@ -239,6 +281,10 @@ export class BossSceneCamera {
             zoomStep: this.tuning.zoomStep,
             marginPx: this.tuning.marginPx,
         };
+        if (this.settled) {
+            const { hero, boss } = this.settled;
+            return frameSettled(this.host.cast(), boss, hero, view, tuning);
+        }
         const whole = frameCast(this.host.cast(), view, tuning);
         if (!whole || whole.fits) return whole;
         // The cast will not fit: open on the speaker if there is one, and
@@ -251,7 +297,7 @@ export class BossSceneCamera {
 
     /** The pan fallback: a new speaker on screen → ease onto them. */
     private trackSpeaker(): void {
-        if (this.releasing || !this.framing || this.framing.fits) return;
+        if (this.releasing || this.settled || !this.framing || this.framing.fits) return;
         const speaker = this.host.speaker();
         if (!speaker || (this.speakerAt && sameRect(speaker, this.speakerAt))) return;
         this.speakerAt = speaker;
@@ -298,6 +344,7 @@ export class BossSceneCamera {
     }
 
     private apply(pose: CameraPose): void {
+        this.lastPose = pose;
         const cam = this.host.camera;
         cam.setZoom(pose.zoom);
         cam.centerOn(pose.x, pose.y);
