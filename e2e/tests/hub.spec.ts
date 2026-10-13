@@ -209,26 +209,31 @@ test.describe('hub stations (doc 08)', () => {
         // so the dialog is announced by the name the player can read.
         const team = page.getByRole('dialog', { name: 'Team & Guild Register' });
         await expect(team).toBeVisible();
-        // By ROW, not by loose text. The roster is an @angular/aria grid since
-        // job 548, and a story anchor's select cell states why it cannot be
-        // freed ("Charmander anchors your story…") — so a bare
-        // getByText('Charmander') now matches that sentence as well as the
-        // name, which is a strict-mode violation rather than a real absence.
-        await expect(team.getByRole('row').filter({ hasText: 'Charmander' })).toHaveCount(1);
-        await expect(team.getByRole('row').filter({ hasText: 'Bulbasaur' })).toHaveCount(1);
+        // By the CELL's accessible name. The Register is a box of icons since
+        // #1899 (one grid, the party's slots first): a Pokémon is a gridcell
+        // holding one button, and that button says in words what the icon
+        // shows ("Charmander, level 5, leading the party, not registered").
+        // There is no row per Pokémon any more, and the species is not text
+        // in the cell at all, so a row filtered by text finds nothing. The
+        // name is the contract a screen reader gets, which is the one to pin.
+        const box = team.getByRole('grid');
+        const cell = (species: string) =>
+            box.getByRole('gridcell').getByRole('button', { name: new RegExp(`^${species}, level \\d+,`) });
+        await expect(cell('Charmander')).toHaveCount(1);
+        await expect(cell('Charmander')).toHaveAccessibleName(/leading the party/);
+        await expect(cell('Bulbasaur')).toHaveCount(1);
+        await expect(cell('Bulbasaur')).not.toHaveAccessibleName(/leading the party/);
 
-        // Party edit: promote the recruit to leader (doc 08 §5). Since #203 a
-        // row carries ONE actions button (aria-haspopup="menu") and the five
-        // actions live in an anchored menu, so open the row's menu and pick
-        // the "Make leader" item — the old per-row "Make X the leader" button
-        // no longer exists.
-        await team
-            .getByRole('row')
-            .filter({ hasText: 'Bulbasaur' })
-            .locator('button[aria-haspopup="menu"]')
-            .click();
+        // Party edit: promote the recruit to leader (doc 08 §5). Pressing a
+        // cell opens its actions menu (aria-haspopup="menu"), anchored to the
+        // cell; "Make leader" is one of the five.
+        await expect(cell('Bulbasaur')).toHaveAttribute('aria-haspopup', 'menu');
+        await cell('Bulbasaur').click();
         await page.getByRole('menuitem', { name: 'Make leader' }).click();
         await expect(team.getByText('Bulbasaur is now the leader.')).toBeVisible();
+        // …and the box says so too: the two cells trade the words.
+        await expect(cell('Bulbasaur')).toHaveAccessibleName(/leading the party/);
+        await expect(cell('Charmander')).toHaveAccessibleName(/in party/);
 
         const roster = await page.evaluate(() => (window as any).__pmdTestApi.getRoster());
         expect(roster.find((r: { species: string }) => r.species === 'Bulbasaur')?.partySlot).toBe(

@@ -128,10 +128,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     at `--workers=2` put 2.5 GB into swap and `chrome-headless-shell` took a
     SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
   - A spec that needs a genuinely cold page takes Playwright's own
-    `{ page }` and **says why in its header** (grep `COLD BOOT` — eight
+    `{ page }` and **says why in its header** (grep `COLD BOOT` — nine
     files do: `persistence` (the reload), `move-wheel`'s viewports,
     `ui-scale-probe`'s phone and its two fractional DPRs, `dungeon-run`,
-    `quiz`, the two first-entry cutscenes, `zosma-party`'s two players).
+    `quiz`, the two first-entry cutscenes, `zosma-party`'s two players,
+    `slow-leader-sheet`'s empty HTTP cache).
     Every one of those is a page load back on the bill, so a new one is
     folded into an existing boot where it can be (2026-10-13 merged
     `mission-board` into `persistence` and five `move-wheel` boots into three).

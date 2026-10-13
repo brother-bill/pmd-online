@@ -64,3 +64,26 @@ export const TURN_PACING_RUN_SEED = 20260987;
 
 /** Presses the pacing probe spends walking one way before turning back. */
 export const TURN_PACING_LEG = 4;
+
+/**
+ * `e2e/tests/kecleon-shop.spec.ts` — a floor with room for a stall and a way
+ * off it. Floor 1: every tile within two of the spawn is clear ground.
+ *
+ * That spec lays a carpet on the eight tiles around the leader
+ * (`forceKecleonShop(1)`), walks onto a ware and then steps OFF the carpet,
+ * which is the step the shopkeeper answers. It entered on a fresh
+ * `Math.random()` floor, and about one floor in sixteen put the spawn against
+ * a wall: on 2026-10-13 the nearest ware was on the carpet's west edge with
+ * rock beyond it, a wild Pokémon walked onto the tile the leader had just
+ * left, and the spec failed with "the carpet has no open tile beside it to
+ * step off onto". With two clear tiles every way, each carpet tile has open
+ * ground on its outer side as well as the spawn tile behind it.
+ *
+ * The same run seed as the pacing floor, under its own name and its own
+ * guard: the two specs need different things from it, and re-picking one
+ * must not silently re-pick the other.
+ */
+export const KECLEON_SHOP_RUN_SEED = 20260987;
+
+/** Clear tiles the stall spec needs every way from the spawn: carpet, then a way off it. */
+export const KECLEON_SHOP_CLEAR_RADIUS = 2;
