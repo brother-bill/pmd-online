@@ -210,6 +210,7 @@
         "title": "World Map",
         "list": "World map, {{total}} places",
         "close": "Close the map",
+        "loading": "Loading the map…",
         "routes": "{{count}} route(s)",
         "node_name": ", {{name}}. {{details}}",
         "short": {
