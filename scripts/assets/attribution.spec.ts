@@ -43,3 +43,20 @@ test('audio metadata never turns missing recordings or uncredited roles into nam
     assert.deepEqual(menu.contributors, [{ role: 'artist', credit: '@ShinxHijinx' }]);
     assert.ok(menu.missingRoles.includes('composer'));
 });
+
+test('the byte check covers exactly the inventory, and each verdict follows from its counts', () => {
+    const inventory = read('spritecollab');
+    const bytes = read('spritecollab-bytes');
+    assert.deepEqual(bytes.snapshotOrder, inventory.snapshotOrder);
+    // A re-capture that changes the inventory needs a re-run of verify:spritecollab-bytes.
+    assert.deepEqual(bytes.variants.map((v: { path: string }) => v.path),
+        inventory.assets.map((row: { path: string }) => row.path));
+    for (const v of bytes.variants) {
+        assert.equal(v.matches.length, bytes.snapshotOrder.length);
+        const full = v.matches.map((n: number) => v.files > 0 && n === v.files);
+        const expected = full.every(Boolean) ? 'all-snapshots'
+            : full.some(Boolean) ? `snapshot-${full.indexOf(true)}`
+            : v.matches.some((n: number) => n > 0) ? 'partial' : 'unmatched';
+        assert.equal(v.verdict, expected, v.path);
+    }
+});

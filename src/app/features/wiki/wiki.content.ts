@@ -1478,7 +1478,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'credits', title: 'Credits & asset sources',
         summary: 'PMD Online is an unofficial fan project built on the work of many artists, researchers, and open-source contributors.',
-        sources: ['docs/asset-attribution.md', 'public/asset-attribution/spritecollab.json', 'public/asset-attribution/audio.json', 'public/asset-attribution/manual.json', 'docs/asset-pipeline.md', 'docs/asset-cdn.md', 'docs/faq/README.md', 'THIRD_PARTY_NOTICES.md', 'package.json', 'src/styles.scss', 'public/fonts/PKMN-Mystery-Dungeon.ttf', 'src/app/core/scenes/dungeon/boss-cutscene.ts'],
+        sources: ['docs/asset-attribution.md', 'public/asset-attribution/spritecollab.json', 'public/asset-attribution/spritecollab-bytes.json', 'public/asset-attribution/audio.json', 'public/asset-attribution/manual.json', 'docs/asset-pipeline.md', 'docs/asset-cdn.md', 'docs/faq/README.md', 'THIRD_PARTY_NOTICES.md', 'package.json', 'src/styles.scss', 'public/fonts/PKMN-Mystery-Dungeon.ttf', 'src/app/core/scenes/dungeon/boss-cutscene.ts'],
         topics: [
             { title: 'Pokémon and the original games', paragraphs: [
                 'Pokémon and the original Pokémon Mystery Dungeon characters, designs, art and audio belong to their respective creators and rights holders, including Nintendo, Creatures, GAME FREAK, The Pokémon Company, and Chunsoft / Spike Chunsoft. This fan game is not an official Pokémon release or an endorsement by those companies.',
@@ -1492,7 +1492,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 { label: 'SpriteCollab contributor names', href: 'https://github.com/PMDCollab/SpriteCollab/blob/master/credit_names.txt' },
                 { label: 'SpriteCollab attribution and license', href: 'https://github.com/PMDCollab/SpriteCollab/blob/master/LICENSE.md' },
                 { label: 'Download the captured sprite and portrait artist inventory (JSON)', href: '/asset-attribution/spritecollab.json' },
-            ], note: 'The inventory records artists for each CDN-listed variant from two pinned SpriteCollab snapshots. The pipeline notes and CDN provenance stamp disagree about the shipped source commit, so both candidate credit records are retained. These are not yet verified matches to the served image bytes; today’s upstream credits may differ again.' },
+                { label: 'Download the byte check of the served sprites against both source commits (JSON)', href: '/asset-attribution/spritecollab-bytes.json' },
+            ], note: 'The inventory records artists for each CDN-listed variant from two pinned SpriteCollab snapshots. The pipeline notes and CDN provenance stamp disagree about the shipped source commit, so both candidate credit records are retained. A byte check on 2026-10-13 compared all 214,797 served sprite and portrait files with both: every one is identical to its file at one of the two, and Settings → Credits names the artists of the one each variant actually matches. Today’s upstream credits may differ again.' },
             { title: 'World art and effects: PMDO', paragraphs: [
                 'The asset pipeline takes dungeon tiles, particles, item images, backgrounds, icons, objects and beam effects from PMDODump’s RawAsset collection. PMD: Origins and its content-generation tools are developed by Audino (audinowho) and contributors.',
                 'PMDO’s collection is an upstream source, not a claim that Audino personally drew every asset. It includes material with its own provenance; original PMD art and fan additions must retain their respective credits.',

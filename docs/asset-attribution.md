@@ -13,6 +13,7 @@ material and fan contributions retain their own authorship and reuse terms.
 | `spritecollab.json` | Every sprite/portrait variant listed by the CDN manifests for species in the pinned trackers, its CDN directory, animation/emotion names, pinned upstream credit-record URL, and contributor IDs resolved through that snapshot's artist directory |
 | `audio.json` | Every track in the captured `sound/manifest.json`, with its CDN path, title, embedded artist/composer/encoder tags and tag hash where served; unverified roles remain explicit. Plus hand-recorded rows (`evidence: "manual"` — today the café kitchen's nine `sound/battle/` stand-ins, each byte-checked against the pinned DumpAsset source), which the generator carries over |
 | `manual.json` | Runtime-referenced UI/feature images, menu/quiz music, menu/fanfare SFX and the dynamic battle-SFX prefix, with missing contributor roles and known provenance |
+| `spritecollab-bytes.json` | Per variant, how many of its served PNGs are byte-identical to each candidate commit, and the verdict (`pnpm run verify:spritecollab-bytes`, below) |
 | `evidence.json` | SHA-256 of the fetched manifests, or an explicit HTTP 404; network failures never count as absence |
 | `versions.lock.json` | The CDN's provenance stamp, preserved as fetched, including its dirty flags. The one change: the pipeline checkout's absolute path (`root`, and any path under it) is written relative to that checkout (`scripts/assets/repo-relative.ts`). `src/public-files.spec.ts` fails on any absolute path in `public/` |
 
@@ -34,10 +35,35 @@ but the live CDN stamp names
 [`522d851a`](https://github.com/PMDCollab/SpriteCollab/tree/522d851a31d43cc8af99e1d8bbfda2b96bf770cb).
 The inventory preserves **both candidates**, in `snapshotOrder`, with a
 credit record (or `null` when unavailable) for each variant in that order.
-Neither is presented as a verified byte-level match to the served artwork.
 Manifest hashes identify the observed inventory; they do not authenticate
-the image bytes. An operator must reconcile the upload's source checkout
-and generated output with the bucket before retiring either candidate.
+the image bytes, so the byte check below does.
+
+**Byte check, 2026-10-13** (`spritecollab-bytes.json`). Every PNG a variant's
+members name was compared with the same file at both commits: the served
+object's MD5 (R2's ETag) against the MD5 of the blob at each commit, out of a
+shallow fetch of the two. All **214,797** served files of the **7,021**
+variants exist, and **every one is byte-identical to its file at one commit
+or the other**; none is foreign art. By variant:
+
+| Verdict | Variants | Meaning |
+|---|---|---|
+| Both commits | 6,295 | The file is unchanged between them, so either credit record is right |
+| `89cf6e71` only (the documented July upload) | 693 | The CDN serves the July art |
+| `522d851a` only (the CDN stamp's commit) | 7 | Portrait 0160/0001 (+ shiny); sprites 0071/0001 (+ shiny), 0485/0001, 0768/0001 (+ shiny): forms the July upload did not overwrite |
+| Partial | 26 | Mostly July files, with one to four older ones left in place (an `Offsets` sheet, a portrait). Each file still matches one of the two |
+
+So the bucket is the July upload laid over an older one, and the stamp's
+`522d851a` names the older layer. The Credits screen uses this directly:
+`spriteArtists` credits a variant from the commit(s) its bytes match whole,
+and from both candidates when the variant is partial. That took one name off
+the screen (SuperLean23, credited only at `522d851a` on a variant whose
+served bytes are all July's) and two Discord-only IDs. `spritecollab.json`
+itself is unchanged and still lists both candidates. The verdict file is
+what to read for which candidate applies.
+
+Re-run the check after any sprite upload. `SPRITECOLLAB_CLONE` reuses a
+fetched clone (~0.8 GB); the sweep is ~215k HEAD requests, about 40 minutes
+at the default 128 in flight.
 
 `sound/manifest.json` supplies filenames/titles, not individual credits. The
 capture reads ID3 tags directly from the served files: of its **322 files**,
@@ -157,6 +183,8 @@ The inventory covers the stated manifests and runtime references, not an
 exhaustive R2 object listing. Do not describe the unresolved credits or source
 conflict as complete until the asset owner's evidence closes them.
 
+After a capture that changes `spritecollab.json`, re-run
+`pnpm run verify:spritecollab-bytes` and then `pnpm run generate:credits`.
 Validate an update with `pnpm run test:asset-attribution` (ID3 parsing and
 inventory integrity), `pnpm exec tsc --noEmit -p scripts/tsconfig.json`, and
 the app's lint, app/editor/spec typechecks, full unit suite and Angular build.
