@@ -255,10 +255,15 @@ for (const district of DISTRICTS) {
             }
         });
 
+        // Each a sweep of the whole flood: also taken once, here.
+        const bestSpots = talkers.map(row => ({
+            key: row.key,
+            before: reach.promptSpot(row.key, before),
+            after: reach.promptSpot(row.key, after),
+        }));
+
         it('leaves every townsfolk and sitter its best spot', () => {
-            for (const row of talkers) {
-                expect(reach.promptSpot(row.key, after), row.key).toEqual(reach.promptSpot(row.key, before));
-            }
+            for (const row of bestSpots) expect(row.after, row.key).toEqual(row.before);
         });
 
         if (district.map === 'south') {
