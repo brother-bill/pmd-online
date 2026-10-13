@@ -16,7 +16,7 @@ import {
 } from '../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../../shared/config/dungeon-spawn-tables.generated';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
-import { floorSeedFrom } from '../../../shared/lib/dungeon/rng';
+import { floorSeedFrom, freshSeed } from '../../../shared/lib/dungeon/rng';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
 import {
     isPitBossFloor,
@@ -378,7 +378,7 @@ export class DungeonRunService {
     private seedForNewRun(runSeed?: number): number {
         const pinned = this._pinnedSeed;
         this._pinnedSeed = null;
-        return runSeed ?? pinned ?? ((Math.random() * 0x7fffffff) | 0);
+        return runSeed ?? pinned ?? freshSeed();
     }
 
     startRun(def: DungeonDef, runSeed?: number): void {

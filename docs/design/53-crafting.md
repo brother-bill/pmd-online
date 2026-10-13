@@ -3,11 +3,21 @@
 _Provenance: written 2026-10-04 by the fleet planning run of ticket #1438,
 from the owner's request of 2026-10-04 for an Animal Crossing / Hello Kitty
 Island Adventure-style crafting table. **Plan only. No code has changed.**
+(Written as a plan. **Since built — 2026-10-12 note:** the record and schema
+v7 (#620), CR-1 (#625), the recipe table and resolver (#629), the biome
+haul and pond flotsam (#630), `CraftingService` (#632), CR-4's dialog
+(#634), the stations and workshop shelf (#638), the §10 content (#641) and
+the §13 Q2 gate (#644) landed on 2026-10-04/05, and haul recipe discovery
+on 2026-10-07 (#749, doc 58). The *As built* notes below record where the
+build departed from the plan. The paths in this doc are the built ones:
+the haul is `shared/lib/crafting/material-haul.ts`, the recipes
+`shared/config/craft-recipes.config.ts`.)
 Every claim below was read in the code at `6d69a925`. Line numbers drift, so
 a child re-reads its lines before building on them. The decisions this doc
 makes are the planning run's, and each one is marked **Decided**. The two
 questions in §13 are the owner's, and this doc answers neither. The build
-keeps today's behaviour on both until the owner answers. The ticket body of
+keeps today's behaviour on both until the owner answers. (The owner answered
+both on 2026-10-04 and reversed Q2 on 2026-10-05; §13 records it.) The ticket body of
 #1438 could not be read from the planning worktree (the fleet CLI is not
 signed in there), so §10's art list is built from the brief's own nouns plus
 what §1–§4 add. The art child reconciles it against #1438 before it generates
@@ -264,7 +274,12 @@ music (`music-registry.ts:230`) and secondary terrain
 least one tag, and many carry two. Raids inherit their source dungeon's tags
 (`raid-config.ts:65-73`).
 
-**The roll.** Here is the pure function, in `shared/lib/crafting/biome-haul.ts`:
+**The roll.** Here is the pure function as planned. It was built in
+`shared/lib/crafting/material-haul.ts` as `haulFor(themeTags, floorsCleared,
+runSeed, dungeonId, known)`: the materials come from `mixSeed(runSeed,
+HAUL_SEED_SALT)` and the scroll from its own
+`hashString('crafting:scroll:<dungeon>:<runSeed>')` stream, neither from
+`gameplayRng` (2026-10-12 note; the sketch below is the plan's):
 
 ```ts
 export function rollBiomeHaul(
@@ -373,7 +388,9 @@ i18n-keyed under `story.crafting.haul.*`. `ExpeditionResultsData`
 dialog stays a "pure recap" (`:70-74`): the grants are written before it
 opens.
 
-**The tag table** (`shared/config/crafting/haul.config.ts`). Weights come
+**The tag table** (planned as its own config file; built as
+`BALANCE.crafting.haul.table` in `shared/config/balance.config.ts`, whose
+rows differ from the plan's table below — read them there). Weights come
 from `BALANCE.crafting.haul.weight` (§7): common 6, uncommon 3, rare 1. A
 dungeon's pool is the union over its tags. Tag counts are from the registry:
 cave 23, forest 16, spooky 15, mountain 15, ruin 11, sky 9, poison 9, meadow 9,
@@ -520,7 +537,10 @@ Ownership is read from the bag **and** storage, as the can's is
 
 ### 3.1 The recipe row
 
-The recipe table lives in `shared/config/crafting/recipes.config.ts`, as data:
+The recipe table lives in `shared/config/craft-recipes.config.ts`, as data
+(built as `CRAFT_RECIPES: readonly CraftRecipeDef[]`, with the stations
+`table | anvil | spinning | loom | sewing | potter`; the sketch below is the
+plan's, 2026-10-12 note):
 
 ```ts
 export type CraftingStation =
@@ -550,7 +570,7 @@ export interface RecipeDef {
 export const RECIPES: readonly RecipeDef[];
 ```
 
-`recipes.config.spec.ts` asserts these rules:
+`craft-recipes.config.spec.ts` asserts these rules:
 
 - every input, tool and item output resolves in `ITEM_REGISTRY`;
 - every accessory output resolves in `ACCESSORIES`;
@@ -891,7 +911,8 @@ Crafted furniture is priced by its `size` through the existing
 `furniture-registry.ts:1707-1709`). So a crafted small piece sells for 65,
 like any other small piece. The Crafting Table is `medium` (850 / 210).
 
-**The two invariants.** `crafting-economy.spec.ts` checks both over every
+**The two invariants.** `craft-recipes.config.spec.ts` checks both (its
+"first invariant" and "second invariant" cases) over every
 `item` recipe:
 
 1. **A found material is worth more crafted:**
@@ -1142,9 +1163,9 @@ authoring grid with 16 px placement cells, using the half-cell overhang rule.
 
 | Spec | Holds |
 |---|---|
-| `biome-haul.spec.ts` | same `(def, runSeed, known)` gives the same haul. Fixed draw count. **`gameplayRng` is untouched**: seed it, roll a haul, and assert the stream's next value is unchanged. Unknown-only scroll pick. Every `ThemeTag` has a row. |
-| `recipes.config.spec.ts` | §3.1's referential and graph rules. The starter set is all `table`. |
-| `crafting-economy.spec.ts` | §7's two invariants over every recipe |
+| `material-haul.spec.ts` | same `(def, runSeed, known)` gives the same haul. Fixed draw count. **`gameplayRng` is untouched**: seed it, roll a haul, and assert the stream's next value is unchanged. Unknown-only scroll pick. Every `ThemeTag` has a row. |
+| `craft-recipes.config.spec.ts` | §3.1's referential and graph rules. The starter set is all `table`. |
+| `craft-recipes.config.spec.ts` | §7's two invariants over every recipe |
 | `crafting.service.spec.ts` | refusal cases write nothing. Storage-first spend. Sticky bag copies are not "have". **Tools are never removed.** The output goes through the ledger with a `craft:` id. An accessory output is idempotent. |
 | `crafting-records.spec.ts` | `craftingRecordOf` keeps unknown ids, de-duplicates and sorts |
 | `town-records-schema.spec.ts`, `database.migration-round-trip.spec.ts`, `database.schema-migrations.spec.ts` | v7, the sample field, one strategy per version (§5) |
@@ -1167,10 +1188,10 @@ authoring grid with 16 px placement cells, using the half-cell overhang rule.
 |---|---|---|---|
 | CR-1 | **Categories.** `material` and `tool`. The §1.3 sites. The Watering Can → `tool`. The generator filter (§1.4). `EXCLUDED_REWARD_CATEGORIES` (§9). The green counter's 0-Poké sell fix. The wiki table. | `item-registry.ts`, `dungeon-item-types.ts`, `storage-dialog`, `kecleon-shop*`, `wiki.content.ts`, `scripts/generate-market-items.ts`, superproject `libs/pmd-contracts/src/board-rewards.ts` | — |
 | CR-2 | **Save + service.** `pmdTownRecords` v7, `crafting`, `craftingRecordOf`, `CraftingService` (`known`, `learn`, `learnStarterSet`, `craft`). Storage-first base items (§1.5, built as pool order, not `GrantRequest.prefer`). | `database.schema.ts`, `database.service.ts`, fixture, `core/services/crafting/`, `item-grant.service.ts` | CR-1 |
-| CR-3 | **Recipes + stations.** `recipes.config.ts`, the material, tool and crafted-furniture rows (placeholders), `FurnitureDef.station`, the `craft` verb + `HOME_INTERACT` row, the `PlotScene` dispatch, `BALANCE.crafting`, the economy spec. | `shared/config/crafting/`, `furniture-registry.ts`, `home-interact.ts`, `plot.scene.ts`, `balance.config.ts` | CR-1, CR-2 |
+| CR-3 | **Recipes + stations.** `craft-recipes.config.ts`, the material, tool and crafted-furniture rows (placeholders), `FurnitureDef.station`, the `craft` verb + `HOME_INTERACT` row, the `PlotScene` dispatch, `BALANCE.crafting`, the economy spec. | `shared/config/craft-recipes.config.ts`, `furniture-registry.ts`, `home-interact.ts`, `plot.scene.ts`, `balance.config.ts` | CR-1, CR-2 |
 | CR-4 | **Crafting dialog** (§8) + `story.crafting.*` in en/es/ja | `shared/components/dialog/crafting-dialog/`, `public/i18n/*.json` | CR-3 |
 | CR-5 | **Workshop shelf** (§2.3) | `shop.config.ts`, `kecleon-shop-dialog` | CR-2, CR-3 |
-| CR-6 | **Biome haul** (§2.1) + the results-dialog line | `shared/lib/crafting/biome-haul.ts`, `haul.config.ts`, `dungeon.scene.ts` clear branch, `expedition-results-dialog` | CR-2, CR-3 |
+| CR-6 | **Biome haul** (§2.1) + the results-dialog line | `shared/lib/crafting/material-haul.ts`, `BALANCE.crafting.haul` (`balance.config.ts`), `dungeon.scene.ts` clear branch, `expedition-results-dialog` | CR-2, CR-3 |
 | CR-7 | **Pond material junk** (§2.2) | `fishing.config.ts`, `fishing-roll.ts`, `fishing.service.ts`, `balance.config.ts` | CR-1, CR-2 |
 | CR-8 | **Recipe prize kind** on the yard and pond walls (§3.3) | `yard-prizes.ts`, `yard-prize.service.ts`, `fishing.config.ts`, pond overlay | CR-2, CR-3 |
 | CR-9 | **Art** (§10), in doc 42 batches, reconciled against #1438 first | CDN `objects/`, `item/`, the accessory sheets; registry rows lose `placeholder` | CR-3 |

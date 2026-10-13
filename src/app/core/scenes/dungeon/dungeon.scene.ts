@@ -152,7 +152,7 @@ import {
     missionCredits,
     shopTheftRpPenalty,
 } from './expedition-settlement';
-import { floorSeedFrom, gameplayRng, randInt, resetGameplayRng, seedGameplayRng, withSeededRng } from '../../../shared/lib/dungeon/rng';
+import { floorSeedFrom, freshSeed, gameplayRng, gameplaySeedForFloor, randInt, resetGameplayRng, seedGameplayRng, withSeededRng } from '../../../shared/lib/dungeon/rng';
 import type { Mission } from '@singularity/pmd-contracts';
 import {
     deliveryItemsLeftHome,
@@ -5830,7 +5830,7 @@ export class DungeonScene extends BaseScene {
         const seeded = this.run.isActive();
         const floorSeed = seeded ? this.run.floorSeed(floorNumber) : undefined;
         if (floorSeed !== undefined) {
-            seedGameplayRng(floorSeed ^ 0x9e3779b9);
+            seedGameplayRng(gameplaySeedForFloor(floorSeed));
         } else {
             resetGameplayRng();
         }
@@ -5841,7 +5841,7 @@ export class DungeonScene extends BaseScene {
         // arenas and the Pit are untouched by this — the arena builder never
         // sets a salt, and the Pit rides its own DL like any other run.
         this.dungeonState.setTrapSalt(
-            floorSeed ?? Math.floor(Math.random() * 0x7fffffff),
+            floorSeed ?? freshSeed(),
             trapPoolForBand(
                 trapBandForDl(
                     this.run.isActive() ? this.run.dl() : 1,
@@ -6054,7 +6054,7 @@ export class DungeonScene extends BaseScene {
         }
 
         const floorSeed = this.run.floorSeed(floorNumber) ^ 0x53c7e7;
-        seedGameplayRng(floorSeed ^ 0x9e3779b9);
+        seedGameplayRng(gameplaySeedForFloor(floorSeed));
         this.dungeonState.setTrapSalt(floorSeed);
 
         if (this.dungeonRenderer) this.dungeonRenderer.destroy();
@@ -6706,7 +6706,7 @@ export class DungeonScene extends BaseScene {
         this.dojoArena = buildDojoArena(this.run.runSeed(), headCount, this.run.dojoArenaRules());
 
         const floorSeed = this.run.floorSeed(1);
-        seedGameplayRng(floorSeed ^ 0x9e3779b9);
+        seedGameplayRng(gameplaySeedForFloor(floorSeed));
         // Restricted trap pool: a bagless, bellyless bout has no answer to a
         // Hunger trap and no lesson in a Warp one.
         this.dungeonState.setTrapSalt(floorSeed, DOJO_TRAP_POOL);

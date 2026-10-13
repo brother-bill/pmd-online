@@ -29,6 +29,7 @@ import {
     rescueCodeMissionId,
     rescueJobIdFrom,
 } from './rescue.service';
+import { freshSeed } from '../../../shared/lib/dungeon/rng';
 
 /**
  * The offline half of the rescue board (doc 16 tier 3, doc 05 §4).
@@ -223,7 +224,7 @@ export class RescueCodeService {
      * and a draw from the seeded stream would shift every floor after it.
      */
     freshMissionSeed(): number {
-        return (Math.random() * 0x7fffffff) | 0;
+        return freshSeed();
     }
 
     private mint(

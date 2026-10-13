@@ -210,6 +210,9 @@ intentSeen?: Record<string, number>;
 | { kind: 'intentsSeen'; through: Record<string, number> }
 ```
 
+(Corrected 2026-10-12: the flush window was never built — one event per
+watermark advance, per sender; see the note in §2.4.)
+
 Three consequences worth being explicit about:
 
 1. **The ack inherits the reliable channel.** A lost `intentsSeen` is a
@@ -302,13 +305,27 @@ and the watermark then jumps over the whole drained run. Self-healing, no
 timer. The bound (32) caps the memory a hostile client can make the host
 hold; overflow drops the highest entries, which only costs a resend.
 
-Flush cadence: `INTENT_ACK_FLUSH_MS = 250` (new constant in `protocol.ts`,
+**Not built (corrected 2026-10-12).** No `INTENT_ACK_FLUSH_MS` exists
+(`git grep INTENT_ACK_FLUSH_MS` is empty in `src/` and in
+`libs/pmd-contracts`), and the host does not coalesce. What ships, in
+`FloorSyncService.handleIntentEnvelope` (`floor-sync.service.ts:2548`): each
+envelope that advances a sender's contiguous watermark (`record`,
+`intent-seen.ts:64`) queues ONE `intentsSeen` for that sender alone, through
+`broadcastAndApply` (`:2603`), BEHIND the work the released intents produce,
+so the ack never lands ahead of its own move or attack. A duplicate whose
+watermark the shared state already holds is answered with a snapshot sent to
+that sender (`session.sendSnapshot`, `:2593`) instead of a second ordered
+event. The sender retires its outbox on the event (`retireThrough`,
+`intent-outbox.ts:89`, called at `floor-sync.service.ts:2879-2882`). The
+original proposal follows, struck:
+
+~~Flush cadence: `INTENT_ACK_FLUSH_MS = 250` (new constant in `protocol.ts`,
 next to the reassert intervals it replaces). The host coalesces advances
 and emits one `intentsSeen` through `broadcastAndApply`, on the existing
 work queue so its seq ordering is allocated with everything else
 (`:1321-1337`). It must **not** be emitted inside the world-tick barrier
 path any differently from other host events — it rides `broadcastAndApply`
-exactly as `stateHash` does today.
+exactly as `stateHash` does today.~~
 
 ### §2.5 Peer side: one outbox, one timer
 
@@ -824,7 +841,7 @@ verification checklist (`CLAUDE.md`).
 |---|---|---|---|
 | 1 | **Number the intents.** `IntentEnvelope.seq?`, `parseIntentEnvelope` validation, `submitIntent` stamps a per-floor counter, reset in `startFloor`/`stopFloor`. Nothing consumes it. | `parse.spec.ts`: absent seq parses (legacy), non-finite/negative/non-integer rejected. `floor-sync.service.spec.ts`: two intents get 1 then 2; a new floor restarts at 1. | ~2 |
 | 2 | **The pure helpers.** `intent-seen.ts` + `intent-outbox.ts`, unwired. | New `intent-seen.spec.ts` / `intent-outbox.spec.ts`: contiguous advance, the bounded `ahead` set draining over a filled gap, overflow, prune, `reanchor` max-rule; outbox allocate/retire/due/supersede/give-up with an injected clock. Pure, no transport — the `floor-sim.spec.ts` idiom. | ~3 |
-| 3 | **The ack.** `intentsSeen` event kind, `FloorSimState.intentSeen`, reducer case, `INTENT_ACK_FLUSH_MS` coalescing flush, watermark recorded on receipt (before every guard). Peers record it and do nothing with it yet. | `floor-sim.spec.ts` additions in the existing style: feed intents through `FloorHost`, replay the log through two independent reducers, assert identical `floorStateHash` **and** identical `intentSeen`. `protocol-surface.spec.ts` for the new kind. `floor-sync.service.spec.ts`: a refused intent (downed sender, betting spectator) still advances the watermark. | ~4 |
+| 3 | **The ack.** `intentsSeen` event kind, `FloorSimState.intentSeen`, reducer case, `INTENT_ACK_FLUSH_MS` coalescing flush (never built, see §2.4), watermark recorded on receipt (before every guard). Peers record it and do nothing with it yet. | `floor-sim.spec.ts` additions in the existing style: feed intents through `FloorHost`, replay the log through two independent reducers, assert identical `floorStateHash` **and** identical `intentSeen`. `protocol-surface.spec.ts` for the new kind. `floor-sync.service.spec.ts`: a refused intent (downed sender, betting spectator) still advances the watermark. | ~4 |
 | 4 | **Dedupe.** Drop `seq <= seen` before validation; re-ack. | `floor-sim.spec.ts`: the same `damageEnemy` twice applies once; the same `attack` twice spends once and the round does not double-advance; a `claimItem` replay still yields the standing verdict for a legacy (unsequenced) sender. | ~3 |
 | 5 | **The one resend timer.** Wire the outbox into `submitIntent`; retire on `intentSeen[selfId]`; resend off a dedicated interval; retries call the transport only (Q4). **Delete** `reassertPendingClaims`, `reassertPendingDefeats`, `reassertSelfFaint`, `pendingDefeatReports`, `faintReport`; park deferred `faint` host-side. | `floor-sync.service.spec.ts` with a fake transport that drops sends on demand: a dropped `reviveTeammate` is resent and lands; an acked one is never resent; a refused one stops; **a retry fires no scene hook** (assert the VFX/log callbacks are untouched — the Q4 guard). `floor-rejoin.spec.ts` for the faint parking (presence catches up a tick late → `peerFainted` still ordered). Existing claim/defeat specs are rewritten against the generic path, not deleted. | ~5 |
 | 6 | **Lifecycle edges.** Outbox cleared on `stopFloor`; counter re-anchored via `max()` on `startFloor`/`adoptSnapshot` *before* the outbox drains; `intentSeen` pruned on `peerLeftFloor`; `sendFloorIntent` reports whether a transport existed, and a failed send does not burn a try. | `floor-rejoin.spec.ts`: leave and re-enter the same floor, assert the first post-rejoin intent is not deduped. `floor-sync.service.spec.ts`: intents submitted before the room exists are sent once it does, with the try counter still at zero; nothing crosses a floor transition. | ~2 |

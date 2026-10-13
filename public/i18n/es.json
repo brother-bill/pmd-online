@@ -4104,6 +4104,38 @@
                     "title": "↑ Recinto del Gremio",
                     "body": "Dojo · Patio · Gremio",
                     "locked": "Las puertas del dojo siguen cerradas."
+                },
+                "poi": {
+                    "picnic": {
+                        "name": "Mantel de pícnic",
+                        "1": "Un mantel rojo a cuadros sobre el césped, con una cesta y el almuerzo a medias de alguien.",
+                        "2": "La familia de al lado no deja de mirar. Es suyo, y quieren que lo sepas."
+                    },
+                    "stall-row": {
+                        "name": "Hilera de puestos",
+                        "1": "Los puestos se alinean hombro con hombro junto al camino, con un muro de ladrillo entre cada uno.",
+                        "2": "Los comerciantes se gritan precios por encima de los muros todo el día. Nadie recuerda quién empezó."
+                    },
+                    "water-jar": {
+                        "name": "Tinaja de barro",
+                        "1": "Una tinaja de barro al final del muro de los puestos, llena de agua de lluvia hasta el borde.",
+                        "2": "Los comerciantes se turnan para llenarla. Hoy le toca a alguien, y nadie quiere decir a quién."
+                    },
+                    "hedge-west": {
+                        "name": "Seto del oeste",
+                        "1": "Setos redondos bordean el camino del oeste, todos recortados a la misma altura.",
+                        "2": "Uno está ligerísimamente torcido. Alguien va a oír hablar de esto."
+                    },
+                    "hedge-east": {
+                        "name": "Seto del este",
+                        "1": "Los setos flanquean el sendero del lado este del patio, y recorrerlo se siente como llegar a algún sitio.",
+                        "2": "Hay una cinta atada a una rama. A alguien le dijeron que esperara aquí a alguien."
+                    },
+                    "shade-tree": {
+                        "name": "Árbol de sombra",
+                        "1": "Un árbol frondoso se alza solo en medio del césped.",
+                        "2": "Su sombra rodea el tronco a lo largo del día. Quien quiere una siesta la va siguiendo."
+                    }
                 }
             },
             "south": {
@@ -4116,6 +4148,38 @@
                     "title": "↓ El Embarcadero",
                     "body": "Pesca · Trueque · Manantial",
                     "locked": "El viejo estanque sigue cerrado."
+                },
+                "poi": {
+                    "dock": {
+                        "name": "Carga del ferri",
+                        "1": "Cajas y un barril esperan el ferri sobre la arena, cada uno con el sello de un pueblo distinto.",
+                        "2": "Un salvavidas está apoyado contra el montón. Parece que nunca lo han necesitado."
+                    },
+                    "palm-west": {
+                        "name": "Palmera del oeste",
+                        "1": "Una palmera asoma entre la maleza, cargada de cocos que nunca parecen caer.",
+                        "2": "Su tronco tiene marcas a distintas alturas. Alguien ha estado midiendo cuánto ha crecido."
+                    },
+                    "palm-east": {
+                        "name": "Palmera del este",
+                        "1": "Una palmera se alza junto al camino que baja del pueblo: lo primero que ven los viajeros del campamento.",
+                        "2": "Los cocos parecen maduros. Nadie ha descubierto cómo alcanzarlos sin un amigo muy alto."
+                    },
+                    "plinth-west": {
+                        "name": "Pedestal vacío",
+                        "1": "Aquí no hay nada, pero el suelo está aplanado en un cuadrado perfecto, y tus pies no se atreven a pisarlo.",
+                        "2": "El pedestal central tiene su manantial. Lo que estuvo en este se marchó hace mucho, y aun así el campamento mantiene el cuadrado despejado."
+                    },
+                    "plinth-east": {
+                        "name": "Pedestal vacío",
+                        "1": "Un cuadrado liso y desnudo, gemelo del que hay al otro lado del sendero.",
+                        "2": "De vez en cuando, alguien del campamento deja una concha en su borde, para quien sea que vaya a volver."
+                    },
+                    "tide-line": {
+                        "name": "Línea de marea",
+                        "1": "La hierba termina en un borde de tierra irregular, y luego empieza el mar.",
+                        "2": "Conchas, madera a la deriva, un botón perdido... la marea deja algo distinto cada mañana."
+                    }
                 }
             }
         },

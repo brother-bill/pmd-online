@@ -10,6 +10,7 @@
 import { ITEM_REGISTRY, VAULT_KEY_ITEM_IDS } from '../../config/item-registry';
 import { DEPOSIT_BOXES, depositBox } from '../../config/deposit-box.config';
 import type { DepositBoxTier } from '../../config/deposit-box.config';
+import { hash32 } from '../dungeon/rng';
 
 /**
  * What a tier can hold, sorted so the draw is an index into one agreed
@@ -65,13 +66,6 @@ export function openDepositBox(itemId: string, roll: number): string | null {
     const safe = Number.isFinite(roll) ? roll : 0;
     const clamped = Math.min(0.999999, Math.max(0, safe));
     return prizes[Math.floor(clamped * prizes.length)];
-}
-
-function hash32(n: number): number {
-    let h = (n ^ 0x9e3779b9) >>> 0;
-    h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0;
-    h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0;
-    return (h ^ (h >>> 16)) >>> 0;
 }
 
 /**

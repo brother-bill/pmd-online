@@ -2,8 +2,7 @@
 
 All PMD-Online runtime assets — tilesets, sprites, portraits, particles, item
 textures, menu art, audio — are served from a **Cloudflare R2 bucket**
-(`pmd-online-images`, created 2025-05-10) exposed through the custom domain
-`assets.tahatime.com`. **Both dev and prod load from this one CDN**
+exposed through the custom domain `assets.tahatime.com`. **Both dev and prod load from this one CDN**
 (`assetBaseUrl` in `src/environments/environment*.ts`), so dev always
 exercises the exact serving path prod uses.
 
@@ -24,19 +23,19 @@ audio/UI contributors; do not replace those records with links to upstream
 
 ```
 browser ── https://assets.tahatime.com/…      (custom domain, prod path)
-              │   zone: tahatime.com (Cloudflare rules on that ZONE apply!)
+              │   the custom domain's zone (Cloudflare rules on that ZONE apply!)
               ▼
-        R2 bucket pmd-online-images  ←── CORS policy lives HERE
+        R2 bucket                    ←── CORS policy lives HERE
               ▲
-browser ── https://pub-97e6271….r2.dev/…      (public dev URL, bypasses the
-                                               zone — rate-limited, debug only)
+browser ── the bucket's public dev URL      (bypasses the zone —
+                                             rate-limited, debug only)
 ```
 
-- The custom domain belongs to the **tahatime.com zone**, so tahatime.com
-  Transform Rules / Workers / Snippets run in front of the bucket — even
-  though this "is" pmd-online infrastructure. When headers look wrong on
-  `assets.tahatime.com` but right on the `r2.dev` URL, a zone-level rule is
-  interfering.
+- The custom domain belongs to the parent site's Cloudflare zone, so that
+  zone's Transform Rules / Workers / Snippets run in front of the bucket —
+  even though this "is" pmd-online infrastructure. When headers look wrong on
+  `assets.tahatime.com` but right on the bucket's public dev URL, a
+  zone-level rule is interfering.
 - `pnpm validate:content` (CI gate) HEAD-checks the CDN: all 104 registry
   tilesets, every boss sprite, all item textures, and — since doc 30 §3 —
   the sheet registries: `icon/`, `objects/` and `beam/`'s `manifest.json`
@@ -79,7 +78,7 @@ pipeline/bin/serve-staging.sh              # http://localhost:8788, CORS *
 ## CORS — how it works
 
 CORS is handled **only** by the R2 bucket policy:
-Cloudflare dashboard → R2 → `pmd-online-images` → Settings → **CORS Policy**.
+Cloudflare dashboard → R2 → the asset bucket → Settings → **CORS Policy**.
 
 Policy (2026-07-05): Allowed Origins **`*`**, methods `GET`,`HEAD`, headers `*`.
 
@@ -98,17 +97,17 @@ either a Cache Rule bypassing cache on `assets.tahatime.com` (loses the CDN
 benefit) or Enterprise vary-by-origin. Don't put an origin list on this
 bucket while the cache is on.
 
-**After any CORS change: purge the zone cache** (tahatime.com zone → Caching
-→ Purge Everything), or stale objects keep serving the old headers for their
+**After any CORS change: purge the zone cache** (the custom domain's zone →
+Caching → Purge Everything), or stale objects keep serving the old headers for their
 full TTL.
 
 ### Do NOT "fix" CORS with a Transform Rule
 
 `access-control-allow-origin` accepts **one origin or `*`, never a list** —
 a static header can't serve several origins, and browsers hard-fail on
-comma-joined values. A forgotten tahatime.com-zone Transform Rule
-(`Set static: access-control-allow-origin = https://pmd-online.com` on
-`http.host eq "assets.tahatime.com"`) shadowed the bucket policy for months:
+comma-joined values. A forgotten zone-level Transform Rule that set a static
+`access-control-allow-origin` on the asset host shadowed the bucket policy
+for months:
 it fired on every response (even ones with no `Origin` request header, which
 no real CORS implementation does) and broke every non-apex origin — dev AND
 `www.pmd-online.com` in prod. It was removed on 2026-07-05. If it (or a
@@ -127,7 +126,7 @@ curl -s -D- -o /dev/null -H "Origin: https://local1.pmd-online.com" \
 # Expect: access-control-allow-origin: * (the bucket's wildcard policy).
 # An echoed/fixed origin or missing ACAO = stale cache or zone rule interference.
 
-# 3. Same request against the r2.dev public URL — bypasses the zone AND cache.
+# 3. Same request against the bucket's public dev URL — bypasses the zone AND cache.
 #    Right here + wrong on the custom domain = zone rule/Worker OR stale cache.
 #    Disambiguate with the custom domain's cf-cache-status header:
 #    HIT + missing/wrong ACAO = stale cache → purge; DYNAMIC/MISS = zone rule.

@@ -67,6 +67,61 @@ export function floorSeedFrom(runSeed: number, floor: number): number {
     return mixSeed(runSeed, floor);
 }
 
+/**
+ * The gameplay stream's seed for a floor whose layout seed is `floorSeed`.
+ * The xor keeps the stream from replaying the layout generator's draws.
+ * Every floor build (the scene's ordinary, detour and dojo floors, and
+ * `floor-fingerprint.ts`'s mirror of them) seeds through this one function,
+ * so the test mirror cannot drift from the scene.
+ */
+export function gameplaySeedForFloor(floorSeed: number): number {
+    return floorSeed ^ 0x9e3779b9;
+}
+
+/**
+ * A 32-bit integer finaliser (unsigned result). THE "hash of the floor seed,
+ * never a gameplay draw" idiom: a value every client must agree on while
+ * building a floor, however many gameplay rolls it has spent so far — a
+ * Kecleon stall's shelf, a detour's destination, a chamber's box.
+ */
+export function hash32(n: number): number {
+    let h = (n ^ 0x9e3779b9) >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0;
+    return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** `hash32(seed ^ salt)` as a number in [0, 1) — never the gameplay stream. */
+export function unitHash(seed: number, salt: number): number {
+    return hash32(seed ^ salt) / 4294967296;
+}
+
+/** How `freshSeed` keeps a caller that cannot take 0 away from it. */
+export interface FreshSeedOptions {
+    /**
+     * Omitted: [0, 2^31 - 1). `'shift'`: every roll plus one, [1, 2^31 - 1].
+     * `'one'`: only a 0 becomes 1, so 1 is twice as likely as any other.
+     */
+    nonZero?: 'shift' | 'one';
+    /** The source of the roll; `Math.random` unless a test injects one. */
+    random?: () => number;
+}
+
+/**
+ * Mint a fresh, unpredictable seed: a run, a table, a match, a garden plot.
+ *
+ * `Math.random`, never the gameplay stream, on purpose: the seed is carried
+ * to everyone who needs it (a broadcast, a code, a save), so nothing has to
+ * reproduce the roll, and a draw from the seeded stream would shift every
+ * roll after it.
+ */
+export function freshSeed(opts: FreshSeedOptions = {}): number {
+    const seed = Math.floor((opts.random ?? Math.random)() * 0x7fffffff);
+    if (opts.nonZero === 'shift') return seed + 1;
+    if (opts.nonZero === 'one') return seed || 1;
+    return seed;
+}
+
 // ─── Roll helpers ───────────────────────────────────────────────────────
 // Each consumes EXACTLY one draw from the stream, so replacing an inline
 // roll with a helper never shifts the deterministic sequence.
@@ -106,4 +161,17 @@ export function weightedIndex(
         if (roll <= 0) return i;
     }
     return weights.length - 1;
+}
+
+/**
+ * Fisher–Yates, in place, from the last index down: one `randInt(i + 1)`
+ * draw per position, so swapping an inline loop of that shape for this
+ * never shifts the stream. Returns `arr` for chaining.
+ */
+export function shuffleInPlace<T>(arr: T[], rng: () => number = gameplayRng): T[] {
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = randInt(i + 1, rng);
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
 }

@@ -19,6 +19,7 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from './balance.config';
 import { ITEM_REGISTRY } from './item-registry';
 import { SHOP_PRICING } from './shop.config';
+import { hash32, shuffleInPlace } from '../lib/dungeon/rng';
 
 /** One priced ware on the carpet. */
 export interface DungeonShopEntry {
@@ -41,13 +42,6 @@ export function isKecleonShopEnemy(id: string): boolean {
     return id === KECLEON_SHOPKEEPER_ID || id.startsWith('kecleon-thief-hunter-');
 }
 
-/**
- * The purple brother is the sprite's second coat — the same variant slot a
- * shiny uses (`0001`), which is how `PokemonLoaderService.loadPokemon`
- * reaches an alternate colour (`{ shiny: true }`).
- */
-export const KECLEON_PURPLE_VARIANT = '0001';
-
 /** `objects/Tile_Shop.None.png` — the carpet marker tile, also its texture key. */
 export const SHOP_CARPET_TEXTURE = 'Tile_Shop.None';
 
@@ -57,13 +51,6 @@ export const SHOP_CARPET_TEXTURE = 'Tile_Shop.None';
  * take because something else is already drawn there.
  */
 export const SHOP_CARPET_TINT = 0xffcc33;
-
-function hash32(n: number): number {
-    let h = (n ^ 0x9e3779b9) >>> 0;
-    h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0;
-    h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0;
-    return (h ^ (h >>> 16)) >>> 0;
-}
 
 /**
  * Depth markup: the same Oran Berry costs more sixty floors down than it
@@ -149,11 +136,7 @@ export function dungeonShopStock(floorSeed: number, dungeonLevel: number): Dunge
  */
 export function dungeonShopPlacement<T>(tiles: readonly T[], floorSeed: number, count: number): T[] {
     const rng = mulberry32(hash32(floorSeed ^ 0x5bf03635));
-    const shuffled = [...tiles];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(rng() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
+    const shuffled = shuffleInPlace([...tiles], rng);
     return shuffled.slice(0, Math.min(count, shuffled.length));
 }
 

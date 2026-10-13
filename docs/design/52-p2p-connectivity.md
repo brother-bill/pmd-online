@@ -4,7 +4,7 @@ _Provenance: written 2026-09-30 by the planning run of ticket #1230, from the
 owner's report of the same day, as a plan, before any code had changed. Every
 cause below was read in the code at `0338252b`. Line numbers drift, so a
 child re-reads its lines before building on them. The api-time source and
-singularity-infra could not be read from the planning worktree (the submodule
+the private infra repository could not be read from the planning worktree (the submodule
 is empty here, and the infra repo is outside it). What this doc says about
 them comes from `guidelines/`, `deploy/registry.yaml` and docs 49/50, and the
 children that touch them re-read the real files first._
@@ -14,7 +14,7 @@ _**Status, 2026-10-07: phase A accepted (ticket #1626).** Tickets 1 and
 The operator completed the relay-range firewall apply and checks A–C.
 The live pod is Ready with `max-port=59151`; TLS remains off. The authority
 is the dated Results and Operator evidence in
-[singularity-infra PR #99's runbook at `a53f0296e0b594195af0e7d0568a2ba2a927b5e2`](https://github.com/brother-bill/singularity-infra/blob/a53f0296e0b594195af0e7d0568a2ba2a927b5e2/runbooks/pmd-turn.md),
+the private infra repository's PR #99 runbook at `a53f0296`,
 not the earlier empty result rows. §2.2–§2.4 record that acceptance.
 Phase B TLS, its firewall activation, certificate/listener certification and
 new URL activation remain held for separate operator approval._
@@ -115,7 +115,7 @@ client ──GET /api/pmd/turn-credentials (bearer)──▶ api-time  (HMAC min
   controls listed below built in, and a Prometheus exporter
   (`--prometheus`). eturnal would work too, but coturn is the one every
   WebRTC guide assumes, which matters for the owner's upkeep.
-- **Where:** hub-eu-1, the Hetzner cx33 in Falkenstein at `2.28.131.7`
+- **Where:** hub-eu-1
   (`guidelines/platform/handoff-2026-09-25.md:115`). It runs k3s as the
   control plane, so coturn is a k8s workload on that node, placed like
   pmd-world (`deploy/registry.yaml:88-97`, doc 50 §14). It needs
@@ -159,7 +159,7 @@ coturn pod is Ready, with min-port 49152 and max-port 59151.
   held; neither 5349 nor 443 is accepted as a live TLS path.
 
 These are the operator's dated 2026-10-07 rows and evidence in
-[the PR #99 runbook (`a53f0296e0b594195af0e7d0568a2ba2a927b5e2`)](https://github.com/brother-bill/singularity-infra/blob/a53f0296e0b594195af0e7d0568a2ba2a927b5e2/runbooks/pmd-turn.md).
+the PR #99 runbook (`a53f0296`) in the private infra repository.
 This documentation synchronization performs no live apply or recheck.
 
 | Port | Proto | Purpose | Phase |
@@ -168,13 +168,13 @@ This documentation synchronization performs no live apply or recheck.
 | 3478 | TCP | TURN over TCP, for networks that block UDP but allow outbound TCP | A |
 | 49152–51819 and 51821–59151 | UDP | Accepted live relay coverage in both families, one port per allocation. 9,999 usable ports; UDP 51820 stays node-only for WireGuard. coturn min/max is 49152/59151 (§2.3) | A |
 | 5349 | TCP | TURNS (TLS) on every address, including IPv6 | B |
-| 443 | TCP | TURNS on 443 via `aux-server=2.28.131.7:443`, for firewalls that allow only 443. The aux listener is IPv4-only. **Only if nothing on the host already holds 443.** The PR #99 runbook requires a live port pre-check before phase B activation; its dated phase A acceptance does not certify this listener | B |
+| 443 | TCP | TURNS on 443 via `aux-server=<hub-eu-1 public IPv4>:443`, for firewalls that allow only 443. The aux listener is IPv4-only. **Only if nothing on the host already holds 443.** The PR #99 runbook requires a live port pre-check before phase B activation; its dated phase A acceptance does not certify this listener | B |
 
 - No TCP relay range is opened: `no-tcp-relay`. Data channels relay over UDP
   allocations whatever the client→server leg is.
-- **DNS:** `turn.pmd-online.com`, an A record to `2.28.131.7` (plus AAAA if
+- **DNS:** `turn.pmd-online.com`, an A record to hub-eu-1 (plus AAAA if
   the box has IPv6 and coturn listens on it). **DNS-only, never proxied**:
-  Cloudflare cannot proxy TURN. Managed in singularity-infra Terraform
+  Cloudflare cannot proxy TURN. Managed in the private infra repository's Terraform
   (`terraform/envs/prod`), like every other record ("Domains move through
   Terraform, never the dashboard", `deploy/pages/README.md:23`). It is not a
   `deploy/registry.yaml` API, because the registry derives tunnel hostnames
@@ -182,14 +182,14 @@ This documentation synchronization performs no live apply or recheck.
 - **TLS (phase B):** TURNS needs a publicly trusted certificate for
   `turn.pmd-online.com`. The pmd-turn chart mounts the cert-manager Secret
   `turn-pmd-online-com-tls`, with `tls-listening-port=5349` on every address
-  and an IPv4-only `aux-server=2.28.131.7:443`. The certificate uses the
+  and an IPv4-only `aux-server=<hub-eu-1 public IPv4>:443`. The certificate uses the
   Cloudflare DNS-01 issuer and its DNS-edit token is the owner's to create.
   UDP/TCP 3478 fixes the iPhone case without TLS, which is why the two phases
   remain independently deployable.
   **Still held after phase A acceptance, 2026-10-07.** The live release
   keeps TLS disabled. Certificate readiness, phase B firewall activation
   and TLS listener certification are separate operator steps in the
-  [PR #99 runbook](https://github.com/brother-bill/singularity-infra/blob/a53f0296e0b594195af0e7d0568a2ba2a927b5e2/runbooks/pmd-turn.md).
+  PR #99 runbook, in the private infra repository.
   New URL activation is also held: the third advertised URL will be
   `turns:turn.pmd-online.com:5349?transport=tcp` only after acceptance.
   The IPv4-only 443 listener is a manual fallback, **not a fourth
@@ -211,11 +211,11 @@ cert=/etc/pmd-turn/tls/tls.crt
 pkey=/etc/pmd-turn/tls/tls.key
 # 443 is a full TURN listener, not an RFC 5780 alternate TLS port. It binds
 # only the public IPv4; 5349 serves both IPv4 and IPv6.
-aux-server=2.28.131.7:443
-external-ip=2.28.131.7
+aux-server=<hub-eu-1 public IPv4>:443
+external-ip=<hub-eu-1 public IPv4>
 # Pin relay sockets to the public IPv4; external-ip alone can select cni0 on
 # a hostNetwork k3s node.
-relay-ip=2.28.131.7
+relay-ip=<hub-eu-1 public IPv4>
 min-port=49152
 # Accepted live 2026-10-07; public firewall excludes WireGuard 51820 (§2.2).
 max-port=59151
@@ -226,12 +226,12 @@ no-multicast-peers
 # a valid option.
 no-cli
 denied-peer-ip=0.0.0.0-0.255.255.255
-# RFC 1918, incl. k3s pods 10.42/16 and services 10.43/16.
+# RFC 1918, incl. the k3s pod and service ranges.
 denied-peer-ip=10.0.0.0-10.255.255.255
 # CGNAT.
 denied-peer-ip=100.64.0.0-100.127.255.255
 denied-peer-ip=127.0.0.0-127.255.255.255
-# Link-local, incl. the Hetzner metadata service.
+# Link-local, incl. the cloud metadata service.
 denied-peer-ip=169.254.0.0-169.254.255.255
 denied-peer-ip=172.16.0.0-172.31.255.255
 denied-peer-ip=192.168.0.0-192.168.255.255
@@ -239,8 +239,7 @@ denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
 denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
 # IPv4-mapped IPv6, the other spelling of the IPv4 ranges above.
 denied-peer-ip=::ffff:0.0.0.0-::ffff:255.255.255.255
-# Plus the node's own private network (the WireGuard/Hetzner private range) —
-# the chart takes it as a value.
+# Plus the node's own private network — the chart takes it as a value.
 # Allocations per username: 2x a client. Phase A alone would be 80 (2x the
 # measured 40, below); the chart already ships phase B's 120
 # (2026-10-07 runbook at infra a53f0296; §2.2).
@@ -305,7 +304,7 @@ re-make). Evidence: `docs/audit/2026-09-30-turn-allocations.json`.
   signed-in players in party rooms at once**: 6000 in phase A, 9000 in
   phase B.
 - **The chart already ships phase B's numbers, 120 and 9000**
-  (2026-10-07 runbook at singularity-infra `a53f0296`, cited in §2.2),
+  (2026-10-07 runbook at infra `a53f0296`, cited in §2.2),
   because the `turns:` URL comes next. With phase A's two URLs, 120 covers
   one player in up to three tabs.
 - **The accepted relay range, 2026-10-07.** Live min/max is 49152/59151;
@@ -322,13 +321,13 @@ re-make). Evidence: `docs/audit/2026-09-30-turn-allocations.json`.
   size.
 
 Denying private peers is what stops a relay from being used as a proxy INTO
-the cluster or the Hetzner private network. It is the one setting whose
+the cluster or the node's private network. It is the one setting whose
 absence is a security bug rather than a cost one. The phase A acceptance
 test passed on 2026-10-07: both `CreatePermission` and `ChannelBind`
-returned 403 for each of `10.42.0.1`, `169.254.169.254` and
-`178.156.143.200`. The dated Results and Operator evidence in
-[infra PR #99's runbook](https://github.com/brother-bill/singularity-infra/blob/a53f0296e0b594195af0e7d0568a2ba2a927b5e2/runbooks/pmd-turn.md)
-are the acceptance source.
+returned 403 for each of a cluster-internal address, `169.254.169.254` and
+another public address. The dated Results and Operator evidence in
+infra PR #99's runbook, in the private infra repository, are the acceptance
+source.
 
 ### §2.4 Credentials: the TURN REST scheme (decided)
 
@@ -397,11 +396,11 @@ are the acceptance source.
   normal production logging omitted successful processing events, so it
   captured no post-expiry refresh outcomes. The approved diagnostic repeat
   supplies those outcomes. Temporary verbosity was then removed by
-  [infra PR #98, restoration commit `8a5a9c0`](https://github.com/brother-bill/singularity-infra/commit/8a5a9c0074a00b3a1760c0ded0f8650352a8dafe),
+  infra PR #98, restoration commit `8a5a9c0`,
   verified with no verbose logging at **23:19 UTC**. The authoritative
   completed check and unchanged TTL are the dated rows and Completed
   credential-expiry evidence in
-  [the PR #99 runbook (`a53f0296e0b594195af0e7d0568a2ba2a927b5e2`)](https://github.com/brother-bill/singularity-infra/blob/a53f0296e0b594195af0e7d0568a2ba2a927b5e2/runbooks/pmd-turn.md).
+  the PR #99 runbook (`a53f0296`) in the private infra repository.
 
 **Guests get no TURN.** Party play does not require sign-in: nothing in
 `core/services/party/` reads `PmdAuthService`, and doc 50 `:722` keeps P2P
@@ -438,7 +437,7 @@ throttle. That is a route change later, and it is listed in §6, not built.
 
 In order. Each is owner-only: firewall, DNS, credentials, or a live apply.
 
-1. Merge the singularity-infra phase A PR (ticket 3).
+1. Merge the infra repository's phase A PR (ticket 3).
 2. Generate `PMD_TURN_SECRET` (for example `openssl rand -hex 32`). Enter it in
    Configure → Environment for **api-time** (prod) and for **pmd-turn**
    (prod, eu), together with `PMD_TURN_URLS`
@@ -456,7 +455,7 @@ In order. Each is owner-only: firewall, DNS, credentials, or a live apply.
    and the 5349 (and possibly 443) firewall rules, and add
    `turns:turn.pmd-online.com:5349?transport=tcp` to `PMD_TURN_URLS`.
 
-**Historical status, 2026-10-04, at singularity-infra `ec669c4`.**
+**Historical status, 2026-10-04, at the private infra repository's `ec669c4`.**
 The pending phase A claims below are superseded by the accepted 2026-10-07
 record in §2.2–§2.4; phase B remains held. The runbook
 replaced this list with its own; its numbering follows this one
@@ -473,9 +472,11 @@ replaced this list with its own; its numbering follows this one
   (`runbooks/pmd-turn.md:29`), so the repo cannot show whether production
   has them.
 - **3: applied with a 1,000-port relay rule, 49152-50151.** The widening to
-  49152-59151 is the pending apply (`runbooks/pmd-turn.md:375-387`), and
-  until it lands the HelmRelease holds coturn to the narrower range
-  (`k8s/platform/apps/pmd-turn/release.yaml:26-31`). See §2.2.
+  49152-59151 was then the pending apply (`runbooks/pmd-turn.md:375-387`),
+  with the HelmRelease holding coturn to the narrower range
+  (`k8s/platform/apps/pmd-turn/release.yaml:26-31`). **Live since
+  2026-10-07:** the operator applied the widening and the release, and
+  coturn runs 49152/59151 (#1626, §2.2).
 - **5: the route is deployed.** Production answers 401 without a bearer
   (`docs/audit/1406-ios-party.md` §5). Whether it mints credentials or
   answers `503 turn_unconfigured` depends on step 2's api-time half.
@@ -750,8 +751,8 @@ present, and the last rejoin outcome.
 |---|---|---|---|---|
 | 1 | Contract: `TurnCredentials` schema | singularity (`libs/pmd-contracts`) | — | — |
 | 2 | api-time `GET /api/pmd/turn-credentials` | api-time | 1 | — |
-| 3 | coturn on hub-eu-1, phase A: UDP/TCP 3478, firewall, DNS, runbook | singularity-infra | — | 4 |
-| 4 | TURNS over TLS, phase B: cert-manager DNS-01, 5349 (and 443) | singularity-infra | 3 | 3 |
+| 3 | coturn on hub-eu-1, phase A: UDP/TCP 3478, firewall, DNS, runbook | infra repository | — | 4 |
+| 4 | TURNS over TLS, phase B: cert-manager DNS-01, 5349 (and 443) | infra repository | 3 | 3 |
 | 5 | Client: TURN credentials into `joinRoom`, with refresh | pmd-online | 1 | 6 (`balance.config.ts`), 9 |
 | 6 | Rejoin: one continuous window, Try again, `whereReq` resend, `pagehide` goodbye, foreground relay nudge | pmd-online | — | 5 (`balance.config.ts`), 7, 9 |
 | 7 | Square: a rejoin follows into the player's OWN parked co-op run, and the board waits | pmd-online | 6 | 9 |
@@ -802,17 +803,17 @@ endpoint answers.
   measured at a flat 40 per client (ticket 5), which is why the quotas and
   the relay range in §2.3 are an order of magnitude above the first guess.
   The first guess was 24 and 500 on 49152-50151
-  (`runbooks/pmd-turn.md:359-361` at singularity-infra `ec669c4`). The
+  (`runbooks/pmd-turn.md:359-361` at infra `ec669c4`). The
   quotas and relay range have since moved: the accepted 2026-10-07 range
   has 9,999 usable public ports, preserving WireGuard 51820 (§2.2).
 - **The legacy relay bridge can go.** `signaling.config.ts` keeps
   `nostr.data.haus` and a spec pins the overlap with pre-2026-09-25 builds.
   The owner has waived older-client support, so ticket 10 drops that rule
   and picks relays on merit alone.
-- **The api-time source and singularity-infra were not readable here.**
+- **The api-time source and the private infra repository were not readable here.**
   Tickets 2, 3 and 4 name paths from `guidelines/`, `deploy/registry.yaml`
   and doc 50's precedent. Their agents re-read the real layout first and
-  keep to the narrowest equivalent. On 2026-10-04, singularity-infra `main`
+  keep to the narrowest equivalent. On 2026-10-04, the infra repository's `main`
   at `ec669c4` was read for the status, firewall, quota, relay-range and TLS
   statements in the header, §2.2, §2.3 and §2.6. Each of those cites its
   file and line.
