@@ -48,6 +48,7 @@ import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser
 import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
 import { installDevicePixelCanvas } from '../../../shared/lib/canvas-text/device-pixel-canvas';
 import { setCanvasTextScale } from '../../../shared/lib/canvas-text/screen-text-size';
+import { MENU_BORDER_PATH } from '../../../shared/config/menu-border.config';
 import { TitleVideoService } from '../../services/title-video/title-video.service';
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { provideSpriteFallback } from '../../../shared/lib/dungeon/dungeon-player/sprite-fallback';
@@ -217,7 +218,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
 
         this.uiOverlayAssetLoaderService.loadFont();
         this.uiOverlayAssetLoaderService.loadBorderImage(
-            this.assetService.getAssetUrl('ui/menu-border/MenuBorder-0.png'),
+            this.assetService.getAssetUrl(MENU_BORDER_PATH),
         );
 
         this.uiOverlayReady$ = combineLatest([
