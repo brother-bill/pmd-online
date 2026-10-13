@@ -942,7 +942,12 @@ export class HubWorldScene extends DistrictScene {
             // a 32px bed's art ends half its height below the table's `y`.
             sprite.setDepth(prop.depth ?? ambientPropDepth(sprite.y + sprite.displayHeight / 2));
             playAnimatedProp(sprite, handle, { phase: index, reducedMotion });
-            this.registerLightingArt({ sprite, kind: 'surface' });
+            // Lit as an actor, like the Guild Grounds' beds from the very same
+            // sheets (`mountMapDecorations`). As a surface each bed took the
+            // painting's dusk grade, which turns its greens teal and its petals
+            // grey, so the square's flowers looked worse than the north's at
+            // night (owner, 2026-10-13).
+            this.registerLightingArt({ sprite, kind: 'actor' });
         }
     }
 
