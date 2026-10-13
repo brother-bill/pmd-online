@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { DOCUMENT } from '@angular/common';
 import { AssetService } from '../asset.service';
+import { MENU_BORDER_SLICE } from '../../../shared/config/menu-border.config';
 
 type BorderStatus = 'loading' | 'loaded' | 'error';
 type CursorStatus = 'loading' | 'loaded' | 'error';
@@ -65,7 +66,7 @@ export class UiOverlayAssetLoaderService {
         this._borderState$.next({ status: 'loading', style: null });
         const img = new Image();
         img.onload = () => {
-            const style = `url('${url}') 8`;
+            const style = `url('${url}') ${MENU_BORDER_SLICE}`;
             // Root var: every dialog panel wears the same retro border as
             // the main-menu boxes (styles.scss border-image rules)
             document.documentElement.style.setProperty('--pmd-menu-border', style);
