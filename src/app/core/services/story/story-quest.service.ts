@@ -4,7 +4,7 @@ import { BOARD } from '../../../shared/config/balance.config';
 import {
     storyQuestToMission,
 } from '../../../shared/config/story-quests';
-import type { StoryQuestDef } from '../../../shared/config/story-quests';
+import type { StoryQuestDef, StoryQuestLineKey } from '../../../shared/config/story-quests';
 import { DialogService } from '../dialog/dialog.service';
 import { SaveService } from '../save/save.service';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
@@ -31,7 +31,7 @@ export class StoryQuestService {
         const result = await this.save.acceptMission(storyQuestToMission(quest));
         if (result === 'accepted') {
             this.dialogs.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
-                data: { lines: quest.intro },
+                data: { lines: this.lines(quest.intro) },
             });
         }
         return result;
@@ -51,6 +51,11 @@ export class StoryQuestService {
             case 'duplicate':
                 return this.text('dungeon_select.info.story_quest_duplicate');
         }
+    }
+
+    /** A quest's intro or outro, resolved for the story box (doc 05 §3). */
+    lines(keys: readonly StoryQuestLineKey[]): string[] {
+        return keys.map(key => this.text(key));
     }
 
     private text(key: string, params?: Record<string, string | number>): string {
