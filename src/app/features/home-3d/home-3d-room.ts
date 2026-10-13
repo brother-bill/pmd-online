@@ -75,6 +75,9 @@ export interface Home3dPieceLook {
     readonly opacity?: number;
 }
 
+/** Where a piece's picture is cut, in its texels' own alpha: the GPU compares it with alpha times opacity. */
+const PIECE_ALPHA_TEST = 0.5;
+
 /** Five quads in one geometry, rotated about the placement's pivot. */
 export function home3dBoxGeometry(box: Home3dBox): THREE.BufferGeometry {
     return home3dFiveFaceBoxGeometry(box, Math.round(box.h / HOME_3D_WORLD_PER_PX));
@@ -105,7 +108,7 @@ export function home3dPieceMesh(
     const ghost = (look.opacity ?? 1) < 1;
     const material = new THREE.MeshBasicMaterial({
         color: art ? 0xffffff : piece.tint,
-        alphaTest: 0.5,
+        alphaTest: PIECE_ALPHA_TEST * (look.opacity ?? 1),
         side: THREE.DoubleSide,
         transparent: ghost,
         opacity: look.opacity ?? 1,
@@ -216,6 +219,8 @@ export class Home3dRoom {
     private standing: Map<string, THREE.Mesh> | null = null;
     /** The selection highlight's piece (`setHighlight`), or null. */
     private highlighted: string | null = null;
+    /** The pieces drawn see-through (`setSeeThrough`), by instance id. */
+    private readonly seeThrough = new Set<string>();
     private disposed = false;
 
     constructor(
@@ -290,6 +295,28 @@ export class Home3dRoom {
         if (id === null) return null;
         for (const { piece } of this.pieces.values()) if (piece.instanceId === id) return id;
         return null;
+    }
+
+    /**
+     * Draw exactly these pieces, by instance id, see-through
+     * (`HOME_3D.seeThrough.opacity`) and every other one opaque: the
+     * occluders between the camera and the editor's cursor. A piece re-drawn
+     * under the same id keeps its look.
+     */
+    setSeeThrough(instanceIds: ReadonlySet<string>): void {
+        if (this.disposed) return;
+        const changed = new Set<string>();
+        for (const id of this.seeThrough) if (!instanceIds.has(id)) changed.add(id);
+        for (const id of instanceIds) if (!this.seeThrough.has(id)) changed.add(id);
+        if (changed.size === 0) return;
+        this.seeThrough.clear();
+        for (const id of instanceIds) this.seeThrough.add(id);
+        for (const visual of this.pieces.values()) if (changed.has(visual.piece.instanceId)) this.fadePiece(visual);
+    }
+
+    /** The pieces drawn see-through now, in placement order — for a spec and the probe. */
+    seenThrough(): string[] {
+        return [...this.pieces.values()].map(({ piece }) => piece.instanceId).filter(id => this.seeThrough.has(id));
     }
 
     /** The instance ids drawn, in placement order — the e2e probe's view of the room. */
@@ -419,6 +446,23 @@ export class Home3dRoom {
         if (visual.piece.instanceId === this.highlighted) material.color.multiplyScalar(HOME_3D.highlight.brighten);
     }
 
+    /**
+     * See-through or opaque. The cut is kept where it was: `alphaTest` is
+     * compared with the texel's alpha TIMES the opacity, so it scales with
+     * the opacity, or a faded piece would be cut away whole.
+     */
+    private fadePiece(visual: PieceVisual): void {
+        const material = visual.mesh.material as THREE.MeshBasicMaterial;
+        const faded = this.seeThrough.has(visual.piece.instanceId);
+        const opacity = faded ? HOME_3D.seeThrough.opacity : 1;
+        if (material.opacity === opacity && material.transparent === faded) return;
+        material.transparent = faded;
+        material.opacity = opacity;
+        material.alphaTest = PIECE_ALPHA_TEST * opacity;
+        material.depthWrite = !faded;
+        material.needsUpdate = true;
+    }
+
     private buildFloor(surface: Home3dSurfaceArt): void {
         const { floor } = this.shell;
         const material = new THREE.MeshLambertMaterial({ color: HOME_3D.fallback.floor });
@@ -488,6 +532,7 @@ export class Home3dRoom {
         this.group.add(mesh);
         const visual = { piece, mesh, shadow, hasArt: art !== null };
         this.tintPiece(visual);
+        this.fadePiece(visual);
         return visual;
     }
 

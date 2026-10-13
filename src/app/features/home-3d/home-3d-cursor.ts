@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { disposeObject } from '../../shared/lib/three/dispose-object';
 import type { Home3dImageArt } from './home-3d-art';
-import { home3dShell, type Home3dCursorRect, type Home3dPiece, type Home3dRoomShape } from './home-3d-layout';
+import { home3dShell, type Home3dCells, type Home3dCursorRect, type Home3dPiece, type Home3dRoomShape } from './home-3d-layout';
 import { home3dPieceMesh, type Home3dTextureSource } from './home-3d-room';
 
 /** What the cursor shows: the editor's cursor, footprint and verdict, and the piece in hand. */
@@ -13,12 +13,23 @@ export interface Home3dCursorState {
     readonly valid: boolean;
     /** The piece in hand where it would stand, or null with empty hands. */
     readonly ghost: { readonly piece: Home3dPiece; readonly art: Home3dImageArt | null } | null;
+    /**
+     * The cells the outline covers: what stands ON them is the cursor's
+     * subject, never in its way (`Home3dScene`'s see-through). Absent: none.
+     */
+    readonly cells?: Home3dCells;
+    /** Empty hands: the piece the outline snapped to (`home3dEmptyHandCursor`), if any. */
+    readonly target?: string | null;
 }
 
 const WHITE = 0xffffff;
 const BLACK = 0x000000;
 /** The black band each side of the white line, in units of the line's width. */
 const BAND = 3;
+/** The blocked fill's stripe tile, texels a side: one diagonal stripe crosses it. */
+const HATCH_TEXELS = 16;
+/** The share of the tile the stripe covers. */
+const HATCH_SHARE = 0.4;
 
 interface Bar {
     readonly white: THREE.Mesh;
@@ -42,6 +53,15 @@ interface Bar {
  * - **The ghost** is the piece in hand, see-through, standing where it
  *   would be placed: a card turned to the camera like the room's cards, or
  *   a box like the room's boxes (`home3dPieceMesh` draws both).
+ * - **Where it lands**, with a piece in hand: the outline is filled, solid
+ *   green where it fits and red stripes where it is refused — a shape as
+ *   well as a colour (1.4.1), as the 2D editor's fill is a colour. The
+ *   ghost casts the room's contact shadow, and a wall or tabletop piece,
+ *   which casts none, hangs a thin two-tone line down to the floor, so
+ *   its height reads against the floor it is over.
+ *
+ * Every part is one of a fixed set of meshes, built once and laid out each
+ * frame over the cursor's two unit planes: no frame allocates a mesh.
  */
 export class Home3dCursor {
     readonly group = new THREE.Group();
@@ -51,6 +71,22 @@ export class Home3dCursor {
     private readonly blackMaterial = cursorMaterial(BLACK);
     /** Four edges, then the two strokes of the cross. */
     private readonly bars: Bar[] = [];
+    /** The line from a wall or tabletop ghost down to the floor. */
+    private readonly drop: Bar;
+    private readonly hatch = hatchTexture();
+    private readonly fitsMaterial: THREE.MeshBasicMaterial;
+    private readonly blockedMaterial: THREE.MeshBasicMaterial;
+    /** The footprint's fill: one mesh, its material the verdict's. */
+    private readonly fill: THREE.Mesh;
+    private readonly shadowUnit = new THREE.CircleGeometry(0.5, 16).rotateX(-Math.PI / 2);
+    private readonly shadowMaterial = new THREE.MeshBasicMaterial({
+        color: BLACK,
+        transparent: true,
+        opacity: HOME_3D.shadowAlpha,
+        depthWrite: false,
+    });
+    /** The ghost's contact shadow. */
+    private readonly shadow: THREE.Mesh;
     private state: Home3dCursorState | null = null;
     private ghostKey = '';
     private ghost: THREE.Mesh | null = null;
@@ -76,6 +112,26 @@ export class Home3dCursor {
             this.group.add(black, white);
             this.bars.push({ white, black });
         }
+        this.drop = {
+            black: new THREE.Mesh(this.wallUnit, this.blackMaterial),
+            white: new THREE.Mesh(this.wallUnit, this.whiteMaterial),
+        };
+        this.drop.black.renderOrder = 1000;
+        this.drop.white.renderOrder = 1001;
+        this.drop.black.name = 'home-3d-drop-band';
+        this.drop.white.name = 'home-3d-drop-line';
+        this.group.add(this.drop.black, this.drop.white);
+
+        const { fill } = HOME_3D.cursor;
+        this.fitsMaterial = fillMaterial(fill.fits.colour, fill.fits.opacity, null);
+        this.blockedMaterial = fillMaterial(fill.blocked.colour, fill.blocked.opacity, this.hatch);
+        this.fill = new THREE.Mesh(this.floorUnit, this.fitsMaterial);
+        this.fill.name = 'home-3d-cursor-fill';
+        // Under the ghost (999) and the outline, over the room.
+        this.fill.renderOrder = 998;
+        this.shadow = new THREE.Mesh(this.shadowUnit, this.shadowMaterial);
+        this.shadow.name = 'home-3d-ghost-shadow';
+        this.group.add(this.fill, this.shadow);
         this.group.visible = false;
     }
 
@@ -105,6 +161,15 @@ export class Home3dCursor {
         }
         this.ghostPiece = ghost?.piece ?? null;
         if (this.ghost && this.ghostPiece) this.ghost.position.set(this.ghostPiece.x, this.ghostPiece.y, this.ghostPiece.z);
+        const contact = this.ghostPiece && 'shadow' in this.ghostPiece ? this.ghostPiece.shadow : null;
+        this.shadow.visible = contact !== null;
+        if (contact) {
+            this.shadow.position.set(contact.x, HOME_3D.floorLift.shadow, contact.z);
+            this.shadow.scale.set(contact.w, 1, contact.d);
+        }
+        this.fill.visible = state !== null && this.ghostPiece !== null;
+        this.fill.material = state?.valid === false ? this.blockedMaterial : this.fitsMaterial;
+        if (state) this.layFill(state.rect);
     }
 
     /** Is a refused cell crossed out right now? */
@@ -115,6 +180,21 @@ export class Home3dCursor {
     /** The ghost's mesh, for a spec. */
     get ghostMesh(): THREE.Mesh | null {
         return this.ghost;
+    }
+
+    /** The ghost's contact shadow, while it casts one — for a spec. */
+    get ghostShadow(): THREE.Mesh | null {
+        return this.group.visible && this.shadow.visible ? this.shadow : null;
+    }
+
+    /** The footprint's fill, while a piece is in hand — for a spec. */
+    get fillMesh(): THREE.Mesh | null {
+        return this.group.visible && this.fill.visible ? this.fill : null;
+    }
+
+    /** The drop line's white stroke, while it shows — for a spec. */
+    get dropLine(): THREE.Mesh | null {
+        return this.group.visible && this.drop.white.visible ? this.drop.white : null;
     }
 
     /**
@@ -148,6 +228,7 @@ export class Home3dCursor {
         if (this.ghost && this.ghostPiece && ['card', 'turnaround'].includes(this.ghostPiece.kind)) {
             this.ghost.rotation.y = yaw;
         }
+        this.layDrop(this.ghostPiece, HOME_3D.cursor.dropLinePx * worldPerPx, yaw);
     }
 
     dispose(): void {
@@ -158,8 +239,55 @@ export class Home3dCursor {
         this.group.removeFromParent();
         this.floorUnit.dispose();
         this.wallUnit.dispose();
+        this.shadowUnit.dispose();
         this.whiteMaterial.dispose();
         this.blackMaterial.dispose();
+        this.fitsMaterial.dispose();
+        this.blockedMaterial.dispose();
+        this.shadowMaterial.dispose();
+        this.hatch.dispose();
+    }
+
+    /** The fill over the footprint, its stripes `stripesPerCell` to a cell whatever its size. */
+    private layFill(rect: Home3dCursorRect): void {
+        const width = rect.u1 - rect.u0;
+        const depth = rect.v1 - rect.v0;
+        const midU = (rect.u0 + rect.u1) / 2;
+        const midV = (rect.v0 + rect.v1) / 2;
+        const lift = HOME_3D.cursor.lift;
+        if (rect.surface === 'floor') {
+            this.fill.geometry = this.floorUnit;
+            this.fill.position.set(midU, lift, midV);
+            this.fill.scale.set(width, 1, depth);
+        } else {
+            this.fill.geometry = this.wallUnit;
+            this.fill.position.set(midU, midV, this.wallZ + lift);
+            this.fill.scale.set(width, depth, 1);
+        }
+        const stripes = HOME_3D.cursor.fill.stripesPerCell / HOME_3D.cellWorld;
+        this.hatch.repeat.set(width * stripes, depth * stripes);
+    }
+
+    /**
+     * A wall piece's line runs down the wall's face from its bottom edge; a
+     * tabletop piece's from its feet, turned to the view plane like its card.
+     * A piece that already stands on the floor has none.
+     */
+    private layDrop(piece: Home3dPiece | null, line: number, yaw: number): void {
+        let from: { x: number; y: number; z: number; yaw: number } | null = null;
+        if (piece?.kind === 'wall') from = { x: piece.x, y: piece.y - piece.h / 2, z: this.wallZ + HOME_3D.cursor.lift, yaw: 0 };
+        else if ((piece?.kind === 'card' || piece?.kind === 'turnaround') && piece.surface) from = { x: piece.x, y: piece.y, z: piece.z, yaw };
+        const show = from !== null && from.y > 0;
+        for (const [mesh, width] of [
+            [this.drop.black, line * BAND],
+            [this.drop.white, line],
+        ] as const) {
+            mesh.visible = show;
+            if (!from || !show) continue;
+            mesh.position.set(from.x, from.y / 2, from.z);
+            mesh.rotation.set(0, from.yaw, 0);
+            mesh.scale.set(width, from.y, 1);
+        }
     }
 
     /**
@@ -194,4 +322,35 @@ export class Home3dCursor {
 
 function cursorMaterial(color: number): THREE.MeshBasicMaterial {
     return new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+}
+
+/** The footprint's fill: over the room like the outline, see-through, striped when `map` is the hatch. */
+function fillMaterial(color: number, opacity: number, map: THREE.Texture | null): THREE.MeshBasicMaterial {
+    return new THREE.MeshBasicMaterial({
+        color,
+        map,
+        transparent: true,
+        opacity,
+        depthTest: false,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+    });
+}
+
+/** One diagonal stripe across a square tile, white where it is and clear elsewhere, to be repeated. */
+function hatchTexture(): THREE.DataTexture {
+    const size = HATCH_TEXELS;
+    const data = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            const on = (x + y) % size < size * HATCH_SHARE;
+            data.set([255, 255, 255, on ? 255 : 0], (y * size + x) * 4);
+        }
+    }
+    const texture = new THREE.DataTexture(data, size, size);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.magFilter = THREE.LinearFilter;
+    texture.needsUpdate = true;
+    return texture;
 }

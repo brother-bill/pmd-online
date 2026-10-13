@@ -234,6 +234,45 @@ describe('The home in 3D — accessibility', () => {
             component.scene = null;
         });
 
+        it('the name chip over the piece under the cursor is aria-hidden, and nothing new is announced', async () => {
+            const { store, fixture, el, canvas } = await view();
+            const component = fixture.componentInstance as unknown as {
+                updateNameChip(): void;
+                scene: { toCanvas(): { x: number; y: number }; dispose(): void; setCursor(): void; setHighlight(): void; showRoom(): void } | null;
+            };
+            // A camera boundary, without requiring WebGL in jsdom.
+            component.scene = { toCanvas: () => ({ x: 120, y: 80 }), dispose: vi.fn(), setCursor: vi.fn(), setHighlight: vi.fn(), showRoom: vi.fn() };
+            const speaking = () => Array.from(el.querySelectorAll('[aria-live], [role="status"], [role="log"], [role="alert"]'));
+            const before = speaking();
+            store.select('table');
+            expect(await store.placeAt({ x: 2, y: 2 })).toBe(true);
+            store.cancelHeld();
+            fixture.detectChanges();
+            const said = store.announcement();
+            const name = canvas.getAttribute('aria-label');
+            // Empty hands, on the table: the chip names it.
+            store.setCursor({ x: 3, y: 3 });
+            component.updateNameChip();
+            fixture.detectChanges();
+            const chip = el.querySelector<HTMLElement>('.name-chip')!;
+            expect(chip.textContent?.trim()).toBe('story.home.furniture.table');
+            expect(chip.getAttribute('aria-hidden')).toBe('true');
+            expect(chip.hasAttribute('aria-live')).toBe(false);
+            expect(chip.hasAttribute('role')).toBe(false);
+            // The docked editor says it already; nothing else here speaks, or is renamed.
+            expect(speaking()).toEqual(before);
+            expect(store.announcement()).toBe(said);
+            expect(canvas.getAttribute('aria-label')).toBe(name);
+            // Off the piece, the chip goes, and still nothing is said.
+            store.setCursor({ x: 6, y: 4 });
+            component.updateNameChip();
+            fixture.detectChanges();
+            expect(el.querySelector('.name-chip')).toBeNull();
+            expect(store.announcement()).toBe(said);
+            expect(canvas.getAttribute('aria-label')).toBe(name);
+            component.scene = null;
+        });
+
         it('walk movement keys reach window and Tab keeps its browser action', async () => {
             const { fixture, canvas } = await view();
             fixture.componentRef.setInput('walk', true);

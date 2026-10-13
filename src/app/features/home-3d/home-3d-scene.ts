@@ -13,9 +13,12 @@ import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
 import type { ThreeQualityBench } from '../../shared/lib/three/three-quality.service';
 import type { Home3dArt } from './home-3d-art';
 import { Home3dCursor, type Home3dCursorState } from './home-3d-cursor';
-import { home3dPieces, home3dShell } from './home-3d-layout';
+import { home3dPieces, home3dPiecesOn, home3dShell } from './home-3d-layout';
 import { Home3dPicker, type Home3dPick, type Home3dViewRect } from './home-3d-pick';
 import { Home3dRoom, type Home3dRoomArt, type Home3dRoomCounts } from './home-3d-room';
+import { Home3dOccluders } from './home-3d-see-through';
+
+const NONE: ReadonlySet<string> = new Set();
 
 export interface Home3dSceneOptions {
     readonly resolveAssetUrl: (relative: string) => string;
@@ -96,6 +99,14 @@ export class Home3dScene {
     private cursor: Home3dCursor;
     private readonly picker = new Home3dPicker();
     private readonly cursorAt = new THREE.Vector3();
+    /** The editor's cursor as last set, for the see-through. */
+    private cursorState: Home3dCursorState | null = null;
+    /** What stands on the cursor's cells: its subject, never see-through. */
+    private subjects: ReadonlySet<string> = NONE;
+    private readonly occluders = new Home3dOccluders();
+    /** This frame's occluders: scratch, handed to the room. */
+    private readonly occluding = new Set<string>();
+    private readonly projected = new THREE.Vector3();
     /** The selection highlight's piece, carried into a rebuilt room. */
     private highlight: string | null = null;
     /** A loaded billboard joins the scene once, when its sheet lands; `dispose` takes it out. */
@@ -188,6 +199,7 @@ export class Home3dScene {
             layout.w === this.layout.w &&
             layout.h === this.layout.h;
         this.layout = layout;
+        this.subjects = this.subjectsOf(this.cursorState);
         if (sameShell) {
             this.room.sync(home3dPieces(layout));
             return;
@@ -245,9 +257,18 @@ export class Home3dScene {
         this.room.setLightTint(frame.tint);
     }
 
-    /** The editor's cursor and the piece in hand, or null for none. */
+    /**
+     * The editor's cursor and the piece in hand, or null for none. While
+     * there is one, every frame draws the standing pieces in its way
+     * see-through (`HOME_3D.seeThrough`); with none — walk mode, the editor
+     * closed — every piece is opaque again at once.
+     */
     setCursor(state: Home3dCursorState | null): void {
+        if (this.disposed) return;
         this.cursor.set(state);
+        this.cursorState = state;
+        this.subjects = this.subjectsOf(state);
+        if (!state) this.room.setSeeThrough(NONE);
         if (state) {
             const { rect } = state;
             const midU = (rect.u0 + rect.u1) / 2;
@@ -276,6 +297,18 @@ export class Home3dScene {
         this.room.setHighlight(instanceId);
     }
 
+    /**
+     * Where a world point is drawn on a `width` x `height` CSS px canvas,
+     * from the top left — through the camera as it stands this frame, view
+     * offset and all. Null when the point is behind the lens.
+     */
+    toCanvas(point: THREE.Vector3Like, width: number, height: number): { x: number; y: number } | null {
+        if (this.disposed) return null;
+        const ndc = this.projected.set(point.x, point.y, point.z).project(this.camera);
+        if (!Number.isFinite(ndc.x) || !Number.isFinite(ndc.y) || ndc.z < -1 || ndc.z > 1) return null;
+        return { x: ((ndc.x + 1) / 2) * width, y: ((1 - ndc.y) / 2) * height };
+    }
+
     /** Where a cell's centre is on screen, client px — for the e2e seam's real click. */
     cellToClient(rect: Home3dViewRect, cell: Cell): { x: number; y: number } {
         return this.picker.project(this.camera, this.layout, rect, cell);
@@ -287,12 +320,14 @@ export class Home3dScene {
         readonly cursorCrossed: boolean;
         readonly ghost: boolean;
         readonly highlighted: string | null;
+        readonly seeThrough: readonly string[];
     } {
         return {
             instanceIds: this.room.instanceIds(),
             cursorCrossed: this.cursor.crossed,
             ghost: this.cursor.ghostMesh !== null,
             highlighted: this.room.highlightedPiece(),
+            seeThrough: this.room.seenThrough(),
         };
     }
 
@@ -412,6 +447,24 @@ export class Home3dScene {
         return room;
     }
 
+    /** The pieces standing on the cursor's cells, and the one it snapped to. */
+    private subjectsOf(state: Home3dCursorState | null): ReadonlySet<string> {
+        if (!state?.cells) return state?.target ? new Set([state.target]) : NONE;
+        const on = home3dPiecesOn(this.layout, state.cells);
+        if (state.target) on.add(state.target);
+        return on;
+    }
+
+    /** This frame's see-through: whatever stands between the lens and the cursor, once the camera and the cards are placed. */
+    private seeThrough(): void {
+        const state = this.cursorState;
+        if (!state) return;
+        const standing = this.room.standingPieces();
+        const target = state.target ? standing.get(state.target) : undefined;
+        this.occluders.find(this.camera, state.rect, this.room.shell.wallZ, standing, this.subjects, [this.cursor.ghostMesh, target], this.occluding);
+        this.room.setSeeThrough(this.occluding);
+    }
+
     private buildCursor(layout: RoomLayout): Home3dCursor {
         const cursor = new Home3dCursor(layout, { load: art => this.loadArt(art) });
         this.scene.add(cursor.group);
@@ -478,6 +531,7 @@ export class Home3dScene {
         const distance = this.camera.position.distanceTo(this.cursorAt);
         const worldPerPx = (2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) / this.cssHeight;
         this.cursor.frame(worldPerPx, pose.az);
+        this.seeThrough();
         this.options.framed?.(roomFrame);
         this.actors.sync(home3dActors(this.layout, roomFrame), this.mountActor, nowMs);
         // Reduced motion holds every actor on its first frame.
