@@ -118,7 +118,7 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         await game.skipWithoutAssets(['feature/district/forest.png']);
 
         // A cabin, so there is a house to walk into and a yard to decorate —
-        // and the forest, picked the way the Wares row picks it.
+        // and the forest, picked the way the Ground row picks it.
         await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             await api.setHomeTier(1);
@@ -157,7 +157,7 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         // The forest has no water, so no pond station stands on it (the
         // picker's copy is where the player is told where it went).
         expect(base.water).toBe(false);
-        expect(Object.keys(base.anchors).sort()).toEqual(['door', 'sign', 'wares']);
+        expect(Object.keys(base.anchors).sort()).toEqual(['door', 'sign']);
         // Tier 1 is a house, and its art came off the objects manifest
         // (that it DREW is polled above, with the rest of the staging).
         expect(base.house).toBe('house');

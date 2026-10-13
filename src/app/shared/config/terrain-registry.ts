@@ -19,19 +19,17 @@ import {
  * dump (doc 33 §2) and offered to the player at the cabin deed. Each one is a
  * `DistrictScene` descriptor and nothing more — the plumbing is doc 32's, and
  * what a camp states for itself is its painting, its music, the road back to
- * the square and where the four things a base needs stand on it.
+ * the square and where the three things a base needs stand on it.
  *
- * ## The four authored points
+ * ## The authored points
  *
  * Every terrain map carries them on its own "Stations" object layer, authored
  * for W5a against the shipped collision (`pnpm run emit:map-obstacles <map>`
- * freezes that geometry and `terrain-station-reach.spec.ts` walks to all four
+ * freezes that geometry and `terrain-station-reach.spec.ts` walks to each
  * from `spawn`):
  *
  * - `spawn`  — where the square's west road puts you down;
  * - `house`  — the structure's DOOR, i.e. the sprite's bottom-centre cell;
- * - `wares`  — Kecleon's furniture stall, by the house (doc 32 §3 put it on
- *              the west road; it goes wherever the west road now is);
  * - `sign`   — the visiting signpost, at the exit;
  * - `pond`   — only on a camp that HAS water: the canyon's river and the
  *              spring's pool. The other five simply do not have any, and the
@@ -40,6 +38,10 @@ import {
  *              puddle in — Whiscash keeps his pier on the Landing, and a
  *              station that vanishes with a choice has to be named in the
  *              choice (doc 19 §7).
+ *
+ * A fifth, `wares` (Kecleon's furniture stall), stood here until the owner
+ * took it off the base (2026-10-13): the shop is Sudowoodo's on the square
+ * now, and the points were deleted from all seven maps.
  *
  * ## Why the exit is not PMDO's own rect
  *

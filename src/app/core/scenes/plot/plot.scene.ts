@@ -91,7 +91,6 @@ import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-
 import {
     HUB_NPC_ANIMATIONS,
     HUB_PLAYER_ANIMATIONS,
-    HUB_STATION_ANIMATIONS,
     animationsForMoves,
 } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
@@ -132,7 +131,6 @@ import { TownRecordsService } from '../../services/town-records/town-records.ser
 import { asCrop, CROP_RIPE_STAGE, flowerLook, plantedFlower } from '../../../shared/lib/home/garden';
 import { GardenService, isFlowerPlacement } from '../../services/home/garden.service';
 import type { GardenRollReport, WaterRefusal } from '../../services/home/garden.service';
-import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
 import type { StorageDialogData } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
@@ -236,17 +234,19 @@ function residentFromSnap(
 }
 
 /**
- * Named walk-up anchors, all four off the terrain map's own "Stations" layer
+ * Named walk-up anchors, all three off the terrain map's own "Stations" layer
  * (doc 33 §3, W5a — `terrain-registry.ts` documents the contract).
  *
  * `door` reads the map's `house` point: the structure's bottom-centre cell.
- * `wares` is doc 32 §3's move (H4) — the fourth Kecleon brother sold
- * furniture from the square's counter 17px from his brothers, and home goods
- * belong next to homes, so his stall stands by whichever house you built.
  * `pond` only exists on a camp with water in it; on the other five it is
  * absent and Whiscash keeps his pier on the Landing.
+ *
+ * There was a fourth, `wares`: Kecleon's furniture stall, which doc 32 §3
+ * (H4) had moved here from the square. The owner took the stall off the base
+ * entirely (2026-10-13) and gave the same shop to Sudowoodo on the square
+ * (`square-stations.ts`, `wareshop`), so the yard has its cells back.
  */
-type PlotAnchorKey = 'door' | 'sign' | 'pond' | 'wares';
+type PlotAnchorKey = 'door' | 'sign' | 'pond';
 
 /**
  * The base, on real ground (doc 33 §3, W5a) — what T2a called "the west-road
@@ -254,7 +254,7 @@ type PlotAnchorKey = 'door' | 'sign' | 'pond' | 'wares';
  *
  * The scene key and presence tag are still the plot's: there is ONE west
  * road, and where it leads is the owner's choice out of seven camps. So the
- * descriptor is resolved per visit (`resolveDescriptor`), the four anchors
+ * descriptor is resolved per visit (`resolveDescriptor`), the three anchors
  * come off that camp's own map, and the yard is the ground within
  * `yardRadiusByTier` cells of the door instead of a painted 8×4 rectangle.
  *
@@ -297,7 +297,7 @@ export class PlotScene extends DistrictScene {
     protected override readonly resolvesDescriptorLate = true;
 
     /**
-     * The four walk-up points, as the camp's map states them.
+     * The three walk-up points, as the camp's map states them.
      *
      * Populated entirely by `onMapRead`; an anchor the map does not carry is
      * simply absent, which is how `pond` disappears on a camp with no water
@@ -622,7 +622,7 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * The camp's four walk-up points, off its own "Stations" layer.
+     * The camp's three walk-up points, off its own "Stations" layer.
      *
      * `house` becomes `door` — the name is PMDO-ish on the map (it is where
      * the structure stands) and a verb in here (it is what you press E on) —
@@ -640,10 +640,9 @@ export class PlotScene extends DistrictScene {
             const point = { x: station.x, y: station.y };
             if (station.name === 'house') this.anchors.door = point;
             else if (station.name === 'sign') this.anchors.sign = point;
-            else if (station.name === 'wares') this.anchors.wares = point;
             else if (station.name === 'pond' && this.terrain.water) this.anchors.pond = point;
         }
-        for (const required of ['door', 'sign', 'wares'] as const) {
+        for (const required of ['door', 'sign'] as const) {
             if (this.anchors[required]) continue;
             console.warn(
                 `[Plot] ${this.terrain.id}: maps/${this.terrain.id}.json has no ` +
@@ -705,64 +704,6 @@ export class PlotScene extends DistrictScene {
         }
         this.createSignpost();
         await this.createStructure();
-        if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
-
-        // The furniture stall and the camp's own scenery. Deliberately NOT
-        // awaited: a camp is a camp without a shopkeeper's sprite on it, and
-        // both are CDN fetches that must not hold the fade-in.
-        void this.createWaresKeeper();
-    }
-
-    /**
-     * Kecleon's furniture counter on the west road (doc 32 §3, H4).
-     *
-     * The label, the walk-up and the shop are `anchorLabel`/`interact`'s; this
-     * is only the picture — a stocked tent with the green brother idling
-     * behind its display table. A sprite that
-     * fails to load leaves the stall walkable-up-to and the shop openable,
-     * which is the same bargain every station keeper in town is on.
-     */
-    private async createWaresKeeper(): Promise<void> {
-        const visit = this.stagingGeneration;
-        const at = this.anchors.wares;
-        if (!at) return;
-        // Native-size PMDO furniture, already loaded by onDistrictPreload.
-        // Back-to-front order keeps the pottery on the table and the keeper
-        // visible in the tent opening. These are scenery images only: no
-        // bodies or pointer targets change the map's existing walk-up point.
-        for (const piece of BALANCE.waresStallDisplay) {
-            const def = getFurnitureDef(piece.furniture);
-            if (!def) continue;
-            const texture = propKey(def);
-            if (!this.textures.exists(texture)) continue;
-            const sprite = this.add
-                .image(at.x + piece.dx, at.y + piece.dy, texture)
-                .setDepth(DISTRICT_DEPTHS.prop);
-            this.registerLightingArt({ sprite, kind: 'surface' });
-        }
-
-        try {
-            const info = getPMDSpriteInfo('Kecleon');
-            // The stall keeper stands in the tent opening and never leaves
-            // it — the same one-atlas bargain every counter in town is on.
-            const manager = await this.pokemonLoader.loadPokemon(this, info.spriteId, 'Kecleon', {
-                animations: HUB_STATION_ANIMATIONS,
-            });
-            if (!manager || !this.scene.isActive() || visit !== this.stagingGeneration) return;
-            const driver = new PMDAnimationDriver(this, manager);
-            const sprites = driver.initSprites(at.x, at.y);
-            driver.ensureAnimations();
-            driver.setIdle('down');
-            // y-sorted like every other body in the yard, not the flat 10 this
-            // carried. A constant depth cannot express "in front of": it gives
-            // the same answer from the north as from the south, so the wares
-            // keeper drew over the player who was standing below him. Missed
-            // when the rest of the scene moved onto `residentDepth`.
-            sprites.sprite.setDepth(residentDepth(at.y));
-            sprites.shadow?.setDepth(residentDepth(at.y) - 0.001);
-        } catch {
-            /* the keeper's sprite is flavor — the counter still opens */
-        }
     }
 
     protected override async onDistrictReady(): Promise<void> {
@@ -1540,15 +1481,13 @@ export class PlotScene extends DistrictScene {
                 return this.storyText('story.home.visit.sign.label');
             case 'pond':
                 return this.storyText('story.home.plot.pond.label');
-            case 'wares':
-                return this.storyText('story.home.plot.wares.label');
         }
     }
 
     /**
      * The walk-up anchors the CAMP actually has; the base class picks the
      * nearest within `BALANCE.walkUpPromptRadiusPx` and labels it through
-     * `promptLabel`. Three on a dry camp, four on one with water.
+     * `promptLabel`. Two on a dry camp, three on one with water.
      *
      * The yard's own furniture is deliberately NOT in this list. Its verbs are
      * a FALLBACK, not a competitor: the door and the sign are the way into the
@@ -1629,7 +1568,7 @@ export class PlotScene extends DistrictScene {
      * The base as the scene built it, for a probe (`__pmdTestApi.plotBase()`,
      * doc 33 §3 W5a's verification).
      *
-     * Reports the DECISIONS — which camp, where its four anchors landed, the
+     * Reports the DECISIONS — which camp, where its three anchors landed, the
      * structure standing on it, and the yard's grid with how much of it the
      * ground refuses — rather than the picture. A Playwright spec asserting
      * "I picked the forest and arrived at its house" would otherwise have to
@@ -1990,7 +1929,7 @@ export class PlotScene extends DistrictScene {
     /**
      * What walking up to one of the camp's own points and pressing E does —
      * `DistrictScene`'s hook, so `__pmdTestApi.openDistrictStation` runs the
-     * plot's real handler (the wares e2e opens the stall this way) instead of
+     * plot's real handler instead of
      * the base class's no-op.
      */
     protected override async openStation(key: string): Promise<void> {
@@ -2008,12 +1947,6 @@ export class PlotScene extends DistrictScene {
                 return true;
             case 'pond':
                 void this.sayLines(['story.home.plot.pond.1']);
-                return true;
-            case 'wares':
-                // The furniture counter, opened with the same `kind` the
-                // square's row opened (doc 32 §3 moved the stall, not the
-                // shop): ten category shelves of decoration stock.
-                this.openHomeDialog(KecleonShopDialogComponent, { kind: 'wares' });
                 return true;
         }
         return false;

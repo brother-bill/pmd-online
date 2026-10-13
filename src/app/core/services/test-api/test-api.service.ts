@@ -238,8 +238,9 @@ const HUB_STATION_DIALOGS: Record<
     shop: { component: KecleonShopDialogComponent },
     tmshop: { component: KecleonShopDialogComponent, data: { kind: 'tms' } },
     megashop: { component: KecleonShopDialogComponent, data: { kind: 'megas' } },
-    // The cousin's counter (doc 22 §5.2 / doc 31 §4 D1) — ten category
-    // shelves, so a probe opens it to assert the tab strip, not just a buy.
+    // Sudowoodo's Wares (doc 22 §5.2 / doc 31 §4 D1; the Kecleon cousin's
+    // until the owner's 2026-10-13 move) — category shelves, so a probe
+    // opens it to assert the tab strip, not just a buy.
     wareshop: { component: KecleonShopDialogComponent, data: { kind: 'wares' } },
     storage: { component: StorageDialogComponent },
     team: { component: TeamManagementDialogComponent },
@@ -2269,7 +2270,7 @@ export class TestApiService {
 
             /**
              * The base as the plot scene built it (doc 33 §3, W5a): which
-             * camp, where its house/sign/wares/pond anchors landed, the
+             * camp, where its house/sign/pond anchors landed, the
              * structure standing on it, and the yard grid with how many of
              * its cells the ground refuses.
              *

@@ -488,6 +488,11 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
     const listsTinyWoodsWall = (el: HTMLElement): boolean =>
         cellLabels(el).some(label => label.startsWith(`${tinyWoodsWallName}, `));
 
+    it('is kept by Sudowoodo, not a Kecleon (owner 2026-10-13)', async () => {
+        const el = await render();
+        expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('Sudowoodo Wares');
+    });
+
     it('lists the wallpaper of a cleared dungeon', async () => {
         cleared.set(new Set(['tiny-woods']));
         const el = await render();
@@ -709,12 +714,12 @@ describe('KecleonShopDialogComponent — what Kecleon sold stays sold', () => {
         const el = await open();
         const refresh = () => el.querySelector<HTMLButtonElement>('.refresh')!;
         expect(refresh().getAttribute('aria-label')).toBe(
-            'story.shop.refresh.aria {"cost":100,"left":2}',
+            'story.shop.refresh.aria {"cost":100,"left":2,"keeper":"story.shop.keeper.kecleon"}',
         );
 
         await pressRefresh(el);
         expect(refresh().getAttribute('aria-label')).toBe(
-            'story.shop.refresh.aria {"cost":150,"left":1}',
+            'story.shop.refresh.aria {"cost":150,"left":1,"keeper":"story.shop.keeper.kecleon"}',
         );
         await pressRefresh(el);
         expect(save.money).toBe(10_000 - 100 - 150);
