@@ -291,3 +291,23 @@ describe('HomeDeedsService (doc 22 §1.1)', () => {
         }
     });
 });
+
+describe('tutorial plot grant', () => {
+    it('gives a new save the campsite and opens the existing square.plot gate', async () => {
+        const { deeds, save, markBeat, markDirty } = setup(s => (s.home = { id: 'main' }));
+        await deeds.grantTutorialPlot();
+        expect(save.home).toMatchObject({ tier: 0, visibility: 'private' });
+        expect(markBeat).toHaveBeenCalledWith('square.plot');
+        expect(markDirty).toHaveBeenCalled();
+        await deeds.grantTutorialPlot();
+        expect(save.homeWrites).toBe(1);
+    });
+
+    it('preserves an old save that has bought a house', async () => {
+        const { deeds, save, markBeat } = setup(s => (s.home = { id: 'main', tier: 2, visibility: 'public' }));
+        await deeds.grantTutorialPlot();
+        expect(save.home).toMatchObject({ tier: 2, visibility: 'public' });
+        expect(save.homeWrites).toBe(0);
+        expect(markBeat).toHaveBeenCalledWith('square.plot');
+    });
+});

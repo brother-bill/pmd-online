@@ -1,3 +1,6 @@
+import { HOME_ARRIVAL_BEAT } from '../../../shared/lib/story/home-arrival';
+import { HomeArrivalService } from '../../services/home/home-arrival.service';
+import { PlotScene } from '../plot/plot.scene';
 import { UserService } from '../../services/user/user.service';
 import { inject } from '@angular/core';
 import { BaseScene } from '../index';
@@ -32,6 +35,7 @@ export class MainMenuScene extends BaseScene {
     private readonly dialogService = inject(DialogService);
     private readonly music = inject(MusicService);
     private readonly storyState = inject(StoryStateService);
+    private readonly homeArrival = inject(HomeArrivalService);
 
     constructor() {
         super(Scenes.MainMenu);
@@ -130,6 +134,7 @@ export class MainMenuScene extends BaseScene {
         // Quiz is skipped whenever quizCompletedAt exists (doc 09 §4)
         const quizDone = await this.saveService.isQuizCompleted();
         let nextSceneKey: string;
+        let arrival: { from: string } | undefined;
         if (!quizDone && !this.userService.hasPokemon()) {
             nextSceneKey = await this.addInjectableSceneIfNotExists(
                 Scenes.PersonalityQuiz,
@@ -142,10 +147,18 @@ export class MainMenuScene extends BaseScene {
                 Scenes.BeachIntro,
                 BeachIntroScene,
             );
+        } else if (await this.storyState.hasBeat(HOME_ARRIVAL_BEAT)) {
+            if (await this.homeArrival.startAtHome()) {
+                nextSceneKey = await this.addInjectableSceneIfNotExists(Scenes.Plot, PlotScene);
+            } else {
+                nextSceneKey = await this.addInjectableSceneIfNotExists(Scenes.HubWorld, HubWorldScene);
+                arrival = { from: 'plaza' };
+            }
         } else {
             nextSceneKey = await this.addInjectableSceneIfNotExists(Scenes.HubWorld, HubWorldScene);
         }
 
-        this.transitionToKey(nextSceneKey);
+        if (arrival) this.transitionToKey(nextSceneKey, arrival);
+        else this.transitionToKey(nextSceneKey);
     }
 }

@@ -268,6 +268,8 @@ export function arrivalPoint(
     data: DistrictMapData,
     from?: string,
 ): { spawn: MapPoint; facing: Direction8 } {
+    // Story-directed cold starts ask for the plaza itself, independent of road anchors.
+    if (from === 'plaza') return { spawn: descriptor.spawnDefault, facing: 'down' };
     const spawnName = (from && descriptor.spawns?.[from]) || 'spawn';
     const spawn =
         data.anchors.get(spawnName) ??
