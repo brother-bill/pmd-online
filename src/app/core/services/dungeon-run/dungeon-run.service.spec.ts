@@ -513,6 +513,19 @@ describe('tutorial runs', () => {
         expect(service.runSeed()).toBe(42);
     });
 
+    it('stays solo despite party presence before or during the tutorial', () => {
+        service.notePartyPresence(true);
+        service.startTutorialRun(42);
+        expect(service.partyRun()).toBe(false);
+        service.notePartyPresence(true);
+        expect(service.partyRun()).toBe(false);
+        service.notePartyPresence(false);
+        expect(service.partyRun()).toBe(false);
+        // Presence remains available to the next ordinary expedition.
+        service.notePartyPresence(true);
+        service.startRun(getDungeonByIndex(1)!);
+        expect(service.partyRun()).toBe(true);
+    });
     it('takes the next pinned seed, while explicit seeds win and consume the pin', () => {
         service.pinNextRunSeed(123);
         service.startTutorialRun();

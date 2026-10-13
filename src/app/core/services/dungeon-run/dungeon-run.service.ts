@@ -362,7 +362,7 @@ export class DungeonRunService {
      */
     notePartyPresence(present: boolean): void {
         this._partyPresent = present;
-        if (present && this.isActive()) this._partyRun.set(true);
+        if (present && this.isActive() && !this.isTutorial()) this._partyRun.set(true);
     }
 
     /**
@@ -525,7 +525,7 @@ export class DungeonRunService {
         this._tutorial.set(true);
         this._dojoUnrestricted.set(false);
         this._runSeed.set(this.seedForNewRun(runSeed));
-        this._partyRun.set(this._partyPresent);
+        this._partyRun.set(false);
         this.resetRested(false);
     }
 
