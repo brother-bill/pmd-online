@@ -4,6 +4,9 @@ import { BaseScene } from '../index';
 import { MenuControllerService } from '../../services/menu/menu-controller.service';
 import { HubWorldScene } from '../index';
 import { PersonalityQuizScene } from '../index';
+import { BeachIntroScene } from '../beach-intro/beach-intro.scene';
+import { introOwed } from '../beach-intro/intro-owed';
+import { StoryStateService } from '../../services/story/story-state.service';
 import { Scenes } from '../../../shared/enums/scenes';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { MenuOption } from '../../../shared/components/menu/menu-option.model';
@@ -28,6 +31,7 @@ export class MainMenuScene extends BaseScene {
     private readonly saveService = inject(SaveService);
     private readonly dialogService = inject(DialogService);
     private readonly music = inject(MusicService);
+    private readonly storyState = inject(StoryStateService);
 
     constructor() {
         super(Scenes.MainMenu);
@@ -125,12 +129,22 @@ export class MainMenuScene extends BaseScene {
     private async changeScene(): Promise<void> {
         // Quiz is skipped whenever quizCompletedAt exists (doc 09 §4)
         const quizDone = await this.saveService.isQuizCompleted();
-        const nextSceneKey = quizDone || this.userService.hasPokemon()
-            ? await this.addInjectableSceneIfNotExists(Scenes.HubWorld, HubWorldScene)
-            : await this.addInjectableSceneIfNotExists(
-                  Scenes.PersonalityQuiz,
-                  PersonalityQuizScene,
-              );
+        let nextSceneKey: string;
+        if (!quizDone && !this.userService.hasPokemon()) {
+            nextSceneKey = await this.addInjectableSceneIfNotExists(
+                Scenes.PersonalityQuiz,
+                PersonalityQuizScene,
+            );
+        } else if (await introOwed(this.storyState)) {
+            // Quiz done, cold open not: a first run that closed the tab on
+            // the beach goes back to the beach, not past it.
+            nextSceneKey = await this.addInjectableSceneIfNotExists(
+                Scenes.BeachIntro,
+                BeachIntroScene,
+            );
+        } else {
+            nextSceneKey = await this.addInjectableSceneIfNotExists(Scenes.HubWorld, HubWorldScene);
+        }
 
         this.transitionToKey(nextSceneKey);
     }

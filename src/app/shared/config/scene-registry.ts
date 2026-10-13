@@ -114,6 +114,10 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
     { key: Scenes.Title, world: false },
     { key: Scenes.MainMenu, world: false },
     { key: Scenes.PersonalityQuiz, world: false },
+    // The cold open on the beach (doc 15 A1-1). Pre-game as far as the town
+    // is concerned: the hero has no team, no bag and no party to talk to
+    // yet, and a chat pill over the first scene of the story is noise.
+    { key: Scenes.BeachIntro, world: false },
     {
         key: Scenes.HubWorld,
         world: true,
