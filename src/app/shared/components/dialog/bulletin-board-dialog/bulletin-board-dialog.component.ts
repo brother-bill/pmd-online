@@ -1064,7 +1064,7 @@ export class BulletinBoardDialogComponent {
         // quest's outro is read inside it. Everything is already paid, so
         // the scene grants nothing. The board closes first, because the
         // scene is staged on the map behind it.
-        const scene = claimRewardScene(mission, quest?.outro);
+        const scene = claimRewardScene(mission, quest && this.storyQuestService.lines(quest.outro));
         if (scene) {
             this.dialogRef.close();
             await this.rewardScene
