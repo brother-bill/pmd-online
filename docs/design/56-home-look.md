@@ -1,13 +1,21 @@
 # 56 — How a home looks
 
-**Status 2026-10-06: DECIDED, partly built.** Written for ticket #1583
-(part 1) from the owner's playtest of 2026-10-06. Part 3 applied the audit
-(§1.3, "Applied"), and the art ticket landed 31 front-on redraws (§1.3,
-"Redrawn"). Furniture "does not sit on
-the floor", and the Driftwood Table is angled against the floor plane. This
-doc records the planning decisions for #1583. Part 1 builds only the
-projection audit in §1.3. The rest of #1583's tickets build the other
-sections.
+**Status 2026-10-13: BUILT, bar the art.** Every section below has landed:
+the projection audit (#684), applied (#691), and 31 front-on redraws (#698)
+— §1.3; the style floor and wall and the two-cell back wall (#685, #692) —
+§1.1, §2; the starter-themed tent (#690, #694) — §3; the 3D view (#712),
+editing in it (#716), 3D as the default (#737, 2026-10-07) and the stage
+camera (#801, #815, 2026-10-12) — §4. `BALANCE.home3dEnabled` is `true`
+(`balance.config.ts:2379` at `c98f2ff1`). Still open: the dome and tree-hut
+styles wait for their art (§2), the `new-art` rows §1.3 lists as of
+2026-10-06, and the stage camera's defaults, which are the owner's to
+confirm (end of §4).
+
+Written 2026-10-06 as **DECIDED, partly built** for ticket #1583 (part 1),
+from the owner's playtest of the same day: furniture "does not sit on the
+floor", and the Driftwood Table is angled against the floor plane. This doc
+records the planning decisions for #1583. Part 1 built only the projection
+audit in §1.3, and the rest of #1583's tickets built the other sections.
 
 Related: doc 22 (home building), doc 31 (decoration objects, especially §2.3
 feet-anchoring and §3's art spec), doc 33 (the plot and its structures),
@@ -41,9 +49,11 @@ dungeons and the PMDO dump props already use.
   a 1 px `#635A63` outline.
 - **The back wall** is a front-on face **two cells tall**. Row 0 is the
   placement row, and one more cell hangs above it. Wall items hang
-  **centred on that face**. They have no feet. Today the wall is the single
-  row 0 (`interior-set.ts`, `y === 0`), and wall items stand feet-anchored on
-  its bottom edge. The extra cell and the centring are later #1583 work.
+  **centred on that face**. They have no feet. **Built** (#685, #692): to
+  the rules the wall is still the single row 0 (`isWallCell`,
+  `placement.ts`), but it DRAWS two cells tall (`WALL_FACE_PX`,
+  `furniture-draw.ts`), and `propDrawBox` hangs a wall piece centred on that
+  face. (Until then wall items stood feet-anchored on row 0's bottom edge.)
 - **Mirroring** (`flipX` at rot 1 and 2, `furniture-draw.ts`) is allowed only
   for **square footprints**, and since #1583 part 3 `propDrawBox` mirrors
   nothing else. A rotatable non-square piece needs its own rot-1 drawing:
@@ -184,6 +194,12 @@ dome and the tree-hut (doc 33 §4) when their art lands. A style gives the
 A chosen swatch always wins. The style also covers what a new room looks
 like before any decorating. **Lighting is done in the game** when the room
 is drawn, so a style's art does not bake in light or shadow.
+
+**Built** (#685, #692, 2026-10-06): `shared/config/home-style.config.ts`
+holds all four styles (`tent`, `house`, `dome`, `hut`). The tent and house
+sheets are on the CDN; the dome and hut sheets are still rows in doc 31 §7's
+art ledger, so those rooms draw a still dungeon tile until the art is
+uploaded, with no deploy needed then.
 
 ## 3. Themed exterior
 

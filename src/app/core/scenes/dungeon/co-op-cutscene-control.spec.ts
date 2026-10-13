@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DungeonScene } from './dungeon.scene';
 import { StoryScript } from '../../../shared/lib/story/story-script';
-import type { BossCutsceneContext } from './boss-cutscene';
+import type { BossCutsceneContext, BossEncounterContext } from './boss-cutscene';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 
 const proto = DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
@@ -59,11 +59,16 @@ function harness(dungeonId = 'tiny-woods') {
         walkAlliesTo: vi.fn(async () => undefined),
         bossTile: { x: 9, y: 4 },
         walkInTarget: { x: 9, y: 8 },
-    } as unknown as BossCutsceneContext;
+        scene: {},
+        setGraypatch: vi.fn(),
+        healGraypatch: vi.fn(async () => undefined),
+    } as unknown as BossEncounterContext;
     const bosses = Array.from({ length: definition.boss.count ?? 1 }, (_, i) => ({ id: `boss-${i}` }));
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         _cutsceneActive: false,
         bossIntroDone: false,
+        bossVisit: Promise.resolve('first'),
+        run: { isRaid: () => false, isPit: () => false },
         bossArena: {},
         bossStandIns: [],
         enemies: [] as { id: string }[],
@@ -88,7 +93,6 @@ function harness(dungeonId = 'tiny-woods') {
         seedFloorSyncEnemies: vi.fn(),
         armBossScript: vi.fn(),
         cutsceneStage: { destroyAll: () => liveActors.clear() },
-        lugiaCtx: (value: BossCutsceneContext) => ({ ...value, setGraypatch: vi.fn() }),
         // The boss scene's camera (boss-scene-camera.ts has its own spec).
         openBossScene: vi.fn(),
         closeBossScene: vi.fn(async () => undefined),

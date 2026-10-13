@@ -812,6 +812,46 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "Zone paintings (feature/zone/*.png: 58 friend areas and 11 boss arenas)"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Author",
+                                    "value": [
+                                        {
+                                            "text": "Scene captures of Pokémon Mystery Dungeon: Red/Blue Rescue Team (Nintendo, Spike Chunsoft, The Pokémon Company), taken from the "
+                                        },
+                                        {
+                                            "text": "Rescue Team Friend Areas album",
+                                            "href": "https://imgur.com/a/hAVkJ"
+                                        },
+                                        {
+                                            "text": "; each file's imgur id is the source field of feature/zone/manifest.json. The capturer is not identified"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Licence or terms",
+                                    "value": [
+                                        {
+                                            "text": "The original game's rights holders. No licence: the same status as the PMDO world art above, open under the release-blockers ticket #2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Source",
+                                    "value": [
+                                        {
+                                            "text": "feature/zone/manifest.json; docs/reference/zone-paintings/README.md"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "Music and jingles from Red/Blue Rescue Team, Explorers of Sky and Rescue Team DX, including the title menu's and the personality quiz's themes"
                                 }
                             ],

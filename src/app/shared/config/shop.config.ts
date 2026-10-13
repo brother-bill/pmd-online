@@ -67,7 +67,7 @@ export type WaresCategory = FurnitureCategory | 'wallpaper' | 'emotes' | 'ground
  *
  * Not an item: nothing is added to a bag, nothing is sold back, and what it
  * grants is a different camp under your house. It is a SHELF here because
- * "the ground your base stands on" is a thing Kecleon's cousin sells, the
+ * "the ground your base stands on" is a thing the Wares keeper sells, the
  * doc says it is a Wares row, and a shelf is what the counter already knows
  * how to render — the row's handler opens the same picker the cabin deed
  * opens, with a price on it.

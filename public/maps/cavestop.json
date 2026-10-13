@@ -511,18 +511,6 @@
      "y": 240
     },
     {
-     "id": 64,
-     "name": "wares",
-     "point": true,
-     "rotation": 0,
-     "type": "",
-     "visible": true,
-     "width": 0,
-     "height": 0,
-     "x": 328,
-     "y": 240
-    },
-    {
      "id": 65,
      "name": "sign",
      "point": true,

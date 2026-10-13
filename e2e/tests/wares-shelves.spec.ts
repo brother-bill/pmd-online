@@ -3,23 +3,22 @@ import { enterPlot } from '../helpers/boot';
 import { playerPos } from '../helpers/walk';
 
 /**
- * Kecleon Wares: the stall on the west road, its shelves, and a bought prop
- * drawn from real art (doc 32 §3 / §6 H4, design doc 31 §4 D1).
+ * Sudowoodo Wares: the counter on the square, its shelves, and a bought prop
+ * drawn from real art (design doc 31 §4 D1).
  *
- * Two specs until 2026-09-22 — this one (the SHOP, opened from the square)
- * and `plot-wares.spec.ts` (the STALL, walked up to on the plot and bought
- * from) — each booting its own trip to the same counter. They share one now.
+ * The counter was Kecleon's stall on the base (doc 32 §3 / §6 H4) until the
+ * owner took it off the base entirely (2026-10-13) and gave the same shop to
+ * Sudowoodo on the square's east road. So the counter is opened in the square
+ * now, and the plot is visited only for the half that needs a yard.
  *
  * The unit specs prove the registry, the manifest and the tab strip agree on
- * paper, and that the stall is reachable AND offered on every camp: the
- * walk-up prompt names the wares from ground the arrival can reach, and the
- * forest route `plot-wares` used to walk ends at the stall with its prompt up
- * (`terrain-station-reach.spec.ts`). What none of them can prove is what the
- * ticket is actually for:
+ * paper, that Sudowoodo is reachable AND offered on the square
+ * (`hub-station-reach.spec.ts`) and that no camp map carries a `wares` point
+ * any more (`terrain-descriptor.spec.ts`). What none of them can prove is
+ * what the ticket is actually for:
  *
- *  0. the furniture brother left the square — doc 32 §1's four overlapping
- *     Kecleon radii — and his counter stands on the plot, at the camp's own
- *     `wares` point;
+ *  0. the live square stands the `wareshop` counter, and the live base
+ *     mounts no stall;
  *  1. the counter really does browse by shelf — eleven tabs, one icon
  *     grid, and a cell on the Seating shelf is a seat (doc 29 §6c's rule
  *     kept while the tab count went from three to eleven) — and a row
@@ -31,10 +30,10 @@ import { playerPos } from '../helpers/walk';
  * (2) is the whole point of D1: the art was on the CDN the entire time and
  * the game drew a rectangle over it.
  *
- * The counter is opened with `openDistrictStation('wares')` from the plot, not
- * by walking up and pressing E: that hook runs `PlotScene.openStation`, the
- * same handler the E key reaches from the stall's prompt, and the walk to it
- * is the unit spec's.
+ * The counter is opened with `openDistrictStation('wareshop')` in the square,
+ * not by walking up and pressing E: that hook runs `HubWorldScene.openStation`,
+ * the same handler the E key reaches from Sudowoodo's prompt, and the walk to
+ * him is the unit spec's.
  *
  * WHY THE PURCHASE IS NOT "buy the Stump Stool". The Wares stock is a
  * date-seeded roll of four to ten rows out of eighty-eight (`dailyShopStock`,
@@ -84,8 +83,8 @@ const NOT_SHOPPING: readonly string[] = ['Ground', 'Wardrobe', 'Emotes'];
 
 
 
-test.describe('Kecleon Wares on the west road, after doc 31 D1', () => {
-    test('the stall is on the plot, browses by shelf, and a bought stool is drawn', async ({ game }) => {
+test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
+    test('the counter is in the square, browses by shelf, and a bought stool is drawn', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['objects/Stump_Chair.None.png']);
 
@@ -98,32 +97,22 @@ test.describe('Kecleon Wares on the west road, after doc 31 D1', () => {
             await api.earnMoney(50_000);
         });
 
-        // ─── (0) the square no longer has him; the plot does ───
+        // ─── (0) the square has the counter ───
         await page.waitForFunction(() => !!(window as any).__pmdTestApi.hubStations(), {
             timeout: 90_000,
         });
         const square = await page.evaluate(() => (window as any).__pmdTestApi.hubStations());
-        expect(square.stations.map((s: { key: string }) => s.key)).not.toContain('wareshop');
-
-        await enterPlot(page);
-        // The camp's own `wares` point, off its "Stations" layer — where the
-        // stall stands is the terrain's business, so this asks the scene.
-        // The walker is a CDN fetch behind the map, so both are polled for.
-        await expect(async () => {
-            const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
-            expect(base?.terrain).toBe('forest'); // a fresh save has never picked
-            expect(base?.anchors?.['wares'], 'the plot mounted no wares stall').toBeTruthy();
-            expect(await playerPos(page)).not.toBeNull();
-        }).toPass({ timeout: 30_000 });
+        expect(square.stations.map((s: { key: string }) => s.key)).toContain('wareshop');
 
         // ─── (1) the shelves ───
-        // The plot's own walk-up handler, minus the walk.
+        // The square's own walk-up handler, minus the walk.
         const opened = await page.evaluate(() =>
-            (window as any).__pmdTestApi.openDistrictStation('wares'),
+            (window as any).__pmdTestApi.openDistrictStation('wareshop'),
         );
-        expect(opened, 'the plot is not the live scene').toBe(true);
+        expect(opened, 'the square is not the live scene').toBe(true);
         const dialog = page.locator('app-kecleon-shop-dialog');
         await expect(dialog).toBeVisible();
+        await expect(dialog.locator('h2.title')).toHaveText('Sudowoodo Wares');
 
         const tabs = dialog.locator('.tab');
         await expect(tabs).toHaveText([...SHELVES, 'Sell']);
@@ -192,8 +181,19 @@ test.describe('Kecleon Wares on the west road, after doc 31 D1', () => {
         await expect(dialog).toHaveCount(0);
 
         // ─── (2) the prop ───
+        // On the base, which mounts no stall any more: its walk-up points are
+        // the door and the sign. The walker is a CDN fetch behind the map, so
+        // both are polled for.
+        await enterPlot(page);
+        await expect(async () => {
+            const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
+            expect(base?.terrain).toBe('forest'); // a fresh save has never picked
+            expect(Object.keys(base?.anchors ?? {}).sort()).toEqual(['door', 'sign']);
+            expect(await playerPos(page)).not.toBeNull();
+        }).toPass({ timeout: 30_000 });
+
         // Granted rather than bought, for the reason in this file's header.
-        // Already on the plot: the editor is the plot's.
+        // The editor is the plot's.
         await page.evaluate(() => (window as any).__pmdTestApi.addToBag('stump_chair', 1));
 
         const placed = await page.evaluate(async () => {

@@ -56,6 +56,19 @@ export interface BossCutsceneContext {
 }
 
 /**
+ * What every boss encounter (boss-encounters.config.ts) is handed: the
+ * template's context plus the stage a bespoke scene may reach for — the raw
+ * scene and the arena tint (Lugia's gray sea, doc 15 A1-9).
+ */
+export interface BossEncounterContext extends BossCutsceneContext {
+    scene: Phaser.Scene;
+    /** Hold/release the gray-sea treatment across intro → fight → outro. */
+    setGraypatch(on: boolean): void;
+    /** Lerp the desaturation out over ms — the heal beat. */
+    healGraypatch(ms: number): Promise<void>;
+}
+
+/**
  * Who a dungeon cutscene casts: the party in THIS run (`StoryCast.current`
  * — leader as the hero, slot 1 as the Partner), never the recorded quiz
  * pair, so the portrait that speaks is the body `playerDexNo` walks in.
@@ -83,8 +96,9 @@ const ELLIPSIS = '..............................';
  * guardian, so they do NOT live in an act namespace (doc 13 §13 rule 4:
  * boss templates stay party-agnostic). Story bosses do NOT splice into this
  * template — they replace it wholesale (mewtwo-cutscene.ts,
- * lugia-cutscene.ts; dispatched by dungeonId in dungeon.scene.ts), so a
- * solemn beat is never followed by the comedy skeleton.
+ * lugia-cutscene.ts), so a solemn beat is never followed by the comedy
+ * skeleton. Which scene a boss floor plays — this one, or a bespoke first
+ * encounter — is boss-encounters.config.ts's table.
  *
  * Intro resolves while the screen is still WHITE with the fight music
  * running — the caller swaps the lone guardian for the real spawn(s) and
@@ -167,11 +181,15 @@ export async function playBossIntro(ctx: BossCutsceneContext): Promise<void> {
  * engine's onAnnihilationVictory hook (engine already stopped); the clear
  * commits after this resolves.
  *
- * In Tiny Woods (A1-2) the life-savings beat carries the act's first
- * ripple choice — take it or refuse it (doc 13 §8 `bidoof-savings`).
- * Returns the choices made so the scene can record them.
+ * Bidoof's first battle (A1-2) passes `savingsChoice`: the life-savings
+ * beat then carries the act's first ripple choice — take it or refuse it
+ * (doc 13 §8 `bidoof-savings`). Returns the choices made so the scene can
+ * record them.
  */
-export async function playBossOutro(ctx: BossCutsceneContext): Promise<StoryTextResult> {
+export async function playBossOutro(
+    ctx: BossCutsceneContext,
+    opts: { savingsChoice?: string } = {},
+): Promise<StoryTextResult> {
     const { director, music, sfx, player, script } = ctx;
     const boss = script.as({ ...ctx.boss, name: ctx.boss.species });
     const bossName = { species: ctx.boss.species };
@@ -201,17 +219,16 @@ export async function playBossOutro(ctx: BossCutsceneContext): Promise<StoryText
     ]);
 
     // A1-2 ripple (doc 13 §8): take the life savings, or refuse them.
-    // Every other guardian keeps the classic take-it flow.
+    // Every other guardian, and Bidoof on a revisit, keeps the classic
+    // take-it flow.
+    const choiceId = opts.savingsChoice;
     let picks: StoryTextResult = preSavings;
     let take = true;
-    if (ctx.dungeonId === 'tiny-woods') {
+    if (choiceId) {
         picks = await ctx.say([
-            script.choice(BIDOOF_SAVINGS_CHOICE_ID, 'story.act1.bidoof.savings', [
-                'take',
-                'refuse',
-            ]),
+            script.choice(choiceId, 'story.act1.bidoof.savings', ['take', 'refuse']),
         ]);
-        take = picks[BIDOOF_SAVINGS_CHOICE_ID] !== 'refuse';
+        take = picks[choiceId] !== 'refuse';
     }
 
     if (take) {
@@ -233,11 +250,7 @@ export async function playBossOutro(ctx: BossCutsceneContext): Promise<StoryText
             {
                 text: `[item]${script.t('story.guardian.chest.2', bossName)}[/item] ${script.t('story.guardian.chest.3')}`,
             },
-            script.hero(
-                ctx.dungeonId === 'tiny-woods'
-                    ? 'story.act1.bidoof.outro.take.1'
-                    : 'story.guardian.chest.4',
-            ),
+            script.hero(choiceId ? 'story.act1.bidoof.outro.take.1' : 'story.guardian.chest.4'),
         ]);
     } else {
         // Refused: Bidoof INVESTS it. Payoffs start at dungeon 3+ boards

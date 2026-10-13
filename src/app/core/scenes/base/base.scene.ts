@@ -39,7 +39,15 @@ export class BaseScene extends Scene {
     protected cleanupScene() {
         this.sound.stopAll();
         this.tweens.killAll();
-        this.anims.pauseAll();
+        // No `anims.pauseAll()` here. `this.anims` is the GAME's animation
+        // manager, not this scene's: pausing it on the way out froze every
+        // animation that existed anywhere at that moment, and since nothing
+        // resumes it (and its `paused` latch makes every later call a no-op)
+        // it struck once per page load — the first scene shutdown, which is
+        // the main menu's. A 0ms transition creates the next scene before the
+        // outgoing one shuts down, so the beach cold open's water shimmer,
+        // made in its create, was frozen on its first frame for good. This
+        // scene's own sprites stop with `children.removeAll(true)` below.
         this.time.removeAllEvents();
         this.children.removeAll(true); // remove game objects
     }

@@ -392,12 +392,6 @@ function roomCasts(
         label: `${LEADER_SPECIES} (walker)`,
         animations: walker,
     };
-    const waresKeeper: CastMember = {
-        id: getPMDSpriteInfo('Kecleon').spriteId,
-        label: 'Kecleon (wares stall)',
-        animations: standing,
-    };
-
     return [
         { room: 'the square', cast: [...keeperCast(SQUARE_STATIONS, standing), leader] },
         {
@@ -416,7 +410,9 @@ function roomCasts(
                 leader,
             ],
         },
-        { room: 'the West (plot yard)', cast: [waresKeeper, leader] },
+        // No keeper on the base since the owner moved the Wares counter to
+        // Sudowoodo in the square (2026-10-13): the yard is the walker alone.
+        { room: 'the West (plot yard)', cast: [leader] },
     ];
 }
 
@@ -507,8 +503,9 @@ async function reportRooms(asJson: boolean): Promise<void> {
 /** Station NPCs, in hub-world.scene.ts order. The three Kecleon brothers
  *  share one species; the TM counter also loads palette variant 0001. */
 const HUB_STATION_NPCS: { id: string; label: string; extraVariant?: string }[] = [
-    { id: '0352', label: 'Kecleon (shop/megas/wares)' },
+    { id: '0352', label: 'Kecleon (shop/megas)' },
     { id: '0352', label: 'Kecleon (TMs)', extraVariant: '0001' },
+    { id: '0185', label: 'Sudowoodo (wares)' },
     { id: '0115', label: 'Kangaskhan' },
     { id: '0113', label: 'Chansey' },
     { id: '0053', label: 'Persian' },

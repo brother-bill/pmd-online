@@ -1574,8 +1574,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Furniture is inventory', paragraphs: [
-                'Buy furniture through Wares, then place it with the home editor. A placed piece moves out of the bag: one piece occupies one place. Lift a placed piece to move or turn it where it stands, or Put it away to send it back to your storeroom. Placement checks room limits and blocked spaces.',
-                'A piece with a crafting recipe is made, not bought: learn its recipe and build it at a station (Crafting has the whole of it). The stations themselves are always on the Workshop shelf, and Kecleon still buys any piece you own back at its usual price.',
+                'Buy furniture from Sudowoodo Wares, the counter in Pokémon Square by the east road, then place it with the home editor. A placed piece moves out of the bag: one piece occupies one place. Lift a placed piece to move or turn it where it stands, or Put it away to send it back to your storeroom. Placement checks room limits and blocked spaces.',
+                'A piece with a crafting recipe is made, not bought: learn its recipe and build it at a station (Crafting has the whole of it). The stations themselves are always on the Workshop shelf, and Sudowoodo still buys any piece you own back at its usual price.',
                 'Furniture, wallpaper, floor swatches, terrain and home upgrades provide different ways to customize the plot. Keep paths and entrances usable as you arrange a room.',
                 'Live visits show the host’s home. Visitors cannot edit the owner’s layout or water their flowers; those changes belong to the owner.',
             ] },
@@ -1591,7 +1591,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Opening the editor in a 3D room opens the 3D editor, which can also turn the camera, look from above, and slide side to side; closing it puts you back in walk mode. A visitor walks your rooms in 3D if their own device is set to 3D.',
             ], note: '3D needs WebGL 2. Without it, or with the browser’s data saver on, the house stays 2D and says why. If the graphics device resets mid-visit, the room drops back to 2D for the rest of that visit.' },
             { title: 'Furniture sets', paragraphs: [
-                `Some furniture belongs to a set of six. Place at least four different pieces of one set in the same room and the set is complete: the room takes on its mood — fireflies, morning light, music. It is purely cosmetic and never a stat, and it only fills in what your wallpaper and floor have not already set. The editor’s Sets tab shows how close each room is and what is missing, and visitors see a finished set too. Every piece is on Kecleon’s Wares shelf.`,
+                `Some furniture belongs to a set of six. Place at least four different pieces of one set in the same room and the set is complete: the room takes on its mood — fireflies, morning light, music. It is purely cosmetic and never a stat, and it only fills in what your wallpaper and floor have not already set. The editor’s Sets tab shows how close each room is and what is missing, and visitors see a finished set too. Every piece is on Sudowoodo’s Wares shelf.`,
             ], table: FURNITURE_SET_TABLE },
             { title: 'Sleeping and “Well rested”', paragraphs: [
                 `Choose Sleep on any bed in your own home — a hammock and the tent’s bedding count. The first sleep of each game day leaves you well rested: your next expedition starts with a Belly ${BALANCE.home.restedMaxBellyBonus} bigger than usual, filled to the top. It lasts one expedition, which has to start on that game day or the next. A second nap the same day does nothing.`,
@@ -1620,7 +1620,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'Stations and the Craft button', paragraphs: [
                 'Crafting happens at home. Place a station in your house or yard, walk up to it and choose Craft. The Crafting window has a tab for every kind of station you have placed anywhere on your plot, so one station reaches them all.',
-                `Kecleon’s Wares counter on your plot has a Workshop shelf. It sells each station until you own one, the Hammer, Saw and Tongs until you own them, and wood, plant fiber and leather in bundles of ${BALANCE.crafting.workshopBundle}, always in stock. The Crafting Table is the one to start with; the other stations can also be made at it once you know their recipes.`,
+                `Sudowoodo’s Wares counter in the square has a Workshop shelf. It sells each station until you own one, the Hammer, Saw and Tongs until you own them, and wood, plant fiber and leather in bundles of ${BALANCE.crafting.workshopBundle}, always in stock. The Crafting Table is the one to start with; the other stations can also be made at it once you know their recipes.`,
                 'Crafting is instant and never fails. Materials come out of your bag first and then home storage. Tools are checked for and never spent — you only have to own one. What you make goes to home storage, except clothes, which go straight to your wardrobe; each piece of clothing can be made once.',
                 'Visiting a friend, you can craft at their stations. What you spend comes from your own bag and storage, and what you make goes into your own.',
             ], table: CRAFT_STATION_TABLE },

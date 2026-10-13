@@ -1,0 +1,24 @@
+[
+  {
+    "view": "S",
+    "rawBounds": [
+      19,
+      26,
+      80,
+      81
+    ],
+    "canvas": 96,
+    "fit": "trim transparent margins, center horizontally and bottom-align; no resize"
+  },
+  {
+    "view": "E",
+    "rawBounds": [
+      16,
+      19,
+      82,
+      77
+    ],
+    "canvas": 96,
+    "fit": "trim transparent margins, center horizontally and bottom-align; no resize"
+  }
+]
