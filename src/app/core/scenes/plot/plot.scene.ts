@@ -43,7 +43,7 @@ import { DEFAULT_TERRAIN, terrainFor } from '../../../shared/config/terrain-regi
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
 import { drawableHouse, houseForTier } from '../../../shared/config/house-registry';
 import type { HouseDef } from '../../../shared/config/house-registry';
-import { HOME_STYLES, homeStyleAmbient, roomSurfaces } from '../../../shared/config/home-style.config';
+import { HOME_STYLES, ambientAtHour, homeStyleAmbient, roomSurfaces } from '../../../shared/config/home-style.config';
 import type { HomeStyleDef } from '../../../shared/config/home-style.config';
 import { blockedYardCells, seedYardPlacements, yardOrigin } from './base-ground';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
@@ -2531,11 +2531,17 @@ export class PlotScene extends DistrictScene {
      * The room scene has no outdoor profile; only the surviving plot resumes.
      * A room that stays up also gets back the walk mode `leaveInterior`'s
      * `leaveRoom()` took down, on the terms `mountRoom` armed it.
+     *
+     * The lighting is suspended only once the fade has gone BLACK: suspending
+     * restores every tint to daylight, so doing it first drew the camp (or the
+     * yard pane) at noon for the whole fade at night (owner 2026-10-13).
      */
-    private async handoffInterior(...args: Parameters<typeof handoffRoom>): Promise<void> {
-        this.suspendOutdoorLighting();
+    private async handoffInterior(...[fade, ...rest]: Parameters<typeof handoffRoom>): Promise<void> {
         try {
-            await handoffRoom(...args);
+            await handoffRoom(async () => {
+                await fade();
+                this.suspendOutdoorLighting();
+            }, ...rest);
         } catch (error) {
             if (this.scene.isActive()) {
                 this.departing = false;
@@ -2882,7 +2888,9 @@ export class PlotScene extends DistrictScene {
      *
      * A swatch's or a rug's `light` wins; without one the room still has the
      * STRUCTURE's own (ticket #1583) — warm under canvas, cool under stone —
-     * and the room-effects light REPLACES that, it never stacks on it. The
+     * leaned a touch toward the hour outside as the room is staged
+     * (`ambientAtHour`), and the room-effects light REPLACES that, it never
+     * stacks on it, nor follows the clock. The
      * rectangle covers the wall face as well as the floor: light falls on
      * the whole room, not on the part you can walk on.
      */
@@ -2893,7 +2901,8 @@ export class PlotScene extends DistrictScene {
         // The yard is lit by the town's day and night (`stageRoom`), never by
         // a room's lamp or a style's warmth.
         if (!room || isOutdoorRoom(room)) return;
-        const tint = effects.light ? LIGHT_TINT[effects.light] : homeStyleAmbient(this.homeStyle().id);
+        const tint = effects.light ? LIGHT_TINT[effects.light]
+            : ambientAtHour(homeStyleAmbient(this.homeStyle().id), this.outdoorLightingFrame());
         if (tint.alpha <= 0) return;
         const faceAbove = WALL_FACE_PX - CELL_PX;
         const height = room.h * CELL_PX + faceAbove;
