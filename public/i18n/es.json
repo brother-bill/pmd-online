@@ -1703,12 +1703,10 @@
                 "empty": "No hay objetos equipables en la bolsa."
             },
             "party": {
-                "caption": "Equipo",
-                "label": "Tu equipo. Izquierda y derecha pasan de un miembro a otro; pulsa uno para ver sus acciones.",
-                "empty": "No hay nadie en el equipo."
+                "open_hint": "Un hueco libre en el equipo. Pulsa un Pokémon que descansa y elige «Unir al equipo» para ocuparlo."
             },
             "box": {
-                "label": "Pokémon en el almacén. Las flechas se mueven entre ellos; pulsa uno para ver sus acciones."
+                "label": "Tu equipo y después los Pokémon del almacén. Los huecos del equipo, enmarcados, encabezan cada página. Las flechas se mueven entre ellos; pulsa uno para ver sus acciones."
             },
             "cell": {
                 "name": "{{species}}, nivel {{level}}",
@@ -1722,6 +1720,7 @@
                 "anchor": "sostiene tu historia, no se puede liberar",
                 "selected": "marcado para liberar",
                 "unselected": "sin marcar",
+                "open_slot": "Hueco libre del equipo ({{slot}})",
                 "join": ", "
             },
             "detail": {
