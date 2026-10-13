@@ -2956,6 +2956,13 @@
             }
         },
         "home": {
+            "arrival": {
+                "1": "Make yourself at home! The tent is ours. The suspicious noises are probably also ours.",
+                "2": "Town is to the right. Follow that road east. Even we can manage that.",
+                "3": "Then we take on the world! Mysteries of the universe, your lost memories—the whole lot.",
+                "4": "Fine. But if the universe charges rent, you’re negotiating.",
+                "5": "Deal. Partners, from this doorstep to the end of the world!"
+            },
             "closed": {
                 "1": "A grass-grown road runs west out of the square. It ends at a dwelling plot the town has stopped mentioning, and it stays shut until Persian hands over the deed — which he does once the guild has taken your team in. Come back after the induction."
             },

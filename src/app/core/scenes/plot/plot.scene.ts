@@ -1,3 +1,6 @@
+import { HOME_ARRIVAL_BEAT } from '../../../shared/lib/story/home-arrival';
+import { PLOT_GRANT_BEAT } from '../../../shared/config/home.config';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { HomeRoomsDialogComponent, type HomeRoomsData } from '../../../shared/components/dialog/home-rooms-dialog/home-rooms-dialog.component';
 import { Injector, effect, inject, signal, untracked } from '@angular/core';
 import type { EffectRef } from '@angular/core';
@@ -867,6 +870,50 @@ export class PlotScene extends DistrictScene {
             this.events.off('update', updateYardWalkerDepth);
             this.events.off('update', watchVisitHost);
         });
+        await this.maybePlayHomeArrival();
+    }
+
+    /** First sight of our base; visits and interiors never consume this beat. */
+    private async maybePlayHomeArrival(): Promise<void> {
+        if (this.roomScene || this.visits.readOnly()) return;
+        if (!(await this.storyState.hasBeat(PLOT_GRANT_BEAT))) return;
+        if (await this.storyState.hasBeat(HOME_ARRIVAL_BEAT)) return;
+        const script = await this.buildStoryScript('original');
+        if (!script || !this.scene.isActive()) return;
+        const visit = this.stagingGeneration;
+        // Ready normally precedes the district fade. This scene needs its ground visible.
+        this.cameras.main.setAlpha(1);
+        this.cameras.main.fadeIn(400, 0, 0, 0);
+        let finished = false;
+        await this.runStoryScene(script, [script.cast.hero.dexNo, script.cast.partner.dexNo], async () => {
+            const stage = this.sceneStage!;
+            const road = this.exitRects.get('hub');
+            const here = this.player.sprite;
+            const partner = await stage.spawn(script.cast.partner.species,
+                { x: here.x - CELL_PX, y: here.y },
+                { facing: 'right', variant: spriteVariantFor(script.cast.partner) });
+            await this.sayStory([script.partner('story.home.arrival.1', 'Happy')]);
+            // Stop just inside the east exit: the pointing actor does not leave the map.
+            const point = road
+                ? { x: road.x - CELL_PX, y: road.y + road.h / 2 }
+                : { x: this.spawnPoint.x, y: this.spawnPoint.y };
+            if (partner) {
+                await partner.walkTo(point);
+                partner.face('right');
+            }
+            await this.sayStory([
+                script.partner('story.home.arrival.2'),
+                script.partner('story.home.arrival.3', 'Determined'),
+                script.hero('story.home.arrival.4'),
+                script.partner('story.home.arrival.5', 'Happy'),
+            ]);
+            finished = true;
+        }, [script.cast.hero.species, script.cast.partner.species].map(species => ({
+            species, animations: CUTSCENE_WALK_ANIMATIONS,
+        })));
+        if (finished && this.scene.isActive() && visit === this.stagingGeneration) {
+            await this.recordStoryBeat(null, HOME_ARRIVAL_BEAT);
+        }
     }
 
     /** Is this cell inside the room on screen? */

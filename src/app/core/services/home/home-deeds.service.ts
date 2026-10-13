@@ -87,6 +87,15 @@ export class HomeDeedsService {
         return true;
     }
 
+    /** Tutorial reward handoff: grant before routing to PlotScene, then open the road.
+     * Retrying an interrupted handoff must never replace an upgraded home.
+     */
+    async grantTutorialPlot(): Promise<void> {
+        if ((await this.ownedTier()) < 0) await this.grantPlot();
+        await this.story.markBeat(PLOT_GRANT_BEAT);
+        this.sync.markDirty();
+    }
+
     /**
      * Stamp the campsite (home.config tier 0) — Persian's gift, the moment
      * the `square.plot` scene ends.

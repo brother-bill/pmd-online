@@ -61,6 +61,8 @@ export interface StoryBeatDef {
     home: StoryBeatHome;
     /** Moments this beat may be PUSHED at. Default: hub entry. */
     pushAt?: readonly StoryMomentKind[];
+    /** Cold start may place the player in the plaza when this beat is selected. */
+    spawn?: 'plaza';
     /**
      * Qualifying moments the beat waits at its home before it pushes.
      * 0 (the default) = pushes at the first opportunity, which is what every

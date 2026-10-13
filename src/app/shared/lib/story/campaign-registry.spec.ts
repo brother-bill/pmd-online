@@ -137,6 +137,7 @@ describe('Act 1 on the registry (doc 35 §4)', () => {
      */
     const SHIPPED_ACT1_BEATS = [
         'act1.awakening',
+        'home.arrival',
         'act1.bidoof',
         'act1.alakazam-sighting',
         'act1.guild-induction',

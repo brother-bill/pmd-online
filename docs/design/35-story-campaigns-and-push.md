@@ -404,3 +404,30 @@ shipping claim.
 Every one of them is inside `story`, which is a freeform object in the RxDB
 profile schema and a passthrough object in the save contract. Adding another row
 to this table costs nothing.
+
+## Home arrival and cold starts (2026-10-13)
+
+At the tutorial reward handoff, call `HomeDeedsService.grantTutorialPlot()`
+then transition to `Scenes.Plot`. The grant writes tier 0 only when no tier
+exists and records `square.plot`, keeping the existing road and campsite gates
+open without requiring the charter or a late-game clear. The starter-line tent
+continues to come from the house registry. The beach/tutorial handoff wiring is
+owned separately; until it lands, the existing `square.plot` grant is the entry.
+
+On the owner's outdoor plot, the original partner welcomes the hero, walks to
+the map's east road and points toward town. `home.arrival` is recorded only
+when the scene finishes. Visiting another base or entering an interior cannot
+consume it. Old saves with no plot still receive Persian's `square.plot` scene
+and the west road's closed line; new tutorial grants already carry that beat.
+
+After `home.arrival`, the main menu cold-starts on the plot. Dungeon returns
+keep their existing destinations. A beat can explicitly declare `spawn: 'plaza'`
+when its scene should open on arrival in town. The menu previews the normal
+`hub-enter` selection with the current gates, priorities, patience, deferrals
+and rest window. If the selected beat requests the plaza, it starts in the
+square at `spawnDefault` (`from: 'plaza'`). This preview never writes counters,
+dismisses a summons, or marks a beat. The real hub entry remains the scheduler.
+The Alakazam sighting, bell vignette, charter and legacy plot grant declare this
+option. Other pushed summons keep their usual hub-entry opportunities: walking
+east from home raises the same square moment, and Guild Grounds still raises
+its own district moment. Merely starting on the plot raises neither moment.
