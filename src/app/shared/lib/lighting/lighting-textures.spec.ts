@@ -1,7 +1,10 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
 import {
-    acquireDuskTexture, acquireGlowTexture, acquireWindowTexture, LightingTextureCache, lightingCache,
+    acquireDuskTexture, acquireGlowTexture, acquireWindowTexture, LightingTextureCache, lightingCache, TEXTURE_FILTER,
 } from './lighting-textures';
 import type { DerivedResource } from './lighting.types';
 import { canvasFixture, managerFixture, textureFixture } from './lighting-test-fixtures';
@@ -55,6 +58,19 @@ describe('derived texture budget', () => {
         const late = resource(8); finish(late); expect(await pending.ready).toBeNull(); expect(late.destroy).toHaveBeenCalledOnce();
     });
 });
+describe('texture filter', () => {
+    // The module imports Phaser for types only, so its filter numbers are
+    // spelled out — and were once spelled backwards (`setFilter(0)` as
+    // NEAREST). Read them from Phaser's own source, not from a mock.
+    it('spells LINEAR and NEAREST the way Phaser numbers them', () => {
+        const appRoot = ['.', 'apps/pmd-online'].map(path => join(process.cwd(), path))
+            .find(root => existsSync(join(root, 'src/app/shared/lib/lighting')))!;
+        const phaser = createRequire(join(appRoot, 'package.json')).resolve('phaser/package.json');
+        const source = readFileSync(join(phaser, '..', 'src/textures/const.js'), 'utf8');
+        expect(Number(/\bLINEAR:\s*(\d+)/.exec(source)?.[1])).toBe(TEXTURE_FILTER.linear);
+        expect(Number(/\bNEAREST:\s*(\d+)/.exec(source)?.[1])).toBe(TEXTURE_FILTER.nearest);
+    });
+});
 describe('lighting canvas baking', () => {
     it('bakes one copy per source, preserves atlas trim/pivot/rotation and explicit BASE', async () => {
         const manager = managerFixture(), canvas = canvasFixture(), source = textureFixture();
@@ -70,7 +86,9 @@ describe('lighting canvas baking', () => {
         expect(baked?.texture.get('walk')).toMatchObject({ cutX: 1, cutY: 2, cutWidth: 3, cutHeight: 4,
             x: 2, customPivot: true, pivotX: 0.3, pivotY: 0.8, rotated: true, customData: { semantic: 'walk' } });
         expect(baked?.texture.get('walk').source).toBe(baked?.texture.source[0]);
-        expect(baked?.texture.setFilter).toHaveBeenCalledWith(0);
+        // The twin is drawn over pixel art frame for frame: NEAREST, or its
+        // soft edge is added over the day draw as a pale fringe.
+        expect(baked?.texture.setFilter).toHaveBeenCalledWith(TEXTURE_FILTER.nearest);
         lease.release(); other.release(); lightingCache(manager).destroy();
         expect(canvas.canvases[0].width).toBe(0);
     });
@@ -80,8 +98,10 @@ describe('lighting canvas baking', () => {
         const baked = await window.ready;
         expect(baked).toMatchObject({ x: 2, y: 2, bytes: 3 * 4 * 8 });
         expect(canvas.canvases[0].width).toBe(0); // temporary readback released
+        expect(baked?.texture.setFilter).toHaveBeenCalledWith(TEXTURE_FILTER.nearest);
         const bloom = acquireGlowTexture(manager, canvas.make), pool = acquireGlowTexture(manager, canvas.make);
         expect(await bloom.ready).toBe(await pool.ready);
+        expect((await bloom.ready)?.texture.setFilter).toHaveBeenCalledWith(TEXTURE_FILTER.linear);
         expect(canvas.read).toHaveBeenCalledTimes(1); // radial bake needs no readback
         window.release(); bloom.release(); pool.release(); lightingCache(manager).destroy();
     });

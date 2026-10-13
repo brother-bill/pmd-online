@@ -82,9 +82,12 @@ describe('square night regressions', () => {
         expect(painting.tintTopLeft).toBe(0xffffff);
     });
 
-    it('removes only the two pale-fringed beds in front of Persian', () => {
-        expect(HUB_AMBIENT_PROPS.some(p => p.x === 611 && p.y === 305)).toBe(false);
-        expect(HUB_AMBIENT_PROPS.some(p => p.x === 683 && p.y === 289)).toBe(false);
-        expect(HUB_AMBIENT_PROPS.some(p => p.x === 294 && p.y === 272)).toBe(true);
+    it('keeps the beds the owner cut out of the square', () => {
+        // Persian's two (the night fringe), then the yellow and red beds on
+        // the fence south of the TM counter (owner, 2026-10-13).
+        for (const [x, y] of [[611, 305], [683, 289], [294, 272], [333, 267]]) {
+            expect(HUB_AMBIENT_PROPS.some(p => p.x === x && p.y === y), `${x},${y}`).toBe(false);
+        }
+        expect(HUB_AMBIENT_PROPS.some(p => p.x === 240 && p.y === 245)).toBe(true);
     });
 });

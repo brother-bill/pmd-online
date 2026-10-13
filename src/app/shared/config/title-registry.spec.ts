@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+    BOOT_WORDMARK,
+    BOOT_WORDMARK_2X,
+    BOOT_WORDMARK_VERSION,
+    bootWordmarkPath,
     TITLE_INTRO_VIDEO,
     TITLE_INTRO_VIDEO_VERSION,
     capturePaintingPath,
@@ -63,5 +67,19 @@ describe('the title screen loop and the slow-network rule', () => {
     it('keeps the film where the browser reports nothing (Safari, Firefox)', () => {
         expect(shouldSkipIntroForNetwork(undefined)).toBe(false);
         expect(shouldSkipIntroForNetwork({})).toBe(false);
+    });
+});
+
+describe('bootWordmarkPath', () => {
+    it('asks a 1080p-class screen for the 1x file and a denser one for the 2x', () => {
+        expect(bootWordmarkPath(1)).toBe(`${BOOT_WORDMARK}?v=${BOOT_WORDMARK_VERSION}`);
+        expect(bootWordmarkPath(1.04)).toBe(`${BOOT_WORDMARK}?v=${BOOT_WORDMARK_VERSION}`);
+        expect(bootWordmarkPath(1.33)).toBe(`${BOOT_WORDMARK_2X}?v=${BOOT_WORDMARK_VERSION}`);
+        expect(bootWordmarkPath(2)).toBe(`${BOOT_WORDMARK_2X}?v=${BOOT_WORDMARK_VERSION}`);
+    });
+
+    it('lives under the hand-managed feature/ui/ prefix', () => {
+        expect(BOOT_WORDMARK).toBe('feature/ui/wordmark.png');
+        expect(BOOT_WORDMARK_2X).toBe('feature/ui/wordmark@2x.png');
     });
 });

@@ -208,6 +208,7 @@
         "title": "ワールドマップ",
         "list": "ワールドマップ、全{{total}}か所",
         "close": "マップを閉じる",
+        "loading": "マップを読み込み中…",
         "routes": "ルート{{count}}本",
         "node_name": "、{{name}}。{{details}}",
         "short": {
@@ -6002,6 +6003,32 @@
         "results": {
             "lootStored": "📦 どうぐばこが いっぱいなので 倉庫へ おくった:",
             "lootOwed": "🧺 あきが ないので ひろばで まっている:"
+        },
+        "reward": {
+            "thanks": {
+                "client": {
+                    "1": "{{player}}、ほんとうにありがとう！ これはきみたちのチームに！"
+                },
+                "rescued": {
+                    "1": "さ、さがしにきてくれて……ありがとう！"
+                },
+                "rescue": {
+                    "1": "こんなところまで来てくれたなんて…… ありがとう、{{player}}！",
+                    "2": "このことはずっとわすれないよ。お礼に、これを受け取って。"
+                }
+            },
+            "handout": {
+                "item": "{{giver}}からのお礼：{{item}}！",
+                "items": "{{giver}}からのお礼：{{item}} x{{count}}！",
+                "money": "{{giver}}からのお礼：{{amount}}ポケ！",
+                "rp": "{{giver}}がチームをみとめてくれた：ランクポイント{{amount}}！"
+            },
+            "handout_anon": {
+                "item": "チームへのお礼：{{item}}！",
+                "items": "チームへのお礼：{{item}} x{{count}}！",
+                "money": "チームへのお礼：{{amount}}ポケ！",
+                "rp": "チームはランクポイントを{{amount}}かくとく！"
+            }
         }
     },
     "species": {
@@ -7609,7 +7636,7 @@
     },
     "title": {
         "game": "PMD Online",
-        "credits": "クレジットは{{settings}}から",
+        "byline": "{{author}} と なかまたち",
         "footer": "Fan project · Pokémon © Nintendo / Creatures / GAME FREAK",
         "boot": {
             "assets": "Loading…",

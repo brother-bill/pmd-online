@@ -100,6 +100,59 @@ export function titleScreenPosterPath(): string {
     return `${TITLE_SCREEN_POSTER}?v=${TITLE_SCREEN_VIDEO_VERSION}`;
 }
 
+/**
+ * The boot wordmark (doc 40 §1.1, 2026-10-13): the film's PMD Online mark on
+ * its own, transparent, for the loading screen. Cut from the film's logo
+ * render by `scripts/export-boot-wordmark.sh`, at 1x and 2x of its drawn
+ * width; `feature/` is the hand-managed CDN prefix, so these 404 until the
+ * owner uploads them, and that is an ordinary outcome: the splash's inline
+ * copy (`index.html`, the 1x size as WebP) stands in, and with neither the
+ * loading screen prints `title.game`.
+ *
+ * Same cache-busting rule as the films: bump the version with every upload.
+ */
+export const BOOT_WORDMARK = 'feature/ui/wordmark.png';
+export const BOOT_WORDMARK_2X = 'feature/ui/wordmark@2x.png';
+export const BOOT_WORDMARK_VERSION = '2026-10-13.1';
+/** The CDN copy, loaded by BootScene. */
+export const BOOT_WORDMARK_KEY = 'bootWordmark';
+/** The splash's inline copy, lifted off its already-decoded `<img>`. */
+export const BOOT_WORDMARK_INLINE_KEY = 'bootWordmarkInline';
+
+/**
+ * Where the mark sits, in design px (1920×1080, x centred). `index.html`'s
+ * splash places its copy at the same numbers, so the hand-over from the DOM
+ * to the canvas is one picture; `index.html`'s spec holds the two together.
+ * 560 wide is the 1x file's width; 1370:1081 is the mark's own aspect.
+ */
+export const BOOT_WORDMARK_WIDTH = 560;
+export const BOOT_WORDMARK_Y = 420;
+/** The loading screen's night blue, behind the splash's stage and the canvas alike. */
+export const BOOT_BACKGROUND = '#0b0d1c';
+/**
+ * The soft light behind the mark: radius in design px, same centre, and the
+ * gradient's stops — the canvas's `createRadialGradient` and the splash's
+ * CSS `radial-gradient` both take exactly these.
+ */
+export const BOOT_GLOW_RADIUS = 600;
+export const BOOT_GLOW_STOPS: readonly (readonly [number, string])[] = [
+    [0, 'rgba(64, 58, 128, 0.55)'],
+    [0.55, 'rgba(64, 58, 128, 0.18)'],
+    [1, 'rgba(64, 58, 128, 0)'],
+];
+
+/**
+ * Which file a screen this dense wants: the 2x one once a design px covers
+ * more than one device px. `devicePixels` is device px per design px — the
+ * canvas's render scale, or `devicePixelRatio` × the FIT scale before the
+ * canvas has measured itself. The 1.05 keeps a window a few px over 1080p on
+ * the small file.
+ */
+export function bootWordmarkPath(devicePixels: number): string {
+    const file = devicePixels > 1.05 ? BOOT_WORDMARK_2X : BOOT_WORDMARK;
+    return `${file}?v=${BOOT_WORDMARK_VERSION}`;
+}
+
 /** The subset of the Network Information API this reads (Chromium only; absent elsewhere). */
 interface NetworkHints {
     saveData?: boolean;

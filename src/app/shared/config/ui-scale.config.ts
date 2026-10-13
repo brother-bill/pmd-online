@@ -271,6 +271,34 @@ export const UI_DIALOG_WIDTH_FRACTION = 0.96;
 export const UI_DIALOG_HEIGHT_FRACTION = 0.92;
 
 /**
+ * The phone layout's edge, in real viewport px: a screen this short (a phone
+ * held sideways: 480x320, 800x480, 844x390) or this narrow (a phone held
+ * upright) is a phone, whatever its pointer is. Both bounds sit between the
+ * largest phone and the smallest window `ui-scale.config.spec.ts` treats as
+ * a desktop (960x540), so a short desktop window lays out like a phone too.
+ * That is the point: it is the screen's size that runs out, not the device.
+ *
+ * What switches on it: the compact story box (one line, the face docked at
+ * `STORY_PORTRAIT.compactSize`, capped at `UI_PHONE_STORY_BOX_FRACTION` of
+ * the screen) and the dungeon HUD's corners folding away during a scripted
+ * scene (owner playtest 2026-10-07: on a 480x320 phone the boss's story box
+ * covered 54% of the canvas and the HUD's corners half of what was left).
+ * A media query is evaluated against the viewport, untouched by the pane's
+ * zoom, so no `--ui-dialog-zoom-inv` correction applies to it.
+ */
+export const UI_PHONE_MAX_SHORT_SIDE_PX = 500;
+export const UI_PHONE_LAYOUT_QUERY =
+    `(max-height: ${UI_PHONE_MAX_SHORT_SIDE_PX}px), (max-width: ${UI_PHONE_MAX_SHORT_SIDE_PX}px)`;
+
+/** `UI_PHONE_LAYOUT_QUERY` as arithmetic, for code that stages a screen it is not on. */
+export function isPhoneLayout(viewportWidth: number, viewportHeight: number): boolean {
+    return viewportHeight <= UI_PHONE_MAX_SHORT_SIDE_PX || viewportWidth <= UI_PHONE_MAX_SHORT_SIDE_PX;
+}
+
+/** The most of the screen's HEIGHT the compact story box may take. */
+export const UI_PHONE_STORY_BOX_FRACTION = 0.35;
+
+/**
  * `share` of the frame's height cap as a CSS length, for use INSIDE a
  * dialog pane: the same `92dvh x --ui-dialog-zoom-inv` expression the frame
  * caps itself with, so it is authored px and follows the real viewport.

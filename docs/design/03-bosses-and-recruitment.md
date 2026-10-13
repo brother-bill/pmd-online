@@ -36,6 +36,18 @@ combat starts on the same turn engine.
   opens. When the scene ends it eases back to the leader and the dungeon's
   zoom, and only then does input open. Under Reduce motion it cuts instead
   of easing. It is per-client, and nothing about it goes on the wire.
+  Under the final white the party settles into its combat slots (co-op
+  warps the hero up to two tiles), and the camera frames the hero's slot
+  first: the whole cast, else the boss and the hero, else the hero alone.
+  It then holds that frame against the warp's own camera move until it
+  eases home.
+- **On a phone** (`UI_PHONE_LAYOUT_QUERY`: a screen 500 px or less on
+  either side, 2026-10-13) the story box is compact. It is one line, with
+  a 40px face docked on its left and the name over the text, and it is
+  never more than 35% of the screen's height; a longer line scrolls. The
+  dungeon HUD's corners also fold away for the scene. On a 480x320 phone
+  the box and its face covered 54% of the canvas; the compact box covers 31%.
+  Every phone now frames Bidoof and a solo hero together.
   `boss-scene-framing.spec.ts` stages every registry floor on six screens
   and pins what each one shows (`src/testing/goldens/boss-scene-framing.golden.json`).
 
