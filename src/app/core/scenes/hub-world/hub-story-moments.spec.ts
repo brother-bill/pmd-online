@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { HubWorldScene } from './hub-world.scene';
+import { Scenes } from '../../../shared/enums/scenes';
 import { fakeStoryDirector } from '../../../../testing/fake-story-director';
 
 /**
@@ -19,7 +20,6 @@ import { fakeStoryDirector } from '../../../../testing/fake-story-director';
  */
 
 const BODIES = [
-    'playAwakening',
     'playTeamAlakazam',
     'playVignetteBell',
     'playCharter',
@@ -60,6 +60,7 @@ function makeScene(
         storyDirector: director,
         storyState: {
             hasBeat: async (beat: string) => director.beats.has(beat),
+            cast: async () => (options.cast === false ? null : script.cast),
             markBeat: vi.fn(async (beat: string) => {
                 marked.push(beat);
                 director.beats.add(beat);
@@ -76,6 +77,7 @@ function makeScene(
         homeDeeds: { grantPlot: stubs.grantPlot },
         openPlotRoad: stubs.openPlotRoad,
         guildLineCursor: 0,
+        transitionTo: vi.fn(async () => undefined),
         ...Object.fromEntries(
             BODIES.map(name => [name, vi.fn(async () => void bodies.push(name))]),
         ),
@@ -92,43 +94,53 @@ const enterSquare = (scene: HubWorldScene) => call(scene, 'maybePlayStoryCutscen
 const openGuild = (scene: HubWorldScene) => call(scene, 'openGuildStation');
 
 describe('HubWorldScene hub-enter moment — the square beats', () => {
-    it('raises a bare hub-enter and plays the awakening through the director', async () => {
-        const { scene, director, marked, bodies } = makeScene();
+    it('sends a save that owes the cold open to the beach, and plays nothing here', async () => {
+        const { scene, director, marked, bodies } = makeScene({ cleared: ['tiny-woods'] });
 
-        await enterSquare(scene);
+        expect(await enterSquare(scene)).toBe('act1.awakening');
 
-        expect(director.moments).toEqual([{ kind: 'hub-enter' }]);
-        expect(bodies).toEqual(['playAwakening']);
-        expect(director.playedIds()).toEqual(['act1.awakening']);
+        // Not even asked: the director is the beach's to raise
+        // (`BeachIntroScene`), and the team-name prompt waits for an entry
+        // that stays.
+        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.BeachIntro, expect.any(Function));
+        expect(director.moments).toEqual([]);
+        expect(bodies).toEqual([]);
         expect(marked).toEqual([]);
+    });
+
+    it('is never handed the awakening by the director, even unplayed', async () => {
+        // Its home is the beach and it is never pushed: a square that asked
+        // on a save that owes it would be told nothing at all.
+        const { director } = makeScene();
+        const answer = await director.moment({ kind: 'hub-enter' });
+        expect(answer.due).toBeNull();
     });
 
     it('plays Act 1 and the square in the old order, one beat per entry', async () => {
         const { scene, director, marked, bodies } = makeScene({
+            held: ['act1.awakening'],
             cleared: ['tiny-woods', 'mt-blaze'],
         });
 
-        for (let entry = 0; entry < 4; entry++) await enterSquare(scene);
+        for (let entry = 0; entry < 3; entry++) await enterSquare(scene);
         // The induction is the desk's, not the square's (next describe).
         director.beats.add('act1.guild-induction');
         for (let entry = 0; entry < 3; entry++) await enterSquare(scene);
 
         expect(bodies).toEqual([
-            'playAwakening',
             'playTeamAlakazam',
             'playVignetteBell',
             'playCharter',
             'playPlotGrant',
         ]);
         expect(director.playedIds()).toEqual([
-            'act1.awakening',
             'act1.alakazam-sighting',
             'act1.vignette-bell',
             'square.charter',
             'square.plot',
         ]);
         expect(marked).toEqual([]);
-        expect(director.moments).toHaveLength(7);
+        expect(director.moments).toHaveLength(6);
     });
 
     it('keeps the side effects each beat had: flag, Team Log, plot deed', async () => {
@@ -180,7 +192,7 @@ describe('HubWorldScene hub-enter moment — the square beats', () => {
         await enterSquare(scene);
         await enterSquare(scene);
 
-        // No awakening, bell or plot (they need the Partner), and the two
+        // No cold open, bell or plot (they need the Partner), and the two
         // leader-cast scenes are not held back behind them.
         expect(bodies).toEqual(['playTeamAlakazam', 'playCharter']);
         expect(marked).toEqual(['act1.alakazam-sighting', 'square.charter']);

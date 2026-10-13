@@ -400,7 +400,7 @@
                 "cafe-three-stars": "Consigue 3★ en tres días de una temporada en el Café de Spinda",
                 "cafe-day-10": "Completa el día 10 en el Café de Spinda",
                 "cafe-remix": "Completa una temporada Remix en el Café de Spinda",
-                "wares": "Se vende en el estante de Vestuario de Kecleon Mercancías",
+                "wares": "Se vende en el estante de Vestuario del Bazar de Sudowoodo",
                 "craft": "Se fabrica en: {{station}}. Lo enseña un pergamino de receta"
             },
             "knit-beanie": "Gorro de punto con pompón",
@@ -571,6 +571,48 @@
                     "no": {
                         "1": "Buena suerte."
                     }
+                }
+            },
+            "intro": {
+                "coldopen": {
+                    "1": "Olas. Muy cerca.",
+                    "2": "Viento, frío y salado. No amaina.",
+                    "3": "A lo lejos, algo grita. Luego, nada.",
+                    "4": "Tic… tac… Algo está contando. Lleva mucho tiempo haciéndolo.",
+                    "5": "Buscas un recuerdo. El que sea. …No hay nada."
+                },
+                "find": {
+                    "1": "Anda. Hay un {{player}} en mi playa.",
+                    "2": "Oye. ¡OYE! ¿Respiras? Más te vale. No pienso cargar contigo."
+                },
+                "wake": {
+                    "1": "Mmm… cinco minutitos más…",
+                    "2": "Llevas boca abajo en la arena desde que llegué. ESOS eran tus cinco minutos."
+                },
+                "awe": {
+                    "1": "…Hala.",
+                    "2": "¿Qué? Es el mar. Hace eso todas las tardes.",
+                    "3": "¿Dónde… estoy?",
+                    "4": "En la playa. Arena, agua, tú. Sigue el ritmo."
+                },
+                "who": {
+                    "1": "¿Y tú quién eres? ¿De dónde has salido?",
+                    "2": "Soy… Soy…",
+                    "3": "…No lo sé.",
+                    "4": "¿No sabes ni cómo te LLAMAS?",
+                    "5": "No sé nada. Está todo… en blanco.",
+                    "6": "Vaya. El mar te ha lavado la cabeza."
+                },
+                "names": {
+                    "1": "Bueno, yo soy {{partner}}. ¿Ves? Fácil. Así funcionan los nombres.",
+                    "2": "Y tú tienes pinta de {{player}}, así que ya eres {{player}}.",
+                    "3": "{{player}}… Vale. Puedo apañarme con {{player}}.",
+                    "4": "¡Genial! De nada.",
+                    "5": "No te he dado las gracias.",
+                    "6": "Ibas a hacerlo."
+                },
+                "leave": {
+                    "1": "Venga, el pueblo está por aquí. Intenta no caerte otra vez."
                 }
             },
             "alakazam": {
@@ -886,7 +928,8 @@
                 "party": "Jugar juntos",
                 "team": "Registro del equipo",
                 "guild": "Gremio de los Fareros",
-                "appraisal": "Xatu"
+                "appraisal": "Xatu",
+                "wareshop": "Bazar de Sudowoodo"
             },
             "restaurant": {
                 "name": "Café de Spinda",
@@ -2045,9 +2088,6 @@
                 "door": "Tu puerta",
                 "inside": {
                     "tent": "Lona, un saco de dormir, una lámpara y un suelo de tierra apisonada. Por ahora esto es todo: una tienda te da cobijo, pero no admite muebles ni compañeros de casa, así que aquí todavía no hay nada que colocar. Decorar empieza por las paredes: el banco de Persian vende la escritura de la cabaña, pagada con dinero ahorrado en el banco, y la cabaña es la primera habitación donde puedes poner algo."
-                },
-                "wares": {
-                    "label": "Bazar de Kecleon"
                 }
             },
             "persian": {
@@ -2434,7 +2474,7 @@
                 "floor-set": "Suelo renovado con {{item}}.",
                 "swatch-locked": "Todavía no tienes la muestra {{item}}.",
                 "no-swatch-outdoors": "Al cielo no se le puede poner papel pintado.",
-                "palette-empty": "Aún no tienes muebles. La prima de Kecleon tiene un mostrador en la plaza.",
+                "palette-empty": "Aún no tienes muebles. Sudowoodo los vende en la plaza, junto al seto del camino del este.",
                 "swatches-empty": "Aún no tienes muestras. Supera una mazmorra y el mostrador del bazar te venderá sus paredes.",
                 "art-pending": "sin ilustración",
                 "row-label": "{{item}}, {{layer}}, tienes {{count}}",
@@ -2690,7 +2730,7 @@
                     "done": "Cosechas el bancal maduro y vuelves a plantarlo."
                 },
                 "water": {
-                    "no-can": "Ahuecas las manos, lo piensas mejor y te detienes. Esto necesita una regadera: la prima de Kecleon guarda una en el estante de las semillas.",
+                    "no-can": "Ahuecas las manos, lo piensas mejor y te detienes. Esto necesita una regadera: Sudowoodo las vende, aunque preferiría que nunca usaras una cerca de él.",
                     "already": "Esta ya ha bebido hoy. La tierra sigue oscura; déjala hasta mañana."
                 },
                 "roll": {
@@ -2701,7 +2741,7 @@
                     "wilted": "Una flor se ha puesto gris por los bordes. Tres días sin agua hacen eso; uno más y se pierde.",
                     "died": "Donde había una flor hay un manchón de malas hierbas. Pasó demasiado tiempo seca.",
                     "hybrid": "Una flor rara, y la primera de su clase aquí. La voz corre: te esperan entradas en el Patio de Juegos.",
-                    "set-complete": "Ese es cada color de una misma flor, todos cultivados aquí. La prima de Kecleon ya tendrá la variedad silvestre en el estante.",
+                    "set-complete": "Ese es cada color de una misma flor, todos cultivados aquí. Sudowoodo ya tendrá la variedad silvestre en el estante.",
                     "quiet": "El jardín está tal y como lo dejaste. Anoche no bebió nadie, así que nada ha cambiado."
                 }
             },
@@ -2709,18 +2749,18 @@
                 "title": "¿Qué terreno?",
                 "intro": {
                     "free": "Persian: «La escritura está firmada, miau. Ahora dime: ¿dónde lo quieres? La primera elección corre de mi cuenta».",
-                    "paid": "Kecleon: «¿Mudar la base entera? {{price}} Pokés, y estará en pie por la mañana»."
+                    "paid": "Sudowoodo: «¿Mudar la base entera? {{price}} Pokés, y estará en pie por la mañana. Con raíces y todo»."
                 },
                 "here": "(estás aquí)",
                 "close": "Dejarlo donde está",
                 "pond-elsewhere": "Aquí no hay agua: Whiscash conserva su muelle en el Embarcadero.",
-                "too-poor": "Kecleon: «¡Te faltan unos cuantos Pokés, amigo!»",
+                "too-poor": "Sudowoodo: «¡Te faltan unos cuantos Pokés, amigo!»",
                 "failed": "Algo salió mal: tu base sigue exactamente donde estaba.",
                 "ware": {
                     "name": "Cambio de terreno",
                     "info": "Muda la base entera a otro campamento. Tu casa, tu patio y todo lo que hay en él se van contigo. Hoy estás en {{ground}}.",
-                    "kept": "Kecleon: «Te quedas, entonces. Muy sensato».",
-                    "moved": "Kecleon: «¡Mudado! Cuidado con el escalón: ahora es {{ground}}»."
+                    "kept": "Sudowoodo: «Te quedas, entonces. Muy sensato. Yo tampoco me muevo nunca».",
+                    "moved": "Sudowoodo: «¡Mudado! Cuidado con el escalón: ahora es {{ground}}»."
                 },
                 "forest": {
                     "name": "Claro del bosque",
@@ -3601,7 +3641,7 @@
                 "name": "Kecleon (Piedras)"
             },
             "wareshop": {
-                "name": "Kecleon (Artículos)"
+                "name": "Sudowoodo"
             },
             "storage": {
                 "name": "Kangaskhan"
@@ -3648,11 +3688,6 @@
                 "1": "¡DÍA DE MERCADO! ¡Todo fresco! ¡Todo a ochenta!",
                 "2": "Todo está a ochenta todos los días, hermano.",
                 "3": "Con el cartel puesto, no. El cartel lo convierte en un acontecimiento."
-            },
-            "kecleon-rugs": {
-                "1": "Primo. Tus bayas están encima de mis alfombras.",
-                "2": "Tus alfombras están debajo de mis bayas. Fíjate en la diferencia.",
-                "3": "…Las alfombras estaban aquí el martes. Me acuerdo del martes."
             },
             "kecleon-stones": {
                 "1": "Megapiedras. Muy raras, muy pesadas y no a ochenta. Aquí nada está a ochenta.",
@@ -3789,6 +3824,15 @@
                 "1": "Le devolvieron a un Bidoof los ahorros de toda su vida, cielo. Sin que nadie se lo pidiera.",
                 "2": "…Financieramente, eso es una catástrofe.",
                 "3": "Lo he archivado como un abono. Lo he decidido yo."
+            },
+            "sudowoodo-watering": {
+                "1": "Tienes las hojas un poco secas, cielo. Voy a por una regadera.",
+                "2": "NO riegues el árbol. El árbol está bien. El árbol es un árbol.",
+                "3": "…La mayoría de los árboles no lo dicen, cielo."
+            },
+            "sudowoodo-tree": {
+                "1": "…Frus, frus. Ha sido el viento. Aquí no hay más que un árbol normal que vende sillas.",
+                "2": "Todas las sillas de mi estante son de madera de verdad. Yo también. Pregunta a quien quieras, pero sin regadera."
             }
         },
         "grant": {
@@ -3976,27 +4020,27 @@
             },
             "swatches": {
                 "wallpaper": {
-                    "none-cleared": "Kecleon: «¿Papel pintado? Supera una mazmorra y tráeme su recuerdo: así se hace un papel pintado.»",
-                    "none-here": "Kecleon: «Ninguno de los lugares que has superado da para un papel pintado. ¡Supera uno nuevo y tráeme su recuerdo!»"
+                    "none-cleared": "Sudowoodo: «¿Papel pintado? Supera una mazmorra y tráeme su recuerdo: así se hace un papel pintado.»",
+                    "none-here": "Sudowoodo: «Ninguno de los lugares que has superado da para un papel pintado. ¡Supera uno nuevo y tráeme su recuerdo!»"
                 },
                 "floor": {
-                    "none-cleared": "Kecleon: «Aún no tengo nada para el suelo. Supera una mazmorra y tráeme su recuerdo: así se hace un suelo.»",
-                    "none-here": "Kecleon: «Ninguno de los lugares que has superado da para un suelo. ¡Supera uno nuevo y tráeme su recuerdo!»"
+                    "none-cleared": "Sudowoodo: «Aún no tengo nada para el suelo. Supera una mazmorra y tráeme su recuerdo: así se hace un suelo.»",
+                    "none-here": "Sudowoodo: «Ninguno de los lugares que has superado da para un suelo. ¡Supera uno nuevo y tráeme su recuerdo!»"
                 }
             },
-            "loading": "Kecleon está colocando el género…",
+            "loading": "{{keeper}} está colocando el género…",
             "refresh": {
                 "button": "Renovar ({{cost}})",
-                "aria": "Renovar el género de Kecleon por {{cost}} Poké — quedan {{left}} hoy",
+                "aria": "Renovar el género de {{keeper}} por {{cost}} Poké — quedan {{left}} hoy",
                 "none": "No quedan renovaciones",
-                "none-aria": "No quedan renovaciones hoy — Kecleon repone mañana",
-                "spent": "Kecleon: «Ya te he enseñado todo lo que tengo hoy, amigo. ¡Vuelve mañana!»",
-                "short": "Kecleon: «¡Te faltan unos Poké, amigo!»",
-                "failed": "Kecleon: «Eso no ha funcionado. ¡Inténtalo otra vez!»",
-                "done": "Kecleon: «¡Acaba de llegar género nuevo!»"
+                "none-aria": "No quedan renovaciones hoy — {{keeper}} repone mañana",
+                "spent": "{{keeper}}: «Ya te he enseñado todo lo que tengo hoy, amigo. ¡Vuelve mañana!»",
+                "short": "{{keeper}}: «¡Te faltan unos Poké, amigo!»",
+                "failed": "{{keeper}}: «Eso no ha funcionado. ¡Inténtalo otra vez!»",
+                "done": "{{keeper}}: «¡Acaba de llegar género nuevo!»"
             },
             "wardrobe": {
-                "empty": "Kecleon: «¡Ya tienes todo lo del estante de Vestuario de hoy! Mañana traigo piezas nuevas.»",
+                "empty": "Sudowoodo: «¡Ya tienes todo lo del estante de Vestuario de hoy! Mañana traigo piezas nuevas.»",
                 "info": "Pieza de Vestuario ({{slot}}). Es tuya para siempre: cualquier miembro del equipo puede llevarla (Equipo → Vestuario).",
                 "bought": "¡Has comprado {{name}}! Póntelo desde Equipo → Vestuario."
             },
@@ -4007,7 +4051,11 @@
                     "bought": "¡Aprendida: {{name}}! Está en la lista de fabricación de su estación."
                 }
             },
-            "bagFull": "Kecleon: “¡Tu bolsa está llenísima! Haz sitio primero.”"
+            "bagFull": "{{keeper}}: “¡Tu bolsa está llenísima! Haz sitio primero.”",
+            "keeper": {
+                "kecleon": "Kecleon",
+                "sudowoodo": "Sudowoodo"
+            }
         },
         "dungeon": {
             "status": {
@@ -6028,6 +6076,264 @@
                 "items": "Una recompensa para tu equipo: ¡{{item}} x{{count}}!",
                 "money": "Una recompensa para tu equipo: ¡{{amount}} Poké!",
                 "rp": "¡Tu equipo gana {{amount}} puntos de rango!"
+            }
+        },
+        "quest": {
+            "whismur-lost-sibling": {
+                "intro": {
+                    "1": "Whismur: “M-mi hermanito se metió en el Bosque Diminuto persiguiendo una baya…”",
+                    "2": "Whismur: “La banda de Bidoof anda revuelta desde que la derrotasteis. ¡Por favor, traed a mi hermanito a casa!”"
+                },
+                "outro": {
+                    "1": "Whismur: “¡Lo habéis encontrado! ¡Gracias, gracias!”",
+                    "2": "La familia Whismur lo celebra: la fama de vuestro equipo se extiende."
+                }
+            },
+            "whismur-frosty-echo": {
+                "intro": {
+                    "1": "Whismur: “Mi hermanito jura que oyó cantar a un pájaro gigante sobre el Bosque Helado…”",
+                    "2": "Whismur: “Algo brillante cayó por donde pasó volando. ¿Podríais encontrarlo por nosotros?”"
+                },
+                "outro": {
+                    "1": "Whismur: “¡Un amuleto con forma de pluma! Qué bonito…”",
+                    "2": "Whismur: “Quedaos la recompensa: os habéis ganado un amigo para toda la vida.”"
+                }
+            },
+            "poochyena-outlaw": {
+                "intro": {
+                    "1": "Magnemite: “BZZT. Un Poochyena forajido asalta a los viajeros en el Monte Trueno. BZZT.”",
+                    "2": "Magnemite: “El Escuadrón del Agente Magnezone autoriza a vuestro equipo. ¡Capturadlo!”"
+                },
+                "outro": {
+                    "1": "Magnemite: “BZZT. Forajido entregado. Índice de justicia en aumento. BZZT.”",
+                    "2": "La recompensa es vuestra, y los senderos de la montaña ya parecen más seguros."
+                }
+            },
+            "torchic-blaze-walk": {
+                "intro": {
+                    "1": "Torchic: “¡Quiero ver la cima donde ardió Moltres! Pero si voy solo, acabaré asado…”",
+                    "2": "Torchic: “Acompañadme a subir el Monte Llamarada. Prometo no retrasaros. Mucho.”"
+                },
+                "outro": {
+                    "1": "Torchic: “¡La cima! ¡Las brasas! ¡No lo olvidaré jamás!”",
+                    "2": "Torchic vuelve a casa pavoneándose con el doble de brillo: vuestro rango crece con la historia."
+                }
+            },
+            "lake-guardians-1": {
+                "intro": {
+                    "1": "Se hace el silencio. La voz de Uxie se enrosca entre la niebla…",
+                    "2": "“Cuando caí, el conocimiento se dispersó. Recuperad lo que el bosque me arrebató.”"
+                },
+                "outro": {
+                    "1": "“…Sí. Este fragmento recuerda. Los lagos se agitan.”",
+                    "2": "“Mi hermano de la emoción aguarda bajo las arenas. Os pondrá a prueba de otra manera.”"
+                }
+            },
+            "lake-guardians-2": {
+                "intro": {
+                    "1": "La risa de Mesprit resuena entre las dunas…",
+                    "2": "“La emoción no puede cargarse: solo protegerse. Guiad a mi heraldo sano y salvo a través de la arena.”"
+                },
+                "outro": {
+                    "1": "“Habéis protegido el corazón de un desconocido como si fuera el vuestro. El último de nosotros ya os observa.”"
+                }
+            },
+            "lake-guardians-3": {
+                "intro": {
+                    "1": "Azelf no susurra. Azelf desafía.",
+                    "2": "“La voluntad se demuestra, nunca se pronuncia. Un impostor con mi semblante acecha en el paso. Acabad con él.”"
+                },
+                "outro": {
+                    "1": "“Demostrado. Conocimiento, emoción, voluntad: el trío reconoce a vuestro equipo.”",
+                    "2": "Algo os dice que los guardianes de los lagos responderán si alguna vez los llamáis…"
+                }
+            },
+            "cosmog-first-light": {
+                "intro": {
+                    "1": "Algo diminuto y gaseoso choca con vuestro líder. “¿Piuu…?”",
+                    "2": "Parece perdido, y no deja de ir a la deriva hacia los viejos pasos de la cumbre.",
+                    "3": "Llevad al pequeño hasta lo alto de la Cumbre Celeste antes de que algo hambriento lo encuentre."
+                },
+                "outro": {
+                    "1": "“¡Piuu!” La motita se echa una siesta, a salvo. Tenéis la extrañísima sensación de que crecerá…"
+                }
+            },
+            "loyal-three-rumor": {
+                "intro": {
+                    "1": "Kirlia: “Hay viajeros que desaparecen en las tres Sendas. Los supervivientes hablan de matones enmascarados…”",
+                    "2": "Kirlia: “Alguien dejó caer esta nota de rescate en la Senda Rocosa. Averiguad quién la escribió.”"
+                },
+                "outro": {
+                    "1": "El autor de la nota era un secuaz, pero las máscaras que describe coinciden con viejas leyendas.",
+                    "2": "Kirlia: “El Trío Leal… Entonces el bosque de Ogerpon es el siguiente. Estad preparados.”"
+                }
+            },
+            "loyal-three-hunt": {
+                "intro": {
+                    "1": "Kirlia: “Su matón extorsiona a los viajeros en la Senda del Bosque en nombre de Okidogi.”",
+                    "2": "Kirlia: “Derrotadlo y las Sendas volverán a respirar.”"
+                },
+                "outro": {
+                    "1": "El matón huye hacia el Bosque Bullicioso con la máscara agrietada.",
+                    "2": "Kirlia: “Ogerpon resiste gracias a equipos como el vuestro. Gracias.”"
+                }
+            },
+            "beasts-thunder-relic": {
+                "intro": {
+                    "1": "Growlithe: “Después de que la bestia del trueno saliera corriendo, todo el campo siguió echando chispas…”",
+                    "2": "Growlithe: “El abuelo dice que allí cayó una reliquia cargada. ¡Traedla antes que los carroñeros!”"
+                },
+                "outro": {
+                    "1": "Growlithe: “¡Todavía chisporrotea! El abuelo va a llorar… de alegría, lo prometo.”"
+                }
+            },
+            "beasts-crater-rescue": {
+                "intro": {
+                    "1": "Growlithe: “El abuelo fue a ver dónde dormía la bestia de fuego… ¡y no ha vuelto!”",
+                    "2": "Growlithe: “El cráter todavía humea. ¡Por favor, traedlo a casa!”"
+                },
+                "outro": {
+                    "1": "Arcanine: “Hmpf. Estaba PERFECTAMENTE. …Pero los jóvenes hicieron bien en enviaros.”",
+                    "2": "Growlithe se lanza sobre su abuelo y llora de alegría hundido en su melena."
+                }
+            },
+            "beasts-north-wind": {
+                "intro": {
+                    "1": "Arcanine: “Tres bestias huyeron del incendio de la torre. La última purifica todo lo que toca.”",
+                    "2": "Arcanine: “Llevad esta agua de manantial contaminada allí donde sopla el viento del norte. Ved qué vuelve.”"
+                },
+                "outro": {
+                    "1": "El frasco vuelve cristalino… y huele levemente a lluvia.",
+                    "2": "Arcanine: “Así que las leyendas viven. Guardad bien ese saber, joven equipo.”"
+                }
+            },
+            "regi-cipher-rock": {
+                "intro": {
+                    "1": "Baltoy: “La cámara del gólem de roca está cubierta de una escritura de puntos que nadie sabe leer…”",
+                    "2": "Baltoy: “Una piedra de calco se perdió a la salida. ¡Encontradla y los Eruditos de las Ruinas podrán empezar!”"
+                },
+                "outro": {
+                    "1": "Baltoy gira de emoción. “La primera línea del cifrado dice: SELLADOS CUANDO TRES…”"
+                }
+            },
+            "regi-cipher-ice": {
+                "intro": {
+                    "1": "Baltoy: “El anciano Claydol se empeña en leer en persona los muros de la cámara de hielo.”",
+                    "2": "Baltoy: “Por favor, acompañad al anciano: esos suelos congelan los pies descuidados.”"
+                },
+                "outro": {
+                    "1": "Claydol: “…SELLADOS CUANDO TRES SE SEPARAN. El cifrado continúa. Maravilloso.”"
+                }
+            },
+            "regi-cipher-steel": {
+                "intro": {
+                    "1": "Baltoy: “¡Un ladrón está arrancando a cincel la escritura de puntos de la cámara de acero para VENDERLA!”",
+                    "2": "Baltoy: “¡Detenedlo antes de que la tercera línea se pierda para siempre!”"
+                },
+                "outro": {
+                    "1": "Los fragmentos recuperados dicen: …DESPIERTAN CUANDO TRES SE UNEN.",
+                    "2": "Claydol: “Entonces el gigante que duerme en las Ruinas Ocultas no es ningún mito.”"
+                }
+            },
+            "wish-maker-pilgrim": {
+                "intro": {
+                    "1": "Shroomish: “Dicen que el Pokémon de los deseos solo despierta siete días cada mil años.”",
+                    "2": "Shroomish: “Mi familia lleva seis generaciones guardando esta ofrenda. Llevadla al altar más profundo.”"
+                },
+                "outro": {
+                    "1": "La ofrenda se desvanece del altar en un remolino de luz estelar.",
+                    "2": "En algún lugar muy por debajo, algo suelta una risita en sueños."
+                }
+            },
+            "temporal-echo": {
+                "intro": {
+                    "1": "Bronzor: “Desde la batalla de la torre, cada día se pierde… un segundo. Lo hemos medido.”",
+                    "2": "Bronzor: “Aún debe de quedar un fragmento de engranaje en los pisos superiores. Recuperadlo antes de que el tiempo nos olvide.”"
+                },
+                "outro": {
+                    "1": "El fragmento zumba como un latido. El segundo perdido regresa esa misma noche."
+                }
+            },
+            "nightmare-patient": {
+                "intro": {
+                    "1": "Audino: “Una paciente mía se durmió hace nueve días y no hay forma de despertarla.”",
+                    "2": "Audino: “La pluma del Pokémon lunar podría alcanzar su sueño… pero ella está atrapada DENTRO de él. Entrad a buscarla.”"
+                },
+                "outro": {
+                    "1": "La paciente despierta a media frase y termina una conversación de hace nueve días.",
+                    "2": "Audino: “Lo que sea que le dijerais allí dentro… gracias.”"
+                }
+            },
+            "canyon-post": {
+                "intro": {
+                    "1": "Pelipper: “Reglamento postal 7-C: ningún cartero puede cruzar el Gran Cañón en temporada de tormentas.”",
+                    "2": "Pelipper: “Esta carta llega con cuarenta años de retraso. El nieto del destinatario espera en el borde opuesto. El reglamento no dice nada de los equipos de rescate.”"
+                },
+                "outro": {
+                    "1": "El nieto lee la carta dos veces, se ríe una vez y llora un buen rato.",
+                    "2": "Pelipper sella el registro de entregas con una dignidad tremenda."
+                }
+            },
+            "genie-stormfront": {
+                "intro": {
+                    "1": "Maractus: “Ahora las lluvias llegan todas de golpe: las llanuras se inundan y luego se agrietan de sequía durante semanas.”",
+                    "2": "Maractus: “Un embaucador cabalga el nubarrón y enloquece las tormentas. ¡Echadlo de aquí!”"
+                },
+                "outro": {
+                    "1": "El nubarrón se deshace en una lluvia honrada y aburrida.",
+                    "2": "Maractus baila. Todo el pueblo baila. Se prolonga un buen rato."
+                }
+            },
+            "genie-landsong": {
+                "intro": {
+                    "1": "Maractus: “Un viejo granjero jura que el genio de la tierra le debe un favor de antes de que el desierto FUERA un desierto.”",
+                    "2": "Maractus: “Piensa cobrárselo. Tiene 96 años. Por favor, aseguraos de que sobreviva al viaje.”"
+                },
+                "outro": {
+                    "1": "Sea lo que sea lo que pasó entre el granjero y las arenas, vuelve con un bolsillo lleno de tierra negra y fértil.",
+                    "2": "“Os lo dije”, dice, y la siembra."
+                }
+            },
+            "tao-embers": {
+                "intro": {
+                    "1": "Deino: “El abuelo dice que hace siglos nuestro clan custodiaba una llama de la verdad para el dragón blanco.”",
+                    "2": "Deino: “El viejo santuario de la Colina Guiverno debería guardar todavía su ascua. Yo no veo, así que… mirad vosotros.”"
+                },
+                "outro": {
+                    "1": "El ascua no pesa nada y lo calienta todo.",
+                    "2": "Deino la sostiene con muchísimo cuidado y promete custodiarla “mejor que el abuelo, incluso”."
+                }
+            },
+            "tapu-offering": {
+                "intro": {
+                    "1": "Oricorio: “El guardián del laberinto espera su ofrenda de temporada, y los bailarines del pueblo están TODOS enfermos.”",
+                    "2": "Oricorio: “Alguien tiene que llevar la ofrenda dulce al corazón del laberinto. Cuidado con los rayos. Y con el orgullo.”"
+                },
+                "outro": {
+                    "1": "El trueno retumba dos veces: la forma que tiene el guardián de decir “aceptable”.",
+                    "2": "Oricorio: “¡Aceptable es lo más contento que ha estado en años!”"
+                }
+            },
+            "moonlight-vigil": {
+                "intro": {
+                    "1": "Lunatone: “Un astrónomo acampó en el patio para dibujar el halo de la bestia lunar.”",
+                    "2": "Lunatone: “Eso fue hace dos lunas. El patio le hace cosas extrañas al tiempo. Traedlo de vuelta.”"
+                },
+                "outro": {
+                    "1": "El cuaderno del astrónomo contiene un solo dibujo: un ala inmensa sobre una figura diminuta y dormida.",
+                    "2": "“Me estuvo protegiendo todo el tiempo”, susurra. “Es que no podía irme.”"
+                }
+            },
+            "ruin-treasures-warning": {
+                "intro": {
+                    "1": "Absol aparece sin hacer ruido, como siempre antes de una desgracia.",
+                    "2": "“En lo hondo del bosque yace un libro de viejos pecados. La serpiente de musgo saca poder de cada nombre que contiene.”",
+                    "3": "“Traédmelo sin abrir. No lo leáis. Sobre todo, la última página no.”"
+                },
+                "outro": {
+                    "1": "Absol toma el libro y se adentra en la niebla.",
+                    "2": "No leísteis la última página. Estáis casi completamente seguros de que no leísteis la última página."
+                }
             }
         }
     },

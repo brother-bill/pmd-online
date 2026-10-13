@@ -6,7 +6,7 @@
  *   1. F3 → Asset gallery → Placeholders. The tab caption's count, the rows
  *      it renders, and the badge each row carries — read out of the DOM, not
  *      out of the service, so a template that never rendered them shows up.
- *   2. The Kecleon Wares counter's "no art yet" badge, per shelf.
+ *   2. The Sudowoodo Wares counter's "no art yet" badge, per shelf.
  *
  *   node scripts/probe-placeholder-ledger.cjs [baseUrl]
  *
@@ -86,7 +86,7 @@ async function boot(page) {
     await page.evaluate(() => window.__pmdTestApi.openHubStation('wareshop'));
     await page.waitForSelector('app-kecleon-shop-dialog .tab', { timeout: 20000 });
     const tabs = await page.locator('app-kecleon-shop-dialog .tab').count();
-    console.log('\nKecleon Wares counter —', tabs, 'tabs');
+    console.log('\nSudowoodo Wares counter —', tabs, 'tabs');
     for (let i = 0; i < tabs; i++) {
         await page.locator('app-kecleon-shop-dialog .tab').nth(i).click();
         await page.waitForTimeout(250);

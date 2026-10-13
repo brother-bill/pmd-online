@@ -9,6 +9,13 @@ import type { DistrictDescriptor, DistrictWorldArt } from './district-descriptor
 import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from './district-plumbing';
 
 let rasterSerial = 0;
+
+/**
+ * What the lighting reads the hour from: the town's shared clock, or one
+ * pinned to a single hour for a set that is always lit the same way (the
+ * beach cold open is always dusk, `BeachIntroScene`).
+ */
+export type LightingClock = Pick<TownLightingService, 'now' | 'profile' | 'subscribe'>;
 const active = new WeakMap<object, DistrictLighting>();
 
 /** Only explicit world art enters this bridge. Never pass signs with readable text,
@@ -137,11 +144,11 @@ export class DistrictLighting {
     private readonly wake = (): void => this.resume();
     private readonly shutdown = (): void => this.destroy();
 
-    static create(scene: Phaser.Scene, descriptor: Pick<DistrictDescriptor, 'lighting'>, clock: TownLightingService): DistrictLighting | undefined {
+    static create(scene: Phaser.Scene, descriptor: Pick<DistrictDescriptor, 'lighting'>, clock: LightingClock): DistrictLighting | undefined {
         return descriptor.lighting ? new DistrictLighting(scene, descriptor.lighting, clock) : undefined;
     }
 
-    private constructor(private readonly scene: Phaser.Scene, profile: LightingProfile, private readonly clock: TownLightingService) {
+    private constructor(private readonly scene: Phaser.Scene, profile: LightingProfile, private readonly clock: LightingClock) {
         this.profile = clock.profile(profile);
         this.renderer = new TownLighting(scene, this.profile, clock.now);
         active.set(scene, this);

@@ -34,6 +34,7 @@ import {
 } from './shared/config/restaurant-quests.config';
 import { RHYTHM_LANES, type RhythmGrade } from './shared/config/rhythm.config';
 import { RPS_LINE_SUFFIXES, RPS_OPPONENTS } from './shared/config/rps-opponents';
+import { STORY_QUESTS } from './shared/config/story-quests';
 import { STARTER_HOME_THEMES } from './shared/config/starter-home.config';
 import type { BazaarServiceKind } from './shared/config/secret-bazaar.config';
 import type { SwatchSection } from './shared/config/swatch-registry';
@@ -79,8 +80,8 @@ import type { StatusWeather } from './shared/lib/status/describe-status';
  *
  * English only, on purpose: es/ja fall back to English through ngx-translate's
  * default language, so a key missing there is untranslated rather than raw.
- * (Specs that want a key in all three packs — `log-i18n`, the party rail —
- * say so themselves.)
+ * (Specs that want a key in all three packs — `log-i18n`, the party rail,
+ * the story quest lines at the bottom of this file — say so themselves.)
  *
  * Found on the day it was written: the Guild Register's origin line read
  * `story.register.origin.pond` for every fished recruit (and `.vault` for a
@@ -98,10 +99,12 @@ const APP = join(ROOT, 'src/app');
 interface Tree {
     [key: string]: Tree | string;
 }
-const EN = JSON.parse(readFileSync(join(ROOT, 'public/i18n/en.json'), 'utf8')) as Tree;
+const readPack = (lang: string) =>
+    JSON.parse(readFileSync(join(ROOT, `public/i18n/${lang}.json`), 'utf8')) as Tree;
+const EN = readPack('en');
 
-function resolve(key: string): unknown {
-    let node: unknown = EN;
+function resolve(key: string, pack: Tree = EN): unknown {
+    let node: unknown = pack;
     for (const part of key.split('.')) {
         if (typeof node !== 'object' || node === null) return undefined;
         node = (node as Tree)[part];
@@ -265,6 +268,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'dungeon_select.info.label.*': { scoped: /\bfact\(\s*'([^']+)'/g },
     // The bell vignette's own choice list (vignette-bell-cutscene.ts).
     'story.act1.bell.reply.*': one(['ask', 'wait', 'sit-closer']),
+
+    // ── story quests ──
+    // story-quests.ts's StoryQuestLineKey: a TYPE, so nothing is built from
+    // it. Every line is a literal there, checked in all three packs below.
+    'story.quest.*.*.*': { open: '`story quest lines` below' },
 
     // ── town ──
     'story.bazaar.*.*': one(
@@ -541,5 +549,54 @@ describe('every i18n key the app names has an English row', () => {
         const lines = keyBaseLines();
         expect(lines.length).toBeGreaterThan(200);
         expect(report(lines.filter(site => typeof resolve(site.key) !== 'string'))).toEqual([]);
+    });
+});
+
+/**
+ * Story quest dialogue (`story-quests.ts`) in all three packs. The literal
+ * scan above already sees each key in English; this is the part it cannot
+ * say: that a quest's lines are named after the quest and numbered 1..n, so
+ * a copied block cannot play another quest's text, that es and ja carry
+ * every line (these are whole scenes, not labels a fallback can paper over),
+ * and that no `story.quest` row outlives the quest that read it.
+ */
+describe('story quest lines', () => {
+    const PARTS = ['intro', 'outro'] as const;
+    const PACKS = { en: EN, es: readPack('es'), ja: readPack('ja') };
+
+    it('are named story.quest.<id>.<part>.<n>, numbered from 1', () => {
+        const misnamed = STORY_QUESTS.flatMap(quest =>
+            PARTS.flatMap(part =>
+                quest[part]
+                    .filter((key, i) => key !== `story.quest.${quest.id}.${part}.${i + 1}`)
+                    .map(key => `${quest.id}.${part}: ${key}`),
+            ),
+        );
+        expect(misnamed).toEqual([]);
+    });
+
+    it('every line has a row in en, es and ja', () => {
+        const missing = Object.entries(PACKS).flatMap(([lang, pack]) =>
+            STORY_QUESTS.flatMap(quest => [...quest.intro, ...quest.outro])
+                .filter(key => typeof resolve(key, pack) !== 'string')
+                .map(key => `${lang}: ${key}`),
+        );
+        expect(missing).toEqual([]);
+    });
+
+    it('every story.quest row belongs to a quest line', () => {
+        const read = new Set<string>(STORY_QUESTS.flatMap(quest => [...quest.intro, ...quest.outro]));
+        const orphans = Object.entries(PACKS).flatMap(([lang, pack]) => {
+            const quests = resolve('story.quest', pack) as Record<string, Record<string, Tree>>;
+            return Object.entries(quests).flatMap(([id, parts]) =>
+                Object.entries(parts).flatMap(([part, lines]) =>
+                    Object.keys(lines)
+                        .map(n => `story.quest.${id}.${part}.${n}`)
+                        .filter(key => !read.has(key))
+                        .map(key => `${lang}: ${key}`),
+                ),
+            );
+        });
+        expect(orphans).toEqual([]);
     });
 });

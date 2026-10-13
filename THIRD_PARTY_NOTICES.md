@@ -14,7 +14,8 @@ Spike Chunsoft). This project has no affiliation with any of them and no
 endorsement from them.
 
 Each licence below was read from the project's own repository or site on
-2026-10-12. Where none could be found, the entry says so.
+2026-10-12, and PixelLab's terms on 2026-10-13. Where none could be found, the
+entry says so.
 
 ## Code included in this repository
 
@@ -80,9 +81,13 @@ per-file credit records are in `public/asset-attribution/`, and
 |---|---|---|---|
 | Pokémon sprites and portraits | PMDCollab / SpriteCollab artists: original Chunsoft material plus fan-made sprites, portraits, emotions, forms and recolours. Each variant's artists are in `public/asset-attribution/spritecollab.json` | The repository's licence is **CC BY-NC 4.0** (attribution, non-commercial). Material that originates in the games stays the rights holders' | https://github.com/PMDCollab/SpriteCollab ([licence](https://github.com/PMDCollab/SpriteCollab/blob/master/LICENSE.md)), https://sprites.pmdcollab.org/ |
 | Dungeon tiles, particles, items, backgrounds, icons, objects, beams | PMD: Origins (PMDO), Audino (audinowho) and contributors, through PMDODump's DumpAsset and RawAsset | PMDODump's tooling is MIT ("Copyright (c) Audino 2021"). [DumpAsset's `Licenses/LICENSE`](https://github.com/audinowho/DumpAsset/blob/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Licenses/LICENSE) gives "permission … to copy, redistribute, or modify" PMDO's contents, and adds that "Some assets in the game are from other sources". [RawAsset](https://github.com/PMDCollab/RawAsset), where these categories come from, has no licence file. No per-file record says which of its images are PMDO's own and which are the games' rips, so **no reuse licence is established** for the art itself. DumpAsset's [credits](https://github.com/audinowho/DumpAsset/blob/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/README.txt) name Chunsoft, Nintendo, Creatures and GAME FREAK for the original resources | https://github.com/audinowho/PMDODump ([licence](https://github.com/audinowho/PMDODump/blob/master/LICENSE)) |
-| Music from Red/Blue Rescue Team, Explorers of Sky and Rescue Team DX | Composers named in the files' own tags: Arata Iiyoshi, Atsuhiro Ishizuna, Hideki Sakamoto, Keisuke Ito, Ken-ichi Saito, Yoshihiro Maeda. Album artist: The Pokémon Company. Encoder tag: Rat +_+ | The original games' rights holders. No licence | `public/asset-attribution/audio.json` |
-| Title-menu theme (`feature/main-menu/002-TopMenuTheme.mp3`) | Artist tag: @ShinxHijinx | No licence known | `public/asset-attribution/manual.json` |
-| Menu and fanfare sound effects, the cursor, UI and title art, district paintings | Byte-matched to PMDO's DumpAsset where the record says so. Otherwise unknown | No licence known | `public/asset-attribution/manual.json` |
+| Zone paintings (`feature/zone/*.png`: 58 friend areas and 11 boss arenas) | Scene captures of Pokémon Mystery Dungeon: Red/Blue Rescue Team (Nintendo, Spike Chunsoft, The Pokémon Company), taken from the [Rescue Team Friend Areas album](https://imgur.com/a/hAVkJ); each file's imgur id is the `source` field of `feature/zone/manifest.json`. The capturer is not identified | The original game's rights holders. **No licence**: the same status as the PMDO world art above, open under the release-blockers ticket #2026 | `feature/zone/manifest.json`; `docs/reference/zone-paintings/README.md` |
+| Music and jingles from Red/Blue Rescue Team, Explorers of Sky and Rescue Team DX, including the title menu's and the personality quiz's themes | Composers named in the files' own tags: Arata Iiyoshi, Atsuhiro Ishizuna, Hideki Sakamoto, Keisuke Ito, Ken-ichi Saito, Yoshihiro Maeda. Album artist: The Pokémon Company. Encoder tag: Rat +_+ | The original games' rights holders. No licence | `public/asset-attribution/audio.json` |
+| Menu and fanfare sound effects (`sound/menu/`, `sound/fanfare/Item.ogg`, `NewArea.ogg`), the menu cursor and the menu border | Byte-identical to files in PMDO's DumpAsset (the border is a crop of one, pixel-identical) | As PMDO's art above: no reuse licence granted | `public/asset-attribution/manual.json` |
+| District paintings (`feature/district/`, except the café facade) | Rendered from PMDO's ground maps (DumpAsset `Data/Ground`) | As PMDO's art above: no reuse licence granted | `public/asset-attribution/manual.json` |
+| Title paintings (`feature/main-menu/1.png` to `6.png`), also seen in the title film | Rescue Team DX's main-menu artwork, identified by what they show: the official site uses five of the six as "Main Menu art". Which copy was downloaded is not recorded | The original games' rights holders. No licence | `public/asset-attribution/manual.json`, [the official site's record](https://mysterydungeonwiki.com/wiki/Meta:Rescue_Team_DX_Official_Website_%28TPCi%29) |
+| Town square painting (`feature/hub-world/5327.png`), also seen in the title film | Pokémon Square from Red Rescue Team, ripped by Mario's fan for The Spriters Resource. Ours is a pixel-identical crop of that sheet | The original games' rights holders. No licence | https://www.spriters-resource.com/game_boy_advance/pokemonmysterydungeonredrescueteam/asset/5327/ |
+| Stadium Rave (`sound/custom/stadium-rave.mp3`), the Stadium's song | "Stadium Rave A" by Mark Governor, a production-library cue from APM Music (the one heard in SpongeBob SquarePants). Identified by matching the recording; the served file carries no tags | APM Music's library licence, which this project does not hold. No licence | `public/asset-attribution/manual.json`, https://archive.org/details/tvtunes_19937 |
 | PKMN Mystery Dungeon font (`public/fonts/PKMN-Mystery-Dungeon.ttf`, in this repository) | David Fens, 2013, built with FontStruct | **FontStruct Non-Commercial License**, as the font's own metadata states: FontStruct's "Non-Commercial Software End User License Agreement 1.0", whose §2.3 forbids redistributing the font and §2.6 forbids serving it as a web font | https://fontstruct.com/fontstructions/show/877600 |
 | Pokémon species, move, item and place names | The original games' rights holders | Trademarks and game text, used for a non-commercial fan work | — |
 | Screenshots under `docs/` (handoffs, art evidence) | Captures of this game, showing the art above | Each piece of art shown keeps its own terms | — |
@@ -95,3 +100,39 @@ The guardian confrontation in the Bidoof boss cutscene follows the beats of
 "Pokemon Mystery Dungeon Bosses in a Nutshell" by PMD Gang
 (https://www.youtube.com/watch?v=5u6M-d2MBjM). The lines are this game's
 own (`story.guardian.*`). The scene's idea is credited to its author.
+
+## Generated art
+
+Some of the game's art was made for this project with AI image generators.
+It is listed here so nobody takes it for hand-drawn work, or for PMDO's. Where a generator was
+given PMDO objects as style references, those objects keep the terms in the
+table above.
+
+PixelLab (https://pixellab.ai) is an AI pixel-art generator. Its
+[terms of service](https://pixellab.ai/termsofservice) (last updated
+2025-11-23) give its output to whoever made it and ask for no credit. §1.3:
+"You own the copyrights to your creations, permitting usage for both
+commercial and non-commercial purposes with no need for permission." §3.3:
+"You retain ownership of any content you create using PixelLab. You are free
+to use, modify, and distribute the outputs from our tools for any purpose,
+except for training other models without our explicit permission." The terms
+draw no line between free and subscription output. §4 binds every use to the
+use restrictions of the
+[Open RAIL-M licence](https://github.com/CompVis/stable-diffusion/blob/main/LICENSE).
+The credit here is given anyway.
+
+| Art | Made with | Pieces | Where it is |
+|---|---|---|---|
+| Furniture: the 2026-10-04 collection (fifteen themed sets, extras and large pieces), its second batch, the crafted pieces and the long rug | PixelLab, styled from PMDO objects | 154 | `objects/` on the CDN, listed in `src/app/shared/config/furniture-registry.ts` |
+| Furniture that used to draw a labelled square (aquarium, bed, bookshelf, lamps, paintings, window and 24 more) | PixelLab, styled from PMDO objects | 30 | `objects/` |
+| Crafting stations (workbench, anvil, spinning wheel, loom, sewing machine, potter's wheel, tool rack) | PixelLab | 7 | `objects/` |
+| Starter tents, one per starter species | PixelLab | 16 | `objects/Tent_*` |
+| Turnaround sheets for the 3D home walk | PixelLab, from each piece's own 2D sheet | 22 | `objects/Turn2_*`, `Turn4_*`, `Turn8_*` |
+| Wardrobe accessories (hats, glasses, scarves and more) | PixelLab, redrawn as pixel rows in the game's code | 48 | `src/app/shared/lib/wardrobe/`, from `docs/art/wardrobe-src/` |
+| Item icons: crafting materials and tools, mega stones, evolution items, TM discs, café dishes | PixelLab | 136 | `item/` on the CDN |
+| Rank badges, Normal to Master | PixelLab | 6 | `item/Rank_Badge_*` |
+| Spinda's Café furniture, kitchen stations and stove | An AI image generator, recorded only as "imagegen" (the prompts were written for Retro Diffusion's RD Plus). The model is not recorded | 21 | `objects/`, sources in `docs/reference/restaurant-art/` |
+| Spinda's Café facade | Generated by the project's operator. The tool is not recorded | 1 | `feature/district/restaurant-facade.png` |
+
+No 3D model made with a generator is in the game. Tripo is planned for a few
+pieces and parked (design doc 58).

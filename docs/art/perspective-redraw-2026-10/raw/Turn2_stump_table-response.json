@@ -1,0 +1,41 @@
+{
+  "id": "45fc7445-7e46-4ca1-ab30-d16348280236",
+  "name": "a wide weathered tree-stump ta",
+  "state_name": "base",
+  "prompt": "a wide weathered tree-stump table with a pale ring-marked top, a grey-green bark side and mossy flared roots, one sprig of leaves at the rim; low camera angle, a shallow tabletop strip over the front, feet grounded, transparent background",
+  "size": {
+    "width": 97,
+    "height": 97
+  },
+  "directions": 8,
+  "created_at": "2026-10-13T20:24:05.475531+00:00",
+  "view": "low top-down",
+  "rotation_urls": {
+    "south": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/45fc7445-7e46-4ca1-ab30-d16348280236/rotations/south.png",
+    "west": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/45fc7445-7e46-4ca1-ab30-d16348280236/rotations/west.png",
+    "east": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/45fc7445-7e46-4ca1-ab30-d16348280236/rotations/east.png",
+    "north": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/45fc7445-7e46-4ca1-ab30-d16348280236/rotations/north.png",
+    "south-east": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/45fc7445-7e46-4ca1-ab30-d16348280236/rotations/south-east.png",
+    "south-west": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/45fc7445-7e46-4ca1-ab30-d16348280236/rotations/south-west.png",
+    "north-east": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/45fc7445-7e46-4ca1-ab30-d16348280236/rotations/north-east.png",
+    "north-west": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/45fc7445-7e46-4ca1-ab30-d16348280236/rotations/north-west.png"
+  },
+  "storage_urls": {
+    "east": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/45fc7445-7e46-4ca1-ab30-d16348280236/rotations/east.png",
+    "west": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/45fc7445-7e46-4ca1-ab30-d16348280236/rotations/west.png",
+    "north": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/45fc7445-7e46-4ca1-ab30-d16348280236/rotations/north.png",
+    "south": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/45fc7445-7e46-4ca1-ab30-d16348280236/rotations/south.png",
+    "north-east": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/45fc7445-7e46-4ca1-ab30-d16348280236/rotations/north-east.png",
+    "north-west": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/45fc7445-7e46-4ca1-ab30-d16348280236/rotations/north-west.png",
+    "south-east": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/45fc7445-7e46-4ca1-ab30-d16348280236/rotations/south-east.png",
+    "south-west": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/45fc7445-7e46-4ca1-ab30-d16348280236/rotations/south-west.png"
+  },
+  "frame_urls": null,
+  "style_settings": {},
+  "tags": [],
+  "status": "completed",
+  "group_id": "bc3ee7e8-3f39-4eac-bd33-64ea2bc5647d",
+  "progress_percent": null,
+  "eta_seconds": null,
+  "animations": []
+}

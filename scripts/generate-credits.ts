@@ -28,6 +28,7 @@ const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 const credits = buildCredits({
     notices: read(CREDIT_SOURCE_FILES.notices),
     spriteCollab: JSON.parse(read(CREDIT_SOURCE_FILES.spriteCollab)),
+    spriteBytes: JSON.parse(read(CREDIT_SOURCE_FILES.spriteBytes)),
     fileCredits: CREDIT_SOURCE_FILES.fileCredits.map(path => JSON.parse(read(path))),
 });
 
@@ -38,7 +39,7 @@ if (!credits.notices.length || !credits.spriteArtists.names.length) {
 
 const content = `// GENERATED FILE — DO NOT EDIT BY HAND.
 //
-// Source: THIRD_PARTY_NOTICES.md and public/asset-attribution/{spritecollab,audio,manual}.json,
+// Source: THIRD_PARTY_NOTICES.md and public/asset-attribution/{spritecollab,spritecollab-bytes,audio,manual}.json,
 // through \`buildCredits\` (notice-credits.ts). Regenerate with \`pnpm run generate:credits\`;
 // \`notice-credits.spec.ts\` fails when this file and its sources disagree.
 

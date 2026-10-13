@@ -7,6 +7,9 @@ import type { Mission } from '@singularity/pmd-contracts';
  * not code — the runtime below never needs to change for a new quest.
  */
 
+/** A quest's dialogue line, as an i18n key under story.quest (never a sentence). */
+export type StoryQuestLineKey = `story.quest.${string}.${'intro' | 'outro'}.${number}`;
+
 export interface StoryQuestDef {
     id: string;
     title: string;
@@ -16,10 +19,13 @@ export interface StoryQuestDef {
         rankTier?: number;
         quest?: string;
     };
-    /** Shown when accepting (StoryTextDialog). */
-    intro: string[];
-    /** Shown when claiming the reward. */
-    outro: string[];
+    /**
+     * Shown when accepting (StoryTextDialog): i18n keys, one per box, named
+     * `story.quest.<id>.intro.<n>` (`i18n-keys.spec.ts` holds them to it).
+     */
+    intro: StoryQuestLineKey[];
+    /** Shown when claiming the reward; `story.quest.<id>.outro.<n>`. */
+    outro: StoryQuestLineKey[];
     /** Objective payload — same runtime as daily missions (doc 05 §1). */
     mission: Pick<Mission, 'type' | 'dungeonId' | 'targetFloor' | 'client' | 'target'>;
     reward: { money: number; rp: number; item?: string };
@@ -38,12 +44,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'A Cry from Tiny Woods',
         requires: {},
         intro: [
-            'Whismur: "M-my little sibling wandered into Tiny Woods chasing a berry…"',
-            'Whismur: "The Bidoof gang has been rowdy since you beat them. Please bring my sibling home!"',
+            'story.quest.whismur-lost-sibling.intro.1',
+            'story.quest.whismur-lost-sibling.intro.2',
         ],
         outro: [
-            'Whismur: "You found them! Thank you, thank you!"',
-            'The Whismur family cheers — word of your team is spreading.',
+            'story.quest.whismur-lost-sibling.outro.1',
+            'story.quest.whismur-lost-sibling.outro.2',
         ],
         mission: { type: 'rescue', dungeonId: 'tiny-woods', targetFloor: 3, client: 'Whismur', target: 'Whismur' },
         reward: { money: 300, rp: 20, item: 'oran_berry' },
@@ -54,12 +60,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'Echoes in the Frost',
         requires: { quest: 'whismur-lost-sibling' },
         intro: [
-            'Whismur: "My sibling swears they heard a giant bird sing over Frosty Forest…"',
-            'Whismur: "Something shiny fell where it flew. Could you find it for us?"',
+            'story.quest.whismur-frosty-echo.intro.1',
+            'story.quest.whismur-frosty-echo.intro.2',
         ],
         outro: [
-            'Whismur: "A feather-shaped charm! It’s beautiful…"',
-            'Whismur: "Keep the finder’s fee — you’ve earned a friend for life."',
+            'story.quest.whismur-frosty-echo.outro.1',
+            'story.quest.whismur-frosty-echo.outro.2',
         ],
         mission: { type: 'find-item', dungeonId: 'frosty-forest', targetFloor: 4, client: 'Whismur', target: 'sitrus_berry' },
         reward: { money: 500, rp: 30 },
@@ -72,12 +78,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'The Storm Ridge Bandit',
         requires: {},
         intro: [
-            'Magnemite: "BZZT. An outlaw Poochyena robs travelers on Mt. Thunder. BZZT."',
-            'Magnemite: "The Officer Magnezone Squad authorizes your team. Apprehend it!"',
+            'story.quest.poochyena-outlaw.intro.1',
+            'story.quest.poochyena-outlaw.intro.2',
         ],
         outro: [
-            'Magnemite: "BZZT. Outlaw delivered. Justice ratio improving. BZZT."',
-            'The bounty is yours — and the mountain paths feel safer already.',
+            'story.quest.poochyena-outlaw.outro.1',
+            'story.quest.poochyena-outlaw.outro.2',
         ],
         mission: { type: 'defeat-outlaw', dungeonId: 'mt-thunder', targetFloor: 4, client: 'Magnemite', target: 'Poochyena' },
         reward: { money: 800, rp: 40 },
@@ -88,12 +94,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'Fledgling of the Flame',
         requires: { rankTier: 2 },
         intro: [
-            'Torchic: "I want to see the summit where Moltres blazed! But alone I’d roast…"',
-            'Torchic: "Walk me up Mt. Blaze — I promise I won’t slow you down. Much."',
+            'story.quest.torchic-blaze-walk.intro.1',
+            'story.quest.torchic-blaze-walk.intro.2',
         ],
         outro: [
-            'Torchic: "The summit! The cinders! I’ll remember this forever!"',
-            'Torchic struts home twice as bright — your rank grows with the tale.',
+            'story.quest.torchic-blaze-walk.outro.1',
+            'story.quest.torchic-blaze-walk.outro.2',
         ],
         mission: { type: 'escort', dungeonId: 'mt-blaze', targetFloor: 4, client: 'Torchic' },
         reward: { money: 600, rp: 50, item: 'rawst_berry' },
@@ -106,12 +112,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'The Fog of Memory',
         requires: {},
         intro: [
-            'A hush falls. Uxie’s voice curls through the fog…',
-            '"Knowledge scattered when I fell. Recover what the forest took from me."',
+            'story.quest.lake-guardians-1.intro.1',
+            'story.quest.lake-guardians-1.intro.2',
         ],
         outro: [
-            '"…Yes. This fragment remembers. The lakes are stirring."',
-            '"My sibling of emotion waits beneath the sands. It will test you differently."',
+            'story.quest.lake-guardians-1.outro.1',
+            'story.quest.lake-guardians-1.outro.2',
         ],
         mission: { type: 'find-item', dungeonId: 'foggy-forest', targetFloor: 5, client: 'Uxie', target: 'wonder_orb' },
         reward: { money: 1200, rp: 60 },
@@ -122,11 +128,11 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'The Sands of Feeling',
         requires: { quest: 'lake-guardians-1' },
         intro: [
-            'Mesprit’s laughter echoes off the dunes…',
-            '"Emotion cannot be carried — only guarded. Bring my herald safely through the sand."',
+            'story.quest.lake-guardians-2.intro.1',
+            'story.quest.lake-guardians-2.intro.2',
         ],
         outro: [
-            '"You guarded a stranger’s heart as your own. The last of us watches already."',
+            'story.quest.lake-guardians-2.outro.1',
         ],
         mission: { type: 'escort', dungeonId: 'quicksand-cave', targetFloor: 4, client: 'Ralts' },
         reward: { money: 1500, rp: 70 },
@@ -137,12 +143,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'The Will of the Crystal',
         requires: { quest: 'lake-guardians-2' },
         intro: [
-            'Azelf does not whisper. Azelf challenges.',
-            '"Willpower is proven, never spoken. An impostor wearing my likeness haunts the crossing. End it."',
+            'story.quest.lake-guardians-3.intro.1',
+            'story.quest.lake-guardians-3.intro.2',
         ],
         outro: [
-            '"Proven. Knowledge, emotion, will — the trio acknowledges your team."',
-            'Something tells you the lake guardians will answer if you ever call…',
+            'story.quest.lake-guardians-3.outro.1',
+            'story.quest.lake-guardians-3.outro.2',
         ],
         mission: { type: 'defeat-outlaw', dungeonId: 'crystal-crossing', targetFloor: 5, client: 'Azelf', target: 'Sableye' },
         reward: { money: 2500, rp: 100, item: 'reviver_seed' },
@@ -155,12 +161,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'A Speck of Stardust',
         requires: { dungeonCleared: 'sky-tower', rankTier: 3 },
         intro: [
-            'Something tiny and gaseous bumps into your leader. "Pyuu…?"',
-            'It seems lost — and it keeps drifting toward the old peak passes.',
-            'Carry the little one up Sky Peak before something hungry finds it.',
+            'story.quest.cosmog-first-light.intro.1',
+            'story.quest.cosmog-first-light.intro.2',
+            'story.quest.cosmog-first-light.intro.3',
         ],
         outro: [
-            '"Pyuu!" The speck naps, safe. You have the strangest feeling it will grow…',
+            'story.quest.cosmog-first-light.outro.1',
         ],
         mission: { type: 'escort', dungeonId: 'sky-peak-summit', targetFloor: 4, client: 'Cosmog' },
         reward: { money: 2000, rp: 80 },
@@ -173,12 +179,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'Whispers on the Paths',
         requires: { rankTier: 5 },
         intro: [
-            'Kirlia: "Travelers vanish on the three Paths. Survivors describe masked bullies…"',
-            'Kirlia: "Someone dropped this ransom note on Rock Path. Find who wrote it."',
+            'story.quest.loyal-three-rumor.intro.1',
+            'story.quest.loyal-three-rumor.intro.2',
         ],
         outro: [
-            'The note’s author was an underling — but the masks it describes match old legends.',
-            'Kirlia: "The Loyal Three… then Ogerpon’s forest is next. Be ready."',
+            'story.quest.loyal-three-rumor.outro.1',
+            'story.quest.loyal-three-rumor.outro.2',
         ],
         mission: { type: 'find-item', dungeonId: 'rock-path', targetFloor: 3, client: 'Kirlia', target: 'apple_red' },
         reward: { money: 4000, rp: 120 },
@@ -189,12 +195,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'Unmasking the Bully',
         requires: { quest: 'loyal-three-rumor' },
         intro: [
-            'Kirlia: "Their enforcer shakes down travelers on Forest Path in Okidogi’s name."',
-            'Kirlia: "Defeat it, and the Paths breathe again."',
+            'story.quest.loyal-three-hunt.intro.1',
+            'story.quest.loyal-three-hunt.intro.2',
         ],
         outro: [
-            'The enforcer flees toward Uproar Forest, mask cracked.',
-            'Kirlia: "Ogerpon endures because of teams like yours. Thank you."',
+            'story.quest.loyal-three-hunt.outro.1',
+            'story.quest.loyal-three-hunt.outro.2',
         ],
         mission: { type: 'defeat-outlaw', dungeonId: 'forest-path', targetFloor: 4, client: 'Kirlia', target: 'Krokorok' },
         reward: { money: 6000, rp: 150, item: 'joy_seed' },
@@ -207,11 +213,11 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'What the Storm Left Behind',
         requires: {},
         intro: [
-            'Growlithe: "After the thunder beast ran, the whole field kept sparking…"',
-            'Growlithe: "Grandpa says a charged relic fell out there. Fetch it before the scavengers do!"',
+            'story.quest.beasts-thunder-relic.intro.1',
+            'story.quest.beasts-thunder-relic.intro.2',
         ],
         outro: [
-            'Growlithe: "It still crackles! Grandpa will cry — happy tears, promise."',
+            'story.quest.beasts-thunder-relic.outro.1',
         ],
         mission: { type: 'find-item', dungeonId: 'lightning-field', targetFloor: 4, client: 'Growlithe', target: 'stun_seed' },
         reward: { money: 700, rp: 35 },
@@ -222,12 +228,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'Smoke over the Crater',
         requires: { quest: 'beasts-thunder-relic' },
         intro: [
-            'Growlithe: "Grandpa went to see where the flame beast slept — and hasn\'t come back!"',
-            'Growlithe: "The crater still smoulders. Please, bring him home!"',
+            'story.quest.beasts-crater-rescue.intro.1',
+            'story.quest.beasts-crater-rescue.intro.2',
         ],
         outro: [
-            'Arcanine: "Hrmph. I was FINE. …But the young ones did well to send you."',
-            'Growlithe tackles his grandfather, sobbing happily into his mane.',
+            'story.quest.beasts-crater-rescue.outro.1',
+            'story.quest.beasts-crater-rescue.outro.2',
         ],
         mission: { type: 'rescue', dungeonId: 'deep-dark-crater', targetFloor: 4, client: 'Growlithe', target: 'Arcanine' },
         reward: { money: 900, rp: 45, item: 'rawst_berry' },
@@ -238,12 +244,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'The Water That Purifies',
         requires: { quest: 'beasts-crater-rescue' },
         intro: [
-            'Arcanine: "Three beasts ran from the tower fire. The last one purifies what it touches."',
-            'Arcanine: "Carry this tainted spring water where the north wind blows. See what returns."',
+            'story.quest.beasts-north-wind.intro.1',
+            'story.quest.beasts-north-wind.intro.2',
         ],
         outro: [
-            'The vial comes back crystal clear — and smells faintly of rain.',
-            'Arcanine: "So the legends live. Guard that knowledge, young team."',
+            'story.quest.beasts-north-wind.outro.1',
+            'story.quest.beasts-north-wind.outro.2',
         ],
         mission: { type: 'deliver-item', dungeonId: 'northwind-field', targetFloor: 5, client: 'Arcanine', target: 'heal_seed' },
         reward: { money: 1200, rp: 55, item: 'max_elixir' },
@@ -256,11 +262,11 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'The Braille on the Wall',
         requires: { rankTier: 2 },
         intro: [
-            'Baltoy: "The rock golem\'s chamber is covered in dot-script nobody can read…"',
-            'Baltoy: "A rubbing stone went missing on the way out. Find it and the Ruin Scholars can begin!"',
+            'story.quest.regi-cipher-rock.intro.1',
+            'story.quest.regi-cipher-rock.intro.2',
         ],
         outro: [
-            'Baltoy spins with excitement. "The first cipher line reads: SEALED WHEN THREE…"',
+            'story.quest.regi-cipher-rock.outro.1',
         ],
         mission: { type: 'find-item', dungeonId: 'aegis-cave-rock', targetFloor: 3, client: 'Baltoy', target: 'iron_thorn' },
         reward: { money: 1000, rp: 50 },
@@ -271,11 +277,11 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'A Scholar on Thin Ice',
         requires: { quest: 'regi-cipher-rock' },
         intro: [
-            'Baltoy: "Elder Claydol insists on reading the ice chamber walls personally."',
-            'Baltoy: "Please walk the Elder through — those floors freeze careless feet solid."',
+            'story.quest.regi-cipher-ice.intro.1',
+            'story.quest.regi-cipher-ice.intro.2',
         ],
         outro: [
-            'Claydol: "…SEALED WHEN THREE STAND APART. The cipher continues. Marvelous."',
+            'story.quest.regi-cipher-ice.outro.1',
         ],
         mission: { type: 'escort', dungeonId: 'aegis-cave-ice', targetFloor: 4, client: 'Claydol' },
         reward: { money: 1400, rp: 60 },
@@ -286,12 +292,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'The Vault Robber',
         requires: { quest: 'regi-cipher-ice' },
         intro: [
-            'Baltoy: "A thief is chiselling the steel chamber\'s dot-script off the walls to SELL it!"',
-            'Baltoy: "Stop them before the third line is lost forever!"',
+            'story.quest.regi-cipher-steel.intro.1',
+            'story.quest.regi-cipher-steel.intro.2',
         ],
         outro: [
-            'The recovered fragments read: …WAKE WHEN THREE STAND TOGETHER.',
-            'Claydol: "Then the giant sleeping in the Concealed Ruins is no myth at all."',
+            'story.quest.regi-cipher-steel.outro.1',
+            'story.quest.regi-cipher-steel.outro.2',
         ],
         mission: { type: 'defeat-outlaw', dungeonId: 'aegis-cave-steel', targetFloor: 4, client: 'Baltoy', target: 'Sableye' },
         reward: { money: 2000, rp: 80, item: 'iron' },
@@ -302,12 +308,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'A Thousand-Year Wish',
         requires: { rankTier: 3 },
         intro: [
-            'Shroomish: "They say the wish Pokémon wakes for only seven days in a thousand years."',
-            'Shroomish: "My family has carried this offering for six generations. Deliver it to the deepest altar."',
+            'story.quest.wish-maker-pilgrim.intro.1',
+            'story.quest.wish-maker-pilgrim.intro.2',
         ],
         outro: [
-            'The offering vanishes from the altar in a curl of starlight.',
-            'Somewhere far below, something giggles in its sleep.',
+            'story.quest.wish-maker-pilgrim.outro.1',
+            'story.quest.wish-maker-pilgrim.outro.2',
         ],
         mission: { type: 'deliver-item', dungeonId: 'wish-cave', targetFloor: 5, client: 'Shroomish', target: 'apple_red' },
         reward: { money: 1800, rp: 70, item: 'joy_seed' },
@@ -320,11 +326,11 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'The Second That Slipped',
         requires: { rankTier: 4 },
         intro: [
-            'Bronzor: "Since the tower fight, one second per day goes… missing. We measured."',
-            'Bronzor: "A gear fragment must still lie on the upper floors. Retrieve it before time forgets us."',
+            'story.quest.temporal-echo.intro.1',
+            'story.quest.temporal-echo.intro.2',
         ],
         outro: [
-            'The fragment hums like a heartbeat. The missing second returns that very night.',
+            'story.quest.temporal-echo.outro.1',
         ],
         mission: { type: 'find-item', dungeonId: 'temporal-tower', targetFloor: 5, client: 'Bronzor', target: 'warp_seed' },
         reward: { money: 2600, rp: 90 },
@@ -335,12 +341,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'The One Who Won\'t Wake',
         requires: { rankTier: 4 },
         intro: [
-            'Audino: "A patient of mine fell asleep nine days ago and cannot be woken."',
-            'Audino: "The lunar Pokémon\'s feather could reach her dream — but she\'s trapped INSIDE it. Go in after her."',
+            'story.quest.nightmare-patient.intro.1',
+            'story.quest.nightmare-patient.intro.2',
         ],
         outro: [
-            'The patient wakes mid-sentence, finishing a conversation nine days old.',
-            'Audino: "Whatever you told her in there… thank you."',
+            'story.quest.nightmare-patient.outro.1',
+            'story.quest.nightmare-patient.outro.2',
         ],
         mission: { type: 'rescue', dungeonId: 'the-nightmare', targetFloor: 4, client: 'Audino', target: 'Munna' },
         reward: { money: 3000, rp: 100, item: 'sleep_seed' },
@@ -351,12 +357,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'The Undeliverable Letter',
         requires: { rankTier: 4 },
         intro: [
-            'Pelipper: "Postal regulation 7-C: no carrier may cross the Great Canyon in storm season."',
-            'Pelipper: "This letter is forty years late. The recipient\'s grandchild waits at the far rim. Regulations say nothing about rescue teams."',
+            'story.quest.canyon-post.intro.1',
+            'story.quest.canyon-post.intro.2',
         ],
         outro: [
-            'The grandchild reads the letter twice, laughs once, and cries for a while.',
-            'Pelipper stamps the delivery log with tremendous dignity.',
+            'story.quest.canyon-post.outro.1',
+            'story.quest.canyon-post.outro.2',
         ],
         mission: { type: 'deliver-item', dungeonId: 'great-canyon', targetFloor: 5, client: 'Pelipper', target: 'chesto_berry' },
         reward: { money: 2200, rp: 85 },
@@ -369,12 +375,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'Two Storms, One Sky',
         requires: { rankTier: 5 },
         intro: [
-            'Maractus: "Our rains come all at once now — the plains flood, then crack dry for weeks."',
-            'Maractus: "A trickster rides the thunderhead whipping the storms wild. Drive it off!"',
+            'story.quest.genie-stormfront.intro.1',
+            'story.quest.genie-stormfront.intro.2',
         ],
         outro: [
-            'The thunderhead breaks into honest, boring rain.',
-            'Maractus dances. The whole village dances. It goes on for some time.',
+            'story.quest.genie-stormfront.outro.1',
+            'story.quest.genie-stormfront.outro.2',
         ],
         mission: { type: 'defeat-outlaw', dungeonId: 'amp-plains', targetFloor: 5, client: 'Maractus', target: 'Pawniard' },
         reward: { money: 4500, rp: 110 },
@@ -385,12 +391,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'The Fertile Furrow',
         requires: { quest: 'genie-stormfront' },
         intro: [
-            'Maractus: "An old farmer swears the land genie owes him a favor from before the desert WAS a desert."',
-            'Maractus: "He means to collect. He is 96. Please make sure he survives the trip."',
+            'story.quest.genie-landsong.intro.1',
+            'story.quest.genie-landsong.intro.2',
         ],
         outro: [
-            'Whatever passed between the farmer and the sands, he returns with a pocketful of rich black soil.',
-            '"Told you," he says, and plants it.',
+            'story.quest.genie-landsong.outro.1',
+            'story.quest.genie-landsong.outro.2',
         ],
         mission: { type: 'escort', dungeonId: 'northern-desert', targetFloor: 5, client: 'Sunflora' },
         reward: { money: 5000, rp: 120, item: 'protein' },
@@ -401,12 +407,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'Truth in the Ashes',
         requires: { rankTier: 5 },
         intro: [
-            'Deino: "Gramps says our clan guarded a truth-flame for the white dragon, ages back."',
-            'Deino: "The old shrine on Wyvern Hill should still hold its ember. I can\'t see, so… you look."',
+            'story.quest.tao-embers.intro.1',
+            'story.quest.tao-embers.intro.2',
         ],
         outro: [
-            'The ember weighs nothing and warms everything.',
-            'Deino holds it very carefully and promises to guard it "better than Gramps did, even."',
+            'story.quest.tao-embers.outro.1',
+            'story.quest.tao-embers.outro.2',
         ],
         mission: { type: 'find-item', dungeonId: 'wyvern-hill', targetFloor: 4, client: 'Deino', target: 'blast_seed' },
         reward: { money: 4000, rp: 110 },
@@ -419,12 +425,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'The Guardian\'s Due',
         requires: { rankTier: 6 },
         intro: [
-            'Oricorio: "The maze guardian expects its seasonal offering, and the village dancers are ALL sick."',
-            'Oricorio: "Someone must carry the sweet offering to the maze heart. Mind the lightning. And the pride."',
+            'story.quest.tapu-offering.intro.1',
+            'story.quest.tapu-offering.intro.2',
         ],
         outro: [
-            'Thunder rolls twice — the guardian\'s way of saying "acceptable."',
-            'Oricorio: "Acceptable is the happiest it\'s been in years!"',
+            'story.quest.tapu-offering.outro.1',
+            'story.quest.tapu-offering.outro.2',
         ],
         mission: { type: 'deliver-item', dungeonId: 'electric-maze', targetFloor: 5, client: 'Oricorio', target: 'sitrus_berry' },
         reward: { money: 7000, rp: 130 },
@@ -435,12 +441,12 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'Vigil in the Courtyard',
         requires: { rankTier: 6 },
         intro: [
-            'Lunatone: "An astronomer camped in the courtyard to sketch the moon beast\'s halo."',
-            'Lunatone: "That was two moons ago. The courtyard does strange things to time. Retrieve them."',
+            'story.quest.moonlight-vigil.intro.1',
+            'story.quest.moonlight-vigil.intro.2',
         ],
         outro: [
-            'The astronomer\'s sketchbook holds one drawing: a vast wing over a tiny, sleeping figure.',
-            '"It watched over me the whole time," they whisper. "I just couldn\'t leave."',
+            'story.quest.moonlight-vigil.outro.1',
+            'story.quest.moonlight-vigil.outro.2',
         ],
         mission: { type: 'rescue', dungeonId: 'moonlit-courtyard', targetFloor: 5, client: 'Lunatone', target: 'Elgyem' },
         reward: { money: 8000, rp: 140, item: 'luminous_orb' },
@@ -451,13 +457,13 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         title: 'Four Sins, One Ledger',
         requires: { rankTier: 7 },
         intro: [
-            'Absol appears without a sound, as it always does before disaster.',
-            '"A ledger of old sins lies in the deep forest. The moss serpent draws power from every name in it."',
-            '"Bring it to me unopened. Do not read it. Especially not the last page."',
+            'story.quest.ruin-treasures-warning.intro.1',
+            'story.quest.ruin-treasures-warning.intro.2',
+            'story.quest.ruin-treasures-warning.intro.3',
         ],
         outro: [
-            'Absol takes the ledger and walks into the fog.',
-            'You did not read the last page. You are almost entirely sure you did not read the last page.',
+            'story.quest.ruin-treasures-warning.outro.1',
+            'story.quest.ruin-treasures-warning.outro.2',
         ],
         mission: { type: 'find-item', dungeonId: 'deep-dusk-forest', targetFloor: 5, client: 'Absol', target: 'doom_seed' },
         reward: { money: 10000, rp: 150, item: 'zinc' },

@@ -615,6 +615,27 @@ export const BALANCE = {
     cutsceneBeatDeadlineMs: 8_000,
 
     /**
+     * The beach cold open (doc 15 A1-1, `BeachIntroScene`). Presentation,
+     * not balance.
+     *
+     * `duskHour` is the New York civil hour the stage is lit at, through the
+     * same keyframes as the town (`lighting.keyframes` above): 18:00 is most
+     * of the way from the golden 16:00 frame to the violet 19:00 one, which
+     * keeps a little warmth on the sun and the sand. A player with "always
+     * daytime" on sees the beach in daylight, as they would the square.
+     */
+    beachIntro: {
+        duskHour: 18,
+        /**
+         * Whole budget for the staging before the Partner's first line (the
+         * hero and the Partner spawned, the fade up, the Partner's walk in).
+         * Generous for slow machines, but bounded: a wedged render loop must
+         * degrade the scene to its dialog-only form, never hang the story.
+         */
+        theaterDeadlineMs: 40_000,
+    },
+
+    /**
      * The front door (doc 40): loading screen → intro film → title screen.
      *
      * Every number here is presentation or a give-up bound; none of it is
@@ -783,15 +804,6 @@ export const BALANCE = {
     dialogPageRepeatDelayMs: 450,
     dialogPageRepeatMs: 220,
 
-    /** Native-size furniture arranged around the unchanged wares station, back to front. */
-    waresStallDisplay: [
-        { furniture: 'tent', dx: 0, dy: -34 },
-        { furniture: 'storage_box', dx: 28, dy: 2 },
-        { furniture: 'sign', dx: -30, dy: -6 },
-        { furniture: 'stump_table', dx: 0, dy: 12 },
-        { furniture: 'pot', dx: -14, dy: 8 },
-        { furniture: 'berry_basket_blue', dx: 14, dy: 10 },
-    ],
     /**
      * Applied to all enemy outgoing damage vs player/allies.
      * 2026-07-15 rebalance: 0.65 → 0.8; 2026-09-27 owner playtest: 0.8 →

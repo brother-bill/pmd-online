@@ -1,0 +1,41 @@
+{
+  "id": "0f198e49-1a8e-4b9b-b388-41aa1ac56d80",
+  "name": "a low table made from bleached",
+  "state_name": "base",
+  "prompt": "a low table made from bleached driftwood, an irregular slab top on three knotted branch legs, a few barnacles near one leg; low camera angle, a shallow tabletop strip over the front, feet grounded, transparent background",
+  "size": {
+    "width": 68,
+    "height": 68
+  },
+  "directions": 8,
+  "created_at": "2026-10-13T20:15:12.827081+00:00",
+  "view": "low top-down",
+  "rotation_urls": {
+    "south": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/0f198e49-1a8e-4b9b-b388-41aa1ac56d80/rotations/south.png",
+    "west": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/0f198e49-1a8e-4b9b-b388-41aa1ac56d80/rotations/west.png",
+    "east": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/0f198e49-1a8e-4b9b-b388-41aa1ac56d80/rotations/east.png",
+    "north": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/0f198e49-1a8e-4b9b-b388-41aa1ac56d80/rotations/north.png",
+    "south-east": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/0f198e49-1a8e-4b9b-b388-41aa1ac56d80/rotations/south-east.png",
+    "south-west": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/0f198e49-1a8e-4b9b-b388-41aa1ac56d80/rotations/south-west.png",
+    "north-east": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/0f198e49-1a8e-4b9b-b388-41aa1ac56d80/rotations/north-east.png",
+    "north-west": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/0f198e49-1a8e-4b9b-b388-41aa1ac56d80/rotations/north-west.png"
+  },
+  "storage_urls": {
+    "east": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/0f198e49-1a8e-4b9b-b388-41aa1ac56d80/rotations/east.png",
+    "west": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/0f198e49-1a8e-4b9b-b388-41aa1ac56d80/rotations/west.png",
+    "north": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/0f198e49-1a8e-4b9b-b388-41aa1ac56d80/rotations/north.png",
+    "south": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/0f198e49-1a8e-4b9b-b388-41aa1ac56d80/rotations/south.png",
+    "north-east": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/0f198e49-1a8e-4b9b-b388-41aa1ac56d80/rotations/north-east.png",
+    "north-west": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/0f198e49-1a8e-4b9b-b388-41aa1ac56d80/rotations/north-west.png",
+    "south-east": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/0f198e49-1a8e-4b9b-b388-41aa1ac56d80/rotations/south-east.png",
+    "south-west": "https://backblaze.pixellab.ai/file/pixellab-characters/objects/1105c8df-e809-4969-9c96-1569c2330f35/0f198e49-1a8e-4b9b-b388-41aa1ac56d80/rotations/south-west.png"
+  },
+  "frame_urls": null,
+  "style_settings": {},
+  "tags": [],
+  "status": "completed",
+  "group_id": "f4ac8730-3a5b-45db-95b7-51e790782b2a",
+  "progress_percent": null,
+  "eta_seconds": null,
+  "animations": []
+}

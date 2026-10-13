@@ -12,7 +12,8 @@ material and fan contributions retain their own authorship and reuse terms.
 |---|---|
 | `spritecollab.json` | Every sprite/portrait variant listed by the CDN manifests for species in the pinned trackers, its CDN directory, animation/emotion names, pinned upstream credit-record URL, and contributor IDs resolved through that snapshot's artist directory |
 | `audio.json` | Every track in the captured `sound/manifest.json`, with its CDN path, title, embedded artist/composer/encoder tags and tag hash where served; unverified roles remain explicit. Plus hand-recorded rows (`evidence: "manual"` — today the café kitchen's nine `sound/battle/` stand-ins, each byte-checked against the pinned DumpAsset source), which the generator carries over |
-| `manual.json` | Runtime-referenced UI/feature images, menu/quiz music, menu/fanfare SFX and the dynamic battle-SFX prefix, with missing contributor roles and known provenance |
+| `manual.json` | Runtime-referenced UI/feature images, the quiz and Stadium music, menu/fanfare SFX and the dynamic battle-SFX prefix, with missing contributor roles and known provenance |
+| `spritecollab-bytes.json` | Per variant, how many of its served PNGs are byte-identical to each candidate commit, and the verdict (`pnpm run verify:spritecollab-bytes`, below) |
 | `evidence.json` | SHA-256 of the fetched manifests, or an explicit HTTP 404; network failures never count as absence |
 | `versions.lock.json` | The CDN's provenance stamp, preserved as fetched, including its dirty flags. The one change: the pipeline checkout's absolute path (`root`, and any path under it) is written relative to that checkout (`scripts/assets/repo-relative.ts`). `src/public-files.spec.ts` fails on any absolute path in `public/` |
 
@@ -34,23 +35,53 @@ but the live CDN stamp names
 [`522d851a`](https://github.com/PMDCollab/SpriteCollab/tree/522d851a31d43cc8af99e1d8bbfda2b96bf770cb).
 The inventory preserves **both candidates**, in `snapshotOrder`, with a
 credit record (or `null` when unavailable) for each variant in that order.
-Neither is presented as a verified byte-level match to the served artwork.
 Manifest hashes identify the observed inventory; they do not authenticate
-the image bytes. An operator must reconcile the upload's source checkout
-and generated output with the bucket before retiring either candidate.
+the image bytes, so the byte check below does.
+
+**Byte check, 2026-10-13** (`spritecollab-bytes.json`). Every PNG a variant's
+members name was compared with the same file at both commits: the served
+object's MD5 (R2's ETag) against the MD5 of the blob at each commit, out of a
+shallow fetch of the two. All **214,797** served files of the **7,021**
+variants exist, and **every one is byte-identical to its file at one commit
+or the other**; none is foreign art. By variant:
+
+| Verdict | Variants | Meaning |
+|---|---|---|
+| Both commits | 6,295 | The file is unchanged between them, so either credit record is right |
+| `89cf6e71` only (the documented July upload) | 693 | The CDN serves the July art |
+| `522d851a` only (the CDN stamp's commit) | 7 | Portrait 0160/0001 (+ shiny); sprites 0071/0001 (+ shiny), 0485/0001, 0768/0001 (+ shiny): forms the July upload did not overwrite |
+| Partial | 26 | Mostly July files, with one to four older ones left in place (an `Offsets` sheet, a portrait). Each file still matches one of the two |
+
+So the bucket is the July upload laid over an older one, and the stamp's
+`522d851a` names the older layer. The Credits screen uses this directly:
+`spriteArtists` credits a variant from the commit(s) its bytes match whole,
+and from both candidates when the variant is partial. That took one name off
+the screen (SuperLean23, credited only at `522d851a` on a variant whose
+served bytes are all July's) and two Discord-only IDs. `spritecollab.json`
+itself is unchanged and still lists both candidates. The verdict file is
+what to read for which candidate applies.
+
+Re-run the check after any sprite upload. `SPRITECOLLAB_CLONE` reuses a
+fetched clone (~0.8 GB); the sweep is ~215k HEAD requests, about 40 minutes
+at the default 128 in flight.
 
 `sound/manifest.json` supplies filenames/titles, not individual credits. The
-capture reads ID3 tags directly from the served files: **297 music files**
-contain tags; **24 fanfare entries return 404** and are recorded as such,
-not attributed from another recording. The raw tag strings and ID3 SHA-256
-remain in each record. The observed album-level credits are:
+capture reads ID3 tags directly from the served files: of its **322 files**,
+321 carry credit tags (297 music tracks and all 24 jingles) and one, Stadium
+Rave (`sound/custom/stadium-rave.mp3`), carries none (identified by its
+recording instead, below). The manifest groups a
+game's tracks by kind, and the bucket keeps the jingles in their own folder,
+`sound/fanfare/<game>/` (where `musicTrackPath` finds them). Until 2026-10-13
+the capture read them at `sound/<game>/` and recorded all 24 as 404s; it now
+reads the served path. A 404 is still recorded as such, never attributed
+from another recording. The raw tag strings and ID3 SHA-256 remain in each
+record. The observed album-level credits are:
 
 | Recording group | Embedded composer/artist credit | Other embedded credit |
 |---|---|---|
 | Blue Rescue Team | Arata Iiyoshi / Atsuhiro Ishizuna | Album artist: The Pokémon Company |
 | Explorers of Sky | Arata Iiyoshi / Hideki Sakamoto / Keisuke Ito / Ken-ichi Saito / Yoshihiro Maeda | Album artist: The Pokémon Company; encoder: Rat +_+ |
 | Rescue Team DX | Keisuke Ito / Arata Iiyoshi / Atsuhiro Ishizuna | Album artist: The Pokémon Company |
-| Menu theme (`feature/main-menu/002-TopMenuTheme.mp3`) | Artist tag: @ShinxHijinx | No composer/ripper/editor tag established |
 | Quiz theme (`feature/personality-quiz/quiz-music.ogg`) | Artist: Arata Iiyoshi; composer field lists the five Explorers of Sky composers above | Encoder: Rat +_+ (Vorbis comments) |
 
 These are **file metadata claims**, not independently verified track-by-track
@@ -58,8 +89,38 @@ composer assignments. The encoder tag is not relabelled as a ripper credit.
 The manually reviewed Ogg files retain their Vorbis comments in `manual.json`;
 the quiz has named credits, while the six menu/fanfare effects have no such tags.
 For the cursor and six menu/fanfare effects, `manual.json` records byte-identical
-matches to pinned DumpAsset files; matching bytes establish the source copy,
-not an individual's authorship. Other individual UI/art and extraction credits
+matches to pinned DumpAsset files, and for the menu border a pixel-identical
+crop of DumpAsset's `Content/UI/MenuBorder.png` (its top-left tile, checked
+2026-10-13); matching bytes establish the source copy, not an individual's
+authorship. The district paintings are renders of DumpAsset's ground maps, so
+they share PMDO's terms too. None of the six title paintings or the
+square painting (`feature/hub-world/5327.png`) matches a file in DumpAsset at
+the pinned commit (by blob hash). Their sources, found 2026-10-13:
+
+- **The square painting** is a pixel-identical 944×704 crop, at offset
+  (52, 32), of The Spriters Resource asset 5327: "Pokémon Square" from Red
+  Rescue Team, 1064×1007, submitted by Mario's fan. Every pixel was compared.
+  `manual.json` credits the ripper; the map itself is the original game's.
+- **The title paintings** are Rescue Team DX's main-menu artwork, by what
+  they show: DX's title menu rotates these starter pairs, and the official
+  site (as the Mystery Dungeon Franchise Wiki records it) uses five of the
+  six as "Main Menu art". That is identification by subject, not by bytes,
+  and which copy was downloaded is not recorded.
+- **Stadium Rave** is "Stadium Rave A" by Mark Governor, an APM Music
+  production cue (the one in SpongeBob SquarePants). Its 50 ms loudness
+  envelope correlates 0.957 with archive.org's copy (`tvtunes_19937`,
+  150.9 s) over that copy's whole length at a 0.15 s offset; the best window
+  of an unrelated track scores 0.234. A production-library licence is
+  commercial, and naming the cue grants no rights.
+
+Retired the same day, by the owner's call to replace whatever had no
+nameable source: the title-menu theme `feature/main-menu/002-TopMenuTheme.mp3`
+(a YouTube download of Explorers of Sky's "Top Menu Theme", uploaded by
+@ShinxHijinx per its own tags; the menu now plays the soundtrack's
+`explorers_of_sky/1-2-top-menu-theme`), and the quiz's two dream layers
+(no source could be found; `personality-quiz-overlay/dream-layers.ts` now
+draws them). Both files are still in the bucket, unrequested; `manual.json`
+no longer lists them. Other individual UI/art and extraction credits
 remain unknown. Empty `contributors` arrays and `missingRoles` preserve that
 fact per file. A game title, filename, familiar melody, or an
 upstream project's maintainer is insufficient evidence of a particular
@@ -67,9 +128,8 @@ person's role in a shipped recording or image. Even an original game's
 composer credit does not identify the ripper or editor of this copy.
 
 There is no public feature/UI manifest. `manual.json` records the paths the
-client actually requests, including six randomized title images, the menu
-theme's `.mp3` filename (added by `MusicService`), the two quiz layers, district paintings and
-animation strips. The dynamic `sound/battle/*.ogg` entry remains a **prefix
+client actually requests, including six randomized title images, the quiz
+theme, district paintings and animation strips. The dynamic `sound/battle/*.ogg` entry remains a **prefix
 gap**, not a claim to enumerate all 759 files mentioned in its loader.
 Completing individual credits requires the original acquisition records and
 a bucket listing from the asset owner; neither is present in this checkout.
@@ -83,6 +143,65 @@ source trees). PMDO's
 include Lurils for map edits, MusicalCombusken for its title logo, Rao Kurai
 and Skelothan for custom music, among others; those project-level credits
 are not evidence that their particular work is in our manually managed files.
+
+### Zone paintings (`feature/zone/`)
+
+The 69 zone paintings (58 friend areas, 11 boss arenas) are **captures of
+Red/Blue Rescue Team**, the Nintendo / Spike Chunsoft / The Pokémon Company
+game, collected from a third-party imgur album (owner, 2026-10-13). They are
+not PMDO assets and not fan art. The source album is
+[Rescue Team Friend Areas](https://imgur.com/a/hAVkJ), recorded in the inbox's
+`catalogue.json`. `feature/zone/manifest.json` is their record:
+each entry's `source` is the imgur id the capture came from, `sha256` hashes
+the file served at its `image` key, and `reuses` marks a capture found
+pixel-identical to a live `feature/district/` painting (served from that key,
+not uploaded twice). Who made each capture is unknown, and the album is
+evidence of where this copy came from, not of authorship.
+
+No reuse licence exists for them. Their status is the same as the PMDO world
+art's, and whether either may ship is the release-blockers ticket #2026. This
+inventory records provenance; it does not decide that. How the files were
+normalised (letterbox trims, palette expansion, nothing else) is in
+[`reference/zone-paintings/README.md`](reference/zone-paintings/README.md).
+
+## Generated art
+
+`THIRD_PARTY_NOTICES.md` § Generated art is the credit players see (and the
+Credits screen renders). This is where each row's evidence lives. None of this
+art has a per-file record in `manual.json` except the café facade: it is not
+third-party work, and the records below are the project's own.
+
+| Group | Pieces | Tool, as recorded | Where the record is |
+|---|---|---|---|
+| 2026-10-04 furniture collection | 122 | PixelLab, "styled from our own objects" | `furniture-registry.ts` (the collection's header comment); `docs/art/new-furniture-2026-10-04.json` `_doc` |
+| Its crafting stations and `rug_long` | 7 + 1 | PixelLab (same JSON, `ownedBy` rows) | `docs/art/new-furniture-2026-10-04.json`; `placeholder-art.ts` (`workshop: 'generate'`) |
+| Second batch (dolls, bath, kitchen, Snorlax beanbag, pool table, canopy bed) and the `Crafted_*` pieces | 18 + 13 | PixelLab **by inference**: `docs/art/new-furniture-2026-10-04-b.json` says only "same rules as" the first batch's JSON | that JSON; doc 53 §10 |
+| Thirty former placeholders (aquarium … window, weeds) | 30 | PixelLab `create-1-direction-object`, our PMDO/custom objects as style references | commit d09bc0a2 |
+| Starter tents | 16 | PixelLab, 120² drawn at 80² | doc 56 (the starter-tent section); commit d855fa99 |
+| 3D turnaround sheets (`Turn2_`/`Turn4_`/`Turn8_`) | 22 | PixelLab, the row's 2D sheet as `reference_image` | doc 58 (the turnaround batches); `docs/art/driftwood-renderer-comparison.md` |
+| Wardrobe accessories | 48 | PixelLab, batch `icons_wardrobe_tools` | `docs/art/wardrobe-src/README.md`; `wardrobe-sources.ts` |
+| Materials and tools (`item/Mat_*`, `item/Tool_*`) | 19 + 16 | PixelLab | `item-registry.ts` (the crafting-materials header) |
+| Mega stones, evolution items, TM discs, café dishes | 47 + 27 + 16 + 11 | PixelLab | commit 0f37de37 ("Wire the PixelLab item icons") |
+| Rank badges | 6 | PixelLab, 16x16 | `rank.config.ts` (the `RankBadge` doc) |
+| Café furniture, kitchen stations and stove (`Stove_Iron.4`) | 20 + 1 | "imagegen". The README names no model, and doc 42's café prompts are each labelled "RD Plus" (Retro Diffusion). The two records disagree and neither names the model actually run | `docs/reference/restaurant-art/README.md`; `source/` keeps the originals |
+| Café facade (`feature/district/restaurant-facade.png`) | 1 | "Operator-generated", tool not recorded | `manual.json` |
+
+Shipped by the operator with **no tool recorded either way**, and so not in
+the notices' generated-art table: the 31 front-on redraws
+(`docs/art/front-redraw-2026-10-06.json`), the four home floor/wall sheets
+(commit 3707d3fb) and `Crop_Reviver.None` (commit 58db9212). Name the tool
+here and in the notices if it turns out to be a generator.
+
+Not generated: the world-map art (`docs/reference/world-map-art/PROMPTS.md`
+says so, and it is staged, not published), the favicon (a sprite crop) and the
+title film (rendered from game assets by `scripts/title-film`). Tripo 3D
+models are parked (doc 58), so none ships.
+
+PixelLab's terms were read on 2026-10-13 (last updated 2025-11-23): the
+maker owns the output and may use it for any purpose without permission, bar
+training other models (§1.3, §3.3); no attribution is required; free and
+subscription output are not distinguished; use is bound to the Open RAIL-M
+use restrictions (§4). Re-read them when the art is next published.
 
 ## Updating and publishing
 
@@ -108,6 +227,8 @@ The inventory covers the stated manifests and runtime references, not an
 exhaustive R2 object listing. Do not describe the unresolved credits or source
 conflict as complete until the asset owner's evidence closes them.
 
+After a capture that changes `spritecollab.json`, re-run
+`pnpm run verify:spritecollab-bytes` and then `pnpm run generate:credits`.
 Validate an update with `pnpm run test:asset-attribution` (ID3 parsing and
 inventory integrity), `pnpm exec tsc --noEmit -p scripts/tsconfig.json`, and
 the app's lint, app/editor/spec typechecks, full unit suite and Angular build.

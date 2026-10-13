@@ -85,6 +85,10 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // here is the daily loop, the register, the charter guild, the two
         // daily hooks and the west road's signpost.
         //
+        // `wareshop` came back too (owner 2026-10-13), with a new keeper: the
+        // stall left the base entirely, and the same shop is Sudowoodo's, on
+        // the square's east side.
+        //
         // `appraisal` is the eleventh and the newest (doc 30 §1.3.4): Xatu
         // opens the deposit boxes an expedition carried home, so he belongs
         // where the expedition ends, not on a district nobody walks back
@@ -92,11 +96,11 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         expect(SQUARE_STATIONS.map(station => station.key).sort()).toEqual(
             [
                 'appraisal', 'bank', 'board', 'gate', 'guild', 'party',
-                'plot', 'shop', 'storage', 'team', 'tmshop',
+                'plot', 'shop', 'storage', 'team', 'tmshop', 'wareshop',
             ].sort(),
         );
-        expect(SQUARE_STATIONS).toHaveLength(12 - 1); // the visitor is the 12th
-        expect(ALL_STATIONS).toHaveLength(12);
+        expect(SQUARE_STATIONS).toHaveLength(13 - 1); // the visitor is the 13th
+        expect(ALL_STATIONS).toHaveLength(13);
     });
 
     it.each(ALL_STATIONS.map(station => [station.key, station] as const))(
@@ -133,7 +137,14 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // front of the counter (south-west round to east), not from behind.
         // What the rule still forbids is a counter nobody can reach at all,
         // which is the bug it was written for.
-        const acrossACounter = new Set(['shop', 'tmshop', 'bank', 'team', 'storage', 'appraisal']);
+        //
+        // Sudowoodo is the seventh, with a hedge where the others have a
+        // counter (owner 2026-10-13): he stands at the end of the hedge row
+        // south of the east road, passing for one more tree, and is served
+        // from the road. Behind him is the fenced lawn nobody can walk into.
+        const acrossACounter = new Set([
+            'shop', 'tmshop', 'bank', 'team', 'storage', 'appraisal', 'wareshop',
+        ]);
         for (const station of ALL_STATIONS) {
             const { octants, closest } = REACH.approach(station);
             expect(closest, station.key).toBeLessThan(STATION_RADIUS);
@@ -289,12 +300,13 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         const keepers = SQUARE_STATIONS.filter(station => station.npcId);
 
         it('stands the counter keepers inside the obstacle layer, not on it', () => {
-            // The six `acrossACounter` rows above, from the other side: the
-            // painting puts each of them BEHIND their counter, so their
-            // standing point is not ground at all. This is why no swap can
-            // reach them, and the assertion that will fail if one is ever
-            // moved out onto the street without the flag being reconsidered.
-            for (const key of ['shop', 'tmshop', 'storage', 'bank', 'team', 'appraisal']) {
+            // The seven `acrossACounter` rows above, from the other side: the
+            // painting puts each of them BEHIND their counter (Sudowoodo: IN
+            // his hedge), so their standing point is not ground at all. This
+            // is why no swap can reach them, and the assertion that will fail
+            // if one is ever moved out onto the street without the flag being
+            // reconsidered.
+            for (const key of ['shop', 'tmshop', 'storage', 'bank', 'team', 'appraisal', 'wareshop']) {
                 const station = SQUARE_STATIONS.find(s => s.key === key)!;
                 expect(REACH.standable(station), `${key} stands behind a counter`).toBe(false);
                 expect(station.swappable ?? false, `${key} cannot be swapped with`).toBe(false);

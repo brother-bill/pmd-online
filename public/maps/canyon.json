@@ -2244,18 +2244,6 @@
      "y": 276
     },
     {
-     "id": 332,
-     "name": "wares",
-     "point": true,
-     "rotation": 0,
-     "type": "",
-     "visible": true,
-     "width": 0,
-     "height": 0,
-     "x": 960,
-     "y": 276
-    },
-    {
      "id": 333,
      "name": "sign",
      "point": true,
