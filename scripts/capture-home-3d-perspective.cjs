@@ -92,7 +92,14 @@ async function clipFor(page, row) {
     await page.evaluate(() => window.__pmdTestApi.homeEditor.open());
     await page.waitForFunction(() => window.__pmdTestApi.home3dOverlay.isOpen(), undefined, { timeout: 30000 });
     await settle(page, 1500);
+    // The ledger is rewritten after every piece, so a run cut short keeps what it shot.
+    const ledger = path.join(OUT, 'capture.json');
+    const before = fs.existsSync(ledger) ? JSON.parse(fs.readFileSync(ledger, 'utf8')).results : [];
     const results = [];
+    const writeLedger = () => {
+        const merged = [...before.filter(r => !results.some(x => x.id === r.id)), ...results];
+        fs.writeFileSync(ledger, JSON.stringify({ base: BASE, date: new Date().toISOString(), results: merged }, null, 1));
+    };
     for (const row of rows) {
         const surface = row.layer === 'surface';
         const verdict = await page.evaluate(async ({ id, a, surface, host }) => {
@@ -134,11 +141,8 @@ async function clipFor(page, row) {
         });
         console.log(row.id, result.verdict);
         results.push(result);
+        writeLedger();
     }
-    const ledger = path.join(OUT, 'capture.json');
-    const before = fs.existsSync(ledger) ? JSON.parse(fs.readFileSync(ledger, 'utf8')).results : [];
-    const merged = [...before.filter(r => !results.some(x => x.id === r.id)), ...results];
-    fs.writeFileSync(ledger, JSON.stringify({ base: BASE, date: new Date().toISOString(), results: merged }, null, 1));
 
     // Contact sheets: id | 2D sheet (CDN, native x2) | Stage | Plan.
     const sheetPage = await browser.newPage({ viewport: { width: 1200, height: 800 } });

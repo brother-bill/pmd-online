@@ -1,6 +1,5 @@
 {
  "base": "http://127.0.0.1:4374 (local http.server over the e2e build)",
- "date": "2026-10-13T11:29:40.104Z",
  "results": [
   {
    "id": "chest",
@@ -363,6 +362,294 @@
    ]
   },
   {
+   "id": "crate",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "crate-stage.png",
+    "crate-plan.png"
+   ]
+  },
+  {
+   "id": "barrel",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "barrel-stage.png",
+    "barrel-plan.png"
+   ]
+  },
+  {
+   "id": "stove",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "stove-stage.png",
+    "stove-plan.png"
+   ]
+  },
+  {
+   "id": "bench",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "bench-stage.png",
+    "bench-plan.png"
+   ]
+  },
+  {
+   "id": "mailbox",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "mailbox-stage.png",
+    "mailbox-plan.png"
+   ]
+  },
+  {
+   "id": "well",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "well-stage.png",
+    "well-plan.png"
+   ]
+  },
+  {
+   "id": "vase",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "vase-stage.png",
+    "vase-plan.png"
+   ]
+  },
+  {
+   "id": "teaset",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "teaset-stage.png",
+    "teaset-plan.png"
+   ]
+  },
+  {
+   "id": "candle",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "candle-stage.png",
+    "candle-plan.png"
+   ]
+  },
+  {
+   "id": "punching_bag",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "punching_bag-stage.png",
+    "punching_bag-plan.png"
+   ]
+  },
+  {
+   "id": "trophy_shelf",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "trophy_shelf-stage.png",
+    "trophy_shelf-plan.png"
+   ]
+  },
+  {
+   "id": "chess_table",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "chess_table-stage.png",
+    "chess_table-plan.png"
+   ]
+  },
+  {
+   "id": "card_table",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "card_table-stage.png",
+    "card_table-plan.png"
+   ]
+  },
+  {
+   "id": "gummi_table",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "gummi_table-stage.png",
+    "gummi_table-plan.png"
+   ]
+  },
+  {
+   "id": "aquarium",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "aquarium-stage.png",
+    "aquarium-plan.png"
+   ]
+  },
+  {
+   "id": "driftwood_table",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "driftwood_table-stage.png",
+    "driftwood_table-plan.png"
+   ]
+  },
+  {
+   "id": "bell",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "bell-stage.png",
+    "bell-plan.png"
+   ]
+  },
+  {
+   "id": "lantern_paper",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "lantern_paper-stage.png",
+    "lantern_paper-plan.png"
+   ]
+  },
+  {
+   "id": "lantern_stone",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "lantern_stone-stage.png",
+    "lantern_stone-plan.png"
+   ]
+  },
+  {
+   "id": "arcade_cabinet",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "arcade_cabinet-stage.png",
+    "arcade_cabinet-plan.png"
+   ]
+  },
+  {
+   "id": "bathtub",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "bathtub-stage.png",
+    "bathtub-plan.png"
+   ]
+  },
+  {
+   "id": "bed_double",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "bed_double-stage.png",
+    "bed_double-plan.png"
+   ]
+  },
+  {
+   "id": "bookcase_wide",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "bookcase_wide-stage.png",
+    "bookcase_wide-plan.png"
+   ]
+  },
+  {
+   "id": "bunk_bed",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "bunk_bed-stage.png",
+    "bunk_bed-plan.png"
+   ]
+  },
+  {
+   "id": "campfire_set",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "campfire_set-stage.png",
+    "campfire_set-plan.png"
+   ]
+  },
+  {
+   "id": "desk_study",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "desk_study-stage.png",
+    "desk_study-plan.png"
+   ]
+  },
+  {
+   "id": "dining_table",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "dining_table-stage.png",
+    "dining_table-plan.png"
+   ]
+  },
+  {
+   "id": "dresser",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "dresser-stage.png",
+    "dresser-plan.png"
+   ]
+  },
+  {
+   "id": "fireplace",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "fireplace-stage.png",
+    "fireplace-plan.png"
+   ]
+  },
+  {
+   "id": "fountain_stone",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "fountain_stone-stage.png",
+    "fountain_stone-plan.png"
+   ]
+  },
+  {
+   "id": "hammock",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "hammock-stage.png",
+    "hammock-plan.png"
+   ]
+  },
+  {
+   "id": "hot_spring",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "hot_spring-stage.png",
+    "hot_spring-plan.png"
+   ]
+  },
+  {
    "id": "kitchen_counter",
    "kind3d": "box",
    "verdict": "placed",
@@ -432,6 +719,285 @@
    "shots": [
     "beach_ball-stage.png",
     "beach_ball-plan.png"
+   ]
+  },
+  {
+   "id": "beach_sandcastle",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "beach_sandcastle-stage.png",
+    "beach_sandcastle-plan.png"
+   ]
+  },
+  {
+   "id": "beach_shell_lamp",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "beach_shell_lamp-stage.png",
+    "beach_shell_lamp-plan.png"
+   ]
+  },
+  {
+   "id": "beach_surfboard",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "beach_surfboard-stage.png",
+    "beach_surfboard-plan.png"
+   ]
+  },
+  {
+   "id": "beach_tiki_torch",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "beach_tiki_torch-stage.png",
+    "beach_tiki_torch-plan.png"
+   ]
+  },
+  {
+   "id": "cafe_bread_basket",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "cafe_bread_basket-stage.png",
+    "cafe_bread_basket-plan.png"
+   ]
+  },
+  {
+   "id": "cafe_cake_stand",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "cafe_cake_stand-stage.png",
+    "cafe_cake_stand-plan.png"
+   ]
+  },
+  {
+   "id": "cafe_coffee_machine",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "cafe_coffee_machine-stage.png",
+    "cafe_coffee_machine-plan.png"
+   ]
+  },
+  {
+   "id": "cafe_cup_stack",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "cafe_cup_stack-stage.png",
+    "cafe_cup_stack-plan.png"
+   ]
+  },
+  {
+   "id": "cafe_herb_pot",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "cafe_herb_pot-stage.png",
+    "cafe_herb_pot-plan.png"
+   ]
+  },
+  {
+   "id": "cafe_menu_board",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "cafe_menu_board-stage.png",
+    "cafe_menu_board-plan.png"
+   ]
+  },
+  {
+   "id": "cottage_acorn_lamp",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "cottage_acorn_lamp-stage.png",
+    "cottage_acorn_lamp-plan.png"
+   ]
+  },
+  {
+   "id": "cottage_birdhouse",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "cottage_birdhouse-stage.png",
+    "cottage_birdhouse-plan.png"
+   ]
+  },
+  {
+   "id": "cottage_fern",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "cottage_fern-stage.png",
+    "cottage_fern-plan.png"
+   ]
+  },
+  {
+   "id": "cottage_honey_pot",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "cottage_honey_pot-stage.png",
+    "cottage_honey_pot-plan.png"
+   ]
+  },
+  {
+   "id": "cottage_log_stool",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "cottage_log_stool-stage.png",
+    "cottage_log_stool-plan.png"
+   ]
+  },
+  {
+   "id": "cottage_mushroom_stool",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "cottage_mushroom_stool-stage.png",
+    "cottage_mushroom_stool-plan.png"
+   ]
+  },
+  {
+   "id": "craft_barrel_of_wood",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "craft_barrel_of_wood-stage.png",
+    "craft_barrel_of_wood-plan.png"
+   ]
+  },
+  {
+   "id": "crystal_cluster",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "crystal_cluster-stage.png",
+    "crystal_cluster-plan.png"
+   ]
+  },
+  {
+   "id": "crystal_geode",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "crystal_geode-stage.png",
+    "crystal_geode-plan.png"
+   ]
+  },
+  {
+   "id": "crystal_glow_shroom",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "crystal_glow_shroom-stage.png",
+    "crystal_glow_shroom-plan.png"
+   ]
+  },
+  {
+   "id": "crystal_lamp",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "crystal_lamp-stage.png",
+    "crystal_lamp-plan.png"
+   ]
+  },
+  {
+   "id": "crystal_stool",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "crystal_stool-stage.png",
+    "crystal_stool-plan.png"
+   ]
+  },
+  {
+   "id": "crystal_vase",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "crystal_vase-stage.png",
+    "crystal_vase-plan.png"
+   ]
+  },
+  {
+   "id": "explorer_compass",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "explorer_compass-stage.png",
+    "explorer_compass-plan.png"
+   ]
+  },
+  {
+   "id": "explorer_globe",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "explorer_globe-stage.png",
+    "explorer_globe-plan.png"
+   ]
+  },
+  {
+   "id": "explorer_scrolls",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "explorer_scrolls-stage.png",
+    "explorer_scrolls-plan.png"
+   ]
+  },
+  {
+   "id": "extra_armchair_leather",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "extra_armchair_leather-stage.png",
+    "extra_armchair_leather-plan.png"
+   ]
+  },
+  {
+   "id": "extra_bookcase_tall",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "extra_bookcase_tall-stage.png",
+    "extra_bookcase_tall-plan.png"
+   ]
+  },
+  {
+   "id": "extra_crates",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "extra_crates-stage.png",
+    "extra_crates-plan.png"
+   ]
+  },
+  {
+   "id": "extra_desk_writing",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "extra_desk_writing-stage.png",
+    "extra_desk_writing-plan.png"
+   ]
+  },
+  {
+   "id": "extra_dresser_small",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "extra_dresser_small-stage.png",
+    "extra_dresser_small-plan.png"
    ]
   },
   {
@@ -516,6 +1082,312 @@
    ]
   },
   {
+   "id": "extra_wardrobe_small",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "extra_wardrobe_small-stage.png",
+    "extra_wardrobe_small-plan.png"
+   ]
+  },
+  {
+   "id": "festival_daruma",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "festival_daruma-stage.png",
+    "festival_daruma-plan.png"
+   ]
+  },
+  {
+   "id": "festival_drum",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "festival_drum-stage.png",
+    "festival_drum-plan.png"
+   ]
+  },
+  {
+   "id": "festival_koi_flag",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "festival_koi_flag-stage.png",
+    "festival_koi_flag-plan.png"
+   ]
+  },
+  {
+   "id": "festival_lantern_stand",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "festival_lantern_stand-stage.png",
+    "festival_lantern_stand-plan.png"
+   ]
+  },
+  {
+   "id": "garden_beehive",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "garden_beehive-stage.png",
+    "garden_beehive-plan.png"
+   ]
+  },
+  {
+   "id": "garden_bird_bath",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "garden_bird_bath-stage.png",
+    "garden_bird_bath-plan.png"
+   ]
+  },
+  {
+   "id": "garden_lantern_post",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "garden_lantern_post-stage.png",
+    "garden_lantern_post-plan.png"
+   ]
+  },
+  {
+   "id": "garden_scarecrow",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "garden_scarecrow-stage.png",
+    "garden_scarecrow-plan.png"
+   ]
+  },
+  {
+   "id": "garden_sunflower",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "garden_sunflower-stage.png",
+    "garden_sunflower-plan.png"
+   ]
+  },
+  {
+   "id": "garden_wheelbarrow",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "garden_wheelbarrow-stage.png",
+    "garden_wheelbarrow-plan.png"
+   ]
+  },
+  {
+   "id": "music_drum",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "music_drum-stage.png",
+    "music_drum-plan.png"
+   ]
+  },
+  {
+   "id": "music_gramophone",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "music_gramophone-stage.png",
+    "music_gramophone-plan.png"
+   ]
+  },
+  {
+   "id": "music_guitar",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "music_guitar-stage.png",
+    "music_guitar-plan.png"
+   ]
+  },
+  {
+   "id": "music_harp",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "music_harp-stage.png",
+    "music_harp-plan.png"
+   ]
+  },
+  {
+   "id": "music_stand",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "music_stand-stage.png",
+    "music_stand-plan.png"
+   ]
+  },
+  {
+   "id": "music_violin",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "music_violin-stage.png",
+    "music_violin-plan.png"
+   ]
+  },
+  {
+   "id": "pokeball_bin",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "pokeball_bin-stage.png",
+    "pokeball_bin-plan.png"
+   ]
+  },
+  {
+   "id": "pokeball_lamp",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "pokeball_lamp-stage.png",
+    "pokeball_lamp-plan.png"
+   ]
+  },
+  {
+   "id": "pokeball_shelf",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "pokeball_shelf-stage.png",
+    "pokeball_shelf-plan.png"
+   ]
+  },
+  {
+   "id": "pokeball_stool",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "pokeball_stool-stage.png",
+    "pokeball_stool-plan.png"
+   ]
+  },
+  {
+   "id": "spooky_candelabra",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "spooky_candelabra-stage.png",
+    "spooky_candelabra-plan.png"
+   ]
+  },
+  {
+   "id": "spooky_cauldron",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "spooky_cauldron-stage.png",
+    "spooky_cauldron-plan.png"
+   ]
+  },
+  {
+   "id": "spooky_crystal_ball",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "spooky_crystal_ball-stage.png",
+    "spooky_crystal_ball-plan.png"
+   ]
+  },
+  {
+   "id": "spooky_ghost_lamp",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "spooky_ghost_lamp-stage.png",
+    "spooky_ghost_lamp-plan.png"
+   ]
+  },
+  {
+   "id": "spooky_gravestone",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "spooky_gravestone-stage.png",
+    "spooky_gravestone-plan.png"
+   ]
+  },
+  {
+   "id": "spooky_pumpkin",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "spooky_pumpkin-stage.png",
+    "spooky_pumpkin-plan.png"
+   ]
+  },
+  {
+   "id": "tech_console",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "tech_console-stage.png",
+    "tech_console-plan.png"
+   ]
+  },
+  {
+   "id": "tech_lava_lamp",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "tech_lava_lamp-stage.png",
+    "tech_lava_lamp-plan.png"
+   ]
+  },
+  {
+   "id": "tech_pc",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "tech_pc-stage.png",
+    "tech_pc-plan.png"
+   ]
+  },
+  {
+   "id": "tech_radio",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "tech_radio-stage.png",
+    "tech_radio-plan.png"
+   ]
+  },
+  {
+   "id": "tech_speaker",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "tech_speaker-stage.png",
+    "tech_speaker-plan.png"
+   ]
+  },
+  {
+   "id": "tech_tv",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "tech_tv-stage.png",
+    "tech_tv-plan.png"
+   ]
+  },
+  {
+   "id": "toys_ball_pit",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "toys_ball_pit-stage.png",
+    "toys_ball_pit-plan.png"
+   ]
+  },
+  {
    "id": "toys_blocks",
    "kind3d": "card",
    "verdict": "placed",
@@ -570,6 +1442,303 @@
    ]
   },
   {
+   "id": "winter_cocoa",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "winter_cocoa-stage.png",
+    "winter_cocoa-plan.png"
+   ]
+  },
+  {
+   "id": "winter_pine",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "winter_pine-stage.png",
+    "winter_pine-plan.png"
+   ]
+  },
+  {
+   "id": "winter_present",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "winter_present-stage.png",
+    "winter_present-plan.png"
+   ]
+  },
+  {
+   "id": "winter_snowman",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "winter_snowman-stage.png",
+    "winter_snowman-plan.png"
+   ]
+  },
+  {
+   "id": "doll_bulbasaur",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "doll_bulbasaur-stage.png",
+    "doll_bulbasaur-plan.png"
+   ]
+  },
+  {
+   "id": "doll_charmander",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "doll_charmander-stage.png",
+    "doll_charmander-plan.png"
+   ]
+  },
+  {
+   "id": "doll_squirtle",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "doll_squirtle-stage.png",
+    "doll_squirtle-plan.png"
+   ]
+  },
+  {
+   "id": "doll_eevee",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "doll_eevee-stage.png",
+    "doll_eevee-plan.png"
+   ]
+  },
+  {
+   "id": "doll_jigglypuff",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "doll_jigglypuff-stage.png",
+    "doll_jigglypuff-plan.png"
+   ]
+  },
+  {
+   "id": "doll_togepi",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "doll_togepi-stage.png",
+    "doll_togepi-plan.png"
+   ]
+  },
+  {
+   "id": "doll_psyduck",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "doll_psyduck-stage.png",
+    "doll_psyduck-plan.png"
+   ]
+  },
+  {
+   "id": "doll_mudkip",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "doll_mudkip-stage.png",
+    "doll_mudkip-plan.png"
+   ]
+  },
+  {
+   "id": "bath_sink",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "bath_sink-stage.png",
+    "bath_sink-plan.png"
+   ]
+  },
+  {
+   "id": "bath_rubber_duck",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "bath_rubber_duck-stage.png",
+    "bath_rubber_duck-plan.png"
+   ]
+  },
+  {
+   "id": "bath_toilet",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "bath_toilet-stage.png",
+    "bath_toilet-plan.png"
+   ]
+  },
+  {
+   "id": "kitchen_stove_small",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "kitchen_stove_small-stage.png",
+    "kitchen_stove_small-plan.png"
+   ]
+  },
+  {
+   "id": "kitchen_microwave",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "kitchen_microwave-stage.png",
+    "kitchen_microwave-plan.png"
+   ]
+  },
+  {
+   "id": "kitchen_fridge",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "kitchen_fridge-stage.png",
+    "kitchen_fridge-plan.png"
+   ]
+  },
+  {
+   "id": "snorlax_beanbag",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "snorlax_beanbag-stage.png",
+    "snorlax_beanbag-plan.png"
+   ]
+  },
+  {
+   "id": "pool_table",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "pool_table-stage.png",
+    "pool_table-plan.png"
+   ]
+  },
+  {
+   "id": "bed_canopy",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "bed_canopy-stage.png",
+    "bed_canopy-plan.png"
+   ]
+  },
+  {
+   "id": "crafting_table",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "crafting_table-stage.png",
+    "crafting_table-plan.png"
+   ]
+  },
+  {
+   "id": "anvil",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "anvil-stage.png",
+    "anvil-plan.png"
+   ]
+  },
+  {
+   "id": "spinning_wheel",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "spinning_wheel-stage.png",
+    "spinning_wheel-plan.png"
+   ]
+  },
+  {
+   "id": "loom",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "loom-stage.png",
+    "loom-plan.png"
+   ]
+  },
+  {
+   "id": "sewing_machine",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "sewing_machine-stage.png",
+    "sewing_machine-plan.png"
+   ]
+  },
+  {
+   "id": "potters_wheel",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "potters_wheel-stage.png",
+    "potters_wheel-plan.png"
+   ]
+  },
+  {
+   "id": "rustic_stool",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "rustic_stool-stage.png",
+    "rustic_stool-plan.png"
+   ]
+  },
+  {
+   "id": "plank_shelf",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "plank_shelf-stage.png",
+    "plank_shelf-plan.png"
+   ]
+  },
+  {
+   "id": "plank_table",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "plank_table-stage.png",
+    "plank_table-plan.png"
+   ]
+  },
+  {
+   "id": "woven_basket",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "woven_basket-stage.png",
+    "woven_basket-plan.png"
+   ]
+  },
+  {
+   "id": "iron_lantern",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "iron_lantern-stage.png",
+    "iron_lantern-plan.png"
+   ]
+  },
+  {
+   "id": "glass_lamp",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "glass_lamp-stage.png",
+    "glass_lamp-plan.png"
+   ]
+  },
+  {
    "id": "clay_vase",
    "kind3d": "card",
    "verdict": "placed",
@@ -597,5 +1766,7 @@
    ]
   }
  ],
- "source": "6b333e6f (e2e build)"
+ "source": "6b333e6f (e2e build)",
+ "note": "Four runs over 2026-10-13, resumed by the script; two were cut off by a timeout before writing their ledger, so this list is rebuilt from the crops on disk (a crop is only written after a placed verdict). Crops are not committed; the contact sheets are.",
+ "dateUTC": "2026-10-13"
 }
