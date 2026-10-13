@@ -2,7 +2,11 @@
 
 _Provenance: written 2026-10-05 by the planning run of ticket #1516, from the
 owner's co-op playtest the same day (host Cyndaquil, peer Groudon) and the
-owner's follow-up correction. **Plan only. No code has changed.** Every claim
+owner's follow-up correction. **Plan only. No code has changed.** (Written
+as a plan. **Since built — 2026-10-12 note:** all ten §6 tickets landed on
+2026-10-05/06: 1 #653, 2 #654, 3 #655, 4 #659, 5 #660, 6 #662, 7 #663,
+8 #664/#667/#668 with the follow-up #669, 9 #665/#666, 10 #661. The *As
+built* notes in §4 and the names in §6.1 record what they settled.) Every claim
 below was read in the code at `44cddbc2`. Line numbers drift, so a child
 re-reads its lines before building on them. The authority rule in §4 is the
 owner's, from the ticket. The defaults in §5 are this run's, each marked._

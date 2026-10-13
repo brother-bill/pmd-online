@@ -73,11 +73,14 @@ recruitChance = speciesBase                     // from BST band: ≤300 BST: 12
 
 - On success: PMD-style "Woah! <species> wants to join your team!" message in
   the log; the recruit either **joins the active party** (if a slot is free —
-  becomes an AllyEntity for the rest of the run) or is **sent to storage**
+  becomes an ally for the rest of the run) or is **sent to storage**
   ("<species> was sent to Kangaskhan Storage."). Joins at its spawn level.
 - Recruited allies use the existing enemy AI (`enemy-ai.ts`) retargeted to
-  hostile entities — this finally fills the `AllyEntity` slot the turn engine
-  already reserves in its Ally phase.
+  hostile entities, and take their turns in the turn engine's Ally phase
+  (`turn-engine.ts:1650`). (Corrected 2026-10-12: there is no `AllyEntity`
+  type. An ally is an `EnemyEntity` with `isAlly = true`
+  — `DungeonScene.spawnAllyEntity`, `dungeon.scene.ts:6830`/`:6883-6893`; the
+  flag is `DungeonEntity.isAlly`, `entity-types.ts:441`.)
 
 ## §4 Party model
 

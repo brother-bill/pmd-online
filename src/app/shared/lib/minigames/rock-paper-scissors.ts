@@ -1,7 +1,7 @@
 import { hashString } from '@singularity/pmd-contracts';
 
 import { BALANCE } from '../../config/balance.config';
-import { chance, mixSeed, pick, withSeededRng } from '../dungeon/rng';
+import { chance, freshSeed, mixSeed, pick, withSeededRng } from '../dungeon/rng';
 
 /**
  * Rock-paper-scissors: the rules, the set, and the opponent's hand
@@ -101,7 +101,7 @@ export function winsNeededFor(bestOf: number = BALANCE.rpsBestOf): number {
  * player cannot predict it.
  */
 export function freshMatchSeed(): number {
-    return (Math.random() * 0x7fffffff) | 0;
+    return freshSeed();
 }
 
 /**

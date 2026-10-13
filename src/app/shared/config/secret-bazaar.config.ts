@@ -29,6 +29,7 @@ import { BALANCE } from './balance.config';
 import { ITEM_REGISTRY, getItemDef } from './item-registry';
 import { dungeonBuyPrice, dungeonSellPrice, dungeonShopStock } from './kecleon-shop.config';
 import type { DungeonShopEntry } from './kecleon-shop.config';
+import { hash32 } from '../lib/dungeon/rng';
 
 /**
  * What a stall sells. One per EoS keeper, and the union is closed: the
@@ -108,13 +109,6 @@ export function bazaarWares(floorSeed: number, dungeonLevel: number): DungeonSho
         0,
         Math.max(1, BALANCE.secretBazaarWares),
     );
-}
-
-function hash32(n: number): number {
-    let h = (n ^ 0x9e3779b9) >>> 0;
-    h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0;
-    h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0;
-    return (h ^ (h >>> 16)) >>> 0;
 }
 
 /**

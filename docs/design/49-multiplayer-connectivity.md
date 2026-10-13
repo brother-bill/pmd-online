@@ -3,8 +3,8 @@
 _Provenance: written by a fleet job on 2026-09-25 as a **measured proposal**.
 The relay pin in §2 shipped with it, because it only replaces a proven-dead
 default. Everything under §5 and §6 is a recommendation that needs an owner
-decision. Nothing in production infra was changed, since singularity-infra
-belongs to another lane._
+decision. Nothing in production infra was changed, since the private infra
+repository belongs to another lane._
 
 _**Status, 2026-10-06: decided, and mostly built.** The owner chose **option
 D** (coturn on Hetzner), not the C this doc recommended, and placed it in the
@@ -313,8 +313,8 @@ Each item is marked with what became of it by 2026-10-06.
 
 ## §7 State on 2026-10-06 (#1579)
 
-_Written 2026-10-06 for #1579, docs only. The infra facts are singularity-infra
-`main` at `ec669c4`, as `docs/audit/1406-ios-party.md` §5–§6 read them on
+_Written 2026-10-06 for #1579, docs only. The infra facts are the private infra
+repository's `main` at `ec669c4`, as `docs/audit/1406-ios-party.md` §5–§6 read them on
 2026-10-04; the infra repo was not re-read for this section. Code lines are
 pmd-online at `fa44aa44`, and Trystero's are `@trystero-p2p/core` 0.25.2's
 `dist/`._
@@ -325,7 +325,7 @@ pmd-online at `fa44aa44`, and Trystero's are `@trystero-p2p/core` 0.25.2's
 |---|---|---|
 | Relay | coturn 4.18 (`coturn/coturn:4.18.0`) on hub-eu-1, the Hetzner cx33 in Falkenstein. It shares the box with the k3s control plane, Flux, CNPG and the CI runner. Reached at `turn.pmd-online.com`, a DNS-only record | audit §6; doc 52 §2.1–§2.2 |
 | Listeners | UDP 3478 and TCP 3478. TURNS (5349, and 443 through `aux-server`) is merged but staged off with `tls.enabled: false` | audit §5; doc 52 §2.2 |
-| Relay range | **49152–50151, 1,000 ports.** Terraform defines 49152–59151, but that apply is pending, and `relayPorts.max: 50151` holds coturn to the live rule. That is about **25 signed-in party clients at once** (§7.2, item 7) | audit §5–§6; doc 52 §2.2 |
+| Relay range | **49152–59151, live since 2026-10-07** (#1626). When this section was written, the firewall held it to 49152–50151 (1,000 ports, about **25 signed-in party clients at once**, §7.2 item 7) and `relayPorts.max: 50151` held coturn to that rule. The operator applied the widening and the release on 2026-10-07; coturn runs `max-port=59151`, and UDP 51820 stays with WireGuard, so 9,999 ports are usable | audit §5–§6; doc 52 §2.2 |
 | Quotas | `user-quota` 120, `total-quota` 9000. `max-bps` is 262,144 B/s per allocation and `bps-capacity` is 6,250,000 B/s for the server. Both are provisional, because relayed traffic has never been measured | audit §5–§6 |
 | Credentials | `GET /api/pmd/turn-credentials` on api-time, bearer only. HMAC-SHA1 TURN REST credentials with a 3600 s TTL. The expiry is bucketed to TTL/4, so a re-fetch inside a bucket reuses the username, and the route allows 10 a minute per user. The client answers within 1.5 s and lets the fetch run on to 8 s. It refreshes at 75% of the TTL and retries every 60 s (`balance.config.ts:360-363`) | doc 52 §2.4; `turn-credentials.service.ts` |
 | Client | `turnConfig: [turnServerOf(turn)]` beside the pinned `relayConfig`, under the default ICE policy (`party-session.service.ts:1027-1037`). A late or refreshed set goes in through `applyTurnCredentials` (`:490-492`) | doc 52 §2.4 |
@@ -391,6 +391,8 @@ pmd-online at `fa44aa44`, and Trystero's are `@trystero-p2p/core` 0.25.2's
    says. A third URL (`turns:`, once TLS is on) makes it 60 per client,
    which is about 16 clients on the live range. The 10,000-port range
    #1626 opens holds about 166 (the chart assumes 150).
+   _Update 2026-10-07: #1626 applied that range (doc 52 §2.2). Its 9,999
+   usable ports hold about 249 clients at 40, or 166 at 60._
 8. **One-shot upstream actions.** These are peer-to-host game messages,
    each sent once, with no sequence number, no ack and no resend. Doc 39
    covers this class. Each one is a bare `void x.send(...)` in

@@ -11,6 +11,7 @@ import type { FurnitureCategory } from './furniture-registry';
 import { ACCESSORIES, WARDROBE_WARES, isEarnedAccessory, waresAccessories } from './accessories.config';
 import type { AccessoryDefinition } from '../lib/dungeon/dungeon-player/accessory-pose';
 import { ACCESSORY_SLOTS } from '../lib/dungeon/dungeon-player/accessory-pose';
+import { shuffleInPlace } from '../lib/dungeon/rng';
 
 /**
  * Kecleon shop economy (design doc 08 §3). Prices and shop weights for the
@@ -532,10 +533,7 @@ function rotation<T>(pool: T[], count: number, day: number, seedFor: (cycle: num
     const cycleDays = Math.ceil(pool.length / count);
     const cycle = Math.floor(day / cycleDays);
     const rng = mulberry32(hashString(seedFor(cycle)));
-    for (let i = pool.length - 1; i > 0; i--) {
-        const j = Math.floor(rng() * (i + 1));
-        [pool[i], pool[j]] = [pool[j], pool[i]];
-    }
+    shuffleInPlace(pool, rng);
     const start = (day % cycleDays) * count;
     return Array.from({ length: count }, (_, i) => pool[(start + i) % pool.length]);
 }

@@ -2,6 +2,8 @@
 
 _Provenance: written 2026-10-07 by the fleet planning run of ticket #1652, from the owner's request of the same day after trying the 3D editor (#716), and revised the same day for the owner's three decisions (§6). **Plan only.** Every claim was read in the code at `502f50fd`; line numbers drift, so a child re-reads its lines first. The decisions are the planning run's, each marked **Decided**, except the three in §6, which are the owner's._
 
+_**Status 2026-10-12: BUILT.** Every §7 ticket has landed (2026-10-07/08), and the §6 decisions with them; [As built](#as-built-2026-10-12), after §7, maps each ticket to its PR and names what came after. Below that section this doc is still the plan, so read its "today" and "exists" as 2026-10-07._
+
 > **Owner, 2026-10-07:** "items like tables look weird in 3D… like it's
 > isometric. We have many more generations in PixelLab so we should be able
 > to figure out how to do multi directions for objects perhaps? or just make
@@ -682,6 +684,43 @@ exists (the Driftwood Table) before the operator generates anything more.
 | H58-G3 | (#—) | The Reviver bed recipe and its art | GA, G1, L4 |
 | H58-B1 | (#—) | Well rested: a night in your bed marks you rested (§4.2) | — |
 | H58-B2 | (#—) | Well rested raises the next expedition's max belly (§4.2) | B1 |
+
+## As built (2026-10-12)
+
+Read from `git log` and the code on 2026-10-12. The PR numbers are pmd-online's; the ticket ids are §7's. Line numbers drift.
+
+| Id | PR | What landed |
+|---|---|---|
+| H58-C1 | #733 | The chest opens `StorageDialogComponent` with `scope: 'home'` (`plot.scene.ts`, the `'chest'` verb) |
+| H58-W1 | #734 | `PhaserLoopPark` (`shared/lib/rendering/phaser-park.ts`) can keep the loop on `Game.headlessStep` |
+| H58-W2 | #740 | `roomFrame()` (`core/scenes/plot/room-frame.ts`) publishes the per-frame `Home3dRoomFrame` |
+| H58-F1a | #735 | `view3d`, `boxTop` and `turnaround` on `FurnitureDef`; `furniture3dKind` (`shared/lib/home/furniture-3d-kind.ts`); the audit's `kind3d` |
+| H58-F1b | #742 | Cuts measured from the pixels (`src/testing/fixtures/furniture-box-cuts.json`): 19 of the 44 candidates; the rest stay cards, with reasons in `BOX_CUT_REJECTED` (`shared/lib/home/projection-audit.ts`). §8 item 10 has the detail |
+| H58-F2 | #743, #750 | The box renderer (`features/home-3d/home-3d-box.ts`) |
+| H58-A1, F3 | #757 | The Driftwood pilot (`Turn8_driftwood_table`) and turnaround strips picked by rotation |
+| H58-R1 | — | No single PR found. All 19 `boxTop` rows carry `rotations: 4` in `furniture-registry.ts` |
+| H58-R2 | #767 | Turned turnaround frames in the 2D room |
+| H58-A2, F4 | #786 | Batch 1 wired (2026-10-08) |
+| H58-A3, F5 | #788 | Batch 2 wired (2026-10-08). 22 registry rows now carry a `turnaround` sheet |
+| H58-W3 | #748 | Live actors in the 3D view (`features/home-3d/home-3d-actors.ts`) |
+| H58-W4 | #752 | In-place walk mode and its lifecycle (`core/services/home/home-3d-walk.service.ts`) |
+| H58-W5 | #764, #766 | The walk prompt and accessibility parity, and the walk draw-call budget; the ready event after mount |
+| H58-W6 | #737, #776 | Walk mode opens whenever the stored renderer is 3D, and 3D is the default (`DEFAULT_RENDERER`, `home-renderer-preference.service.ts:13`) |
+| H58-L1 | #738 | Six sets with room effects (`shared/config/furniture-sets.config.ts`, `shared/lib/home/furniture-sets.ts`) |
+| H58-L2 | #744 | The editor's Sets panel and the completion announcement |
+| H58-L3 | #747 | Residents notice completed sets and room moods |
+| H58-L4 | #749 | The haul's themed scroll (`haulFor`, `shared/lib/crafting/material-haul.ts`), which answers §8 item 3's missing roll |
+| H58-M1 | #753, #756 | Layout reconcile on load (`shared/lib/home/layout-reconcile.ts`), returns journalled |
+| H58-M2 | #763 | The statues take two cells |
+| H58-S1 | #754 | Box pieces host surface items |
+| H58-G1, G2 | #741, #746 | Crop beds (`shared/config/crops.config.ts`: one crop, the Reviver), and harvest with a daily cap |
+| H58-GA, G3 | #771 | The Reviver crop art, and the `crop_bed_reviver` recipe (`craft-recipes.config.ts`) |
+| H58-B1, B2 | #739, #745 | Well rested: the stamp, spent by `takeRested` (`town-records.service.ts`), and `restedMaxBellyBonus` (`balance.config.ts`) |
+| H58-D1 | #736 | The 2026-10-07 revision of this doc |
+
+**After §7 (2026-10-12):** the walk-mode buttons get a readable text token (#795); a Paper Mario stage camera, as a model (#801) and then in walk mode and the 3D editor (#815, `home-3d-stage-camera.ts`); lifecycle hardening (#802); one room frame per tick (#809); lift-and-carry in the editor, 2D and 3D (#804); the 2D/3D choice stored only on the toggle (#816); click-to-select with a hover highlight (#818).
+
+§8 item 5 is answered: #764 added the walk draw-call budget, "pieces + 12 + actors" (`features/home-3d/home-3d-scene.spec.ts`).
 
 ## §8 Found here, not in the request
 

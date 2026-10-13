@@ -45,6 +45,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
 import { ServerClock } from '../clock/server-clock.service';
+import { freshSeed } from '../../../shared/lib/dungeon/rng';
 
 /**
  * Owns the ONE table this client is sitting at (design doc 26 §2).
@@ -271,7 +272,7 @@ export class TableSessionService {
 
     /** A fresh table seed — outside every reducer, so the platform RNG is fine here. */
     static drawSeed(): number {
-        return (Math.random() * 0x7fffffff) | 0;
+        return freshSeed();
     }
 
     /**
