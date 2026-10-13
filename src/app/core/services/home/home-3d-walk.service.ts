@@ -24,7 +24,9 @@ export class Home3dWalkService extends FullViewHost {
     constructor() {
         super();
         effect(() => {
-            const room = this.editor.room();
+            // The room the scene is drawing, not the editor's: for a visitor
+            // that is the host's room, never their own (doc 58 §1.6).
+            const room = this.overlay.sceneRoom();
             const show = !!room && !isOutdoorRoom(room) && this.inside() && this.capable() && this.overlay.enabled()
                 && this.preference.renderer() === '3d' && !this.editor.open()
                 && !this.overlay.isOpen() && !this.lost();

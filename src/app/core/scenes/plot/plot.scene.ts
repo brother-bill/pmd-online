@@ -2494,10 +2494,12 @@ export class PlotScene extends DistrictScene {
             this.interiorOpen = true;
             this.interiorEnteredAt = Date.now();
             this.buildHouse(room);
-            // What the 3D view needs that only this scene knows: the
+            // What the 3D view needs that only this scene knows: the room on
+            // screen (the host's while visiting, doc 58 §1.6), the
             // structure's skin and where everybody is standing — once when
             // the view opens, and every frame while it draws (doc 58 §1.2).
             this.detachHome3d = this.home3d.attachScene({
+                room: () => this.viewRoom(),
                 facts: () => ({
                     style: this.homeStyle().id,
                     yard: this.home3dYardFacts(),
