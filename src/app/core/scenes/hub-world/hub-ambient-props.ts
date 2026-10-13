@@ -115,9 +115,9 @@ export const HUB_AMBIENT_PROPS: readonly HubAmbientProp[] = [
     // The north-west market stall. Two brothers left it in doc 32 §3 (the
     // mega stones north with H2, the wares west with H4) and two keep it
     // again since the owner's 2026-09-15 playtest brought the TM counter
-    // back, so these three beds have never moved.
-    { sheet: 'Flowers_Town_1.Flip', x: 294, y: 272, over: 'ground' },
-    { sheet: 'Flowers_Town_2.Flip', x: 333, y: 267, over: 'ground' },
+    // back. It had three beds; the yellow (294,272) and the red (333,267)
+    // south of the TM counter stood on the painted fence there, and the
+    // owner cut both (2026-10-13). The west one stands on open grass.
     { sheet: 'Flowers_Town_3.Flip', x: 240, y: 245, over: 'ground' },
     // …and a fourth, on the path at the stall's north-west shoulder. This is
     // the bed H4 sent to the south-east stall WITH the TM counter (it was the
@@ -135,8 +135,14 @@ export const HUB_AMBIENT_PROPS: readonly HubAmbientProp[] = [
     // board and clear of the hedge row that starts 10px further down.
     { sheet: 'Flowers_Town_4.Flip', x: 554, y: 368, over: 'ground' },
     { sheet: 'Flowers_Town_5.Flip', x: 506, y: 356, over: 'ground' },
-    // Persian’s two beds were removed: their pale sprite fringe survives the night grade.
-    { sheet: 'Flowers_Town_4.Flip', x: 354, y: 484, over: 'ground' }, // Kangaskhan storage
+    // Persian's two beds were removed for a pale fringe at night. That fringe
+    // was every dusk twin sampling LINEAR (`TEXTURE_FILTER` in
+    // `lighting-textures.ts`), not their art, and it is gone now.
+    // Kangaskhan's storage. At (354,484) this 16px bed was painted over the
+    // stall's own right pillar, beside her on the counter (owner, 2026-10-13:
+    // no bed on a fence, a path or a counter); it stands on the paving to the
+    // counter's right instead.
+    { sheet: 'Flowers_Town_4.Flip', x: 372, y: 488, over: 'ground' },
     // Chansey's Team Register, on the green in front of the east house.
     // This bed flanked her desk until doc 32 §3 sent the register north and
     // H4 moved the bed to the south-east stall with the TM counter; the
@@ -144,7 +150,12 @@ export const HUB_AMBIENT_PROPS: readonly HubAmbientProp[] = [
     // the square, so the bed is back beside it too. The south-east stall is
     // once again a painted counter with nobody behind it — the state it was
     // in before H4, and no bed marks it.
-    { sheet: 'Flowers_Town_3.Flip', x: 815, y: 260, over: 'ground' },
+    // It stood at (815,260) as a 24px Flowers_Town_3, which put it on the
+    // doorstep of the east house, over the head of the path that runs south
+    // from the door (owner, 2026-10-13: no bed on a path). The grass between
+    // that path and the tree east of it is 17px wide, so the bed there is the
+    // 13px Flowers_Town_5.
+    { sheet: 'Flowers_Town_5.Flip', x: 823, y: 266, over: 'ground' },
     // The west river bank, where Manaphy's spring used to stand (doc 32 §3
     // moved it south). Judged and KEPT by H4 rather than re-homed: it is a
     // flower bed on a river bank and it never marked the spring — the bank is

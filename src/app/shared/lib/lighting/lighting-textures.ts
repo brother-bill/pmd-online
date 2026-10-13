@@ -93,6 +93,20 @@ export const lightingCanvas: CanvasFactory = (width, height) => {
     canvas.width = width; canvas.height = height;
     return canvas;
 };
+/**
+ * `Phaser.Textures.FilterMode`, spelled out because this module imports Phaser
+ * for types only. LINEAR is 0 and NEAREST is 1 — the reverse of what this file
+ * once assumed: every twin was installed with `setFilter(0)` under a comment
+ * reading NEAREST, so the square's night grade sampled each dusk twin
+ * bilinearly. At the 3x camera that is a soft edge one screen pixel wide
+ * around every bed, every sign and every line of the painting, and the
+ * cross-fade ADDS it over the day draw — the pale fringe the owner saw on the
+ * square's flowers (2026-10-13), and the reason Persian's two beds were cut.
+ * The spec holds both numbers to Phaser's own enum.
+ */
+export const TEXTURE_FILTER = { linear: 0, nearest: 1 } as const;
+type TextureFilter = (typeof TEXTURE_FILTER)[keyof typeof TEXTURE_FILTER];
+
 let serial = 0;
 const windows = new WeakMap<object, Map<string, object>>();
 const glowKey = {};
@@ -106,8 +120,15 @@ function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
 function free(canvases: readonly HTMLCanvasElement[]): void {
     for (const canvas of canvases) { canvas.width = 0; canvas.height = 0; }
 }
+/**
+ * A twin of pixel art (the dusk grade, a window mask) is drawn over the art it
+ * was baked from, frame for frame, so it samples NEAREST exactly as the source
+ * does under `pixelArt: true`. The glow and the cast shadows are soft
+ * gradients stretched to their footprint and keep LINEAR, which is what they
+ * have always shipped with.
+ */
 function install(
-    manager: Phaser.Textures.TextureManager, canvases: HTMLCanvasElement[], x = 0, y = 0,
+    manager: Phaser.Textures.TextureManager, canvases: HTMLCanvasElement[], filter: TextureFilter, x = 0, y = 0,
 ): BakedTexture {
     const key = `__outdoor-lighting-${serial++}`;
     const bytes = canvases.reduce((sum, canvas) => sum + canvas.width * canvas.height * BALANCE.lighting.retainedBytesPerPixel, 0);
@@ -116,7 +137,7 @@ function install(
     let destroyed = false;
     try {
         texture.add('__BASE', 0, 0, 0, canvases[0].width, canvases[0].height);
-        texture.setFilter(0); // Phaser.Textures.FilterMode.NEAREST (type-only Phaser import).
+        texture.setFilter(filter);
         return { texture, bytes, x, y, destroy: () => {
             if (destroyed) return;
             destroyed = true;
@@ -161,7 +182,7 @@ export function acquireDuskTexture(
                 pixels.data.set(duskPixels(pixels.data));
                 ctx.putImageData(pixels, 0, 0);
             }
-            resource = install(manager, canvases);
+            resource = install(manager, canvases, TEXTURE_FILTER.nearest);
             preserveLightingFrames(source, resource.texture);
             return resource;
         } catch (error) { resource?.destroy(); free(canvases); throw error; }
@@ -200,7 +221,7 @@ export function acquireWindowTexture(
             const target = context(crop);
             const data = target.createImageData(mask.width, mask.height);
             data.data.set(mask.pixels); target.putImageData(data, 0, 0);
-            return install(manager, [crop], mask.x + left, mask.y + top);
+            return install(manager, [crop], TEXTURE_FILTER.nearest, mask.x + left, mask.y + top);
         } catch (error) { if (crop) free([crop]); throw error; }
         finally { free([readback]); }
     });
@@ -218,7 +239,7 @@ export function acquireGlowTexture(manager: Phaser.Textures.TextureManager, make
                     Math.round(Math.max(0, 1 - distance) ** glow.falloffPower * 255)], (y * glow.size + x) * 4);
             }
             ctx.putImageData(data, 0, 0);
-            return install(manager, [canvas]);
+            return install(manager, [canvas], TEXTURE_FILTER.linear);
         } catch (error) { free([canvas]); throw error; }
     });
 }
@@ -253,7 +274,7 @@ export function acquireShadowTexture(
         const canvas = makeCanvas(width, tall);
         try {
             const ctx = context(canvas);
-            const resource = install(manager, [canvas], left, top);
+            const resource = install(manager, [canvas], TEXTURE_FILTER.linear, left, top);
             let vector: Point | null = null;
             return { ...resource, get vector() { return vector; }, draw(next: Point) {
                 if (vector && vector.x === next.x && vector.y === next.y) return;
