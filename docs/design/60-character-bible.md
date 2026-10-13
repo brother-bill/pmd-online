@@ -7,6 +7,10 @@ personality archetypes of quirky traits." Lines were read from
 `shared/config/story-quests.ts` and the Act 1 cutscenes at `6b333e6f`. Keys
 are named rather than line numbers, because en.json moves._
 
+**Update 2026-10-13:** #845 keyed all quest-giver dialogue in the three
+i18n packs. The inline-English findings below describe the audited
+`6b333e6f` snapshot; R7 now covers only the remaining voice edits.
+
 Boss, Lugia and NPC tickets read this first. Each row is the character's
 contract: a new line that breaks it gets rewritten, or the row changes in the
 same PR.
@@ -88,9 +92,9 @@ match (§4, §5).
 | **Alakazam** (Team Alakazam leader) | Cryptic celebrity who leaves mid-scene | To find where the Silence starts | Being asked to explain, and Charizard's volume | Stirs tea with a floating spoon while it talks (it has five more) | **Leaves.** Every scene ends "Time to go." and a flash | "That forest has gone quiet. Quieter than a forest should be. …Time to go." · "Questions are for teams with time. Time to go." | Nothing. `story.act1.alakazam.*` is already in voice |
 | **Charizard** (Team Alakazam muscle) | Hothead who wants a real fight | A dungeon worth the flight | Being hauled to "BEGINNER" places, and Tyranitar's shushing | Tail flame flares when it's ignored | Shouts **the scary word back as a question**: "SPREADS?!" | "BEGINNER woods? You flew me here for BEGINNER woods?" · "Hold on, 'silence'?! Silence is a SOUND now?!" | Nothing. `walk.2` and `meet.4` are its two lines and both land |
 | **Tyranitar** (Team Alakazam anchor) | The dry witness, built like a cliff | Birdsong. It likes birds. It won't say so | Chatter, Charizard's most of all | Leaves a little sand wherever it stood | **Two-word sentences.** "Quiet. Listen." | "Quiet. Birds." · "No. Walk." | Lugia borrows "Listen." (§6 C5) |
-| **Whismur** (quest giver, band 1) | Timid little sibling-minder with a hidden siren | Its sibling home, and then never to lose them again | The Bidoof gang, for being rowdy near the woods | Whispers, then an UPROAR slips out (PMD's Whismur move) | **Stammer, then a capital-letter burst**: "M-m-my sibling is LOST" | "Th-thank you so much. THANK YOU. Sorry. Thank you." · "I-it fell in the frost. Something SHINY. S-sorry." | The quest text is inline English in `story-quests.ts` and not keyed (a content-rule break). The stammer is there, the burst is not (§7 R7) |
-| **Magnemite** (Officer Magnezone Squad) | Bureaucratic justice robot | Team Rascal's file closed, with signatures | Team Rascal, on paper only. It would take a hit for Nib and deny it | Reports everything as a ratio | **BZZT bookends**: "BZZT. … BZZT." | "BZZT. Outlaw ratio: one. Ideal ratio: zero. BZZT." · "BZZT. The file remains OPEN. BZZT." | Inline English in `story-quests.ts` (§7 R7) |
-| **Torchic** (escort client, band 1) | Eager fledgling, all hype | To stand on Mt. Blaze's summit | Being called "chick" (it is a chick) | Struts when nervous | **Hedges every promise with "…Much."** | "I won't slow you down. …Much." · "I'm not scared of the cinders. …Much." | Inline English in `story-quests.ts` (§7 R7). Keep the hedge apart from the Torchic **partner's** "figuratively" bit |
+| **Whismur** (quest giver, band 1) | Timid little sibling-minder with a hidden siren | Its sibling home, and then never to lose them again | The Bidoof gang, for being rowdy near the woods | Whispers, then an UPROAR slips out (PMD's Whismur move) | **Stammer, then a capital-letter burst**: "M-m-my sibling is LOST" | "Th-thank you so much. THANK YOU. Sorry. Thank you." · "I-it fell in the frost. Something SHINY. S-sorry." | At the audit snapshot, quest text was inline English; #845 has since keyed it. The stammer is there, the burst is not (§7 R7) |
+| **Magnemite** (Officer Magnezone Squad) | Bureaucratic justice robot | Team Rascal's file closed, with signatures | Team Rascal, on paper only. It would take a hit for Nib and deny it | Reports everything as a ratio | **BZZT bookends**: "BZZT. … BZZT." | "BZZT. Outlaw ratio: one. Ideal ratio: zero. BZZT." · "BZZT. The file remains OPEN. BZZT." | Quest text keyed by #845 after the audit; voice follow-up remains (§7 R7) |
+| **Torchic** (escort client, band 1) | Eager fledgling, all hype | To stand on Mt. Blaze's summit | Being called "chick" (it is a chick) | Struts when nervous | **Hedges every promise with "…Much."** | "I won't slow you down. …Much." · "I'm not scared of the cinders. …Much." | Quest text keyed by #845 after the audit; voice follow-up remains (§7 R7). Keep the hedge apart from the Torchic **partner's** "figuratively" bit |
 
 ## §4 Station NPCs (`HUB_CAST`, `hub-chatter.ts:72`)
 
@@ -176,11 +180,11 @@ in step) unless it says otherwise.
   Shroomish) so it lands the row's want or grudge with its tic. The scenery
   lines that remain should be re-voiced, not deleted. Smeargle's two earnest
   lines go first.
-- **R7. Key the quest givers.** Whismur, Magnemite and Torchic speak inline
-  English in `story-quests.ts` (`intro`/`outro`), which breaks the "all story
-  text is i18n-keyed" rule. Move them to `story.quest.<id>.*` in all three
-  packs, and land the tics on the way: Whismur's capital burst and Torchic's
-  "…Much." on every promise. Config plus i18n plus `validate:story-keys`.
+- **R7. Quest-giver voice follow-up.** The audited inline-English dialogue
+  was moved to `story.quest.<id>.*` in all three packs by #845 on
+  2026-10-13. Do not repeat that migration. Land the remaining tics in the
+  existing keys: Whismur's capital burst and Torchic's "…Much." on every
+  promise. Keep all three packs in step and run `validate:story-keys`.
 - **R8. Team Alakazam witness fallback.** `act1.alakazam.react.1` (a
   starstruck fan) and `after.1` (the guest book) are written for Chansey, but
   `WITNESSES` falls back to Kangaskhan and then Persian when she isn't
