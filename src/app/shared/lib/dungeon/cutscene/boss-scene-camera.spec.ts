@@ -174,6 +174,64 @@ describe('BossSceneCamera', () => {
         expect(camera.centre.y).toBeGreaterThan(30 * TILE);
     });
 
+    it('frames the hero on its combat slot when the co-op settle moves it', () => {
+        const { camera, state, rig } = stage();
+        state.reduced = true;
+        // A cast that cannot fit: the camera is on the boss for its line.
+        state.cast = [at(10, 0, 64, 80), at(10, 40)];
+        state.speaker = state.cast[0];
+        rig.frame();
+        expect(rig.current!.fits).toBe(false);
+
+        // The settle: everyone on a combat slot, ours two tiles to the left.
+        const slot = at(8, 8);
+        state.cast = [state.cast[0], slot, at(10, 8)];
+        state.speaker = null;
+        rig.settle(slot, state.cast[0]);
+        const shown = rig.current!;
+        const onScreen = (r: Rect) => {
+            const x = (r.x - camera.centre.x) * camera.zoom + camera.width / 2;
+            const y = (r.y - camera.centre.y) * camera.zoom + camera.height / 2;
+            return x >= 0 && y >= 0 && x + r.width * camera.zoom <= camera.width && y + r.height * camera.zoom <= BOX.y;
+        };
+        expect(shown.fits).toBe(true);
+        expect(onScreen(slot)).toBe(true);
+    });
+
+    it('holds the settled framing against the warp re-centring the camera and re-arming the follow', () => {
+        const { camera, state, rig } = stage();
+        state.reduced = true;
+        rig.frame();
+        const slot = at(8, 8);
+        rig.settle(slot, state.cast[0]);
+        const held = { ...camera.centre, zoom: camera.zoom };
+
+        // The warp's landing, from the player's own update.
+        camera.centerOn(slot.x, slot.y);
+        camera.following = true;
+        rig.pin();
+        expect(camera.following).toBe(false);
+        expect(camera.centre.x).toBeCloseTo(held.x, 6);
+        expect(camera.centre.y).toBeCloseTo(held.y, 6);
+        expect(camera.zoom).toBe(held.zoom);
+    });
+
+    it('does not pin before the settle, so a script may pan, nor after the release', async () => {
+        const { camera, state, rig } = stage();
+        state.reduced = true;
+        rig.frame();
+        camera.centerOn(0, 0);
+        rig.pin();
+        expect(camera.centre).toEqual({ x: 0, y: 0 });
+
+        rig.settle(at(8, 8), state.cast[0]);
+        await rig.release();
+        camera.centerOn(0, 0);
+        rig.pin();
+        expect(camera.centre).toEqual({ x: 0, y: 0 });
+        expect(camera.following).toBe(true);
+    });
+
     it('settles a pending release on shutdown without touching the scene', async () => {
         const { state, rig } = stage();
         rig.frame();

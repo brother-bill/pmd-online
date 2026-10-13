@@ -1,14 +1,21 @@
 import type { TypeName } from '@pkmn/data';
-import { stallSlotsForTier } from '@singularity/pmd-contracts';
+import {
+    WORLD_CAPACITY_DEFAULT, WORLD_NAMES_DEFAULT, isVaultEligible, stallSlotsForTier,
+} from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import {
+    CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds, type CraftStationId,
+} from '../../shared/config/craft-recipes.config';
+import {
     DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, MIN_DUNGEON_FLOORS,
-    bossLevel, dungeonLevel, enemyLevelForFloor, floorsForDungeon, rankBand,
+    bossLevel, dungeonLevel, enemyLevelForFloor, floorsForDungeon, rankBand, recommendedLevel,
 } from '../../shared/config/dungeon-registry';
 import { FLOWER_SPECIES_DEFS } from '../../shared/config/flower-genetics';
+import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
+import { FURNITURE_SETS, type FurnitureSetId } from '../../shared/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
-import type { ItemDef } from '../../shared/config/item-registry';
-import { ITEM_REGISTRY, describeItem, getItemDef } from '../../shared/config/item-registry';
+import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
+import { ITEM_REGISTRY, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_SEGMENT_FLOORS } from '../../shared/config/pit-config';
 import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidBossLevel } from '../../shared/config/raid-config';
 import { RANK_TIERS } from '../../shared/config/rank.config';
@@ -16,6 +23,7 @@ import { REGIONS, THREADS } from '../../shared/config/regions.config';
 import {
     RESCUE_CODE_GROUP_SIZE, RESCUE_CODE_LENGTH,
 } from '../../shared/lib/rescue-code/rescue-code';
+import { STARTER_HOME_THEMES } from '../../shared/config/starter-home.config';
 import { STORY_QUESTS } from '../../shared/config/story-quests';
 import { TRAP_DEFS, TrapType, trapDisplayName } from '../../shared/config/trap-table';
 import { TOWN_FEATURES } from '../../shared/config/town-features';
@@ -28,6 +36,8 @@ import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-overrides';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { countsByStack } from '../../shared/lib/items/storage-pools';
+import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
+import { firstClearLevelCap } from '../../shared/lib/dungeon/progression/first-clear-cap';
 import { lostLimit } from '../../shared/lib/kitchen/kitchen-run';
 import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
 import type { WikiSection, WikiTable } from './wiki.models';
@@ -69,6 +79,11 @@ export const ACCURACY_STAGES: WikiTable = {
 // still has to know something the registry cannot say — each of those is a
 // named constant below with a spec that fails if the registry moves under it.
 // ─────────────────────────────────────────────────────────────────────────
+
+/** `a, b and c` — a list as a sentence says it. */
+function listAnd(items: readonly string[]): string {
+    return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
 
 function percent(fraction: number): string {
     return `${Math.round(fraction * 1000) / 10}%`;
@@ -453,7 +468,10 @@ function itemLine(item: ItemDef): string {
     const shelved = item.category === 'furniture' || item.category === 'material' || item.category === 'tool';
     if (item.shopWeight === 0 && !shelved) parts.push('Kecleon never stocks it.');
     if (item.stackable === false) parts.push('Does not stack — every copy takes its own bag slot.');
-    if (item.vaultEligible) parts.push('May be listed at Pelipper’s Trade Post.');
+    // The Post's own rule, not `ItemDef.vaultEligible`: that flag is a
+    // leftover the market generator no longer reads, and it says yes to the
+    // Mega stones and evolution items the server refuses.
+    if (isVaultEligible(item.id)) parts.push('May be listed at Pelipper’s Trade Post.');
     return parts.join(' ');
 }
 
@@ -555,6 +573,18 @@ const HOME_STORAGE_BY_TIER = HOME_TIERS.map(
 ).join(', ');
 
 // ─── Team rank ───
+
+/**
+ * The town menu's rows, in order, as en.json names them. The component's own
+ * list is private to it (and importing a component here would pull Angular
+ * into this chunk), so `wiki.content.spec.ts` reads `MAIN_ROWS` out of
+ * hub-menu.component.ts and holds this copy to it.
+ */
+export const HUB_MENU_ROWS: readonly string[] = ['Bag', 'Moves', 'Team', 'Co-op Status', 'Zosma', 'Logs', 'Settings'];
+
+/** Which tiers have badge art and which still draw their emoji, from the ladder itself. */
+export const RANK_BADGE_ART = RANK_TIERS.filter(tier => tier.badge.image).map(tier => tier.name);
+export const RANK_BADGE_GLYPH = RANK_TIERS.filter(tier => !tier.badge.image).map(tier => tier.name);
 
 export const RANK_TABLE: WikiTable = {
     caption: 'The rank ladder (read from the game data)',
@@ -728,12 +758,196 @@ export const TOWN_FEATURE_TABLE: WikiTable = {
     ]),
 };
 
+// ─── The first-clear level cap (doc 02 §3.1, doc 55 §4.7) ───
+
+/** Every dungeon whose first clear is capped, found by asking the cap itself. */
+const FIRST_CLEAR_CAPPED = DUNGEON_REGISTRY.filter(def =>
+    firstClearLevelCap(def, { kind: 'expedition', cleared: false }) !== null);
+
+export const FIRST_CLEAR_CAP = {
+    count: FIRST_CLEAR_CAPPED.length,
+    first: FIRST_CLEAR_CAPPED[0],
+    firstLevel: FIRST_CLEAR_CAPPED[0] ? recommendedLevel(FIRST_CLEAR_CAPPED[0].index) : 0,
+};
+
+// ─── Home (docs 56–58) ───
+
+/** One tent per starter line the quiz can hand out. */
+export const STARTER_TENT_COUNT = STARTER_HOME_THEMES.length;
+
+/**
+ * A set's name and what finishing it does, as en.json words them
+ * (`story.home.sets.*`, `story.home.set-effects.*`). Typed by the set id, so a
+ * new set does not compile without a row; the spec holds both to en.json.
+ */
+export const FURNITURE_SET_NAMES: Readonly<Record<FurnitureSetId, string>> = {
+    cottage: 'Woodland Cottage',
+    cafe: 'Corner Café',
+    crystal: 'Crystal Grotto',
+    music: 'Music Room',
+    spooky: 'Haunted Parlour',
+    winter: 'Winter Lodge',
+};
+export const FURNITURE_SET_EFFECTS: Readonly<Record<FurnitureSetId, string>> = {
+    cottage: 'fireflies drift here now',
+    cafe: 'morning light fills the room now',
+    crystal: 'the room sparkles under moonlight now',
+    music: 'music plays here now',
+    spooky: 'a hush falls over the room now',
+    winter: 'snow falls by candlelight here now',
+};
+
+const sentenceCase = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+export const FURNITURE_SET_TABLE: WikiTable = {
+    caption: 'Furniture sets, and what a finished one does to its room (read from the game data)',
+    headings: ['Set', 'Pieces', 'To finish it', 'A finished room'],
+    rows: FURNITURE_SETS.map(set => [
+        FURNITURE_SET_NAMES[set.id],
+        set.members.map(id => getItemDef(id)?.name ?? id).join(', '),
+        `Any ${set.minPieces} of the ${set.members.length}, in one room`,
+        `${sentenceCase(FURNITURE_SET_EFFECTS[set.id])}.`,
+    ]),
+};
+
+// ─── Player trade (doc 54) ───
+
+/** What each item category is called in a sentence. Typed by category, like the trade table it reads. */
+const CATEGORY_PHRASE: Readonly<Record<ItemCategoryId, string>> = {
+    food: 'food',
+    berry: 'berries',
+    seed: 'seeds',
+    orb: 'orbs',
+    drink: 'drinks',
+    tm: 'TMs',
+    throwable: 'throwables',
+    held: 'held items (Mega stones and evolution items among them)',
+    furniture: 'furniture',
+    material: 'crafting materials',
+    tool: 'tools (the Watering Can among them)',
+    key: 'Keys and Link Boxes',
+    box: 'deposit boxes',
+};
+
+/** Read from the trade picker's own table, so a category that changes rule moves list here. */
+export const TRADE_YES = (Object.keys(TRADE_CATEGORY_RULES) as ItemCategoryId[])
+    .filter(category => TRADE_CATEGORY_RULES[category] === 'yes')
+    .map(category => CATEGORY_PHRASE[category]);
+export const TRADE_NEVER = (Object.keys(TRADE_CATEGORY_RULES) as ItemCategoryId[])
+    .filter(category => TRADE_CATEGORY_RULES[category] !== 'yes')
+    .map(category => CATEGORY_PHRASE[category]);
+
+// ─── Crafting (doc 53) ───
+
+/** The stations as en.json names them (`story.crafting.station.*`); the spec holds this to it. */
+export const CRAFT_STATION_NAMES: Readonly<Record<CraftStationId, string>> = {
+    table: 'Crafting Table',
+    anvil: 'Anvil',
+    spinning: 'Spinning Wheel',
+    loom: 'Loom',
+    sewing: 'Sewing Machine',
+    potter: 'Potter’s Wheel',
+};
+
+const recipeOutputName = (recipe: (typeof CRAFT_RECIPES)[number]): string =>
+    recipe.output.kind === 'accessory' ? recipe.output.id : getItemDef(recipe.output.id)?.name ?? recipe.output.id;
+
+export const STARTER_RECIPES: readonly string[] = starterCraftRecipeIds()
+    .map(id => CRAFT_RECIPES.find(recipe => recipe.id === id)!)
+    .map(recipeOutputName);
+
+export const CRAFT_STATION_TABLE: WikiTable = {
+    caption: 'The crafting stations (read from the game data)',
+    headings: ['Station', 'Where it can stand', 'Recipes made there', 'Known from the start'],
+    rows: CRAFT_STATIONS.map(station => {
+        const piece = Object.values(FURNITURE_REGISTRY).find(def => def.station === station);
+        const recipes = CRAFT_RECIPES.filter(recipe => recipe.station === station);
+        return [
+            CRAFT_STATION_NAMES[station],
+            piece?.outdoors ? 'In the house or the yard' : 'In the house only',
+            String(recipes.length),
+            String(recipes.filter(recipe => recipe.learn === 'starter').length),
+        ];
+    }),
+};
+
+/** Tools no recipe asks for yet. The Watering Can is the garden's, not crafting's. */
+export const UNUSED_TOOLS: readonly string[] = Object.values(ITEM_REGISTRY)
+    .filter(item => item.category === 'tool' && item.id !== WATERING_CAN_ID)
+    .filter(item => !CRAFT_RECIPES.some(recipe => recipe.tools?.includes(item.id)))
+    .map(item => item.name)
+    .sort((a, b) => a.localeCompare(b));
+
+const materialNames = (ids: readonly string[]): string =>
+    ids.map(id => getItemDef(id)?.name ?? id).join(', ') || '—';
+
+export const HAUL_TABLE: WikiTable = {
+    caption: 'What a clear brings home, by the kind of place it is (read from the game data). A dungeon that is several kinds at once draws from every one of its rows.',
+    headings: ['Kind of place', 'Common', 'Less common', 'Rare'],
+    rows: Object.entries(BALANCE.crafting.haul.table).map(([tag, bands]) => [
+        sentenceCase(tag),
+        materialNames(bands.common),
+        materialNames(bands.uncommon),
+        materialNames(bands.rare),
+    ]),
+};
+
 /**
  * Add a section here; navigation and rendering need no change. Evidence paths
  * are repository-relative and checked by wiki.content.spec.ts. This is an
  * English reference page, separate from translated in-game story/dialogue.
  */
 export const WIKI_SECTIONS: readonly WikiSection[] = [
+    {
+        id: 'questions', title: 'Questions new players ask',
+        summary: 'Short answers to the questions that come up in the first few hours, each pointing at the section with the whole rule.',
+        sources: [
+            'src/app/shared/lib/dungeon/turn-system/turn-engine.ts',
+            'src/app/shared/lib/dungeon/turn-system/iq-skills.ts',
+            'src/app/core/services/party/floor-sync.service.ts',
+            'src/app/shared/lib/multiplayer/floor-state.ts',
+            'src/app/core/scenes/hub-world/hub-world.scene.ts',
+            'src/app/shared/lib/rescue-code/rescue-code.ts',
+            'src/app/shared/config/town-features.ts',
+            'src/app/shared/lib/dungeon/progression/first-clear-cap.ts',
+        ],
+        topics: [
+            { title: 'What is the Belly, and what happens when it runs out?', paragraphs: [
+                'The Belly is hunger, and it only matters in a dungeon. It starts at 100 and drops by one every three turns you take (every four with the Energy Saver IQ skill). The log warns you at 20 and again at 10. At zero you lose 1 HP every turn instead, and that can knock you out.',
+                `Eat to fill it: an Apple or a Big Apple, or a Gummi in a pinch. A night in your own bed before you set out makes the next expedition’s Belly ${BALANCE.home.restedMaxBellyBonus} bigger (Home & decorating).`,
+            ] },
+            { title: 'How do turns work when I play with friends?', paragraphs: [
+                'Away from enemies, everybody walks freely and nobody waits for anybody. Once you are close to an enemy you are in a round: each player in danger takes their action — a fast Pokémon may get two — and the round ends when all of them have acted. The party rail shows who the round is waiting on.',
+                'The floor host settles every hit on an enemy, so all of you see the same numbers. Playing together has the details.',
+            ] },
+            { title: 'How do I get back to town?', paragraphs: [
+                'Beat the boss on the last floor and the run ends in success. Before that, an Escape Orb takes the team out with everything it is carrying, and so does Shedinja’s counter in the Secret Bazaar.',
+                `The other ways out cost you. Losing your whole team ends the run in a collapse, and staying on one floor past its ${BALANCE.floorTurnLimit.toLocaleString('en')}-turn limit gets the team swept out by the wind.`,
+            ] },
+            { title: 'What do I lose if my team faints?', paragraphs: [
+                `A collapse costs every Poké you were carrying and about ${percent(BALANCE.collapseItemLossPct)} of the bag. Money banked with Persian is safe, and so is storage. A fallen team can post an SOS on the board or hand a rescue code to a friend instead of taking the loss straight away.`,
+            ] },
+            { title: 'How do I find my home?', paragraphs: [
+                'Your plot is down the square’s west road. The road opens once Persian grants you the plot — the Charter lists what that takes. Until you buy a deed your home is a tent, and the tent is your starter’s.',
+            ] },
+            { title: 'How do I play with friends?', paragraphs: [
+                `Talk to Chimecho in the square to open Play Together: start a party and share its code, or type a friend’s code in. A party holds up to ${BALANCE.partyMaxPlayers} players. Signed in, you can also join Zosma, meet people in town and invite them from the roster.`,
+            ] },
+            { title: 'What is a rescue code?', paragraphs: [
+                `A rescue code is a fallen team’s dungeon, written down as ${RESCUE_CODE_LENGTH} letters and digits. Pass it to a friend any way you like; they type it in, the game builds the very same floor, and they walk in to fetch you. It needs no account and no connection. Team rank & jobs has the whole of it.`,
+            ] },
+            { title: 'Why is that door closed?', paragraphs: [
+                'The Charter is the town’s record of what it has opened to your team: the pond, the Play Yard, the dojo, the café, your plot and the rest. Each place has a usual route — a story beat, a cleared dungeon or a team rank — and a slower one, so an unfinished story thread does not shut you out for good. The table under Dungeons & town lists every place and both routes.',
+            ] },
+            { title: 'Why did my Pokémon’s level drop when I walked in?', paragraphs: [
+                `That is the first-clear level cap. The first time a team enters a dungeon recommended for level ${BALANCE.firstClearCapMinRecommendedLevel} or above, a Pokémon above that level goes in at it. Moves are kept, experience still counts toward the real level, and the cap lifts once you clear the dungeon. Dungeons & town has the rule.`,
+            ] },
+            { title: 'Can I play offline?', paragraphs: [
+                'Yes, for anything you do on your own: dungeons, the town, your home, the daily board. Saving is local first and synced when a connection comes back.',
+                'Playing with other people needs a connection, and Zosma, the Trade Post and board rescues also need you to be signed in. The garden grows only on a day the game’s server has confirmed, so offline it waits and catches up later.',
+            ] },
+        ],
+    },
     {
         id: 'exploring', title: 'Dungeons & town',
         summary: 'Build a rescue team, take on expeditions, and return to a town with more to do as you progress.',
@@ -743,6 +957,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/config/town-features.ts',
             'src/app/shared/lib/dungeon/turn-system/turn-engine.ts',
             'src/app/core/services/dungeon-run/dungeon-run.service.ts',
+            'src/app/shared/lib/dungeon/progression/first-clear-cap.ts',
         ],
         topics: [
             { title: 'Your expedition loop', bullets: [
@@ -751,6 +966,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Watch HP, Belly, and move PP. Food restores Belly; Elixirs restore PP. Your regular attack does not spend move PP.',
                 'A leader faint normally ends a solo run unless a Reviver Seed intervenes. In multiplayer nobody is sent home for falling: you lie where you fell and watch, the party is told, a teammate can stand you back up with a seed, and reaching the next floor brings you back on its own. Playing together has the whole rule.',
                 'A knockout you land pays your own team in full and your partner half. In a party it pays every player who was in that fight rather than only whoever swung last. Level-ups can teach new moves.',
+            ] },
+            { title: 'The first-clear level cap', paragraphs: [
+                `The first time you take a team into one of the late dungeons, it goes in at that dungeon’s level. From ${FIRST_CLEAR_CAP.first?.displayName ?? 'the late dungeons'} (dungeon #${FIRST_CLEAR_CAP.first?.index ?? '—'}, recommended level ${FIRST_CLEAR_CAP.firstLevel}) to the end — ${FIRST_CLEAR_CAP.count} dungeons — a Pokémon above the recommended level enters as a copy at that level, with its stats worked out for it. Dungeons recommended below level ${BALANCE.firstClearCapMinRecommendedLevel} are never capped, and once you have cleared a dungeon its cap is gone for good.`,
+                'Nothing is lost to it. Every move comes with you, including the ones learned above the cap, and experience still goes to your Pokémon’s real level — the log says when the real level rises. The real level is the one that is saved.',
+                'In a party there is one cap for everyone: if anybody entering has not cleared the dungeon, the whole party goes in capped, veterans included. The gate shows the cap before you enter, and a capped Pokémon wears a Capped tag on the floor. The Pit, the weekly raid and the dojo have their own level rules and are never capped.',
             ] },
             { title: 'The shape of the main quest', paragraphs: [
                 `There are ${DUNGEON_REGISTRY.length} main-quest dungeons, each ending in a boss floor, and they run in National Dex order of their bosses rather than in order of difficulty of the place. Dungeon #1 is Tiny Woods and its boss is a pair of Bidoof; the last is level 100.`,
@@ -772,7 +992,49 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The Guild Grounds contain the Play Yard and dojo. The Landing contains the pond and Trade Post. Your home plot is another place to explore and furnish.',
                 'The Charter records town features. Story progress, cleared dungeons, and team rank open activities. Many have an alternate progression route, so an unfinished story thread need not lock you out forever.',
                 'Beyond story dungeons, look for board missions, player rescues, weekly raids, and the Pit. Their entry screens show the rules and rewards for that activity.',
+                'Signed in, you can join Zosma, the public town, and find other players walking about the square and the districts. Playing together explains it.',
             ], table: TOWN_FEATURE_TABLE },
+        ],
+    },
+    {
+        id: 'controls', title: 'Menus & controls',
+        summary: 'One menu for the things you need anywhere, and one door for everything a character in town looks after.',
+        sources: [
+            'src/app/shared/components/overlays/hub-menu/hub-menu.component.ts',
+            'src/app/shared/config/scene-registry.ts',
+            'src/app/shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component.ts',
+            'src/app/shared/components/dialog/controls-dialog/controls-dialog.component.ts',
+            'src/app/core/services/input/page-owner.service.ts',
+            'docs/design/59-menus-and-entry-points.md',
+        ],
+        topics: [
+            { title: 'The town menu', paragraphs: [
+                'Tab, or START on a pad, opens the town menu anywhere in town. Escape opens it too — in the square, the Guild Grounds, the Landing, your plot and your house. The two exceptions are the Stadium, where Escape takes you back out, and Spinda’s Café, where it pauses the kitchen.',
+                `The menu has up to ${HUB_MENU_ROWS.length} rows: ${listAnd(HUB_MENU_ROWS)}. Zosma is there only while the public town world is open to you. Team lists your party, each member opening the same Status panel the dungeon shows, plus Rename team. Logs holds the Team Log and the combat log of your last expedition. Settings covers sound, interface size and chat, and its Change controls button remaps any key or pad button.`,
+                'In a dungeon the same key opens the ground menu instead — Moves, Items, Party, Status and the rest.',
+            ], difference: 'The Bag in the town menu is for browsing. Eating and throwing are dungeon actions, so nothing in it is used up in town.' },
+            { title: 'One door per place', paragraphs: [
+                'Anything a character in town looks after opens from that character, and only there: walk up and press E or Space (Ⓧ on a pad). Chansey’s desk in the square is where you change who is in your party, hand out held items and see your Pokémon storage, laid out as a box under your party. The town menu’s Team page shows your party but does not edit it.',
+                'A few shortcuts exist and are labelled where they appear: Enter in the square opens the world map, the chat panel can open Play Together to invite somebody, and the guild door and the bookshelf at home both open the Team Log.',
+            ] },
+            { title: 'Paging through lists', paragraphs: [
+                'Page Up and Page Down, or LT and RT on a pad, turn the page of the list you are looking at in the top-most window — you do not have to move the cursor into the list first. When a window shows two lists, the one you are working in is the one that turns. A text box or a number picker keeps those keys for itself while you are typing in it.',
+                'In the 3D home view the triggers also zoom the camera. With the room selected they zoom; with the furniture palette selected they turn its page.',
+            ] },
+            { title: 'Default controls', table: {
+                caption: 'Default bindings. Settings lists the ones for the device you are using, and Change controls remaps them',
+                headings: ['Action', 'Keyboard', 'Pad', 'Touch'],
+                rows: [
+                    ['Move', 'Arrow keys / WASD', 'Left stick / d-pad', 'On-screen stick'],
+                    ['Attack (dungeon)', 'Space', 'Ⓐ', 'A'],
+                    ['Talk, open a door, use a station (town)', 'E / Space', 'Ⓧ', 'X'],
+                    ['Quick moves', 'Hold Q, then a direction', 'Hold LT or RT, then the stick, d-pad or a face button', 'L / R, then tap a move'],
+                    ['Menu', 'Tab / Esc', 'START (Ⓧ in a dungeon)', 'Menu (X in a dungeon)'],
+                    ['Aim at a target', 'Hold Z, C or R', 'Ⓨ', 'Y'],
+                    ['Run', 'Shift / B', 'Ⓑ', 'B'],
+                    ['Message history', 'T', '—', '—'],
+                ],
+            } },
         ],
     },
     {
@@ -823,7 +1085,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The log beside the floor', paragraphs: [
                 'Everything that happens is written down the side of the screen: hits and misses, damage, what a trap did, what a condition is doing to you, what an item was worth. It is the one place that tells you why a number was what it was.',
                 'The log speaks your language now. It used to be English wherever you played, because each line was written out as a finished English sentence the moment it happened; the log now records what happened rather than a sentence about it, and the words are chosen when the line is drawn. Switching language therefore re-reads the whole scrollback, including lines from twenty floors ago, instead of leaving old entries frozen in the language you were playing in.',
-            ], note: 'Two things are still English inside those sentences. Names — a Pokémon, a move, an item, a trap — come from the game\'s own registries and are not translated. And while every line now has a Spanish and a Japanese entry waiting for it, most of them are still holding the English text until they are written; the machinery is done, the translating is not.' },
+            ], note: 'Every line of the log is written in English, Spanish and Japanese. What stays English is the names inside a line — a Pokémon, a move, an item, a trap — because they come from the game\'s own registries, which are not translated yet.' },
         ],
     },
     {
@@ -1054,7 +1316,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                     ['Reviver Seed / Max Reviver Seed', 'Restore full HP and clear statuses on revival; the ordinary seed restores half PP, the Max seed all PP. Leader faint interception is automatic; ally revival asks before spending a seed. They cannot be eaten directly.'],
                     ['Blast Seed', '40 damage to the target in front when used, or fixed thrown damage.'],
                     ['Sleep Seed / Stun Seed', 'Apply sleep / paralysis to the eater or thrown target; status immunity can prevent the effect.'],
-                    ['Warp Seed', 'Warps its target. Enemy warps from a non-host multiplayer client currently do nothing.'],
+                    ['Warp Seed', 'Warps its target. In a party, a seed thrown at an enemy is settled by the floor host, so the enemy lands on the same tile on every screen.'],
                     ['Joy Seed / Doom Seed', 'Raise / lower the eater’s level by 1.'],
                     ['Escape Orb', 'Ends the run with the escape outcome.'],
                     ['Wonder Orb / Luminous Orb', 'Reveal the map.'],
@@ -1108,6 +1370,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A material is crafting stock: wood, string, ore and the like, made to be spent on something else. It stacks to ${BALANCE.itemStackCap} in a slot like any other pile.`,
                 'A tool is kept, never used up. The Watering Can is one: it is what lets you water a flower, and owning it is the whole of what it does. A tool never stacks, because a second copy does nothing the first does not.',
                 'Neither is ever found on a dungeon floor or rolled into a Kecleon counter’s daily stock, and neither can be listed at Pelipper’s Trade Post. Kangaskhan files both under Base & garden and stores them in home storage rather than her own limit, and the green Kecleon buys them back — except the Watering Can, which is worth nothing to anyone but you.',
+                'Where materials come from and what they make is under Crafting. A material can be traded to a friend in your party; a tool cannot.',
             ], table: MATERIAL_TABLE, extraTable: TOOL_TABLE },
         ],
     },
@@ -1121,10 +1384,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/dungeon/progression/evolution.ts',
             'src/app/core/services/save/party-slots.ts',
             'src/app/shared/lib/dungeon/turn-system/leader-switch.ts',
+            'src/app/core/scenes/dungeon/coop-allies.ts',
         ],
         topics: [
             { title: 'Who goes in', paragraphs: [
-                'A dungeon party is the leader plus one partner. It was three for a while and came down to two: parties stack in multiplayer, and three Pokémon each made bosses trivial. Everyone else waits in storage, and the party is arranged in town.',
+                'A dungeon party is the leader plus one partner. It was three for a while and came down to two, because three Pokémon each made bosses trivial. Everyone else waits in storage, and the party is arranged at Chansey’s desk in town.',
+                'Playing with other people, each player brings only their leader and the partners stay home — the dungeon screen says so before you enter. A partner exists on its owner’s screen alone, yet it would take up tiles and fight, so on a shared floor it would put every player’s copy out of step.',
                 'You can hand leadership to your partner in the middle of a floor. If the leader faints, the next member takes over; when the last one falls, the team collapses.',
                 'A run that ends in collapse can be rescued by another player, or abandoned for the ordinary penalty. Either way the items you were carrying live in exactly one place at a time, so nothing is duplicated and nothing is silently dropped.',
             ] },
@@ -1197,7 +1462,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'The ladder', paragraphs: [
                 'Rank points come from jobs, story quests, player rescues and, in small amounts, from clearing a dungeon for the first time. They only ever go up, and rank is recalculated in town rather than mid-expedition, so your bag cannot change size underground.',
-                'Every badge is drawn from one place in the game data, and every screen that shows one — the hub menu, the guild register, your party, the visit directory, the chat log, the rank-up ceremony — reads it from there and announces the tier by name. The art is the missing piece: the asset CDN carries no rank badge sprites, so each tier still draws as an emoji until a set is made.',
+                `Every badge is drawn from one place in the game data, and every screen that shows one — the hub menu, the guild register, your party, the visit directory, the chat log, the rank-up ceremony — reads it from there and announces the tier by name. ${RANK_BADGE_GLYPH.length ? `${RANK_BADGE_ART.length} of the ${RANK_TIERS.length} tiers have a badge drawn for them (${listAnd(RANK_BADGE_ART)}); ${listAnd(RANK_BADGE_GLYPH)} still show an emoji until theirs is made.` : 'Every tier has a badge drawn for it.'}`,
             ], table: RANK_TABLE },
             { title: 'The bulletin board', bullets: [
                 'A new board is generated every day at 2 AM US Eastern (ET), when the game day starts, from that date alone, which means every player in the world sees the same jobs. You can play the board offline; the same list is produced on your own device from the same rule.',
@@ -1222,9 +1487,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     },
     {
         id: 'multiplayer', title: 'Playing together',
-        summary: 'Rooms are peer to peer, the dungeon is shared by its seed, and your save is always yours.',
+        summary: 'A party is peer to peer, the dungeon is shared by its seed, the public town has one relay, and your save is always yours.',
         sources: [
             'src/app/core/services/party/party-session.service.ts',
+            'src/app/core/services/party/party-invite.service.ts',
+            'src/app/shared/lib/multiplayer/world-room.ts',
+            'src/app/shared/lib/multiplayer/intent-outbox.ts',
+            'src/app/core/services/rhythm/rhythm-session.service.ts',
             'src/app/core/services/party/party-rejoin.service.ts',
             'src/app/core/services/party/floor-sync.service.ts',
             'src/app/core/services/chat/chat.service.ts',
@@ -1235,13 +1504,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'How a shared dungeon works', bullets: [
-                'Players connect to each other directly; there is no game server in the middle. One player hosts the floor.',
+                'A party’s players connect to each other directly: no game server sits between you in a dungeon, a spar, at a table, in the café kitchen or on a home visit. One player hosts the floor — chosen automatically, not necessarily the party leader, and marked with a crown. (Zosma, the public town, is the one place a server passes things along; it is below.)',
                 'The floor itself is generated from a seed, so every player builds the same map, the same items and the same traps from the same number rather than being sent a copy of it.',
-                'The host resolves the enemies: their HP, their knockouts, their turns and every step they take are its answers, and everybody else is shown them. Things that are yours alone — your recruits, your bag, your IQ rolls — are decided on your own machine.',
-                'Everyone who was in a fight is paid for it. Standing near an enemy while it is alive puts you on the list, and every name on that list takes the whole reward, exactly as if it had landed the final blow itself. Two teams clearing a floor together level like two teams clearing it alone. Somebody who never came near the fight gets nothing from it — and your own allies keep the ordinary split, full for the one that swung and half for the other.',
+                'The host settles everything that happens to an enemy: its HP, its turns, every step it takes, and every hit it takes from anybody. When you attack, your screen plays your swing at once and tells the host what you did; whether it landed, how hard, any condition and any knockout come back from the host, so every screen shows the same answer. A thrown item that reaches an enemy is settled the same way. What you spend — PP, Belly, the items in your bag — is still spent on your own machine.',
+                'Everyone who was in a fight is paid for it. Standing near an enemy while it is alive puts you on the list, and every name on that list takes the whole reward, exactly as if it had landed the final blow itself. Two teams clearing a floor together level like two teams clearing it alone. Somebody who never came near the fight gets nothing from it.',
                 'On a boss floor every player gets a starting tile of their own, worked out from the shape of the arena and handed out in party order, so nobody spawns inside anybody and nobody is shoved somewhere else to make room. The stand-ins in the cutscene finish their walk on the same tiles the real players take.',
                 'Anything you can do alone you can do offline. Saving is local first and synced afterwards; no door in the game waits on a server answer.',
-            ], note: 'A Decoy cast by one player is invisible to the others. Reports that travel upstream — a knockout, an item claim — still have no acknowledgement, so they are repeated until the host\'s own answer comes back and the host\'s periodic snapshot repairs anything that went missing in between. The repeat is what keeps a lost message from becoming a permanent disagreement; it is not the same thing as a guarantee.' },
+            ], note: `A Decoy cast by one player is invisible to the others. Everything you send the host — a step, a strike, an item claim — is numbered and sent again every couple of seconds until the host confirms it, and the host ignores a repeat, so a lost message is retried rather than lost and never counts twice. If the host still has not answered, a Syncing… marker and then Reconnecting… appear while the game fetches a fresh copy of the floor. The host also checks every ${BALANCE.floorHashIntervalMs / 1000} seconds that everyone’s copy agrees, and repairs one that does not. A strike the host never answers prints that the move did not go through, rather than pretending it landed.` },
             { title: 'Items on a shared floor', bullets: [
                 'First come, first served. The host settles every pickup, its own included, and the first claim it resolves wins: everybody else watches the item vanish and is told a teammate got there first.',
                 'Losing a race costs you nothing. The item leaves the tile, your bag is untouched, and the turn is not spent twice.',
@@ -1262,14 +1531,24 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'An old code does not fail loudly — it opens an empty room of that name and sits there. The game gives discovery and the connection three bounded attempts; only then is a room with nobody reachable reported as gone and its code cleared. A signaling-network problem says so instead, and keeps the code.',
                 'If the player hosting the floor is the one who disappears, somebody else takes over and the floor carries on. Who it is, is worked out the same way on every machine rather than negotiated, so there is never an argument about it.',
             ], note: 'The rejoin runs when you reach the hub, not at the title screen: reporting that you are standing in the square while the main menu is still up would draw a ghost of you for everyone else.' },
+            { title: 'Zosma, the public town', paragraphs: [
+                `Zosma is the town with everybody in it. Sign in, open Play Together (or the Zosma row of the town menu) and press Join, and the square, the Guild Grounds, the Landing, the Stadium and Spinda’s Café fill with other players. It is never automatic: you join, and Leave takes you out again without touching your party. Reload the page and the game rejoins the world you were in for up to ${Math.round(BALANCE.partyRejoinTtlMs / 60000)} minutes.`,
+                `A world holds ${WORLD_CAPACITY_DEFAULT} players. Join picks the fullest one that still has room, and when ${WORLD_NAMES_DEFAULT[0]} is full the next one opens — ${WORLD_NAMES_DEFAULT.slice(1, 4).join(', ')} and so on. Each place sees and hears only who is standing in it. Nobody sees you while you are in a dungeon or at home; the roster just says you are away, and where.`,
+                'Strangers see your Pokémon, its accessories, your rank and where you are standing, under a made-up name like “Brave Charizard #4821”; your party sees your team name. Nobody outside your party ever sees your HP, your floor or your stats. Each party wears a coloured tag, so you can tell groups apart.',
+                'Quick Chat and emotes reach everyone in the same place. Team Talk, the free typing, never leaves your party — in Zosma without a party its box is hidden.',
+                `To play with somebody you met, open the roster and press Invite beside their name; if you have no party, inviting makes one. They choose Accept or Decline, and are told if accepting means leaving their own party. An invite nobody answers lapses after ${BALANCE.partyInviteTimeoutMs / 1000} seconds, and somebody in a dungeon, a spar, at a table or on a café shift answers “busy” without being asked. A party holds ${BALANCE.partyMaxPlayers} players.`,
+                'Mute & hide, on a stranger’s roster row, hides their Pokémon, drops their emotes, shows their Quick Chat as its icon only and turns down their invites without asking you. It is remembered in your settings, and it is never offered for your own party.',
+                'Everything you actually play together still happens in your party: dungeons, spars, tables, the café kitchen, home visits, trades and Team Talk. Zosma carries only who is where, Quick Chat, emotes, the Stadium’s dance and invites — so if it goes down, your party carries on.',
+            ], note: 'A dropped connection is retried five times before the row says the world is unavailable, with a Try again button. One account is in one world at a time: a second tab ends the first one’s connection.' },
             { title: 'The Stadium', paragraphs: [
-                'The Stadium behind Bellossom\'s doorway on the Guild Grounds is a shared room like any district. Your party sees each other on the dance floor, moving and facing where you actually are, and the room is your party\'s — never a hall full of strangers.',
+                'The Stadium behind Bellossom\'s doorway on the Guild Grounds is a shared room like any district. Your party sees each other on the dance floor, moving and facing where you actually are — and in Zosma so does everyone else in the Stadium, less anyone you have muted.',
+                'You can dance together. Open a dance lobby, or join somebody else’s, and everyone who is ready when it starts plays the same song in time, with a scoreboard beside it. You can also join a song that is already playing, or dance alone. The scoreboard is for show: it pays nothing extra.',
                 'Walking in also takes your body out of the Guild Grounds. It used to leave one standing on the lawn, so from outside a dancing friend looked like somebody who had stopped responding; now they simply leave, and reappear on the lawn when they come back out.',
                 'Whatever you are wearing comes with you. Hats, pendants and the rest are broadcast from inside the room, so changing outfit or changing leader on the dance floor reaches everybody, and the polished floor reflects it.',
             ] },
             { title: 'Talking', bullets: [
-                'Quick Chat is a fixed vocabulary of phrases, available everywhere, and your team rank unlocks more of them.',
-                'Team Talk is free typing, scoped to your party, and it is on whenever you are in a party.',
+                'Quick Chat is a fixed vocabulary of phrases, available everywhere, and your team rank unlocks more of them. In Zosma it reaches everyone in the same place.',
+                'Team Talk is free typing, scoped to your party, and it is on whenever you are in a party. It never reaches anyone outside it.',
                 'What is said appears as a bubble over the speaker and in a corner log.',
                 'Emotes are bought in town and played from a wheel.',
             ] },
@@ -1277,7 +1556,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     },
     {
         id: 'home', title: 'Home & decorating',
-        summary: 'Make your own place, then invite friends to see it.',
+        summary: 'Make your own place, walk around it in 3D, sleep in it, grow Reviver Seeds in its yard, and invite friends to see it.',
         sources: [
             'src/app/core/services/home/home-editor.store.ts',
             'src/app/core/services/home/home-visit.store.ts',
@@ -1285,11 +1564,18 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/config/furniture-registry.ts',
             'src/app/shared/config/swatch-registry.ts',
             'src/app/shared/config/home.config.ts',
+            'src/app/shared/config/starter-home.config.ts',
+            'src/app/shared/config/furniture-sets.config.ts',
+            'src/app/shared/config/crops.config.ts',
+            'src/app/core/services/home/home-3d-walk.service.ts',
+            'src/app/core/services/home/home-renderer-preference.service.ts',
+            'src/app/core/services/town-records/town-records.service.ts',
+            'src/app/shared/lib/home/home-interact.ts',
         ],
         topics: [
             { title: 'Furniture is inventory', paragraphs: [
                 'Buy furniture through Wares, then place it with the home editor. A placed piece moves out of the bag: one piece occupies one place. Lift a placed piece to move or turn it where it stands, or Put it away to send it back to your storeroom. Placement checks room limits and blocked spaces.',
-                'A piece with a crafting recipe is made, not bought: learn its recipe and build it at a station. The stations themselves are always on the Workshop shelf, and Kecleon still buys any piece you own back at its usual price.',
+                'A piece with a crafting recipe is made, not bought: learn its recipe and build it at a station (Crafting has the whole of it). The stations themselves are always on the Workshop shelf, and Kecleon still buys any piece you own back at its usual price.',
                 'Furniture, wallpaper, floor swatches, terrain and home upgrades provide different ways to customize the plot. Keep paths and entrances usable as you arrange a room.',
                 'Live visits show the host’s home. Visitors cannot edit the owner’s layout or water their flowers; those changes belong to the owner.',
             ] },
@@ -1297,7 +1583,61 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Your plot starts as a tent and grows through tiers paid for with Persian’s loans — ${[BALANCE.homeLoanTier1, BALANCE.homeLoanTier2, BALANCE.homeLoanTier3, BALANCE.homeLoanTier4].map(n => n.toLocaleString('en')).join(', ')} Poké. Each tier adds placement slots inside and out, a bigger yard, and room for more residents, and home storage for furniture, materials and tools grows with the house too (Items & effects has the numbers).`,
                 'Buying a deed cannot cost you the money and leave you in the old house. The payment writes its own receipt in the same breath it takes the loan, so a tab closed, a crash or a machine losing power in the middle of the purchase leaves proof of what happened. The next time you walk into town the game reads the receipt against the house you actually live in and settles it: either the deed is finished, or the loan goes back into the vault. It never pays twice and never refunds twice.',
                 'Wallpapers and floors are chosen in the editor rather than placed; both come from the dungeon tilesets, so a room can be dressed as any place you have been.',
+                `Before you buy a deed your home is a tent, and the tent is your starter’s: ${STARTER_TENT_COUNT} starters from the personality quiz each have their own, and evolving or changing leader does not change it. A tent cannot be decorated. A room you have not decorated yet still has its building’s own walls and floor — canvas and straw matting in the tent, planks and boards in a house.`,
             ] },
+            { title: 'The 3D view and walk mode', paragraphs: [
+                'On a device that can draw it, your house opens in 3D. You walk your Pokémon around the room in 3D exactly as you would in 2D — the same walls, the same doors — and every piece of furniture still does what it does: sit, sleep, read, open storage, water, harvest and craft. The prompt shows over the picture.',
+                'Walk mode is for rooms inside the house. The yard, the plot outside and the tent stay 2D. The camera is a fixed side-on stage that follows you; zoom it with = and − (RT and LT on a pad, or the on-screen buttons) and recentre it with C (R3). J, L3 or the “2D view” button switches between 2D and 3D, and your choice is remembered on this device only.',
+                'Opening the editor in a 3D room opens the 3D editor, which can also turn the camera, look from above, and slide side to side; closing it puts you back in walk mode. A visitor walks your rooms in 3D if their own device is set to 3D.',
+            ], note: '3D needs WebGL 2. Without it, or with the browser’s data saver on, the house stays 2D and says why. If the graphics device resets mid-visit, the room drops back to 2D for the rest of that visit.' },
+            { title: 'Furniture sets', paragraphs: [
+                `Some furniture belongs to a set of six. Place at least four different pieces of one set in the same room and the set is complete: the room takes on its mood — fireflies, morning light, music. It is purely cosmetic and never a stat, and it only fills in what your wallpaper and floor have not already set. The editor’s Sets tab shows how close each room is and what is missing, and visitors see a finished set too. Every piece is on Kecleon’s Wares shelf.`,
+            ], table: FURNITURE_SET_TABLE },
+            { title: 'Sleeping and “Well rested”', paragraphs: [
+                `Choose Sleep on any bed in your own home — a hammock and the tent’s bedding count. The first sleep of each game day leaves you well rested: your next expedition starts with a Belly ${BALANCE.home.restedMaxBellyBonus} bigger than usual, filled to the top. It lasts one expedition, which has to start on that game day or the next. A second nap the same day does nothing.`,
+                'Story dungeons, board jobs, rescues and party runs use it up. The Pit, the weekly raid, the dojo and a spar leave it waiting for your next real expedition. In a party it is your own Belly only.',
+            ] },
+            { title: 'The Reviver Seed Bed', paragraphs: [
+                `The yard can grow one crop: Reviver Seeds. The Reviver Seed Bed is crafted at the Crafting Table — its recipe comes from a scroll — and goes in the yard only. Plant it and it starts as a seed; water it each game day (rain counts) and it climbs seed → sprout → bud → ripe. A dry bed waits; it never wilts or dies.`,
+                `When it is ripe the Water prompt becomes Harvest: you get ${BALANCE.homeCrops.reviverYield} Reviver Seed and the bed replants itself. Your whole plot gives ${BALANCE.homeCrops.harvestsPerGameDay === 1 ? 'one harvest' : `${BALANCE.homeCrops.harvestsPerGameDay} harvests`} a game day however many beds you have, and visitors cannot harvest yours.`,
+            ] },
+            { title: 'Home storage, from your own chest', paragraphs: [
+                'A chest, a dresser, a wardrobe, a storage box or a fridge in your house opens home storage — the same storeroom Kangaskhan files furniture, materials and tools in. Every one of them shows the same contents; there is no separate box per chest. Dungeon items are not there: Kangaskhan keeps those in town.',
+            ] },
+        ],
+    },
+    {
+        id: 'crafting', title: 'Crafting',
+        summary: 'Bring materials home from dungeons, learn recipes, and make tools, furniture and clothes at stations in your house.',
+        sources: [
+            'src/app/shared/config/craft-recipes.config.ts',
+            'src/app/core/services/crafting/crafting.service.ts',
+            'src/app/shared/lib/crafting/material-haul.ts',
+            'src/app/shared/config/shop.config.ts',
+            'src/app/shared/lib/home/home-interact.ts',
+            'src/app/shared/config/balance.config.ts',
+        ],
+        topics: [
+            { title: 'Stations and the Craft button', paragraphs: [
+                'Crafting happens at home. Place a station in your house or yard, walk up to it and choose Craft. The Crafting window has a tab for every kind of station you have placed anywhere on your plot, so one station reaches them all.',
+                `Kecleon’s Wares counter on your plot has a Workshop shelf. It sells each station until you own one, the Hammer, Saw and Tongs until you own them, and wood, plant fiber and leather in bundles of ${BALANCE.crafting.workshopBundle}, always in stock. The Crafting Table is the one to start with; the other stations can also be made at it once you know their recipes.`,
+                'Crafting is instant and never fails. Materials come out of your bag first and then home storage. Tools are checked for and never spent — you only have to own one. What you make goes to home storage, except clothes, which go straight to your wardrobe; each piece of clothing can be made once.',
+                'Visiting a friend, you can craft at their stations. What you spend comes from your own bag and storage, and what you make goes into your own.',
+            ], table: CRAFT_STATION_TABLE },
+            { title: 'Recipes and recipe scrolls', paragraphs: [
+                `There are ${CRAFT_RECIPES.length} recipes. ${STARTER_RECIPES.length} are known from the start — ${STARTER_RECIPES.join(', ')} — and every other one is taught by a recipe scroll.`,
+                `A recipe scroll is not an item: getting one teaches its recipe for good, and nothing goes into your bag. The Workshop shelf shows ${BALANCE.crafting.workshopScrolls} scrolls a day at ${BALANCE.crafting.scrollPrice} Poké each. They are the same scrolls for every player that day, every scroll comes round in turn, and the ones you already know are hidden.`,
+                'The Crafting window lists what you can make first and the recipes you have not learned after them, marked as locked, so you can see what a scroll would open up.',
+                'Recipes make refined materials (planks, nails, iron ingots, cloth, string, glass), tools, the other stations, furniture and a few clothes. Some furniture is only ever made: a piece with a recipe has left the daily Wares stock.',
+            ], note: UNUSED_TOOLS.length
+                ? `${UNUSED_TOOLS.length} tools are not needed by any recipe yet: ${listAnd(UNUSED_TOOLS)}.${UNUSED_TOOLS.includes('Recipe Scroll') ? ' The tool called Recipe Scroll is not a recipe scroll and teaches nothing.' : ''}`
+                : undefined },
+            { title: 'Materials, and the haul a clear brings home', paragraphs: [
+                `Clearing a dungeon brings home materials picked from what that place is made of: wood and twigs from a forest, ore and clay from a cave, sand from a desert, feathers from the sky. A clear is ${BALANCE.crafting.haul.rollsBase} handfuls of ${BALANCE.crafting.haul.qtyMin}–${BALANCE.crafting.haul.qtyMax}, one more for every ${BALANCE.crafting.haul.floorsPerExtraRoll} floors, up to ${BALANCE.crafting.haul.rollsMax}. It comes with every clear, not only the first. The Pit pays none.`,
+                `A clear also has a ${percent(BALANCE.crafting.haul.scrollChance)} chance to teach you a recipe you do not know yet, one that uses that place’s materials. The results screen lists both.`,
+                'In a party everybody gets the same haul, each into their own save, and the recipe roll picks from each player’s own unknown recipes.',
+                'Otherwise materials come from the Workshop shelf and, now and then, from the junk you haul out of Whiscash Pond. They are never found on a dungeon floor or rolled into a shop’s daily stock. A friend in your party can trade you theirs; the Trade Post never lists them.',
+            ], table: HAUL_TABLE },
         ],
     },
     {
@@ -1307,15 +1647,16 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/home/garden.ts',
             'src/app/shared/config/flower-genetics.ts',
             'src/app/core/services/home/garden.service.ts',
+            'src/app/core/services/clock/server-clock.service.ts',
             'src/app/shared/config/balance.config.ts',
         ],
         topics: [
             { title: 'A day in the garden', paragraphs: [
                 'Keep a Watering Can in your bag and water each flower once per garden day. Bought beds start in bloom and watered on their planting day. Bred flowers start as seeds.',
-                'When a garden day advances, a watered plant grows one step: seed → sprout → bud → bloom. Rain counts as watering. The garden catches up when you enter your plot; a qualifying sleep advances it one day, with only one such sleep advance per local calendar day.',
+                'A garden day is the game day: it turns over at 2 AM US Eastern time, on the game server\'s clock, for everybody at once. When it turns, a watered plant grows one step: seed → sprout → bud → bloom. Rain counts as watering. The garden catches up every day you missed when you next enter your plot.',
                 `A bloom wilts after ${BALANCE.flowerWiltDays} dry days and becomes weeds at ${BALANCE.flowerDeathDays}. Water a wilted flower before the next advance to bring it back as a bloom. Young plants wait for water rather than advancing for free.`,
-                'The garden can be one day ahead of the calendar after sleeping. Watering follows that garden day, so you can tend the new day’s plants after your nap. Indoors and outdoors both use the garden growth rules.',
-            ] },
+                'Sleeping does not move the garden on. A night in bed catches the garden up to the game day like walking in does, and never grants an extra watering or breeding attempt. Indoors and outdoors both use the garden growth rules.',
+            ], note: 'The garden only grows on a day the game\'s server has confirmed. Offline, or before the game has reached its server, you can still water — on the garden\'s last confirmed day — but nothing grows. The first visit after the clock is confirmed catches up every missed day, so playing offline defers growth and never loses it.' },
             { title: 'Breeding and color', paragraphs: [
                 `Two watered blooms of the same species can breed when their beds touch, including diagonally. They need a nearby empty, unblocked floor cell for the child. An eligible breeding attempt has a ${BALANCE.flowerBreedChance * 100}% chance to produce a seed; this is not a promise of a child from every pair each morning.`,
                 'Each bloom chooses a watered neighbor, and the same pair is attempted at most once that day. A plant can also be chosen by another neighbor. A flower that has just opened does not breed on that same advance. Crowded or blocked plots leave no room for offspring.',
@@ -1387,14 +1728,14 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A table runs the same way whether the opponent is a person or an NPC: the game itself is a deterministic set of rules, and the moves are what travel.',
                 `Wins pay tickets, draws pay fewer, and there is a daily ceiling — ${BALANCE.yardTicketsPerWin} per win up to ${BALANCE.yardTicketCapPerDay} a day. Tickets buy prizes at the yard rather than anything that affects a dungeon.`,
                 'Munchlax keeps a prize wall on the second tab of the yard table: tables for your home and Quick Chat phrases, each taken off the wall once. A table arrives in your bag, or your storeroom, to place with the home editor; if both are full it is owed to you and offered again. A phrase is on your Quick Chat menu straight away. The titles on the wall are not on sale yet.',
-                'A table placed at home is furniture for now: sitting down to play at it is not wired yet, so games happen at the yard. Furniture never has stats.',
+                'A table placed at home can be played: choose Play at it and the yard’s table lobby opens on that game — against the townsfolk, or with whoever is standing in your house, visitors included. Furniture never has stats.',
             ] },
             { title: 'Other things to do', bullets: [
                 'Munchlax plays rock-paper-scissors. One scored game a day; practise as much as you like. His bias for the day is fixed and identical for everybody, so his tell is honest.',
                 'The casino runs a coin toss and a hand of blackjack against the house, and a dig you may take once a day.',
-                'Bellossom keeps the Stadium on the Guild Grounds — a rave with a rhythm game in it. The dancing is yours alone, but the floor is shared with your party: you can see each other move, in whatever you happen to be wearing. On a phone there is a Leave control, and the pad\'s START does the same.',
+                'Bellossom keeps the Stadium on the Guild Grounds — a rave with a rhythm game in it. Dance alone, or open a lobby and dance the same song in time with whoever joins; everyone on the floor sees everyone else move, in whatever they happen to be wearing. On a phone there is a Leave control, and the pad\'s START does the same.',
                 `Sparring at the dojo caps the level and nothing else. Money staked on a spar is held in a pool for ${Math.round(BALANCE.casino.sparPoolLifetimeMs / 60000)} minutes and settled when the bout ends.`,
-            ], note: 'The Stadium\'s rhythm game is yours alone even though the room is not: your party can watch you dance, but nobody plays the chart with you. That is the current scope, not a bug.' },
+            ] },
         ],
     },
     {
@@ -1431,15 +1772,31 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     },
     {
         id: 'trading-rescues', title: 'Trading & the Trade Post',
-        summary: 'Exchange goods through the online services, and understand what can and cannot leave your save.',
-        sources: ['src/app/core/services/market/market.service.ts', 'src/app/core/services/rescue/rescue.service.ts', 'src/app/shared/config/item-registry.ts'],
+        summary: 'Hand items to a friend in your party, or buy and sell through Pelipper’s Post — two different things with two different rules.',
+        sources: [
+            'src/app/shared/lib/items/item-trade.ts',
+            'src/app/shared/lib/trade/trade-machine.ts',
+            'src/app/core/services/trade/trade-session.service.ts',
+            'src/app/core/services/trade/trade-ledger.service.ts',
+            'src/app/core/services/party/activity-busy.ts',
+            'src/app/core/services/market/market.service.ts',
+            'src/app/core/services/rescue/rescue.service.ts',
+            'src/app/shared/config/item-registry.ts',
+        ],
         topics: [
+            { title: 'Trading with someone in your party', paragraphs: [
+                `Anyone in your party can trade with you, wherever the two of you are standing. Open Play Together — Chimecho in the square, or Play Together… in the chat panel — and press Trade beside their name. They are asked whether they want to look, and a request nobody answers closes itself after ${BALANCE.trade.askTimeoutMs / 1000} seconds.`,
+                `You each put items from your own bag on one table, up to ${BALANCE.trade.maxRows} different items each, and press Ready. Changing either side clears both Readys, so nothing can be swapped at the last moment. A gift is fine too: only one of you has to put anything down.`,
+                `What can change hands: ${listAnd(TRADE_YES)}. What cannot: ${TRADE_NEVER.join(', ')}, Poké, Pokémon, and any copy a Sticky Trap has glued shut.`,
+                'You cannot start a trade in the middle of something else: in a dungeon, during a spar, at a Play Yard table, on a café shift or in a cutscene. The button tells you why.',
+                `Once you are both Ready the items move exactly once, never twice and never zero times. If one of you drops or reloads part-way, the hand-over finishes the next time you are both in a party, or the items go back to the bag they came from. Play Together lists any hand-over still waiting, and after ${BALANCE.trade.reclaimAfterDays} days you may take your side back — at the risk that your partner had already received it.`,
+            ], note: 'A trade is settled between your two games, not by a server. Players in Zosma who are not in a party cannot trade at all: invite them into one first.' },
             { title: 'Pelipper’s Trade Post', paragraphs: [
-                'The Post handles listings, purchases, parcels, import stock, and Vault withdrawals. Trading requires sign-in and a working connection. If the courier is unavailable, a cached page may still be visible; it is not proof that a trade can complete.',
-                'Only server-held Vault goods trade. Your local bag, storage, roster, and carried Poké are separate. There is no general deposit button that turns a locally saved item or Pokémon into a tradeable Vault good.',
-                'Withdrawal moves eligible goods from the Vault into your save. Treat it as a one-way move, not a way to shuttle local goods back onto the market.',
-                'How many listings you may keep open at once is a rank perk, from one stall at Normal to twelve at Guildmaster.',
-            ], difference: 'This is not main-series trading, and the restriction is the point. Your save is authoritative on your own machine, which means anything in it could in principle be edited; so only goods the server itself minted — starters, partners, raid prizes, Vault stock — can ever be traded or sparred with. Everything else stays yours and stays home.' },
+                'The Post at the Landing has five tabs: Market, Sell, Vault, Imports and Parcels. It handles listings, purchases, parcels to a named player, Kecleon’s import stock and withdrawals from your Vault. It needs you to be signed in and online; without that it shows a read-only page, which is not proof that a trade can complete.',
+                'Only goods in your Vault trade here — starters, partners, raid prizes and what you bought at the Post. Nothing in your bag, storage or roster can be listed, and there is no deposit button that turns them into Vault goods.',
+                'Withdrawing moves a good out of the Vault into your save for good: an item to your bag (or storage when the bag is full), a Pokémon to the Register, Poké to Persian’s bank. Nothing goes back the other way.',
+                `How many listings you may keep open at once is a rank perk, from ${stallSlotsForTier(RANK_TIERS[0].tier)} stalls at ${RANK_TIERS[0].name} to ${stallSlotsForTier(RANK_TIERS[RANK_TIERS.length - 1].tier)} at ${RANK_TIERS[RANK_TIERS.length - 1].name}. Crafting materials, tools, crafted-only furniture, Mega stones and evolution items are never on the Post at all.`,
+            ], difference: 'The Post and a party trade follow different rules on purpose. The Post deals with every player in the world, so it only handles goods the server itself made and holds: your save lives on your own machine, and anything in it could in principle be edited. A party trade is between friends playing together, so it lets bag items change hands.' },
         ],
     },
     {
@@ -1451,6 +1808,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/pokemon-data/pmd-ability-effects.ts',
             'src/app/shared/lib/dungeon/turn-system/iq-skills.ts',
             'src/app/shared/lib/dungeon/turn-system/status-engine.ts',
+            'src/app/shared/config/type-particle-fallback.ts',
         ],
         topics: [
             { title: 'In a dungeon', bullets: [
@@ -1462,16 +1820,18 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The Mystery Part and Secret Slab that the original games hide behind their own sealed doors are not in the game — a sealed chamber here holds a deposit box instead.',
                 'Darkness is built but not switched on anywhere. Dark floors, the Luminous Orb lifting them and the map only remembering what you saw all work; no dungeon is set dark yet, so in practice every floor is lit.',
                 `Move linking arranges adjacent slots only, the way the original games draw it, and caps a chain at ${BALANCE.maxLinkedMoves} moves rather than a full moveset. Each link made in a dungeon spends a Link Box, an item the original games have too.`,
-                'About four in ten moves play an approximate visual effect chosen by type rather than art drawn for that move. Nothing is ever invisible.',
-                'The dungeon log speaks your language, but most of its lines have not been translated into Spanish or Japanese yet and fall back to the English text; and the names inside every line — a Pokémon, a move, an item, a trap — stay English whatever the sentence around them is in.',
+                'A handful of moves still play a stand-in effect chosen by their type rather than art drawn for that move — 5 of the 465 checked when this guide was last reviewed. Nothing is ever invisible.',
+                'The dungeon log is written in English, Spanish and Japanese, but the names inside every line — a Pokémon, a move, an item, a trap — stay English whatever the sentence around them is in.',
             ] },
             { title: 'Around the game', bullets: [
                 `Dungeon unlocking is a web now — ${REGIONS.length} regions, ${THREADS.length} lateral routes, and gates on the same declarative predicate the town places use. What has not moved with it is difficulty: a dungeon's level and its floor count are still computed from its number in the list, so a region's tier band is a label rather than a promise, and the back half is still long.`,
                 'The story anchors above Act 1 are declared and inert. Where a door is meant to open because of an Act 2 or Act 3 beat, it currently opens on the clears or the rank that beat would have followed; the beat is already written into the table and takes over when the act is.',
                 'Revisits pay nothing yet. There are no gang tokens, so the one door the design opens with three of them takes its other route instead. (The Keys that open a sealed staircase are a different thing entirely: they are spent in the dungeon that drops them and no door in the web reads one.)',
                 `The weekly raid does not scale to anybody. It is a flat level-${RAID_DUNGEON_LEVEL} wall offered from your first clear: nothing stops an under-levelled team walking in, and nothing about the raid softens for one either. Coming back with a veteran is the answer the game has.`,
-                'Rank badges have no art. Every tier is defined in one place and announced by name wherever it is drawn, so a screen reader is not left guessing — but the asset library carries no badge sprites, so each tier still shows as an emoji until a set is made.',
+                ...(RANK_BADGE_GLYPH.length ? [`${RANK_BADGE_GLYPH.length} rank badges have no art yet: ${listAnd(RANK_BADGE_GLYPH)} still show an emoji. Every tier is announced by name wherever its badge is drawn, so a screen reader is not left guessing either way.`] : []),
                 'Wonder Mail does not exist as such. Rescue codes do — they are this game\'s own format, and the original games\' passwords cannot be typed into it.',
+                ...(UNUSED_TOOLS.length ? [`${UNUSED_TOOLS.length} crafting tools exist as items, but no recipe needs them yet (${listAnd(UNUSED_TOOLS)}).`] : []),
+                'Materials come only from a clear\'s haul, the Workshop shelf and the pond. Cutting trees, digging in the garden and breaking furniture down for parts are not in the game.',
             ], note: 'This list is generated from the same registries the rest of the guide reads, so the counts above move on their own as things are built. The prose beside them is maintained by hand and reviewed with the page.' },
         ],
     },

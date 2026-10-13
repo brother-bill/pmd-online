@@ -68,4 +68,17 @@ describe('battle impact audio', () => {
         await Promise.resolve();
         expect(scene.sound.play).toHaveBeenCalledOnce();
     });
+
+    it('plays a one-shot from outside sound/battle by its own path and key', async () => {
+        const { service, scene, loader, cached } = setup();
+        const done = service.playAsset('fanfareItem', 'sound/fanfare/Item.ogg', { volume: 0.5 });
+
+        expect(scene.load.audio).toHaveBeenCalledWith(
+            'fanfareItem', 'https://assets.tahatime.com/sound/fanfare/Item.ogg',
+        );
+        cached.add('fanfareItem');
+        loader.emit('complete');
+        await done;
+        expect(scene.sound.play).toHaveBeenCalledWith('fanfareItem', { volume: 0.5 });
+    });
 });

@@ -24,7 +24,7 @@ import { buildSong } from './audio.mjs';
 
 const argv = process.argv.slice(2);
 /** Flags that take a value — so `--logo storybook` is not read as the cut name. */
-const VALUED = new Set(['--from', '--to', '--stills', '--step', '--workers', '--fps', '--blur', '--shutter', '--logo']);
+const VALUED = new Set(['--from', '--to', '--stills', '--step', '--workers', '--fps', '--blur', '--shutter', '--logo', '--dpr']);
 const cutName = argv.find((a, i) => !a.startsWith('--') && !VALUED.has(argv[i - 1])) ?? 'intro';
 const flag = (name, dflt) => {
     const i = argv.indexOf(`--${name}`);
@@ -191,12 +191,17 @@ async function main() {
     try {
         if (flag('logo', false)) {
             const browser = await chromium.launch({ args: ['--disable-dev-shm-usage', '--font-render-hinting=none'] });
-            const page = await browser.newPage({ viewport: { width: 1400, height: 760 }, deviceScaleFactor: 2 });
+            // 2× is the film's own scale; the boot wordmark (feature/ui/,
+            // README "The boot wordmark") is rendered at 4× so its 2× asset
+            // is a downscale rather than an upscale.
+            const dpr = Number(flag('dpr', 2));
+            const page = await browser.newPage({ viewport: { width: 1400, height: 760 }, deviceScaleFactor: dpr });
             page.on('pageerror', e => console.error(`[page] ${e.message}`));
             const which = typeof flag('logo') === 'string' ? flag('logo') : '1';
             await page.goto(`http://127.0.0.1:${port}/page/index.html?logo=${which}`);
             await page.waitForFunction(() => window.filmReady === true, null, { timeout: 60_000 });
-            const file = join(OUT_DIR, which === '1' ? 'logo.png' : `logo-${which}.png`);
+            const suffix = dpr === 2 ? '' : `@${dpr}x`;
+            const file = join(OUT_DIR, which === '1' ? `logo${suffix}.png` : `logo-${which}${suffix}.png`);
             await page.screenshot({ path: file, omitBackground: true, clip: { x: 0, y: 0, width: 1400, height: 760 } });
             await browser.close();
             console.log(`${file}  ${(statSync(file).size / 1e3).toFixed(0)} kB`);

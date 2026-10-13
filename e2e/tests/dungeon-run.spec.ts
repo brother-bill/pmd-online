@@ -101,6 +101,13 @@ test.describe('dungeon run through the real scenes', () => {
         await expect(home).toBeFocused();
         await expect(home).toHaveAttribute('data-node', 'the-hometown-wilds');
 
+        // Focus lands only once the map is drawn, and it is drawn as the
+        // painting off the live CDN — the square preloaded it — never the
+        // CSS placeholder first (owner, 2026-10-13).
+        await expect(map.locator('.stage-loading')).toHaveCount(0);
+        await expect(map.locator('img.backdrop')).toBeVisible();
+        await expect(map.locator('.placeholder-void')).toHaveCount(0);
+
         // Walk the road by keypress and back: every arrow is "along the
         // road", and the cursor list clamps rather than wraps.
         await page.keyboard.press('ArrowRight');

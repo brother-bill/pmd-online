@@ -16,12 +16,16 @@
  *    `zoom: var(--ui-magnification)`. The height is an assumption
  *    (`BALANCE.bossSceneCamera.storyBoxDesignPx`, a two-line box); the
  *    scene replaces it with the measured box as soon as there is one.
+ *    On a phone it is the COMPACT box instead (story-text-dialog's class
+ *    docblock): one line (`compactStoryBoxDesignPx`), the face docked inside
+ *    it, the whole capped at `UI_PHONE_STORY_BOX_FRACTION` of the screen.
  *
  * Nothing here changes the HUD or the dialog — it only reads where they are.
  */
 
 import { BALANCE } from '../../../config/balance.config';
 import { STORY_PORTRAIT } from '../../../components/dialog/story-text-dialog/story-portrait-placement';
+import { UI_PHONE_STORY_BOX_FRACTION } from '../../../config/ui-scale.config';
 
 /** A page rect, CSS px — `DOMRect`'s shape. */
 export interface CssRect {
@@ -41,19 +45,31 @@ const STORY_BOX_EDGE_CLEARANCE = 64;
 /** `.portrait-frame { right: 8px }`. */
 const STORY_PORTRAIT_RIGHT = 8;
 
+/** Which story box, and how tall its design height is assumed to be. */
+export interface StoryBoxEstimate {
+    /** A phone's compact box (`PhoneLayoutService.phone`). */
+    compact?: boolean;
+    /** Design px; defaults to the tuned two-line (or, compact, one-line) box. */
+    boxDesignHeight?: number;
+}
+
 /**
  * The story box and its face as they will sit on a `viewportWidth` x
  * `viewportHeight` page at `magnification` (`--ui-magnification`), CSS px.
+ * The compact box has no face of its own here: it is docked inside.
  */
 export function estimateStoryBoxCovers(
     viewportWidth: number,
     viewportHeight: number,
     magnification: number,
-    boxDesignHeight: number = BALANCE.bossSceneCamera.storyBoxDesignPx,
+    estimate: StoryBoxEstimate = {},
 ): CssRect[] {
     const m = magnification;
+    const tuning = BALANCE.bossSceneCamera;
+    const compact = estimate.compact ?? false;
+    const design = estimate.boxDesignHeight ?? (compact ? tuning.compactStoryBoxDesignPx : tuning.storyBoxDesignPx);
     const width = Math.min(STORY_BOX_WIDTH * m, viewportWidth - STORY_BOX_EDGE_CLEARANCE);
-    const height = boxDesignHeight * m;
+    const height = compact ? Math.min(design * m, viewportHeight * UI_PHONE_STORY_BOX_FRACTION) : design * m;
     const bottom = viewportHeight - OVERLAY_GUTTER_PX - STORY_PANE_MARGIN_BOTTOM * m;
     const box: CssRect = {
         left: (viewportWidth - width) / 2,
@@ -61,6 +77,7 @@ export function estimateStoryBoxCovers(
         width,
         height,
     };
+    if (compact) return [box];
     const size = STORY_PORTRAIT.size * m;
     const face: CssRect = {
         left: box.left + box.width - STORY_PORTRAIT_RIGHT * m - size,

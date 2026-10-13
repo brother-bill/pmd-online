@@ -403,6 +403,7 @@ import type {
 } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
 import { debugQuery } from '../../../shared/lib/debug/debug-query';
 import { DebugToolsService } from '../../services/debug-tools/debug-tools.service';
+import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 
 /**
  * Story/cutscene dialogs open back-to-back (one CDK dialog per say() batch).
@@ -418,11 +419,17 @@ const STORY_DIALOG_BACKDROP = {
 interface BossSceneState {
     camera: BossSceneCamera;
     step: (time: number, delta: number) => void;
+    /** `BossSceneCamera.pin`, on POST_UPDATE — after the warp has moved the camera. */
+    pin: () => void;
     bossDexNo: number;
     heroDexNo: number;
     bossTile: GridPosition;
     planned: GridPosition[] | null;
     lone: CutsceneActor | null;
+    /** The lone boss's last bounds — the frame holds them after the white destroys it. */
+    lastBossBounds: Rect | null;
+    /** The hero's body on its combat slot, once `settleBossFormation` has placed it. */
+    heroSlot: Rect | null;
 }
 
 /**
@@ -575,6 +582,7 @@ export class DungeonScene extends BaseScene {
     private readonly townRecords = inject(TownRecordsService);
     private readonly musicService = inject(MusicService);
     private readonly uiSettings = inject(UiSettingsService);
+    private readonly phoneLayout = inject(PhoneLayoutService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly portraitLoader = inject(PortraitLoaderService);
     private readonly storyState = inject(StoryStateService);
@@ -11058,16 +11066,21 @@ export class DungeonScene extends BaseScene {
             refollow: () => this.followLeader(),
         });
         const step = (_time: number, delta: number) => camera.step(delta);
+        const pin = () => camera.pin();
         this.bossScene = {
             camera,
             step,
+            pin,
             bossDexNo: ctx.boss.dexNo,
             heroDexNo: ctx.playerDexNo,
             bossTile: ctx.bossTile,
             planned,
             lone: null,
+            lastBossBounds: null,
+            heroSlot: null,
         };
         this.events.on('update', step);
+        this.events.on(Phaser.Scenes.Events.POST_UPDATE, pin);
         camera.frame();
     }
 
@@ -11081,6 +11094,7 @@ export class DungeonScene extends BaseScene {
         if (!scene) return;
         await scene.camera.release(immediate);
         this.events.off('update', scene.step);
+        this.events.off(Phaser.Scenes.Events.POST_UPDATE, scene.pin);
         if (this.bossScene === scene) this.bossScene = null;
     }
 
@@ -11108,7 +11122,8 @@ export class DungeonScene extends BaseScene {
             cast.push(...scene.planned.map(slot));
             return cast;
         }
-        if (hero) cast.push(hero);
+        const heroAt = scene.heroSlot ?? hero;
+        if (heroAt) cast.push(heroAt);
         for (const ally of this.entityGrid?.getAllAllies() ?? []) cast.push(slot(ally.position));
         for (const actor of this.bossStandIns) {
             if (actor.sprite.scene) cast.push(spriteBounds(actor.sprite));
@@ -11122,11 +11137,17 @@ export class DungeonScene extends BaseScene {
     /**
      * The boss: its sprite once it is on screen, otherwise two tiles square
      * on its tile — before it appears, and after the outro turns it into a
-     * chest, so the frame does not jump when it comes and goes.
+     * chest, so the frame does not jump when it comes and goes. After the
+     * intro's white destroys the lone boss, its last bounds: the real boss
+     * the white clears on stands on the same tile with the same frame.
      */
     private bossSceneBossRect(scene: BossSceneState): Rect {
         const lone = scene.lone?.sprite;
-        if (lone?.scene) return spriteBounds(lone);
+        if (lone?.scene) {
+            scene.lastBossBounds = spriteBounds(lone);
+            return scene.lastBossBounds;
+        }
+        if (scene.lastBossBounds) return scene.lastBossBounds;
         const size = DungeonConfig.TILE.TILE_SIZE * 2;
         return rectAround(tileToWorld(scene.bossTile.x), tileToWorld(scene.bossTile.y), size, size);
     }
@@ -11155,8 +11176,11 @@ export class DungeonScene extends BaseScene {
                 const at = cssToViewRect(rect, canvas, cam.width, cam.height);
                 return at ? [{ ...at, edge }] : [];
             });
+        // A phone folds the HUD's corners for the scene (PhoneLayoutService);
+        // read the same signal rather than measure a fade still running.
+        const hud = this.phoneLayout.hudFolded() ? [] : measureHudCovers();
         return [
-            ...view(measureHudCovers(), 'top'),
+            ...view(hud, 'top'),
             ...view(this.bossSceneBoxCovers ?? this.estimateBossSceneBox(canvas), 'bottom'),
         ];
     }
@@ -11173,7 +11197,9 @@ export class DungeonScene extends BaseScene {
         const magnification =
             liveUiMagnification() ??
             Number(computeUiScaleVars(canvas.width, canvas.height, this.uiSettings.scale())['--ui-magnification']);
-        return estimateStoryBoxCovers(window.innerWidth, window.innerHeight, magnification);
+        return estimateStoryBoxCovers(window.innerWidth, window.innerHeight, magnification, {
+            compact: this.phoneLayout.phone(),
+        });
     }
 
     /**
@@ -11535,6 +11561,7 @@ export class DungeonScene extends BaseScene {
         const formation = this.bossFormation();
         if (formation.size === 0 || !this.entityGrid) return;
         const mine = formation.get(this.session.selfId);
+        if (mine) this.frameHeroSlot(mine);
         if (mine && this.playerAdapter) {
             const from = { ...this.playerAdapter.position };
             if (from.x !== mine.x || from.y !== mine.y) {
@@ -11546,6 +11573,27 @@ export class DungeonScene extends BaseScene {
                 this.lastReportedPos = { ...mine };
             }
         }
+    }
+
+    /**
+     * The boss scene's camera takes the hero's combat slot into the shot
+     * before the warp (`BossSceneCamera.settle`): in co-op the slot can be
+     * two tiles from where the scene framed the hero, and on a phone the
+     * last line's pan may not hold either.
+     */
+    private frameHeroSlot(slot: GridPosition): void {
+        const scene = this.bossScene;
+        const sprite = this.player?.sprite;
+        const from = this.playerAdapter?.position;
+        if (!scene || !sprite || !from) return;
+        // The body as drawn now, moved by the tiles between here and the slot.
+        const body = spriteBounds(sprite);
+        scene.heroSlot = {
+            ...body,
+            x: body.x + tileToWorld(slot.x) - tileToWorld(from.x),
+            y: body.y + tileToWorld(slot.y) - tileToWorld(from.y),
+        };
+        scene.camera.settle(scene.heroSlot, this.bossSceneBossRect(scene));
     }
 
     /** A display-only Pokémon actor (no turn-system entity), facing down. */

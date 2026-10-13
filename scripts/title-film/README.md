@@ -136,6 +136,28 @@ screen draws its text logo and plays no film until the files land.
 The trailer (`trailer.mp4`) is not played by the app and is not uploaded
 with these.
 
+## The boot wordmark
+
+The loading screen draws the film's wordmark on its own (doc 40 §1.1). It
+is cut from a 4x render of the same logo, so the 2x file is a downscale:
+
+```bash
+node scripts/title-film/render.mjs v-town-final --logo town-final --dpr 4   # logo-town-final@4x.png
+bash scripts/export-boot-wordmark.sh   # local-assets/ui/wordmark{,@2x}.png + index.html's inline copy
+```
+
+Upload from `apps/pmd-online/local-assets/ui/` (owner's step):
+
+```bash
+CC="public, max-age=31536000, immutable"
+aws s3 cp wordmark.png    s3://pmd-online-images/feature/ui/wordmark.png    --profile r2-prod --content-type image/png --cache-control "$CC"
+aws s3 cp wordmark@2x.png s3://pmd-online-images/feature/ui/wordmark@2x.png --profile r2-prod --content-type image/png --cache-control "$CC"
+```
+
+Until they land, each 404s once per load and the splash's inline copy
+stands in. A re-cut bumps `BOOT_WORDMARK_VERSION` (`title-registry.ts`)
+and re-runs the export, which rewrites the inline copy too.
+
 ## Round 3 (2026-10-02): `v-town-r3*`
 
 The owner picked round 2's **town-diorama** and asked for fixes and
