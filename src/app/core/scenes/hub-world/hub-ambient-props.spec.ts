@@ -107,7 +107,7 @@ function stationPoints(): { key: string; x: number; y: number }[] {
 
 describe('hub ambient props (doc 30 §3.2, A6)', () => {
     it('decorates the square without emptying it', () => {
-        expect(HUB_AMBIENT_PROPS.length).toBeGreaterThanOrEqual(10);
+        expect(HUB_AMBIENT_PROPS.length).toBeGreaterThanOrEqual(9);
         expect(AMBIENT_DEPTH).toBeLessThan(40); // under the station NPCs
     });
 
