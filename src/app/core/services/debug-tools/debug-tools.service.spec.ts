@@ -49,7 +49,7 @@ function json(body: unknown, status = 200): Response {
 async function setup({ url, devBuild, signedIn, rbac = [] }: Setup) {
     withUrl(url);
     if (signedIn) localStorage.setItem('pmd-auth-tokens', JSON.stringify(TOKENS));
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
         const path = String(input);
         if (path.endsWith('/auth/current-user')) return json({ id: 7, email: 'a@example.com' });
         if (path.endsWith('/admin/rbac/me')) {
@@ -138,8 +138,8 @@ describe('DebugToolsService in a production build', () => {
         });
         expect(tools.admin()).toBe(true);
         expect(tools.canUseDebugTools()).toBe(true);
-        const [, init] = rbacCalls()[0] as [unknown, RequestInit];
-        expect(init.headers).toEqual({ Authorization: `Bearer ${TOKENS.accessToken}` });
+        const [, init] = rbacCalls()[0];
+        expect(init?.headers).toEqual({ Authorization: `Bearer ${TOKENS.accessToken}` });
     });
 
     it('…and closes the moment the admin signs out', async () => {
