@@ -70,7 +70,7 @@ import { confirmFriendlyFire } from './friendly-fire-confirm';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
-import { debugQuery } from '../../../lib/debug/debug-query';
+import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
 
 type MenuState =
     | 'closed'
@@ -651,8 +651,12 @@ export class DungeonGroundMenuComponent {
     /** The left stick's last direction, for one step per deflection. */
     private stickDirection: MenuDirection | null = null;
 
-    /** ?debug reserves ESC for the dungeon-generator dialog (scene hotkey). */
-    private readonly debugMode = debugQuery();
+    /**
+     * The debug-tools gate reserves ESC for the dungeon-generator dialog
+     * (scene hotkey). Asked at press time, as the scene's handler asks it, so
+     * the two never both act on one ESC or both decline it.
+     */
+    private readonly debugTools = inject(DebugToolsService);
 
     protected readonly menuState = signal<MenuState>('closed');
     protected readonly selectedIndex = signal(0);
@@ -1142,19 +1146,21 @@ export class DungeonGroundMenuComponent {
             this.toggleMenu();
             return;
         }
-        // ESC opens the menu for players too (Tab isn't discoverable); in
-        // ?debug the scene owns ESC for the dungeon-generator dialog. With a
-        // pick buffered for the next prompt, ESC takes that back first.
+        // ESC opens the menu for players too (Tab isn't discoverable); behind
+        // the debug-tools gate the scene owns ESC for the dungeon-generator
+        // dialog. With a pick buffered for the next prompt, ESC takes that
+        // back first.
+        const sceneOwnsEscape = this.debugTools.canUseDebugTools();
         if (
             event.key === 'Escape' &&
             this.menuState() === 'closed' &&
-            !this.debugMode &&
+            !sceneOwnsEscape &&
             this.cancelBufferedAction()
         ) {
             event.preventDefault();
             return;
         }
-        if (event.key === 'Escape' && this.menuState() === 'closed' && !this.debugMode) {
+        if (event.key === 'Escape' && this.menuState() === 'closed' && !sceneOwnsEscape) {
             event.preventDefault();
             this.toggleMenu();
             return;

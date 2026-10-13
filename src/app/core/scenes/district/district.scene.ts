@@ -121,7 +121,7 @@ import { Scenes } from '../../../shared/enums/scenes';
 import { TownRunFollow, claimRunStartSlot } from './town-run-follow';
 import type { Subscription } from 'rxjs';
 import { RosterIdentityService } from '../../services/save/roster-identity.service';
-import { debugQuery } from '../../../shared/lib/debug/debug-query';
+import { DebugToolsService } from '../../services/debug-tools/debug-tools.service';
 
 /** One walk-up target for the `[E]` prompt. */
 export interface DistrictPromptTarget extends MapPoint {
@@ -193,6 +193,7 @@ export abstract class DistrictScene extends BaseScene {
     protected readonly musicService = inject(MusicService);
     protected readonly session = inject(PartySessionService);
     protected readonly hubMenu = inject(HubMenuService);
+    private readonly debugTools = inject(DebugToolsService);
     /**
      * The dungeon gate's world map (doc 41). A design-space overlay rather
      * than a dialog, so it is not in `hasOpenDialogs()` — every gate below
@@ -367,9 +368,12 @@ export abstract class DistrictScene extends BaseScene {
      */
     protected readonly resolvesDescriptorLate: boolean = false;
 
-    /** Placeholder markers and the click logger show only under ?debug. */
+    /**
+     * Placeholder markers and the click logger show only behind the
+     * debug-tools gate (an admin under `?debug`).
+     */
     protected get debugMarkers(): boolean {
-        return debugQuery();
+        return this.debugTools.canUseDebugTools();
     }
 
     // ─── preload ───

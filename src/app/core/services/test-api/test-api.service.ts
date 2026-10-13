@@ -1,4 +1,4 @@
-import { Injectable, Injector, inject, isDevMode } from '@angular/core';
+import { Injectable, Injector, effect, inject, isDevMode, untracked } from '@angular/core';
 import { Dialog } from '@angular/cdk/dialog';
 import { environment } from '../../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -113,6 +113,7 @@ import {
 } from '../../../shared/lib/rendering/camera-jitter-model';
 import { TEAM_NAMED_FLAG } from '../../../shared/lib/team/team-name';
 import { debugQuery } from '../../../shared/lib/debug/debug-query';
+import { DebugToolsService } from '../debug-tools/debug-tools.service';
 
 /** One damage number a screen drew (`CombatTrace.labels`). */
 export interface CombatTraceLabel {
@@ -353,6 +354,8 @@ export class TestApiService {
     /** Whether `install()` ran — the gate for push-based log entries. */
     private logsInstalled = false;
     private shopDiagnosticsInstalled = false;
+    /** `installHooks` ran — a production build's gate can open only once. */
+    private hooksInstalled = false;
 
     registerTurnEngine(engine: TurnEngine | undefined): void {
         this.turnEngine = engine;
@@ -768,22 +771,42 @@ export class TestApiService {
     }
 
     install(): void {
-        // ?debug opts prod builds in — same explicit gate as the dungeon
-        // scene's floor-skip hotkeys (dev builds always install).
+        // Dev builds always install, at once.
         //
-        // `environment.debugHooks` is the third key, and only the `e2e` build
+        // `environment.debugHooks` is the second key, and only the `e2e` build
         // configuration turns it: that build is optimised, so `isDevMode()` is
         // false there, and putting `?debug` on every spec URL would have
         // changed how the app plays (see `environment.ts`).
-        const debugParam = debugQuery();
-        if (!isDevMode() && !environment.debugHooks && !debugParam) return;
+        if (isDevMode() || environment.debugHooks) {
+            this.installHooks();
+            return;
+        }
+        // A production build opts in only behind the debug-tools gate — an
+        // admin under ?debug, the same gate as the dungeon's floor-skip
+        // hotkeys. The admin grant lands a round trip after boot, so this
+        // waits for it; without ?debug there is nothing to wait for.
+        if (!debugQuery()) return;
+        const debugTools = this.injector.get(DebugToolsService);
+        effect(
+            () => {
+                if (debugTools.canUseDebugTools() && !this.hooksInstalled) {
+                    untracked(() => this.installHooks());
+                }
+            },
+            { injector: this.injector },
+        );
+    }
+
+    private installHooks(): void {
+        this.hooksInstalled = true;
         this.shopDiagnosticsInstalled = true;
         this.turnEngine?.enableShopCheckoutDiagnostics?.();
         // The sprite meter rides the same gate — it is instrumentation, and
         // it costs a Map insert per queued file, so production without
         // ?debug does not pay for it. Installed HERE (app construction,
-        // before the first scene create) so the first scene entry is
-        // measured rather than being the one that gets missed.
+        // before the first scene create; in production, when the admin
+        // grant lands) so the first scene entry is measured rather than
+        // being the one that gets missed.
         spriteLoadMeter.install(true);
         void this.installEventLogs();
 

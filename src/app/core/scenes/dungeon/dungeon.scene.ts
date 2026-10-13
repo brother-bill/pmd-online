@@ -401,6 +401,7 @@ import type {
     SparResultData,
 } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
 import { debugQuery } from '../../../shared/lib/debug/debug-query';
+import { DebugToolsService } from '../../services/debug-tools/debug-tools.service';
 
 /**
  * Story/cutscene dialogs open back-to-back (one CDK dialog per say() batch).
@@ -490,7 +491,7 @@ export class DungeonScene extends BaseScene {
     background!: GameObjects.Image;
     private objectManager!: DungeonObjectManager;
     private itemManager!: DungeonItemManager;
-    /** Dev-only tile-grid overlay — created only under ?debug. */
+    /** Dev-only tile-grid overlay — created only behind the debug-tools gate. */
     private dungeonDebugger?: DungeonDebugger;
     private dungeonGenerationResult!: DungeonGenerationResult;
     private dungeonRenderer!: SimpleDungeonRenderer;
@@ -569,6 +570,7 @@ export class DungeonScene extends BaseScene {
     private readonly rescue = inject(RescueService);
     private readonly rescueCodes = inject(RescueCodeService);
     private readonly testApi = inject(TestApiService);
+    private readonly debugTools = inject(DebugToolsService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly musicService = inject(MusicService);
     private readonly uiSettings = inject(UiSettingsService);
@@ -1062,10 +1064,11 @@ export class DungeonScene extends BaseScene {
         // not even the first frame leaks; revealed after initTurnSystem.
         this.cameras.main.setAlpha(0);
 
-        // Tile-grid + coordinate-hover dev tool: ?debug only, and off the
-        // gameplay keys (its toggle used to sit on 'D', which is now WASD
-        // movement — pressing right toggled a red grid over the floor)
-        if (debugQuery()) {
+        // Tile-grid + coordinate-hover dev tool: the debug-tools gate (an
+        // admin under ?debug), and off the gameplay keys (its toggle used to
+        // sit on 'D', which is now WASD movement — pressing right toggled a
+        // red grid over the floor)
+        if (this.debugTools.canUseDebugTools()) {
             this.dungeonDebugger = new DungeonDebugger(this);
         }
         this.objectManager = new DungeonObjectManager(this);
@@ -4662,19 +4665,23 @@ export class DungeonScene extends BaseScene {
     }
 
     private setupEventHandlers() {
-        // Debug hotkeys gate: dev builds must play like prod unless
-        // debugging is explicitly requested via the ?debug URL param.
+        // Debug hotkeys: bound only under ?debug (dev builds must play like
+        // prod unless debugging is explicitly requested), and each press
+        // asks the full gate — an admin under ?debug — at press time, so a
+        // grant that lands after this floor was built still counts.
         const debugHotkeys = debugQuery();
+        const debugPress = (): boolean =>
+            this.debugTools.canUseDebugTools() && !this.dialogService.hasOpenDialogs();
 
         // ESC: for players it opens the ground menu (same as Tab — the
         // ground-menu component owns that binding); the dungeon-generator
-        // debug dialog stays behind ?debug.
+        // debug dialog stays behind the debug-tools gate.
         if (debugHotkeys) {
             this.input.keyboard?.on('keydown-ESC', () => {
                 // Never stack on an already-open dialog (ESC both closes CDK
                 // dialogs and reaches Phaser — without the guard one press
                 // closed the old dialog AND opened a fresh generator)
-                if (this.dialogService.hasOpenDialogs()) return;
+                if (!debugPress()) return;
                 this.dialogService.open(
                     DialogDungeonGeneratorComponent,
                     { data: { dungeon: this.dungeonGenerationResult } },
@@ -4685,11 +4692,11 @@ export class DungeonScene extends BaseScene {
             });
         }
 
-        // P: the species-swap selector, a prototype tool — ?debug only, like
-        // ESC's generator and the floor skips (doc 59 "Not in scope").
+        // P: the species-swap selector, a prototype tool — behind the same
+        // gate as ESC's generator and the floor skips (doc 59 "Not in scope").
         if (debugHotkeys) {
             this.input.keyboard?.on('keydown-P', () => {
-                if (this.dialogService.hasOpenDialogs()) return;
+                if (!debugPress()) return;
                 this.openPokemonSelector();
             });
         }
@@ -4698,13 +4705,13 @@ export class DungeonScene extends BaseScene {
         // grind): N = next floor, G = jump straight to the boss floor.
         if (debugHotkeys) {
             this.input.keyboard?.on('keydown-N', () => {
-                if (this.dialogService.hasOpenDialogs()) return;
+                if (!debugPress()) return;
                 if (this.run.isActive() && !this.run.onBossFloor()) {
                     void this.performFloorAdvance();
                 }
             });
             this.input.keyboard?.on('keydown-G', () => {
-                if (this.dialogService.hasOpenDialogs()) return;
+                if (!debugPress()) return;
                 if (this.run.isActive() && !this.run.onBossFloor()) {
                     // Land like the legit path: stairs on the LAST regular
                     // floor — enterBossFloor's advanceFloor() then puts the
@@ -5597,20 +5604,20 @@ export class DungeonScene extends BaseScene {
      * still in here — and eviction may since have destroyed the ones the
      * loader service owned, which `initialize()` would then read an
      * already-removed manifest through. Ours go back to Phaser first; the
-     * service's are re-fetched on demand. Under `?debug` the prototype
+     * service's are re-fetched on demand. Behind the debug-tools gate the prototype
      * roster is prefetched into it again.
      */
     private resetSpriteCache(): void {
         for (const owned of this.ownedManagers) owned.destroy();
         this.ownedManagers = [];
         this.pokemonManagers.clear();
-        if (debugQuery()) this.preloadDebugRoster();
+        if (this.debugTools.canUseDebugTools()) this.preloadDebugRoster();
     }
 
     /**
      * Prefetch base-coat manifests for the prototype species list
      * (`availablePokemon`), so the P selector and the free-roam enemy pool
-     * swap instantly. `?debug` only: no player can reach either, and a
+     * swap instantly. Debug-tools gate only: no player can reach either, and a
      * production floor build used to queue all ten manifests for nothing.
      * The leader never depends on it — `loadInitialLeader` asks the loader
      * for anything this did not build.
@@ -9240,6 +9247,7 @@ export class DungeonScene extends BaseScene {
             y,
             this.dungeonRenderer.getDataManager(),
             this.leaderDriver(),
+            this.debugTools.canUseDebugTools(),
         );
         return this.player;
     }

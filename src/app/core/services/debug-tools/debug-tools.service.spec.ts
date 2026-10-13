@@ -1,0 +1,186 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { PmdAuthService } from '../auth/pmd-auth.service';
+import {
+    ADMIN_ACCESS_PERMISSION,
+    DEBUG_TOOLS_DEV_BUILD,
+    DebugToolsService,
+    debugToolsAllowed,
+} from './debug-tools.service';
+
+/**
+ * Who gets the developer tools (owner, 2026-10-12): the dungeon's P species
+ * swap and the rest of the debug hotkeys, the F3 menu, placeholder markers,
+ * the tile grid. BOTH must hold — the page is in debug mode (`?debug`) AND
+ * the signed-in account is an admin, as api-time's `GET /admin/rbac/me`
+ * answers it (`admin:access`, the permission client-time's `/admin` opens
+ * on). A non-production build waives the admin half only, so local work
+ * needs no sign-in and still plays like production until `?debug`.
+ *
+ * The service is driven end to end over a stubbed `fetch`: the stored
+ * session, `/auth/current-user`, then `/admin/rbac/me`.
+ */
+
+const TOKENS = {
+    // exp far in the future, so nothing here needs the refresh endpoint
+    accessToken: `x.${btoa(JSON.stringify({ exp: 4102444800 }))}.y`,
+    refreshToken: 'refresh-token',
+};
+
+function withUrl(search: string): void {
+    window.history.replaceState(null, '', `/${search}`);
+}
+
+interface Setup {
+    url: string;
+    devBuild: boolean;
+    signedIn: boolean;
+    /** What `/admin/rbac/me` answers: its permission list, or a status. */
+    rbac?: string[] | number;
+}
+
+function json(body: unknown, status = 200): Response {
+    return new Response(JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+    });
+}
+
+async function setup({ url, devBuild, signedIn, rbac = [] }: Setup) {
+    withUrl(url);
+    if (signedIn) localStorage.setItem('pmd-auth-tokens', JSON.stringify(TOKENS));
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+        const path = String(input);
+        if (path.endsWith('/auth/current-user')) return json({ id: 7, email: 'a@example.com' });
+        if (path.endsWith('/admin/rbac/me')) {
+            return typeof rbac === 'number'
+                ? json({ message: 'nope' }, rbac)
+                : json({ user_id: 7, mode: 'roles', permissions: rbac, roles: [] });
+        }
+        throw new Error(`unexpected fetch ${path}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        providers: [{ provide: DEBUG_TOOLS_DEV_BUILD, useValue: devBuild }],
+    });
+    const auth = TestBed.inject(PmdAuthService);
+    const tools = TestBed.inject(DebugToolsService);
+    await auth.sessionReady;
+    await settle();
+    const rbacCalls = () =>
+        fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/admin/rbac/me'));
+    return { auth, tools, rbacCalls };
+}
+
+/** Run pending effects, then let the `/admin/rbac/me` load land. */
+async function settle(): Promise<void> {
+    TestBed.tick();
+    for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0));
+}
+
+afterEach(() => {
+    withUrl('');
+    vi.unstubAllGlobals();
+});
+
+describe('debugToolsAllowed — the rule', () => {
+    it.each([
+        // debugMode, devBuild, admin → allowed
+        [true, false, false, false],
+        [false, false, true, false],
+        [true, false, true, true],
+        [true, true, false, true],
+        [false, true, false, false],
+        [false, true, true, false],
+    ])('debugMode=%s devBuild=%s admin=%s → %s', (debugMode, devBuild, admin, allowed) => {
+        expect(debugToolsAllowed({ debugMode, devBuild, admin })).toBe(allowed);
+    });
+});
+
+describe('DebugToolsService in a production build', () => {
+    it('signed out + ?debug → off, and nothing is asked of /admin/rbac/me', async () => {
+        const { tools, rbacCalls } = await setup({ url: '?debug', devBuild: false, signedIn: false });
+        expect(tools.canUseDebugTools()).toBe(false);
+        expect(rbacCalls()).toHaveLength(0);
+    });
+
+    it('signed in, not an admin + ?debug → off', async () => {
+        const { tools, rbacCalls } = await setup({
+            url: '?debug',
+            devBuild: false,
+            signedIn: true,
+            rbac: ['wiki:moderate'],
+        });
+        expect(rbacCalls()).toHaveLength(1);
+        expect(tools.admin()).toBe(false);
+        expect(tools.canUseDebugTools()).toBe(false);
+    });
+
+    it('admin without ?debug → off, and a player boot never makes the request', async () => {
+        const { tools, rbacCalls } = await setup({
+            url: '?seed=4',
+            devBuild: false,
+            signedIn: true,
+            rbac: [ADMIN_ACCESS_PERMISSION],
+        });
+        expect(rbacCalls()).toHaveLength(0);
+        expect(tools.canUseDebugTools()).toBe(false);
+    });
+
+    it('admin + ?debug → on, asked with the bearer session', async () => {
+        const { tools, rbacCalls } = await setup({
+            url: '?debug',
+            devBuild: false,
+            signedIn: true,
+            rbac: [ADMIN_ACCESS_PERMISSION],
+        });
+        expect(tools.admin()).toBe(true);
+        expect(tools.canUseDebugTools()).toBe(true);
+        const [, init] = rbacCalls()[0];
+        expect(init?.headers).toEqual({ Authorization: `Bearer ${TOKENS.accessToken}` });
+    });
+
+    it('…and closes the moment the admin signs out', async () => {
+        const { auth, tools } = await setup({
+            url: '?debug',
+            devBuild: false,
+            signedIn: true,
+            rbac: [ADMIN_ACCESS_PERMISSION],
+        });
+        expect(tools.canUseDebugTools()).toBe(true);
+        auth.signOut();
+        TestBed.tick();
+        expect(tools.canUseDebugTools()).toBe(false);
+    });
+
+    it('a failed /admin/rbac/me grants nothing', async () => {
+        const { tools, rbacCalls } = await setup({
+            url: '?debug',
+            devBuild: false,
+            signedIn: true,
+            rbac: 500,
+        });
+        expect(rbacCalls()).toHaveLength(1);
+        expect(tools.canUseDebugTools()).toBe(false);
+    });
+});
+
+describe('DebugToolsService in a dev build', () => {
+    it('?debug → on with nobody signed in, and no request is made', async () => {
+        const { tools, rbacCalls } = await setup({ url: '?debug', devBuild: true, signedIn: false });
+        expect(tools.canUseDebugTools()).toBe(true);
+        expect(rbacCalls()).toHaveLength(0);
+    });
+
+    it('without ?debug it still plays like production → off', async () => {
+        const { tools } = await setup({ url: '', devBuild: true, signedIn: false });
+        expect(tools.canUseDebugTools()).toBe(false);
+    });
+
+    it('the real build flag: the spec build is not production', () => {
+        TestBed.resetTestingModule();
+        expect(TestBed.inject(DEBUG_TOOLS_DEV_BUILD)).toBe(true);
+    });
+});

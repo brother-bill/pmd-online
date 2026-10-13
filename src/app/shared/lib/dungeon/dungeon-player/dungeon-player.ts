@@ -23,7 +23,6 @@ import {
 } from '../grid-walk';
 import { movementCornersClear } from '../turn-system/movement-corners';
 import { followDungeonLeader } from '../../rendering/camera-pixel-grid';
-import { debugQuery } from '../../debug/debug-query';
 
 interface MovementInput {
     dx: number;
@@ -227,6 +226,8 @@ export class DungeonPlayer {
         startY: number,
         dungeonDataManager: DungeonDataManager,
         private animationDriver?: IDungeonAnimationDriver,
+        /** The scene's `DebugToolsService.canUseDebugTools()` at build time. */
+        private readonly debugTools = false,
     ) {
         this.dataManager = dungeonDataManager;
         this.currentGridPosition = { x: startX, y: startY };
@@ -1311,11 +1312,12 @@ export class DungeonPlayer {
 
     /**
      * The O-key offset-point overlay (dims the walker, plots its frame
-     * offsets). `?debug` only: outside it nothing is built and O is not
-     * captured, so a player's O press does nothing and reaches the page.
+     * offsets). Debug-tools gate only (an admin under `?debug`, passed in as
+     * `debugTools`): outside it nothing is built and O is not captured, so a
+     * player's O press does nothing and reaches the page.
      */
     private setupDebug() {
-        if (!debugQuery()) return;
+        if (!this.debugTools) return;
         this.debugGraphics = this.scene.add.graphics();
         this.offsetPointsGraphics = this.scene.add.graphics();
         this.debugGraphics.setDepth(1000);

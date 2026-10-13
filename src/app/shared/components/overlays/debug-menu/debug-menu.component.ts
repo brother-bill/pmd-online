@@ -3,6 +3,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     HostListener,
+    computed,
     inject,
     isDevMode,
     signal,
@@ -36,7 +37,7 @@ import {
     compactRenderGraph,
     renderGraphNodeCount,
 } from '../../../lib/rendering/render-graph';
-import { debugQuery } from '../../../lib/debug/debug-query';
+import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
 
 /**
  * F3 debug menu (user request): one-click resets for story progression,
@@ -196,7 +197,7 @@ const GARDEN_KIT_CANS = 3;
              Close button — tucking it inside @if (open()) would let F3 hide
              it with the gate still on. It is also the one panel worth keeping
              open with the menu dismissed. -->
-        @if (enabled && gallery.open()) {
+        @if (enabled() && gallery.open()) {
             <app-debug-asset-gallery />
         }
     `,
@@ -337,15 +338,21 @@ export class DebugMenuComponent {
     protected readonly gallery = inject(AssetGalleryService);
     private readonly garden = inject(GardenService);
     private readonly scenes = inject(SceneService);
+    private readonly debugTools = inject(DebugToolsService);
 
     /** Top of the rank ladder — named on the button so the two never drift. */
     protected readonly topRank = RANK_TIERS[RANK_TIERS.length - 1];
 
-    /** Same opt-in gate as __pmdTestApi / the floor-skip hotkeys. */
-    protected readonly enabled =
-        isDevMode() ||
-        environment.debugHooks ||
-        debugQuery();
+    /**
+     * The debug-tools gate (an admin under `?debug`), plus the two build
+     * flags that open the menu with no `?debug` at all: a dev build and the
+     * e2e build's `debugHooks`. Both are false in a production build by
+     * construction (`environment.spec.ts`), so there it is the gate alone.
+     * Computed, because the admin grant lands a round trip after boot.
+     */
+    protected readonly enabled = computed(
+        () => isDevMode() || environment.debugHooks || this.debugTools.canUseDebugTools(),
+    );
 
     protected readonly open = signal(false);
     protected readonly status = signal<string | null>(null);
@@ -415,7 +422,7 @@ export class DebugMenuComponent {
 
     @HostListener('document:keydown.F3', ['$event'])
     onToggle(event: Event): void {
-        if (!this.enabled) return;
+        if (!this.enabled()) return;
         event.preventDefault(); // browser default F3 = find
         this.open.update(v => !v);
         this.wipeArmed.set(false);
