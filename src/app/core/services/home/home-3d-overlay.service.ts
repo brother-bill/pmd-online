@@ -4,6 +4,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import type { HomeStyleId } from '../../../shared/config/home-style.config';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { SpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import type { RoomLayout } from '../../../shared/lib/home/placement';
 import type { YardGroundCut } from '../../../shared/lib/home/yard-ground';
 import { FullViewHost } from '../full-view/full-view-host';
 import { HomeRendererPreferenceService } from './home-renderer-preference.service';
@@ -41,7 +42,7 @@ export interface Home3dYardFacts {
  * What only the room SCENE knows about the room on screen: the structure's
  * interior style (the skin a room without swatches draws), what the yard
  * stands on, and where the residents are standing right now. The room itself
- * is the editor's (`HomeEditorStore.room()`).
+ * is `Home3dSceneSource.room()`.
  */
 export interface Home3dSceneFacts {
     readonly style: HomeStyleId;
@@ -94,11 +95,17 @@ export interface Home3dRoomFrame {
 }
 
 /**
- * What a room scene registers (`attachScene`): the facts read once when the
- * view opens, and the frame read every animation frame. `frame()` is null
- * while the scene has no walker to report.
+ * What a room scene registers (`attachScene`): the room it is drawing, the
+ * facts read once when the view opens, and the frame read every animation
+ * frame. `frame()` is null while the scene has no walker to report.
+ *
+ * `room()` is the scene's `viewRoom()` (doc 58 §1.6): the host's room from
+ * the visit snapshot for a visitor, our own save at home. It must read
+ * signals only, so walk mode follows it when it changes (a visitor's door
+ * picks another of the host's rooms).
  */
 export interface Home3dSceneSource {
+    room(): RoomLayout | undefined;
     facts(): Home3dSceneFacts;
     frame(): Home3dRoomFrame | null;
 }
@@ -120,7 +127,7 @@ export interface Home3dSceneSource {
 export class Home3dOverlayService extends FullViewHost {
     private readonly preference = inject(HomeRendererPreferenceService);
     private readonly forced = signal(false);
-    private source: Home3dSceneSource | null = null;
+    private readonly source = signal<Home3dSceneSource | null>(null);
 
     /** The switch: the balance flag, or a test page that forced it on. */
     readonly enabled = computed(() => BALANCE.home3dEnabled || this.forced());
@@ -154,19 +161,26 @@ export class Home3dOverlayService extends FullViewHost {
      * switched; its frame is read as often as the view draws.
      */
     attachScene(source: Home3dSceneSource): () => void {
-        this.source = source;
+        this.source.set(source);
         return () => {
-            if (this.source === source) this.source = null;
+            if (this.source() === source) this.source.set(null);
         };
     }
 
+    /**
+     * The room the scene is drawing — the host's while visiting — or
+     * undefined with no room scene up. Walk mode draws this; the editor,
+     * owner-only (MP-1), draws `HomeEditorStore.room()`.
+     */
+    readonly sceneRoom = computed(() => this.source()?.room());
+
     /** The scene's facts, or null with no room scene up (the view draws the style default, nobody home). */
     sceneFacts(): Home3dSceneFacts | null {
-        return this.source?.facts() ?? null;
+        return this.source()?.facts() ?? null;
     }
 
     /** The room as it stands this frame, or null with no room scene (or no walker) up. */
     roomFrame(): Home3dRoomFrame | null {
-        return this.source?.frame() ?? null;
+        return this.source()?.frame() ?? null;
     }
 }

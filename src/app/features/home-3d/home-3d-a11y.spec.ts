@@ -115,6 +115,9 @@ describe('The home in 3D — accessibility', () => {
         async function view() {
             vi.spyOn(console, 'error').mockImplementation(() => undefined);
             const ui = await configure();
+            // The owner's room scene, which walk mode draws from: at home it
+            // draws the editor's room (`PlotScene.viewRoom()`).
+            ui.home3d.attachScene({ room: () => ui.store.room(), facts: () => ({ style: 'house', residents: [] }), frame: () => null });
             const fixture = TestBed.createComponent(Home3dViewComponent);
             fixture.detectChanges();
             await fixture.whenStable();
