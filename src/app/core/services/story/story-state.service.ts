@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../save/save.service';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
@@ -122,6 +122,15 @@ export class StoryStateService {
     private readonly trans = inject(TranslationService);
     private readonly unlockLedger = inject(UnlockLedgerStore);
 
+    private readonly _revision = signal(0);
+    /**
+     * Bumped each time a beat or a choice has been written. Nothing reads the
+     * record through it — it only says "re-read": the square re-picks what
+     * its townsfolk say when it moves (`HubWorldScene.refreshTownsfolkLines`),
+     * because a story scene there records its choice AFTER it ends.
+     */
+    readonly revision = this._revision.asReadonly();
+
     // ─── beats ───
 
     async hasBeat(beat: string): Promise<boolean> {
@@ -152,6 +161,7 @@ export class StoryStateService {
                 result: already ? null : { profile: current, at: new Date().toISOString() },
             };
         });
+        this._revision.update(n => n + 1);
         // Beats gate regions, dungeons and town features (doc 21 §2.1), so a
         // beat is an unlock and gets an audit row (owner 2026-09-21). Only the
         // FIRST time: `markBeat` is idempotent and several story flows call it
@@ -190,6 +200,7 @@ export class StoryStateService {
                 result: null,
             };
         });
+        this._revision.update(n => n + 1);
     }
 
     // ─── cast (doc 13 §13: recorded, not inferred) ───
