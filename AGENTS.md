@@ -1063,9 +1063,11 @@ simulates the game. It fans presence, Quick Chat, emotes and the targeted
 party invite out to one room, under its `WORLD_ACTIONS` allow-list, and every
 frame still goes through the same `parse*` validators on receive. Dungeons,
 floor sync, tables, spars, the café, home visits and Team Talk stay in the
-P2P party room, which is held beside the world room. With
-`environment.worldUrl` empty (every build until launch), no world UI exists
-at all. Monorepo-wide rules (WCAG 2.2 AA, Definition of
+P2P party room, which is held beside the world room. Zosma launched on
+2026-09-30 (#557): the production build sets `environment.worldUrl` to
+`wss://world.pmd-online.com`, while the dev and e2e builds leave it empty
+(`environment.spec.ts` pins all three), and with it empty no world UI exists
+at all — the e2e suite reaches a local relay through `useWorldRelay` instead. Monorepo-wide rules (WCAG 2.2 AA, Definition of
 Done) live in `../../guidelines/PROJECT.md` — this file adds the app-specific
 parts.
 
@@ -1174,10 +1176,13 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     at `--workers=2` put 2.5 GB into swap and `chrome-headless-shell` took a
     SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
   - A spec that needs a genuinely cold page takes Playwright's own
-    `{ page }` and **says why in its header** (grep `COLD BOOT` — ten do:
-    the reload specs, `move-wheel`'s viewports, `ui-scale-probe`'s phone
-    and its three DPRs, `dungeon-run`, `quiz`, `zosma-party`'s two
-    players). Every one of those is a page load back on the bill.
+    `{ page }` and **says why in its header** (grep `COLD BOOT` — eight
+    files do: `persistence` (the reload), `move-wheel`'s viewports,
+    `ui-scale-probe`'s phone and its two fractional DPRs, `dungeon-run`,
+    `quiz`, the two first-entry cutscenes, `zosma-party`'s two players).
+    Every one of those is a page load back on the bill, so a new one is
+    folded into an existing boot where it can be (2026-10-13 merged
+    `mission-board` into `persistence` and five `move-wheel` boots into three).
   - **Zosma has one e2e, `zosma-party.spec.ts`**, on a local
     `apps/pmd-world` that `e2e/helpers/world-relay.ts` builds and starts
     (skipped in a checkout without one). The client reaches it through
@@ -1239,9 +1244,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   were deleted on 2026-09-22; every one had been raised by somebody whose
   spec went red. A spec that cannot finish in 90s is a bug to file. The one
   escape hatch is `test.slow()` (×3) with a comment naming why, and today
-  seven tests have it: `garden-breeding` (both), `landing-round-trip`,
-  `move-wheel`'s size probe, `secondary-terrain`, `turn-pacing-probe`,
-  `weather-overlay`. Each boots more than once or waits on a day roll.
+  eight tests have it: `garden-breeding` (both), `landing-round-trip`,
+  `move-wheel`'s size probe, `restaurant`, `secondary-terrain`,
+  `turn-pacing-probe`, `weather-overlay`. Each boots more than once, waits
+  on a day roll, or (the restaurant) runs a one-minute shift on the real
+  clock.
 - No e2e spec asserts wall-clock. `turn-pacing-probe.spec.ts` used to
   (`rounds.max < 2000`) and failed on `main` whenever the box was busy;
   it now asserts the engine's own stall tally (`awaitAnimation` counts the
