@@ -121,8 +121,16 @@ Decision rules (apply in order):
    deliberate: a floor whose state has no `combat: 'host'` (an older host)
    keeps the old rule — attacker resolves, reports absolute `damageEnemy` /
    `enemyEffect` / `defeatEnemy` — and a spar (doc 25) is
-   owner-authoritative by design. Thrown items still report the old way
-   until doc 55 ticket 8 routes them through the host.
+   owner-authoritative by design. Thrown items go through the host too
+   since doc 55 ticket 8 (corrected 2026-10-12: this line said they still
+   reported the old way; doc 55 §4.8 "As built"): a throw whose flight
+   reaches a host-owned body leaves the bag at decision time and is sent as
+   `throwItem` (`ItemUseHandler.throwViaHost`, `item-use-handler.ts:661`;
+   `FloorSyncService.submitThrow`, `floor-sync.service.ts:1797`), the host
+   resolves it (`FloorHost.throwItem`, `floor-host.ts:1001` →
+   `resolvePartyThrow`, `party-strike-resolver.ts:408`) and orders one
+   `itemUsed`. A throw that reaches nothing the host owns (a miss, a catch,
+   a body) stays the thrower's.
 4. **Anything that spends a turn must spend it on the wire.** Every
    action intent (move/attack/wait/throwItem; item use mirrors as wait)
    spends round allowance in the shared reducer — a mechanic that costs a

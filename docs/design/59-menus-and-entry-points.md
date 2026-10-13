@@ -6,6 +6,14 @@ re-reads its lines first. Code paths are under `src/app/`. Each decision in
 §3 is **Decided** by this doc and names the alternative the owner can pick
 instead. None of them is built yet._
 
+> **Since built** (re-checked 2026-10-12, end of day): every §3 decision has
+> a matching PR from the same day — §3.6 the page arrow (#796), §3.5 paging
+> (#797), §3.3 one Settings dialog (#800), §3.1, §3.2 and §3.4 the
+> seven-row Tab menu with Chansey as the Register's one door and Escape
+> opening it in town (#808), and §3.7 the Register's box grid (#814, merged
+> under a `wip(register)` title). Only #796 cites this doc; the rest were
+> matched by what they change.
+
 The game has grown a second, and sometimes a third or fourth, way into most
 of its dialogs. This doc lists them, sets the rule for which way is the
 "real" one, and decides the cases where the current wiring breaks that rule.

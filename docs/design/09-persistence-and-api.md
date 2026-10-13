@@ -14,15 +14,36 @@ merge on first login).
 
 Extend `database.schema.ts` (today: `quizAnswers` only):
 
+(Corrected 2026-10-12: the plan's seven collections became FOURTEEN, all
+`pmd`-prefixed except `quizAnswers`. The list is `saveCollections()`
+(`core/services/database/database.service.ts:601`) and its typed twin
+`DatabaseCollections` (`database.service.ts:568`); the schemas are in
+`database.schema.ts`. The table below is today's.)
+
 | Collection | Contents |
 |---|---|
-| `profile` (singleton doc) | teamName, `quizCompletedAt`, quiz result (nature + starter), rank RP, money, storyFlags map, unlockedDungeons (max cleared index + per-dungeon firstClearedAt), settings |
-| `roster` | one doc per recruited Pokémon: species, level, xp, currentMoves+pp, heldItem, isLeader/party slot, recruitedAt, bossFlag |
-| `bag` | in-run + hub inventory entries `{itemId, qty}` (cap enforced by rank) |
-| `storage` | Kangaskhan item storage entries |
-| `missions` | accepted missions + progress state |
-| `runState` (singleton, nullable) | mid-dungeon quicksave: dungeonId, seed, floor, party HP/PP/belly, bag delta, turn count — written on floor advance; enables resume + powers collapse/rescue posts |
+| `pmdProfile` (singleton doc) | teamName, `quizCompletedAt`, quiz nature, money + bankMoney, rankPoints, storyFlags + story cast (hero/partner roster ids), settings, activityTickets, deedPurchase |
+| `pmdProgress` (singleton doc) | dungeon unlocks: highestUnlockedIndex, clearedIds, unlockedIds, arrivedRegionIds, firstClearedAt (split out of the profile the plan put them in) |
+| `pmdRoster` | one doc per recruited Pokémon: species, dexNo, level, xp, moves + pp, heldItem, partySlot, isBossRecruit, shiny, iq, origin, recruitedAt |
+| `pmdBag` | in-run + hub inventory entries `{itemId, qty}` (cap enforced by rank) |
+| `pmdStorage` | Kangaskhan item storage entries |
+| `pmdMissions` | accepted missions + progress state |
+| `pmdRunState` (one doc per parked activity, id = dungeonId — `saveRunState`, `database.service.ts:1044`; was a singleton) | mid-dungeon quicksave: dungeonId, seed, floor, party HP/PP/belly, inventory, turn count, park/rescue fields — written on floor advance; enables resume + powers collapse/rescue posts |
+| `pmdTownRecords` (singleton doc) | town-feature records (doc 19): tickets, chat prefs, daily rows, restaurant, wardrobe, crafting … — local-only, not in the sync blob yet |
+| `pmdHome` (singleton doc) | the player's home (doc 22 §4): tier, visibility, terrain, house, rooms, placed furniture, residents |
+| `pmdPendingGrants` | owed item grants, written before they are credited so a reload cannot lose one — local-only |
+| `pmdUnlockLedger` | outbox of progression unlocks, flushed to api-time on sync — local-only |
+| `pmdFurnitureTransfers` | in-flight furniture moves between bag/storage and the home (doc 22 §5.4) — local-only |
+| `pmdTrades` | the player-trade ledger (doc 54 §4.1) — local-only |
 | `quizAnswers` | (exists) raw quiz answers |
+
+The database is opened ONLY through `openSaveDatabase`
+(`core/services/database/open-save-database.ts:252`, called from
+`DatabaseService.initDatabase`, `database.service.ts:825`): one tab at a time
+under a Web Lock, a stale migration ERROR reset before the collections open,
+and each collection migrated in turn. A failed open is
+`DatabaseService.openFailure` (`database.service.ts:800`), which the recovery
+dialog (`SaveDatabaseFailureDialogComponent`) shows.
 
 Auto-save points: hub changes (immediate), floor advance, dungeon clear/fail.
 All writes go through a new `SaveService` (`core/services/save/`) so sync

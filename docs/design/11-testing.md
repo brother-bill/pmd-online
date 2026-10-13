@@ -2,7 +2,9 @@
 
 _Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
 
-Today: 4 unit specs + 2 Playwright smoke specs. The systems in this plan are
+Today: 4 unit specs + 2 Playwright smoke specs (corrected 2026-10-12: that
+was the count on 2026-07-05. Today `src/` holds 819 tracked `*.spec.ts`
+files and `e2e/tests/` 38 Playwright specs). The systems in this plan are
 formula- and state-machine-heavy — exactly what cheap unit tests protect.
 Policy: **every milestone lands with its tests**; this doc defines the
 targets and the shared infrastructure.
@@ -46,7 +48,7 @@ targets and the shared infrastructure.
 | Items (06) | every `ItemEffect` executor, bag cap enforcement, Reviver intercept ordering, throw trajectory/first-hit resolution |
 | Status (07) | immunity matrix (type × status × held item × isBoss), tick damage/durations, canAct/actionOverride rolls, secondary-proc rates, mainline→PMD stat-stage mapping |
 | Persistence (09) | save snapshot round-trip, schemaVersion migration hook, restore/push/fork decision logic |
-| Multiplayer (10) | event-application determinism, host election/migration, combat-lock join/leave ordering, state-hash function |
+| Multiplayer (10) | event-application determinism, host election/migration, ~~combat-lock join/leave ordering~~ danger-scoped round gating, state-hash function. (Corrected 2026-10-12: the room combat lock was never built — doc 10 §2.1 rule 4b. What is pinned instead is the derived combat: free roam, engaged players gate the round and free-roamers do not, an attack engages from any range, combat ends when the last in-range enemy dies — `shared/lib/multiplayer/floor-sim.spec.ts:349`, `:369`, `:390`, `:406`.) |
 
 ## §3 Golden/deterministic suites (highest value per line)
 
@@ -59,6 +61,13 @@ targets and the shared infrastructure.
    as a reviewable diff.
 3. **Daily board golden:** date → board JSON, asserted identical from the
    shared lib in both the client and api-time suites.
+
+(Added 2026-10-12, as built: `src/testing/goldens/` holds FOUR fixtures —
+`combat-replay.golden.json` (2), `daily-board.golden.json` (3),
+`party-strike.golden.json` (the host strike resolver, doc 55 ticket 5) and
+`boss-scene-framing.golden.json`. Suite 1 has no fixture there:
+`dungeon-generator/dungeon-generation.golden.spec.ts` asserts the terrain
+checksum is self-consistent across runs rather than pinned to a literal.)
 
 ## §4 E2E suites (Playwright)
 
@@ -76,6 +85,9 @@ targets and the shared infrastructure.
 - `multiplayer.spec` — two browser contexts, one Trystero room (local
   signaling stub or mocked strategy), joint floor, room combat lock turn
   order, host-drop migration. (Playwright multi-context makes this cheap.)
+  (Corrected 2026-10-12: never written — see the Definition of done below —
+  and there is no room combat lock to order; rounds are danger-scoped,
+  doc 10 §2.1 rule 4b.)
 
 ## §5 api-time side
 
@@ -97,6 +109,8 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - [x] Test api hook + seeded-RNG test helpers
 - [x] Golden suites 1–3 in place
 - [x] Per-milestone unit targets green as each milestone merges
-- [x] E2E suites for quiz, dungeon-run, hub, persistence, status — `e2e/tests/` has all five (plus 48 more). **Not multiplayer:** a two-context Trystero suite needs public relays and is flaky in CI, so floor sync is covered by `floor-sim.spec.ts` / `table-sim.spec.ts` instead (STATUS.md "known gaps")
+- [x] E2E suites for quiz, dungeon-run, hub, persistence, status — `e2e/tests/` has all five (plus 48 more). (Corrected 2026-10-12: four of
+  them today — `status.spec` was demoted to unit specs on 2026-09-22, see
+  §4 — out of 38 specs in `e2e/tests/`.) **Not multiplayer:** a two-context Trystero suite needs public relays and is flaky in CI, so floor sync is covered by `floor-sim.spec.ts` / `table-sim.spec.ts` instead (STATUS.md "known gaps")
 - [x] api-time pmd module specs
 - [x] All suites in CI

@@ -46,7 +46,13 @@ export interface ItemDef {
 
 1. **Bag limit** — inventory store gains a cap from team rank (16→56, doc 04).
    Full bag → step-over prompt (swap/leave), classic behavior.
-2. **Throwing** — new `ThrowHandler` in the turn system: arc items
+2. **Throwing** — new `ThrowHandler` in the turn system (corrected
+   2026-10-12: no `ThrowHandler` was built. Throwing is
+   `ItemUseHandler.throwItem`, `turn-system/item-use-handler.ts:451`, with
+   the flight and its targets from `itemThrowPath`, `item-throw-path.ts:11`;
+   on a host-combat floor a throw that reaches a host-owned body goes
+   through `throwViaHost` / `resolveHostThrow`, `item-use-handler.ts:661`/`:700`,
+   doc 55 ticket 8): arc items
    (Gravelerock, seeds) fly to first entity within 10 tiles; piercing thorns
    travel the line. Thrown seeds apply their *eat* effect to the target
    (Sleep Seed → sleeps the enemy) — this is the PMD-critical interaction

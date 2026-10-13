@@ -2,29 +2,40 @@
 
 Multiplayer Pokemon Mystery Dungeon game built with Angular 21 + Phaser 4 (4.2.1).
 
-**Last updated: 2026-09-28** (status passthrough: design-doc boxes ticked
-with file evidence, known gaps re-checked against the code, and the
-2026-09-28 landings below). The previous passthrough is
+**Last updated: 2026-10-12** (docs-vs-code correction pass: counts
+recounted, the raid entry gate corrected — it was reverted on 2026-09-22 —
+architecture rows for Zosma and three.js, and a themed summary of what
+landed 2026-09-29 → 2026-10-12). Before that, 2026-09-28 (status
+passthrough: design-doc boxes ticked with file evidence, known gaps
+re-checked against the code, and the 2026-09-28 landings below). The
+previous passthrough is
 [`docs/audit/2026-09-21-docs-passthrough.md`](docs/audit/2026-09-21-docs-passthrough.md).
 
 The original 12-document design plan (`docs/design/`, M0–M9) is **fully
 implemented**, plus the post-plan backlog and the roadmap-audit fix campaign
-(below). `docs/design/` is now **47 numbered documents** (01–35, 38–49;
-recounted 2026-09-28), not 12: docs 12–17 grew out of the plan, 19–28 are the
+(below). `docs/design/` is now **57 numbered documents** (01–35, 38–59;
+recounted 2026-10-12), not 12: docs 12–17 grew out of the plan, 19–28 are the
 town-feature set, 29–35 and 38 are later passes, 39 began as a proposal and
-is now partly built (floor channel and dojo lobby — its own Status line), and
-40–49 were added after 2026-09-21. Read each document's **provenance
+is now built for the floor, dojo-lobby and Play Yard channels (its own Status
+line), 40–49 were added after 2026-09-21, and 50–59 after 2026-09-28 —
+most of 50–58 are built; the [docs index](docs/design/README.md) carries
+each one's status. Read each document's **provenance
 line** (added 2026-09-21) before building from it — "written by a fleet job
 as a proposal" is not a decision, and doc 18 is the cautionary tale.
 
-**Size as of 2026-09-28** (recounted by listing the tree and loading the
-registries): 595 unit spec files under `src/`, 38 Playwright specs under
-`e2e/tests/` (down from 53 — the 2026-09-22 consolidation moved engine-only
-specs into unit specs), 104 dungeons (`dungeon-registry.spec.ts:16` pins the
-length), 26 story quests (`STORY_QUESTS`), 526 `ITEM_REGISTRY` entries (313
-furniture/swatch rows + 213 bag items, of which 38 TMs and 48 mega stones),
-2 committed golden fixtures. The old "~110 item defs" could not be
-reproduced — the registry already held 526 entries at the 2026-09-21 commit.
+**Size as of 2026-10-12** (recounted at `82bd3909` by listing the tree and
+loading the registries in a throwaway spec): 819 tracked `*.spec.ts` files
+under `src/` (`git ls-files 'src/**/*.spec.ts'`; the full run CLAUDE.md
+quotes earlier the same day counted 805 — sixteen spec files landed
+after it), 38 Playwright specs under `e2e/tests/` (down from 53 — the
+2026-09-22 consolidation moved engine-only specs into unit specs), 104
+dungeons (`dungeon-registry.spec.ts:16` pins the length), 26 story quests
+(`STORY_QUESTS`), 723 `ITEM_REGISTRY` entries (475 furniture/swatch rows +
+248 bag items, among them 38 TMs, 47 mega stones, 19 materials and 17
+tools), 4 committed golden fixtures (`src/testing/goldens/`: combat replay,
+daily board, party strike, boss-scene framing). The old "~110 item defs"
+could not be reproduced — the registry already held 526 entries at the
+2026-09-21 commit.
 **Pass/fail is CI's answer, not this file's** — earlier revisions of this line quoted a test count from the
 day they were written ("152 unit tests across 28 files") and it was wrong
 within a week. Check the last CI run.
@@ -38,21 +49,24 @@ within a week. Check the last CI run.
 | UI / HUD | Angular 21 (signals, OnPush) | Overlays, menus, dialogs, status panels |
 | Game Engine | Phaser 4 (4.2.1, exact pin in `package.json`; upgraded from 3.90.0 on 2026-09-25, PR #380 — [doc 47 §14](docs/design/47-phaser-4-upgrade.md)) | Sprites, animation, particles, camera |
 | Pokemon Data | @pkmn/dex + @pkmn/data | Species, moves, types, abilities (all gens) |
-| Damage Calc | @smogon/calc/adaptable | Mainline damage engine, PMD-adjusted |
+| Damage Calc | `@smogon/calc/dist/adaptable` (`pmd-damage.ts:7`, the data-free entry since #813; generations come from our own `pmdGenerations`) | Mainline damage engine, PMD-adjusted |
 | State | NgRx Signal Store | Turn state, inventory, weather, explored tiles |
 | Persistence | RxDB (Dexie/IndexedDB) | Profile, roster, bag, storage, missions, progress, run quicksave |
 | Sync / API | api-time (NestJS) | Save snapshots, daily board, rescue jobs, auth |
-| Multiplayer | Trystero 0.25 (WebRTC) | Party sessions, floor-host protocol |
+| Multiplayer | Trystero 0.25 (WebRTC) | Party sessions, floor-host protocol, host-authoritative combat (doc 55) |
+| Town world (Zosma) | `apps/pmd-world` (WebSocket relay; client `WorldRoom`, prod `worldUrl` = `wss://world.pmd-online.com` since #557) | Public town presence, Quick Chat, emotes, party invites — fan-out only, never simulates ([doc 50](docs/design/50-zosma-world-server.md)) |
+| 3D views | three.js 0.185 (`shared/lib/three/`) | The home's 3D view, walk mode and editor (`features/home-3d/`, doc 58) and the 3D pond (`features/fishing-3d/`, doc 44); Phaser is parked or stepped headless beside it (`PhaserLoopPark`) |
 | Dungeon Gen | PIGO-based generator (seeded) | Deterministic floor layout per (runSeed, floor) |
 | Assets | Cloudflare R2 (`assets.tahatime.com`) | Tilesets, sprites, portraits, particles, items — **dev and prod both use this CDN** (see Asset serving) |
 
 **Key directories:**
-- `docs/design/` — the 47 design docs; each cites its milestone, its
+- `docs/design/` — the 57 design docs; each cites its milestone, its
   definition of done and (since 2026-09-21) its provenance
-- `src/app/core/scenes/` — Phaser scenes: `boot`, `preloader`, `main-menu`,
-  `personality-quiz`, `hub-world`, `dungeon`, plus the outdoor maps added
-  later — `district` (doc 32, the shared `DistrictScene`), `plot`/`base`
-  (doc 22/33) and `club` (doc 35)
+- `src/app/core/scenes/` — Phaser scenes: `boot`, `preloader`, `title`
+  (doc 40) and `intro`, `main-menu`, `personality-quiz`, `hub-world`,
+  `dungeon`, plus the maps added later — `district` (doc 32, the shared
+  `DistrictScene`), `plot`/`base` (doc 22/33), `club` (doc 35) and
+  `restaurant` (doc 45)
 - `src/app/shared/lib/dungeon/turn-system/` — turn engine, combat, status, AI, items
 - `src/app/shared/lib/dungeon/progression/` — XP, level-up, recruitment, rank, evolution
 - `src/app/shared/lib/multiplayer/` — pure floor-host protocol (reducer + validator + hash)
@@ -60,13 +74,56 @@ within a week. Check the last CI run.
   quests (26), regions, raids, balance, and the generated tables
   (`dungeon-spawn-tables.generated.ts`, `fishing-pools.generated.ts`)
 - `src/app/core/services/` — save, sync, auth, rescue, party/floor-sync, dungeon-run, test-api
-- `src/testing/goldens/` — committed JSON golden fixtures (`pnpm test:goldens:update`)
+- `src/testing/goldens/` — the 4 committed JSON golden fixtures (`pnpm test:goldens:update`)
 - `e2e/` — 38 Playwright specs driven through `window.__pmdTestApi`. They run
   from `e2e/` (from the app root, playwright discovers the vitest `*.spec.ts`
   instead) and gate the deploy in CI; **fleet jobs do not run them**
 - `../api-time/src/app-modules/pmd/` — save/board/rescue endpoints (separate submodule)
+- `../pmd-world/` — the Zosma WebSocket relay (doc 50)
 
 ---
+
+## Landed 2026-09-29 → 2026-10-12
+
+291 first-parent commits (#513–#820), so this is a summary by theme rather
+than the one-line-per-PR list below; `git log --first-parent
+--since=2026-09-29` is the full record. Nothing merged 2026-10-09 → 10-11.
+
+- **Zosma, the public town world** (doc 50) — the client half and the launch:
+  `WorldRoom` over WebSocket (#522), the wire contract pinned (#520, #526),
+  a world room held beside the party room (#527), chat across both rooms
+  (#528), presence/ghosts/party tags/mute & hide (#529, #530), targeted
+  invites (#531), the two-player e2e (#532), and **launch on 2026-09-30**:
+  `environment.prod.ts` sets `worldUrl: 'wss://world.pmd-online.com'`
+  (#557). The Stadium's rhythm party rides it too (#592, #598, #687,
+  #695–#714, #696).
+- **Multiplayer quality and connectivity** (docs 51, 52, 49) — co-op floors
+  agree on the enemy roster and the floor host (#538–#540, #544, #547), the
+  multiplayer event log and the "Experiencing issues?" report (#541, #545),
+  reload rejoin and parked-run resume (#549, #550), TURN credentials into
+  the party join (#552, #707), connectivity diagnostics and outcome
+  telemetry (#554, #588, #593, #602, #607, #710, #717, #718).
+- **Host-authoritative combat** (doc 55) — strike/strikeResolved contracts,
+  the host resolver, attacker and observer clients, host-resolved items and
+  throws, ordered teammate ghosts (#654–#669, #678, #681, #704).
+- **Crafting** (doc 53, #612, #620–#644, #749) and **player trade** (doc 54,
+  #633–#640, #642).
+- **Home** (docs 56–58) — textured interiors and starter tents (#685–#694,
+  #698), two storage limits (doc 57, #682, #688, #697, #701), the 3D home:
+  view (#712), editor with the 2D/3D toggle on (#716), walk mode (#752,
+  #764), furniture 3D kinds, boxes and turnarounds (#735–#788), sets, well
+  rested and crop beds (#738–#746), the stage camera and piece picking
+  (#801–#818). `BALANCE.home3dEnabled` is `true` (`balance.config.ts:2367`).
+- **Server clock** — the client's game day is the server's (2 AM US Eastern
+  reset), and daily seeds, pacing caps, the garden and lighting read it
+  (#621, #623, #624, #626, #628, #631).
+- **Town lighting** (#569–#576, #585, #715), the **final title film** (#577),
+  Spinda's Café back to **2D only** (#719), **error reporting** to Sentry
+  through the game's own origin (#513, #677).
+- **2026-10-12** — doc 59 (menus, #794) and its first landings (#795–#800,
+  #808), `test:dir` (#798), Pokémon Square's townsfolk and points of
+  interest (#803, #806, #812, #817, #820), dead-code removal (#811), the
+  data-free `@smogon/calc` entry (#813).
 
 ## Landed 2026-09-28
 
@@ -323,10 +380,10 @@ mount are vestigial and can be removed from `infra/tahatime/` at leisure.
 
 ## ⚠ Needs the user
 
-- **CDN CORS (final two steps)** — the shadowing tahatime.com-zone Transform
+- **CDN CORS (final two steps)** — the shadowing zone-level Transform
   Rule is deleted; remaining: set the R2 bucket CORS Allowed Origins to `*`
   (an origin list is NOT cache-safe — Cloudflare's cache ignores
-  `Vary: Origin`) and purge the tahatime.com zone cache once. Full writeup +
+  `Vary: Origin`) and purge the zone cache once. Full writeup +
   debugging checklist: [`docs/asset-cdn.md`](docs/asset-cdn.md).
 - **Run the canvas e2e** once CORS is fixed — dungeon-run, quiz, and status
   suites self-skip when the CDN probe fails. This runs in CI at deploy time;
@@ -360,7 +417,12 @@ exists.
 - Rescue server lifecycle: claims never expire (doc suggests a 2h lock);
   thank-you item mail (`PmdRescueThanks` entity exists, no UI); abandoning a
   claimed rescue leaves the job locked until the 48h expiry
-- MP: per-enemy pathing not host-replicated (cosmetic drift)
+- ~~MP: per-enemy pathing not host-replicated (cosmetic drift)~~ —
+  **closed 2026-09-21 by #232** (`c826cce0`, "land every host-ordered enemy
+  step on every client"; re-checked 2026-10-12): enemy motion is
+  host-ordered, the puppet commits each replicated step at once instead of
+  one per walk tween, and a stale teammate mirror can no longer veto an
+  authoritative placement (`EntityGrid.claim` / `claimStep`)
 - ~~**MP: a mid-floor host migration keeps reinforcement suppression until
   next floor.**~~ **Closed** (2026-09-28): the boot-time
   `suppressReinforcements` boolean is gone; the reinforcement gate reads the
@@ -386,22 +448,26 @@ exists.
   - Rhythm chart tempo (the generator's sub-harmonic, 83.35 BPM —
     [nine-bullets handoff](docs/handoffs/2026-09-20-nine-bullets.md)): known;
     do not hand-edit the chart JSON.
-  - Raid scaling for mixed-level parties (the entry below).
+  - Raid scaling for mixed-level parties (the entry below; there is no
+    entry gate either).
 - Font glyphs: the game font is ASCII-only, so es/ja accents, `¿ ¡` and kana
   render in the OS fallback face (see `ui-scale.config.spec.ts`).
   > Owner decision (2026-09-28): accepted for now.
-- **Raid difficulty for mixed-level parties is unsolved** — though entry is
-  now gated. The fight is still a flat wall (`RAID_DUNGEON_LEVEL = 60`, mobs
-  60→68, boss 78, nothing scales to the party), but since **#243** the row is
-  disabled until every party member is at `BALANCE.raidMinLevel` (50), on the
-  select row and re-checked on the wire. So an unprepared team can no longer
-  wander in — and a level-20 and a level-80 player still cannot raid
-  together. [Doc 18](docs/design/18-raid-balance.md) measures the gap and
-  lays out three options; its recommendation was built (#207) and reverted
-  (#239), and #243 states plainly that "doc 18 §4 stays unbuilt".
+- **Raid difficulty for mixed-level parties is unsolved, and entry is not
+  gated.** The fight is a flat wall (`RAID_DUNGEON_LEVEL = 60`, mobs 60→68,
+  boss 78, nothing scales to the party). **#243**'s entry gate
+  (`BALANCE.raidMinLevel = 50`) was **reverted by the owner on 2026-09-22**
+  (`ac97c4d8`) — this entry went on describing it as shipped until
+  2026-10-12. Today the raid row is offered and enabled from the first clear
+  of Tiny Woods (`dungeon-select-dialog.component.ts:1504`) and nothing
+  stops an under-levelled team walking in; the in-game guide says so
+  (`features/wiki/wiki.content.ts:769`, `:1472`).
+  [Doc 18](docs/design/18-raid-balance.md) measures the gap and lays out
+  three options; its recommendation was built (#207) and reverted (#239).
   > Owner decision (2026-09-28): **not now — stability first.** A / B / C
-  > are not to be built; the #243 entry gate is the answer for now and doc
-  > 18 stays as analysis for later.
+  > are not to be built and doc 18 stays as analysis for later. (The
+  > decision also named "the #243 entry gate" as the answer for now; that
+  > gate had already been reverted, so the answer for now is no gate.)
 - ~~Protect/counter move family unsupported (falls back per doc 07 §3)~~ —
   **shipped 2026-09-14** (doc 30 G4a): `protect` is a real entity state with
   EoS consecutive-use decay (`entity-types.ts:42-43,265`), alongside Reflect /
