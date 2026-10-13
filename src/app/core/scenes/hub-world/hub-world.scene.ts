@@ -659,6 +659,13 @@ export class HubWorldScene extends DistrictScene {
             case 'tmshop':
                 this.openSimpleDialog(KecleonShopDialogComponent, { kind: 'tms' });
                 return;
+            // Sudowoodo's Wares (owner 2026-10-13): the furniture, decor and
+            // Change of Ground counter that was Kecleon's stall on the base,
+            // the same `kind` and so the same shelves, stock and prices. Not
+            // behind the plot's gate: the shop is the square's now.
+            case 'wareshop':
+                this.openSimpleDialog(KecleonShopDialogComponent, { kind: 'wares' });
+                return;
             case 'bank':
                 this.openSimpleDialog(PersianBankDialogComponent);
                 return;

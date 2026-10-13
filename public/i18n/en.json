@@ -1285,7 +1285,7 @@
                 "cafe-three-stars": "Earn 3★ on three days of one run at Spinda's Café",
                 "cafe-day-10": "Complete day 10 at Spinda's Café",
                 "cafe-remix": "Complete a Remix run at Spinda's Café",
-                "wares": "Sold on the Wardrobe shelf at Kecleon Wares",
+                "wares": "Sold on the Wardrobe shelf at Sudowoodo Wares",
                 "craft": "Made at the {{station}}, once a recipe scroll teaches you how"
             },
             "knit-beanie": "Knit bobble hat",
@@ -1771,7 +1771,8 @@
                 "party": "Play Together",
                 "team": "Team Register",
                 "guild": "Lampkeepers' Guild",
-                "appraisal": "Xatu"
+                "appraisal": "Xatu",
+                "wareshop": "Sudowoodo Wares"
             },
             "restaurant": {
                 "name": "Spinda's Café",
@@ -2930,9 +2931,6 @@
                 "door": "Your Door",
                 "inside": {
                     "tent": "Canvas, a bedroll, a lamp, and a floor of packed earth. This is the whole of it for now: a tent holds you, but it holds no furniture and no housemates, so there is nothing here to arrange yet. Decorating starts with walls — Persian's bank sells the cabin deed, paid out of banked money, and the cabin is the first room you can put anything in."
-                },
-                "wares": {
-                    "label": "Kecleon Wares"
                 }
             },
             "persian": {
@@ -3323,7 +3321,7 @@
                 "floor-set": "Floor redone in {{item}}.",
                 "swatch-locked": "You do not own the {{item}} swatch yet.",
                 "no-swatch-outdoors": "The sky does not take wallpaper.",
-                "palette-empty": "No furniture yet. Kecleon's cousin keeps a counter in the square.",
+                "palette-empty": "No furniture yet. Sudowoodo sells it in the square, at the hedge by the east road.",
                 "swatches-empty": "No swatches yet. Clear a dungeon and the wares counter will sell you its walls.",
                 "art-pending": "no art yet",
                 "row-label": "{{item}}, {{layer}}, {{count}} owned",
@@ -3575,7 +3573,7 @@
                     "done": "You harvest the ripe bed and replant it."
                 },
                 "water": {
-                    "no-can": "You cup your hands, think better of it, and stop. This wants a watering can — Kecleon's cousin keeps one on the shelf with the seeds.",
+                    "no-can": "You cup your hands, think better of it, and stop. This wants a watering can — Sudowoodo sells them, though he would rather you never used one near him.",
                     "already": "This one has already had its drink today. The soil is still dark; leave it be until morning."
                 },
                 "roll": {
@@ -3586,7 +3584,7 @@
                     "wilted": "A bloom has gone grey at the edges. Three days without water will do that — one more and it is gone.",
                     "died": "Where a flower stood there is a patch of weeds. It went too long dry.",
                     "hybrid": "A rare bloom, and the first of its kind here. Word travels: there are tickets waiting for you at the Play Yard.",
-                    "set-complete": "That is every colour of one flower, all of them grown here. Kecleon's cousin will have the wild strain on the shelf now.",
+                    "set-complete": "That is every colour of one flower, all of them grown here. Sudowoodo will have the wild strain on the shelf now.",
                     "quiet": "The garden is exactly as you left it. Nothing drank last night, so nothing has moved."
                 }
             },
@@ -3594,18 +3592,18 @@
                 "title": "Which ground?",
                 "intro": {
                     "free": "Persian: “Deed’s signed, meow. Now — where do you want it? First pick is on me.”",
-                    "paid": "Kecleon: “Moving the whole base? {{price}} Poké, and it will be standing there by morning.”"
+                    "paid": "Sudowoodo: “Moving the whole base? {{price}} Poké, and it will be standing there by morning. Roots and all.”"
                 },
                 "here": "(you are here)",
                 "close": "Leave it where it is",
                 "pond-elsewhere": "No water here — Whiscash keeps his pier down on the Landing.",
-                "too-poor": "Kecleon: “You’re a little short on Poké, friend!”",
+                "too-poor": "Sudowoodo: “You’re a little short on Poké, friend!”",
                 "failed": "Something went wrong — your base is exactly where it was.",
                 "ware": {
                     "name": "Change of Ground",
                     "info": "Move the whole base to another camp. Your house, your yard and everything in it come with you. You are on {{ground}} today.",
-                    "kept": "Kecleon: “Staying put, then. Sensible.”",
-                    "moved": "Kecleon: “Moved! Mind the step — it is {{ground}} now.”"
+                    "kept": "Sudowoodo: “Staying put, then. Sensible. I never move either.”",
+                    "moved": "Sudowoodo: “Moved! Mind the step — it is {{ground}} now.”"
                 },
                 "forest": {
                     "name": "Forest Clearing",
@@ -4486,7 +4484,7 @@
                 "name": "Kecleon (Stones)"
             },
             "wareshop": {
-                "name": "Kecleon (Wares)"
+                "name": "Sudowoodo"
             },
             "storage": {
                 "name": "Kangaskhan"
@@ -4533,11 +4531,6 @@
                 "1": "MARKET DAY! Everything fresh! Everything eighty!",
                 "2": "Everything is eighty every day, brother.",
                 "3": "Not with the sign up, it isn't. The sign makes it an event."
-            },
-            "kecleon-rugs": {
-                "1": "Cousin. Your berries are on my rugs.",
-                "2": "Your rugs are under my berries. Notice the difference.",
-                "3": "…The rugs were here on Tuesday. I remember Tuesday."
             },
             "kecleon-stones": {
                 "1": "Mega Stones. Very rare, very heavy, and not eighty. Nothing here is eighty.",
@@ -4674,6 +4667,15 @@
                 "1": "They handed a whole life's savings back to a Bidoof, dear. Unprompted.",
                 "2": "…Financially, that is a catastrophe.",
                 "3": "I have filed it as a credit. I decided."
+            },
+            "sudowoodo-watering": {
+                "1": "Your leaves look a little dry, dear. I’ll fetch a watering can.",
+                "2": "Do NOT water the tree. The tree is fine. The tree is a tree.",
+                "3": "…Most trees don’t say so, dear."
+            },
+            "sudowoodo-tree": {
+                "1": "…Rustle. That was the wind. Nothing here but an ordinary tree that sells chairs.",
+                "2": "Every chair on my shelf is real wood. So am I. Ask anyone — just not with a watering can."
             }
         },
         "grant": {
@@ -4861,27 +4863,27 @@
             },
             "swatches": {
                 "wallpaper": {
-                    "none-cleared": "Kecleon: “Wallpaper? Clear a dungeon and bring me the memory of it — that’s how a wallpaper gets made.”",
-                    "none-here": "Kecleon: “None of the places you’ve cleared make a wallpaper. Clear somewhere new and bring me the memory of it!”"
+                    "none-cleared": "Sudowoodo: “Wallpaper? Clear a dungeon and bring me the memory of it — that’s how a wallpaper gets made.”",
+                    "none-here": "Sudowoodo: “None of the places you’ve cleared make a wallpaper. Clear somewhere new and bring me the memory of it!”"
                 },
                 "floor": {
-                    "none-cleared": "Kecleon: “Nothing for the floor yet. Clear a dungeon and bring me the memory of it — that’s how a floor gets made.”",
-                    "none-here": "Kecleon: “None of the places you’ve cleared make a floor. Clear somewhere new and bring me the memory of it!”"
+                    "none-cleared": "Sudowoodo: “Nothing for the floor yet. Clear a dungeon and bring me the memory of it — that’s how a floor gets made.”",
+                    "none-here": "Sudowoodo: “None of the places you’ve cleared make a floor. Clear somewhere new and bring me the memory of it!”"
                 }
             },
-            "loading": "Kecleon is stocking the shelf…",
+            "loading": "{{keeper}} is stocking the shelf…",
             "refresh": {
                 "button": "Refresh ({{cost}})",
-                "aria": "Refresh Kecleon's stock for {{cost}} Poké — {{left}} left today",
+                "aria": "Refresh {{keeper}}’s stock for {{cost}} Poké — {{left}} left today",
                 "none": "No refreshes left",
-                "none-aria": "No refreshes left today — Kecleon restocks tomorrow",
-                "spent": "Kecleon: “I’ve shown you everything I have today, friend. Come back tomorrow!”",
-                "short": "Kecleon: “You’re a little short on Poké, friend!”",
-                "failed": "Kecleon: “That didn’t work. Try again!”",
-                "done": "Kecleon: “Fresh stock just arrived!”"
+                "none-aria": "No refreshes left today — {{keeper}} restocks tomorrow",
+                "spent": "{{keeper}}: “I’ve shown you everything I have today, friend. Come back tomorrow!”",
+                "short": "{{keeper}}: “You’re a little short on Poké, friend!”",
+                "failed": "{{keeper}}: “That didn’t work. Try again!”",
+                "done": "{{keeper}}: “Fresh stock just arrived!”"
             },
             "wardrobe": {
-                "empty": "Kecleon: “You already own everything on today’s Wardrobe shelf! New pieces tomorrow.”",
+                "empty": "Sudowoodo: “You already own everything on today’s Wardrobe shelf! New pieces tomorrow.”",
                 "info": "Wardrobe piece ({{slot}}). Yours for good once bought: any team member can wear it (Team → Wardrobe).",
                 "bought": "Bought {{name}}! Put it on from Team → Wardrobe."
             },
@@ -4892,7 +4894,11 @@
                     "bought": "Learned the {{name}}! It is in the crafting list at its station."
                 }
             },
-            "bagFull": "Kecleon: “Your bag is stuffed full! Make some room first.”"
+            "bagFull": "{{keeper}}: “Your bag is stuffed full! Make some room first.”",
+            "keeper": {
+                "kecleon": "Kecleon",
+                "sudowoodo": "Sudowoodo"
+            }
         },
         "dungeon": {
             "status": {

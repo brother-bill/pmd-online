@@ -97,7 +97,7 @@ south; **home goods** go west with the homes.
 | Munchlax party (Play Together) | square | square | party forming happens at the gate |
 | daily visitor, Meowth coin | square | square | daily hooks belong on the busiest map |
 | plot signpost | square W | square W | the west road |
-| **Kecleon Wares (furniture)** | square (row) | **west road**, on the plot map beside the homes | home goods next to homes; breaks the four-Kecleon row |
+| **Kecleon Wares (furniture)** | square (row) | **square**, east road: Sudowoodo Wares (`wareshop`, (820,352)) | H4 put it on the plot map beside the homes. *Owner 2026-10-13: the stall is removed from the base entirely and the same shop (every shelf, the stock, prices, the Change of Ground) moves to Sudowoodo, a new keeper on the square outside the base area.* |
 | **Kecleon Mega stones** | square (row) | **north**, the shop stall | battle gear by the dojo |
 | **Chansey team management / register** | square | **square**, back at (773,260) on the east road | *Owner correction, playtest 2026-09-15: "It makes sense to move the Team Register chansey back to their original spot near the dungeon entrance since that's where parties are usually made/dispatched."* H2 had moved it to the guild tree-hut door; the door keeps a walk-up line of its own (below) rather than going dead |
 | **The guild tree-hut door** | — | **north**, `entrance_post_office` | what is left where the register stood: labelled "The Guild", opens the **Team Log** — the Charter page of what the town remembers and the transcript of what it has said (doc 19, doc 20 §5). A painted door whose prompt vanished with its clerk reads as scenery |

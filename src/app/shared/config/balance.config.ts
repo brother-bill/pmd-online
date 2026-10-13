@@ -783,15 +783,6 @@ export const BALANCE = {
     dialogPageRepeatDelayMs: 450,
     dialogPageRepeatMs: 220,
 
-    /** Native-size furniture arranged around the unchanged wares station, back to front. */
-    waresStallDisplay: [
-        { furniture: 'tent', dx: 0, dy: -34 },
-        { furniture: 'storage_box', dx: 28, dy: 2 },
-        { furniture: 'sign', dx: -30, dy: -6 },
-        { furniture: 'stump_table', dx: 0, dy: 12 },
-        { furniture: 'pot', dx: -14, dy: 8 },
-        { furniture: 'berry_basket_blue', dx: 14, dy: 10 },
-    ],
     /**
      * Applied to all enemy outgoing damage vs player/allies.
      * 2026-07-15 rebalance: 0.65 → 0.8; 2026-09-27 owner playtest: 0.8 →
