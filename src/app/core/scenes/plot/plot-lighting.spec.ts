@@ -37,6 +37,8 @@ const methods = PlotScene.prototype as unknown as {
     handoffInterior(fade: () => Promise<void>, preserve: () => void, transition: () => Promise<void>): Promise<void>;
     stageRoom(room: object): void;
     onShutdown(): void;
+    adoptOutdoorLighting(profile: object | undefined): void;
+    outdoorLightingReady(): Promise<void>;
 };
 
 function setup() {
@@ -52,6 +54,12 @@ function setup() {
         tag === 'canvas' ? canvas.make(8, 8) : create(tag, options));
     const lighting = DistrictLighting.create(fixture.scene, litPlotDescriptor(terrainFor('forest')), clock)!;
     return { ...fixture, lighting, clock, setHour: (next: number) => { hour = next; } };
+}
+
+function deferred() {
+    let resolve!: () => void;
+    const promise = new Promise<void>(yes => { resolve = yes; });
+    return { promise, resolve };
 }
 
 describe('plot lighting profiles', () => {
@@ -210,11 +218,16 @@ describe('plot lighting lifecycle', () => {
         lighting.destroy(); lightingCache(scene.textures).destroy();
     });
 
-    it('suspends before fading and restores the current clock on failed outdoor handoffs', async () => {
+    it('keeps the night on screen through the fade, suspends once black, and restores the current clock on failed handoffs', async () => {
+        // Owner 2026-10-13: entering the house at night flashed daylight for
+        // the 300 ms fade, because the suspend (which restores every tint to
+        // white) ran BEFORE the camera went black.
         const { lighting, scene, draws, setHour } = setup();
         const sprite = new LightingSpriteFixture(textureFixture('house', 112, 112));
         lighting.register(plotStructureTarget(houseForTier('house', 1), sprite.asSprite()));
         await lighting.ready();
+        const night = sprite.tintTopLeft;
+        expect(night).not.toBe(0xffffff);
         const subject = {
             suspendOutdoorLighting: () => lighting.suspend(), resumeOutdoorLighting: () => lighting.resume(),
             scene: { isActive: () => true }, roomScene: false, departing: true, restaging: true,
@@ -222,15 +235,41 @@ describe('plot lighting lifecycle', () => {
         };
         const fail = new Error('transition failed');
         await expect(methods.handoffInterior.call(subject, async () => {
+            // Mid-fade: still the night frame, its dusk twins still drawn.
+            expect(sprite.tintTopLeft).toBe(night);
+            expect(draws.some(draw => draw.visible && draw.alpha > 0)).toBe(true);
+        }, () => {
+            // Black: only now is the camp let go of.
             expect(sprite.tintTopLeft).toBe(0xffffff);
             expect(draws.every(draw => !draw.visible || draw.alpha === 0)).toBe(true);
             setHour(12);
-        }, () => {}, () => Promise.reject(fail))).rejects.toBe(fail);
+        }, () => Promise.reject(fail))).rejects.toBe(fail);
         expect(subject.player.inputLocked).toBe(false);
         expect(subject.departing).toBe(false); expect(subject.restaging).toBe(false);
         // Noon is sampled on recovery, rather than restoring the stale night frame.
         expect(sprite.tintTopLeft).toBe(lightingAtTime(newYorkTime(2026, 9, 3, 12), PLOT_LIGHTING.forest).tint);
         lighting.destroy(); lightingCache(scene.textures).destroy();
+    });
+
+    it('suspends only after the fade resolves, and not at all when the fade fails', async () => {
+        const order: string[] = [];
+        const fade = deferred();
+        const subject = {
+            suspendOutdoorLighting: () => order.push('suspend'), resumeOutdoorLighting: () => order.push('resume'),
+            scene: { isActive: () => true }, roomScene: false, player: { inputLocked: true },
+            cameras: { main: { fadeIn: vi.fn() } },
+        };
+        const pending = methods.handoffInterior.call(subject, () => { order.push('fade'); return fade.promise; },
+            () => order.push('preserve'), async () => { order.push('transition'); });
+        await Promise.resolve(); await Promise.resolve();
+        expect(order).toEqual(['fade']);
+        fade.resolve();
+        await pending;
+        expect(order).toEqual(['fade', 'suspend', 'preserve', 'transition']);
+        order.length = 0;
+        await expect(methods.handoffInterior.call(subject, async () => { order.push('fade'); throw new Error('fade'); },
+            () => order.push('preserve'), async () => { order.push('transition'); })).rejects.toThrow('fade');
+        expect(order).toEqual(['fade', 'resume']);
     });
 
     it('keeps successful entry suspended and never resumes outdoor lighting on a failed room exit', async () => {
@@ -267,6 +306,23 @@ describe('plot lighting lifecycle', () => {
             clearRoomEffects: () => { order.push('effects'); throw new Error('stop'); },
         }, {})).toThrow('stop');
         expect(order).toEqual(['suspend', 'effects']);
+    });
+
+    it('reveals the yard pane only once the lighting it adopted has baked its dusk', async () => {
+        // The room's own descriptor has no lighting; the yard's arrives from
+        // `stageRoom` during staging, and the reveal used to await only the
+        // former, so the yard faded in at daylight and popped to dusk.
+        const { scene, draws, lighting, clock } = setup();
+        lighting.destroy();
+        const room = Object.assign(scene, { lightingClock: clock });
+        await expect(methods.outdoorLightingReady.call(room)).resolves.toBeUndefined();
+        methods.adoptOutdoorLighting.call(room, PLOT_LIGHTING.forest);
+        const ground = new LightingSpriteFixture(textureFixture('yard', 32, 32));
+        registerDistrictArt(scene, { sprite: ground.asSprite(), kind: 'surface' });
+        expect(draws.some(draw => draw.visible && draw.alpha > 0)).toBe(false);
+        await methods.outdoorLightingReady.call(room);
+        expect(draws.some(draw => draw.visible && draw.alpha > 0)).toBe(true);
+        methods.adoptOutdoorLighting.call(room, undefined); lightingCache(scene.textures).destroy();
     });
 
     it('runs the base lighting cleanup even when room teardown throws', () => {
