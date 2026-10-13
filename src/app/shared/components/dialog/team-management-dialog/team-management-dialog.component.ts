@@ -99,6 +99,24 @@ interface MemberDetails {
 type TeamTab = 'team' | 'register';
 
 /**
+ * One cell of the box: a party slot (filled or open) or a resting Pokémon.
+ * `key` is the roster id when there is a Pokémon in it, so a cell that
+ * moves between the party and storage keeps the cursor with it.
+ */
+interface BoxCell {
+    key: string;
+    member: PmdRosterEntry | null;
+    /** The party slot this cell stands for; -1 on the storage shelf. */
+    partySlot: number;
+}
+
+/**
+ * The party's cells at the head of every page — the leader and each party
+ * slot, filled or not (see "The party's cells" on the component).
+ */
+const PARTY_CELLS = MAX_PARTY_SLOT + 1;
+
+/**
  * Which of the body's three faces is showing. Info and Give are sub-panels
  * that REPLACE the box: a page of prose cannot live in a 48px cell, and a
  * cell whose size depends on its state cannot be measured (doc 29 §6.1).
@@ -128,10 +146,11 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
  * roster, the largest list in the game, kept a row per Pokémon — about
  * three of them on a 1080p desktop. It now reads like mainline box storage:
  *
- * - **A party strip** (leader, then the party slots) above **a box grid**
- *   of everyone resting. Every cell is `PokemonIconComponent`: the
- *   portrait, an Lv badge, and a glyph for shiny, held item, guild seal and
- *   party slot — never colour alone.
+ * - **One box grid**: the party's slots first (leader, then each party
+ *   slot in order), then everyone resting. Every cell is
+ *   `PokemonIconComponent`: the portrait, an Lv badge, and a glyph for
+ *   shiny, held item, guild seal and party slot — never colour alone. The
+ *   party's cells also carry a double frame (see "The party's cells").
  * - **Details only for the cursor's Pokémon**, in a pane beside the grid on
  *   a wide screen and below it on a portrait phone, and in the hover card.
  *   A cell names itself in words (`cellAria`), so the pane and the card are
@@ -151,9 +170,28 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
  * page owner, so LT/RT and PgUp/PgDn page the box wherever focus is, and an
  * arrow pushed off the edge of the page asks the store for the next one.
  *
- * The party is not in the store's pages: the store is the storage shelf
- * (`shelf: 'storage'`), and the strip is its own one-row grid, one tab stop,
- * whose clamped arrows walk on to the box rather than doing nothing.
+ * ## The party's cells (owner, 2026-10-12)
+ *
+ * The party used to be a strip of its own over the box: a second grid, a
+ * second tab stop, and a keydown bridge to walk between the two. It is now
+ * the FIRST cells of the box grid, on every page, so the arrows, the pad
+ * and the paging keys cross from the party into storage as they cross any
+ * other cell boundary — there is nothing to bridge.
+ *
+ * - **Always `PARTY_CELLS` of them**, filled in party order (leader, then
+ *   P1…) and padded with an OPEN slot for each empty one. A party that
+ *   changed size would change how much storage fits on a page, and a store
+ *   page size that moves resets the box to page one under the player.
+ * - **On every page, not just the first.** The store still pages only the
+ *   storage shelf (`shelf: 'storage'`), by the window less the party's
+ *   cells, and the grid's external pages count `PARTY_CELLS` more per page
+ *   (`boxPages`). The party is therefore never a page away from whoever
+ *   is being moved into it — and a later drag-to-reorganise has a drop
+ *   target on every page.
+ * - **Marked twice, never by colour alone**: the LEAD / P1 word on the
+ *   face (and on an open slot) and a double frame where box cells have a
+ *   single line. Each cell's name says "leading the party" / "in party" or
+ *   "open party slot" in words.
  *
  * ## Layout budget
  *
@@ -456,72 +494,15 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             @for (key of tabKeys; track key) { @if (tab() === key) {
             <div class="box-area" [class.portrait]="nearDetail()">
                 <div class="box-main">
-                    <!-- The cell's button is written out twice, here and in the
-                         box, and must be: ngGridCellWidget finds its cell by
-                         injection from where it is DECLARED, so a shared
-                         ng-template declared outside both grids would find
-                         neither. The face is the shared part
-                         (app-pokemon-icon); the button only binds it.
-
-                         The party, as its own one-row grid: one tab stop, Left
-                         and Right between members, and every arrow that has
-                         nowhere to go inside it walks on (onStripKeydown) —
-                         Down reaches the box. -->
-                    <div class="party">
-                        <span class="caption" aria-hidden="true">{{
-                            t('story.register.party.caption')
-                        }}</span>
-                        <ul
-                            class="party-strip"
-                            ngGrid
-                            focusMode="roving"
-                            rowWrap="nowrap"
-                            colWrap="nowrap"
-                            [attr.aria-label]="t('story.register.party.label')"
-                            [appPmdHoverDetail]="hoverDetail()"
-                            [hoverDetailDisabled]="menuMemberId() !== null"
-                            (keydown)="onStripKeydown($event)">
-                            <li class="grid-row" ngGridRow [rowIndex]="1">
-                                @for (member of party(); track member.id; let i = $index) {
-                                <span class="cell" ngGridCell [colIndex]="i + 1">
-                                    <button
-                                        type="button"
-                                        class="icon"
-                                        ngGridCellWidget
-                                        [class.pmd-cursor-active]="cursorMember()?.id === member.id"
-                                        [attr.data-member-id]="member.id"
-                                        [attr.aria-label]="cellAria(member)"
-                                        [attr.aria-haspopup]="selectMode() ? null : 'menu'"
-                                        [attr.aria-expanded]="selectMode() ? null : menuMemberId() === member.id"
-                                        [attr.aria-pressed]="pressedState(member)"
-                                        [attr.aria-disabled]="selectMode() && isAnchor(member.id) ? 'true' : null"
-                                        (focus)="pointAt(member, null, -1)"
-                                        (pointerenter)="hoverAt($event, member, null, -1)"
-                                        (click)="pressCell(member, $event)">
-                                        <app-pokemon-icon
-                                            [portraitUrl]="portraitUrls().get(member.species)"
-                                            [level]="member.level"
-                                            [shiny]="member.shiny === true"
-                                            [held]="heldState(member)"
-                                            [registered]="member.registered === true"
-                                            [slot]="member.partySlot >= 0 ? slotLabel(member.partySlot) : ''"
-                                            [selected]="isSelected(member.id)"
-                                            [anchored]="selectMode() && isAnchor(member.id)" />
-                                    </button>
-                                </span>
-                                } @empty {
-                                <span class="cell empty" ngGridCell>{{
-                                    t('story.register.party.empty')
-                                }}</span>
-                                }
-                            </li>
-                        </ul>
-                    </div>
-                    <!-- The box. ONE tab stop, two-dimensional arrows, and a
-                         window the frame can actually show — measured by the
-                         grid and paged by the store (windowFit). Rows are
-                         numbered against the whole box, so a screen reader
-                         says "row 9 of 26" on page 3, not "row 1 of 3". -->
+                    <!-- The box: the PARTY's slots first, then everyone
+                         resting, as ONE grid (owner, 2026-10-12). One tab
+                         stop, two-dimensional arrows that cross from the
+                         party into storage like any other cell, and a window
+                         the frame can actually show — measured by the grid
+                         and paged by the store (windowFit). The party slots
+                         head EVERY page, so they are never a page away.
+                         Rows are numbered against the whole box, so a screen
+                         reader says "row 9 of 26" on page 3, not "row 1 of 3". -->
                     <ul
                         class="box-grid"
                         ngGrid
@@ -529,7 +510,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                         rowWrap="nowrap"
                         colWrap="continuous"
                         #grid="appPmdIconGrid"
-                        [appPmdIconGrid]="rows()"
+                        [appPmdIconGrid]="cells()"
                         [appPmdIconGridPages]="boxPages"
                         [ariaLabel]="t('story.register.box.label')"
                         [appPmdHoverDetail]="hoverDetail()"
@@ -537,22 +518,27 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                         (windowFit)="onWindowFit($event)">
                         @for (row of grid.rows(); track row.index) {
                         <li class="grid-row" ngGridRow [rowIndex]="row.index">
-                            @for (slot of row.cells; track slot.item.id) {
-                            <span class="cell" ngGridCell [colIndex]="slot.column">
-                                @let member = slot.item;
+                            @for (slot of row.cells; track slot.item.key) {
+                            @let box = slot.item;
+                            <span
+                                class="cell"
+                                [class.party]="box.partySlot >= 0"
+                                ngGridCell
+                                [colIndex]="slot.column">
+                                @if (box.member; as member) {
                                 <button
                                     type="button"
                                     class="icon"
                                     ngGridCellWidget
-                                    [class.pmd-cursor-active]="cursorMember()?.id === member.id"
+                                    [class.pmd-cursor-active]="cursorCell()?.key === box.key"
                                     [attr.data-member-id]="member.id"
                                     [attr.aria-label]="cellAria(member)"
                                     [attr.aria-haspopup]="selectMode() ? null : 'menu'"
                                     [attr.aria-expanded]="selectMode() ? null : menuMemberId() === member.id"
                                     [attr.aria-pressed]="pressedState(member)"
                                     [attr.aria-disabled]="selectMode() && isAnchor(member.id) ? 'true' : null"
-                                    (focus)="pointAt(member, grid, slot.index)"
-                                    (pointerenter)="hoverAt($event, member, grid, slot.index)"
+                                    (focus)="pointAt(box, grid, slot.index)"
+                                    (pointerenter)="hoverAt($event, box, grid, slot.index)"
                                     (click)="pressCell(member, $event)">
                                     <app-pokemon-icon
                                         [portraitUrl]="portraitUrls().get(member.species)"
@@ -564,6 +550,25 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                                         [selected]="isSelected(member.id)"
                                         [anchored]="selectMode() && isAnchor(member.id)" />
                                 </button>
+                                } @else {
+                                <!-- An open party slot: a cell like any
+                                     other, so the party's cells and the page
+                                     size never change with who is in it, and
+                                     its press says how to fill it. -->
+                                <button
+                                    type="button"
+                                    class="icon open-slot"
+                                    ngGridCellWidget
+                                    [class.pmd-cursor-active]="cursorCell()?.key === box.key"
+                                    [attr.aria-label]="openSlotAria(box.partySlot)"
+                                    (focus)="pointAt(box, grid, slot.index)"
+                                    (pointerenter)="hoverAt($event, box, grid, slot.index)"
+                                    (click)="pressOpenSlot()">
+                                    <span class="slot-word" aria-hidden="true">{{
+                                        slotLabel(box.partySlot)
+                                    }}</span>
+                                </button>
+                                }
                             </span>
                             }
                         </li>
@@ -573,6 +578,13 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                         </li>
                         }
                     </ul>
+                    <!-- Storage came back empty (a filter matched nobody) while
+                         the party's cells still stand: said under them, OUT of
+                         the grid's flow, so it is neither a cell to arrow onto
+                         nor a line the window has to be measured around. -->
+                    @if (boxEmpty()) {
+                    <p class="box-empty">{{ t('story.register.empty') }}</p>
+                    }
                 </div>
 
                 <!-- The cursor's Pokémon, and only the cursor's. role="note",
@@ -619,6 +631,9 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                         {{ registerLine(m) }}
                     </p>
                     <p class="detail-row stats" appAutoScrollLine>{{ statLine(m) }}</p>
+                    } @else if (cursorCell(); as open) {
+                    <h3 class="detail-title">{{ openSlotAria(open.partySlot) }}</h3>
+                    <p class="detail-row">{{ t('story.register.party.open_hint') }}</p>
                     } @else {
                     <p class="detail-row">{{ t('story.register.detail.hint') }}</p>
                     }
@@ -860,11 +875,12 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 gap: 6px;
             }
 
-            /* The strip over the box. A flex column, because the box grid
-               host-binds flex: 1 1 0 and min-height: 0 (the directive), so
-               its measured box is what is left under the strip rather than
-               what its cells add up to. */
+            /* The box and, over it, the note an empty storage page gets. A
+               flex column, because the grid host-binds flex: 1 1 0 and
+               min-height: 0 (the directive), so its measured box is what the
+               area has, not what its cells add up to. */
             .box-main {
+                position: relative;
                 display: flex;
                 flex-direction: column;
                 flex: 1 1 0;
@@ -872,29 +888,23 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 min-height: 0;
             }
 
-            .party {
-                display: flex;
-                align-items: center;
-                gap: 8px;
-                flex: 0 0 auto;
-                margin-bottom: 6px;
-                padding-bottom: 6px;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-            }
-
-            .caption {
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                line-height: 1.2;
-                text-transform: uppercase;
-                letter-spacing: 0.04em;
-                color: var(--pmd-info);
-            }
-
-            .party-strip,
             .box-grid {
                 list-style: none;
                 margin: 0;
                 padding: 0;
+            }
+
+            /* Under the party's row, absolutely: in the flow it would be a
+               line the window is measured around, and it comes and goes. */
+            .box-empty {
+                position: absolute;
+                top: calc(var(--pmd-icon-cell) + 2 * var(--pmd-icon-gap));
+                left: 0;
+                right: 0;
+                margin: 0;
+                color: rgba(255, 255, 255, 0.75);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
             }
 
             .box-grid {
@@ -957,6 +967,33 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
 
             .icon:hover {
                 background: rgba(255, 255, 255, 0.18);
+            }
+
+            /* The party's cells: a DOUBLE frame, a different line from every
+               box cell's single one, and the LEAD / P1 word on the face — so
+               the party reads without its gold. Border-box inside the fixed
+               cell, so the frame costs the grid's arithmetic nothing. */
+            .cell.party .icon {
+                border: 3px double var(--pmd-gold);
+            }
+
+            .cell.party .icon.pmd-cursor-active {
+                border-color: rgba(128, 216, 255, 0.65);
+            }
+
+            /* An open party slot: the frame and its slot word, nothing else. */
+            .icon.open-slot {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: transparent;
+            }
+
+            .slot-word {
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                letter-spacing: 0.04em;
+                color: var(--pmd-info);
             }
 
             /* The cursor cell, so the detail pane's subject is visible at a
@@ -1226,7 +1263,7 @@ export class TeamManagementDialogComponent {
     private readonly injector = inject(Injector);
 
     /** Absent while a sub-panel is showing — the box is not rendered then. */
-    private readonly boxGrid = viewChild<PmdIconGridDirective<PmdRosterEntry>>('grid');
+    private readonly boxGrid = viewChild<PmdIconGridDirective<BoxCell>>('grid');
 
     /**
      * Tall and narrow: the detail pane goes UNDER the box instead of beside
@@ -1257,16 +1294,44 @@ export class TeamManagementDialogComponent {
     ];
 
     /**
-     * The BOX: the roster's storage shelf, paged straight out of RxDB. The
-     * party is not in it — it is the strip above (`party`) — so "clear
-     * filters" returns here rather than to the whole roster.
+     * The box's STORAGE: the roster's storage shelf, paged straight out of
+     * RxDB. The party is not in it — its cells head every page of the grid
+     * (`cells`) — so "clear filters" returns here rather than to the whole
+     * roster, and no filter can hide the party.
      */
     protected readonly store = new RosterQueryStore(query => this.save.queryRoster(query), {
         shelf: 'storage',
     });
 
-    /** The party strip: leader first, then each party slot in order. */
-    protected readonly party = signal<readonly PmdRosterEntry[]>([]);
+    /** The party, leader first, then each slot in order; null until loaded. */
+    private readonly party = signal<readonly PmdRosterEntry[] | null>(null);
+
+    /**
+     * The party's cells: `PARTY_CELLS` of them, an open slot for each one
+     * nobody fills. None before the party has loaded — an "open" leader
+     * slot for one frame would be a false statement.
+     */
+    private readonly partyCells = computed<readonly BoxCell[]>(() => {
+        const party = this.party();
+        if (!party) return [];
+        return Array.from({ length: Math.max(PARTY_CELLS, party.length) }, (_, i) => {
+            const member = party[i] ?? null;
+            return member
+                ? { key: member.id, member, partySlot: member.partySlot }
+                : { key: `open-party-slot-${i}`, member: null, partySlot: i };
+        });
+    });
+
+    /** The page the grid draws: the party's cells, then the storage page. */
+    protected readonly cells = computed<readonly BoxCell[]>(() => [
+        ...this.partyCells(),
+        ...this.rows().map(member => ({ key: member.id, member, partySlot: -1 })),
+    ]);
+
+    /** Storage matched nobody, but the party's cells still stand. */
+    protected readonly boxEmpty = computed(
+        () => this.partyCells().length > 0 && this.rows().length === 0,
+    );
 
     /** species → portrait URL; a missing one degrades to a "?" placeholder */
     protected readonly portraitUrls = signal(new Map<string, string>());
@@ -1328,8 +1393,10 @@ export class TeamManagementDialogComponent {
     private readonly panelMemberId = signal<string | null>(null);
     protected readonly panelDetails = signal<MemberDetails | null>(null);
 
-    /** Everyone on screen: the strip, then the box's page. */
-    private readonly onScreen = computed(() => [...this.party(), ...this.rows()]);
+    /** Everyone on screen: the party, then the storage page. */
+    private readonly onScreen = computed(() =>
+        this.cells().flatMap(cell => (cell.member ? [cell.member] : [])),
+    );
 
     protected readonly panelMember = computed(
         () => this.onScreen().find(m => m.id === this.panelMemberId()) ?? null,
@@ -1337,18 +1404,21 @@ export class TeamManagementDialogComponent {
 
     // ─── the cursor (doc 29 §6c: the name is not hover) ───
 
-    /** Whose cell the cursor last landed on — by focus, or a mouse hover. */
-    private readonly cursorId = signal<string | null>(null);
+    /** Which cell the cursor last landed on (its key) — by focus, or a mouse hover. */
+    private readonly cursorKey = signal<string | null>(null);
 
     /**
-     * The Pokémon the detail pane and the hover card describe. Before the
-     * player has pointed at anyone, the leader: a blank pane on open would
-     * be a pane that has to be explained.
+     * The cell the detail pane and the hover card describe. Before the
+     * player has pointed at anything, the first one — the leader: a blank
+     * pane on open would be a pane that has to be explained.
      */
-    protected readonly cursorMember = computed(() => {
-        const all = this.onScreen();
-        return all.find(m => m.id === this.cursorId()) ?? all[0] ?? null;
+    protected readonly cursorCell = computed<BoxCell | null>(() => {
+        const all = this.cells();
+        return all.find(c => c.key === this.cursorKey()) ?? all[0] ?? null;
     });
+
+    /** The cursor's Pokémon; null on an open party slot. */
+    protected readonly cursorMember = computed(() => this.cursorCell()?.member ?? null);
 
     /**
      * The hover card (doc 29 §6d), off the SAME cursor as the pane, so the
@@ -1362,9 +1432,11 @@ export class TeamManagementDialogComponent {
      * the next hover opens it on whatever is under the pointer now.
      */
     protected readonly hoverDetail = computed<PmdHoverDetail | null>(() => {
-        const id = this.cursorId();
+        const key = this.cursorKey();
         const member =
-            id === null ? this.cursorMember() : (this.onScreen().find(m => m.id === id) ?? null);
+            key === null
+                ? this.cursorMember()
+                : (this.cells().find(c => c.key === key)?.member ?? null);
         if (!member) return null;
         return {
             title: member.species,
@@ -1494,7 +1566,12 @@ export class TeamManagementDialogComponent {
     protected readonly listDescribedBy: WritableSignal<string> = signal('');
 
     /**
-     * The store, as the box grid's external pages (doc 29 §6f).
+     * The store, as the box grid's external pages (doc 29 §6f) — with the
+     * party's cells counted in. Every page is the party's cells and then
+     * one storage page, so a grid page is `PARTY_CELLS` bigger than a store
+     * page, and the whole box (what `aria-rowcount` counts) is storage plus
+     * the party's cells once per page. That is what keeps the absolute
+     * indices, and so the row numbers, true on every page.
      *
      * `pageIndex` reads the RESULT's page, not the requested one: the source
      * clamps (setting free the last Pokémon of the last page lands on the
@@ -1502,10 +1579,12 @@ export class TeamManagementDialogComponent {
      * would briefly number a page that does not exist.
      */
     protected readonly boxPages: PmdIconGridPages = {
-        total: this.store.total,
+        total: computed(
+            () => this.store.total() + this.store.pageCount() * this.partyCells().length,
+        ),
         pageIndex: computed(() => this.store.pageLabelIndex() - 1),
         pageCount: this.store.pageCount,
-        pageSize: this.store.pageSize,
+        pageSize: computed(() => this.store.pageSize() + this.partyCells().length),
         pageBy: async direction => {
             await (direction === 1 ? this.store.nextPage() : this.store.prevPage());
             void this.loadPortraits(this.rows());
@@ -1520,7 +1599,8 @@ export class TeamManagementDialogComponent {
      * chevron the player just pressed, doc 29 §3.2).
      */
     protected readonly rail: PmdCursorRailHost = {
-        total: this.store.total,
+        // Pokémon, counted once: storage and the party (not its open slots).
+        total: computed(() => this.store.total() + (this.party()?.length ?? 0)),
         pageIndex: this.boxPages.pageIndex,
         pageCount: this.store.pageCount,
         atStart: computed(() => !this.store.hasPrev()),
@@ -1607,8 +1687,11 @@ export class TeamManagementDialogComponent {
     }
 
     /**
-     * The measured window becomes the DATA page size — one page is one
-     * screen of icons, so the counter describes what is on it.
+     * The measured window, less the party's cells that head every page,
+     * becomes the DATA page size — one page is one screen of icons, so the
+     * counter describes what is on it. `PARTY_CELLS`, a constant, rather than
+     * the party's current size: a page size that moved whenever a Pokémon
+     * joined or rested would send the box back to page one each time.
      *
      * Only ever a MEASURED number (the grid never emits its fallback), and
      * `setPageSize` no-ops on an unchanged value. Together those are what
@@ -1617,7 +1700,9 @@ export class TeamManagementDialogComponent {
      * box and says the same number.
      */
     protected onWindowFit(size: number): void {
-        void this.store.setPageSize(size).then(() => this.loadPortraits(this.rows()));
+        void this.store
+            .setPageSize(Math.max(1, size - PARTY_CELLS))
+            .then(() => this.loadPortraits(this.rows()));
     }
 
     // ─── filters ───
@@ -1915,7 +2000,7 @@ export class TeamManagementDialogComponent {
         afterNextRender(() => this.focusCell(memberId), { injector: this.injector });
     }
 
-    /** DOM focus onto one Pokémon's cell, in the strip or the box. */
+    /** DOM focus onto one Pokémon's cell, in the party or storage. */
     private focusCell(memberId: string): void {
         const cells = this.host.nativeElement.querySelectorAll<HTMLElement>('.icon');
         [...cells].find(el => el.dataset['memberId'] === memberId)?.focus();
@@ -2094,22 +2179,18 @@ export class TeamManagementDialogComponent {
 
     /**
      * The ONE cursor: the pane, the hover card and the cell highlight all
-     * read it, in the strip and the box alike. (The box grid's own cursor
-     * is not used for the highlight: before anyone is pointed at, the pane
-     * describes the leader in the strip, and a second lit cell in the box
-     * would be a second answer to "which one am I looking at".)
+     * read it, party cells and storage alike. (The box grid's own cursor is
+     * not used for the highlight: before anyone is pointed at, the pane
+     * describes the leader, and the grid's cursor starts on the first cell
+     * of the page — which is not the leader's once the page has turned.)
      *
      * Every way of reaching a cell ends here — focus by arrow, Tab or click,
      * and a mouse hover — so the pane, the card and the grid's own cursor
-     * are one cursor and not three. A strip cell passes no grid.
+     * are one cursor and not three.
      */
-    protected pointAt(
-        member: PmdRosterEntry,
-        grid: PmdIconGridDirective<PmdRosterEntry> | null,
-        index: number,
-    ): void {
-        this.cursorId.set(member.id);
-        grid?.pointTo(index);
+    protected pointAt(cell: BoxCell, grid: PmdIconGridDirective<BoxCell>, index: number): void {
+        this.cursorKey.set(cell.key);
+        grid.pointTo(index);
     }
 
     /**
@@ -2119,12 +2200,12 @@ export class TeamManagementDialogComponent {
      */
     protected hoverAt(
         event: PointerEvent,
-        member: PmdRosterEntry,
-        grid: PmdIconGridDirective<PmdRosterEntry> | null,
+        cell: BoxCell,
+        grid: PmdIconGridDirective<BoxCell>,
         index: number,
     ): void {
         if (event.pointerType !== 'mouse') return;
-        this.pointAt(member, grid, index);
+        this.pointAt(cell, grid, index);
     }
 
     /** A/Enter/click on a cell: its menu — or, in select mode, its mark. */
@@ -2137,27 +2218,16 @@ export class TeamManagementDialogComponent {
     }
 
     /**
-     * The party strip is a one-row grid with no page to turn, so every
-     * arrow that has nowhere to go inside it — Up, Down, and Left/Right off
-     * either end — goes to the dialog's walk instead: Down reaches the box,
-     * Up the header. The Aria grid consumes the arrows it clamps without
-     * saying so, and a widget that clamps AND eats all four is a 2.1.1 trap
-     * on a pad, which has no Tab (doc 29 §7a).
+     * An open party slot has no menu and nothing to mark. Its press says
+     * how it fills instead — the one answer a player pressing it is after.
      */
-    protected onStripKeydown(event: KeyboardEvent): void {
-        const vertical = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
-        const across = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
-        const direction = vertical || across;
-        if (direction === 0) return;
-        const strip = event.currentTarget as HTMLElement;
-        const cell = (event.target as HTMLElement | null)?.closest('[role="gridcell"]');
-        const cells = [...strip.querySelectorAll('[role="gridcell"]')];
-        const at = cell ? cells.indexOf(cell) : -1;
-        if (at < 0) return;
-        if (across !== 0 && at !== (across === -1 ? 0 : cells.length - 1)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        this.dialogs.walkFocus(direction);
+    protected pressOpenSlot(): void {
+        this.notice.set(this.t('story.register.party.open_hint'));
+    }
+
+    /** "Open party slot (P1)" — the open cell's name, and the pane's title. */
+    protected openSlotAria(slot: number): string {
+        return this.t('story.register.cell.open_slot', { slot: this.slotLabel(slot) });
     }
 
     /** Open this cell's actions, anchored to the cell that was activated. */

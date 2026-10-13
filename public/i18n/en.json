@@ -2588,12 +2588,10 @@
                 "empty": "No held items in the bag."
             },
             "party": {
-                "caption": "Party",
-                "label": "Your party. Left and right move between members; press one for its actions.",
-                "empty": "Nobody is in the party."
+                "open_hint": "An open party slot. Press a resting Pokémon and choose “Join the party” to fill it."
             },
             "box": {
-                "label": "Pokémon in storage. Arrow keys move between them; press one for its actions."
+                "label": "Your party, then the Pokémon in storage. The party's slots, framed, head every page. Arrow keys move between them; press one for its actions."
             },
             "cell": {
                 "name": "{{species}}, level {{level}}",
@@ -2607,6 +2605,7 @@
                 "anchor": "anchors your story, cannot be set free",
                 "selected": "selected to set free",
                 "unselected": "not selected",
+                "open_slot": "Open party slot ({{slot}})",
                 "join": ", "
             },
             "detail": {
