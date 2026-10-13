@@ -24,7 +24,7 @@ import { blockedYardCells, yardOrigin } from './base-ground';
  *
  * The same question `district-station-reach.spec.ts` asks of the Guild
  * Grounds and the Landing, asked of all seven camps a base can stand on —
- * and it is the question W5a most needed asked, because the four points on
+ * and it is the question W5a most needed asked, because the walk-up points on
  * each of those maps were authored against the shipped collision rather than
  * against a screenshot, and "authored against" has to mean something a spec
  * checks.
@@ -70,17 +70,16 @@ function promptTargets(id: TerrainId, water: boolean): PromptTarget[] {
     return [
         { key: 'door', ...marker(id, 'house') },
         { key: 'sign', ...marker(id, 'sign') },
-        { key: 'wares', ...marker(id, 'wares') },
         ...(water ? [{ key: 'pond', ...marker(id, 'pond') }] : []),
     ];
 }
 
 describe('every camp can be lived on (doc 33 §3, W5a)', () => {
     it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
-        '%s: the house, the stall and the sign are all walk-up-able from the spawn',
+        '%s: the house and the sign are both walk-up-able from the spawn',
         (id, terrain) => {
             const reach = mapReach(FIXTURES[id], marker(id, 'spawn'));
-            const points = ['house', 'wares', 'sign', ...(terrain.water ? ['pond'] : [])];
+            const points = ['house', 'sign', ...(terrain.water ? ['pond'] : [])];
             for (const name of points) {
                 const point = marker(id, name);
                 const { octants, closest } = reach.approach(point);
@@ -133,11 +132,9 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
         '%s: every walk-up point is OFFERED somewhere the player can stand',
         (id, terrain) => {
             // Reachable is not the same as offered. The prompt names the
-            // NEAREST target in reach, so a stall whose whole radius is
-            // nearer the tent than the stall is a stall the player walks up
-            // to and is offered the tent. This is the half of
-            // `plot-wares.spec.ts` (walk to the stall, read the prompt, press
-            // E) that was about the map rather than the browser.
+            // NEAREST target in reach, so a sign whose whole radius is nearer
+            // the tent than the sign is a sign the player walks up to and is
+            // offered the tent.
             const reach = mapReach(FIXTURES[id], marker(id, 'spawn'));
             const targets = promptTargets(id, terrain.water);
             for (const target of targets) {
@@ -176,24 +173,6 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
         },
     );
 
-    it("forest, a fresh save's camp: the walk plot-wares took ends at the stall, prompt up", () => {
-        // The route `plot-wares.spec.ts` walked before it was folded into
-        // `wares-shelves.spec.ts` (which now opens the counter without the
-        // walk): along the road to the stall's column, then at the stall.
-        // The first leg stops short — the camp's clearing narrows at x 208 —
-        // which the e2e never asserted either; what it asserted was the end:
-        // inside the walk-up radius, with the prompt naming the WARES rather
-        // than the tent next door. (A straight diagonal from the spawn ends
-        // with the tent's prompt up, which is why the route is an L.)
-        const spawn = marker('forest', 'spawn');
-        const wares = marker('forest', 'wares');
-        const reach = mapReach(FIXTURES.forest, spawn);
-        const road = reach.walk(spawn, { x: wares.x, y: spawn.y });
-        const atStall = reach.walk(road.end, wares, STATION_RADIUS);
-        expect(atStall.arrived, `stopped at (${atStall.end.x},${atStall.end.y})`).toBe(true);
-        expect(reach.promptAt(atStall.end, promptTargets('forest', false))).toBe('wares');
-    });
-
     it.each(TERRAINS.map(terrain => [terrain.id] as const))(
         '%s: a tier-1 yard has room for everything tier 1 grants',
         id => {
@@ -227,15 +206,15 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
         rosterBodies(FRAMES as SpriteFrameSizes).map(body => [body.label, body] as const),
     )('a walker on the %s', (_label, body) => {
         // Seven camps, re-flooded with the roster's real frame extremes. A
-        // camp is the tightest map in the game — the house, the stall and the
-        // sign sit in a clearing cut out of PMDO scenery — so this is where a
+        // camp is the tightest map in the game — the house and the sign sit
+        // in a clearing cut out of PMDO scenery — so this is where a
         // collider that drifted with the sprite's frame would show first.
         // See `walker-body.ts` for the bug it is guarding.
         it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
-            '%s: the house, the stall and the sign are still walk-up-able',
+            '%s: the house and the sign are still walk-up-able',
             (id, terrain) => {
                 const reach = mapReach(FIXTURES[id], marker(id, 'spawn'), body.box);
-                for (const name of ['house', 'wares', 'sign', ...(terrain.water ? ['pond'] : [])]) {
+                for (const name of ['house', 'sign', ...(terrain.water ? ['pond'] : [])]) {
                     const point = marker(id, name);
                     const { octants, closest } = reach.approach(point);
                     expect(
@@ -273,13 +252,13 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
         }
     });
 
-    it('keeps the four points far enough apart to be told apart', () => {
+    it('keeps the walk-up points far enough apart to be told apart', () => {
         // The walk-up prompt offers the NEAREST target within the radius, so
         // two points closer together than the radius are two stations the
         // player cannot reliably choose between — the square's four-Kecleon
         // knot, which doc 32 §1 filed and H4 untangled.
         for (const terrain of TERRAINS) {
-            const names = ['house', 'wares', 'sign', ...(terrain.water ? ['pond'] : [])];
+            const names = ['house', 'sign', ...(terrain.water ? ['pond'] : [])];
             const points = names.map(name => ({ name, ...marker(terrain.id, name) }));
             for (let i = 0; i < points.length; i++) {
                 for (let j = i + 1; j < points.length; j++) {

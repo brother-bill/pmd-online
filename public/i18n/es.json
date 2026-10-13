@@ -400,7 +400,7 @@
                 "cafe-three-stars": "Consigue 3★ en tres días de una temporada en el Café de Spinda",
                 "cafe-day-10": "Completa el día 10 en el Café de Spinda",
                 "cafe-remix": "Completa una temporada Remix en el Café de Spinda",
-                "wares": "Se vende en el estante de Vestuario de Kecleon Mercancías",
+                "wares": "Se vende en el estante de Vestuario del Bazar de Sudowoodo",
                 "craft": "Se fabrica en: {{station}}. Lo enseña un pergamino de receta"
             },
             "knit-beanie": "Gorro de punto con pompón",
@@ -886,7 +886,8 @@
                 "party": "Jugar juntos",
                 "team": "Registro del equipo",
                 "guild": "Gremio de los Fareros",
-                "appraisal": "Xatu"
+                "appraisal": "Xatu",
+                "wareshop": "Bazar de Sudowoodo"
             },
             "restaurant": {
                 "name": "Café de Spinda",
@@ -2045,9 +2046,6 @@
                 "door": "Tu puerta",
                 "inside": {
                     "tent": "Lona, un saco de dormir, una lámpara y un suelo de tierra apisonada. Por ahora esto es todo: una tienda te da cobijo, pero no admite muebles ni compañeros de casa, así que aquí todavía no hay nada que colocar. Decorar empieza por las paredes: el banco de Persian vende la escritura de la cabaña, pagada con dinero ahorrado en el banco, y la cabaña es la primera habitación donde puedes poner algo."
-                },
-                "wares": {
-                    "label": "Bazar de Kecleon"
                 }
             },
             "persian": {
@@ -2434,7 +2432,7 @@
                 "floor-set": "Suelo renovado con {{item}}.",
                 "swatch-locked": "Todavía no tienes la muestra {{item}}.",
                 "no-swatch-outdoors": "Al cielo no se le puede poner papel pintado.",
-                "palette-empty": "Aún no tienes muebles. La prima de Kecleon tiene un mostrador en la plaza.",
+                "palette-empty": "Aún no tienes muebles. Sudowoodo los vende en la plaza, junto al seto del camino del este.",
                 "swatches-empty": "Aún no tienes muestras. Supera una mazmorra y el mostrador del bazar te venderá sus paredes.",
                 "art-pending": "sin ilustración",
                 "row-label": "{{item}}, {{layer}}, tienes {{count}}",
@@ -2690,7 +2688,7 @@
                     "done": "Cosechas el bancal maduro y vuelves a plantarlo."
                 },
                 "water": {
-                    "no-can": "Ahuecas las manos, lo piensas mejor y te detienes. Esto necesita una regadera: la prima de Kecleon guarda una en el estante de las semillas.",
+                    "no-can": "Ahuecas las manos, lo piensas mejor y te detienes. Esto necesita una regadera: Sudowoodo las vende, aunque preferiría que nunca usaras una cerca de él.",
                     "already": "Esta ya ha bebido hoy. La tierra sigue oscura; déjala hasta mañana."
                 },
                 "roll": {
@@ -2701,7 +2699,7 @@
                     "wilted": "Una flor se ha puesto gris por los bordes. Tres días sin agua hacen eso; uno más y se pierde.",
                     "died": "Donde había una flor hay un manchón de malas hierbas. Pasó demasiado tiempo seca.",
                     "hybrid": "Una flor rara, y la primera de su clase aquí. La voz corre: te esperan entradas en el Patio de Juegos.",
-                    "set-complete": "Ese es cada color de una misma flor, todos cultivados aquí. La prima de Kecleon ya tendrá la variedad silvestre en el estante.",
+                    "set-complete": "Ese es cada color de una misma flor, todos cultivados aquí. Sudowoodo ya tendrá la variedad silvestre en el estante.",
                     "quiet": "El jardín está tal y como lo dejaste. Anoche no bebió nadie, así que nada ha cambiado."
                 }
             },
@@ -2709,18 +2707,18 @@
                 "title": "¿Qué terreno?",
                 "intro": {
                     "free": "Persian: «La escritura está firmada, miau. Ahora dime: ¿dónde lo quieres? La primera elección corre de mi cuenta».",
-                    "paid": "Kecleon: «¿Mudar la base entera? {{price}} Pokés, y estará en pie por la mañana»."
+                    "paid": "Sudowoodo: «¿Mudar la base entera? {{price}} Pokés, y estará en pie por la mañana. Con raíces y todo»."
                 },
                 "here": "(estás aquí)",
                 "close": "Dejarlo donde está",
                 "pond-elsewhere": "Aquí no hay agua: Whiscash conserva su muelle en el Embarcadero.",
-                "too-poor": "Kecleon: «¡Te faltan unos cuantos Pokés, amigo!»",
+                "too-poor": "Sudowoodo: «¡Te faltan unos cuantos Pokés, amigo!»",
                 "failed": "Algo salió mal: tu base sigue exactamente donde estaba.",
                 "ware": {
                     "name": "Cambio de terreno",
                     "info": "Muda la base entera a otro campamento. Tu casa, tu patio y todo lo que hay en él se van contigo. Hoy estás en {{ground}}.",
-                    "kept": "Kecleon: «Te quedas, entonces. Muy sensato».",
-                    "moved": "Kecleon: «¡Mudado! Cuidado con el escalón: ahora es {{ground}}»."
+                    "kept": "Sudowoodo: «Te quedas, entonces. Muy sensato. Yo tampoco me muevo nunca».",
+                    "moved": "Sudowoodo: «¡Mudado! Cuidado con el escalón: ahora es {{ground}}»."
                 },
                 "forest": {
                     "name": "Claro del bosque",
@@ -3601,7 +3599,7 @@
                 "name": "Kecleon (Piedras)"
             },
             "wareshop": {
-                "name": "Kecleon (Artículos)"
+                "name": "Sudowoodo"
             },
             "storage": {
                 "name": "Kangaskhan"
@@ -3648,11 +3646,6 @@
                 "1": "¡DÍA DE MERCADO! ¡Todo fresco! ¡Todo a ochenta!",
                 "2": "Todo está a ochenta todos los días, hermano.",
                 "3": "Con el cartel puesto, no. El cartel lo convierte en un acontecimiento."
-            },
-            "kecleon-rugs": {
-                "1": "Primo. Tus bayas están encima de mis alfombras.",
-                "2": "Tus alfombras están debajo de mis bayas. Fíjate en la diferencia.",
-                "3": "…Las alfombras estaban aquí el martes. Me acuerdo del martes."
             },
             "kecleon-stones": {
                 "1": "Megapiedras. Muy raras, muy pesadas y no a ochenta. Aquí nada está a ochenta.",
@@ -3789,6 +3782,15 @@
                 "1": "Le devolvieron a un Bidoof los ahorros de toda su vida, cielo. Sin que nadie se lo pidiera.",
                 "2": "…Financieramente, eso es una catástrofe.",
                 "3": "Lo he archivado como un abono. Lo he decidido yo."
+            },
+            "sudowoodo-watering": {
+                "1": "Tienes las hojas un poco secas, cielo. Voy a por una regadera.",
+                "2": "NO riegues el árbol. El árbol está bien. El árbol es un árbol.",
+                "3": "…La mayoría de los árboles no lo dicen, cielo."
+            },
+            "sudowoodo-tree": {
+                "1": "…Frus, frus. Ha sido el viento. Aquí no hay más que un árbol normal que vende sillas.",
+                "2": "Todas las sillas de mi estante son de madera de verdad. Yo también. Pregunta a quien quieras, pero sin regadera."
             }
         },
         "grant": {
@@ -3976,27 +3978,27 @@
             },
             "swatches": {
                 "wallpaper": {
-                    "none-cleared": "Kecleon: «¿Papel pintado? Supera una mazmorra y tráeme su recuerdo: así se hace un papel pintado.»",
-                    "none-here": "Kecleon: «Ninguno de los lugares que has superado da para un papel pintado. ¡Supera uno nuevo y tráeme su recuerdo!»"
+                    "none-cleared": "Sudowoodo: «¿Papel pintado? Supera una mazmorra y tráeme su recuerdo: así se hace un papel pintado.»",
+                    "none-here": "Sudowoodo: «Ninguno de los lugares que has superado da para un papel pintado. ¡Supera uno nuevo y tráeme su recuerdo!»"
                 },
                 "floor": {
-                    "none-cleared": "Kecleon: «Aún no tengo nada para el suelo. Supera una mazmorra y tráeme su recuerdo: así se hace un suelo.»",
-                    "none-here": "Kecleon: «Ninguno de los lugares que has superado da para un suelo. ¡Supera uno nuevo y tráeme su recuerdo!»"
+                    "none-cleared": "Sudowoodo: «Aún no tengo nada para el suelo. Supera una mazmorra y tráeme su recuerdo: así se hace un suelo.»",
+                    "none-here": "Sudowoodo: «Ninguno de los lugares que has superado da para un suelo. ¡Supera uno nuevo y tráeme su recuerdo!»"
                 }
             },
-            "loading": "Kecleon está colocando el género…",
+            "loading": "{{keeper}} está colocando el género…",
             "refresh": {
                 "button": "Renovar ({{cost}})",
-                "aria": "Renovar el género de Kecleon por {{cost}} Poké — quedan {{left}} hoy",
+                "aria": "Renovar el género de {{keeper}} por {{cost}} Poké — quedan {{left}} hoy",
                 "none": "No quedan renovaciones",
-                "none-aria": "No quedan renovaciones hoy — Kecleon repone mañana",
-                "spent": "Kecleon: «Ya te he enseñado todo lo que tengo hoy, amigo. ¡Vuelve mañana!»",
-                "short": "Kecleon: «¡Te faltan unos Poké, amigo!»",
-                "failed": "Kecleon: «Eso no ha funcionado. ¡Inténtalo otra vez!»",
-                "done": "Kecleon: «¡Acaba de llegar género nuevo!»"
+                "none-aria": "No quedan renovaciones hoy — {{keeper}} repone mañana",
+                "spent": "{{keeper}}: «Ya te he enseñado todo lo que tengo hoy, amigo. ¡Vuelve mañana!»",
+                "short": "{{keeper}}: «¡Te faltan unos Poké, amigo!»",
+                "failed": "{{keeper}}: «Eso no ha funcionado. ¡Inténtalo otra vez!»",
+                "done": "{{keeper}}: «¡Acaba de llegar género nuevo!»"
             },
             "wardrobe": {
-                "empty": "Kecleon: «¡Ya tienes todo lo del estante de Vestuario de hoy! Mañana traigo piezas nuevas.»",
+                "empty": "Sudowoodo: «¡Ya tienes todo lo del estante de Vestuario de hoy! Mañana traigo piezas nuevas.»",
                 "info": "Pieza de Vestuario ({{slot}}). Es tuya para siempre: cualquier miembro del equipo puede llevarla (Equipo → Vestuario).",
                 "bought": "¡Has comprado {{name}}! Póntelo desde Equipo → Vestuario."
             },
@@ -4007,7 +4009,11 @@
                     "bought": "¡Aprendida: {{name}}! Está en la lista de fabricación de su estación."
                 }
             },
-            "bagFull": "Kecleon: “¡Tu bolsa está llenísima! Haz sitio primero.”"
+            "bagFull": "{{keeper}}: “¡Tu bolsa está llenísima! Haz sitio primero.”",
+            "keeper": {
+                "kecleon": "Kecleon",
+                "sudowoodo": "Sudowoodo"
+            }
         },
         "dungeon": {
             "status": {
