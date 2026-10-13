@@ -561,7 +561,8 @@ describe('createSpeechBubble — the doc 31 §7 nine-patch seam', () => {
  *   offset            = the quad corner's distance from a whole device px
  *
  * and both must be exactly 1 and 0, for a chat bubble and a name label, at
- * every DPR the probe runs and on the portrait phone.
+ * every DPR the probe runs, at DPR 2 (which the probe no longer boots a
+ * browser for, so this row is its only guard) and on the portrait phone.
  */
 describe('R22 — one texel per DEVICE pixel, on a device pixel, at every DPR', () => {
     interface Handler { fn: (...args: unknown[]) => unknown; ctx?: unknown; once?: boolean }

@@ -51,6 +51,21 @@ function harness(missions: PmdMissionDoc[] = []) {
     return { save: TestBed.inject(SaveService), db, statusOf };
 }
 
+describe('mission ledger — accepting', () => {
+    // Was the second half of e2e `mission-board.spec.ts`; the reload half is
+    // `persistence.spec.ts`'s.
+    it('refuses the same mission twice as a duplicate, and keeps one row', async () => {
+        const { save, db } = harness();
+        const job = mission('daily-2026-09-23-1');
+        expect(await save.acceptMission(job)).toBe('accepted');
+        expect(await save.acceptMission(job)).toBe('duplicate');
+        expect(db.collections.pmdMissions.rows).toHaveLength(1);
+        expect((await save.getMissions()).map(m => [m.id, m.status])).toEqual([
+            ['daily-2026-09-23-1', 'accepted'],
+        ]);
+    });
+});
+
 describe('mission ledger — one pickup completes one job', () => {
     it('two same-dungeon find-item jobs + one pickup → exactly one completed', async () => {
         const { save, statusOf } = harness();
