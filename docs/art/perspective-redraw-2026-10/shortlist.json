@@ -1,0 +1,178 @@
+[
+  {
+    "rank": 1,
+    "id": "driftwood_table",
+    "asset": "Turn4_driftwood_table_V2",
+    "file": "candidates/Turn4_driftwood_table_V2/00.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 1
+  },
+  {
+    "rank": 2,
+    "id": "crate",
+    "asset": "Crate_Wood_Front.None",
+    "file": "candidates/Crate_Wood_Front.None/reroll-07.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 1
+  },
+  {
+    "rank": 3,
+    "id": "stump_table_indoors",
+    "asset": "Turn2_stump_table_indoors",
+    "file": "candidates/Turn2_stump_table_indoors/00.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 1
+  },
+  {
+    "rank": 4,
+    "id": "dining_table",
+    "asset": "Dining_Table_V2.None",
+    "file": null,
+    "status": "held: no geometry-passing candidate",
+    "passingCount": 0
+  },
+  {
+    "rank": 5,
+    "id": "plank_table",
+    "asset": "Crafted_Plank_Table_Front.None",
+    "file": "candidates/Crafted_Plank_Table_Front.None/06.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 7
+  },
+  {
+    "rank": 6,
+    "id": "stump_table",
+    "asset": "Turn2_stump_table",
+    "file": "candidates/Turn2_stump_table/00.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 1
+  },
+  {
+    "rank": 7,
+    "id": "extra_crates",
+    "asset": "Extra_Crates_Front.None",
+    "file": "candidates/Extra_Crates_Front.None/reroll-22.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 5
+  },
+  {
+    "rank": 8,
+    "id": "winter_present",
+    "asset": "Winter_Present_Front.None",
+    "file": "candidates/Winter_Present_Front.None/02.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 1
+  },
+  {
+    "rank": 9,
+    "id": "kitchen_microwave",
+    "asset": "Kitchen_Microwave_Front.None",
+    "file": "candidates/Kitchen_Microwave_Front.None/00.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 4
+  },
+  {
+    "rank": 10,
+    "id": "tech_speaker",
+    "asset": "Tech_Speaker_Front.None",
+    "file": "candidates/Tech_Speaker_Front.None/00.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 4
+  },
+  {
+    "rank": 11,
+    "id": "mailbox",
+    "asset": "Mailbox_Wood_Front.None",
+    "file": "candidates/Mailbox_Wood_Front.None/01.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 1
+  },
+  {
+    "rank": 12,
+    "id": "garden_beehive",
+    "asset": "Garden_Beehive_Front.None",
+    "file": "candidates/Garden_Beehive_Front.None/03.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 4
+  },
+  {
+    "rank": 13,
+    "id": "cottage_birdhouse",
+    "asset": "Cottage_Birdhouse_Front.None",
+    "file": "candidates/Cottage_Birdhouse_Front.None/02.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 4
+  },
+  {
+    "rank": 14,
+    "id": "cafe_coffee_machine",
+    "asset": "Cafe_Coffee_Machine_Front.None",
+    "file": "candidates/Cafe_Coffee_Machine_Front.None/00.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 4
+  },
+  {
+    "rank": 15,
+    "id": "extra_rug_rolled",
+    "asset": "Extra_Rug_Rolled_Front.None",
+    "file": "candidates/Extra_Rug_Rolled_Front.None/00.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 4
+  },
+  {
+    "rank": 16,
+    "id": "logs_small",
+    "asset": "Logs_Small_Front.None",
+    "file": "candidates/Logs_Small_Front.None/02.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 4
+  },
+  {
+    "rank": 17,
+    "id": "bath_sink",
+    "asset": "Bath_Sink_Front.None",
+    "file": "candidates/Bath_Sink_Front.None/00.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 4
+  },
+  {
+    "rank": 18,
+    "id": "extra_fireplace_small",
+    "asset": "Extra_Fireplace_Small_Front.None",
+    "file": "candidates/Extra_Fireplace_Small_Front.None/01.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 4
+  },
+  {
+    "rank": 19,
+    "id": "extra_dresser_small",
+    "asset": "Extra_Dresser_Small_Front.None",
+    "file": "candidates/Extra_Dresser_Small_Front.None/00.png",
+    "status": "geometry shortlist: requires stage-camera review",
+    "passingCount": 4
+  },
+  {
+    "rank": 20,
+    "id": "aquarium",
+    "asset": "Aquarium_Front.None",
+    "file": null,
+    "status": "held: no geometry-passing candidate",
+    "passingCount": 0
+  },
+  {
+    "rank": 21,
+    "id": "trophy_shelf",
+    "asset": "Shelf_Trophy_Front.None",
+    "file": null,
+    "status": "held: no geometry-passing candidate",
+    "passingCount": 0
+  },
+  {
+    "rank": 22,
+    "id": "desk_study",
+    "asset": "Desk_Study_Front.None",
+    "file": null,
+    "status": "held: no geometry-passing candidate",
+    "passingCount": 0
+  }
+]

@@ -1,0 +1,23 @@
+{
+  "usage": null,
+  "background_job_id": "f41dcfc6-24d7-49e9-8026-ed6353388250",
+  "object_id": "0f198e49-1a8e-4b9b-b388-41aa1ac56d80",
+  "status": "queued",
+  "before": 940.0,
+  "request": {
+    "description": "a low table made from bleached driftwood, an irregular slab top on three knotted branch legs, a few barnacles near one leg; low camera angle, a shallow tabletop strip over the front, feet grounded, transparent background",
+    "view": "low top-down",
+    "style_object_id": "f9120f16-d5b0-426e-a034-49c50f6f5e7f"
+  },
+  "reference": "custom/Object/Table_Driftwood_Deep.None.png",
+  "canvas": 68,
+  "views": [
+    "S",
+    "E",
+    "N",
+    "W"
+  ],
+  "after": 905.0,
+  "observed_account_delta": 0.0,
+  "accountDeltaIncludesConcurrentFrontBatch": true
+}
