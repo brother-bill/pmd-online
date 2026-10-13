@@ -6,6 +6,8 @@ import { isReachableOnFoot } from './floor-reachability';
 import { floorSeedFrom } from '../rng';
 import {
     E2E_FLOOR_DL,
+    KECLEON_SHOP_CLEAR_RADIUS,
+    KECLEON_SHOP_RUN_SEED,
     SECONDARY_TERRAIN_RUN_SEED,
     TURN_PACING_LEG,
     TURN_PACING_RUN_SEED,
@@ -110,5 +112,25 @@ describe('the floors the dungeon e2e specs pin', () => {
                 'Scan run seeds for a floor with clear ground both ways and update ' +
                 'src/testing/e2e-floor-seeds.ts.',
         ).toBeGreaterThan(TURN_PACING_LEG + 4);
+    });
+
+    it('kecleon-shop: still leaves open ground on every side of the stall', () => {
+        const { tiles, spawn } = floorOne(KECLEON_SHOP_RUN_SEED);
+
+        // The carpet is the ring around the spawn; the ring beyond it is
+        // where the leader steps off. A wall in either one is the floor that
+        // left the spec hemmed in on the carpet's edge.
+        const blocked: string[] = [];
+        for (let dx = -KECLEON_SHOP_CLEAR_RADIUS; dx <= KECLEON_SHOP_CLEAR_RADIUS; dx++) {
+            for (let dy = -KECLEON_SHOP_CLEAR_RADIUS; dy <= KECLEON_SHOP_CLEAR_RADIUS; dy++) {
+                if (!walkableGround(tiles, spawn.x + dx, spawn.y + dy)) blocked.push(`${dx},${dy}`);
+            }
+        }
+        expect(
+            blocked,
+            `run seed ${KECLEON_SHOP_RUN_SEED}: these offsets from the spawn are no longer clear ` +
+                'floor. Scan run seeds for a floor 1 with clear ground two tiles every way and ' +
+                'update src/testing/e2e-floor-seeds.ts.',
+        ).toEqual([]);
     });
 });

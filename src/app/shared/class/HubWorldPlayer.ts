@@ -35,6 +35,18 @@ export class HubWorldPlayer {
     private prevGamepadA = false;
     private isInitialized = false;
     private readonly lifetime: PlayerLifetime;
+    /**
+     * Settles when this walker's own load is over, however long the CDN took.
+     *
+     * Resolves once the sprites exist (`isReady()`), and also when the scene
+     * shut down first and the walker retired without building any. Rejects
+     * with the load's own error (a missing manifest, say). A scene awaits
+     * this instead of polling `sprite` against a wall-clock bound: the load
+     * is a network fetch, and no number of seconds is the right one for it.
+     */
+    public readonly ready: Promise<void>;
+    /** Ends the manifest wait on shutdown: an aborted loader pass never emits `complete`. */
+    private abandonManifestWait?: () => void;
     private unbindSprite?: () => void;
     /** Newest requested species replacement; late atlas loads retire themselves. */
     private replacementVersion = 0;
@@ -78,7 +90,10 @@ export class HubWorldPlayer {
         this.animations = animations;
         this.variant = variant;
         // Start async initialization
-        this.initialize(startX, startY).catch(err => {
+        this.ready = this.initialize(startX, startY);
+        // Logged here for a scene that never awaits `ready`; one that does
+        // gets the same error from its own await.
+        this.ready.catch(err => {
             console.error('Failed to initialize HubWorldPlayer:', err);
         });
     }
@@ -95,13 +110,20 @@ export class HubWorldPlayer {
 
         // Wait for preload to complete
         await new Promise<void>(resolve => {
+            this.abandonManifestWait = resolve;
             this.scene.load.once('complete', resolve);
             this.scene.load.start();
         });
+        this.abandonManifestWait = undefined;
 
         if (!this.lifetime.active) return;
         const manager = this.pokemonManager;
-        await manager.initialize(this.variant);
+        try {
+            await manager.initialize(this.variant);
+        } catch (error) {
+            // A load the shutdown interrupted is a retirement, not a failure.
+            if (this.lifetime.active) throw error;
+        }
         if (!this.lifetime.active) {
             // A completion callback may have acquired keys after shutdown.
             manager.destroy();
@@ -477,6 +499,8 @@ export class HubWorldPlayer {
     private releaseResources(): void {
         this.replacementVersion++;
         this.isInitialized = false;
+        this.abandonManifestWait?.();
+        this.abandonManifestWait = undefined;
         this.velocity.x = 0;
         this.velocity.y = 0;
         // Sprite.preDestroy clears anims BEFORE emitting destroy, while scene

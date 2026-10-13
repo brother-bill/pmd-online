@@ -1188,12 +1188,13 @@ export class ClubScene extends BaseScene {
         this.player = player;
 
         // The sheet is a CDN fetch; `HubWorldPlayer` builds its sprites when
-        // it lands. Poll rather than race it, the way `DistrictScene` does.
-        for (let waited = 0; !player.isReady() && waited < 8000; waited += 50) {
-            await new Promise(resolve => setTimeout(resolve, 50));
-            if (!this.scene.isActive()) return;
-        }
-        if (!player.isReady() || !this.scene.isActive()) {
+        // it lands. Await that load itself, never a number of seconds: a
+        // sheet that outlasted a bound used to arrive unscaled and unsorted
+        // into a room that had already given up on it. A failed load is
+        // logged by the walker and leaves the room without an avatar.
+        await player.ready.catch(() => undefined);
+        if (!this.scene.isActive()) return;
+        if (!player.isReady()) {
             console.warn('[Club] the leader sprite never arrived — no avatar this visit');
             return;
         }
