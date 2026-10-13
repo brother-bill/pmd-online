@@ -97,6 +97,16 @@ test. A scene's own sprites still stop through `children.removeAll(true)`.
   - `hub-cutscene.spec.ts`: unchanged. It has no Partner, so no cold open is
     owed.
 
+## Operator safety follow-up
+
+Portrait and declared-animation preloading now share the 40-second theater
+deadline instead of blocking before it starts. A timed-out preload falls back
+to dialog; late completion cannot spawn actors or record/transition twice.
+Scene-level tests cover stalled portrait and animation loaders and late-stage
+cleanup. The focused beach directory passes 26 tests across five files.
+The combined integration candidate supplies the full typecheck/unit/browser
+gates; they are not repeated for this follow-up.
+
 ## OPERATOR asks
 
 **Art: the beach painting (PixelLab or imagegen).** The stage is a runtime

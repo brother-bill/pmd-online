@@ -1,8 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Scenes } from '../../../shared/enums/scenes';
 import { fakeStoryDirector } from '../../../../testing/fake-story-director';
 import { BeachIntroScene } from './beach-intro.scene';
 import { INTRO_BEAT } from './intro-owed';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 
 /**
  * The beach's way in and out: it plays the beat the director hands it at its
@@ -65,4 +68,57 @@ describe('BeachIntroScene', () => {
         expect(director.played).not.toHaveBeenCalled();
         expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, expect.any(Function), {});
     });
+});
+
+
+afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+});
+
+describe('BeachIntroScene preload deadline', () => {
+    it.each(['portraits', 'animations'] as const)(
+        'falls back, records the beat once, and ignores late %s loading',
+        async pending => {
+            vi.useFakeTimers();
+            let finish!: () => void;
+            const stalled = new Promise<void>(resolve => { finish = resolve; });
+            const preloadPortraitsFor = vi.fn(() => pending === 'portraits' ? stalled : Promise.resolve());
+            const animations = vi.spyOn(CutsceneStage.prototype, 'ensureLoaded')
+                .mockImplementation(() => pending === 'animations' ? stalled : Promise.resolve());
+            const spawn = vi.spyOn(CutsceneStage.prototype, 'spawn');
+            const destroy = vi.spyOn(CutsceneStage.prototype, 'destroyAll');
+            vi.spyOn(CutsceneDirector.prototype, 'wait').mockResolvedValue();
+            const { scene, director } = makeScene();
+            Object.assign(scene, {
+                stageIntro: (BeachIntroScene.prototype as unknown as { stageIntro: unknown }).stageIntro,
+                portraits: { preloadPortraitsFor }, pokemonLoader: {},
+                storySay: { hold: (work: () => Promise<unknown>) => work() },
+                say: vi.fn(async () => ({})), sfx: { play: vi.fn() },
+                music: { stop: vi.fn(), play: vi.fn() },
+                cover: { active: false, setAlpha: vi.fn() },
+            });
+            const done = play(scene);
+            await vi.advanceTimersByTimeAsync(BALANCE.beachIntro.theaterDeadlineMs - 1);
+            expect(scene.transitionTo).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(2);
+            await done;
+            expect(preloadPortraitsFor).toHaveBeenCalledTimes(1);
+            expect(animations).toHaveBeenCalledTimes(1);
+            expect(scene.cover.setAlpha).toHaveBeenCalledWith(0);
+            expect(director.playedIds()).toEqual([INTRO_BEAT]);
+            expect(scene.transitionTo).toHaveBeenCalledTimes(1);
+            expect(spawn).not.toHaveBeenCalled();
+            expect(scene.stage).toBeUndefined();
+            const cleanupBeforeLateLoad = destroy.mock.calls.length;
+            finish();
+            await vi.advanceTimersByTimeAsync(1);
+            expect(spawn).not.toHaveBeenCalled();
+            expect(scene.transitionTo).toHaveBeenCalledTimes(1);
+            expect(director.playedIds()).toEqual([INTRO_BEAT]);
+            if (pending === 'animations') {
+                expect(destroy.mock.calls.length).toBeGreaterThan(cleanupBeforeLateLoad);
+            }
+        },
+    );
 });

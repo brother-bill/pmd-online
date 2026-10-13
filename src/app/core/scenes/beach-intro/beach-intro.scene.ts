@@ -200,31 +200,40 @@ export class BeachIntroScene extends BaseScene {
     }
 
     private async stageIntro(script: StoryScript): Promise<void> {
-        await this.portraits.preloadPortraitsFor([script.cast.hero.dexNo, script.cast.partner.dexNo]);
         const stage = new CutsceneStage(this, this.pokemonLoader);
         this.stage = stage;
         const director = new CutsceneDirector(this, {
             onExclaim: () => void this.sfx.play('EVT_Emote_Exclaim_Surprised'),
         });
         try {
-            await stage.present(beachIntroAnimations(script), () =>
-                playBeachIntro({
-                    stage,
-                    director,
-                    script,
-                    points: BEACH_STAGE,
-                    say: lines => this.say(lines),
-                    hold: work => this.storySay.hold(work),
-                    playSfx: (key, volume) => void this.sfx.play(key, { volume }),
-                    stopMusic: () => void this.music.stop(600),
-                    playDuskTheme: () => void this.music.play(STORY_BGM.duskBeach, { fadeInMs: 2000 }),
-                    fadeUp: () => this.fadeCover(0, 1800),
-                    uncover: () => this.cover?.setAlpha(0),
-                    fadeOut: () => this.fadeCover(1, 900),
-                    fadeActor: (actor, ms) =>
-                        void this.tweens.add({ targets: [actor.sprite, actor.shadow], alpha: 0, duration: ms }),
-                }),
-            );
+            await playBeachIntro({
+                preloadCast: async () => {
+                    await Promise.all([
+                        this.portraits.preloadPortraitsFor([
+                            script.cast.hero.dexNo, script.cast.partner.dexNo,
+                        ]),
+                        stage.ensureLoaded(beachIntroAnimations(script)).finally(() => {
+                            // A late animation load must not repopulate an
+                            // abandoned stage, even if portraits never finish.
+                            if (this.stage !== stage) stage.destroyAll();
+                        }),
+                    ]);
+                },
+                stage,
+                director,
+                script,
+                points: BEACH_STAGE,
+                say: lines => this.say(lines),
+                hold: work => this.storySay.hold(work),
+                playSfx: (key, volume) => void this.sfx.play(key, { volume }),
+                stopMusic: () => void this.music.stop(600),
+                playDuskTheme: () => void this.music.play(STORY_BGM.duskBeach, { fadeInMs: 2000 }),
+                fadeUp: () => this.fadeCover(0, 1800),
+                uncover: () => this.cover?.setAlpha(0),
+                fadeOut: () => this.fadeCover(1, 900),
+                fadeActor: (actor, ms) =>
+                    void this.tweens.add({ targets: [actor.sprite, actor.shadow], alpha: 0, duration: ms }),
+            });
         } finally {
             stage.destroyAll();
             if (this.stage === stage) this.stage = undefined;

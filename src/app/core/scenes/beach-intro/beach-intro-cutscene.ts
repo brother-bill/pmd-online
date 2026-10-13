@@ -18,6 +18,8 @@ import type { BeachStage } from './beach-stage';
 /** Everything the cold open needs from `BeachIntroScene`. */
 export interface BeachIntroContext {
     stage: Pick<CutsceneStage, 'spawn'>;
+    /** Portraits and declared animations share the theater deadline. */
+    preloadCast?(): Promise<void>;
     director: Pick<CutsceneDirector, 'wait' | 'exclaim' | 'emote'>;
     script: StoryScript;
     points: Pick<BeachStage, 'hero' | 'partnerEntry' | 'partnerStop' | 'exit'>;
@@ -168,7 +170,8 @@ export function beachIntroConversation(s: StoryScript): StoryLine[] {
  * The scene stages the CAST (doc 13 §13); nothing in the party or the
  * roster is touched.
  *
- * Failure posture: the staging before the Partner's first line runs under
+ * Failure posture: portrait/animation loading and staging before the Partner's
+ * first line run under
  * `BALANCE.beachIntro.theaterDeadlineMs`, and every staging beat after it is
  * `bounded()`. A sprite that will not load or a render loop that wedges
  * turns the scene into its dialog-only form over the uncovered beach — the
@@ -195,6 +198,8 @@ export async function playBeachIntro(ctx: BeachIntroContext): Promise<void> {
     // late-unfreezing loop must not stage actors over the fallback.
     let cancelled = false;
     const theater = async (): Promise<{ hero: StageActor; partner: StageActor } | null> => {
+        await ctx.preloadCast?.();
+        if (cancelled) return null;
         const hero = await stage.spawn(script.cast.hero.species, points.hero, {
             facing: 'down',
             depth: 40,
