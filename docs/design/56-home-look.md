@@ -170,6 +170,12 @@ Still open after the redraw:
   every rotation. They need a code rule for rotation, not new art.
 - `floor_tiles` is a placeholder with no art.
 
+What reads wrong in the 3D stage camera (§4), rather than in this
+projection, is audited separately: every standing row is captured at the
+Stage and Plan pitches, with a PixelLab batch for the worst 22, in
+[`docs/art/perspective-redraw-2026-10.md`](../art/perspective-redraw-2026-10.md)
+(2026-10-13).
+
 ## 2. Home styles
 
 There is **one style per building**: the tent and the house now, and the
