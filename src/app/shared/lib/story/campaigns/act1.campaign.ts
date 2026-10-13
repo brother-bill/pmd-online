@@ -52,6 +52,7 @@ export const ACT1_CAMPAIGN = defineCampaign({
         {
             // A1-3. Hub entry once Tiny Woods has fallen.
             id: 'act1.alakazam-sighting',
+            spawn: 'plaza',
             requires: { kind: 'cleared', dungeonId: 'tiny-woods' },
             home: { kind: 'hub' },
             patience: 0,
@@ -79,6 +80,7 @@ export const ACT1_CAMPAIGN = defineCampaign({
         },
         {
             id: 'act1.vignette-bell',
+            spawn: 'plaza',
             requires: { kind: 'cleared', dungeonId: 'mt-blaze' },
             home: { kind: 'hub' },
             patience: 0,

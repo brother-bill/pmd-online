@@ -1,3 +1,7 @@
+import Phaser from 'phaser';
+import { HomeDeedsService } from '../../services/home/home-deeds.service';
+import { HOME_ARRIVAL_BEAT } from '../../../shared/lib/story/home-arrival';
+import { playHomeArrival, homeArrivalAnimations } from '../../../shared/lib/story/home-arrival-cutscene';
 import { HomeRoomsDialogComponent, type HomeRoomsData } from '../../../shared/components/dialog/home-rooms-dialog/home-rooms-dialog.component';
 import { Injector, effect, inject, signal, untracked } from '@angular/core';
 import type { EffectRef } from '@angular/core';
@@ -270,6 +274,7 @@ type PlotAnchorKey = 'door' | 'sign' | 'pond';
 export class PlotScene extends DistrictScene {
     /** Scene activity alone cannot distinguish a restart on the same instance. */
     private stagingGeneration = 0;
+    private readonly homeDeeds = inject(HomeDeedsService);
     private readonly editor = inject(HomeEditorStore);
     private readonly home3dWalk = inject(Home3dWalkService);
     private readonly home3d = inject(Home3dOverlayService);
@@ -706,6 +711,36 @@ export class PlotScene extends DistrictScene {
         await this.createStructure();
     }
 
+    /** The grant gate also supports saves made before the tutorial handoff existed. */
+    private async maybeWelcomeHome(): Promise<void> {
+        if (await this.storyState.hasBeat(HOME_ARRIVAL_BEAT)) return;
+        if (!(await this.storyState.hasBeat('square.plot'))) return;
+        const script = await this.buildStoryScript('original');
+        if (!script || !this.scene.isActive()) return;
+        await this.homeDeeds.healGrantedPlot();
+        const road = this.exitRects.get('hub');
+        if (!road) return;
+        // Stand just inside the actual east exit, rather than guessing a camp's size.
+        const eastRoad = { x: road.x - CELL_PX, y: road.y + road.h / 2 };
+        await this.runStoryScene(
+            script,
+            [script.cast.hero.dexNo, script.cast.partner.dexNo],
+            async () => {
+                await playHomeArrival({
+                    stage: this.sceneStage!,
+                    director: this.sceneDirector!,
+                    script,
+                    partnerStart: { x: this.player.sprite.x, y: this.player.sprite.y + CELL_PX },
+                    eastRoad,
+                    say: lines => this.sayStory(lines),
+                });
+                // A scene interrupted by leaving the plot still owes its welcome.
+                if (this.scene.isActive()) await this.storyState.markBeat(HOME_ARRIVAL_BEAT);
+            },
+            homeArrivalAnimations(script),
+        );
+    }
+
     protected override async onDistrictReady(): Promise<void> {
         const visit = this.stagingGeneration;
         // The yard is the same layout drawn on the ground you are standing on
@@ -717,6 +752,16 @@ export class PlotScene extends DistrictScene {
         if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
         await this.loadGlintArt();
         if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
+        // The base class reveals the map AFTER this ready hook returns.
+        // Start the welcome only once the player's first view has faded in.
+        if (!this.roomScene && !this.visits.readOnly()) {
+            this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
+                if (visit !== this.stagingGeneration || !this.scene.isActive()) return;
+                void this.maybeWelcomeHome().catch(
+                    this.plotCrashReports.reportRejection('PlotScene.homeArrival'),
+                );
+            });
+        }
         // The day roll BEFORE the first draw (doc 31 §2.1): walking onto the
         // plot is how a night passes for a garden, and a yard drawn first and
         // rolled second would show yesterday for a frame. Seeded on the plot

@@ -268,6 +268,7 @@ export function arrivalPoint(
     data: DistrictMapData,
     from?: string,
 ): { spawn: MapPoint; facing: Direction8 } {
+    if (from === 'plaza') return { spawn: descriptor.spawnDefault, facing: 'down' };
     const spawnName = (from && descriptor.spawns?.[from]) || 'spawn';
     const spawn =
         data.anchors.get(spawnName) ??

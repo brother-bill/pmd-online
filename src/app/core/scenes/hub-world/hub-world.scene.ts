@@ -2111,6 +2111,7 @@ export class HubWorldScene extends DistrictScene {
                     // path has to produce the identical save.
                     await this.homeDeeds.grantPlot();
                     this.openPlotRoad();
+                    await this.transitionTo(Scenes.Plot, PlotScene);
                     return beat;
                 // The `square.pond` unlock scene went south with the pond (doc
                 // 32 §6 H3): it stages Whiscash at his own station, and that

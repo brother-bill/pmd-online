@@ -2071,6 +2071,13 @@
             }
         },
         "home": {
+            "arrival": {
+                "1": "¡Siéntete como en casa! Es una tienda. El lujo es cuestión de actitud.",
+                "2": "El pueblo está por este camino, a la derecha. Intenta no conquistarlo antes del desayuno.",
+                "3": "¡Después, a por el mundo! Los misterios del universo, tus recuerdos perdidos… todo.",
+                "4": "¿El universo entero? Vale. Pero si mis recuerdos están debajo de la cama, miramos ahí primero.",
+                "5": "Trato hecho. Tú, yo y ni un solo límite sensato."
+            },
             "closed": {
                 "1": "Un camino cubierto de hierba sale de la plaza hacia el oeste. Termina en una parcela para vivienda de la que el pueblo ya no habla, y sigue cerrada hasta que Persian entregue la escritura, cosa que hace cuando el gremio acoge a tu equipo. Vuelve después del ingreso."
             },

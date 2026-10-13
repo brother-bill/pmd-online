@@ -24,6 +24,7 @@ export const SQUARE_CAMPAIGN = defineCampaign({
             // Ampharos asks Kangaskhan for the founding ledger. Pushes on
             // hub entry today; unchanged.
             id: 'square.charter',
+            spawn: 'plaza',
             home: { kind: 'hub' },
             patience: 0,
             priority: 60,
@@ -42,6 +43,7 @@ export const SQUARE_CAMPAIGN = defineCampaign({
         {
             // Persian grants the west-road plot. Pushes on hub entry today.
             id: 'square.plot',
+            spawn: 'plaza',
             requires: { kind: 'beat', beat: 'square.charter' },
             home: { kind: 'hub' },
             patience: 0,
