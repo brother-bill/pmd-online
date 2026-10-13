@@ -142,6 +142,19 @@ describe('PartyVoteService broadcast mesh', () => {
         expect(services[0].progress().deadlineAt).toBe(firstArrival + BALANCE.partyVoteTimeoutMs);
         expect(await Promise.all(promises)).toEqual(Array.from({ length: 7 }, () => host));
     });
+    it('keeps a buffered choice when its voter leaves before the host opens the vote', async () => {
+        const { run, leave, services } = await mesh(3);
+        const departed = run(2, Promise.resolve('fight'));
+        // This peer's promise belongs to a departed session, not the verdict mesh.
+        void departed;
+        await vi.advanceTimersByTimeAsync(0);
+        await leave(2);
+        const other = run(1, Promise.resolve('leave'));
+        const host = await run(0, Promise.resolve('fight'));
+        expect(host).toMatchObject({ option: 'fight', tally: { fight: 2, leave: 1 } });
+        expect(await other).toEqual(host);
+        expect(services[0].progress().deadlineAt).not.toBeNull();
+    });
     it('retries a dropped arrival and choice until the host acknowledges with a result', async () => {
         const { run, bus } = await mesh();
         const sender = bus.rooms[7].actions.get('pVote')!.send;

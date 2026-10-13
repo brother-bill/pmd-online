@@ -26,7 +26,7 @@ export class PartyVoteService {
     private readonly votes = new Map<string, RunningVote>();
     private readonly results = new Map<string, VoteResult>();
     private readonly completedHosts = new Map<string, () => string>();
-    private readonly arrivals = new Map<string, { message: PartyVoteMessage & { kind: 'ballot' }; voter: string; now: number }[]>();
+    private readonly arrivals = new Map<string, { message: PartyVoteMessage & { kind: 'ballot' }; voter: string; now: number; departed?: boolean }[]>();
     private readonly _progress = signal<{ deadlineAt: number | null; voted: number; expected: number }>({
         deadlineAt: null, voted: 0, expected: 0,
     });
@@ -34,7 +34,14 @@ export class PartyVoteService {
 
     constructor() {
         this.session.onVoteMessage = (message, from) => this.receive(message, from);
-        this.session.onVotePeerLeave = () => {
+        this.session.onVotePeerLeave = peerId => {
+            // A ballot can arrive before this peer opens the vote. Leaving
+            // removes the voting obligation, not an already-broadcast choice.
+            for (const arrivals of this.arrivals.values()) {
+                for (const arrival of arrivals) {
+                    if (arrival.voter === peerId) arrival.departed = true;
+                }
+            }
             for (const vote of this.votes.values()) this.tick(vote);
         };
         inject(DestroyRef).onDestroy(() => {
@@ -65,7 +72,7 @@ export class PartyVoteService {
             // Establish the expected set before replaying arrivals, so a departure is visible.
             resolver.resolve(run.voters(), Date.now());
             for (const arrival of this.arrivals.get(run.voteId) ?? []) {
-                if (run.voters().includes(arrival.voter)) resolver.ingest({ voter: arrival.voter, option: arrival.message.option }, arrival.now);
+                if (arrival.departed || run.voters().includes(arrival.voter)) resolver.ingest({ voter: arrival.voter, option: arrival.message.option }, arrival.now);
             }
             this.arrivals.delete(run.voteId);
             vote.timer = setInterval(() => {
