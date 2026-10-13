@@ -28,6 +28,7 @@ import {
     uiFontAdvances,
     uiFontCodepoints,
 } from '../../../testing/ui-font-metrics';
+import { enNode } from '../../../testing/en-pack';
 
 /**
  * The guard against the two magnification chains splitting again.
@@ -592,13 +593,8 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         // data, a species name) cannot be resolved here and are skipped; this
         // covers the literal and i18n-keyed text.
         const covered = uiFontCodepoints();
-        const en = JSON.parse(read('public/i18n/en.json')) as Record<string, unknown>;
         const lookup = (key: string) => {
-            let node: unknown = en;
-            for (const part of key.split('.')) {
-                if (typeof node !== 'object' || node === null) return undefined;
-                node = (node as Record<string, unknown>)[part];
-            }
+            const node = enNode(key);
             return typeof node === 'string' ? node : undefined;
         };
 

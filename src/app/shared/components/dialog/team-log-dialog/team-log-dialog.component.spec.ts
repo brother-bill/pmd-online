@@ -2,8 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { TeamLogDialogComponent } from './team-log-dialog.component';
 import { FeatureGateService } from '../../../../core/services/town/feature-gate.service';
 import { TOWN_FEATURES } from '../../../config/town-features';
@@ -13,30 +11,18 @@ import type { OverheardLine } from '../../../../core/services/story/hub-chatter.
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
 import { bloomKey, emptyGardenRecord } from '../../../lib/home/garden';
 import type { PmdGardenRecord } from '../../../lib/home/garden';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The real en.json, so the Charter page also fails when a feature's
  * `.name` / `.hint` / `.open` subtree goes missing.
  */
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
 
 /** ngx-translate stand-in over the real en.json; unknown keys echo back. */
 const transStub = {
     instant: (key: string) => {
         try {
-            return lookup(key);
+            return enText(key);
         } catch {
             return key;
         }
@@ -92,28 +78,28 @@ describe('TeamLogDialogComponent', () => {
         const rows = el.querySelectorAll('.feature-row');
         expect(rows.length).toBe(TOWN_FEATURES.length);
         for (const feature of TOWN_FEATURES) {
-            expect(el.textContent).toContain(lookup(`${feature.keyBase}.name`));
+            expect(el.textContent).toContain(enText(`${feature.keyBase}.name`));
         }
     });
 
     it('a forgotten feature shows the state as text plus its keeper hint', async () => {
         const { el } = await render([]);
         const first = el.querySelector('.feature-row')!;
-        expect(first.textContent).toContain(lookup('story.square.log.state.forgotten'));
-        expect(first.textContent).toContain(lookup(`${TOWN_FEATURES[0].keyBase}.hint`));
+        expect(first.textContent).toContain(enText('story.square.log.state.forgotten'));
+        expect(first.textContent).toContain(enText(`${TOWN_FEATURES[0].keyBase}.hint`));
         expect(first.textContent).not.toContain(
-            lookup(`${TOWN_FEATURES[0].keyBase}.open`),
+            enText(`${TOWN_FEATURES[0].keyBase}.open`),
         );
     });
 
     it('a remembered feature shows Remembered and its standing line', async () => {
         const { el } = await render(['chat']);
         const first = el.querySelector('.feature-row')!;
-        expect(first.textContent).toContain(lookup('story.square.log.state.remembered'));
-        expect(first.textContent).toContain(lookup('story.square.chat.open'));
-        expect(first.textContent).not.toContain(lookup('story.square.chat.hint'));
+        expect(first.textContent).toContain(enText('story.square.log.state.remembered'));
+        expect(first.textContent).toContain(enText('story.square.chat.open'));
+        expect(first.textContent).not.toContain(enText('story.square.chat.hint'));
         // Mixed board: the others still read Forgotten
-        expect(el.textContent).toContain(lookup('story.square.log.state.forgotten'));
+        expect(el.textContent).toContain(enText('story.square.log.state.forgotten'));
     });
 
     it('has a Charter/Garden/Town tablist; the Town tab shows the keyed placeholder', async () => {
@@ -127,7 +113,7 @@ describe('TeamLogDialogComponent', () => {
         (tabs[2] as HTMLButtonElement).click();
         fixture.detectChanges();
         expect(el.querySelector('.town-placeholder')?.textContent).toContain(
-            lookup('story.square.log.town.placeholder'),
+            enText('story.square.log.town.placeholder'),
         );
         expect(el.querySelector('.feature-row')).toBeNull();
     });
@@ -165,12 +151,12 @@ describe('TeamLogDialogComponent', () => {
         expect(el.querySelectorAll('.garden-row').length).toBe(19);
 
         const found = [...el.querySelectorAll('.garden-row')].filter(row =>
-            row.textContent?.includes(lookup('story.home.garden.ledger.found')),
+            row.textContent?.includes(enText('story.home.garden.ledger.found')),
         );
         expect(found.length).toBe(1);
         // State is text plus a glyph, never colour alone (WCAG 1.4.1) —
         // which matters twice over on a page whose rows ARE colours.
-        expect(found[0].textContent).toContain(lookup('story.home.garden.colour.red'));
+        expect(found[0].textContent).toContain(enText('story.home.garden.colour.red'));
         expect(found[0].textContent).toContain('2026-09-14');
 
         // The four hybrids are marked as rare, and none of them is found.
@@ -197,9 +183,9 @@ describe('TeamLogDialogComponent', () => {
 
         const marks = el.querySelectorAll('.garden-complete');
         expect(marks.length).toBe(1);
-        expect(marks[0].textContent).toContain(lookup('story.home.garden.ledger.complete'));
+        expect(marks[0].textContent).toContain(enText('story.home.garden.ledger.complete'));
         const heading = [...el.querySelectorAll('.garden-species')].find(h =>
-            h.textContent?.includes(lookup('story.home.garden.species.hibiscus')),
+            h.textContent?.includes(enText('story.home.garden.species.hibiscus')),
         );
         expect(heading?.textContent).toContain('3 / 3');
     });

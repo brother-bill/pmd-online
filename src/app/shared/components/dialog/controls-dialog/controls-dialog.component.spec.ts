@@ -4,8 +4,6 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { Home3dOverlayService } from '../../../../core/services/home/home-3d-overlay.service';
@@ -20,6 +18,7 @@ import {
 } from '../../../config/input-bindings.config';
 import type { InputAction } from '../../../config/input-bindings.config';
 import { ControlsDialogComponent, openControlsDialog } from './controls-dialog.component';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The Controls dialog is the only way a PLAYER reaches `InputBindingsService`
@@ -33,23 +32,9 @@ import { ControlsDialogComponent, openControlsDialog } from './controls-dialog.c
 const STORAGE_KEY = 'pmd:input-bindings';
 
 /** The real en.json, so a missing key fails here too. */
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 const transStub = {
     instant: (key: string, params?: Record<string, string | number>) => {
-        let text = lookup(key);
+        let text = enText(key);
         for (const [name, value] of Object.entries(params ?? {})) {
             text = text.split(`{{${name}}}`).join(String(value));
         }
@@ -591,16 +576,16 @@ describe('ControlsDialogComponent', () => {
             const intro = (section: string) =>
                 [...h!.el.querySelectorAll(`section[data-group="${section}"] > .hint`)].map(p => p.textContent?.trim());
             expect(intro('homeEditor')).toEqual(
-                expect.arrayContaining([lookup('story.home.editor.how'), lookup('story.controls.intro.homeTouch')]),
+                expect.arrayContaining([enText('story.home.editor.how'), enText('story.controls.intro.homeTouch')]),
             );
-            expect(intro('home3d')).toEqual(expect.arrayContaining([lookup('story.controls.intro.home3d')]));
+            expect(intro('home3d')).toEqual(expect.arrayContaining([enText('story.controls.intro.home3d')]));
         });
 
         it("lists the editor's own Controls action: ? and START, remappable", () => {
             h = render();
-            const row = h.row(lookup('story.controls.action.homeControls')).textContent ?? '';
+            const row = h.row(enText('story.controls.action.homeControls')).textContent ?? '';
             expect(row).toContain('Keyboard: ?');
-            expect(row).toContain(lookup('story.controls.pad.start'));
+            expect(row).toContain(enText('story.controls.pad.start'));
             expect(DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.HOME_CONTROLS]).toEqual({ keys: ['?'], buttons: [LibGamepadButton.START] });
             // START was Done's; Done keeps its named button and B, and no
             // pad button collides on the editor's surfaces.
@@ -611,11 +596,11 @@ describe('ControlsDialogComponent', () => {
 
         it('lists Put away under the editor: Delete, no pad button, checked on both home surfaces', () => {
             h = render();
-            const name = lookup('story.controls.action.homePutAway');
+            const name = enText('story.controls.action.homePutAway');
             const row = h.row(name).textContent ?? '';
-            expect(row).toContain(lookup('story.controls.keyboard').replace('{{keys}}', lookup('story.controls.key.delete')));
+            expect(row).toContain(enText('story.controls.keyboard').replace('{{keys}}', enText('story.controls.key.delete')));
             expect(row).toContain(
-                lookup('story.controls.controller').replace('{{buttons}}', lookup('story.controls.none')),
+                enText('story.controls.controller').replace('{{buttons}}', enText('story.controls.none')),
             );
             expect(DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.HOME_PUT_AWAY]).toEqual({ keys: ['delete'], buttons: [] });
             // Live in the 2D editor and in the docked 3D one alike.
@@ -637,32 +622,32 @@ describe('ControlsDialogComponent', () => {
             startCapture(h, name);
             h.press('r');
             expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual(['delete']);
-            expect(h.notice()).toContain(lookup('story.controls.action.homeRotate'));
+            expect(h.notice()).toContain(enText('story.controls.action.homeRotate'));
             // … and so is the 3D camera's, which is live beside the docked editor …
             h.press('z');
             expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual(['delete']);
-            expect(h.notice()).toContain(lookup('story.controls.action.homeCameraLeft'));
+            expect(h.notice()).toContain(enText('story.controls.action.homeCameraLeft'));
             // … as is a pad button the editor holds; a free key goes straight in.
             h.pad(LibGamepadButton.A);
             expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual([]);
-            expect(h.notice()).toContain(lookup('story.controls.action.homeConfirm'));
+            expect(h.notice()).toContain(enText('story.controls.action.homeConfirm'));
             h.press('k');
             expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual(['k']);
         });
 
         it('lists Done with no controller button by default, rather than leaving it out', () => {
             h = render();
-            const row = h.row(lookup('story.controls.action.homeDone'));
+            const row = h.row(enText('story.controls.action.homeDone'));
             expect(row.textContent).toContain(
-                lookup('story.controls.controller').replace('{{buttons}}', lookup('story.controls.none')),
+                enText('story.controls.controller').replace('{{buttons}}', enText('story.controls.none')),
             );
             // …and it is a real row a player can bind. Every pad button is
             // spoken for in the 3D editor, so a pad button is refused BY NAME
             // until the player frees one; a free key goes straight in.
-            startCapture(h, lookup('story.controls.action.homeDone'));
+            startCapture(h, enText('story.controls.action.homeDone'));
             h.pad(LibGamepadButton.R3);
             expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_DONE)).toEqual([]);
-            expect(h.notice()).toContain(lookup('story.controls.action.homeCameraRecentre'));
+            expect(h.notice()).toContain(enText('story.controls.action.homeCameraRecentre'));
             h.press('k');
             expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_DONE)).toEqual(['k']);
         });

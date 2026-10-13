@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -14,6 +12,7 @@ import {
     PartnerSelectDialogComponent,
     type PartnerSelectData,
 } from './partner-select-dialog.component';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The partner pick is the FIRST choice a new player makes, so it is opened
@@ -25,18 +24,8 @@ import {
  * dialog shows is proved to be a key with an English row.
  */
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(path => join(process.cwd(), path))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
 function lookup(key: string, params?: Record<string, unknown>): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node.replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
+    return enText(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
         String(params?.[name] ?? `{{${name}}}`),
     );
 }

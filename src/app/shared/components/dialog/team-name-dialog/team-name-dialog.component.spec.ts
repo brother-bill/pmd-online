@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Subject } from 'rxjs';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -14,6 +12,7 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { checkTeamName } from '../../../lib/team/team-name';
 import { TeamNameDialogComponent, openTeamNameDialog } from './team-name-dialog.component';
 import type { TeamNameDialogData } from './team-name-dialog.component';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The team-name dialog, rendered against the REAL en.json: a labelled form
@@ -22,21 +21,9 @@ import type { TeamNameDialogData } from './team-name-dialog.component';
  * Talk's on-screen keyboard under an input claim.
  */
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 const transStub = {
     instant: (key: string, params?: Record<string, unknown>) =>
-        lookup(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? `{{${name}}}`)),
+        enText(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? `{{${name}}}`)),
 };
 
 interface Claim {
@@ -122,7 +109,7 @@ describe('TeamNameDialogComponent', () => {
     it('is a labelled form: the field is named, described, capped, and Save submits it', () => {
         const { el, field } = render({ mode: 'rename', current: 'Team Charm' });
         const label = el.querySelector('label')!;
-        expect(label.textContent!.trim()).toBe(lookup('story.team_name.label'));
+        expect(label.textContent!.trim()).toBe(enText('story.team_name.label'));
         expect(label.getAttribute('for')).toBe(field().id);
         expect(field().value).toBe('Team Charm');
         expect(field().getAttribute('maxlength')).toBe('32');
@@ -131,7 +118,7 @@ describe('TeamNameDialogComponent', () => {
         expect(describedBy).toContain(el.querySelector('.error')!.id);
         expect(el.querySelector('form')!.contains(el.querySelector('button.save'))).toBe(true);
         expect(el.querySelector('button.save')!.getAttribute('type')).toBe('submit');
-        expect(el.querySelector('h2.title')!.textContent!.trim()).toBe(lookup('story.team_name.title_rename'));
+        expect(el.querySelector('h2.title')!.textContent!.trim()).toBe(enText('story.team_name.title_rename'));
     });
 
     it('saves a new name through the service and closes with it', async () => {
@@ -157,12 +144,12 @@ describe('TeamNameDialogComponent', () => {
         expect(field().getAttribute('aria-invalid')).toBeNull();
 
         await submit();
-        expect(error().textContent).toContain(lookup('story.team_name.refusal.empty'));
+        expect(error().textContent).toContain(enText('story.team_name.refusal.empty'));
         expect(field().getAttribute('aria-invalid')).toBe('true');
         expect(document.activeElement === field() || !field().isConnected).toBe(true);
 
         type('Team Fuck');
-        expect(error().textContent).toContain(lookup('story.team_name.refusal.filtered'));
+        expect(error().textContent).toContain(enText('story.team_name.refusal.filtered'));
         await submit();
         expect(renames).toEqual([]);
         expect(close).not.toHaveBeenCalled();
@@ -186,7 +173,7 @@ describe('TeamNameDialogComponent', () => {
         );
         type('Team Razor');
         await submit();
-        expect(error().textContent).toContain(lookup('story.team_name.saveFailed'));
+        expect(error().textContent).toContain(enText('story.team_name.saveFailed'));
         expect(close).not.toHaveBeenCalled();
         expect(reported).toEqual(['TeamNameDialog.rename']);
     });
@@ -194,7 +181,7 @@ describe('TeamNameDialogComponent', () => {
     describe('the one-time prompt', () => {
         it('offers to keep the default, and any way out answers it', () => {
             const { el, fixture, close, teamNames } = render({ mode: 'first', current: 'Rescue Team' });
-            expect(el.querySelector('h2.title')!.textContent!.trim()).toBe(lookup('story.team_name.title_first'));
+            expect(el.querySelector('h2.title')!.textContent!.trim()).toBe(enText('story.team_name.title_first'));
             const keep = el.querySelector<HTMLButtonElement>('button.dismiss')!;
             expect(keep.textContent!.trim()).toBe('Keep "Rescue Team"');
             keep.click();

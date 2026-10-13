@@ -350,17 +350,21 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
 
     it('never rolls a gated piece into the Wares stock, over a year of days, tiers and refreshes', () => {
         let rolled = 0;
+        // Collected, then asserted once: an `expect` per rolled piece was
+        // most of this test's time, and the list names every day that slipped.
+        const slipped: string[] = [];
         for (let d = 0; d < 366; d++) {
             for (const tier of [0, 20]) {
                 for (const refresh of [0, 1]) {
                     for (const entry of dailyShopStock(dayKey(d), tier, 'wares', refresh)) {
                         rolled++;
-                        expect(isCraftGated('furniture', entry.itemKey), `${dayKey(d)}: ${entry.itemKey}`).toBe(false);
-                        expect(CRAFT_RECIPES.some(recipe => recipe.output.id === entry.itemKey), entry.itemKey).toBe(false);
+                        if (isCraftGated('furniture', entry.itemKey)) slipped.push(`${dayKey(d)}: ${entry.itemKey} is gated`);
+                        if (CRAFT_RECIPES.some(recipe => recipe.output.id === entry.itemKey)) slipped.push(`${dayKey(d)}: ${entry.itemKey} is crafted`);
                     }
                 }
             }
         }
+        expect(slipped).toEqual([]);
         expect(rolled).toBeGreaterThan(0);
     });
 

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { enNode } from '../../../../testing/en-pack';
 
 /**
  * Solo Team Talk in the square: what it says, and where its bubble goes.
@@ -64,10 +65,9 @@ describe('the square hangs a solo line over your own Pokemon, crisply', () => {
 });
 
 describe('the solo chat copy says who hears you, and how to be heard', () => {
-    const en = JSON.parse(read('public/i18n/en.json')) as {
-        story: { chat: Record<string, unknown> & { teamtalk: Record<string, string> } };
+    const chat = enNode('story.chat') as Record<string, unknown> & {
+        teamtalk: Record<string, string>;
     };
-    const chat = en.story.chat;
 
     it('names the solo state on the pill, before anything is opened', () => {
         expect(chat['openNoParty']).toMatch(/talking to yourself/i);

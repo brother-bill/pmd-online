@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
@@ -8,6 +6,7 @@ import { BALANCE } from '../../../config/balance.config';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../lib/pokemon-data';
 import { StatusPanelDialogComponent } from './status-panel-dialog.component';
 import type { StatusPanelData } from './status-panel-dialog.component';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The Status panel, rendered against the REAL en.json — so a row whose key
@@ -21,23 +20,9 @@ import type { StatusPanelData } from './status-panel-dialog.component';
  * showing up with its own contribution.
  */
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(path => join(process.cwd(), path))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 const transStub = {
     instant: (key: string, params?: Record<string, unknown>) =>
-        lookup(key).replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
+        enText(key).replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
             String(params?.[name] ?? `{{${name}}}`),
         ),
 };
@@ -98,7 +83,7 @@ describe('the Status panel', () => {
         const { fixture, text } = render(LEADER);
         try {
             expect(text()).toContain('Speed level 2');
-            expect(text()).toContain(lookup('story.status.speed.double'));
+            expect(text()).toContain(enText('story.status.speed.double'));
         } finally {
             fixture.destroy();
         }
@@ -112,7 +97,7 @@ describe('the Status panel', () => {
         const { fixture, text } = render(slow);
         try {
             expect(text()).toContain('Speed level ½');
-            expect(text()).toContain(lookup('story.status.speed.half'));
+            expect(text()).toContain(enText('story.status.speed.half'));
         } finally {
             fixture.destroy();
         }
@@ -134,7 +119,7 @@ describe('the Status panel', () => {
             expect(body).toContain(`${BALANCE.damagingWeatherDamage} HP every`);
             // Ability: its own PMD description, not a placeholder.
             expect(body).toContain('Blaze');
-            expect(body).not.toContain(lookup('story.status.ability.unknown'));
+            expect(body).not.toContain(enText('story.status.ability.unknown'));
         } finally {
             fixture.destroy();
         }
@@ -163,9 +148,9 @@ describe('the Status panel', () => {
             const body = text();
             expect(body).toContain('Bulbasaur');
             expect(body).toContain('Power Band');
-            expect(body).not.toContain(lookup('story.status.section.stages'));
-            expect(body).not.toContain(lookup('story.status.section.speed'));
-            expect(body).not.toContain(lookup('story.status.source.weather'));
+            expect(body).not.toContain(enText('story.status.section.stages'));
+            expect(body).not.toContain(enText('story.status.section.speed'));
+            expect(body).not.toContain(enText('story.status.source.weather'));
         } finally {
             fixture.destroy();
         }

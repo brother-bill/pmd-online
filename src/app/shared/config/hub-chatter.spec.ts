@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
     HUB_CAST,
     HUB_CHATTER,
@@ -12,6 +10,7 @@ import {
     suppressedChatterIds,
 } from './hub-chatter';
 import type { ChatterDef, ChatterState, HubCastId } from './hub-chatter';
+import { enNode } from '../../../testing/en-pack';
 
 /** Everyone present, nothing done, no rank — the blank town. */
 function state(overrides: Partial<ChatterState> = {}): ChatterState {
@@ -271,27 +270,15 @@ describe('hub-chatter — content', () => {
     });
 
     it('the whole seed pool is in en.json, cast names included', () => {
-        const path = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-            .map(p => join(process.cwd(), p))
-            .find(existsSync);
-        const en = JSON.parse(readFileSync(path!, 'utf-8')) as Record<string, unknown>;
-        const lookup = (key: string): unknown =>
-            key
-                .split('.')
-                .reduce<unknown>(
-                    (node, part) => (node as Record<string, unknown> | undefined)?.[part],
-                    en,
-                );
-
         for (const member of HUB_CAST) {
-            expect(typeof lookup(`${member.keyBase}.name`)).toBe('string');
+            expect(typeof enNode(`${member.keyBase}.name`)).toBe('string');
         }
         for (const entry of HUB_CHATTER) {
             for (const key of chatterLineKeys(entry)) {
-                expect(typeof lookup(key)).toBe('string');
+                expect(typeof enNode(key)).toBe('string');
             }
             // …and no stray extra lines the config would never reach
-            const subtree = lookup(entry.keyBase) as Record<string, unknown>;
+            const subtree = enNode(entry.keyBase) as Record<string, unknown>;
             expect(Object.keys(subtree).length).toBe(entry.lines);
         }
     });

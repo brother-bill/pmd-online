@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -11,6 +9,7 @@ import type { WikiCommentWrite } from './wiki-comments.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { PatchNotesService } from '../wiki-patch-notes/patch-notes.service';
+import { enText } from '../../../../testing/en-pack';
 
 /**
  * The wiki's comment section (owner, 2026-09-21).
@@ -27,25 +26,11 @@ import { PatchNotesService } from '../wiki-patch-notes/patch-notes.service';
  * component header says why.
  */
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(path => join(process.cwd(), path))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 /** Minimal ngx-translate stand-in: real en.json strings, `{{x}}` params. */
 const transStub = {
     getCurrentLang: () => 'en',
     instant: (key: string, params?: Record<string, unknown>) =>
-        lookup(key).replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
+        enText(key).replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
             String(params?.[name] ?? `{{${name}}}`),
         ),
 };
@@ -192,7 +177,7 @@ function button(
 }
 
 function buttons(host: HTMLElement, key: string): HTMLButtonElement[] {
-    const label = lookup(key);
+    const label = enText(key);
     return [...host.querySelectorAll<HTMLButtonElement>('button')].filter(
         element => element.textContent!.trim() === label,
     );
@@ -243,7 +228,7 @@ describe('WikiCommentsComponent', () => {
         it('says the list is empty rather than showing nothing at all', async () => {
             const fixture = await render(serviceStub());
             expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-                lookup('story.wiki.comments.empty'),
+                enText('story.wiki.comments.empty'),
             );
         });
 
@@ -272,7 +257,7 @@ describe('WikiCommentsComponent', () => {
             const listComments = vi.fn(async () => null);
             const fixture = await render(serviceStub({ listComments }));
             const host = fixture.nativeElement as HTMLElement;
-            expect(host.textContent).toContain(lookup('story.wiki.comments.unreachable'));
+            expect(host.textContent).toContain(enText('story.wiki.comments.unreachable'));
             button(host, 'story.wiki.comments.retry').click();
             await flush(fixture);
             expect(listComments).toHaveBeenCalledTimes(2);
@@ -489,7 +474,7 @@ describe('WikiCommentsComponent', () => {
             // Labelled by wrapping, so the control has a name without an id
             // contract between two elements.
             expect(box.closest('label')!.textContent).toContain(
-                lookup('story.wiki.comments.compose.label'),
+                enText('story.wiki.comments.compose.label'),
             );
             expect(box.getAttribute('aria-describedby')).toBe('wiki-comment-counter');
 
@@ -520,7 +505,7 @@ describe('WikiCommentsComponent', () => {
             expect(host.querySelector('.author')!.textContent).toBe('You');
             expect(host.querySelector<HTMLTextAreaElement>('#wiki-comment-body')!.value).toBe('');
             const live = host.querySelector('[role="status"]')!;
-            expect(live.textContent).toContain(lookup('story.wiki.comments.posted'));
+            expect(live.textContent).toContain(enText('story.wiki.comments.posted'));
         });
 
         it('shows Edit and Delete on my comments only, and delete asks first', async () => {
@@ -547,7 +532,7 @@ describe('WikiCommentsComponent', () => {
 
             button(host, 'story.wiki.comments.delete').click();
             fixture.detectChanges();
-            expect(host.textContent).toContain(lookup('story.wiki.comments.deleteConfirm'));
+            expect(host.textContent).toContain(enText('story.wiki.comments.deleteConfirm'));
             expect(deleteComment).not.toHaveBeenCalled();
 
             button(host, 'story.wiki.comments.deleteYes').click();
@@ -559,7 +544,7 @@ describe('WikiCommentsComponent', () => {
             ]);
             expect(host.querySelectorAll('article.comment')).toHaveLength(1);
             expect(host.querySelector('[role="status"]')!.textContent).toContain(
-                lookup('story.wiki.comments.removed'),
+                enText('story.wiki.comments.removed'),
             );
             // The pressed control went with the comment; focus did not drop
             // to <body>.
@@ -678,7 +663,7 @@ describe('WikiCommentsComponent', () => {
 
             expect(editComment).toHaveBeenCalledWith(mine.id, 'First');
             expect(host.querySelector('.body')!.textContent).toContain('First');
-            expect(host.textContent).toContain(lookup('story.wiki.comments.editedFlag'));
+            expect(host.textContent).toContain(enText('story.wiki.comments.editedFlag'));
         });
     });
 
@@ -786,7 +771,7 @@ describe('WikiCommentsComponent', () => {
                 transStub.instant('story.wiki.comments.hideReplies', { count: 1 }),
             );
             expect(host.querySelector('[role="status"]')!.textContent).toContain(
-                lookup('story.wiki.comments.replyPosted'),
+                enText('story.wiki.comments.replyPosted'),
             );
         });
     });
@@ -795,7 +780,7 @@ describe('WikiCommentsComponent', () => {
         function patchSelect(host: HTMLElement): HTMLSelectElement {
             const select = host.querySelector<HTMLSelectElement>('select')!;
             const label = host.querySelector(`label[for="${select.id}"]`)!;
-            expect(label.textContent!.trim()).toBe(lookup('story.wiki.comments.filter.label'));
+            expect(label.textContent!.trim()).toBe(enText('story.wiki.comments.filter.label'));
             return select;
         }
 
@@ -808,7 +793,7 @@ describe('WikiCommentsComponent', () => {
             const host = (await render(serviceStub())).nativeElement as HTMLElement;
             const options = [...patchSelect(host).options];
             expect(options.map(o => o.value)).toEqual(['', ...RELEASES.map(r => r.tag)]);
-            expect(options[0].textContent!.trim()).toBe(lookup('story.wiki.comments.filter.all'));
+            expect(options[0].textContent!.trim()).toBe(enText('story.wiki.comments.filter.all'));
             expect(options[0].selected).toBe(true);
             expect(options[2].textContent).toContain('Calmer dialog openings');
             expect(options[2].textContent).toContain('2026.09.04+37431dc');
@@ -874,7 +859,7 @@ describe('WikiCommentsComponent', () => {
             const host = fixture.nativeElement as HTMLElement;
             choose(patchSelect(host), '2026.09.04+37431dc');
             await flush(fixture);
-            expect(host.textContent).toContain(lookup('story.wiki.comments.emptyPatch'));
+            expect(host.textContent).toContain(enText('story.wiki.comments.emptyPatch'));
         });
 
         it('wears the author’s game version as a chip on a root, and names it for a screen reader', async () => {
@@ -908,7 +893,7 @@ describe('WikiCommentsComponent', () => {
             );
             expect(chips[0].textContent).toContain('v2026.09.23+a1b2c3d');
             expect(chips[0].querySelector('.visually-hidden')!.textContent!.trim()).toBe(
-                lookup('story.wiki.comments.versionLabel'),
+                enText('story.wiki.comments.versionLabel'),
             );
         });
 
@@ -929,7 +914,7 @@ describe('WikiCommentsComponent', () => {
 
             expect(host.querySelectorAll('.author')).toHaveLength(0);
             expect(host.querySelector('[role="status"]')!.textContent).toContain(
-                lookup('story.wiki.comments.postedElsewhere'),
+                enText('story.wiki.comments.postedElsewhere'),
             );
         });
     });
@@ -973,7 +958,7 @@ describe('WikiCommentsComponent', () => {
             await flush(fixture);
 
             expect(host.querySelector('[role="status"]')!.textContent).toContain(
-                lookup('story.wiki.comments.error.throttled'),
+                enText('story.wiki.comments.error.throttled'),
             );
             // The composer survives a throttle — only the cap retires it.
             expect(host.querySelector<HTMLTextAreaElement>('#wiki-comment-body')!.value).toBe(
@@ -995,7 +980,7 @@ describe('WikiCommentsComponent', () => {
             button(host, 'story.wiki.comments.compose.post').click();
             await flush(fixture);
             expect(host.querySelector('[role="status"]')!.textContent).toContain(
-                lookup('story.wiki.comments.error.html'),
+                enText('story.wiki.comments.error.html'),
             );
         });
     });

@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
@@ -12,6 +10,7 @@ import { fakeDatabaseService } from '../../../../core/services/database/database
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { BALANCE } from '../../../config/balance.config';
 import { ITEM_REGISTRY } from '../../../config/item-registry';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The make-room panel, rendered against the REAL en.json — so a dropped
@@ -25,23 +24,9 @@ import { ITEM_REGISTRY } from '../../../config/item-registry';
  * panel with nothing pressable.
  */
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 const transStub = {
     instant: (key: string, params?: Record<string, unknown>) =>
-        lookup(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
+        enText(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
             String(params?.[name] ?? `{{${name}}}`),
         ),
 };
@@ -112,7 +97,7 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
             transStub.instant('story.grant.noRoom', { n: 1 }),
         );
         expect(fixture.nativeElement.querySelector('.fitness')!.textContent!.trim()).toBe(
-            lookup('story.grant.rowHomeless'),
+            enText('story.grant.rowHomeless'),
         );
         // The anti-soft-lock guarantee: this exit never depends on space.
         const cont = byText(fixture, transStub.instant('story.grant.continueSome', { n: 1 }));
@@ -137,9 +122,9 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
             (el: Element) => el.textContent!.trim(),
         );
         expect(marks).toEqual([
-            lookup('story.grant.rowFits'),
-            lookup('story.grant.rowFits'),
-            lookup('story.grant.rowHomeless'),
+            enText('story.grant.rowFits'),
+            enText('story.grant.rowFits'),
+            enText('story.grant.rowHomeless'),
         ]);
     });
 
@@ -156,14 +141,14 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
 
         // Still there — the first press only asks.
         expect(collections.pmdBag.rows).toHaveLength(TIER1.bagSlots);
-        byText(fixture, lookup('story.grant.confirmYes'))!.click();
+        byText(fixture, enText('story.grant.confirmYes'))!.click();
         await flush(fixture);
 
         expect(collections.pmdBag.rows).toHaveLength(TIER1.bagSlots - 1);
         expect(
             fixture.nativeElement.querySelector('.state')!.textContent,
             'and now the reward fits',
-        ).toContain(lookup('story.grant.roomForAll'));
+        ).toContain(enText('story.grant.roomForAll'));
     });
 
     it('"Keep it" backs out of a discard without destroying anything', async () => {
@@ -172,7 +157,7 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
 
         byText(fixture, transStub.instant('story.grant.throwAway', { n: 4 }))!.click();
         await flush(fixture);
-        byText(fixture, lookup('story.grant.confirmNo'))!.click();
+        byText(fixture, enText('story.grant.confirmNo'))!.click();
         await flush(fixture);
 
         expect(collections.pmdBag.rows).toHaveLength(TIER1.bagSlots);
@@ -182,13 +167,13 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         const { fixture, closed } = render();
         await flush(fixture);
 
-        byText(fixture, lookup('story.grant.leaveRow'))!.click();
+        byText(fixture, enText('story.grant.leaveRow'))!.click();
         await flush(fixture);
         expect(fixture.nativeElement.querySelector('.notice')!.textContent).toContain(
             'Reviver Seed',
         );
 
-        byText(fixture, lookup('story.grant.continueAll'))!.click();
+        byText(fixture, enText('story.grant.continueAll'))!.click();
         expect(closed).toEqual([{ declined: ['g1'] }]);
     });
 
@@ -207,7 +192,7 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         await flush(fixture);
 
         expect(fixture.nativeElement.querySelector('.body')!.textContent).toContain(
-            lookup('story.grant.from.dig'),
+            enText('story.grant.from.dig'),
         );
     });
 
@@ -218,9 +203,9 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         await flush(fixture);
 
         const body = fixture.nativeElement.querySelector('.body')!.textContent;
-        expect(body).toContain(lookup('story.grant.from.harvest'));
+        expect(body).toContain(enText('story.grant.from.harvest'));
         expect(body).toContain('Reviver Seed');
-        expect(body).not.toContain(lookup('story.grant.from.generic'));
+        expect(body).not.toContain(enText('story.grant.from.generic'));
     });
 
     describe('the two storage limits (doc 57)', () => {
@@ -265,7 +250,7 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
             await flush(fixture);
 
             expect(fixture.nativeElement.querySelector('.fitness')!.textContent!.trim()).toBe(
-                lookup('story.grant.rowFits'),
+                enText('story.grant.rowFits'),
             );
             expect(counters(fixture)).toEqual([transStub.instant('capacity.home', { used: 0, max: HOME })]);
         });
@@ -298,20 +283,20 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
             );
             await flush(fixture);
             expect(fixture.nativeElement.querySelector('.fitness')!.textContent!.trim()).toBe(
-                lookup('story.grant.rowHomeless'),
+                enText('story.grant.rowHomeless'),
             );
 
             // One stack short: 51 Wood frees it, one Wood would free nothing.
             byText(fixture, transStub.instant('story.grant.throwAway', { n: 51 }))!.click();
             await flush(fixture);
-            byText(fixture, lookup('story.grant.confirmYes'))!.click();
+            byText(fixture, enText('story.grant.confirmYes'))!.click();
             await flush(fixture);
 
             expect(collections.pmdStorage.rows).toContainEqual(
                 expect.objectContaining({ itemId: 'wood', qty: BALANCE.itemStackCap }),
             );
             expect(fixture.nativeElement.querySelector('.state')!.textContent).toContain(
-                lookup('story.grant.roomForAll'),
+                enText('story.grant.roomForAll'),
             );
         });
     });

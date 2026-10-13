@@ -1,7 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { YardPrizeWallComponent } from './yard-prize-wall.component';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { YardPrizeService } from '../../../../core/services/yard/yard-prize.service';
@@ -9,6 +7,7 @@ import type { YardPurchase } from '../../../../core/services/yard/yard-prize.ser
 import { emptyYardRecords } from '../../../lib/minigames/yard-tickets';
 import type { YardRecords } from '../../../lib/minigames/yard-tickets';
 import { getYardPrize } from '../../../config/yard-prizes';
+import { enInstant } from '../../../../../testing/en-pack';
 
 /**
  * The wall says everything in words: the balance, each price, what stands
@@ -16,21 +15,8 @@ import { getYardPrize } from '../../../config/yard-prizes';
  * behind those words are `yard-prize.service.spec.ts`; this is the text.
  */
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 const transStub = {
-    instant: (key: string, params?: Record<string, unknown>) =>
-        lookup(key).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) => String(params?.[name] ?? '')),
+    instant: (key: string, params?: Record<string, unknown>) => enInstant(key, params),
 };
 
 async function render(ledger: YardRecords, answer?: YardPurchase) {
