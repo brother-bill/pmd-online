@@ -21,21 +21,19 @@ dependencies.
 ### Installing it (operator)
 
 1. Copy `repo_relative.py` to `~/pokemon-assets/pipeline/bin/`.
-2. In `pipeline/bin/snapshot.py`, find the write of
-   `staging/meta/versions.lock.json` and pass the stamp through the function
-   first:
+2. In `pipeline/bin/ingest.sh`, replace the provenance-stamp copy under
+   `# Stamp provenance into staging (uploaded to CDN under meta/)` with:
 
-   ```python
-   from repo_relative import repo_relative_stamp, dumps
-   # …
-   (STAGING / "meta" / "versions.lock.json").write_text(dumps(repo_relative_stamp(stamp)))
+   ```bash
+   python3 "$PIPELINE/bin/repo_relative.py" \
+       < "$PIPELINE/versions.lock.json" > "$STAGING/meta/versions.lock.json"
    ```
 
+   This is the real publication point: `snapshot.py` writes the local
+   baseline; `ingest.sh` copies that baseline into the upload staging tree.
    Only the **staging** copy changes. `pipeline/versions.lock.json`, the
    local baseline that runbook step 0 copies into `pipeline/reports/`, keeps
-   its absolute `root`, because pipeline scripts on that machine may resolve
-   paths through it. This change was written without access to `snapshot.py`,
-   so check that no other code reads `root` from the staged copy.
+   its absolute `root`, because pipeline scripts may resolve paths through it.
 3. Check the result before uploading:
    `grep -n '"root"' pipeline/staging/meta/versions.lock.json` should print `"root": "."`.
 
@@ -59,6 +57,9 @@ This is a write to the production bucket, so it happens only on the owner's go-a
 ## Source font wiring
 
 The real generated credits and wiki source citation now use Pixel Operator.
+The authoritative generated source is
+`src/app/shared/lib/credits/credits.generated.ts`; ownership lanes must name
+that path, not `src/app/shared/config/credits.generated.ts`.
 Regenerate credits with `pnpm run generate:credits` whenever notices change;
 `pnpm run validate:credits` checks that the rendered data matches its sources.
 No external pipeline write is needed for this font wiring.
