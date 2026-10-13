@@ -1,0 +1,127 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { AssetService } from '../../../core/services/asset.service';
+import { ZONE_MANIFEST_PATH, parseZoneManifest, type ZoneManifest } from './zone-manifest';
+import { ZoneManifestService } from './zone-manifest.service';
+
+/**
+ * The zone manifest loader, against a stubbed `fetch`: one request however
+ * many callers, keys read from the manifest (never built from a slug), and
+ * null — not a throw — for every way the file can be missing or wrong.
+ */
+
+function manifest(): ZoneManifest {
+    return {
+        version: '1.0',
+        category: 'zone',
+        count: 3,
+        source: 'test',
+        zones: [
+            {
+                slug: 'wild-plains',
+                name: 'Wild Plains',
+                group: 'Plains',
+                kind: 'friend-area',
+                image: 'feature/zone/wild-plains.png',
+                width: 480,
+                height: 320,
+                sha256: 'a'.repeat(64),
+                source: 'abc1234',
+            },
+            {
+                slug: 'mist-rise-forest',
+                name: 'Mist-Rise Forest',
+                group: 'Western Forest',
+                kind: 'friend-area',
+                image: 'feature/district/forest.png',
+                width: 504,
+                height: 552,
+                sha256: 'b'.repeat(64),
+                source: 'def5678',
+                reuses: 'feature/district/forest.png',
+            },
+            {
+                slug: 'mt-blaze',
+                name: 'Mt. Blaze',
+                group: 'Unique Areas',
+                kind: 'boss-arena',
+                image: 'feature/zone/mt-blaze.png',
+                width: 456,
+                height: 300,
+                sha256: 'c'.repeat(64),
+                source: null,
+            },
+        ],
+    };
+}
+
+function answer(body: unknown, status = 200): Response {
+    return { ok: status < 400, status, json: async () => body } as Response;
+}
+
+function build() {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        providers: [{ provide: AssetService, useValue: { getAssetUrl: (p: string) => `https://cdn.test/${p}` } }],
+    });
+    return { service: TestBed.inject(ZoneManifestService), fetch: fetchMock };
+}
+
+describe('ZoneManifestService', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('fetches the manifest once through AssetService, however many callers ask', async () => {
+        const { service, fetch } = build();
+        fetch.mockResolvedValue(answer(manifest()));
+
+        const [a, b] = await Promise.all([service.entry('wild-plains'), service.imageKey('mt-blaze')]);
+
+        expect(a?.name).toBe('Wild Plains');
+        expect(b).toBe('feature/zone/mt-blaze.png');
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(fetch.mock.calls[0][0]).toBe(`https://cdn.test/${ZONE_MANIFEST_PATH}`);
+    });
+
+    it('answers the key the manifest states — a district reuse is not a feature/zone key', async () => {
+        const { service, fetch } = build();
+        fetch.mockResolvedValue(answer(manifest()));
+
+        expect(await service.imageKey('mist-rise-forest')).toBe('feature/district/forest.png');
+        expect(await service.imageUrl('mist-rise-forest')).toBe('https://cdn.test/feature/district/forest.png');
+    });
+
+    it('answers null for an unknown slug, a 404, a network failure and a malformed file', async () => {
+        let { service, fetch } = build();
+        fetch.mockResolvedValue(answer(manifest()));
+        expect(await service.entry('nowhere')).toBeNull();
+
+        ({ service, fetch } = build());
+        fetch.mockResolvedValue(answer(null, 404));
+        expect(await service.imageUrl('wild-plains')).toBeNull();
+
+        ({ service, fetch } = build());
+        fetch.mockRejectedValue(new Error('offline'));
+        expect(await service.load()).toBeNull();
+
+        ({ service, fetch } = build());
+        fetch.mockResolvedValue(answer({ ...manifest(), zones: [{ slug: 'x' }] }));
+        expect(await service.load()).toBeNull();
+    });
+});
+
+describe('parseZoneManifest', () => {
+    it('accepts what the pipeline writes', () => {
+        expect(parseZoneManifest(manifest())?.zones).toHaveLength(3);
+    });
+
+    it('rejects a wrong category, a count that disagrees, a duplicate slug and an unknown kind', () => {
+        expect(parseZoneManifest({ ...manifest(), category: 'objects' })).toBeNull();
+        expect(parseZoneManifest({ ...manifest(), count: 4 })).toBeNull();
+        const m = manifest();
+        expect(parseZoneManifest({ ...m, zones: [m.zones[0], m.zones[0], m.zones[2]] })).toBeNull();
+        expect(parseZoneManifest({ ...m, zones: [{ ...m.zones[0], kind: 'dungeon' }, m.zones[1], m.zones[2]] })).toBeNull();
+        expect(parseZoneManifest({ ...m, zones: [{ ...m.zones[0], width: 0 }, m.zones[1], m.zones[2]] })).toBeNull();
+    });
+});
