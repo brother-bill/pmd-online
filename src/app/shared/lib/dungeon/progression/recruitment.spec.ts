@@ -1,5 +1,6 @@
 import {
     bossRecruitChance,
+    bossRecruitRoll,
     recruitBase,
     recruitLevelBand,
     wildRecruitChance,
@@ -83,5 +84,56 @@ describe('recruitment — EoS rates', () => {
     it('boss recruitment still caps at 40%', () => {
         expect(bossRecruitChance()).toBe(0.2);
         expect(bossRecruitChance({ rankBonus: 0.05, itemBonus: 0.5 })).toBe(0.4);
+    });
+});
+
+describe('bossRecruitRoll — the shared boss revisit roll (#1958)', () => {
+    it('is a pure function of the run seed and the dungeon: host and peer draw the same number', () => {
+        for (const seed of [0, 1, -7, 2_147_483_646, 918_273_645]) {
+            const host = bossRecruitRoll(seed, 'tiny-woods');
+            const peer = bossRecruitRoll(seed, 'tiny-woods');
+            expect(peer).toBe(host);
+            expect(host).toBeGreaterThanOrEqual(0);
+            expect(host).toBeLessThan(1);
+        }
+    });
+
+    it('a different dungeon on the same seed is its own roll', () => {
+        const rolls = new Set(
+            ['tiny-woods', 'thunderwave-cave', 'mt-steel', 'sinister-woods'].map(id =>
+                bossRecruitRoll(424242, id),
+            ),
+        );
+        expect(rolls.size).toBe(4);
+    });
+
+    it('keeps the odds: over fresh run seeds the offer rate is bossRecruitChance', () => {
+        // Run seeds are minted by freshSeed: [0, 2^31 - 1). A fixed LCG over
+        // that range keeps the sample reproducible.
+        const N = 40_000;
+        let s = 12345;
+        const seeds: number[] = [];
+        for (let i = 0; i < N; i++) {
+            s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+            seeds.push(s);
+        }
+        for (const mods of [{}, { rankBonus: 0.05 }, { friendBowBonus: 0.1 }, { rankBonus: 0.05, itemBonus: 0.5 }]) {
+            const p = bossRecruitChance(mods);
+            const hits = seeds.filter(seed => bossRecruitRoll(seed, 'tiny-woods') < p).length;
+            // 4 sigma of a binomial at N = 40k is under 1 percentage point
+            const sigma = Math.sqrt((p * (1 - p)) / N);
+            expect(Math.abs(hits / N - p)).toBeLessThan(4 * sigma);
+        }
+    });
+
+    it('is spread evenly across [0, 1)', () => {
+        const buckets = new Array<number>(10).fill(0);
+        const N = 20_000;
+        for (let i = 0; i < N; i++) {
+            buckets[Math.floor(bossRecruitRoll(i * 2654435761, 'mt-steel') * 10)]++;
+        }
+        for (const count of buckets) {
+            expect(Math.abs(count - N / 10)).toBeLessThan(N / 10 * 0.08);
+        }
     });
 });
