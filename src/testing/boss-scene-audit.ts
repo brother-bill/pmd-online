@@ -12,13 +12,20 @@
  * - the camera's answer — `frameCast` / `frameSpeaker` with the shipped
  *   `BALANCE.bossSceneCamera` and `dungeonZoom.base`;
  * - the story box's place on the page — `estimateStoryBoxCovers`, from the
- *   dialog's own authored numbers and `computeUiScaleVars`;
+ *   dialog's own authored numbers and `computeUiScaleVars`; on a phone
+ *   (`isPhoneLayout`, the arithmetic twin of `UI_PHONE_LAYOUT_QUERY`) the
+ *   compact box, and no HUD corners at all, since a phone folds them for
+ *   the scene (`PhoneLayoutService.hudFolded`);
+ * - the co-op settle — every party member on its combat slot
+ *   (`arenaSlotsAround`, the formation `settleBossFormation` warps the hero
+ *   onto), framed by `frameSettled` for the hero on EACH slot in turn;
  * - the canvas's box on each screen — the rules in phaser-game.component
  *   (`deviceGameWidth`, the touch portrait/landscape containers, FIT).
  *
  * What is MODELLED, because measuring it needs a browser: the story box's
- * height (a two-line box — `BALANCE.bossSceneCamera.storyBoxDesignPx`; the
- * live scene re-measures the real one) and the HUD's two top corners
+ * height (a two-line box — `BALANCE.bossSceneCamera.storyBoxDesignPx`, or a
+ * phone's one-line `compactStoryBoxDesignPx`; the live scene re-measures the
+ * real one) and the HUD's two top corners
  * (`HUD_TOP_LEFT_DESIGN` / `HUD_TOP_RIGHT_DESIGN` below, design px; the
  * live scene measures the real elements). A party member's frame is the
  * roster's median Idle frame.
@@ -27,17 +34,26 @@
 import { BALANCE } from '../app/shared/config/balance.config';
 import { DUNGEON_REGISTRY } from '../app/shared/config/dungeon-registry';
 import { DungeonConfig, tileToWorld } from '../app/shared/config/dungeon.config';
-import { computeUiScaleVars } from '../app/shared/config/ui-scale.config';
-import { buildBossArena } from '../app/shared/lib/dungeon/boss/boss-arena-builder';
+import { computeUiScaleVars, isPhoneLayout } from '../app/shared/config/ui-scale.config';
+import { arenaSlotsAround, buildBossArena } from '../app/shared/lib/dungeon/boss/boss-arena-builder';
 import {
     bossCutsceneCenter,
     bossCutsceneFlanks,
     bossCutsceneTile,
 } from '../app/shared/lib/dungeon/boss/boss-cutscene-staging';
-import type { CameraFraming, CanvasBox, Cover, FramingView, Rect } from '../app/shared/lib/dungeon/cutscene/cutscene-framing';
+import type {
+    CameraFraming,
+    CanvasBox,
+    Cover,
+    FramingTuning,
+    FramingView,
+    Rect,
+    SettledShot,
+} from '../app/shared/lib/dungeon/cutscene/cutscene-framing';
 import {
     cssToViewRect,
     frameCast,
+    frameSettled,
     frameSpeaker,
     legibleMinZoom,
     rectAround,
@@ -124,9 +140,13 @@ function hudCovers(canvas: CanvasBox, uiScale: number): CssRect[] {
     return [left, right];
 }
 
-/** The camera's view on `screen`, with the HUD and the story box over it. */
+/**
+ * The camera's view on `screen`, with the HUD and the story box over it — on
+ * a phone, the compact box and no HUD (both `PhoneLayoutService`'s doing).
+ */
 export function auditView(screen: AuditScreen): FramingView & { cssPerViewPx: number } {
     const { gameWidth, canvas } = stageScreen(screen);
+    const phone = isPhoneLayout(screen.width, screen.height);
     const vars = computeUiScaleVars(canvas.width, canvas.height);
     const magnification = Number(vars['--ui-magnification']);
     const uiScale = Number(vars['--ui-scale']);
@@ -136,8 +156,8 @@ export function auditView(screen: AuditScreen): FramingView & { cssPerViewPx: nu
             return at ? [{ ...at, edge }] : [];
         });
     const covers = [
-        ...view(hudCovers(canvas, uiScale), 'top'),
-        ...view(estimateStoryBoxCovers(screen.width, screen.height, magnification), 'bottom'),
+        ...(phone ? [] : view(hudCovers(canvas, uiScale), 'top')),
+        ...view(estimateStoryBoxCovers(screen.width, screen.height, magnification, { compact: phone }), 'bottom'),
     ];
     return { width: gameWidth, height: GAME_HEIGHT, covers, cssPerViewPx: canvas.height / GAME_HEIGHT };
 }
@@ -156,7 +176,17 @@ export interface FloorFraming {
     zoom: number | null;
     /** The boss is on screen and clear of every cover while it speaks. */
     bossVisible: boolean;
+    /**
+     * The white clears on the settled formation: the least the camera could
+     * hold over every slot the hero may be warped to (`cast` beats `pair`
+     * beats `hero`; the lowest zoom among those), `"pair 4"`.
+     */
+    settled: string;
+    /** Formation slots (party rank) where the hero would land off-frame or under a cover. */
+    heroHiddenSlots: number[];
 }
+
+const SHOT_ORDER: readonly SettledShot[] = ['cast', 'pair', 'hero'];
 
 /** Stage `bossDexNo`'s scene and frame it the way `BossSceneCamera` does. */
 export function frameFloor(
@@ -176,16 +206,40 @@ export function frameFloor(
     const boss = body(bossTile, bossFrame);
     const cast = [boss, ...tiles.map(t => body(t, partyFrame))];
     const tuning = BALANCE.bossSceneCamera;
-    const whole = frameCast(cast, view, {
+    const framing: FramingTuning = {
         baseZoom: BALANCE.dungeonZoom.base,
         minZoom: legibleMinZoom(tuning.minZoom, tuning.minTileCssPx, DungeonConfig.TILE.TILE_SIZE, cssPerViewPx),
         zoomStep: tuning.zoomStep,
         marginPx: tuning.marginPx,
-    });
+    };
+    const whole = frameCast(cast, view, framing);
     if (!whole) throw new Error('an empty cast');
     // The pan fallback: what the screen shows while the BOSS speaks.
     const shown: CameraFraming = whole.fits ? whole : frameSpeaker(boss, view, whole.zoom, tuning.marginPx);
-    return { zoom: whole.fits ? whole.zoom : null, bossVisible: rectInClearView(boss, shown, view) };
+
+    // The settle: everyone on a combat slot, and the hero on each in turn
+    // (which slot is ours depends on the party's sorted ids).
+    const slots = arenaSlotsAround(arena, center).slice(0, partySize);
+    const formation = slots.map(t => body(t, partyFrame));
+    const rankOf = (shot: SettledShot) => SHOT_ORDER.indexOf(shot);
+    let worst: { shot: SettledShot; zoom: number } | null = null;
+    const heroHiddenSlots: number[] = [];
+    for (const [rank, hero] of formation.entries()) {
+        const settled = frameSettled(formation, boss, hero, view, framing);
+        if (!settled || !rectInClearView(hero, settled, view)) heroHiddenSlots.push(rank);
+        if (!settled) continue;
+        const worse =
+            !worst ||
+            rankOf(settled.shot) > rankOf(worst.shot) ||
+            (settled.shot === worst.shot && settled.zoom < worst.zoom);
+        if (worse) worst = { shot: settled.shot, zoom: settled.zoom };
+    }
+    return {
+        zoom: whole.fits ? whole.zoom : null,
+        bossVisible: rectInClearView(boss, shown, view),
+        settled: worst ? `${worst.shot} ${worst.zoom}` : 'none',
+        heroHiddenSlots,
+    };
 }
 
 /** A floor's row in the committed report. */
@@ -198,6 +252,12 @@ export interface FloorReport {
      * the legibility floor and the camera goes to each speaker instead.
      */
     screens: Record<string, string>;
+    /**
+     * Per screen name, what the white clears on once the party stands on its
+     * combat slots (`frameSettled`), one cell per party size:
+     * `"x1 cast 4 · x5 cast 3.5 · x8 pair 4"`.
+     */
+    settled: Record<string, string>;
 }
 
 export interface BossSceneReport {
@@ -207,6 +267,8 @@ export interface BossSceneReport {
     unchecked: string[];
     /** `dungeon @ screen x party` where the boss is NOT visible while speaking. */
     bossHidden: string[];
+    /** `dungeon @ screen x party slot k` where the settled hero would land out of shot. */
+    heroHidden: string[];
 }
 
 /** `dungeon @ screen x party` wherever the cast does not fit and the camera pans. */
@@ -225,22 +287,28 @@ export function pansIn(report: BossSceneReport): string[] {
 export function auditBossScenes(sizes: SpriteFrameSizes): BossSceneReport {
     const partyFrame = medianIdleFrame(sizes);
     const views = AUDIT_SCREENS.map(screen => ({ screen, view: auditView(screen) }));
-    const report: BossSceneReport = { checked: [], unchecked: [], bossHidden: [] };
+    const report: BossSceneReport = { checked: [], unchecked: [], bossHidden: [], heroHidden: [] };
     for (const def of DUNGEON_REGISTRY) {
         const frames = sizes.sprites[String(def.boss.dexNo).padStart(4, '0')];
         if (!frames) {
             report.unchecked.push(`${def.id} (${def.boss.species})`);
             continue;
         }
-        const row: FloorReport = { dungeon: def.id, boss: def.boss.species, screens: {} };
+        const row: FloorReport = { dungeon: def.id, boss: def.boss.species, screens: {}, settled: {} };
         for (const { screen, view } of views) {
             const cells: string[] = [];
+            const settled: string[] = [];
             for (const size of AUDIT_PARTY_SIZES) {
                 const result = frameFloor(def.boss.count ?? 1, frames.idle, partyFrame, size, view, view.cssPerViewPx);
                 cells.push(`x${size} ${result.zoom === null ? 'pans' : result.zoom}`);
+                settled.push(`x${size} ${result.settled}`);
                 if (!result.bossVisible) report.bossHidden.push(`${def.id} @ ${screen.name} x ${size}`);
+                for (const rank of result.heroHiddenSlots) {
+                    report.heroHidden.push(`${def.id} @ ${screen.name} x ${size} slot ${rank}`);
+                }
             }
             row.screens[screen.name] = cells.join(' · ');
+            row.settled[screen.name] = settled.join(' · ');
         }
         report.checked.push(row);
     }

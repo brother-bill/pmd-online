@@ -1,6 +1,7 @@
 import { InputDeviceService } from './core/services/input/input-device.service';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { RouterModule } from '@angular/router';
+import { DOCUMENT } from '@angular/common';
+import { Router, RouterModule } from '@angular/router';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from './core/services/asset.service';
 import { TestApiService } from './core/services/test-api/test-api.service';
@@ -9,6 +10,8 @@ import { SaveConflictHostService } from './core/services/sync/save-conflict-host
 import { SaveDatabaseFailureHostService } from './core/services/database/save-database-failure-host.service';
 import { VaultWithdrawalService } from './core/services/market/vault-withdrawal.service';
 import { LibApiAvailabilityBannerComponent } from '@singularity/ngx-ui';
+import { OWNS_BOOT_SPLASH, retireBootSplash } from './core/boot/boot-splash';
+import { prefersReducedMotion } from './shared/lib/motion/reduced-motion';
 
 @Component({
     imports: [RouterModule, LibApiAvailabilityBannerComponent],
@@ -24,6 +27,8 @@ export class AppComponent {
     private homeVisits = inject(HomeVisitStore);
     private saveConflicts = inject(SaveConflictHostService);
     private saveDatabaseFailures = inject(SaveDatabaseFailureHostService);
+    private router = inject(Router);
+    private document = inject(DOCUMENT);
 
     title = 'pmd-online';
 
@@ -49,5 +54,17 @@ export class AppComponent {
         // closed mid-withdrawal) are finished at boot as well as at the Post,
         // once the save reconciliation above has settled (doc 24 §3.5).
         inject(VaultWithdrawalService).recoverOnBoot();
+    }
+
+    /**
+     * The pre-boot splash is the game's loading screen, and the game's
+     * preloader retires it. A first page that is not the game (the wiki)
+     * retires it here instead, or it would open underneath it.
+     */
+    protected onRouteActivate(): void {
+        let route = this.router.routerState.snapshot.root;
+        while (route.firstChild) route = route.firstChild;
+        if (route.data[OWNS_BOOT_SPLASH]) return;
+        retireBootSplash(this.document, { reducedMotion: prefersReducedMotion() });
     }
 }

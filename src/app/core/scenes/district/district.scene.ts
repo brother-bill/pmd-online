@@ -1,7 +1,8 @@
 import type { DistrictWorldArt } from './district-descriptor';
 import { DistrictLighting, DistrictLightingVisit } from './district-lighting';
 import { TownLightingService } from '../../services/town-lighting/town-lighting.service';
-import type { LightingProfile, LightingTarget, LightingRegistration } from '../../../shared/lib/lighting/lighting.types';
+import type { LightingFrame, LightingProfile, LightingTarget, LightingRegistration } from '../../../shared/lib/lighting/lighting.types';
+import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { setPokemonBaseTint } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
 import { overheadStackFor, type OverheadStack } from '../../../shared/lib/chat/overhead-stack';
@@ -41,6 +42,8 @@ import {
 } from '../../../shared/config/sprite-animation-sets';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { RewardSceneStaging } from '../../../shared/lib/story/reward-scene';
+import type { RewardSceneHost } from '../../services/story/reward-scene.service';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import type { StoryMoment } from '../../../shared/lib/story/campaign';
@@ -179,7 +182,7 @@ export interface DistrictInteractableBody extends DistrictStationNpc {
  * and a walker loaded scoped to the leader's own moves) are descriptor flags
  * and hooks here rather than a fourth copy of the plumbing over there.
  */
-export abstract class DistrictScene extends BaseScene {
+export abstract class DistrictScene extends BaseScene implements RewardSceneHost {
     protected readonly inputDevice = inject(InputDeviceService);
 
     protected readonly assetService = inject(AssetService);
@@ -487,6 +490,18 @@ export abstract class DistrictScene extends BaseScene {
             : undefined;
     }
     protected resumeOutdoorLighting(): void { this.districtLighting?.resume(); }
+    /**
+     * The lighting ON SCREEN now, baked — the map's own, or the one a subclass
+     * adopted while staging (the home room's yard pane). Awaiting only the
+     * map's let the yard fade in at daylight and pop to dusk a beat later.
+     */
+    protected outdoorLightingReady(): Promise<void> {
+        return this.districtLighting?.ready() ?? Promise.resolve();
+    }
+    /** The town's light right now, for a scene that only borrows its mood (a room). */
+    protected outdoorLightingFrame(): LightingFrame {
+        return lightingAtTime(this.lightingClock.now(), this.lightingClock.profile({}));
+    }
 
     override async onCreate(data?: object): Promise<void> {
         const currentVisit = this.lightingVisit.begin();
@@ -651,7 +666,7 @@ export abstract class DistrictScene extends BaseScene {
             await this.onDistrictReady();
             if (!alive()) return;
 
-            await lighting?.ready();
+            await this.outdoorLightingReady();
             if (!alive()) return;
             this.cameras.main.setAlpha(1);
             this.cameras.main.fadeIn(400, 0, 0, 0);
@@ -2049,6 +2064,35 @@ export abstract class DistrictScene extends BaseScene {
             this.session.updateLocalStatus({ inCutscene: 0 });
             this.restoreCameraFollow();
         }
+    }
+
+    /**
+     * `RewardSceneHost`: a reward scene (`reward-scene.ts`) staged on this
+     * map, wherever the player stands, through the same entry helper as
+     * every story scene — so input, portraits, the party's `inCutscene` bit
+     * and the camera are handled exactly as they are for those. Null while
+     * another scene holds the stage, or before there is a player to thank;
+     * the service then plays the dialogue-only form.
+     */
+    stageRewardScene<T>(
+        script: StoryScript,
+        portraitDexNos: number[],
+        animations: CutsceneAnimationDecl,
+        play: (staging: RewardSceneStaging) => Promise<T>,
+    ): Promise<T | undefined> | null {
+        if (!this.scene.isActive() || this.cutsceneActive || !this.player?.sprite) return null;
+        const playerSprite = this.player.sprite;
+        return this.runStoryScene(
+            script,
+            portraitDexNos,
+            () =>
+                play({
+                    stage: this.sceneStage!,
+                    director: this.sceneDirector!,
+                    playerSprite,
+                }),
+            animations,
+        );
     }
 
     protected restoreCameraFollow(): void {

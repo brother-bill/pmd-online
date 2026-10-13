@@ -10,7 +10,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { AppComponent } from './app.component';
-import { RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
+import { Component } from '@angular/core';
+import { BOOT_SPLASH_ID, OWNS_BOOT_SPLASH } from './core/boot/boot-splash';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from './core/services/asset.service';
 
@@ -66,5 +68,47 @@ describe('AppComponent', () => {
         const html = readFileSync(join(cwd, 'src/index.html'), 'utf8');
         expect(html).toMatch(/<title>pmd-online<\/title>/);
         expect(html).toContain('<app-root></app-root>');
+    });
+
+    /*
+     * The pre-boot splash covers the page until the game's loading screen
+     * retires it. A first page that is not the game would open under it and
+     * stay there, so the app retires it for any route not flagged as owning it.
+     */
+    describe('pre-boot splash on route activation', () => {
+        @Component({ template: '' })
+        class PageStub {}
+
+        function mountSplash(): HTMLElement {
+            document.body.insertAdjacentHTML('beforeend', `<div id="${BOOT_SPLASH_ID}"></div>`);
+            return document.getElementById(BOOT_SPLASH_ID)!;
+        }
+
+        afterEach(() => document.getElementById(BOOT_SPLASH_ID)?.remove());
+
+        async function navigate(path: string): Promise<void> {
+            const router = TestBed.inject(Router);
+            router.resetConfig([
+                { path: 'wiki', component: PageStub },
+                { path: '', component: PageStub, data: { [OWNS_BOOT_SPLASH]: true } },
+            ]);
+            const fixture = TestBed.createComponent(AppComponent);
+            fixture.detectChanges();
+            await router.navigateByUrl(path);
+            fixture.detectChanges();
+        }
+
+        it('retires it when the first page is not the game', async () => {
+            const splash = mountSplash();
+            await navigate('/wiki');
+            expect(splash.classList.contains('retiring') || !splash.isConnected).toBe(true);
+        });
+
+        it('leaves it for the game, whose loading screen retires it', async () => {
+            const splash = mountSplash();
+            await navigate('/');
+            expect(splash.isConnected).toBe(true);
+            expect(splash.classList.contains('retiring')).toBe(false);
+        });
     });
 });

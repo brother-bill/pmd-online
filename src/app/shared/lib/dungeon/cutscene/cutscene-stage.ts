@@ -98,6 +98,19 @@ export class StageActor {
         return this;
     }
 
+    /** Fade in or out where it stands (the shadow keeps its half). */
+    fadeTo(alpha: number, durationMs: number): Promise<void> {
+        return new Promise<void>(resolve => {
+            this.scene.tweens.add({
+                targets: this.sprite,
+                alpha,
+                duration: durationMs,
+                onComplete: () => resolve(),
+            });
+            this.scene.tweens.add({ targets: this.shadow, alpha: alpha * 0.5, duration: durationMs });
+        });
+    }
+
     destroy(): void {
         this.sprite.destroy();
         this.shadow.destroy();

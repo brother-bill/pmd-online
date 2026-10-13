@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PMD_INFO } from './ui-colours.config';
+import { PMD_GOLD, PMD_INFO } from './ui-colours.config';
 
 /**
  * The guard for the UI-audit colour sweep (docs/audit/2026-09-11-ui-chrome.md
@@ -49,6 +49,10 @@ function token(name: string): string {
 describe('semantic colour tokens (UI audit #9)', () => {
     it('mirrors --pmd-info for canvas text at the same value', () => {
         expect(PMD_INFO).toBe(token('pmd-info'));
+    });
+
+    it('mirrors --pmd-gold for the loading screen at the same value', () => {
+        expect(PMD_GOLD).toBe(token('pmd-gold'));
     });
 
     it.each(['pmd-info', 'pmd-ok', 'pmd-warn'])('spells --%s only in its definition', name => {

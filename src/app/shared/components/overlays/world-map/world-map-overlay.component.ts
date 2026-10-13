@@ -23,7 +23,9 @@ import { RaidScheduleService } from '../../../../core/services/raid/raid-schedul
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { WorldMapArtService } from '../../../../core/services/world-map/world-map-art.service';
+import type { WorldMapArtUrls } from '../../../../core/services/world-map/world-map-art.service';
 import { WorldMapService } from '../../../../core/services/world-map/world-map.service';
+import { BALANCE } from '../../../config/balance.config';
 import type { DungeonDef } from '../../../config/dungeon-registry';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_NAME } from '../../../config/pit-config';
 import { RAID_FLOORS, raidBossLevel, raidEnemyLevel } from '../../../config/raid-config';
@@ -117,6 +119,12 @@ const KEY_DIRECTION: Readonly<Record<string, NavDirection>> = {
     s: 'down',
 };
 
+/**
+ * What one open of the map draws: the loading panel while the painting
+ * decodes, then the painting, or the CSS placeholder when there is none.
+ */
+export type WorldMapArtView = 'loading' | 'ready' | 'fallback';
+
 /** Frames per state in node-frame.png: locked, open, cleared (§4.3). */
 const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 1, cleared: 2 };
 
@@ -174,12 +182,19 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
  *
  * ## Art (§4, §9)
  *
- * Every picture is behind a per-asset load check (WorldMapArtService). Until
- * the owner uploads feature/world-map/ it is all CSS: a two-tone landmass
- * grown from the node positions and a silhouette per state. State is never
- * colour alone (1.4.1): shut is a squat cairn with a notch, open a ring,
- * cleared a ring with a star, current carries a flag — and each is a word
- * in the card and in the button's accessible name.
+ * Every picture is behind a per-asset load check (WorldMapArtService). With
+ * no painting (the CDN down) it is all CSS: a two-tone landmass grown from
+ * the node positions and a silhouette per state. State is never colour alone
+ * (1.4.1): shut is a squat cairn with a notch, open a ring, cleared a ring
+ * with a star, current carries a flag — and each is a word in the card and
+ * in the button's accessible name.
+ *
+ * Each open is ONE picture (`artView`, owner 2026-10-13). While the painting
+ * is still decoding the map is a dim panel with a pulse and no drawing; once
+ * it has, or `BALANCE.worldMapArtWaitMs` runs out, the map appears whole,
+ * from a snapshot of what had decoded by then. Nothing arriving later is
+ * drawn until the next open, so the placeholder is never swapped for the
+ * painting (or an emblem disc for an emblem) under the player's eyes.
  */
 @Component({
     selector: 'app-world-map',
@@ -195,6 +210,7 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
             class="world-map"
             aria-labelledby="world-map-title"
             [class.panel-open]="panelOpen()"
+            [attr.aria-busy]="artView() === 'loading'"
             [style.--map-fit]="fit()">
             <h2 id="world-map-title" class="sr-only">{{ title() }}</h2>
             <!-- The letterbox around the fitted stage. Tapping it is Back,
@@ -202,13 +218,23 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
                  so a near miss on a node never closes the map. -->
             <div class="scrim" (click)="close()"></div>
 
+            @if (artView() === 'loading') {
+            <!-- The painting is still decoding: a dim panel where the map
+                 will be, and nothing drawn on it — never the placeholder
+                 landmass as a first frame (owner, 2026-10-13). -->
+            <div class="stage stage-loading" role="status" [style.transform]="stageTransform()">
+                <span class="loading-pulse" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="sr-only">{{ loadingLabel() }}</span>
+            </div>
+            } @else {
             <!-- ART LAYER: one transform, scale(--map-fit). Decoration only —
                  every fact it draws is also stated in words in the chrome. -->
             <div
                 class="stage"
                 aria-hidden="true"
+                [class.reveal]="revealFade()"
                 [style.transform]="stageTransform()">
-                @if (art.url(artKeys.backdrop); as backdrop) {
+                @if (shown(artKeys.backdrop); as backdrop) {
                 <img class="backdrop" [src]="backdrop" alt="" />
                 } @else {
                 <div class="placeholder-sky"></div>
@@ -231,7 +257,7 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
                     [attr.viewBox]="'0 0 ' + stage.stageW + ' ' + stage.stageH"
                     [attr.width]="stage.stageW"
                     [attr.height]="stage.stageH">
-                    @if (!art.url(artKeys.backdrop)) {
+                    @if (!shown(artKeys.backdrop)) {
                     <!-- The W1 placeholder landmass: a two-tone silhouette
                          grown from the node positions and the roads between
                          them, so the continent is wherever the road is. -->
@@ -280,7 +306,7 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
                     <span class="emblem-placeholder" [style.--hue]="hue(node)">{{
                         glyph(node)
                     }}</span>
-                    } @if (node.current) { @if (art.url(artKeys.markerParty); as flag) {
+                    } @if (node.current) { @if (shown(artKeys.markerParty); as flag) {
                     <img class="flag-art" [src]="flag" alt="" />
                     } @else {
                     <span class="flag"></span>
@@ -293,6 +319,7 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
                  at the fitted coordinates, sized by the font scale. -->
             <ul
                 class="nodes"
+                [class.reveal]="revealFade()"
                 [appPmdCursorList]="nodes()"
                 [pageSize]="nodes().length"
                 arrowsOut="pass-all"
@@ -345,6 +372,7 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
                 class="card"
                 aria-hidden="true"
                 [class.below]="cardPlacement().dock === 'below'"
+                [class.reveal]="revealFade()"
                 [style]="cardStyle()">
                 <!-- Every line PANS rather than ellipsing (#211, as in the
                      gate's own rows): a shut region's reason is the one line
@@ -363,7 +391,7 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
                 <p class="card-hints" appAutoScrollLine>{{ hints() }}</p>
                 }
             </div>
-            }
+            } }
             <button
                 type="button"
                 class="close pmd-button"
@@ -429,6 +457,62 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
                 width: 100%;
                 height: 100%;
                 image-rendering: pixelated;
+            }
+
+            /* The loading panel (owner, 2026-10-13): the stage's own rect,
+               dimmed, with three pips pulsing in its middle. Nothing else —
+               the map appears once, whole, or as the placeholder. */
+            .stage-loading {
+                background: #14263a;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            .loading-pulse {
+                display: flex;
+                gap: 36px;
+            }
+
+            .loading-pulse i {
+                width: 24px;
+                height: 24px;
+                background: var(--pmd-gold, #ffd76a);
+                opacity: 0.25;
+                animation: world-map-pulse 1.2s steps(1) infinite;
+            }
+
+            .loading-pulse i:nth-child(2) {
+                animation-delay: 0.4s;
+            }
+
+            .loading-pulse i:nth-child(3) {
+                animation-delay: 0.8s;
+            }
+
+            @keyframes world-map-pulse {
+                0% {
+                    opacity: 0.9;
+                }
+                33% {
+                    opacity: 0.25;
+                }
+            }
+
+            /* The reveal, after a wait: the art layer, the nodes and the
+               card fade in together as one. A map whose art was already
+               decoded at open does not fade — it is simply there. */
+            .reveal {
+                animation: world-map-reveal 200ms ease-out both;
+            }
+
+            @keyframes world-map-reveal {
+                from {
+                    opacity: 0;
+                }
+                to {
+                    opacity: 1;
+                }
             }
 
             /* Placeholder sky band (source y 0-83, x3) and the unpainted
@@ -886,13 +970,22 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
                 .stage {
                     transition: none;
                 }
+
+                .reveal,
+                .loading-pulse i {
+                    animation: none;
+                }
+
+                .loading-pulse i {
+                    opacity: 0.6;
+                }
             }
         `,
     ],
 })
 export class WorldMapOverlayComponent {
     protected readonly map = inject(WorldMapService);
-    protected readonly art = inject(WorldMapArtService);
+    private readonly art = inject(WorldMapArtService);
     private readonly dialogs = inject(DialogService);
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
@@ -916,6 +1009,14 @@ export class WorldMapOverlayComponent {
      */
     private readonly focusRequest = signal(0);
     private focusServed = 0;
+
+    /** See `WorldMapArtView`; settled once per open by `revealArt`. */
+    protected readonly artView = signal<WorldMapArtView>('loading');
+    /** The reveal came after a wait, so it fades in (an instant one does not). */
+    protected readonly revealFade = signal(false);
+    /** What this open draws, frozen at the reveal. */
+    private readonly artShown = signal<WorldMapArtUrls>({});
+    private artTimer: ReturnType<typeof setTimeout> | undefined;
 
     /** The region panel is up — see `openPanel` for why it lags the dialog. */
     protected readonly panelOpen = signal(false);
@@ -1139,7 +1240,12 @@ export class WorldMapOverlayComponent {
         }),
     );
 
-    protected readonly frameUrl = computed(() => this.art.url(WORLD_MAP_ART.nodeFrame));
+    /** The URL this open draws for an art key, or null — the placeholder. */
+    protected shown(path: string): string | null {
+        return this.artShown()[path] ?? null;
+    }
+
+    protected readonly frameUrl = computed(() => this.shown(WORLD_MAP_ART.nodeFrame));
 
     /**
      * The animated strips that have loaded (§4.4), in stage px. A strip that
@@ -1149,7 +1255,7 @@ export class WorldMapOverlayComponent {
     protected readonly strips = computed(() => {
         const scale = WORLD_MAP.stageW / WORLD_MAP.artW;
         return (['sea', 'sky'] as const).flatMap(key => {
-            const url = this.art.url(WORLD_MAP_ART[key]);
+            const url = this.shown(WORLD_MAP_ART[key]);
             if (!url) return [];
             const strip = WORLD_MAP_STRIPS[key];
             return [
@@ -1169,7 +1275,7 @@ export class WorldMapOverlayComponent {
     });
 
     protected emblemUrl(node: WorldMapNodeView): string | null {
-        return this.art.url(worldMapEmblemPath(node.def.emblemKey));
+        return this.shown(worldMapEmblemPath(node.def.emblemKey));
     }
 
     protected frameRow(node: WorldMapNodeView): number {
@@ -1256,6 +1362,7 @@ export class WorldMapOverlayComponent {
 
     protected readonly title = computed(() => this.t('world_map.title'));
     protected readonly closeLabel = computed(() => this.t('world_map.close'));
+    protected readonly loadingLabel = computed(() => this.t('world_map.loading'));
     protected readonly listLabel = computed(() =>
         this.t('world_map.list', { total: this.nodes().length }),
     );
@@ -1279,18 +1386,26 @@ export class WorldMapOverlayComponent {
         observer?.observe(this.host.nativeElement);
         this.destroyRef.onDestroy(() => observer?.disconnect());
 
-        // On every open: start the art probes, refresh the web (a gate is
-        // where the answer is asked for, and it can only ADD doors), load the
-        // raid claim, and put the cursor on "you are here" (§6.2 — the
-        // screen opens where you actually are).
+        // On every open: settle what the art layer draws, refresh the web (a
+        // gate is where the answer is asked for, and it can only ADD doors),
+        // load the raid claim, and put the cursor on "you are here" (§6.2 —
+        // the screen opens where you actually are).
         effect(() => {
-            if (!this.map.isOpen()) return;
+            if (!this.map.isOpen()) {
+                untracked(() => this.resetArt());
+                return;
+            }
             untracked(() => {
-                this.art.ensureLoaded();
+                this.beginArt();
                 void this.progression.refresh();
                 void this.loadRaidClaim();
                 this.focusRequest.update(n => n + 1);
             });
+        });
+        // The painting settled while this open was still waiting on it.
+        effect(() => {
+            const status = this.art.status();
+            if (status === 'ready' || status === 'missing') untracked(() => this.revealArt(true));
         });
         afterRenderEffect(() => {
             const list = this.list();
@@ -1360,10 +1475,42 @@ export class WorldMapOverlayComponent {
         });
 
         this.destroyRef.onDestroy(() => {
+            clearTimeout(this.artTimer);
             unpage();
             for (const action of Object.keys(PAD_BUTTONS)) this.gamepad.unregisterAction(action);
             if (this.map.isOpen()) this.map.close(undefined);
         });
+    }
+
+    /**
+     * An open starts in `loading` unless the painting has already settled
+     * (the usual case: the square preloaded it), and waits at most
+     * `worldMapArtWaitMs` for it before opening on the placeholder.
+     */
+    private beginArt(): void {
+        this.resetArt();
+        this.art.ensureLoaded();
+        if (this.art.status() === 'loading') {
+            this.artTimer = setTimeout(() => this.revealArt(true), BALANCE.worldMapArtWaitMs);
+        } else {
+            this.revealArt(false);
+        }
+    }
+
+    /** Once per open: freeze what has decoded, and show the map. */
+    private revealArt(fade: boolean): void {
+        if (!this.map.isOpen() || this.artView() !== 'loading') return;
+        clearTimeout(this.artTimer);
+        const shown = this.art.snapshot();
+        this.artShown.set(shown);
+        this.revealFade.set(fade);
+        this.artView.set(shown[WORLD_MAP_ART.backdrop] ? 'ready' : 'fallback');
+    }
+
+    private resetArt(): void {
+        clearTimeout(this.artTimer);
+        this.artView.set('loading');
+        this.revealFade.set(false);
     }
 
     private measure(): void {
@@ -1485,6 +1632,8 @@ export class WorldMapOverlayComponent {
     }
 
     private activateCursor(): void {
+        // No node is drawn yet, so Enter has nothing it could mean.
+        if (this.artView() === 'loading') return;
         const node = this.focused();
         if (node) this.activate(node);
     }
