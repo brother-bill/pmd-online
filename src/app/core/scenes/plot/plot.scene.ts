@@ -191,6 +191,13 @@ const WATER_DROPS = 3;
 const WATER_DROP_GAP_MS = 130;
 const WATER_SPLASH_MS = 260;
 
+/**
+ * Row of `objects/Sign.None.png`'s 40² frame where the posts meet their
+ * painted shadow — read off the sheet: the art fills rows 0–30 and the
+ * shadow's middle is 28.
+ */
+const PLOT_SIGN_FEET_ROW = 28;
+
 /** Each refusal's line — the union is exhaustive, so none can ship mute. */
 const WATER_REFUSAL_KEYS: Record<WaterRefusal, string> = {
     visiting: 'story.home.visit.read-only',
@@ -932,9 +939,17 @@ export class PlotScene extends DistrictScene {
     private createSignpost(): void {
         const at = this.anchors.sign;
         if (!at || !this.textures.exists('plot-sign')) return;
-        // Feet on the anchor, drawn at the dump's own 24px cell rather than
-        // its 40² padded frame (`furniture-draw`'s `art` rule in miniature).
-        this.add.image(at.x, at.y, 'plot-sign').setOrigin(0.5, 1).setDisplaySize(24, 24).setDepth(8);
+        // Native size: squeezing the 40² frame into a 24px cell was a 0.6
+        // scale, which NEAREST drew with dropped rows. The art hangs from the
+        // frame's top and its posts meet their painted shadow on row 28 of 40,
+        // so that row, not the frame's empty bottom, stands on the anchor.
+        const sign = this.add
+            .image(at.x, at.y, 'plot-sign')
+            .setOrigin(0.5, PLOT_SIGN_FEET_ROW / 40)
+            .setDepth(DISTRICT_DEPTHS.prop);
+        // Wood grain, no lettering — a surface like the stall's pieces, so
+        // it takes the dusk grade instead of standing in daylight at night.
+        this.registerLightingArt({ sprite: sign, kind: 'surface' });
     }
 
     /**
