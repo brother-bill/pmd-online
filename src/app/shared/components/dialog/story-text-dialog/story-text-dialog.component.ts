@@ -24,6 +24,7 @@ import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import type { RankBadgeView } from '../../../config/rank.config';
 import type { StoryPortraitMode, StoryPortraitPlacement, StoryPortraitRoom } from './story-portrait-placement';
 import { STORY_PORTRAIT, placeStoryPortrait } from './story-portrait-placement';
+import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone-layout.service';
 
 /** A speaking character, drawn as a PMD portrait beside the text box. */
 export interface StorySpeaker {
@@ -123,6 +124,20 @@ const EMOTION_ALIASES: Record<string, string[]> = {
  * It re-runs on a line change, a choice appearing, the end of the entry
  * animation and a window resize — never per typed character.
  *
+ * ## On a phone the box is compact
+ *
+ * On a 480x320 phone held sideways the two-line box and the face floating
+ * over it covered 54% of the canvas (owner playtest 2026-10-07), and the
+ * boss it was introducing had nowhere left to stand. So on a phone
+ * (`PhoneLayoutService.phone`, `UI_PHONE_LAYOUT_QUERY`) the box is sized for
+ * ONE line, with the face docked on the left from the first line at
+ * `STORY_PORTRAIT.compactSize` and the name over the text beside it, and it
+ * never grows past `UI_PHONE_STORY_BOX_FRACTION` of the screen's height. A
+ * longer line grows the box up to that cap, and past it the frame's body
+ * auto-scrolls (`appAutoScrollOverflow`) — the dwell, read, rewind loop the
+ * owner asked for wherever text overflows. The boss scene's camera estimates
+ * the same box (`estimateStoryBoxCovers`, compact).
+ *
  * ## Nothing here may blink
  *
  * A scripted scene is a sequence of small changes to ONE panel — the line
@@ -185,6 +200,7 @@ const EMOTION_ALIASES: Record<string, string[]> = {
         -->
         <app-pmd-dialog-frame
             class="story-box"
+            [class.compact]="compact()"
             [label]="t('story.box.label')"
             aria-live="polite"
             (click)="advance()">
@@ -359,6 +375,49 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                 background: rgba(16, 24, 48, 0.95);
             }
 
+            /* Compact (a phone): one line, the face docked on the LEFT from
+               the first line, the name on its own row over the text, and the
+               box capped at 35% of the screen's height
+               (UI_PHONE_STORY_BOX_FRACTION; ui-scale.config.spec pins the
+               number). The face column is no taller than the face, so the
+               box is one line plus the name row. Left, not right: the
+               advance hint owns the bottom-right corner, and a face there
+               needs a margin under it that costs the box its one line. */
+            .story-box.compact {
+                padding: 6px 12px 10px;
+                --pmd-dialog-pad-x: 12px;
+                max-height: calc(35dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
+            .story-body.portrait-compact {
+                display: grid;
+                grid-template-columns: auto minmax(0, 1fr);
+                align-items: start;
+            }
+
+            .story-body.portrait-compact .portrait-frame {
+                display: contents;
+            }
+
+            .story-body.portrait-compact .portrait {
+                grid-column: 1;
+                grid-row: 1 / span 2;
+                margin-right: var(--story-portrait-gap);
+            }
+
+            .story-body.portrait-compact .speaker-name {
+                grid-column: 2;
+                grid-row: 1;
+                justify-self: start;
+            }
+
+            /* Clear of the advance hint at the bottom right. */
+            .story-body.portrait-compact .story-text {
+                grid-column: 2;
+                grid-row: 2;
+                padding-right: 16px;
+            }
+
             /* The RESERVED box. Its size, border and fill belong to the frame
                and never to the image, so a portrait that is still decoding
                (or a species with no portrait at all) leaves a painted panel
@@ -523,6 +582,9 @@ export class StoryTextDialogComponent {
     private readonly trans = inject(TranslationService);
     private readonly documentRef = inject(DOCUMENT);
 
+    /** A phone: the compact box (see the class docblock). */
+    protected readonly compact = inject(PhoneLayoutService).phone;
+
     /** The batch on screen. Replaced wholesale by `play()` (see `managed`). */
     private readonly lines = signal<(string | StoryLine)[]>(this.data.lines);
     private readonly index = signal(0);
@@ -655,6 +717,7 @@ export class StoryTextDialogComponent {
             this.index();
             this.speaker();
             this.choiceVisible();
+            this.compact();
             untracked(() => this.layoutPortrait());
         });
         this.watchViewport();
@@ -793,8 +856,17 @@ export class StoryTextDialogComponent {
      */
     private layoutPortrait(restart = false): void {
         const body = this.storyBody().nativeElement;
+        if (this.compact()) {
+            // A phone: no rule to run, the face is docked from the start.
+            this.portraitPlacement = { mode: 'compact', size: STORY_PORTRAIT.compactSize };
+            this.placementRun = null;
+            this.applyPortraitPlacement(body, this.portraitPlacement);
+            return;
+        }
         const run = this.speaker()?.dexNo ?? null;
-        if (restart || run !== this.placementRun) {
+        // Leaving the compact box (a phone turned into a tablet's width) is
+        // a restart: none of the measurements it was placed by apply.
+        if (restart || run !== this.placementRun || this.portraitPlacement.mode === 'compact') {
             this.placementRun = run;
             this.portraitPlacement = { mode: 'above', size: STORY_PORTRAIT.size };
         }
@@ -849,7 +921,7 @@ export class StoryTextDialogComponent {
 
     /** Placement → DOM. Writes only what changed (the frame watches classes). */
     private applyPortraitPlacement(body: HTMLElement, placement: StoryPortraitPlacement): void {
-        const modes: StoryPortraitMode[] = ['docked', 'stacked'];
+        const modes: StoryPortraitMode[] = ['docked', 'stacked', 'compact'];
         for (const mode of modes) {
             const on = placement.mode === mode;
             if (body.classList.contains(`portrait-${mode}`) !== on) {

@@ -9,6 +9,7 @@ import { PartySidebarComponent } from './party-sidebar.component';
 import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.component';
 import { DungeonFloorCardComponent } from './dungeon-floor-card.component';
 import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
+import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone-layout.service';
 
 @Component({
     selector: 'app-dungeon-hud-overlay',
@@ -27,7 +28,9 @@ import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (store.dungeonActive()) {
-        <div class="top-bar">
+        <!-- On a phone, a scripted scene folds the two corners away
+             (PhoneLayoutService.hudFolded): they are half the canvas there. -->
+        <div class="top-bar" [class.folded]="layout.hudFolded()">
             <app-dungeon-status-panel />
             <app-dungeon-minimap />
         </div>
@@ -38,7 +41,7 @@ import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
         <app-dungeon-damage-trace />
         <!-- Right rail: round/roam banner + party, then the job tracker
              stacks BELOW them (it used to sit top-left over the status bar) -->
-        <div class="right-rail">
+        <div class="right-rail" [class.folded]="layout.hudFolded()">
             <app-party-sidebar />
             <app-dungeon-mission-tracker />
         </div>
@@ -79,9 +82,28 @@ import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
                 flex-direction: column;
                 gap: 6px;
             }
+
+            /* Hidden, not removed: the panels keep their state, and the
+               camera already frames as if they were gone (it reads the same
+               signal), so the fade is only for the eye. A fade, not a
+               slide: there is no movement for Reduce motion to take out. */
+            .top-bar,
+            .right-rail {
+                transition: opacity 200ms ease-out,
+                    visibility 0s linear 0s;
+            }
+
+            .top-bar.folded,
+            .right-rail.folded {
+                opacity: 0;
+                visibility: hidden;
+                transition: opacity 200ms ease-out,
+                    visibility 0s linear 200ms;
+            }
         `,
     ],
 })
 export class DungeonHudOverlayComponent {
     protected readonly store = inject(DungeonTurnStore);
+    protected readonly layout = inject(PhoneLayoutService);
 }

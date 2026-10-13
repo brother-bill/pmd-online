@@ -4,6 +4,7 @@ import {
     cssToViewRect,
     easeInOut,
     frameCast,
+    frameSettled,
     frameSpeaker,
     legibleMinZoom,
     projectRect,
@@ -173,6 +174,59 @@ describe('frameSpeaker', () => {
         const framing = frameSpeaker(speaker, view, 4, 0);
         expect(framing.fits).toBe(false);
         expect(projectRect(speaker, framing, view).y).toBeCloseTo(0, 6);
+    });
+});
+
+describe('frameSettled', () => {
+    // The intro's last framing, then the co-op settle warps the hero two
+    // tiles over to its combat slot (arenaSlotsAround: rank 3 is (-2, 0)).
+    const SLOT = at(8, 8);
+
+    it('frames the whole cast with the hero on its slot when it fits', () => {
+        const framing = frameSettled([BOSS, SLOT, ...PARTY.slice(1)], BOSS, SLOT, DESKTOP, TUNING)!;
+        expect(framing.shot).toBe('cast');
+        for (const rect of [BOSS, SLOT, ...PARTY]) expect(rectInClearView(rect, framing, DESKTOP)).toBe(true);
+    });
+
+    it('falls back to the boss and the hero when the whole cast cannot fit', () => {
+        // A straggler far down the room no zoom on the ladder can take in.
+        const straggler = at(10, 40);
+        const framing = frameSettled([BOSS, SLOT, straggler], BOSS, SLOT, DESKTOP, TUNING)!;
+        expect(framing.shot).toBe('pair');
+        expect(rectInClearView(BOSS, framing, DESKTOP)).toBe(true);
+        expect(rectInClearView(SLOT, framing, DESKTOP)).toBe(true);
+    });
+
+    it('keeps the hero in the clear strip even when the boss cannot come too', () => {
+        // A small landscape phone at its floor zoom: a strip 300 view px tall.
+        const phone: FramingView = {
+            width: 1920,
+            height: 1080,
+            covers: [{ x: 0, y: 300, width: 1920, height: 780, edge: 'bottom' }],
+        };
+        const tight = { ...TUNING, minZoom: 5 };
+        const framing = frameSettled([BOSS, SLOT], BOSS, SLOT, phone, tight)!;
+        expect(framing.shot).toBe('hero');
+        expect(rectInClearView(SLOT, framing, phone)).toBe(true);
+    });
+
+    it('is the case the old camera missed: centred on the hero, the box covers it', () => {
+        // What a warp landing did: re-arm the follow, i.e. the hero at the
+        // middle of the view — which on a phone is under the story box.
+        const phone: FramingView = {
+            width: 1920,
+            height: 1080,
+            covers: [{ x: 0, y: 471, width: 1920, height: 609, edge: 'bottom' }],
+        };
+        const onHero: CameraFraming = {
+            centerX: SLOT.x + SLOT.width / 2,
+            centerY: SLOT.y + SLOT.height / 2,
+            zoom: 3.5,
+            fits: false,
+        };
+        expect(rectInClearView(SLOT, onHero, phone)).toBe(false);
+        const settled = frameSettled([BOSS, SLOT], BOSS, SLOT, phone, { ...TUNING, minZoom: 3.5 })!;
+        expect(rectInClearView(SLOT, settled, phone)).toBe(true);
     });
 });
 
