@@ -84,6 +84,24 @@ include Lurils for map edits, MusicalCombusken for its title logo, Rao Kurai
 and Skelothan for custom music, among others; those project-level credits
 are not evidence that their particular work is in our manually managed files.
 
+### Zone paintings (`feature/zone/`)
+
+The 69 zone paintings (58 friend areas, 11 boss arenas) are **captures of
+Red/Blue Rescue Team**, the Nintendo / Spike Chunsoft / The Pokémon Company
+game, collected from a third-party imgur album (owner, 2026-10-13). They are
+not PMDO assets and not fan art. `feature/zone/manifest.json` is their record:
+each entry's `source` is the imgur id the capture came from, `sha256` hashes
+the file served at its `image` key, and `reuses` marks a capture found
+pixel-identical to a live `feature/district/` painting (served from that key,
+not uploaded twice). Who made each capture is unknown, and the album is
+evidence of where this copy came from, not of authorship.
+
+No reuse licence exists for them. Their status is the same as the PMDO world
+art's, and whether either may ship is the release-blockers ticket #2026. This
+inventory records provenance; it does not decide that. How the files were
+normalised (letterbox trims, palette expansion, nothing else) is in
+[`reference/zone-paintings/README.md`](reference/zone-paintings/README.md).
+
 ## Updating and publishing
 
 1. From this app run `pnpm run generate:asset-attribution`. This reads public

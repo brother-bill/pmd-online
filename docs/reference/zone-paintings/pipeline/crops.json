@@ -1,0 +1,4 @@
+{
+    "_comment": "Reviewed crops for GBA UI bars the auto letterbox trim cannot see. {\"<slug>\": {\"x\": 0, \"y\": 0, \"w\": 480, \"h\": 300, \"why\": \"what was cut and why\"}}. Wins over the auto trim. Keys starting with _ are ignored.",
+    "_reviewed": "nobody yet: run `zone_paintings.py inspect` and look at every REVIEW line before the first build"
+}
