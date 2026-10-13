@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewedOn": "2026-09-17",
+  "reviewedOn": "2026-10-13",
   "scope": "Runtime-referenced feature/UI images, screen themes and SFX. Wildcard entries are unresolved inventories, not verified file lists. Empty contributors means unknown, not public domain.",
   "assets": [
     {
@@ -12,8 +12,9 @@
         "ripper",
         "editor"
       ],
-      "provenance": "Manually managed asset; original source and individual credits are not recorded",
-      "sha256": "861f2f2e4f92e558d0e99ec22b04c35aabc7f7a030727439bc23b3064b99b8e2"
+      "provenance": "Pokémon Mystery Dungeon: Rescue Team DX's main-menu artwork, identified by subject on 2026-10-13: the six paintings are DX's rotating title-menu pairs, and the game's official site (as the Mystery Dungeon Franchise Wiki records it) uses five of them as 'Main Menu art'. Not byte-verified, and which copy was downloaded is not recorded. The original game's rights holders; no individual credit.",
+      "sha256": "861f2f2e4f92e558d0e99ec22b04c35aabc7f7a030727439bc23b3064b99b8e2",
+      "sourceUrl": "https://mysterydungeonwiki.com/wiki/Meta:Rescue_Team_DX_Official_Website_%28TPCi%29"
     },
     {
       "path": "feature/main-menu/2.png",
@@ -24,8 +25,9 @@
         "ripper",
         "editor"
       ],
-      "provenance": "Manually managed asset; original source and individual credits are not recorded",
-      "sha256": "eff0653b89f9901e40b5dc136d6c8ee9b8078a66fa85a3727115eb8c42c18af0"
+      "provenance": "Pokémon Mystery Dungeon: Rescue Team DX's main-menu artwork, identified by subject on 2026-10-13: the six paintings are DX's rotating title-menu pairs, and the game's official site (as the Mystery Dungeon Franchise Wiki records it) uses five of them as 'Main Menu art'. Not byte-verified, and which copy was downloaded is not recorded. The original game's rights holders; no individual credit.",
+      "sha256": "eff0653b89f9901e40b5dc136d6c8ee9b8078a66fa85a3727115eb8c42c18af0",
+      "sourceUrl": "https://mysterydungeonwiki.com/wiki/Meta:Rescue_Team_DX_Official_Website_%28TPCi%29"
     },
     {
       "path": "feature/main-menu/3.png",
@@ -36,8 +38,9 @@
         "ripper",
         "editor"
       ],
-      "provenance": "Manually managed asset; original source and individual credits are not recorded",
-      "sha256": "1d9da112dfbb95ad515ce73228ff0571cd0b90c5c003c062a9e6418a8e389895"
+      "provenance": "Pokémon Mystery Dungeon: Rescue Team DX's main-menu artwork, identified by subject on 2026-10-13: the six paintings are DX's rotating title-menu pairs, and the game's official site (as the Mystery Dungeon Franchise Wiki records it) uses five of them as 'Main Menu art'. Not byte-verified, and which copy was downloaded is not recorded. The original game's rights holders; no individual credit.",
+      "sha256": "1d9da112dfbb95ad515ce73228ff0571cd0b90c5c003c062a9e6418a8e389895",
+      "sourceUrl": "https://mysterydungeonwiki.com/wiki/Meta:Rescue_Team_DX_Official_Website_%28TPCi%29"
     },
     {
       "path": "feature/main-menu/4.png",
@@ -48,8 +51,9 @@
         "ripper",
         "editor"
       ],
-      "provenance": "Manually managed asset; original source and individual credits are not recorded",
-      "sha256": "0d53003a2233a353cb2ae26e98fc4313f92f958cc93aef51a99d55a80374f702"
+      "provenance": "Pokémon Mystery Dungeon: Rescue Team DX's main-menu artwork, identified by subject on 2026-10-13: the six paintings are DX's rotating title-menu pairs, and the game's official site (as the Mystery Dungeon Franchise Wiki records it) uses five of them as 'Main Menu art'. Not byte-verified, and which copy was downloaded is not recorded. The original game's rights holders; no individual credit.",
+      "sha256": "0d53003a2233a353cb2ae26e98fc4313f92f958cc93aef51a99d55a80374f702",
+      "sourceUrl": "https://mysterydungeonwiki.com/wiki/Meta:Rescue_Team_DX_Official_Website_%28TPCi%29"
     },
     {
       "path": "feature/main-menu/5.png",
@@ -60,8 +64,9 @@
         "ripper",
         "editor"
       ],
-      "provenance": "Manually managed asset; original source and individual credits are not recorded",
-      "sha256": "18d3b2166b52863a27335edf3f1335fcbf890580fd64dd348f7d395bff391625"
+      "provenance": "Pokémon Mystery Dungeon: Rescue Team DX's main-menu artwork, identified by subject on 2026-10-13: the six paintings are DX's rotating title-menu pairs, and the game's official site (as the Mystery Dungeon Franchise Wiki records it) uses five of them as 'Main Menu art'. Not byte-verified, and which copy was downloaded is not recorded. The original game's rights holders; no individual credit.",
+      "sha256": "18d3b2166b52863a27335edf3f1335fcbf890580fd64dd348f7d395bff391625",
+      "sourceUrl": "https://mysterydungeonwiki.com/wiki/Meta:Rescue_Team_DX_Official_Website_%28TPCi%29"
     },
     {
       "path": "feature/main-menu/6.png",
@@ -72,30 +77,9 @@
         "ripper",
         "editor"
       ],
-      "provenance": "Manually managed asset; original source and individual credits are not recorded",
-      "sha256": "cf963d4561266bad4093bd219fa64f223016672d0c559b033edf883afc3acf9e"
-    },
-    {
-      "path": "feature/main-menu/002-TopMenuTheme.mp3",
-      "kind": "audio",
-      "contributors": [
-        {
-          "role": "artist",
-          "credit": "@ShinxHijinx"
-        }
-      ],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor"
-      ],
-      "provenance": "Artist credit transcribed from the served MP3 TPE1 tag; not independent verification of authorship. No original source/acquisition record is available.",
-      "sha256": "bb4e02f4df0708b0f956e981eb2418aae5c0a9ed281408483c943df7486492d0",
-      "metadata": {
-        "TPE1": "@ShinxHijinx"
-      }
+      "provenance": "Pokémon Mystery Dungeon: Rescue Team DX's main-menu artwork, identified by subject on 2026-10-13: the six paintings are DX's rotating title-menu pairs, and the game's official site (as the Mystery Dungeon Franchise Wiki records it) uses five of them as 'Main Menu art'. Not byte-verified, and which copy was downloaded is not recorded. The original game's rights holders; no individual credit.",
+      "sha256": "cf963d4561266bad4093bd219fa64f223016672d0c559b033edf883afc3acf9e",
+      "sourceUrl": "https://mysterydungeonwiki.com/wiki/Meta:Rescue_Team_DX_Official_Website_%28TPCi%29"
     },
     {
       "path": "feature/personality-quiz/quiz-music.ogg",
@@ -142,40 +126,21 @@
       }
     },
     {
-      "path": "feature/personality-quiz/dreambackloop.png",
-      "kind": "art",
-      "contributors": [],
-      "missingRoles": [
-        "artist",
-        "ripper",
-        "editor"
-      ],
-      "provenance": "Manually managed asset; original source and individual credits are not recorded",
-      "sha256": "7a9c5290e8f929de761d947317ada248c9ea02a277fcadbd9a92dc864479bb2c"
-    },
-    {
-      "path": "feature/personality-quiz/dreamfrontloop.png",
-      "kind": "art",
-      "contributors": [],
-      "missingRoles": [
-        "artist",
-        "ripper",
-        "editor"
-      ],
-      "provenance": "Manually managed asset; original source and individual credits are not recorded",
-      "sha256": "9f70e24dc878d505357b027c79ee1451e0eef6284362b2608eb6770c9f42888b"
-    },
-    {
       "path": "feature/hub-world/5327.png",
       "kind": "art",
-      "contributors": [],
+      "contributors": [
+        {
+          "role": "ripper",
+          "credit": "Mario's fan"
+        }
+      ],
       "missingRoles": [
         "artist",
-        "ripper",
         "editor"
       ],
-      "provenance": "Manually managed asset; original source and individual credits are not recorded",
-      "sha256": "aeff325562facf1aaed4df63962ac07fca3bb4a17a9e70653cb5098d4a69f0cb"
+      "provenance": "Pixel-identical 944x704 crop, at offset (52, 32), of The Spriters Resource asset 5327, 'Pokémon Square' from Pokémon Mystery Dungeon: Red Rescue Team (GBA), 1064x1007, submitted by Mario's fan; every pixel compared 2026-10-13. The map is the original game's; the rip is the submitter's.",
+      "sha256": "aeff325562facf1aaed4df63962ac07fca3bb4a17a9e70653cb5098d4a69f0cb",
+      "sourceUrl": "https://www.spriters-resource.com/game_boy_advance/pokemonmysterydungeonredrescueteam/asset/5327/"
     },
     {
       "path": "feature/district/north-v3.png",
@@ -234,8 +199,9 @@
         "ripper",
         "editor"
       ],
-      "provenance": "Manually managed asset; original source and individual credits are not recorded",
-      "sha256": "c4d11111956ba0c63021ad5e532110a8ad72000ebb9d5d496e374874b1724f38"
+      "provenance": "Pixel-identical (RGBA, every opaque pixel and every alpha) to the top-left 24x24 tile of the pinned DumpAsset source, checked 2026-10-13; a crop, so not byte-identical. Individual artist, ripper and editor credits remain unverified.",
+      "sha256": "c4d11111956ba0c63021ad5e532110a8ad72000ebb9d5d496e374874b1724f38",
+      "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/UI/MenuBorder.png"
     },
     {
       "path": "feature/district/forest.png",
@@ -481,6 +447,28 @@
         "editor"
       ],
       "provenance": "PMDODump rip per src/app/core/services/battle-sfx/battle-sfx.service.ts; filenames are generated from move names at runtime. Not enumerated by sound/manifest.json. Requires a bucket listing to establish all shipped files."
+    },
+    {
+      "path": "sound/custom/stadium-rave.mp3",
+      "kind": "audio",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Mark Governor"
+        },
+        {
+          "role": "publisher",
+          "credit": "APM Music"
+        }
+      ],
+      "missingRoles": [
+        "performer",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "\"Stadium Rave A\" by Mark Governor, an APM Music production cue (heard in SpongeBob SquarePants). Identified 2026-10-13: the served file's 50 ms loudness envelope correlates 0.957 over the whole of archive.org's copy (tvtunes_19937, 150.9 s) at a 0.15 s offset, against 0.234 for the best window of an unrelated track. The served file carries no tags of its own (audio.json). Production library music: a credit is not a licence.",
+      "sha256": "cf11c999953f8be29ff2a524a6bb01ad76592ed8ed3e047244ff3c422026ce0d",
+      "sourceUrl": "https://archive.org/details/tvtunes_19937"
     }
   ]
 }

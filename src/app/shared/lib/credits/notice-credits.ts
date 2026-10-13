@@ -18,6 +18,7 @@
 export const CREDIT_SOURCE_FILES = {
     notices: 'THIRD_PARTY_NOTICES.md',
     spriteCollab: 'public/asset-attribution/spritecollab.json',
+    spriteBytes: 'public/asset-attribution/spritecollab-bytes.json',
     fileCredits: ['public/asset-attribution/audio.json', 'public/asset-attribution/manual.json'],
 } as const;
 
@@ -180,7 +181,22 @@ export interface SpriteCollabRecord {
         readonly artists: Readonly<Record<string, { readonly name: string }>>;
     }[];
     readonly assets: readonly {
+        readonly path?: string;
         readonly snapshots?: readonly ({ readonly artists?: readonly string[] } | null)[] | null;
+    }[];
+}
+
+/**
+ * The slice of `public/asset-attribution/spritecollab-bytes.json` this reads:
+ * per variant, how many of its served files are byte-identical to each
+ * candidate commit (`pnpm run verify:spritecollab-bytes`).
+ */
+export interface SpriteBytesRecord {
+    readonly snapshotOrder: readonly string[];
+    readonly variants: readonly {
+        readonly path: string;
+        readonly files: number;
+        readonly matches: readonly number[];
     }[];
 }
 
@@ -204,8 +220,15 @@ function sortNames(names: Iterable<string>): string[] {
     });
 }
 
-/** Every artist credited on a sprite variant the game uses, by display name. */
-export function spriteArtists(record: SpriteCollabRecord): CreditsData['spriteArtists'] {
+/**
+ * Every artist credited on a sprite variant the game uses, by display name.
+ *
+ * A variant carries one credit record per candidate commit. Where the byte
+ * check found the served files identical to some of those commits, only
+ * their records count; a variant it could not settle keeps every candidate,
+ * because dropping a real artist is worse than naming one extra.
+ */
+export function spriteArtists(record: SpriteCollabRecord, bytes?: SpriteBytesRecord): CreditsData['spriteArtists'] {
     // The newest snapshot names an artist when two disagree, unless all it
     // has is the Discord placeholder and an older one has a real name.
     const order = record.snapshotOrder ?? record.snapshots.map(s => s.commit);
@@ -220,9 +243,16 @@ export function spriteArtists(record: SpriteCollabRecord): CreditsData['spriteAr
             }
         }
     }
+    const servedFrom = new Map<string, Set<string>>();
+    for (const variant of bytes?.variants ?? []) {
+        const commits = bytes!.snapshotOrder.filter((_, i) => variant.matches[i] === variant.files);
+        if (variant.files > 0 && commits.length) servedFrom.set(variant.path, new Set(commits));
+    }
     const used = new Set<string>();
     for (const asset of record.assets) {
-        for (const snapshot of asset.snapshots ?? []) {
+        const verified = asset.path === undefined ? undefined : servedFrom.get(asset.path);
+        for (const [i, snapshot] of (asset.snapshots ?? []).entries()) {
+            if (verified && !verified.has(order[i])) continue;
             for (const id of snapshot?.artists ?? []) used.add(id);
         }
     }
@@ -257,15 +287,16 @@ export function assetRoles(records: readonly FileCreditRecord[]): CreditRole[] {
     return sortNames(roles.keys()).map(role => ({ role, names: sortNames(roles.get(role)!) }));
 }
 
-/** The whole screen's data from the four sources. */
+/** The whole screen's data from the five sources. */
 export function buildCredits(sources: {
     notices: string;
     spriteCollab: SpriteCollabRecord;
+    spriteBytes?: SpriteBytesRecord;
     fileCredits: readonly FileCreditRecord[];
 }): CreditsData {
     return {
         notices: parseNotices(sources.notices),
-        spriteArtists: spriteArtists(sources.spriteCollab),
+        spriteArtists: spriteArtists(sources.spriteCollab, sources.spriteBytes),
         assetRoles: assetRoles(sources.fileCredits),
     };
 }
