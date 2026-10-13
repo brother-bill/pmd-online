@@ -7,6 +7,7 @@ import type { DojoHazards, DojoItems, DojoMode } from '../../../lib/multiplayer/
 import { teamLetter, teamShape } from '../../../lib/multiplayer/dojo-ruleset';
 import { SparBettingComponent } from './spar-betting.component';
 import { BALANCE } from '../../../config/balance.config';
+import { freshSeed } from '../../../lib/dungeon/rng';
 
 /**
  * Sparring lobby (design doc 25 §6, doc 26 §3): seats, ready flags,
@@ -466,7 +467,7 @@ export class SparLobbyComponent {
     protected async start(): Promise<void> {
         // The seed is rolled here and carried in dojoStart, so every seat
         // builds the identical arena (the shared run-seed trick, doc 25 §6)
-        const seed = Math.floor(Math.random() * 0x7fffffff) + 1;
+        const seed = freshSeed({ nonZero: 'shift' });
         await this.dojo.start(seed);
         this.revision.update(n => n + 1);
     }

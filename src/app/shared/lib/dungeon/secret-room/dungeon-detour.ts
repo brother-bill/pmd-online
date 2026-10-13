@@ -19,6 +19,7 @@
  * Free of Phaser and of Angular: the specs import this directly.
  */
 import { BALANCE } from '../../../config/balance.config';
+import { hash32, unitHash } from '../rng';
 
 export type DungeonDetour = 'room' | 'bazaar' | 'chamber';
 
@@ -42,18 +43,6 @@ export function detourFromWireCode(code: number): DungeonDetour | undefined {
     return (Object.keys(DETOUR_WIRE_CODE) as DungeonDetour[]).find(
         kind => DETOUR_WIRE_CODE[kind] === code,
     );
-}
-
-function hash32(n: number): number {
-    let h = (n ^ 0x9e3779b9) >>> 0;
-    h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0;
-    h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0;
-    return (h ^ (h >>> 16)) >>> 0;
-}
-
-/** A hash of (seed, salt) as a number in [0,1) — never the gameplay stream. */
-function unitHash(seed: number, salt: number): number {
-    return hash32(seed ^ salt) / 4294967296;
 }
 
 /**
