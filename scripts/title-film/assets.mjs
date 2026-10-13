@@ -63,8 +63,6 @@ const MAPS = [
     'feature/district/spring.png',
     'feature/district/hut.png',
     'feature/district/cavestop.png',
-    'feature/personality-quiz/dreambackloop.png',
-    'feature/personality-quiz/dreamfrontloop.png',
     ...[1, 2, 3, 4, 5, 6].map(n => `feature/main-menu/${n}.png`),
 ];
 

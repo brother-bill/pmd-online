@@ -6029,6 +6029,264 @@
                 "money": "Una recompensa para tu equipo: ¡{{amount}} Poké!",
                 "rp": "¡Tu equipo gana {{amount}} puntos de rango!"
             }
+        },
+        "quest": {
+            "whismur-lost-sibling": {
+                "intro": {
+                    "1": "Whismur: “M-mi hermanito se metió en el Bosque Diminuto persiguiendo una baya…”",
+                    "2": "Whismur: “La banda de Bidoof anda revuelta desde que la derrotasteis. ¡Por favor, traed a mi hermanito a casa!”"
+                },
+                "outro": {
+                    "1": "Whismur: “¡Lo habéis encontrado! ¡Gracias, gracias!”",
+                    "2": "La familia Whismur lo celebra: la fama de vuestro equipo se extiende."
+                }
+            },
+            "whismur-frosty-echo": {
+                "intro": {
+                    "1": "Whismur: “Mi hermanito jura que oyó cantar a un pájaro gigante sobre el Bosque Helado…”",
+                    "2": "Whismur: “Algo brillante cayó por donde pasó volando. ¿Podríais encontrarlo por nosotros?”"
+                },
+                "outro": {
+                    "1": "Whismur: “¡Un amuleto con forma de pluma! Qué bonito…”",
+                    "2": "Whismur: “Quedaos la recompensa: os habéis ganado un amigo para toda la vida.”"
+                }
+            },
+            "poochyena-outlaw": {
+                "intro": {
+                    "1": "Magnemite: “BZZT. Un Poochyena forajido asalta a los viajeros en el Monte Trueno. BZZT.”",
+                    "2": "Magnemite: “El Escuadrón del Agente Magnezone autoriza a vuestro equipo. ¡Capturadlo!”"
+                },
+                "outro": {
+                    "1": "Magnemite: “BZZT. Forajido entregado. Índice de justicia en aumento. BZZT.”",
+                    "2": "La recompensa es vuestra, y los senderos de la montaña ya parecen más seguros."
+                }
+            },
+            "torchic-blaze-walk": {
+                "intro": {
+                    "1": "Torchic: “¡Quiero ver la cima donde ardió Moltres! Pero si voy solo, acabaré asado…”",
+                    "2": "Torchic: “Acompañadme a subir el Monte Llamarada. Prometo no retrasaros. Mucho.”"
+                },
+                "outro": {
+                    "1": "Torchic: “¡La cima! ¡Las brasas! ¡No lo olvidaré jamás!”",
+                    "2": "Torchic vuelve a casa pavoneándose con el doble de brillo: vuestro rango crece con la historia."
+                }
+            },
+            "lake-guardians-1": {
+                "intro": {
+                    "1": "Se hace el silencio. La voz de Uxie se enrosca entre la niebla…",
+                    "2": "“Cuando caí, el conocimiento se dispersó. Recuperad lo que el bosque me arrebató.”"
+                },
+                "outro": {
+                    "1": "“…Sí. Este fragmento recuerda. Los lagos se agitan.”",
+                    "2": "“Mi hermano de la emoción aguarda bajo las arenas. Os pondrá a prueba de otra manera.”"
+                }
+            },
+            "lake-guardians-2": {
+                "intro": {
+                    "1": "La risa de Mesprit resuena entre las dunas…",
+                    "2": "“La emoción no puede cargarse: solo protegerse. Guiad a mi heraldo sano y salvo a través de la arena.”"
+                },
+                "outro": {
+                    "1": "“Habéis protegido el corazón de un desconocido como si fuera el vuestro. El último de nosotros ya os observa.”"
+                }
+            },
+            "lake-guardians-3": {
+                "intro": {
+                    "1": "Azelf no susurra. Azelf desafía.",
+                    "2": "“La voluntad se demuestra, nunca se pronuncia. Un impostor con mi semblante acecha en el paso. Acabad con él.”"
+                },
+                "outro": {
+                    "1": "“Demostrado. Conocimiento, emoción, voluntad: el trío reconoce a vuestro equipo.”",
+                    "2": "Algo os dice que los guardianes de los lagos responderán si alguna vez los llamáis…"
+                }
+            },
+            "cosmog-first-light": {
+                "intro": {
+                    "1": "Algo diminuto y gaseoso choca con vuestro líder. “¿Piuu…?”",
+                    "2": "Parece perdido, y no deja de ir a la deriva hacia los viejos pasos de la cumbre.",
+                    "3": "Llevad al pequeño hasta lo alto de la Cumbre Celeste antes de que algo hambriento lo encuentre."
+                },
+                "outro": {
+                    "1": "“¡Piuu!” La motita se echa una siesta, a salvo. Tenéis la extrañísima sensación de que crecerá…"
+                }
+            },
+            "loyal-three-rumor": {
+                "intro": {
+                    "1": "Kirlia: “Hay viajeros que desaparecen en las tres Sendas. Los supervivientes hablan de matones enmascarados…”",
+                    "2": "Kirlia: “Alguien dejó caer esta nota de rescate en la Senda Rocosa. Averiguad quién la escribió.”"
+                },
+                "outro": {
+                    "1": "El autor de la nota era un secuaz, pero las máscaras que describe coinciden con viejas leyendas.",
+                    "2": "Kirlia: “El Trío Leal… Entonces el bosque de Ogerpon es el siguiente. Estad preparados.”"
+                }
+            },
+            "loyal-three-hunt": {
+                "intro": {
+                    "1": "Kirlia: “Su matón extorsiona a los viajeros en la Senda del Bosque en nombre de Okidogi.”",
+                    "2": "Kirlia: “Derrotadlo y las Sendas volverán a respirar.”"
+                },
+                "outro": {
+                    "1": "El matón huye hacia el Bosque Bullicioso con la máscara agrietada.",
+                    "2": "Kirlia: “Ogerpon resiste gracias a equipos como el vuestro. Gracias.”"
+                }
+            },
+            "beasts-thunder-relic": {
+                "intro": {
+                    "1": "Growlithe: “Después de que la bestia del trueno saliera corriendo, todo el campo siguió echando chispas…”",
+                    "2": "Growlithe: “El abuelo dice que allí cayó una reliquia cargada. ¡Traedla antes que los carroñeros!”"
+                },
+                "outro": {
+                    "1": "Growlithe: “¡Todavía chisporrotea! El abuelo va a llorar… de alegría, lo prometo.”"
+                }
+            },
+            "beasts-crater-rescue": {
+                "intro": {
+                    "1": "Growlithe: “El abuelo fue a ver dónde dormía la bestia de fuego… ¡y no ha vuelto!”",
+                    "2": "Growlithe: “El cráter todavía humea. ¡Por favor, traedlo a casa!”"
+                },
+                "outro": {
+                    "1": "Arcanine: “Hmpf. Estaba PERFECTAMENTE. …Pero los jóvenes hicieron bien en enviaros.”",
+                    "2": "Growlithe se lanza sobre su abuelo y llora de alegría hundido en su melena."
+                }
+            },
+            "beasts-north-wind": {
+                "intro": {
+                    "1": "Arcanine: “Tres bestias huyeron del incendio de la torre. La última purifica todo lo que toca.”",
+                    "2": "Arcanine: “Llevad esta agua de manantial contaminada allí donde sopla el viento del norte. Ved qué vuelve.”"
+                },
+                "outro": {
+                    "1": "El frasco vuelve cristalino… y huele levemente a lluvia.",
+                    "2": "Arcanine: “Así que las leyendas viven. Guardad bien ese saber, joven equipo.”"
+                }
+            },
+            "regi-cipher-rock": {
+                "intro": {
+                    "1": "Baltoy: “La cámara del gólem de roca está cubierta de una escritura de puntos que nadie sabe leer…”",
+                    "2": "Baltoy: “Una piedra de calco se perdió a la salida. ¡Encontradla y los Eruditos de las Ruinas podrán empezar!”"
+                },
+                "outro": {
+                    "1": "Baltoy gira de emoción. “La primera línea del cifrado dice: SELLADOS CUANDO TRES…”"
+                }
+            },
+            "regi-cipher-ice": {
+                "intro": {
+                    "1": "Baltoy: “El anciano Claydol se empeña en leer en persona los muros de la cámara de hielo.”",
+                    "2": "Baltoy: “Por favor, acompañad al anciano: esos suelos congelan los pies descuidados.”"
+                },
+                "outro": {
+                    "1": "Claydol: “…SELLADOS CUANDO TRES SE SEPARAN. El cifrado continúa. Maravilloso.”"
+                }
+            },
+            "regi-cipher-steel": {
+                "intro": {
+                    "1": "Baltoy: “¡Un ladrón está arrancando a cincel la escritura de puntos de la cámara de acero para VENDERLA!”",
+                    "2": "Baltoy: “¡Detenedlo antes de que la tercera línea se pierda para siempre!”"
+                },
+                "outro": {
+                    "1": "Los fragmentos recuperados dicen: …DESPIERTAN CUANDO TRES SE UNEN.",
+                    "2": "Claydol: “Entonces el gigante que duerme en las Ruinas Ocultas no es ningún mito.”"
+                }
+            },
+            "wish-maker-pilgrim": {
+                "intro": {
+                    "1": "Shroomish: “Dicen que el Pokémon de los deseos solo despierta siete días cada mil años.”",
+                    "2": "Shroomish: “Mi familia lleva seis generaciones guardando esta ofrenda. Llevadla al altar más profundo.”"
+                },
+                "outro": {
+                    "1": "La ofrenda se desvanece del altar en un remolino de luz estelar.",
+                    "2": "En algún lugar muy por debajo, algo suelta una risita en sueños."
+                }
+            },
+            "temporal-echo": {
+                "intro": {
+                    "1": "Bronzor: “Desde la batalla de la torre, cada día se pierde… un segundo. Lo hemos medido.”",
+                    "2": "Bronzor: “Aún debe de quedar un fragmento de engranaje en los pisos superiores. Recuperadlo antes de que el tiempo nos olvide.”"
+                },
+                "outro": {
+                    "1": "El fragmento zumba como un latido. El segundo perdido regresa esa misma noche."
+                }
+            },
+            "nightmare-patient": {
+                "intro": {
+                    "1": "Audino: “Una paciente mía se durmió hace nueve días y no hay forma de despertarla.”",
+                    "2": "Audino: “La pluma del Pokémon lunar podría alcanzar su sueño… pero ella está atrapada DENTRO de él. Entrad a buscarla.”"
+                },
+                "outro": {
+                    "1": "La paciente despierta a media frase y termina una conversación de hace nueve días.",
+                    "2": "Audino: “Lo que sea que le dijerais allí dentro… gracias.”"
+                }
+            },
+            "canyon-post": {
+                "intro": {
+                    "1": "Pelipper: “Reglamento postal 7-C: ningún cartero puede cruzar el Gran Cañón en temporada de tormentas.”",
+                    "2": "Pelipper: “Esta carta llega con cuarenta años de retraso. El nieto del destinatario espera en el borde opuesto. El reglamento no dice nada de los equipos de rescate.”"
+                },
+                "outro": {
+                    "1": "El nieto lee la carta dos veces, se ríe una vez y llora un buen rato.",
+                    "2": "Pelipper sella el registro de entregas con una dignidad tremenda."
+                }
+            },
+            "genie-stormfront": {
+                "intro": {
+                    "1": "Maractus: “Ahora las lluvias llegan todas de golpe: las llanuras se inundan y luego se agrietan de sequía durante semanas.”",
+                    "2": "Maractus: “Un embaucador cabalga el nubarrón y enloquece las tormentas. ¡Echadlo de aquí!”"
+                },
+                "outro": {
+                    "1": "El nubarrón se deshace en una lluvia honrada y aburrida.",
+                    "2": "Maractus baila. Todo el pueblo baila. Se prolonga un buen rato."
+                }
+            },
+            "genie-landsong": {
+                "intro": {
+                    "1": "Maractus: “Un viejo granjero jura que el genio de la tierra le debe un favor de antes de que el desierto FUERA un desierto.”",
+                    "2": "Maractus: “Piensa cobrárselo. Tiene 96 años. Por favor, aseguraos de que sobreviva al viaje.”"
+                },
+                "outro": {
+                    "1": "Sea lo que sea lo que pasó entre el granjero y las arenas, vuelve con un bolsillo lleno de tierra negra y fértil.",
+                    "2": "“Os lo dije”, dice, y la siembra."
+                }
+            },
+            "tao-embers": {
+                "intro": {
+                    "1": "Deino: “El abuelo dice que hace siglos nuestro clan custodiaba una llama de la verdad para el dragón blanco.”",
+                    "2": "Deino: “El viejo santuario de la Colina Guiverno debería guardar todavía su ascua. Yo no veo, así que… mirad vosotros.”"
+                },
+                "outro": {
+                    "1": "El ascua no pesa nada y lo calienta todo.",
+                    "2": "Deino la sostiene con muchísimo cuidado y promete custodiarla “mejor que el abuelo, incluso”."
+                }
+            },
+            "tapu-offering": {
+                "intro": {
+                    "1": "Oricorio: “El guardián del laberinto espera su ofrenda de temporada, y los bailarines del pueblo están TODOS enfermos.”",
+                    "2": "Oricorio: “Alguien tiene que llevar la ofrenda dulce al corazón del laberinto. Cuidado con los rayos. Y con el orgullo.”"
+                },
+                "outro": {
+                    "1": "El trueno retumba dos veces: la forma que tiene el guardián de decir “aceptable”.",
+                    "2": "Oricorio: “¡Aceptable es lo más contento que ha estado en años!”"
+                }
+            },
+            "moonlight-vigil": {
+                "intro": {
+                    "1": "Lunatone: “Un astrónomo acampó en el patio para dibujar el halo de la bestia lunar.”",
+                    "2": "Lunatone: “Eso fue hace dos lunas. El patio le hace cosas extrañas al tiempo. Traedlo de vuelta.”"
+                },
+                "outro": {
+                    "1": "El cuaderno del astrónomo contiene un solo dibujo: un ala inmensa sobre una figura diminuta y dormida.",
+                    "2": "“Me estuvo protegiendo todo el tiempo”, susurra. “Es que no podía irme.”"
+                }
+            },
+            "ruin-treasures-warning": {
+                "intro": {
+                    "1": "Absol aparece sin hacer ruido, como siempre antes de una desgracia.",
+                    "2": "“En lo hondo del bosque yace un libro de viejos pecados. La serpiente de musgo saca poder de cada nombre que contiene.”",
+                    "3": "“Traédmelo sin abrir. No lo leáis. Sobre todo, la última página no.”"
+                },
+                "outro": {
+                    "1": "Absol toma el libro y se adentra en la niebla.",
+                    "2": "No leísteis la última página. Estáis casi completamente seguros de que no leísteis la última página."
+                }
+            }
         }
     },
     "species": {
