@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
@@ -17,6 +15,7 @@ import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portr
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { applyRosterQuery } from '../../../lib/roster/roster-query';
 import { TeamManagementDialogComponent } from './team-management-dialog.component';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The base-side half of sticky HELD items (doc 30 §1.4).
@@ -41,23 +40,9 @@ import { TeamManagementDialogComponent } from './team-management-dialog.componen
  */
 
 /** The real en.json, so a missing `story.bag.sticky.*` key fails here. */
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 const transStub = {
     instant: (key: string, params?: Record<string, unknown>) =>
-        lookup(key).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) =>
+        enText(key).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) =>
             String(params?.[name] ?? ''),
         ),
 };
@@ -219,7 +204,7 @@ describe('team dialog — a stuck held item does not come off (doc 30 §1.4)', (
         tick();
         expect(detail().textContent).toContain('Power Band');
         expect(detail().textContent).toContain('🔒');
-        expect(detail().textContent).toContain(lookup('story.bag.sticky.marker'));
+        expect(detail().textContent).toContain(enText('story.bag.sticky.marker'));
 
         cell('Squirtle').focus();
         tick();
@@ -246,7 +231,7 @@ describe('team dialog — a stuck held item does not come off (doc 30 §1.4)', (
         expect(take.getAttribute('aria-disabled')).toBe('true');
         expect(take.hasAttribute('disabled')).toBe(false);
         expect(take.querySelector('.item-hint')!.textContent).toContain(
-            lookup('story.register.menu.take_refused'),
+            enText('story.register.menu.take_refused'),
         );
 
         // A refused item does nothing and leaves the menu open to choose again.
@@ -262,7 +247,7 @@ describe('team dialog — a stuck held item does not come off (doc 30 §1.4)', (
         const take = itemAction();
         expect(take.getAttribute('aria-disabled')).toBeNull();
         expect(take.querySelector('.item-hint')!.textContent).toContain(
-            lookup('story.register.menu.take_hint'),
+            enText('story.register.menu.take_hint'),
         );
 
         take.click();

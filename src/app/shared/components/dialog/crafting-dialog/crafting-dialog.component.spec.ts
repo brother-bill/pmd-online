@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
@@ -14,14 +12,11 @@ import { starterCraftRecipeIds } from '../../../config/craft-recipes.config';
 import type { CraftRecipeDef } from '../../../config/craft-recipes.config';
 import { CraftingDialogComponent } from './crafting-dialog.component';
 import type { CraftingDialogData } from './crafting-dialog.component';
+import { enNode } from '../../../../../testing/en-pack';
 
 // The real English pack, so the spec reads the sentences a player hears.
-const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
-const EN = JSON.parse(readFileSync(join(nodeProcess?.cwd() ?? '', 'public/i18n/en.json'), 'utf8')) as object;
-
 function instant(key: string, params?: Record<string, string | number>): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
+    const node = enNode(key);
     if (typeof node !== 'string') return key;
     return node.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params?.[name] ?? ''));
 }

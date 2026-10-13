@@ -14,6 +14,7 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { DAILY_DIG } from '../../../config/daily-dig.config';
 import { digSchedule, tierTargets } from '../../../lib/minigames/whack-a-mole';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The Daily Dig's face, rendered against the REAL en.json — so a renamed or
@@ -56,23 +57,9 @@ const POT = coinPrizeForDayKey(DAY)!;
 const BOARD = digSchedule(hashString(`dig:${DAY}`));
 const TARGETS = tierTargets(BOARD);
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 const transStub = {
     instant: (key: string, params?: Record<string, unknown>) =>
-        lookup(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
+        enText(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
             String(params?.[name] ?? `{{${name}}}`),
         ),
 };
@@ -169,7 +156,7 @@ function holes(fixture: Fixture): HTMLButtonElement[] {
 function startButton(fixture: Fixture): HTMLButtonElement | null {
     return (
         [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button')]
-            .find(button => button.textContent?.trim() === lookup('story.daily.dig.start')) ?? null
+            .find(button => button.textContent?.trim() === enText('story.daily.dig.start')) ?? null
     );
 }
 
@@ -200,7 +187,7 @@ describe('DailyDigComponent — before the round', () => {
         await advance(fixture, DAILY_DIG.durationMs * 2);
         expect(startButton(fixture), 'the round is still waiting to be started').not.toBeNull();
         expect(text(fixture, '.clock')).toBe(
-            lookup('story.daily.dig.time').replace('{{s}}', '10.0'),
+            enText('story.daily.dig.time').replace('{{s}}', '10.0'),
         );
     });
 
@@ -209,11 +196,11 @@ describe('DailyDigComponent — before the round', () => {
         await settle(fixture);
         const board = (fixture.nativeElement as HTMLElement).querySelector('.board')!;
         expect(board.getAttribute('role')).toBe('grid');
-        expect(board.getAttribute('aria-label')).toBe(lookup('story.daily.dig.board'));
+        expect(board.getAttribute('aria-label')).toBe(enText('story.daily.dig.board'));
         const cells = holes(fixture);
         expect(cells).toHaveLength(DAILY_DIG.holes);
         expect(cells[4].getAttribute('aria-label')).toBe(
-            lookup('story.daily.dig.hole.empty').replace('{{n}}', '5'),
+            enText('story.daily.dig.hole.empty').replace('{{n}}', '5'),
         );
         for (const cell of cells) expect(cell.tagName).toBe('BUTTON');
     });
@@ -236,13 +223,13 @@ describe('DailyDigComponent — the round', () => {
         startButton(fixture)!.click();
         await advance(fixture, 0);
         expect(text(fixture, '.notice')).toBe(
-            lookup('story.daily.dig.countdown').replace('{{n}}', '3'),
+            enText('story.daily.dig.countdown').replace('{{n}}', '3'),
         );
         expect(text(fixture, '.clock')).toBe(
-            lookup('story.daily.dig.countdown').replace('{{n}}', '3'),
+            enText('story.daily.dig.countdown').replace('{{n}}', '3'),
         );
         await advance(fixture, DAILY_DIG.countdownMs);
-        expect(text(fixture, '.notice')).toBe(lookup('story.daily.dig.go'));
+        expect(text(fixture, '.notice')).toBe(enText('story.daily.dig.go'));
     });
 
     it('raises the scheduled mole and scores a hit on it', async () => {
@@ -253,12 +240,12 @@ describe('DailyDigComponent — the round', () => {
 
         const cell = holes(fixture)[first.hole];
         expect(cell.getAttribute('aria-label')).toBe(
-            lookup(`story.daily.dig.hole.${first.kind}`).replace('{{n}}', String(first.hole + 1)),
+            enText(`story.daily.dig.hole.${first.kind}`).replace('{{n}}', String(first.hole + 1)),
         );
         cell.click();
         fixture.detectChanges();
         expect(text(fixture, '.score')).not.toBe(
-            lookup('story.daily.dig.score').replace('{{score}}', '0'),
+            enText('story.daily.dig.score').replace('{{score}}', '0'),
         );
     });
 
@@ -274,10 +261,10 @@ describe('DailyDigComponent — the round', () => {
         holes(fixture)[empty].click();
         fixture.detectChanges();
         expect(text(fixture, '.score')).toBe(
-            lookup('story.daily.dig.score').replace('{{score}}', '0'),
+            enText('story.daily.dig.score').replace('{{score}}', '0'),
         );
         // A judgement announced every half second would bury the result.
-        expect(text(fixture, '.notice')).toBe(lookup('story.daily.dig.go'));
+        expect(text(fixture, '.notice')).toBe(enText('story.daily.dig.go'));
     });
 
     it('takes 1-9 as an accelerator, so a keyboard round is about the moles', async () => {
@@ -292,7 +279,7 @@ describe('DailyDigComponent — the round', () => {
             );
         fixture.detectChanges();
         expect(text(fixture, '.score')).not.toBe(
-            lookup('story.daily.dig.score').replace('{{score}}', '0'),
+            enText('story.daily.dig.score').replace('{{score}}', '0'),
         );
     });
 

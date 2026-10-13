@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -22,6 +20,7 @@ import {
     normalizeRescueCode,
 } from '../../../lib/rescue-code/rescue-code';
 import type { Mission } from '@singularity/pmd-contracts';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The code window, from the three input worlds' point of view (doc 05 §7):
@@ -44,16 +43,8 @@ const SOS = encodeRescueCode({
  * copy asserted below is the sentence a player reads and a dropped key fails
  * here as well as in `i18n-keys.spec`.
  */
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(path => join(process.cwd(), path))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
 function en(key: string, params?: Record<string, unknown>): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node.replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? `{{${name}}}`));
+    return enText(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? `{{${name}}}`));
 }
 
 afterEach(() => TestBed.resetTestingModule());

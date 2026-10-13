@@ -150,6 +150,22 @@ function strings(count: number): string[] {
     return out;
 }
 
+/**
+ * `fn` over every input, each row `[...input, result]`: one `toEqual` per
+ * sweep instead of one `expect` per input. `toEqual` compares numbers by
+ * `Object.is`, as `toBe` did, so `-0` and `NaN` still count, and a failure's
+ * diff names the inputs that drifted. The per-input `expect` calls (over
+ * 300,000 of them) were most of this file's 3.6 s (2026-10-13).
+ */
+function sweep<I extends unknown[]>(inputs: readonly (readonly [...I])[], fn: (...input: I) => unknown): unknown[][] {
+    return inputs.map(input => [...input, fn(...(input as I))]);
+}
+
+/** Every `[a, b]` pair, `as` first. */
+function grid<A, B>(as: readonly A[], bs: readonly B[]): (readonly [A, B])[] {
+    return as.flatMap(a => bs.map(b => [a, b] as const));
+}
+
 // ─── Old vs new ──────────────────────────────────────────────────────────
 
 describe('RNG dedup round 2 — shared helpers are bit-identical to the copies they replaced', () => {
@@ -166,23 +182,15 @@ describe('RNG dedup round 2 — shared helpers are bit-identical to the copies t
     });
 
     it('floorSeedFrom and mixSeed match the old floor-seed mixer', () => {
-        const seeds = numbers(400, 2);
-        const floors = [...numbers(40, 3), ...Array.from({ length: 100 }, (_, f) => f)];
-        for (const seed of seeds) {
-            for (const floor of floors) {
-                const expected = oldFloorSeedFrom(seed, floor);
-                expect(floorSeedFrom(seed, floor)).toBe(expected);
-                expect(mixSeed(seed, floor)).toBe(expected);
-            }
-        }
+        const pairs = grid(numbers(400, 2), [...numbers(40, 3), ...Array.from({ length: 100 }, (_, f) => f)]);
+        const expected = sweep(pairs, oldFloorSeedFrom);
+        expect(sweep(pairs, floorSeedFrom)).toEqual(expected);
+        expect(sweep(pairs, mixSeed)).toEqual(expected);
     });
 
     it("mixSeed(seed, round + 1) matches rock-paper-scissors' old roundSeed", () => {
-        for (const seed of numbers(2000, 4)) {
-            for (const round of [0, 1, 2, 4, 9, -1, 0.5, 2 ** 31 - 1, NaN]) {
-                expect(mixSeed(seed, round + 1)).toBe(oldRoundSeed(seed, round));
-            }
-        }
+        const pairs = grid(numbers(2000, 4), [0, 1, 2, 4, 9, -1, 0.5, 2 ** 31 - 1, NaN]);
+        expect(sweep(pairs, (seed, round) => mixSeed(seed, round + 1))).toEqual(sweep(pairs, oldRoundSeed));
     });
 
     it('hashString / hashSerializable match the old FNV-1a copies', () => {
@@ -207,12 +215,9 @@ describe('RNG dedup round 2 — shared helpers are bit-identical to the copies t
 
     it('genderOf derives the same gender as the old hashUnit, for every ratio', () => {
         const species = ['Rattata', 'Pikachu', 'Eevee', 'Bulbasaur', 'Chansey', 'Magnemite', 'Nidoran-M', 'Bidoof'];
-        for (const id of strings(3000)) {
-            for (const speciesName of species) {
-                const entity = { id, speciesName, stats: {} } as unknown as DungeonEntity;
-                expect(genderOf(entity) ?? null).toBe(rollGender(speciesName, () => oldHashUnit(id)) ?? null);
-            }
-        }
+        const pairs = grid(strings(3000), species);
+        expect(sweep(pairs, (id, speciesName) => genderOf({ id, speciesName, stats: {} } as unknown as DungeonEntity) ?? null))
+            .toEqual(sweep(pairs, (id, speciesName) => rollGender(speciesName, () => oldHashUnit(id)) ?? null));
     });
 
     it('HomeResidentsService.lineKey picks the same mood and line as its old private hash', () => {
@@ -321,10 +326,10 @@ describe('RNG dedup round 3 — hash32, shuffleInPlace, freshSeed and gameplaySe
 
     it('hash32 and unitHash match the four private copies', () => {
         const salts = [0x7bada2, 0x5ea1ed, 0x10cbed, 0xb0bed, 0x5bf03635, 0x632be5ab, 0, -1];
-        for (const n of numbers(5000, 7)) {
-            expect(hash32(n)).toBe(oldHash32(n));
-            for (const salt of salts) expect(unitHash(n, salt)).toBe(oldUnitHash(n, salt));
-        }
+        const ns = numbers(5000, 7).map(n => [n] as const);
+        expect(sweep(ns, hash32)).toEqual(sweep(ns, oldHash32));
+        const pairs = grid(numbers(5000, 7), salts);
+        expect(sweep(pairs, unitHash)).toEqual(sweep(pairs, oldUnitHash));
     });
 
     it('the floor-seed hashes (detour, sealed stairs, chamber box, purple stall) answer as before', () => {
@@ -332,44 +337,40 @@ describe('RNG dedup round 3 — hash32, shuffleInPlace, freshSeed and gameplaySe
         const bag = DEPOSIT_BOXES.flatMap(box => Array<string>(tierWeights[box.tier]).fill(box.id)).sort(
             (a, b) => a.localeCompare(b),
         );
-        for (const seed of numbers(3000, 8)) {
-            expect(hiddenStairsDestination(seed)).toBe(
-                oldUnitHash(seed, 0x7bada2) < BALANCE.secretBazaarChance ? 'bazaar' : 'room',
-            );
-            expect(floorHasSealedStairs(seed)).toBe(oldUnitHash(seed, 0x5ea1ed) < BALANCE.sealedChamberChance);
-            for (const count of [1, 2, 3, 7, 40]) {
-                expect(sealedStairsIndex(seed, count)).toBe(oldHash32(seed ^ 0x10cbed) % count);
-            }
-            expect(chamberTreasure(seed)).toBe(bag[oldHash32(seed ^ 0xb0bed) % bag.length]);
-            expect(isPurpleStall(seed)).toBe((oldHash32(seed ^ 0x632be5ab) & 1) === 1);
-        }
+        const seeds = numbers(3000, 8).map(seed => [seed] as const);
+        expect(sweep(seeds, hiddenStairsDestination)).toEqual(
+            sweep(seeds, seed => (oldUnitHash(seed, 0x7bada2) < BALANCE.secretBazaarChance ? 'bazaar' : 'room')),
+        );
+        expect(sweep(seeds, floorHasSealedStairs)).toEqual(
+            sweep(seeds, seed => oldUnitHash(seed, 0x5ea1ed) < BALANCE.sealedChamberChance),
+        );
+        const counted = grid(numbers(3000, 8), [1, 2, 3, 7, 40]);
+        expect(sweep(counted, sealedStairsIndex)).toEqual(sweep(counted, (seed, count) => oldHash32(seed ^ 0x10cbed) % count));
+        expect(sweep(seeds, chamberTreasure)).toEqual(sweep(seeds, seed => bag[oldHash32(seed ^ 0xb0bed) % bag.length]));
+        expect(sweep(seeds, isPurpleStall)).toEqual(sweep(seeds, seed => (oldHash32(seed ^ 0x632be5ab) & 1) === 1));
     });
 
     it('dungeonShopPlacement lays the wares where its private hash and shuffle did', () => {
         const tiles = Array.from({ length: 24 }, (_, i) => ({ x: i % 6, y: Math.floor(i / 6) }));
-        for (const seed of numbers(2000, 9)) {
-            for (const take of [0, 1, 5, 24, 30]) {
-                for (const length of [0, 1, 2, 9, 24]) {
-                    const slice = tiles.slice(0, length);
-                    expect(dungeonShopPlacement(slice, seed, take)).toEqual(oldShopPlacement(slice, seed, take));
-                }
-            }
-        }
+        const cases = grid(grid(numbers(2000, 9), [0, 1, 5, 24, 30]), [0, 1, 2, 9, 24])
+            .map(([[seed, take], length]) => [seed, take, length] as const);
+        expect(sweep(cases, (seed, take, length) => dungeonShopPlacement(tiles.slice(0, length), seed, take)))
+            .toEqual(sweep(cases, (seed, take, length) => oldShopPlacement(tiles.slice(0, length), seed, take)));
     });
 
     it('shuffleInPlace on a private stream permutes as the inline loop did, and leaves the stream where it did', () => {
-        for (const seed of numbers(1500, 10)) {
-            for (const length of [0, 1, 2, 3, 8, 33]) {
-                const items = Array.from({ length }, (_, i) => i);
-                const oldRng = mulberry32(seed | 0);
-                const newRng = mulberry32(seed | 0);
-                const expected = oldStreamShuffle([...items], oldRng);
-                const actual = [...items];
-                expect(shuffleInPlace(actual, newRng)).toBe(actual);
-                expect(actual).toEqual(expected);
-                expect(newRng()).toBe(oldRng());
-            }
-        }
+        const pairs = grid(numbers(1500, 10), [0, 1, 2, 3, 8, 33]);
+        // [returned its own array, the permutation, the stream's next draw]
+        const actual = sweep(pairs, (seed, length) => {
+            const items = Array.from({ length }, (_, i) => i);
+            const rng = mulberry32(seed | 0);
+            return [shuffleInPlace(items, rng) === items, items, rng()];
+        });
+        const expected = sweep(pairs, (seed, length) => {
+            const rng = mulberry32(seed | 0);
+            return [true, oldStreamShuffle(Array.from({ length }, (_, i) => i), rng), rng()];
+        });
+        expect(actual).toEqual(expected);
     });
 
     it('shuffleInPlace on the gameplay stream draws exactly what randInt(i + 1) drew', () => {
@@ -392,16 +393,15 @@ describe('RNG dedup round 3 — hash32, shuffleInPlace, freshSeed and gameplaySe
     });
 
     it('freshSeed keeps each caller\'s mint, including its non-zero rule', () => {
-        for (const roll of platformRolls(5000)) {
-            const random = () => roll;
-            // rps / table / rescue / dungeon-run: `| 0`; the scene's trap salt: Math.floor
-            expect(freshSeed({ random })).toBe((roll * 0x7fffffff) | 0);
-            expect(freshSeed({ random })).toBe(Math.floor(roll * 0x7fffffff));
-            // spar-lobby: + 1
-            expect(freshSeed({ random, nonZero: 'shift' })).toBe(Math.floor(roll * 0x7fffffff) + 1);
-            // garden: || 1
-            expect(freshSeed({ random, nonZero: 'one' })).toBe(Math.floor(roll * 0x7fffffff) || 1);
-        }
+        const rolls = platformRolls(5000).map(roll => [roll] as const);
+        const mint = (nonZero?: 'shift' | 'one') => (roll: number) => freshSeed({ random: () => roll, nonZero });
+        // rps / table / rescue / dungeon-run: `| 0`; the scene's trap salt: Math.floor
+        expect(sweep(rolls, mint())).toEqual(sweep(rolls, roll => (roll * 0x7fffffff) | 0));
+        expect(sweep(rolls, mint())).toEqual(sweep(rolls, roll => Math.floor(roll * 0x7fffffff)));
+        // spar-lobby: + 1
+        expect(sweep(rolls, mint('shift'))).toEqual(sweep(rolls, roll => Math.floor(roll * 0x7fffffff) + 1));
+        // garden: || 1
+        expect(sweep(rolls, mint('one'))).toEqual(sweep(rolls, roll => Math.floor(roll * 0x7fffffff) || 1));
     });
 
     it('freshMatchSeed and TableSessionService.drawSeed mint from Math.random as they did', () => {

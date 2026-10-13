@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { BALANCE } from '../../../../config/balance.config';
 import { gridOf, initKitchen, stepKitchen } from '../../../../lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenSetup, KitchenState } from '../../../../lib/kitchen/kitchen-machine';
@@ -12,6 +10,7 @@ import { resolveCustomerLine } from '../../../../../core/scenes/restaurant/custo
 import { AnnouncerQueue } from './announcer-queue';
 import { kitchenAnnouncements } from './kitchen-announcements';
 import type { AnnouncerLine } from './kitchen-announcements';
+import { enText } from '../../../../../../testing/en-pack';
 
 /**
  * The screen reader hears every order and every burn (doc 45 R8's done-when):
@@ -24,18 +23,8 @@ const W = 24;
 const U = R.cellUnits;
 const at = (x: number, y: number) => y * W + x;
 
-const EN = JSON.parse(
-    readFileSync(
-        ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json'].map(p => join(process.cwd(), p)).find(existsSync)!,
-        'utf-8',
-    ),
-) as Record<string, unknown>;
-
 function en(key: string, params?: Record<string, string>): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node.replace(/\{\{(\w+)\}\}/g, (_, name: string) => params?.[name] ?? `{{${name}}}`);
+    return enText(key).replace(/\{\{(\w+)\}\}/g, (_, name: string) => params?.[name] ?? `{{${name}}}`);
 }
 
 const MENU = ['apple_slices', 'oran_stew', 'sitrus_sizzle'];

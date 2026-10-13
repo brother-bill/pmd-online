@@ -4,8 +4,6 @@ import { signal } from '@angular/core';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { WorldMapOverlayComponent } from './world-map-overlay.component';
 import { WorldMapService } from '../../../../core/services/world-map/world-map.service';
 import { WorldMapArtService } from '../../../../core/services/world-map/world-map-art.service';
@@ -22,6 +20,7 @@ import { PIT_ID, PIT_NAME } from '../../../config/pit-config';
 import { RAID_FLOORS, raidBossLevel, raidEnemyLevel } from '../../../config/raid-config';
 import { REGIONS, dungeonIdsInRegion } from '../../../config/regions.config';
 import { WORLD_MAP_NODES } from '../../../config/world-map.config';
+import { enInstant, enText } from '../../../../../testing/en-pack';
 
 /**
  * The world map overlay (doc 41 §9 W1's component spec): focus order, the
@@ -31,25 +30,8 @@ import { WORLD_MAP_NODES } from '../../../config/world-map.config';
  */
 
 /** The real en.json, so a key the map names but the pack lacks fails here. */
-const EN = JSON.parse(
-    readFileSync(
-        ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-            .map(p => join(process.cwd(), p))
-            .find(existsSync)!,
-        'utf-8',
-    ),
-) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 const transStub = {
-    instant: (key: string, params?: Record<string, unknown>) =>
-        lookup(key).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) => String(params?.[name] ?? '')),
+    instant: (key: string, params?: Record<string, unknown>) => enInstant(key, params),
 };
 
 const HOME = 'the-hometown-wilds';
@@ -205,9 +187,9 @@ describe('WorldMapOverlayComponent', () => {
         // …and each state is a WORD in the accessible name, not a colour.
         const button = (id: string) => nodeButtons(root).find(b => b.dataset['node'] === id)!;
         const [homeBtn, coastBtn, spineBtn] = [button(HOME), button(COAST), button(SPINE)];
-        expect(homeBtn.textContent).toContain(lookup('world_map.state.cleared'));
-        expect(coastBtn.textContent).toContain(lookup('world_map.state.current'));
-        expect(spineBtn.textContent).toContain(lookup('dungeon_select.region_band_shut'));
+        expect(homeBtn.textContent).toContain(enText('world_map.state.cleared'));
+        expect(coastBtn.textContent).toContain(enText('world_map.state.current'));
+        expect(spineBtn.textContent).toContain(enText('dungeon_select.region_band_shut'));
         expect(spineBtn.textContent).toContain('Travel to Hometown Wilds first');
     });
 
@@ -231,8 +213,8 @@ describe('WorldMapOverlayComponent', () => {
         await settle(fixture);
         const home = nodeButtons(fixture.nativeElement)[0];
         const name = home.textContent!.replace(/\s+/g, ' ').trim();
-        expect(name.startsWith(lookup(`dungeon_select.region.${HOME}.short`))).toBe(true);
-        expect(name).toContain(lookup(`dungeon_select.region.${HOME}.name`));
+        expect(name.startsWith(enText(`dungeon_select.region.${HOME}.short`))).toBe(true);
+        expect(name).toContain(enText(`dungeon_select.region.${HOME}.name`));
     });
 
     it('puts the Pit and the Raid first once the first dungeon is cleared', async () => {
@@ -282,7 +264,7 @@ describe('WorldMapOverlayComponent', () => {
         void map.open();
         await settle(fixture);
         const raid = nodeButtons(fixture.nativeElement)[1];
-        const levels = lookup('dungeon_select.level_range')
+        const levels = enText('dungeon_select.level_range')
             .replace('{{min}}', String(raidEnemyLevel(1)))
             .replace('{{max}}', String(raidEnemyLevel(RAID_FLOORS)))
             .replace('{{boss}}', String(raidBossLevel()));
@@ -430,8 +412,8 @@ describe('WorldMapOverlayComponent', () => {
         void map.open();
         await settle(fixture);
         const hints = (fixture.nativeElement as HTMLElement).querySelector('.card-hints')!.textContent!;
-        expect(hints).toContain(lookup('world_map.hint.move'));
-        expect(hints).toContain(lookup('world_map.hint.road'));
+        expect(hints).toContain(enText('world_map.hint.move'));
+        expect(hints).toContain(enText('world_map.hint.road'));
     });
 
     it('takes the pad: the d-pad points, LB/RB jump to the ends, A opens, B backs out', async () => {

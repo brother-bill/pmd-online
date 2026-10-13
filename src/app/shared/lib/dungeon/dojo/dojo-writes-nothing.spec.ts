@@ -493,13 +493,6 @@ describe('a dojo bout persists only its own records', () => {
         expect(draw.ticketsEarned).toBe(0);
         expect(read().dojo!.tickets).toBe(BALANCE.dojoTicketCapPerDay);
     });
-
-    it('starts every profile unbelted and ticketless', () => {
-        const fresh = emptyDojoRecord();
-        expect(fresh.belts).toEqual([]);
-        expect(fresh.tickets).toBe(0);
-        expect(fresh.marowakResident).toBe(false);
-    });
 });
 
 describe('the scene keeps the dojo out of every write path', () => {

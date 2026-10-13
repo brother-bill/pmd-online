@@ -36,6 +36,7 @@ describe('dojo tickets — one ledger, one cap, one meaning (audit F3)', () => {
         expect(fresh.ticketsToday).toBe(0);
         expect(fresh.ticketDay).toBe('');
         expect(fresh.belts).toEqual([]);
+        expect(fresh.marowakResident).toBe(false);
     });
 
     it('caps what a day can EARN, and says what it withheld', () => {

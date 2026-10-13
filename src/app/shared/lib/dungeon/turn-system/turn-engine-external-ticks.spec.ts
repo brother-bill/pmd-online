@@ -90,9 +90,10 @@ function fixture(rounds: number, first: EntityAction = { type: 'wait' }) {
 
 describe('completed multiplayer rounds', () => {
     it('keeps replaying party rounds after stepping onto stairs instead of halting the engine', async () => {
-        const { engine, store } = fixture(2, {
+        const { engine, store, release } = fixture(2, {
             type: 'move', direction: 'right', targetPosition: { x: 2, y: 1 },
         });
+        release(); // the step's animation is not the subject here
         const reached = deferred<void>();
         let waiting = false;
         engine.mpFloorDone = () => waiting;
@@ -111,6 +112,7 @@ describe('completed multiplayer rounds', () => {
         expect(store.turnNumber()).toBe(2);
         expect(store.tickWeather).toHaveBeenCalledTimes(2);
         expect(store.belly()).toBe(100); // stairs spectators spend no personal upkeep
+        expect(engine.getPacingReport().stalls).toBe(0);
     });
 
     it('processes all five notifications received while an action animation is busy', async () => {
@@ -165,7 +167,8 @@ describe('completed multiplayer rounds', () => {
     });
 
     it('takes the next round after an adopted floor’s, ahead of its own (owner report 2026-09-30)', async () => {
-        const { engine, store, player } = fixture(3);
+        const { engine, store, player, release } = fixture(3);
+        release(); // an animation left pending would sit out the 2s stall bound
         player.stats.travelSpeed = 2; // no extra input prompt may block catch-up
         const run = engine.run();
         await engine.requestExternalTick(1);
@@ -175,10 +178,12 @@ describe('completed multiplayer rounds', () => {
         await engine.requestExternalTick(8);
         await run;
         expect(store.turnNumber()).toBe(3);
+        expect(engine.getPacingReport().stalls).toBe(0);
     });
 
     it('runs every round again after adopting a floor BEHIND its own', async () => {
-        const { engine, store, player } = fixture(3);
+        const { engine, store, player, release } = fixture(3);
+        release(); // an animation left pending would sit out the 2s stall bound
         player.stats.travelSpeed = 2;
         const run = engine.run();
         await engine.requestExternalTick(1);
@@ -188,6 +193,7 @@ describe('completed multiplayer rounds', () => {
         await engine.requestExternalTick(1);
         await run;
         expect(store.turnNumber()).toBe(3);
+        expect(engine.getPacingReport().stalls).toBe(0);
     });
 
     it('suspends rounds loudly on a missing round, without inventing historical state', async () => {

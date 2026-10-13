@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
@@ -23,6 +21,7 @@ import { PORTRAIT_DETAIL_QUERY } from '../../hover-detail/pmd-pointer-media.serv
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { pullPageTrigger } from '../../../../../testing/fake-gamepad';
 import { TeamManagementDialogComponent } from './team-management-dialog.component';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The Team & Guild Register as a BOX — one grid of icons whose first cells
@@ -44,23 +43,9 @@ import { TeamManagementDialogComponent } from './team-management-dialog.componen
  */
 
 /** The real en.json, so a missing `story.register.*` key fails here. */
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 const transStub = {
     instant: (key: string, params?: Record<string, unknown>) =>
-        lookup(key).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) =>
+        enText(key).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) =>
             String(params?.[name] ?? ''),
         ),
 };

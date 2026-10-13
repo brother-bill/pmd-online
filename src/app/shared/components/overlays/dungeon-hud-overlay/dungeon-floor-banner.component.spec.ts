@@ -2,13 +2,12 @@ import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
-import { readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 import { BALANCE } from '../../../config/balance.config';
+import { enNode } from '../../../../../testing/en-pack';
 
 /**
  * The floor's clock, said out loud across the top of the HUD (doc 30 §1.3).
@@ -22,19 +21,9 @@ import { BALANCE } from '../../../config/balance.config';
  * what is checked, not a key echoed back.
  */
 
-const file = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(path => join(process.cwd(), path))
-    .find(existsSync)!;
-const en = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
 const translations = {
     instant(key: string, params?: Record<string, unknown>) {
-        let value: unknown = en;
-        for (const part of key.split('.')) {
-            value =
-                typeof value === 'object' && value !== null
-                    ? (value as Record<string, unknown>)[part]
-                    : undefined;
-        }
+        const value = enNode(key);
         if (typeof value !== 'string') return key;
         return value.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params?.[name] ?? ''));
     },

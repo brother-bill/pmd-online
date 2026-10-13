@@ -20,18 +20,9 @@ import {
 import { RAID_FLOORS, raidBossLevel, raidEnemyLevel } from '../../../config/raid-config';
 import { BALANCE } from '../../../config/balance.config';
 import { REGIONS, placementFor, threadsInRegion } from '../../../config/regions.config';
+import { enText } from '../../../../../testing/en-pack';
 
-/**
- * The real en.json, so the spec also fails when a referenced
- * `dungeon_select.*` key goes missing (validate:story-keys only covers
- * `story.*`).
- */
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-/** Same two-candidate route as en.json, for the source-level assertions. */
+/** The same two-candidate route as `src/testing/en-pack.ts`, for the source-level assertions. */
 const COMPONENT_SOURCE = readFileSync(
     [
         'src/app/shared/components/dialog/dungeon-select-dialog',
@@ -42,19 +33,14 @@ const COMPONENT_SOURCE = readFileSync(
     'utf-8',
 );
 
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
-/** Minimal ngx-translate stand-in: real en.json strings, `{{x}}` params. */
+/**
+ * Minimal ngx-translate stand-in: real en.json strings, `{{x}}` params — so
+ * the spec also fails when a referenced `dungeon_select.*` key goes missing
+ * (validate:story-keys only covers `story.*`).
+ */
 const transStub = {
     instant: (key: string, params?: Record<string, unknown>) =>
-        lookup(key).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) =>
+        enText(key).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) =>
             String(params?.[name] ?? '')),
 };
 
@@ -179,7 +165,7 @@ describe('DungeonSelectDialogComponent', () => {
         // Expected values come from the SAME config functions the component
         // must use — move RAID_DUNGEON_LEVEL and this stays green only if
         // the label tracks it.
-        const expected = lookup('dungeon_select.level_range')
+        const expected = enText('dungeon_select.level_range')
             .replace('{{min}}', String(raidEnemyLevel(1)))
             .replace('{{max}}', String(raidEnemyLevel(RAID_FLOORS)))
             .replace('{{boss}}', String(raidBossLevel()));
@@ -214,7 +200,7 @@ describe('DungeonSelectDialogComponent', () => {
         expect(firstRow).not.toBeNull();
         const def = DUNGEON_REGISTRY[0];
         const dl = dungeonLevel(def.index);
-        const expected = lookup('dungeon_select.level_range')
+        const expected = enText('dungeon_select.level_range')
             .replace('{{min}}', String(enemyLevelForFloor(dl, 1, def.floors)))
             .replace('{{max}}', String(enemyLevelForFloor(dl, def.floors, def.floors)))
             .replace('{{boss}}', String(bossLevel(dl)));
@@ -288,10 +274,10 @@ describe('DungeonSelectDialogComponent', () => {
         it('tells a special row apart in words, not colour alone', async () => {
             const el = await render();
             expect(el.querySelector('.pit-row')!.textContent).toContain(
-                lookup('dungeon_select.pit_band'),
+                enText('dungeon_select.pit_band'),
             );
             expect(el.querySelector('.raid-row')!.textContent).toContain(
-                lookup('dungeon_select.raid_band'),
+                enText('dungeon_select.raid_band'),
             );
         });
 
@@ -317,8 +303,8 @@ describe('DungeonSelectDialogComponent', () => {
         it('keeps a compact status caption in the header that is not a control', async () => {
             const el = await render();
             const status = el.querySelector('.gate-status')!;
-            expect(status.textContent).toContain(lookup('dungeon_select.status_pit'));
-            expect(status.textContent).toContain(lookup('dungeon_select.status_raid'));
+            expect(status.textContent).toContain(enText('dungeon_select.status_pit'));
+            expect(status.textContent).toContain(enText('dungeon_select.status_raid'));
             expect(status.querySelector('button, a, [tabindex]')).toBeNull();
             expect(status.matches('button, a, [tabindex]')).toBe(false);
         });
@@ -344,7 +330,7 @@ describe('DungeonSelectDialogComponent', () => {
             const counter = el.querySelector('.counter');
             expect(counter).not.toBeNull();
             expect(counter!.textContent!.trim()).toBe(
-                lookup('list_nav.page')
+                enText('list_nav.page')
                     .replace('{{page}}', '1')
                     .replace('{{pages}}', String(PAGES)),
             );
@@ -403,9 +389,9 @@ describe('DungeonSelectDialogComponent', () => {
             const el = await render();
             const header = el.querySelector('.region-row')!;
             expect(header.textContent).toContain(
-                lookup('dungeon_select.region.the-hometown-wilds.name'),
+                enText('dungeon_select.region.the-hometown-wilds.name'),
             );
-            expect(header.textContent).toContain(lookup('dungeon_select.region_band'));
+            expect(header.textContent).toContain(enText('dungeon_select.region_band'));
         });
 
         /**
@@ -452,7 +438,7 @@ describe('DungeonSelectDialogComponent', () => {
             const el = fixture.nativeElement as HTMLElement;
 
             const route = threadsInRegion(OPEN_REGION)[0];
-            const label = lookup(`${route.keyBase}.name`);
+            const label = enText(`${route.keyBase}.name`);
             expect(Number(el.querySelector('.dungeon-list li')!.getAttribute('aria-setsize')))
                 .toBe(ENTRIES);
 
@@ -474,9 +460,9 @@ describe('DungeonSelectDialogComponent', () => {
                 r.textContent!.includes(label),
             )!;
             expect(routeRow).toBeDefined();
-            expect(routeRow.textContent).toContain(lookup(`${route.keyBase}.blurb`));
+            expect(routeRow.textContent).toContain(enText(`${route.keyBase}.blurb`));
             // Shut, and it says so in a word rather than by being dim (1.4.1).
-            expect(routeRow.textContent).toContain(lookup('dungeon_select.route_band_shut'));
+            expect(routeRow.textContent).toContain(enText('dungeon_select.route_band_shut'));
             expect(routeRow.getAttribute('aria-expanded')).toBe('false');
         });
 
@@ -493,7 +479,7 @@ describe('DungeonSelectDialogComponent', () => {
             const reason = locked.querySelector('.lock-reason')!;
             expect(reason.textContent!.trim().length).toBeGreaterThan(0);
             expect(reason.textContent).toContain(
-                lookup('dungeon_select.lock.cleared').replace(
+                enText('dungeon_select.lock.cleared').replace(
                     '{{dungeon}}',
                     DUNGEON_REGISTRY[0].displayName,
                 ),
@@ -502,13 +488,13 @@ describe('DungeonSelectDialogComponent', () => {
 
         it('has an en.json string for every region and route it can name', () => {
             for (const region of REGIONS) {
-                expect(lookup(`${region.keyBase}.name`).length).toBeGreaterThan(0);
-                expect(lookup(`${region.keyBase}.rumour`).length).toBeGreaterThan(0);
+                expect(enText(`${region.keyBase}.name`).length).toBeGreaterThan(0);
+                expect(enText(`${region.keyBase}.rumour`).length).toBeGreaterThan(0);
             }
             for (const region of REGIONS) {
                 for (const route of threadsInRegion(region.id)) {
-                    expect(lookup(`${route.keyBase}.name`).length).toBeGreaterThan(0);
-                    expect(lookup(`${route.keyBase}.blurb`).length).toBeGreaterThan(0);
+                    expect(enText(`${route.keyBase}.name`).length).toBeGreaterThan(0);
+                    expect(enText(`${route.keyBase}.blurb`).length).toBeGreaterThan(0);
                 }
             }
             for (const key of [
@@ -529,7 +515,7 @@ describe('DungeonSelectDialogComponent', () => {
                 'lock.unknown',
                 'lock.or_other',
             ]) {
-                expect(lookup(`dungeon_select.${key}`).length).toBeGreaterThan(0);
+                expect(enText(`dungeon_select.${key}`).length).toBeGreaterThan(0);
             }
         });
     });
@@ -566,13 +552,13 @@ describe('DungeonSelectDialogComponent', () => {
         it('titles the panel with the region and says what its header row said', async () => {
             const el = await renderScoped(OPEN_REGION);
             expect(el.querySelector('h2.title')!.textContent).toContain(
-                lookup(`dungeon_select.region.${OPEN_REGION}.name`),
+                enText(`dungeon_select.region.${OPEN_REGION}.name`),
             );
             const note = el.querySelector('.region-note')!;
-            expect(note.textContent).toContain(lookup('dungeon_select.region_band'));
+            expect(note.textContent).toContain(enText('dungeon_select.region_band'));
             expect(note.classList.contains('shut')).toBe(false);
             expect(el.querySelector('.dungeon-list')!.getAttribute('aria-label')).toContain(
-                lookup(`dungeon_select.region.${OPEN_REGION}.name`),
+                enText(`dungeon_select.region.${OPEN_REGION}.name`),
             );
         });
 
@@ -580,9 +566,9 @@ describe('DungeonSelectDialogComponent', () => {
             const el = await renderScoped('the-sealed-coast');
             const note = el.querySelector('.region-note')!;
             expect(note.classList.contains('shut')).toBe(true);
-            expect(note.textContent).toContain(lookup('dungeon_select.region_band_shut'));
+            expect(note.textContent).toContain(enText('dungeon_select.region_band_shut'));
             expect(note.textContent).toContain(
-                lookup('dungeon_select.region.the-sealed-coast.rumour'),
+                enText('dungeon_select.region.the-sealed-coast.rumour'),
             );
             // The stub's rank reason, as the list's own sentence.
             expect(note.textContent).toContain('rank');

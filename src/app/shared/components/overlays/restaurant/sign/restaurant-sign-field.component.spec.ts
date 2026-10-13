@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Subject } from 'rxjs';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -10,6 +8,7 @@ import { InputDeviceService } from '../../../../../core/services/input/input-dev
 import type { InputDevice } from '../../../../../core/services/input/input-device.service';
 import { BALANCE } from '../../../../config/balance.config';
 import { RestaurantSignFieldComponent } from './restaurant-sign-field.component';
+import { enText } from '../../../../../../testing/en-pack';
 
 /**
  * The Sign field (doc 45 R18), rendered against the REAL en.json: what it
@@ -18,21 +17,9 @@ import { RestaurantSignFieldComponent } from './restaurant-sign-field.component'
  * keys rather than the dialog around them.
  */
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 const transStub = {
     instant: (key: string, params?: Record<string, unknown>) =>
-        lookup(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? `{{${name}}}`)),
+        enText(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? `{{${name}}}`)),
 };
 
 class FakePad {
@@ -100,15 +87,15 @@ describe('RestaurantSignFieldComponent (R18)', () => {
     it('is a labelled field showing the sign that hangs, with Spinda’s name as the placeholder', () => {
         const { el, field } = render({ name: 'Marill’s Diner' });
         const label = el.querySelector('label')!;
-        expect(label.textContent!.trim()).toBe(lookup('story.restaurant.sign.label'));
+        expect(label.textContent!.trim()).toBe(enText('story.restaurant.sign.label'));
         expect(label.getAttribute('for')).toBe(field().id);
         expect(field().value).toBe('Marill’s Diner');
-        expect(field().placeholder).toBe(lookup('story.restaurant.title.name'));
+        expect(field().placeholder).toBe(enText('story.restaurant.title.name'));
     });
 
     it('commits a new name trimmed, on the button or Enter — and not the name already up', () => {
         const { type, button, field, committed, fixture } = render({ name: 'Marill’s Diner' });
-        const hang = button(lookup('story.restaurant.sign.hang'));
+        const hang = button(enText('story.restaurant.sign.hang'));
         expect(hang.getAttribute('aria-disabled')).toBe('true');
         hang.click();
         expect(committed).toEqual([]);
@@ -133,14 +120,14 @@ describe('RestaurantSignFieldComponent (R18)', () => {
         expect(field().getAttribute('aria-describedby')).toContain(error.id);
         type('Shit Shack');
         expect(error.textContent).toContain('Spinda won');
-        button(lookup('story.restaurant.sign.hang')).click();
+        button(enText('story.restaurant.sign.hang')).click();
         expect(committed).toEqual([]);
     });
 
     it('a guest reads the sign — no field, no button', () => {
         const { el } = render({ name: null, editable: false });
         expect(el.querySelector('input')).toBeNull();
-        expect(el.querySelector('.value')!.textContent!.trim()).toBe(lookup('story.restaurant.title.name'));
+        expect(el.querySelector('.value')!.textContent!.trim()).toBe(enText('story.restaurant.title.name'));
     });
 
     it('the pad’s A on the field brings up Team Talk’s keys under a claim; B puts them away', async () => {
@@ -172,7 +159,7 @@ describe('RestaurantSignFieldComponent (R18)', () => {
         field().click();
         fixture.detectChanges();
         expect(el.querySelector('app-chat-keyboard')).toBeNull();
-        button(lookup('story.restaurant.sign.keyboard')).click();
+        button(enText('story.restaurant.sign.keyboard')).click();
         fixture.detectChanges();
         expect(el.querySelector('app-chat-keyboard')).not.toBeNull();
     });

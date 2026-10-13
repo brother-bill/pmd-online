@@ -46,6 +46,12 @@ const MiB = 1024 ** 2;
  * whole cost here. An idle 32 GB box still gets its 23 CPU workers, and an
  * 8 GiB container 4–5 instead of 23. Re-measure when the suite has grown a lot: run it at
  * a few `VITEST_MAX_WORKERS` values and sum the tree's RSS.
+ *
+ * Not a cost to chase: the summary's "environment" figure (~350–410 s on a
+ * ~65 s run). Under `isolate: false` jsdom is set up once per WORKER, but
+ * vitest books that worker's ~0.5 s against every file it runs, so 800-odd
+ * files sum to minutes that were really ~1.5 s (timing report PU-5,
+ * `guidelines/workflow/test-and-deploy-timing-2026-10.md`).
  */
 const SUITE_MEMORY = { mainBytes: 4096 * MiB, workerBytes: 512 * MiB };
 

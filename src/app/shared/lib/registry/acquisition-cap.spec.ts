@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BALANCE } from '../../config/balance.config';
+import { enNode } from '../../../../testing/en-pack';
 
 /**
  * Roster-cap coverage audit (doc 28 §4).
@@ -30,19 +31,9 @@ const DUNGEON_SCENE = 'src/app/core/scenes/dungeon/dungeon.scene.ts';
 const QUIZ_SCENE = 'src/app/core/scenes/personality-quiz/personality-quiz.scene.ts';
 const SAVE_SERVICE = 'src/app/core/services/save/save.service.ts';
 const PARTY_SESSION = 'src/app/core/services/party/party-session.service.ts';
-const EN_JSON = 'public/i18n/en.json';
-
-function lookupKey(pack: Record<string, unknown>, key: string): unknown {
-    let node: unknown = pack;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    return node;
-}
 
 describe('roster cap coverage (doc 28 §4)', () => {
     const dungeon = read(DUNGEON_SCENE);
-    const en = JSON.parse(read(EN_JSON)) as Record<string, unknown>;
 
     it('mirrors the contracts cap and page size in one place', () => {
         expect(BALANCE.rosterCap).toBe(1000);
@@ -69,7 +60,7 @@ describe('roster cap coverage (doc 28 §4)', () => {
             'story.register.cap.prize_held',
         ]) {
             expect(dungeon).toContain(key);
-            const line = lookupKey(en, key);
+            const line = enNode(key);
             expect(typeof line).toBe('string');
             // "your roster is full" is only half a message — say what to do
             expect(String(line)).toMatch(/set .*free|claim it there|make space/i);
@@ -81,7 +72,7 @@ describe('roster cap coverage (doc 28 §4)', () => {
         // The one acquisition that must survive a full roster: twenty floors
         // and a raid boss earned it.
         expect(dungeon).toContain('holdPrize');
-        const heldLine = String(lookupKey(en, 'story.register.cap.raid_held'));
+        const heldLine = String(enNode('story.register.cap.raid_held'));
         expect(heldLine).toMatch(/waiting|claim/i);
         // …and the week must NOT be marked claimed on that path, or the
         // prize would be unreachable forever.
