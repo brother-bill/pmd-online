@@ -4989,6 +4989,38 @@
                     "title": "↑ Guild Grounds",
                     "body": "Dojo · Yard · Guild",
                     "locked": "The dojo doors are still shut."
+                },
+                "poi": {
+                    "picnic": {
+                        "name": "Picnic Blanket",
+                        "1": "A red checked blanket on the lawn, with a basket and somebody's half-finished lunch on it.",
+                        "2": "The family nearby keeps glancing over. It's theirs, and they'd like you to know it."
+                    },
+                    "stall-row": {
+                        "name": "Stall Row",
+                        "1": "The stalls stand shoulder to shoulder along the road, a brick wall between each one.",
+                        "2": "The traders call prices over the walls to each other all day. Nobody remembers who started it."
+                    },
+                    "water-jar": {
+                        "name": "Clay Jar",
+                        "1": "A clay jar sits at the end of the stall wall, brimming with rainwater.",
+                        "2": "The traders take turns filling it. Today is somebody's turn, and nobody will say whose."
+                    },
+                    "hedge-west": {
+                        "name": "West Hedgerow",
+                        "1": "Round hedges line the west road, every one clipped to the same height.",
+                        "2": "One of them is very slightly lopsided. Somebody is going to hear about it."
+                    },
+                    "hedge-east": {
+                        "name": "East Hedgerow",
+                        "1": "Hedges flank the lane down the yard's east side, so walking it feels like arriving somewhere.",
+                        "2": "A ribbon is tied around one branch. Somebody was told to meet somebody here."
+                    },
+                    "shade-tree": {
+                        "name": "Shade Tree",
+                        "1": "A broad tree stands alone in the middle of the lawn.",
+                        "2": "Its shade creeps around the trunk as the day goes on. Whoever wants a nap follows it."
+                    }
                 }
             },
             "south": {
@@ -5001,6 +5033,38 @@
                     "title": "↓ The Landing",
                     "body": "Fishing · Trade Post · Spring",
                     "locked": "The old pond is still closed."
+                },
+                "poi": {
+                    "dock": {
+                        "name": "Ferry Freight",
+                        "1": "Crates and a barrel wait on the sand for the ferry, each one stamped with a different town's mark.",
+                        "2": "A lifebuoy leans against the pile. It looks like it has never once been needed."
+                    },
+                    "palm-west": {
+                        "name": "West Palm",
+                        "1": "A palm leans out of the undergrowth, heavy with coconuts that never seem to fall.",
+                        "2": "Its trunk is scored with little marks at different heights. Somebody has been measuring how much they've grown."
+                    },
+                    "palm-east": {
+                        "name": "East Palm",
+                        "1": "A palm stands beside the road down from town: the first thing travellers see of the camp.",
+                        "2": "The coconuts look ripe. Nobody has worked out how to reach them without a very tall friend."
+                    },
+                    "plinth-west": {
+                        "name": "Empty Plinth",
+                        "1": "Nothing stands here, but the ground is pressed flat in a perfect square, and your feet won't step onto it.",
+                        "2": "The centre plinth has its spring. Whatever stood on this one left long ago, and the camp keeps its square clear anyway."
+                    },
+                    "plinth-east": {
+                        "name": "Empty Plinth",
+                        "1": "A bare, flat square, the twin of the one across the path.",
+                        "2": "Campers leave a shell on its edge now and then, for whoever it is that's coming back."
+                    },
+                    "tide-line": {
+                        "name": "Tide Line",
+                        "1": "The grass gives way to a ragged edge of earth, and then the sea.",
+                        "2": "Shells, driftwood, a lost button... the tide leaves something different every morning."
+                    }
                 }
             }
         },
