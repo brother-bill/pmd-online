@@ -263,8 +263,10 @@ What each one settled, where it is not obvious from the code:
   there; `verify.yml` typechecks every push to main; `pr-checks.yml` runs
   lint, unit tests, content validation and the Playwright suite on a
   `ci`-labelled singularity PR that touches `apps/pmd-online`; and
-  `deploy-sites.yml` (site=pmd-online) runs lint, the unit suite, content
-  validation and the e2e suite before it publishes. Its `test` job is
+  `build-sites.yml` (site=pmd-online) runs lint, the unit suite, content
+  validation and the e2e suite before publishing the k3s image. Flux rolls
+  that image out; `sites-deployed.yml` then verifies both public domains
+  and records the deploy on the fleet board. The build workflow's `test` job is
   skipped when `pr-checks.yml` already passed the same tree, its e2e when
   nothing the suite reads changed since the last green run, and either can
   be switched off by hand (`skip_tests`, `skip_e2e`). Fleet jobs do not run

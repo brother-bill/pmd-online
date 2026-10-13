@@ -101,9 +101,11 @@ is in the edited text.
   - The playtest round's "pmd-online has no CI" now names what runs. The
     pmd-online repo has no workflows. In singularity, the pointer-bump
     compat gate, `verify.yml`, `pr-checks.yml` (lint, typecheck, unit,
-    content, e2e on a `ci`-labelled PR) and `deploy-sites.yml` (the same
-    checks plus e2e before publishing, each skippable as described) do
-    the checking.
+    content, e2e on a `ci`-labelled PR) and `build-sites.yml` (lint,
+    unit, content and e2e gates before publishing the k3s image, each
+    skippable as described) do the checking. Flux rolls the image out,
+    then `sites-deployed.yml` verifies the public domains and records
+    the deploy; `deploy-sites.yml` serves the older Pages hosting path.
   - The struck 2026-07-04 block's suite counts are now 837 / 38
     (`git ls-files` at `c98f2ff1`).
   - Rows 56 and 59 no longer flag their own stale bodies, because the
