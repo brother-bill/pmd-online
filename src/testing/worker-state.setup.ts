@@ -1,8 +1,11 @@
-import { beforeEach } from 'vitest';
+import { beforeEach, vi } from 'vitest';
 import { EventBus } from '../app/shared/events/event-bus';
 import { resetGameplayRng } from '../app/shared/lib/dungeon/rng';
 import { spriteLoadMeter } from '../app/shared/lib/dungeon/dungeon-player/sprite-load-meter';
+import { setVirtualPadEnabled } from '../app/shared/lib/input/virtual-pad';
 import { resetGateWarnings } from '../app/shared/lib/progression/gate';
+import { clearStoryCampaigns } from '../app/shared/lib/story/campaign-registry';
+import { installBuiltInStoryCampaigns } from '../app/shared/lib/story/campaigns';
 
 /**
  * The state a WORKER shares, put back before every test.
@@ -65,4 +68,34 @@ beforeEach(() => {
     // tokens), so a key left behind is the next file's component booting
     // with somebody else's saved preferences.
     if (typeof localStorage !== 'undefined') localStorage.clear();
+
+    // The touch pad is module state that gameplay polls like a real pad: a
+    // spec that mounts the touch controls (or presses a virtual button) and
+    // stops before unmounting leaves a CONNECTED pad, with buttons held, for
+    // the next file's \`activeGamepad()\`. Disabling also zeroes the stick
+    // and releases every button. Proved across a file boundary with the
+    // order probe (2026-10-13).
+    setVirtualPadEnabled(false);
+
+    // The story campaign registry is a map a DLC bundle writes at runtime,
+    // so a spec that registers a fixture campaign and does not take it out
+    // hands every later file a story with an extra act in it. Put back to
+    // exactly the shipped campaigns: cleared (a fixture, or a built-in a
+    // spec replaced by id) and re-installed (a spec that cleared the
+    // registry to test one campaign alone). Proved across a file boundary
+    // with the order probe (2026-10-13).
+    clearStoryCampaigns();
+    installBuiltInStoryCampaigns();
+
+    // Every \`vi.spyOn\` goes back to the real method. A spy is per-FILE at
+    // worst (vitest gives each spec file its own console, which the order
+    // probe confirmed), but inside a file it outlives the test that made
+    // it: a \`console.error\` silenced in one describe's \`beforeEach\` was
+    // still silent in every later describe of that file. Here rather than
+    // \`restoreMocks\` in \`vitest.config.ts\` because the order probe's
+    // config REPLACES that one, and the probe must run what the suite runs.
+    // The cost is that a spy made in \`beforeAll\` (or a describe body) is
+    // gone by the first test: make it in \`beforeEach\`. None exists today.
+    // \`vi.fn()\` mocks and \`vi.mock\` modules are untouched (vitest 4).
+    vi.restoreAllMocks();
 });

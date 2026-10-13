@@ -9,7 +9,7 @@ vi.mock('phaser', async () =>
 );
 
 import { CombatResolver } from './combat-resolver';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { setGameplayRng } from '../rng';
 import { createEntityStats, createKecleonStats } from './entity-stats-factory';
 import type { DamageTrace, DungeonEntity, TurnEngineContext } from './entity-types';
 import { calculatePMDDamage } from '../../pokemon-data';
@@ -63,10 +63,6 @@ function makeContext(entities: DungeonEntity[]) {
 describe('CombatResolver enemy damage tuning', () => {
     beforeEach(() => {
         setGameplayRng(() => PINNED_RANDOM);
-    });
-
-    afterEach(() => {
-        resetGameplayRng();
     });
 
     function expectedRawDamage(attackerName: string, defenderName: string, isTeamMember: boolean) {
@@ -245,14 +241,18 @@ describe('CombatResolver enemy damage tuning', () => {
 });
 
 describe('CombatResolver mercy rule (BALANCE.minPlayerHpAfterFullHit)', () => {
+    const tunable = BALANCE as { minPlayerHpAfterFullHit: number };
+    // The shipped value, put back after every case — not a literal, which
+    // would hand every later spec in the worker a knob nobody shipped.
+    const shipped = BALANCE.minPlayerHpAfterFullHit;
+
     beforeEach(() => {
         setGameplayRng(() => PINNED_RANDOM);
-        (BALANCE as { minPlayerHpAfterFullHit: number }).minPlayerHpAfterFullHit = 1;
+        tunable.minPlayerHpAfterFullHit = 1;
     });
 
     afterEach(() => {
-        resetGameplayRng();
-        (BALANCE as { minPlayerHpAfterFullHit: number }).minPlayerHpAfterFullHit = 0;
+        tunable.minPlayerHpAfterFullHit = shipped;
     });
 
     function lethalSetup() {
@@ -294,7 +294,7 @@ describe('CombatResolver mercy rule (BALANCE.minPlayerHpAfterFullHit)', () => {
     });
 
     it('does nothing while the knob is 0 (default)', () => {
-        (BALANCE as { minPlayerHpAfterFullHit: number }).minPlayerHpAfterFullHit = 0;
+        tunable.minPlayerHpAfterFullHit = 0;
         const { enemy, player } = lethalSetup();
         const { context } = makeContext([enemy, player]);
         context.tryMercyEndure = () => true;
@@ -323,7 +323,6 @@ describe('CombatResolver mercy rule (BALANCE.minPlayerHpAfterFullHit)', () => {
 
 describe('CombatResolver weather-setting moves', () => {
     beforeEach(() => setGameplayRng(() => PINNED_RANDOM));
-    afterEach(() => resetGameplayRng());
 
     it('resolves without targets and without the honesty fallback message', () => {
         const caster = makeEntity({
@@ -354,7 +353,6 @@ describe('CombatResolver weather-setting moves', () => {
 
 describe('Kecleon shopkeeper threat', () => {
     beforeEach(() => setGameplayRng(() => PINNED_RANDOM));
-    afterEach(() => resetGameplayRng());
 
     it('seriously wounds a mid-game leader, while surviving its retaliation', () => {
         const keeper = makeEntity({

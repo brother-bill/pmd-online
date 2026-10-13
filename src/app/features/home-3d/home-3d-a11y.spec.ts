@@ -20,6 +20,7 @@ import { HomeEditorComponent } from '../../shared/components/overlays/home-edito
 import { SheetLoaderService } from '../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { skipDeferredMetadata } from '../../../testing/deferred-metadata';
 import { FakeEditorPad, FakeHomeSave } from '../../../testing/home-editor-fakes';
+import { keyEchoTranslation } from '../../../testing/fakes/translation';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { bindHome3dInput, home3dCameraKeyGate } from './home-3d-input';
 import { HOME_3D_WORLD_PER_PX } from './home-3d-layout';
@@ -47,11 +48,6 @@ import { Home3dViewComponent } from './home-3d-view.component';
  */
 
 /** Keys back, with their params, so a name's ingredients can be read. */
-const transStub = {
-    getCurrentLang: () => 'en',
-    instant: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key),
-};
-
 async function configure() {
     // A player who chose 2D: these start in the 2D editor and switch by its
     // toggle. With nothing stored the editor would open straight into 3D.
@@ -68,7 +64,7 @@ async function configure() {
             { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
             { provide: LibGamepadService, useValue: new FakeEditorPad() },
             { provide: LibSoundFxService, useValue: { play: () => undefined } },
-            { provide: TranslationService, useValue: transStub },
+            { provide: TranslationService, useValue: keyEchoTranslation() },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: SheetLoaderService, useValue: { get: () => undefined } },

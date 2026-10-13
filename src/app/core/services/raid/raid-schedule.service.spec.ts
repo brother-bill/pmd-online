@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { coinPrizeForDayKey, hubVisitorForDayKey, raidForWeekKey } from '@singularity/pmd-contracts';
+import { newYorkTime } from '../../../../testing/civil-time';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { RaidScheduleService } from './raid-schedule.service';
 
@@ -51,6 +52,7 @@ describe('RaidScheduleService on the game week (#1453)', () => {
     afterEach(() => {
         TestBed.resetTestingModule();
         vi.unstubAllGlobals();
+        vi.useRealTimers();
     });
 
     it('computes the week locally from the game day', () => {
@@ -82,9 +84,16 @@ describe('RaidScheduleService on the game week (#1453)', () => {
     });
 
     it('is the device week, untrusted, with the API unreachable', async () => {
+        // The device clock pinned a minute before the Monday 02:00 roll, so
+        // the answer is one week by construction — not whichever week the
+        // box is in, read twice and racing the roll between the reads. Only
+        // `Date` is faked: the clock's sync timeout stays on real timers.
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(newYorkTime(2026, 9, 12, 1, 59));
         fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
         const week = await raids.resolve();
         expect(week.source).toBe('local');
-        expect(week.weekKey).toBe(raids.localWeek(new Date()).weekKey);
+        expect(week.weekKey).toBe('2026-W41');
+        expect(week.raid).toEqual(raidForWeekKey('2026-W41'));
     });
 });

@@ -10,6 +10,9 @@ import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-playe
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { PatchNotesService } from '../wiki-patch-notes/patch-notes.service';
 import { enText } from '../../../../testing/en-pack';
+import { fakeDialogService } from '../../../../testing/fakes/dialog';
+import { settle } from '../../../../testing/fakes/settle';
+import { enTranslation } from '../../../../testing/fakes/translation';
 
 /**
  * The wiki's comment section (owner, 2026-09-21).
@@ -26,14 +29,7 @@ import { enText } from '../../../../testing/en-pack';
  * component header says why.
  */
 
-/** Minimal ngx-translate stand-in: real en.json strings, `{{x}}` params. */
-const transStub = {
-    getCurrentLang: () => 'en',
-    instant: (key: string, params?: Record<string, unknown>) =>
-        enText(key).replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
-            String(params?.[name] ?? `{{${name}}}`),
-        ),
-};
+const transStub = enTranslation();
 
 let nextId = 0;
 function comment(overrides: Partial<WikiComment> = {}): WikiComment {
@@ -78,32 +74,7 @@ function serviceStub(overrides: Record<string, unknown> = {}) {
     };
 }
 
-const dialogStub = { open: vi.fn() };
-
-/** Let the component's async reads settle, then re-render. */
-async function flush(fixture: { detectChanges(): void }): Promise<void> {
-    for (let i = 0; i < 4; i++) {
-        await new Promise(resolve => setTimeout(resolve, 0));
-        fixture.detectChanges();
-    }
-}
-
-/**
- * Flush until something has happened, or give up.
- *
- * For the one action that waits on a CHUNK load rather than a resolved
- * promise (`openSignIn`). A fixed flush count is a bet on how long esbuild's
- * runtime takes to hand back a 170 kB module, and that bet loses on a busy
- * runner — which is the wall-clock trap CLAUDE.md describes, in a unit spec.
- * The bound below is a give-up, not an assertion about speed: the test fails
- * on the expectation after it, never on the timing.
- */
-async function flushUntil(fixture: { detectChanges(): void }, done: () => boolean): Promise<void> {
-    for (let i = 0; i < 200 && !done(); i++) {
-        await new Promise(resolve => setTimeout(resolve, 5));
-        fixture.detectChanges();
-    }
-}
+const dialogStub = fakeDialogService();
 
 /**
  * The portrait loader, without the CDN.
@@ -158,7 +129,7 @@ async function render(comments: ReturnType<typeof serviceStub>) {
     });
     const fixture = TestBed.createComponent(WikiCommentsComponent);
     fixture.detectChanges();
-    await flush(fixture);
+    await settle(fixture);
     return fixture;
 }
 
@@ -192,10 +163,11 @@ describe('WikiCommentsComponent', () => {
     /**
      * `openSignIn` reaches the sign-in dialog through `import()` — the wiki is
      * a public page and does not carry the game's dialog stack until someone
-     * asks for it. Warming that chunk here keeps the sign-in test to a couple
-     * of flushes instead of a couple of hundred; `flushUntil` is what makes it
-     * CORRECT either way, and the component's own destroyed-guard is what
-     * stops a late resolve landing in a torn-down TestBed.
+     * asks for it. The sign-in test awaits that load's own promise, so it is
+     * correct however long the chunk takes; warming it here only keeps a
+     * cold load on a busy runner out of that one test's timeout. The
+     * component's own destroyed-guard is what stops a late resolve landing in
+     * a torn-down TestBed.
      */
     beforeAll(async () => {
         await import('../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component');
@@ -216,9 +188,17 @@ describe('WikiCommentsComponent', () => {
             expect(host.textContent).toContain('Riolu');
             expect(host.querySelector('textarea')).toBeNull();
 
+            // The click handler drops `openSignIn`'s promise; the spy (which
+            // calls through) hands it back, so the test waits on the chunk
+            // load itself rather than on a count of timer turns.
+            const opening = vi.spyOn(
+                fixture.componentInstance as unknown as { openSignIn(): Promise<void> },
+                'openSignIn',
+            );
             const signIn = button(host, 'story.wiki.comments.signIn');
             signIn.click();
-            await flushUntil(fixture, () => dialogStub.open.mock.calls.length > 0);
+            expect(opening).toHaveBeenCalledOnce();
+            await opening.mock.results[0].value;
             expect(dialogStub.open).toHaveBeenCalledTimes(1);
             // The game's dialog pane zooms with the canvas; this page has no
             // canvas, so it must be opened unscaled.
@@ -247,7 +227,7 @@ describe('WikiCommentsComponent', () => {
             expect(buttons(host, 'story.wiki.comments.edit')).toHaveLength(0);
 
             session.set(true);
-            await flush(fixture);
+            await settle(fixture);
 
             expect(listComments).toHaveBeenCalledTimes(2);
             expect(buttons(host, 'story.wiki.comments.edit')).toHaveLength(1);
@@ -259,7 +239,7 @@ describe('WikiCommentsComponent', () => {
             const host = fixture.nativeElement as HTMLElement;
             expect(host.textContent).toContain(enText('story.wiki.comments.unreachable'));
             button(host, 'story.wiki.comments.retry').click();
-            await flush(fixture);
+            await settle(fixture);
             expect(listComments).toHaveBeenCalledTimes(2);
         });
     });
@@ -357,7 +337,7 @@ describe('WikiCommentsComponent', () => {
             const host = fixture.nativeElement as HTMLElement;
 
             button(host, 'story.wiki.comments.loadMore').click();
-            await flush(fixture);
+            await settle(fixture);
 
             expect(listComments).toHaveBeenLastCalledWith('cursor-2', null);
             expect([...host.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
@@ -408,7 +388,7 @@ describe('WikiCommentsComponent', () => {
             expect(host.querySelector(`#wc-author-${gone.id}`)).toBeNull();
 
             button(host, 'story.wiki.comments.showReplies', { count: 1 }).click();
-            await flush(fixture);
+            await settle(fixture);
 
             const thread = host.querySelector(`#wc-thread-${root.id}`)!;
             expect(thread.querySelectorAll('li')).toHaveLength(1);
@@ -448,7 +428,7 @@ describe('WikiCommentsComponent', () => {
             const toggle = button(host, 'story.wiki.comments.showReplies', { count: 1 });
             expect(toggle.getAttribute('aria-controls')).toBe('wc-thread-gone-root');
             toggle.click();
-            await flush(fixture);
+            await settle(fixture);
 
             expect(listReplies).toHaveBeenCalledWith('gone-root', null);
             const thread = host.querySelector('#wc-thread-gone-root')!;
@@ -498,7 +478,7 @@ describe('WikiCommentsComponent', () => {
             type(box, 'Noted!');
             fixture.detectChanges();
             button(host, 'story.wiki.comments.compose.post').click();
-            await flush(fixture);
+            await settle(fixture);
 
             expect(postComment).toHaveBeenCalledWith('Noted!');
             // Prepended, not refetched: a keyset page one would show it twice.
@@ -536,7 +516,7 @@ describe('WikiCommentsComponent', () => {
             expect(deleteComment).not.toHaveBeenCalled();
 
             button(host, 'story.wiki.comments.deleteYes').click();
-            await flush(fixture);
+            await settle(fixture);
             expect(deleteComment).toHaveBeenCalledWith(mine.id);
             // Gone, not a tombstone: only Riolu's comment is left.
             expect([...host.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
@@ -575,7 +555,7 @@ describe('WikiCommentsComponent', () => {
             button(host, 'story.wiki.comments.delete').click();
             fixture.detectChanges();
             button(host, 'story.wiki.comments.deleteYes').click();
-            await flush(fixture);
+            await settle(fixture);
 
             // The thread was closed, so it was read BEFORE the delete — after
             // it, the server would have left its new opener off the list.
@@ -586,7 +566,7 @@ describe('WikiCommentsComponent', () => {
             const toggle = button(host, 'story.wiki.comments.showReplies', { count: 1 });
             expect(document.activeElement).toBe(toggle);
             toggle.click();
-            await flush(fixture);
+            await settle(fixture);
             const thread = host.querySelector(`#wc-thread-${mine.id}`)!;
             expect([...thread.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
                 'Bidoof',
@@ -618,12 +598,12 @@ describe('WikiCommentsComponent', () => {
             );
             const host = fixture.nativeElement as HTMLElement;
             button(host, 'story.wiki.comments.showReplies', { count: 2 }).click();
-            await flush(fixture);
+            await settle(fixture);
 
             button(host, 'story.wiki.comments.delete').click();
             fixture.detectChanges();
             button(host, 'story.wiki.comments.deleteYes').click();
-            await flush(fixture);
+            await settle(fixture);
 
             const thread = host.querySelector(`#wc-thread-${root.id}`)!;
             expect([...thread.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
@@ -659,7 +639,7 @@ describe('WikiCommentsComponent', () => {
             type(box, 'First');
             fixture.detectChanges();
             button(host, 'story.wiki.comments.save').click();
-            await flush(fixture);
+            await settle(fixture);
 
             expect(editComment).toHaveBeenCalledWith(mine.id, 'First');
             expect(host.querySelector('.body')!.textContent).toContain('First');
@@ -697,7 +677,7 @@ describe('WikiCommentsComponent', () => {
             expect(toggle.getAttribute('aria-expanded')).toBe('false');
             expect(toggle.getAttribute('aria-controls')).toBe(`wc-thread-${root.id}`);
             toggle.click();
-            await flush(fixture);
+            await settle(fixture);
 
             const thread = host.querySelector(`#wc-thread-${root.id}`)!;
             expect(thread.tagName).toBe('OL');
@@ -709,7 +689,7 @@ describe('WikiCommentsComponent', () => {
             ).toBe('true');
 
             button(host, 'story.wiki.comments.moreReplies').click();
-            await flush(fixture);
+            await settle(fixture);
             expect(listReplies).toHaveBeenLastCalledWith(root.id, 'cursor-2');
             // Appended in the order a conversation reads, and a reply that
             // answers another reply says whom, since the thread is flat.
@@ -760,7 +740,7 @@ describe('WikiCommentsComponent', () => {
             );
             fixture.detectChanges();
             button(host, 'story.wiki.comments.replyPost').click();
-            await flush(fixture);
+            await settle(fixture);
 
             expect(postComment).toHaveBeenCalledWith('Answering myself.', root.id);
             expect(host.querySelector(`#wc-thread-${root.id}`)!.textContent).toContain(
@@ -811,7 +791,7 @@ describe('WikiCommentsComponent', () => {
             expect(listComments).toHaveBeenLastCalledWith(null, null);
 
             choose(patchSelect(host), '2026.09.04+37431dc');
-            await flush(fixture);
+            await settle(fixture);
 
             expect(listComments).toHaveBeenLastCalledWith(null, '2026.09.04+37431dc');
             expect([...host.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
@@ -819,11 +799,11 @@ describe('WikiCommentsComponent', () => {
             ]);
 
             button(host, 'story.wiki.comments.loadMore').click();
-            await flush(fixture);
+            await settle(fixture);
             expect(listComments).toHaveBeenLastCalledWith('p-2', '2026.09.04+37431dc');
 
             choose(patchSelect(host), '');
-            await flush(fixture);
+            await settle(fixture);
             expect(listComments).toHaveBeenLastCalledWith(null, null);
             expect([...host.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
                 'Anyone',
@@ -845,9 +825,9 @@ describe('WikiCommentsComponent', () => {
 
             choose(patchSelect(host), '2026.09.23+a1b2c3d');
             choose(patchSelect(host), '2026.09.04+37431dc');
-            await flush(fixture);
+            await settle(fixture);
             answerFirst(page([comment({ authorName: 'Stale' })]));
-            await flush(fixture);
+            await settle(fixture);
 
             expect([...host.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
                 'Older patch',
@@ -858,7 +838,7 @@ describe('WikiCommentsComponent', () => {
             const fixture = await render(serviceStub());
             const host = fixture.nativeElement as HTMLElement;
             choose(patchSelect(host), '2026.09.04+37431dc');
-            await flush(fixture);
+            await settle(fixture);
             expect(host.textContent).toContain(enText('story.wiki.comments.emptyPatch'));
         });
 
@@ -884,7 +864,7 @@ describe('WikiCommentsComponent', () => {
             );
             const host = fixture.nativeElement as HTMLElement;
             button(host, 'story.wiki.comments.showReplies', { count: 1 }).click();
-            await flush(fixture);
+            await settle(fixture);
 
             const chips = host.querySelectorAll('.version-chip');
             expect(chips).toHaveLength(1);
@@ -906,11 +886,11 @@ describe('WikiCommentsComponent', () => {
             const host = fixture.nativeElement as HTMLElement;
 
             choose(patchSelect(host), '2026.09.04+37431dc');
-            await flush(fixture);
+            await settle(fixture);
             type(host.querySelector<HTMLTextAreaElement>('#wiki-comment-body')!, 'Hello');
             fixture.detectChanges();
             button(host, 'story.wiki.comments.compose.post').click();
-            await flush(fixture);
+            await settle(fixture);
 
             expect(host.querySelectorAll('.author')).toHaveLength(0);
             expect(host.querySelector('[role="status"]')!.textContent).toContain(
@@ -933,7 +913,7 @@ describe('WikiCommentsComponent', () => {
             type(host.querySelector<HTMLTextAreaElement>('#wiki-comment-body')!, 'One more.');
             fixture.detectChanges();
             button(host, 'story.wiki.comments.compose.post').click();
-            await flush(fixture);
+            await settle(fixture);
 
             const capLine = transStub.instant('story.wiki.comments.error.cap', { max: 100 });
             expect(host.querySelector('[role="status"]')!.textContent).toContain(capLine);
@@ -955,7 +935,7 @@ describe('WikiCommentsComponent', () => {
             type(host.querySelector<HTMLTextAreaElement>('#wiki-comment-body')!, 'Again!');
             fixture.detectChanges();
             button(host, 'story.wiki.comments.compose.post').click();
-            await flush(fixture);
+            await settle(fixture);
 
             expect(host.querySelector('[role="status"]')!.textContent).toContain(
                 enText('story.wiki.comments.error.throttled'),
@@ -978,7 +958,7 @@ describe('WikiCommentsComponent', () => {
             type(host.querySelector<HTMLTextAreaElement>('#wiki-comment-body')!, '<b>hi</b>');
             fixture.detectChanges();
             button(host, 'story.wiki.comments.compose.post').click();
-            await flush(fixture);
+            await settle(fixture);
             expect(host.querySelector('[role="status"]')!.textContent).toContain(
                 enText('story.wiki.comments.error.html'),
             );
@@ -994,12 +974,12 @@ describe('WikiCommentsComponent', () => {
             const host = fixture.nativeElement as HTMLElement;
 
             host.querySelector<HTMLButtonElement>(`#wc-reply-${root.id}`)!.click();
-            await flush(fixture);
+            await settle(fixture);
             const box = host.querySelector<HTMLTextAreaElement>(`#wc-reply-box-${root.id}`)!;
             expect(box).not.toBeNull();
 
             box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-            await flush(fixture);
+            await settle(fixture);
 
             expect(host.querySelector(`#wc-reply-box-${root.id}`)).toBeNull();
             expect(document.activeElement).toBe(host.querySelector(`#wc-reply-${root.id}`));
@@ -1024,11 +1004,11 @@ describe('WikiCommentsComponent', () => {
             const host = fixture.nativeElement as HTMLElement;
 
             host.querySelector<HTMLButtonElement>(`#wc-reply-${root.id}`)!.click();
-            await flush(fixture);
+            await settle(fixture);
             type(host.querySelector<HTMLTextAreaElement>(`#wc-reply-box-${root.id}`)!, 'Thanks!');
             fixture.detectChanges();
             button(host, 'story.wiki.comments.replyPost').click();
-            await flush(fixture);
+            await settle(fixture);
 
             expect(document.activeElement).toBe(host.querySelector(`#wc-reply-${root.id}`));
         });

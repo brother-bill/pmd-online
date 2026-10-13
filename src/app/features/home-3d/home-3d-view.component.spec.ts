@@ -20,6 +20,8 @@ import { ThreeQualitySettingService } from '../../shared/lib/three/three-quality
 import { home3dCursorRect, home3dPiece, home3dPieceTop } from './home-3d-layout';
 import { Home3dScene } from './home-3d-scene';
 import { Home3dViewComponent } from './home-3d-view.component';
+import { fakeDialogService } from '../../../testing/fakes/dialog';
+import { keyEchoTranslation } from '../../../testing/fakes/translation';
 
 // Angular and scene construction are real; replace only the GPU boundary
 // and the animation-loop start, as the headless scene specs do.
@@ -40,7 +42,7 @@ describe('Home3dViewComponent mount notification', () => {
     const originalStep = vi.fn();
     const reported = vi.fn();
     const crashReports = { reportRejection: vi.fn((where: string) => (error: unknown) => reported(where, error)) };
-    const translate = { instant: vi.fn((key: string) => key), getCurrentLang: () => 'en' };
+    const translate = keyEchoTranslation();
     const game = {
         canvas: document.createElement('canvas'),
         loop: { callback: originalStep },
@@ -65,7 +67,7 @@ describe('Home3dViewComponent mount notification', () => {
         heldDef.set(null);
         itemUnderCursor.set(undefined);
         cursor.set({ x: 0, y: 0 });
-        translate.instant.mockImplementation((key: string) => key);
+        translate.instant.mockReset();
         game.loop.callback = originalStep;
         game.canvas.style.visibility = 'visible';
         vi.stubGlobal('ResizeObserver', class {
@@ -77,7 +79,7 @@ describe('Home3dViewComponent mount notification', () => {
             providers: [
                 { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
                 { provide: CrashReportService, useValue: crashReports },
-                { provide: DialogService, useValue: { hasOpenDialogs: () => false, drivesInput: () => true } },
+                { provide: DialogService, useValue: fakeDialogService({ drivesInput: vi.fn(() => true) }) },
                 {
                     provide: HomeEditorStore,
                     useValue: {

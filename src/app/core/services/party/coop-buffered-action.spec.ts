@@ -2,6 +2,7 @@ vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 
+import type { MockInstance } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
 import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
@@ -247,10 +248,11 @@ function bufferClient(net: FakeNet, id: string, partner: string): BufferClient {
 describe('a buffered action in co-op either runs or is dropped, and never locks input (ticket 2026-10-06)', () => {
     let net: FakeNet;
     let clients: BufferClient[];
+    let consoleError: MockInstance<typeof console.error>;
 
     beforeEach(() => {
         vi.useFakeTimers();
-        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         net = new FakeNet();
         clients = [];
         runaway.length = 0;
@@ -259,6 +261,7 @@ describe('a buffered action in co-op either runs or is dropped, and never locks 
     afterEach(async () => {
         for (const client of clients) await client.stop();
         vi.useRealTimers();
+        consoleError.mockRestore();
         expect(runaway).toEqual([]);
     });
 
@@ -457,10 +460,11 @@ describe('a buffered action in co-op either runs or is dropped, and never locks 
 describe('Unstuck on a live co-op floor (ticket 2026-10-06)', () => {
     let net: FakeNet;
     let clients: BufferClient[];
+    let consoleError: MockInstance<typeof console.error>;
 
     beforeEach(() => {
         vi.useFakeTimers();
-        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         net = new FakeNet();
         clients = [];
         runaway.length = 0;
@@ -469,6 +473,7 @@ describe('Unstuck on a live co-op floor (ticket 2026-10-06)', () => {
     afterEach(async () => {
         for (const client of clients) await client.stop();
         vi.useRealTimers();
+        consoleError.mockRestore();
         expect(runaway).toEqual([]);
     });
 

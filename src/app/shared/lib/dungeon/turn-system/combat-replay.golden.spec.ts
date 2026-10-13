@@ -14,7 +14,7 @@ import { CombatResolver } from './combat-resolver';
 import { StatusEngine } from './status-engine';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, StatusType, TurnEngineContext } from './entity-types';
-import { resetGameplayRng, seedGameplayRng } from '../rng';
+import { seedGameplayRng } from '../rng';
 import { pushLog } from '../../../../../testing/log-text';
 
 /**
@@ -27,8 +27,11 @@ import { pushLog } from '../../../../../testing/log-text';
 
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so
 // reach process via globalThis — a bare `process` fails the bundle step.
-const nodeProcess = (globalThis as { process?: { env: Record<string, string | undefined>; cwd(): string } }).process;
-const GOLDEN_PATH = join(nodeProcess?.cwd() ?? '', 'src/testing/goldens/combat-replay.golden.json');
+const nodeProcess = (globalThis as { process?: { env: Record<string, string | undefined> } }).process;
+// From this file, not the working directory: a run started anywhere but the
+// app root (an IDE's vitest, a script one level up) read — or under
+// UPDATE_GOLDENS, wrote — a path that is not this golden.
+const GOLDEN_PATH = join(import.meta.dirname, '../../../../../testing/goldens/combat-replay.golden.json');
 const UPDATE_GOLDENS = nodeProcess?.env['UPDATE_GOLDENS'] === '1';
 
 function makeEntity(
@@ -54,8 +57,6 @@ function makeEntity(
 }
 
 describe('combat replay golden (doc 11 §3)', () => {
-    afterEach(() => resetGameplayRng());
-
     function runEncounter(): string[] {
         seedGameplayRng(0xc0ffee);
         const statusEngine = new StatusEngine();

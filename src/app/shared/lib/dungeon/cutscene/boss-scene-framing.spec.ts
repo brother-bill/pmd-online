@@ -19,8 +19,11 @@ import { AUDIT_SCREENS, auditBossScenes, pansIn } from '../../../../../testing/b
  * floor that moved to `pans` is a screen where the party drops out of shot.
  */
 
-const nodeProcess = (globalThis as { process?: { env: Record<string, string | undefined>; cwd(): string } }).process;
-const GOLDEN_PATH = join(nodeProcess?.cwd() ?? '', 'src/testing/goldens/boss-scene-framing.golden.json');
+const nodeProcess = (globalThis as { process?: { env: Record<string, string | undefined> } }).process;
+// From this file, not the working directory: a run started anywhere but the
+// app root (an IDE's vitest, a script one level up) read — or under
+// UPDATE_GOLDENS, wrote — a path that is not this golden.
+const GOLDEN_PATH = join(import.meta.dirname, '../../../../../testing/goldens/boss-scene-framing.golden.json');
 const UPDATE_GOLDENS = nodeProcess?.env['UPDATE_GOLDENS'] === '1';
 
 describe('boss scenes frame the boss on every boss floor', () => {
