@@ -3,13 +3,21 @@ import { AppEvents } from '../app/shared/events/event-types';
 import { EventBus } from '../app/shared/events/event-bus';
 import { gameplayRng, seedGameplayRng } from '../app/shared/lib/dungeon/rng';
 import { spriteLoadMeter } from '../app/shared/lib/dungeon/dungeon-player/sprite-load-meter';
+import { setVirtualButton, setVirtualPadEnabled, virtualGamepad } from '../app/shared/lib/input/virtual-pad';
 import { evaluateGate, emptyGateSnapshot } from '../app/shared/lib/progression/gate';
 import type { Gate } from '../app/shared/lib/progression/gate';
+import { defineCampaign } from '../app/shared/lib/story/campaign';
+import {
+    registerStoryCampaign,
+    storyCampaigns,
+    unregisterStoryCampaign,
+} from '../app/shared/lib/story/campaign-registry';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../app/shared/lib/story/campaigns';
 
 /**
  * The guard for `worker-state.setup.ts`.
  *
- * Under `isolate: false` these five are one object per WORKER, not per spec
+ * Under `isolate: false` these are one object per WORKER, not per spec
  * file, so "the file before me left it dirty" is a real state a spec can be
  * started in — and which file ran before is decided by the host's core count
  * and by how many spec files the repo happens to have. The setup file puts
@@ -35,17 +43,32 @@ describe('worker-shared state is reset between tests', () => {
         spriteLoadMeter.beginScope('DirtyScene');
         spriteLoadMeter.record('Pikachu', 'https://example.test/pikachu.png');
         localStorage.setItem('pmd:input-bindings', '{"left":"q"}');
+        setVirtualPadEnabled(true);
+        setVirtualButton(0, true);
+        unregisterStoryCampaign('square');
+        registerStoryCampaign(
+            defineCampaign({
+                id: 'stale-dlc',
+                order: 100,
+                nameKey: 'story.campaign.act1.name',
+                beats: [{ id: 'stale-dlc.arrival', home: { kind: 'hub' } }],
+            }),
+        );
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         expect(evaluateGate(ALIEN, emptyGateSnapshot())).toBe(false);
         expect(warn).toHaveBeenCalledTimes(1);
         warn.mockRestore();
 
-        // All five took the write — otherwise the assertions below would
+        // Every one took the write — otherwise the assertions below would
         // pass against a subject that was never dirty in the first place.
         expect(EventBus.listenerCount(AppEvents.DUNGEON_CHANGED)).toBe(1);
         expect(spriteLoadMeter.report()?.requests).toBe(1);
         expect(localStorage.getItem('pmd:input-bindings')).not.toBeNull();
+        expect(virtualGamepad()?.buttons[0].pressed).toBe(true);
+        expect(storyCampaigns().map(c => c.id)).toEqual(['act1', 'stale-dlc']);
+        expect(vi.isMockFunction(console.error)).toBe(true);
     });
 
     it('hands the next test a gate evaluator that has warned about nothing', () => {
@@ -78,5 +101,17 @@ describe('worker-shared state is reset between tests', () => {
 
     it('hands the next test an empty localStorage', () => {
         expect(localStorage.length).toBe(0);
+    });
+
+    it('hands the next test a disconnected touch pad', () => {
+        expect(virtualGamepad()).toBeNull();
+    });
+
+    it('hands the next test exactly the shipped story campaigns', () => {
+        expect(storyCampaigns()).toEqual([...BUILT_IN_STORY_CAMPAIGNS]);
+    });
+
+    it('hands the next test the real console.error, not a spy', () => {
+        expect(vi.isMockFunction(console.error)).toBe(false);
     });
 });

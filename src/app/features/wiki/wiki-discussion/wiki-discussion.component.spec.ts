@@ -6,6 +6,8 @@ import { WikiCommentsService } from '../wiki-comments/wiki-comments.service';
 import { PatchNotesService } from '../wiki-patch-notes/patch-notes.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { enText } from '../../../../testing/en-pack';
+import { settle } from '../../../../testing/fakes/settle';
+import { enTranslation } from '../../../../testing/fakes/translation';
 
 /**
  * The foot of the wiki: Comments | Patch notes, as Angular Aria tabs.
@@ -16,19 +18,7 @@ import { enText } from '../../../../testing/en-pack';
  * own behaviour has its own specs; here they are stubbed down to "answered".
  */
 
-const transStub = {
-    getCurrentLang: () => 'en',
-    instant: (key: string) => enText(key),
-};
-
 const emptyPage = { items: [], nextCursor: null, hasMore: false };
-
-async function flush(fixture: { detectChanges(): void }): Promise<void> {
-    for (let i = 0; i < 4; i++) {
-        await new Promise(resolve => setTimeout(resolve, 0));
-        fixture.detectChanges();
-    }
-}
 
 async function render() {
     const listNotes = vi.fn(async () => emptyPage);
@@ -36,7 +26,7 @@ async function render() {
     TestBed.configureTestingModule({
         imports: [WikiDiscussionComponent],
         providers: [
-            { provide: TranslationService, useValue: transStub },
+            { provide: TranslationService, useValue: enTranslation() },
             {
                 provide: WikiCommentsService,
                 useValue: { signedIn: false, listComments: vi.fn(async () => emptyPage) },
@@ -50,7 +40,7 @@ async function render() {
     });
     const fixture = TestBed.createComponent(WikiDiscussionComponent);
     fixture.detectChanges();
-    await flush(fixture);
+    await settle(fixture);
     const host = fixture.nativeElement as HTMLElement;
     return {
         fixture,
@@ -107,7 +97,7 @@ describe('WikiDiscussionComponent', () => {
         tab('comments').focus();
 
         press(tab('comments'), 'ArrowRight');
-        await flush(fixture);
+        await settle(fixture);
         expect(document.activeElement).toBe(tab('patch-notes'));
         expect(tab('patch-notes').getAttribute('aria-selected')).toBe('true');
         expect(tab('comments').getAttribute('aria-selected')).toBe('false');
@@ -118,16 +108,16 @@ describe('WikiDiscussionComponent', () => {
         expect(listNotes).toHaveBeenCalledTimes(1);
 
         press(tab('patch-notes'), 'Home');
-        await flush(fixture);
+        await settle(fixture);
         expect(document.activeElement).toBe(tab('comments'));
         expect(tab('comments').getAttribute('aria-selected')).toBe('true');
 
         press(tab('comments'), 'End');
-        await flush(fixture);
+        await settle(fixture);
         expect(document.activeElement).toBe(tab('patch-notes'));
 
         press(tab('patch-notes'), 'ArrowLeft');
-        await flush(fixture);
+        await settle(fixture);
         expect(document.activeElement).toBe(tab('comments'));
         expect(tab('comments').getAttribute('aria-selected')).toBe('true');
     });
@@ -154,11 +144,11 @@ describe('WikiDiscussionComponent', () => {
 
         tab('comments').focus();
         press(tab('comments'), 'ArrowRight');
-        await flush(fixture);
+        await settle(fixture);
         expect(location.hash).toBe('#patch-notes');
 
         press(tab('patch-notes'), 'ArrowLeft');
-        await flush(fixture);
+        await settle(fixture);
         expect(location.hash).toBe('#comments');
         expect(history.length).toBe(before);
     });
@@ -174,18 +164,18 @@ describe('WikiDiscussionComponent', () => {
     it('keeps the roving tab on a selection that arrived by hash, after the list was focused', async () => {
         const { fixture, tab } = await render();
         tab('comments').focus();
-        await flush(fixture);
+        await settle(fixture);
 
         history.replaceState(null, '', '/wiki#patch-notes');
         window.dispatchEvent(new HashChangeEvent('hashchange'));
-        await flush(fixture);
+        await settle(fixture);
         tab('patch-notes').focus();
-        await flush(fixture);
+        await settle(fixture);
 
         expect(tab('patch-notes').getAttribute('tabindex')).toBe('0');
         expect(tab('comments').getAttribute('tabindex')).toBe('-1');
         press(tab('patch-notes'), 'ArrowLeft');
-        await flush(fixture);
+        await settle(fixture);
         expect(document.activeElement).toBe(tab('comments'));
         expect(tab('comments').getAttribute('aria-selected')).toBe('true');
     });
@@ -194,7 +184,7 @@ describe('WikiDiscussionComponent', () => {
         const { fixture, tab } = await render();
         history.replaceState(null, '', '/wiki#patch-notes');
         window.dispatchEvent(new HashChangeEvent('hashchange'));
-        await flush(fixture);
+        await settle(fixture);
         expect(tab('patch-notes').getAttribute('aria-selected')).toBe('true');
     });
 });
