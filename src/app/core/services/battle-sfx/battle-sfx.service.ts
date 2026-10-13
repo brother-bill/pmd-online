@@ -56,6 +56,16 @@ export class BattleSfxService {
     }
 
     /**
+     * Play a one-shot that lives outside `sound/battle` — a fanfare such as
+     * `sound/fanfare/Item.ogg`. Same on-demand load, negative cache and
+     * scene scoping; `key` is the audio cache key, so it must name the file
+     * uniquely (two paths under one key would play whichever loaded first).
+     */
+    async playAsset(key: string, path: string, opts?: { volume?: number }): Promise<void> {
+        await this.playKey(key, undefined, opts?.volume, path);
+    }
+
+    /**
      * Moves the sound rip stores under their pre-Gen-6 one-word spelling —
      * the modern @pkmn display name slugifies to a key that doesn't exist, so
      * these silently fell back to the generic DUN_Attack thud. Verified
@@ -76,12 +86,21 @@ export class BattleSfxService {
         return `DUN_${slug}`;
     }
 
-    private async playKey(key: string, fallback?: string, volume?: number): Promise<void> {
+    private async playKey(
+        key: string,
+        fallback?: string,
+        volume?: number,
+        path?: string,
+    ): Promise<void> {
         const scene = this.sceneService.getCurrentScene();
         if (!scene || !scene.sys?.isActive()) return;
 
         const resolved = this.missing.has(key) && fallback ? fallback : key;
-        const ok = await this.ensureLoaded(scene, resolved);
+        const ok = await this.ensureLoaded(
+            scene,
+            resolved,
+            resolved === key ? path : undefined,
+        );
         if (!ok) {
             if (fallback && resolved !== fallback) {
                 void this.playKey(fallback, undefined, volume);
@@ -95,7 +114,11 @@ export class BattleSfxService {
         }
     }
 
-    private ensureLoaded(scene: Phaser.Scene, key: string): Promise<boolean> {
+    private ensureLoaded(
+        scene: Phaser.Scene,
+        key: string,
+        path = `sound/battle/${key}.ogg`,
+    ): Promise<boolean> {
         if (this.missing.has(key)) return Promise.resolve(false);
         if (scene.cache.audio.exists(key)) return Promise.resolve(true);
 
@@ -103,7 +126,7 @@ export class BattleSfxService {
         if (inFlight) return inFlight;
 
         const promise = new Promise<boolean>(resolve => {
-            scene.load.audio(key, this.assets.getAssetUrl(`sound/battle/${key}.ogg`));
+            scene.load.audio(key, this.assets.getAssetUrl(path));
             const done = () => {
                 this.loading.delete(key);
                 const exists = scene.cache.audio.exists(key);

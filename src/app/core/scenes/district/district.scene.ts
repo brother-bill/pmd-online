@@ -41,6 +41,8 @@ import {
 } from '../../../shared/config/sprite-animation-sets';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { RewardSceneStaging } from '../../../shared/lib/story/reward-scene';
+import type { RewardSceneHost } from '../../services/story/reward-scene.service';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import type { StoryMoment } from '../../../shared/lib/story/campaign';
@@ -179,7 +181,7 @@ export interface DistrictInteractableBody extends DistrictStationNpc {
  * and a walker loaded scoped to the leader's own moves) are descriptor flags
  * and hooks here rather than a fourth copy of the plumbing over there.
  */
-export abstract class DistrictScene extends BaseScene {
+export abstract class DistrictScene extends BaseScene implements RewardSceneHost {
     protected readonly inputDevice = inject(InputDeviceService);
 
     protected readonly assetService = inject(AssetService);
@@ -2049,6 +2051,35 @@ export abstract class DistrictScene extends BaseScene {
             this.session.updateLocalStatus({ inCutscene: 0 });
             this.restoreCameraFollow();
         }
+    }
+
+    /**
+     * `RewardSceneHost`: a reward scene (`reward-scene.ts`) staged on this
+     * map, wherever the player stands, through the same entry helper as
+     * every story scene — so input, portraits, the party's `inCutscene` bit
+     * and the camera are handled exactly as they are for those. Null while
+     * another scene holds the stage, or before there is a player to thank;
+     * the service then plays the dialogue-only form.
+     */
+    stageRewardScene<T>(
+        script: StoryScript,
+        portraitDexNos: number[],
+        animations: CutsceneAnimationDecl,
+        play: (staging: RewardSceneStaging) => Promise<T>,
+    ): Promise<T | undefined> | null {
+        if (!this.scene.isActive() || this.cutsceneActive || !this.player?.sprite) return null;
+        const playerSprite = this.player.sprite;
+        return this.runStoryScene(
+            script,
+            portraitDexNos,
+            () =>
+                play({
+                    stage: this.sceneStage!,
+                    director: this.sceneDirector!,
+                    playerSprite,
+                }),
+            animations,
+        );
     }
 
     protected restoreCameraFollow(): void {
