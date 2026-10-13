@@ -1934,6 +1934,11 @@ export const BALANCE = {
      *   two-line box in the dialog's own design px (16px padding top, 20px
      *   bottom, 2 x 24px lines, the frame border). Only the first framing of a
      *   visit uses it; a taller box, once measured, replaces it.
+     * - `compactStoryBoxDesignPx`: the same for a phone's compact box (one
+     *   line beside a docked 40px face and the name row over it, 6px padding
+     *   top and 10px bottom, the frame border): 87 CSS px at the phones'
+     *   1.3 magnification, measured in a browser at 480x320 and 800x480
+     *   (2026-10-13). A two-line line grows it to the 35% cap.
      *
      * Reduce motion (Settings, defaulted from the OS) cuts instead of easing.
      */
@@ -1947,6 +1952,7 @@ export const BALANCE = {
         adjustMs: 400,
         dialogSettleMs: 250,
         storyBoxDesignPx: 112,
+        compactStoryBoxDesignPx: 67,
     },
     /**
      * Floor on how often a refused zoom may re-print its HUD line, in ms.
