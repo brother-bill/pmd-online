@@ -763,21 +763,21 @@ export const CREDITS: CreditsData = {
                                     "label": "Licence or terms",
                                     "value": [
                                         {
-                                            "text": "PMDODump's tooling is MIT (\"Copyright (c) Audino 2021\"). Neither "
+                                            "text": "PMDODump's tooling is MIT (\"Copyright (c) Audino 2021\"). "
                                         },
                                         {
-                                            "text": "DumpAsset",
-                                            "href": "https://github.com/audinowho/DumpAsset"
+                                            "text": "DumpAsset's Licenses/LICENSE",
+                                            "href": "https://github.com/audinowho/DumpAsset/blob/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Licenses/LICENSE"
                                         },
                                         {
-                                            "text": " nor "
+                                            "text": " gives \"permission … to copy, redistribute, or modify\" PMDO's contents, and adds that \"Some assets in the game are from other sources\". "
                                         },
                                         {
                                             "text": "RawAsset",
                                             "href": "https://github.com/PMDCollab/RawAsset"
                                         },
                                         {
-                                            "text": " has a licence file, so no reuse licence has been granted for the art itself. Its "
+                                            "text": ", where these categories come from, has no licence file. No per-file record says which of its images are PMDO's own and which are the games' rips, so no reuse licence is established for the art itself. DumpAsset's "
                                         },
                                         {
                                             "text": "credits",
@@ -927,7 +927,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Licence or terms",
                                     "value": [
                                         {
-                                            "text": "FontStruct Non-Commercial License, as the font's own metadata states"
+                                            "text": "FontStruct Non-Commercial License, as the font's own metadata states: FontStruct's \"Non-Commercial Software End User License Agreement 1.0\", whose §2.3 forbids redistributing the font and §2.6 forbids serving it as a web font"
                                         }
                                     ]
                                 },
