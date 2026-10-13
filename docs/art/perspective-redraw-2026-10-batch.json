@@ -1,0 +1,493 @@
+{
+ "_doc": "PixelLab batch for the stage-camera perspective audit (docs/art/perspective-redraw-2026-10.md, owner 2026-10-13). Operator-run: copy each call's pieces into ~/pokemon-assets/pipeline/pixellab/manifest.json as batch `perspective_2026_10` entries. The per-piece fields (asset, description, set, sourcePx, art) are the ones the 2026-10-04 and 2026-10-06 ledgers carry; the pipeline's own key names could not be read from the fleet box, so map them if gen.py spells them differently. Every asset is a NEW key, checked absent from the live manifest on 2026-10-13: nothing overwrites a live sheet, and the old key keeps serving until its registry row is flipped. art = sourcePx * 2/3 for the fronts, as in the 2026-10-06 ledger. `rider` pieces read acceptably today and ride along because a call is paid per call, not per piece; drop them first if a call has to shrink.",
+ "batch": "perspective_2026_10",
+ "balance": {
+  "generationsLeft": 976,
+  "of": 2000,
+  "read": "2026-10-13 (get_balance)",
+  "resets": "2026-11-04"
+ },
+ "budget": {
+  "cap": 250,
+  "estimate": 74,
+  "estimateWithOneRerollEach": 148,
+  "basis": "create-1-direction-object is about 25 generations a call for up to 64 candidates (pipeline README). Turnarounds at the batch 1+2 rate, 222 generations for 78 views, about 2.85 a view (docs/art/kotatsu-grounded-2026-10-08.md): about 12 for four views and 6 for two.",
+  "stopRules": [
+   "Run front-1x1 first. If it costs more than 40, stop and re-estimate before any other call.",
+   "Run turn-driftwood before turn-stumps: it measures the four-view cost the stumps are estimated from.",
+   "A re-roll is one more call for only the pieces with no usable candidate, never the whole call.",
+   "Stop at 250 spent, whatever is left unpicked."
+  ]
+ },
+ "styleRefs": {
+  "fronts": [
+   "Dresser_Front.None",
+   "Kitchen_Counter_Front.None",
+   "Wardrobe_Closet_Front.None",
+   "Piano_Upright_Front.None",
+   "Arcade_Cabinet_Front.None",
+   "Tech_TV_Front.None",
+   "Chess_Table_Front.None"
+  ],
+  "why": "2026-10-06 _Front redraws that read right on the 2026-10-13 stage capture: front-on, full width, a clear top strip"
+ },
+ "calls": [
+  {
+   "call": "front-1x1",
+   "tool": "create-1-direction-object",
+   "direction": "south (front-on)",
+   "view": "the 2026-10-06 _Front run's setting, from the pipeline manifest for that batch; if it was never recorded, high top-down, and record what was used",
+   "cellPx": {
+    "w": 24,
+    "h": 36
+   },
+   "candidatesPerPiece": 4,
+   "estimate": 25,
+   "pieces": [
+    {
+     "rank": 2,
+     "id": "crate",
+     "replaces": "Crate_Wood.None",
+     "asset": "Crate_Wood_Front.None",
+     "sourcePx": {
+      "w": 24,
+      "h": 24
+     },
+     "art": {
+      "w": 16,
+      "h": 16
+     },
+     "kind3dAfter": "box",
+     "why": "corner-on: two side faces under a diamond top (BOX_CUT_REJECTED); an isometric cube on a front-on stage",
+     "description": "a square wooden crate with plank sides, corner battens and a lid nailed shut, its front face square to the viewer and its lid a strip above it.",
+     "prompt": "Subject: a square wooden crate with plank sides, corner battens and a lid nailed shut, its front face square to the viewer and its lid a strip above it.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 24×24 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame. A 1 px outline runs unbroken across the full width where the top meets the front, and nothing on the top hangs over that line.\nPalette: warm wood ramp, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base."
+    },
+    {
+     "rank": 7,
+     "id": "extra_crates",
+     "replaces": "Extra_Crates.None",
+     "asset": "Extra_Crates_Front.None",
+     "sourcePx": {
+      "w": 24,
+      "h": 24
+     },
+     "art": {
+      "w": 16,
+      "h": 16
+     },
+     "kind3dAfter": "box",
+     "why": "two crates stacked and turned corner-on; no front edge",
+     "description": "two small wooden supply crates stacked one on the other, both square to the viewer, the top crate's lid a strip above its front.",
+     "prompt": "Subject: two small wooden supply crates stacked one on the other, both square to the viewer, the top crate's lid a strip above its front.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 24×24 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame. A 1 px outline runs unbroken across the full width where the top meets the front, and nothing on the top hangs over that line.\nPalette: warm wood ramp with stencilled dark lettering, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base."
+    },
+    {
+     "rank": 8,
+     "id": "winter_present",
+     "replaces": "Winter_Present.None",
+     "asset": "Winter_Present_Front.None",
+     "sourcePx": {
+      "w": 24,
+      "h": 27
+     },
+     "art": {
+      "w": 16,
+      "h": 18
+     },
+     "kind3dAfter": "box",
+     "why": "corner-on: two side faces under the bow",
+     "description": "a square gift box wrapped in blue paper with a red ribbon and a bow on the lid, front face square to the viewer, the ribbon running down the middle of the front.",
+     "prompt": "Subject: a square gift box wrapped in blue paper with a red ribbon and a bow on the lid, front face square to the viewer, the ribbon running down the middle of the front.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 24×27 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame. A 1 px outline runs unbroken across the full width where the top meets the front, and nothing on the top hangs over that line.\nPalette: cloth blue with a cloth red ribbon, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base.",
+     "set": "winter"
+    },
+    {
+     "rank": 9,
+     "id": "kitchen_microwave",
+     "replaces": "Kitchen_Microwave.None",
+     "asset": "Kitchen_Microwave_Front.None",
+     "sourcePx": {
+      "w": 24,
+      "h": 30
+     },
+     "art": {
+      "w": 16,
+      "h": 20
+     },
+     "kind3dAfter": "box",
+     "why": "corner-on, two boxes with no line across both",
+     "description": "a white microwave standing on a small wooden kitchen cabinet of the same width, both square to the viewer, the microwave's top a strip above its door; the cabinet and microwave share one straight front.",
+     "prompt": "Subject: a white microwave standing on a small wooden kitchen cabinet of the same width, both square to the viewer, the microwave's top a strip above its door; the cabinet and microwave share one straight front.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 24×30 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame. A 1 px outline runs unbroken across the full width where the top meets the front, and nothing on the top hangs over that line.\nPalette: glass blue and paper cream on a warm wood ramp, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base."
+    },
+    {
+     "rank": 10,
+     "id": "tech_speaker",
+     "replaces": "Tech_Speaker.None",
+     "asset": "Tech_Speaker_Front.None",
+     "sourcePx": {
+      "w": 24,
+      "h": 36
+     },
+     "art": {
+      "w": 16,
+      "h": 24
+     },
+     "kind3dAfter": "card",
+     "why": "corner-on: the cabinet's side panel shows",
+     "description": "a tall wooden hi-fi speaker cabinet with two round speaker cones on its front, front face square to the viewer, a thin top strip.",
+     "prompt": "Subject: a tall wooden hi-fi speaker cabinet with two round speaker cones on its front, front face square to the viewer, a thin top strip.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 24×36 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame.\nPalette: warm wood ramp with iron dark cones, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base."
+    },
+    {
+     "rank": 11,
+     "id": "mailbox",
+     "replaces": "Mailbox_Wood.None",
+     "asset": "Mailbox_Wood_Front.None",
+     "sourcePx": {
+      "w": 24,
+      "h": 30
+     },
+     "art": {
+      "w": 16,
+      "h": 20
+     },
+     "kind3dAfter": "card",
+     "why": "corner-on: the box is drawn at 45 degrees",
+     "description": "a rural mailbox on a wooden post, the round-topped box seen end-on with its door facing the viewer, the little red flag raised at one side.",
+     "prompt": "Subject: a rural mailbox on a wooden post, the round-topped box seen end-on with its door facing the viewer, the little red flag raised at one side.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 24×30 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame.\nPalette: cloth blue and warm wood ramp with a cloth red flag, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base."
+    },
+    {
+     "rank": 12,
+     "id": "garden_beehive",
+     "replaces": "Garden_Beehive.None",
+     "asset": "Garden_Beehive_Front.None",
+     "sourcePx": {
+      "w": 24,
+      "h": 30
+     },
+     "art": {
+      "w": 16,
+      "h": 20
+     },
+     "kind3dAfter": "card",
+     "why": "corner-on: two side faces and a pitched lid seen at 45 degrees",
+     "description": "a wooden box beehive of three stacked supers under a flat lid, the entrance slot on the front, front face square to the viewer.",
+     "prompt": "Subject: a wooden box beehive of three stacked supers under a flat lid, the entrance slot on the front, front face square to the viewer.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 24×30 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame.\nPalette: pale straw-yellow wood ramp, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base."
+    },
+    {
+     "rank": 13,
+     "id": "cottage_birdhouse",
+     "replaces": "Cottage_Birdhouse.None",
+     "asset": "Cottage_Birdhouse_Front.None",
+     "sourcePx": {
+      "w": 24,
+      "h": 36
+     },
+     "art": {
+      "w": 16,
+      "h": 24
+     },
+     "kind3dAfter": "card",
+     "why": "corner-on: the roof and box are turned 45 degrees",
+     "description": "a small wooden birdhouse on a post, a round entrance hole on its front gable, a little perch under it, its gable facing the viewer.",
+     "prompt": "Subject: a small wooden birdhouse on a post, a round entrance hole on its front gable, a little perch under it, its gable facing the viewer.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 24×36 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame.\nPalette: warm wood ramp with a moss-green roof, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base.",
+     "set": "cottage"
+    },
+    {
+     "rank": 14,
+     "id": "cafe_coffee_machine",
+     "replaces": "Cafe_Coffee_Machine.None",
+     "asset": "Cafe_Coffee_Machine_Front.None",
+     "sourcePx": {
+      "w": 24,
+      "h": 36
+     },
+     "art": {
+      "w": 16,
+      "h": 24
+     },
+     "kind3dAfter": "card",
+     "why": "corner-on: drawn at 45 degrees on its host",
+     "description": "a small red espresso machine with a chrome portafilter and a cup under the spout, front face square to the viewer.",
+     "prompt": "Subject: a small red espresso machine with a chrome portafilter and a cup under the spout, front face square to the viewer.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 24×36 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame.\nPalette: cloth red and iron dark with a brass ramp, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base.",
+     "set": "cafe"
+    },
+    {
+     "rank": 15,
+     "id": "extra_rug_rolled",
+     "replaces": "Extra_Rug_Rolled.None",
+     "asset": "Extra_Rug_Rolled_Front.None",
+     "sourcePx": {
+      "w": 24,
+      "h": 24
+     },
+     "art": {
+      "w": 16,
+      "h": 16
+     },
+     "kind3dAfter": "card",
+     "why": "corner-on: the roll lies diagonally with its flat end turned towards the viewer",
+     "description": "a rolled-up patterned rug lying on the floor, the roll running left to right across the canvas, its spiral end on the left.",
+     "prompt": "Subject: a rolled-up patterned rug lying on the floor, the roll running left to right across the canvas, its spiral end on the left.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 24×24 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame.\nPalette: cloth red with a cream border, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base."
+    },
+    {
+     "rank": 16,
+     "id": "logs_small",
+     "replaces": "Logs_Small.Flip",
+     "asset": "Logs_Small_Front.None",
+     "sourcePx": {
+      "w": 24,
+      "h": 24
+     },
+     "art": {
+      "w": 16,
+      "h": 16
+     },
+     "kind3dAfter": "card",
+     "why": "corner-on: the logs lie diagonally",
+     "description": "three short split logs in a small pile, lying left to right across the canvas, their cut ends on the left.",
+     "prompt": "Subject: three short split logs in a small pile, lying left to right across the canvas, their cut ends on the left.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 24×24 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame.\nPalette: warm wood ramp, bark brown, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base."
+    },
+    {
+     "rank": 17,
+     "id": "bath_sink",
+     "replaces": "Bath_Sink.None",
+     "asset": "Bath_Sink_Front.None",
+     "sourcePx": {
+      "w": 24,
+      "h": 30
+     },
+     "art": {
+      "w": 16,
+      "h": 20
+     },
+     "kind3dAfter": "box",
+     "why": "reads as a card; a box candidate whose rim line is broken (BOX_CUT_REJECTED)",
+     "description": "a white washbasin with a chrome tap set into a wooden vanity cabinet with two doors, front face square to the viewer.",
+     "prompt": "Subject: a white washbasin with a chrome tap set into a wooden vanity cabinet with two doors, front face square to the viewer.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 24×30 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame. A 1 px outline runs unbroken across the full width where the top meets the front, and nothing on the top hangs over that line.\nPalette: paper cream basin on a warm wood ramp, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base.",
+     "rider": true
+    },
+    {
+     "rank": 18,
+     "id": "extra_fireplace_small",
+     "replaces": "Extra_Fireplace_Small.None",
+     "asset": "Extra_Fireplace_Small_Front.None",
+     "sourcePx": {
+      "w": 24,
+      "h": 27
+     },
+     "art": {
+      "w": 16,
+      "h": 18
+     },
+     "kind3dAfter": "box",
+     "why": "reads as a card; a box candidate whose mantel edge a vase breaks (BOX_CUT_REJECTED)",
+     "description": "a small stone fireplace with a wooden mantel shelf and a dark firebox, front face square to the viewer, nothing standing on the mantel.",
+     "prompt": "Subject: a small stone fireplace with a wooden mantel shelf and a dark firebox, front face square to the viewer, nothing standing on the mantel.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 24×27 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame. A 1 px outline runs unbroken across the full width where the top meets the front, and nothing on the top hangs over that line.\nPalette: stone grey ramp with a warm wood mantel, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base.",
+     "rider": true
+    },
+    {
+     "rank": 19,
+     "id": "extra_dresser_small",
+     "replaces": "Extra_Dresser_Small.None",
+     "asset": "Extra_Dresser_Small_Front.None",
+     "sourcePx": {
+      "w": 24,
+      "h": 27
+     },
+     "art": {
+      "w": 16,
+      "h": 18
+     },
+     "kind3dAfter": "box",
+     "why": "reads as a card; a box candidate whose top edge is olive, not the outline ink (BOX_CUT_REJECTED)",
+     "description": "a small two-drawer dresser with brass knobs, front face square to the viewer, its top a strip above the drawers.",
+     "prompt": "Subject: a small two-drawer dresser with brass knobs, front face square to the viewer, its top a strip above the drawers.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 24×27 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame. A 1 px outline runs unbroken across the full width where the top meets the front, and nothing on the top hangs over that line.\nPalette: dark olive wood ramp, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base.",
+     "rider": true
+    }
+   ]
+  },
+  {
+   "call": "front-2x1",
+   "tool": "create-1-direction-object",
+   "direction": "south (front-on)",
+   "view": "as front-1x1",
+   "cellPx": {
+    "w": 48,
+    "h": 42
+   },
+   "candidatesPerPiece": 8,
+   "estimate": 25,
+   "pieces": [
+    {
+     "rank": 4,
+     "id": "dining_table",
+     "replaces": "Dining_Table_Front.None",
+     "asset": "Dining_Table_V2.None",
+     "sourcePx": {
+      "w": 48,
+      "h": 29
+     },
+     "art": {
+      "w": 32,
+      "h": 19
+     },
+     "kind3dAfter": "box",
+     "why": "a card whose top stands on end in 3D; the runner breaks the front edge, so no box cut (BOX_CUT_REJECTED)",
+     "description": "a long wooden dining table on four legs, two white plates on its top, seen front-on; a short cloth runner lies along the top and stops before the front edge.",
+     "prompt": "Subject: a long wooden dining table on four legs, two white plates on its top, seen front-on; a short cloth runner lies along the top and stops before the front edge.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 48×29 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame. A 1 px outline runs unbroken across the full width where the top meets the front, and nothing on the top hangs over that line.\nPalette: warm wood ramp with paper cream plates, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base."
+    },
+    {
+     "rank": 5,
+     "id": "plank_table",
+     "replaces": "Crafted_Plank_Table.None",
+     "asset": "Crafted_Plank_Table_Front.None",
+     "sourcePx": {
+      "w": 48,
+      "h": 39
+     },
+     "art": {
+      "w": 32,
+      "h": 26
+     },
+     "kind3dAfter": "box",
+     "why": "a card whose plank top stands on end like a sign; the top's front edge has a 7 px gap (BOX_CUT_REJECTED)",
+     "description": "a rough table of grey weathered planks on two trestle legs with a cross brace, seen front-on; the planks run left to right and the front edge of the top is one unbroken board.",
+     "prompt": "Subject: a rough table of grey weathered planks on two trestle legs with a cross brace, seen front-on; the planks run left to right and the front edge of the top is one unbroken board.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 48×39 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame. A 1 px outline runs unbroken across the full width where the top meets the front, and nothing on the top hangs over that line.\nPalette: weathered grey-brown plank ramp, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base."
+    },
+    {
+     "rank": 20,
+     "id": "aquarium",
+     "replaces": "Aquarium.None",
+     "asset": "Aquarium_Front.None",
+     "sourcePx": {
+      "w": 48,
+      "h": 42
+     },
+     "art": {
+      "w": 32,
+      "h": 28
+     },
+     "kind3dAfter": "box",
+     "why": "reads as a card; as a box it also turns four ways and clears doc 56 rule (e) (BOX_CUT_REJECTED: the cut is the stand)",
+     "description": "a glass fish tank with fish and water plants on a low wooden stand, front glass square to the viewer, the water's surface a strip above it, the tank's top rim one straight line.",
+     "prompt": "Subject: a glass fish tank with fish and water plants on a low wooden stand, front glass square to the viewer, the water's surface a strip above it, the tank's top rim one straight line.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 48×42 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame. A 1 px outline runs unbroken across the full width where the top meets the front, and nothing on the top hangs over that line.\nPalette: glass blue with a warm wood stand, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base.",
+     "rider": true
+    },
+    {
+     "rank": 21,
+     "id": "trophy_shelf",
+     "replaces": "Shelf_Trophy.None",
+     "asset": "Shelf_Trophy_Front.None",
+     "sourcePx": {
+      "w": 48,
+      "h": 30
+     },
+     "art": {
+      "w": 32,
+      "h": 20
+     },
+     "kind3dAfter": "box",
+     "why": "reads as a card; the trophies break the shelf's front line (BOX_CUT_REJECTED); a box clears rule (e)",
+     "description": "a low wooden display shelf, front-on, with two gold trophies and a blue rosette standing well back on its top, behind the shelf's front edge.",
+     "prompt": "Subject: a low wooden display shelf, front-on, with two gold trophies and a blue rosette standing well back on its top, behind the shelf's front edge.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 48×30 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame. A 1 px outline runs unbroken across the full width where the top meets the front, and nothing on the top hangs over that line.\nPalette: warm wood ramp with a brass ramp, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base.",
+     "rider": true
+    },
+    {
+     "rank": 22,
+     "id": "desk_study",
+     "replaces": "Desk_Study.None",
+     "asset": "Desk_Study_Front.None",
+     "sourcePx": {
+      "w": 48,
+      "h": 36
+     },
+     "art": {
+      "w": 32,
+      "h": 24
+     },
+     "kind3dAfter": "box",
+     "why": "reads as a card; the cut lands under the lamp shade (BOX_CUT_REJECTED)",
+     "description": "a wooden study desk with a drawer pedestal on the right, an open book on its top and a small desk lamp at the back left, front-on.",
+     "prompt": "Subject: a wooden study desk with a drawer pedestal on the right, an open book on its top and a small desk lamp at the back left, front-on.\nStyle: Pokémon Mystery Dungeon object sprite, front-on 3/4 top-down view: the front face square to the viewer, the top face a strip above it, no side face and no corner-on angle, 24 px grid, 48×36 px canvas, single object centred and filling the canvas width (at most 1 px clear each side), feet on the bottom row, transparent background, no text, no character, no frame. A 1 px outline runs unbroken across the full width where the top meets the front, and nothing on the top hangs over that line.\nPalette: warm wood ramp with paper cream, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft grey contact shadow under the base.",
+     "rider": true
+    }
+   ]
+  },
+  {
+   "call": "turn-driftwood",
+   "tool": "the turnaround tool of the Turn4_*_oct8 batch",
+   "view": "Same tool, style object and view as the Turn4_*_oct8 batch (the recovered pilot style f9120f16-d5b0-426e-a034-49c50f6f5e7f, low top-down; docs/art/kotatsu-grounded-2026-10-08.md). Those strips read right at the stage camera on the 2026-10-13 capture; the Turn8_driftwood_table pilot, whose setting was never recorded, does not.",
+   "estimate": 12,
+   "pieces": [
+    {
+     "rank": 1,
+     "id": "driftwood_table",
+     "replaces": "Turn8_driftwood_table",
+     "asset": "Turn4_driftwood_table_V2",
+     "views": [
+      "S",
+      "E",
+      "N",
+      "W"
+     ],
+     "canvasPx": {
+      "w": 68,
+      "h": 68
+     },
+     "referenceImage": "Table_Driftwood_Deep.None",
+     "turnaroundArt": "measure after the pick: the S view's opaque width to 32 display px, rounded to half px (the pilot's rule in furniture-registry.ts)",
+     "kind3dAfter": "turnaround",
+     "why": "the pilot's top was drawn from far higher than the stage camera, so the card shows a slab of tabletop standing on end over two stub legs",
+     "description": "a low table made from bleached driftwood, an irregular slab top on three knotted branch legs, a few barnacles near one leg",
+     "prompt": "Subject: a low table made from bleached driftwood, an irregular slab top on three knotted branch legs, a few barnacles near one leg.\nViews: S, E, N, W in that order, the table's long side facing south. One horizontal strip, centred, common baseline, at most 1 source px of empty space under the base.\nPalette: pale desaturated driftwood ramp, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, light from the top-left."
+    }
+   ]
+  },
+  {
+   "call": "turn-stumps",
+   "tool": "the turnaround tool of the Turn2_*_oct8 batch",
+   "view": "Same tool, style object and view as the Turn4_*_oct8 batch (the recovered pilot style f9120f16-d5b0-426e-a034-49c50f6f5e7f, low top-down; docs/art/kotatsu-grounded-2026-10-08.md). Those strips read right at the stage camera on the 2026-10-13 capture; the Turn8_driftwood_table pilot, whose setting was never recorded, does not.",
+   "estimate": 12,
+   "pieces": [
+    {
+     "rank": 3,
+     "id": "stump_table_indoors",
+     "replaces": null,
+     "asset": "Turn2_stump_table_indoors",
+     "views": [
+      "S",
+      "E"
+     ],
+     "canvasPx": {
+      "w": 96,
+      "h": 96
+     },
+     "referenceImage": "Stump_Table_Indoors.None",
+     "turnaroundArt": "measure after the pick: the S view's opaque width to 48 display px",
+     "kind3dAfter": "turnaround",
+     "why": "a 3x3 ring-marked disc stood on end, the biggest wrong piece in the room; round, so no box",
+     "description": "a wide sanded tree-stump table with a golden ring-marked top, a short bark side and flared roots, one sprig of leaves at the rim",
+     "prompt": "Subject: a wide sanded tree-stump table with a golden ring-marked top, a short bark side and flared roots, one sprig of leaves at the rim.\nViews: S, E (round: N and W mirror them). One horizontal strip, centred, common baseline, at most 1 source px of empty space under the base.\nPalette: golden sanded wood ramp, bark brown, a 4-step green ramp for the leaves, 1 px #635A63 grey-purple outline, light from the top-left."
+    },
+    {
+     "rank": 6,
+     "id": "stump_table",
+     "replaces": null,
+     "asset": "Turn2_stump_table",
+     "views": [
+      "S",
+      "E"
+     ],
+     "canvasPx": {
+      "w": 96,
+      "h": 96
+     },
+     "referenceImage": "Stump_Table.None",
+     "turnaroundArt": "measure after the pick: the S view's opaque width to 48 display px",
+     "kind3dAfter": "turnaround",
+     "why": "the outdoor twin of stump_table_indoors, same failure",
+     "description": "a wide weathered tree-stump table with a pale ring-marked top, a grey-green bark side and mossy flared roots, one sprig of leaves at the rim",
+     "prompt": "Subject: a wide weathered tree-stump table with a pale ring-marked top, a grey-green bark side and mossy flared roots, one sprig of leaves at the rim.\nViews: S, E (round: N and W mirror them). One horizontal strip, centred, common baseline, at most 1 source px of empty space under the base.\nPalette: pale weathered wood ramp, grey-green bark, a 4-step green ramp, 1 px #635A63 grey-purple outline, light from the top-left."
+    }
+   ]
+  }
+ ]
+}

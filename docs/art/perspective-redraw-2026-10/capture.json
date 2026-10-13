@@ -1,0 +1,601 @@
+{
+ "base": "http://127.0.0.1:4374 (local http.server over the e2e build)",
+ "date": "2026-10-13T11:29:40.104Z",
+ "results": [
+  {
+   "id": "chest",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "chest-stage.png",
+    "chest-plan.png"
+   ]
+  },
+  {
+   "id": "sign",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "sign-stage.png",
+    "sign-plan.png"
+   ]
+  },
+  {
+   "id": "pot",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "pot-stage.png",
+    "pot-plan.png"
+   ]
+  },
+  {
+   "id": "tent",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "tent-stage.png",
+    "tent-plan.png"
+   ]
+  },
+  {
+   "id": "fence",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "fence-stage.png",
+    "fence-plan.png"
+   ]
+  },
+  {
+   "id": "campfire",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "campfire-stage.png",
+    "campfire-plan.png"
+   ]
+  },
+  {
+   "id": "flowerpot_pink",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "flowerpot_pink-stage.png",
+    "flowerpot_pink-plan.png"
+   ]
+  },
+  {
+   "id": "flowerpot_white",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "flowerpot_white-stage.png",
+    "flowerpot_white-plan.png"
+   ]
+  },
+  {
+   "id": "hedge",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "hedge-stage.png",
+    "hedge-plan.png"
+   ]
+  },
+  {
+   "id": "stump_chair",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "stump_chair-stage.png",
+    "stump_chair-plan.png"
+   ]
+  },
+  {
+   "id": "stump_chair_indoors",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "stump_chair_indoors-stage.png",
+    "stump_chair_indoors-plan.png"
+   ]
+  },
+  {
+   "id": "stump_table",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "stump_table-stage.png",
+    "stump_table-plan.png"
+   ]
+  },
+  {
+   "id": "stump_table_indoors",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "stump_table_indoors-stage.png",
+    "stump_table_indoors-plan.png"
+   ]
+  },
+  {
+   "id": "logs_small",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "logs_small-stage.png",
+    "logs_small-plan.png"
+   ]
+  },
+  {
+   "id": "logs_large",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "logs_large-stage.png",
+    "logs_large-plan.png"
+   ]
+  },
+  {
+   "id": "logs_stacked",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "logs_stacked-stage.png",
+    "logs_stacked-plan.png"
+   ]
+  },
+  {
+   "id": "trunk_small",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "trunk_small-stage.png",
+    "trunk_small-plan.png"
+   ]
+  },
+  {
+   "id": "trunk_large",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "trunk_large-stage.png",
+    "trunk_large-plan.png"
+   ]
+  },
+  {
+   "id": "tree_town",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "tree_town-stage.png",
+    "tree_town-plan.png"
+   ]
+  },
+  {
+   "id": "berry_basket_blue",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "berry_basket_blue-stage.png",
+    "berry_basket_blue-plan.png"
+   ]
+  },
+  {
+   "id": "berry_basket_red",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "berry_basket_red-stage.png",
+    "berry_basket_red-plan.png"
+   ]
+  },
+  {
+   "id": "block_blank",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "block_blank-stage.png",
+    "block_blank-plan.png"
+   ]
+  },
+  {
+   "id": "block_guild",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "block_guild-stage.png",
+    "block_guild-plan.png"
+   ]
+  },
+  {
+   "id": "block_vault",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "block_vault-stage.png",
+    "block_vault-plan.png"
+   ]
+  },
+  {
+   "id": "chest_open",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "chest_open-stage.png",
+    "chest_open-plan.png"
+   ]
+  },
+  {
+   "id": "storage_box",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "storage_box-stage.png",
+    "storage_box-plan.png"
+   ]
+  },
+  {
+   "id": "mission_board",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "mission_board-stage.png",
+    "mission_board-plan.png"
+   ]
+  },
+  {
+   "id": "sign_crossroads",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "sign_crossroads-stage.png",
+    "sign_crossroads-plan.png"
+   ]
+  },
+  {
+   "id": "tent_plain",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "tent_plain-stage.png",
+    "tent_plain-plan.png"
+   ]
+  },
+  {
+   "id": "statue_guild",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "statue_guild-stage.png",
+    "statue_guild-plan.png"
+   ]
+  },
+  {
+   "id": "statue_dungeon",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "statue_dungeon-stage.png",
+    "statue_dungeon-plan.png"
+   ]
+  },
+  {
+   "id": "statue_friend",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "statue_friend-stage.png",
+    "statue_friend-plan.png"
+   ]
+  },
+  {
+   "id": "bed",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "bed-stage.png",
+    "bed-plan.png"
+   ]
+  },
+  {
+   "id": "table",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "table-stage.png",
+    "table-plan.png"
+   ]
+  },
+  {
+   "id": "chair_wood",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "chair_wood-stage.png",
+    "chair_wood-plan.png"
+   ]
+  },
+  {
+   "id": "chair_soft",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "chair_soft-stage.png",
+    "chair_soft-plan.png"
+   ]
+  },
+  {
+   "id": "bookshelf",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "bookshelf-stage.png",
+    "bookshelf-plan.png"
+   ]
+  },
+  {
+   "id": "lamp",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "lamp-stage.png",
+    "lamp-plan.png"
+   ]
+  },
+  {
+   "id": "plant_leafy",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "plant_leafy-stage.png",
+    "plant_leafy-plan.png"
+   ]
+  },
+  {
+   "id": "plant_tall",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "plant_tall-stage.png",
+    "plant_tall-plan.png"
+   ]
+  },
+  {
+   "id": "kitchen_counter",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "kitchen_counter-stage.png",
+    "kitchen_counter-plan.png"
+   ]
+  },
+  {
+   "id": "kotatsu",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "kotatsu-stage.png",
+    "kotatsu-plan.png"
+   ]
+  },
+  {
+   "id": "market_stall",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "market_stall-stage.png",
+    "market_stall-plan.png"
+   ]
+  },
+  {
+   "id": "piano_upright",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "piano_upright-stage.png",
+    "piano_upright-plan.png"
+   ]
+  },
+  {
+   "id": "sofa_cozy",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "sofa_cozy-stage.png",
+    "sofa_cozy-plan.png"
+   ]
+  },
+  {
+   "id": "tent_camping",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "tent_camping-stage.png",
+    "tent_camping-plan.png"
+   ]
+  },
+  {
+   "id": "wardrobe_closet",
+   "kind3d": "box",
+   "verdict": "placed",
+   "shots": [
+    "wardrobe_closet-stage.png",
+    "wardrobe_closet-plan.png"
+   ]
+  },
+  {
+   "id": "beach_ball",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "beach_ball-stage.png",
+    "beach_ball-plan.png"
+   ]
+  },
+  {
+   "id": "extra_fireplace_small",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "extra_fireplace_small-stage.png",
+    "extra_fireplace_small-plan.png"
+   ]
+  },
+  {
+   "id": "extra_fireplace_tools",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "extra_fireplace_tools-stage.png",
+    "extra_fireplace_tools-plan.png"
+   ]
+  },
+  {
+   "id": "extra_globe_blue",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "extra_globe_blue-stage.png",
+    "extra_globe_blue-plan.png"
+   ]
+  },
+  {
+   "id": "extra_grandfather_clock",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "extra_grandfather_clock-stage.png",
+    "extra_grandfather_clock-plan.png"
+   ]
+  },
+  {
+   "id": "extra_grandfather_clock_2",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "extra_grandfather_clock_2-stage.png",
+    "extra_grandfather_clock_2-plan.png"
+   ]
+  },
+  {
+   "id": "extra_rug_rolled",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "extra_rug_rolled-stage.png",
+    "extra_rug_rolled-plan.png"
+   ]
+  },
+  {
+   "id": "extra_side_table_lamp",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "extra_side_table_lamp-stage.png",
+    "extra_side_table_lamp-plan.png"
+   ]
+  },
+  {
+   "id": "extra_succulent",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "extra_succulent-stage.png",
+    "extra_succulent-plan.png"
+   ]
+  },
+  {
+   "id": "extra_teapot",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "extra_teapot-stage.png",
+    "extra_teapot-plan.png"
+   ]
+  },
+  {
+   "id": "toys_blocks",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "toys_blocks-stage.png",
+    "toys_blocks-plan.png"
+   ]
+  },
+  {
+   "id": "toys_kite",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "toys_kite-stage.png",
+    "toys_kite-plan.png"
+   ]
+  },
+  {
+   "id": "toys_plush",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "toys_plush-stage.png",
+    "toys_plush-plan.png"
+   ]
+  },
+  {
+   "id": "toys_rocking_horse",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "toys_rocking_horse-stage.png",
+    "toys_rocking_horse-plan.png"
+   ]
+  },
+  {
+   "id": "toys_train",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "toys_train-stage.png",
+    "toys_train-plan.png"
+   ]
+  },
+  {
+   "id": "winter_candy_cane",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "winter_candy_cane-stage.png",
+    "winter_candy_cane-plan.png"
+   ]
+  },
+  {
+   "id": "clay_vase",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "clay_vase-stage.png",
+    "clay_vase-plan.png"
+   ]
+  },
+  {
+   "id": "clay_planter",
+   "kind3d": "card",
+   "verdict": "placed",
+   "shots": [
+    "clay_planter-stage.png",
+    "clay_planter-plan.png"
+   ]
+  },
+  {
+   "id": "patchwork_quilt_bed",
+   "kind3d": "turnaround",
+   "verdict": "placed",
+   "shots": [
+    "patchwork_quilt_bed-stage.png",
+    "patchwork_quilt_bed-plan.png"
+   ]
+  }
+ ],
+ "source": "6b333e6f (e2e build)"
+}
