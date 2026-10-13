@@ -10,7 +10,14 @@
  * event is needed and none should be added: broadcasting a private roster
  * mutation would be wrong. Keep the roll on gameplayRng so solo seeded runs
  * (rescue reproducibility, goldens) stay deterministic.
+ *
+ * The BOSS revisit offer is the exception: it is rolled once per run, at the
+ * clear, and the whole party sees the boss move (or not). That roll is
+ * `bossRecruitRoll` — a pure hash of the shared run seed, never the gameplay
+ * stream and never `Math.random` — so every client draws the same number.
  */
+import { hashString } from '@singularity/pmd-contracts';
+import { unitHash } from '../rng';
 
 /** Per-species EoS recruit data (generated from the FAQ table). */
 export interface PMDRecruitData {
@@ -106,4 +113,25 @@ export function bossRecruitChance(mods: RecruitModifiers = {}): number {
             (mods.itemBonus ?? 0) +
             (mods.iqBonus ?? 0),
     );
+}
+
+/**
+ * The boss revisit roll (doc 03 §2), in [0, 1): a hash of the run seed and
+ * the dungeon, so every member of a party draws the SAME number with no
+ * message sent — the run seed is what the run-start broadcast already
+ * carried, the pattern `pickRaidRecruit` set for the raid prize. The boss
+ * offers itself when the roll is under `bossRecruitChance`.
+ *
+ * Not `gameplayRng`: by the clear every client has spent a different number
+ * of draws from it (doc 55 §1.2). Not `Math.random`: two peers disagreed
+ * about whether the boss joined (#1958). Solo, the run seed is a fresh
+ * random one, so the odds are exactly the old `Math.random` odds.
+ *
+ * The threshold stays each player's own — rank and the leader's Friend Bow
+ * are personal, and the boss joins each player's private roster. With one
+ * shared roll the outcomes are nested: whoever is offered the boss, everyone
+ * with at least their chance is offered it too.
+ */
+export function bossRecruitRoll(runSeed: number, dungeonId: string): number {
+    return unitHash(runSeed, hashString(`boss-recruit:${dungeonId}`));
 }
