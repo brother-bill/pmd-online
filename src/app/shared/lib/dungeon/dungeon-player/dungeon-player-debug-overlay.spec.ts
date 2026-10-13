@@ -1,21 +1,17 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DungeonPlayer } from './dungeon-player';
 
 /**
- * The O-key offset-point overlay is a `?debug` tool. Outside it, a player's
- * O press used to dim the walker to alpha 0.3 and open an empty black text
- * box in the corner. Now nothing is built and O is never captured (Phaser's
- * `addKey` captures — and so `preventDefault`s — by default), so the key does
- * nothing and stays the page's.
+ * The O-key offset-point overlay is a debug tool: the scene passes the
+ * debug-tools gate (an admin under `?debug`, `DebugToolsService`) in as the
+ * player's `debugTools`. Outside it, a player's O press used to dim the
+ * walker to alpha 0.3 and open an empty black text box in the corner. Now
+ * nothing is built and O is never captured (Phaser's `addKey` captures — and
+ * so `preventDefault`s — by default), so the key does nothing and stays the
+ * page's.
  */
 
 type Call = (...args: unknown[]) => unknown;
-
-function withUrl(search: string): void {
-    window.history.replaceState(null, '', `/${search}`);
-}
-
-afterEach(() => withUrl(''));
 
 function fakeKey() {
     const handlers = new Map<string, Call>();
@@ -36,7 +32,7 @@ function gameObject() {
     };
 }
 
-function player() {
+function player(debugTools: boolean) {
     const keys = new Map<string, ReturnType<typeof fakeKey>>();
     const addKey = vi.fn((code: string) => {
         const key = fakeKey();
@@ -50,6 +46,7 @@ function player() {
     const subject = Object.assign(Object.create(DungeonPlayer.prototype) as object, {
         scene: { add: { graphics, text }, input: { keyboard: { addKey } } },
         keyBindings: [],
+        debugTools,
         showOffsetPoints: false,
         sprite,
         shadow,
@@ -60,10 +57,9 @@ function player() {
     return { subject, setupDebug, addKey, graphics, text, keys, sprite, shadow };
 }
 
-describe('DungeonPlayer O overlay is ?debug only', () => {
-    it('without ?debug: no graphics, no text box, O not captured', () => {
-        withUrl('?seed=4');
-        const p = player();
+describe('DungeonPlayer O overlay is behind the debug-tools gate', () => {
+    it('gate closed: no graphics, no text box, O not captured', () => {
+        const p = player(false);
         p.setupDebug();
         expect(p.addKey).not.toHaveBeenCalled();
         expect(p.graphics).not.toHaveBeenCalled();
@@ -72,15 +68,13 @@ describe('DungeonPlayer O overlay is ?debug only', () => {
     });
 
     it('a player built without it destroys cleanly', () => {
-        withUrl('');
-        const p = player();
+        const p = player(false);
         p.setupDebug();
         expect(() => p.subject.destroy()).not.toThrow();
     });
 
-    it('under ?debug O toggles the dimmed overlay, and detaches on destroy', () => {
-        withUrl('?debug');
-        const p = player();
+    it('gate open: O toggles the dimmed overlay, and detaches on destroy', () => {
+        const p = player(true);
         p.setupDebug();
         expect(p.addKey).toHaveBeenCalledExactlyOnceWith('O');
         const o = p.keys.get('O')!;
