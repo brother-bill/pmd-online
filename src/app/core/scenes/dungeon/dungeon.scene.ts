@@ -129,6 +129,7 @@ import {
     bankedLevel,
     bossDropItem,
     bossRecruitChance,
+    bossRecruitRoll,
     firstClearEntrant,
     firstClearItem,
     firstClearLevelCap,
@@ -7183,7 +7184,9 @@ export class DungeonScene extends BaseScene {
             rankBonus: rankForRp(profile.rankPoints).recruitBonus,
             friendBowBonus: getItemDef(leader?.heldItem ?? '')?.held?.recruitBonus ?? 0,
         };
-        if (Math.random() >= bossRecruitChance(mods)) return;
+        // The shared run seed, not Math.random: every party member draws the
+        // same roll, so the boss cannot join on one screen and not another.
+        if (bossRecruitRoll(this.run.runSeed(), def.id) >= bossRecruitChance(mods)) return;
 
         // Roster cap (doc 28 §4). Refused BEFORE the offer, and the offer is
         // not consumed: declining writes nothing, so a boss that couldn't fit

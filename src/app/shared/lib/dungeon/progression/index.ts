@@ -27,7 +27,7 @@ export {
     toggleMoveLink,
 } from './move-links';
 export type { LinkSite, MoveLinks } from './move-links';
-export { recruitBase, recruitLevelBand, wildRecruitChance, bossRecruitChance } from './recruitment';
+export { recruitBase, recruitLevelBand, wildRecruitChance, bossRecruitChance, bossRecruitRoll } from './recruitment';
 export { PMD_RECRUIT_DATA } from './pmd-recruit-data.generated';
 export {
     rankForRp,
