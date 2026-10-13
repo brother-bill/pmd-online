@@ -586,8 +586,19 @@ export function mapReach(
             if (!target) throw new Error(`no prompt target named '${key}'`);
             let best: MapPoint | null = null;
             let bestDist = Infinity;
-            for (let gy = 0; gy < rows; gy++) {
-                for (let gx = 0; gx < cols; gx++) {
+            // Only a spot inside the prompt radius can be offered the target
+            // (`nearestWithin` is strict), so the scan is that window rather
+            // than the whole map, and in the same row-major order, so a tie
+            // still goes to the first cell. The map-wide scan was most of the
+            // reach specs' time.
+            const firstCell = (centre: number, offset: number) =>
+                Math.floor((centre - STATION_RADIUS + offset - STEP / 2) / STEP);
+            const lastCell = (centre: number, offset: number) =>
+                Math.ceil((centre + STATION_RADIUS + offset - STEP / 2) / STEP);
+            const gy1 = Math.min(rows - 1, lastCell(target.y, BODY_DY));
+            const gx1 = Math.min(cols - 1, lastCell(target.x, BODY_DX));
+            for (let gy = Math.max(0, firstCell(target.y, BODY_DY)); gy <= gy1; gy++) {
+                for (let gx = Math.max(0, firstCell(target.x, BODY_DX)); gx <= gx1; gx++) {
                     if (!open[gy * cols + gx]) continue;
                     const spriteX = gx * STEP + STEP / 2 - BODY_DX;
                     const spriteY = gy * STEP + STEP / 2 - BODY_DY;

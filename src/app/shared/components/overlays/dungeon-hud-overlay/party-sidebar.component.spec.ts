@@ -15,6 +15,7 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { BALANCE } from '../../../config/balance.config';
 import type { PeerConnectionView } from '../../../lib/multiplayer/party-status';
 import { PartySidebarComponent } from './party-sidebar.component';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The party rail holds still while a turn clock comes, ticks and goes (owner
@@ -31,20 +32,10 @@ import { PartySidebarComponent } from './party-sidebar.component';
 const PACK_DIR = ['public/i18n', 'apps/pmd-online/public/i18n']
     .map(path => join(process.cwd(), path))
     .find(existsSync)!;
-const EN = JSON.parse(readFileSync(join(PACK_DIR, 'en.json'), 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): unknown {
-    let node: unknown = EN;
-    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
-    return node;
-}
 
 const transStub = {
-    instant: (key: string, params?: Record<string, unknown>) => {
-        const text = lookup(key);
-        if (typeof text !== 'string') throw new Error(`missing en.json key: ${key}`);
-        return text.replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? ''));
-    },
+    instant: (key: string, params?: Record<string, unknown>) =>
+        enText(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? '')),
 };
 
 const NOW = 7_000_000;

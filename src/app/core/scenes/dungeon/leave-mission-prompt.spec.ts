@@ -1,20 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Mission } from '@singularity/pmd-contracts';
 import { describe, expect, it } from 'vitest';
 import { leaveMissionPrompt } from './leave-mission-prompt';
-
-const EN_PATH = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const en = JSON.parse(readFileSync(EN_PATH!, 'utf-8')) as Record<string, unknown>;
+import { enNode } from '../../../../testing/en-pack';
 
 /** The English pack's own rows, so the spec reads what a player reads. */
 function t(key: string, params: Record<string, unknown> = {}): string {
-    const row = key.split('.').reduce<unknown>(
-        (node, part) => (node as Record<string, unknown> | undefined)?.[part],
-        en,
-    );
+    const row = enNode(key);
     if (typeof row !== 'string') throw new Error(`no English row for ${key}`);
     return row.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params[name]));
 }

@@ -2,8 +2,6 @@ import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { LibGamepadService } from '@singularity/ngx-ui';
@@ -15,6 +13,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 import { createEntityStats } from '../../../lib/dungeon/turn-system/entity-stats-factory';
+import { enNode } from '../../../../../testing/en-pack';
 
 /**
  * The run bag as the ground menu shows it — rendered over the REAL run store
@@ -32,17 +31,9 @@ import { createEntityStats } from '../../../lib/dungeon/turn-system/entity-stats
  *   item leaving the bag) is `turn-system/give-held-item.spec.ts`.
  */
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
 /** en.json's sentence for `key`, or the key itself when it has none. */
 function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
+    const node = enNode(key);
     return typeof node === 'string' ? node : key;
 }
 

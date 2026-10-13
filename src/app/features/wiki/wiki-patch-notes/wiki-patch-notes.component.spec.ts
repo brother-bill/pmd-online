@@ -1,11 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PatchNote, PatchNotePage } from '@singularity/pmd-contracts';
 import { WikiPatchNotesComponent } from './wiki-patch-notes.component';
 import { PatchNotesService } from './patch-notes.service';
+import { enText } from '../../../../testing/en-pack';
 
 /**
  * The Patch notes tab's panel, rendered against the REAL en.json (like the
@@ -16,23 +15,9 @@ import { PatchNotesService } from './patch-notes.service';
  * player gets.
  */
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(path => join(process.cwd(), path))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 const transStub = {
     getCurrentLang: () => 'en',
-    instant: (key: string) => lookup(key),
+    instant: (key: string) => enText(key),
 };
 
 function note(overrides: Partial<PatchNote> = {}): PatchNote {
@@ -73,7 +58,7 @@ async function render(listNotes: PatchNotesService['listNotes']) {
 }
 
 function button(host: HTMLElement, key: string): HTMLButtonElement {
-    const label = lookup(key);
+    const label = enText(key);
     const found = [...host.querySelectorAll('button')].find(b => b.textContent!.trim() === label);
     if (!found) throw new Error(`no button reading "${label}"`);
     return found;
@@ -143,7 +128,7 @@ describe('WikiPatchNotesComponent', () => {
 
     it('says so when there are no notes yet', async () => {
         const { host } = await render(vi.fn(async () => page([])));
-        expect(host.textContent).toContain(lookup('story.wiki.patchNotes.empty'));
+        expect(host.textContent).toContain(enText('story.wiki.patchNotes.empty'));
     });
 
     it('shows localised no-details copy for a published release with an empty body', async () => {
@@ -151,7 +136,7 @@ describe('WikiPatchNotesComponent', () => {
         const article = host.querySelector('article')!;
 
         expect(article.querySelector('.no-details')?.textContent).toContain(
-            lookup('story.wiki.patchNotes.noDetails'),
+            enText('story.wiki.patchNotes.noDetails'),
         );
         expect(article.querySelector('.note-body')).toBeNull();
     });
@@ -159,7 +144,7 @@ describe('WikiPatchNotesComponent', () => {
     it('offers a retry when the notes could not be read', async () => {
         const listNotes = vi.fn(async (): Promise<PatchNotePage | null> => null);
         const { fixture, host } = await render(listNotes);
-        expect(host.textContent).toContain(lookup('story.wiki.patchNotes.unreachable'));
+        expect(host.textContent).toContain(enText('story.wiki.patchNotes.unreachable'));
 
         listNotes.mockResolvedValueOnce(page([note()]));
         button(host, 'story.wiki.patchNotes.retry').click();
@@ -175,7 +160,7 @@ describe('WikiPatchNotesComponent', () => {
             vi.fn(() => new Promise<PatchNotePage>(done => (resolve = done))),
         );
         expect(host.querySelector('[role="status"]')!.textContent).toContain(
-            lookup('story.wiki.patchNotes.loading'),
+            enText('story.wiki.patchNotes.loading'),
         );
         resolve(page([note()]));
         await flush(fixture);

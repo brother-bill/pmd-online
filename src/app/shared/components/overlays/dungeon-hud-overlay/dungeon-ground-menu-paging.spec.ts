@@ -2,8 +2,6 @@ import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { LibGamepadService } from '@singularity/ngx-ui';
@@ -23,6 +21,7 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import { BALANCE } from '../../../config/balance.config';
 import { createEntityStats } from '../../../lib/dungeon/turn-system/entity-stats-factory';
+import { enNode } from '../../../../../testing/en-pack';
 
 /**
  * Paging the dungeon bag, and Right never confirming (owner playtest
@@ -48,16 +47,8 @@ import { createEntityStats } from '../../../lib/dungeon/turn-system/entity-stats
  * pages, six and two.
  */
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
 function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
+    const node = enNode(key);
     return typeof node === 'string' ? node : key;
 }
 

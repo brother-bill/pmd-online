@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
 import { getItemDef } from '../../config/item-registry';
@@ -14,6 +12,7 @@ import {
     speedLevelName,
 } from './describe-status';
 import type { StatusReport, StatusSubject } from './describe-status';
+import { enNode } from '../../../../testing/en-pack';
 
 /**
  * The Status panel's model (doc 30 §3.1) — the file that has to be right,
@@ -231,12 +230,10 @@ describe('describeStatus — statuses', () => {
         const rows = report.modifiers.filter(row => row.source === 'status');
         expect(rows).toHaveLength(all.length);
         // No row may reach the panel with an unfilled interpolation slot.
-        const en = JSON.parse(
-            readFileSync(join(process.cwd(), 'public/i18n/en.json'), 'utf-8'),
-        ) as { story: { status: { state: Record<string, string> } } };
+        const states = enNode('story.status.state') as Record<string, string>;
         for (const row of rows) {
             const slug = row.id.replace('status.', '');
-            const sentence = en.story.status.state[slug];
+            const sentence = states[slug];
             expect(sentence, `no en.json line for ${slug}`).toBeTruthy();
             for (const [, name] of sentence.matchAll(/\{\{(\w+)\}\}/g)) {
                 expect(

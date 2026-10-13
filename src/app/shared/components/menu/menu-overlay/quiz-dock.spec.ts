@@ -4,6 +4,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MenuOverlayComponent } from './menu-overlay.component';
 import { MenuControllerService } from '../../../../core/services/menu/menu-controller.service';
 import type { MenuOption } from '../menu-option.model';
+import { enNode } from '../../../../../testing/en-pack';
 
 /**
  * The personality quiz's answer dock — `dock="above-description"`.
@@ -54,16 +55,10 @@ const MENU_SCSS = read(
  * a label and the question's `title` to every option's description).
  */
 const QUIZ_QUESTIONS = Object.values(
-    (
-        JSON.parse(read('public/i18n/en.json')) as {
-            personality_quiz: {
-                questions: Record<
-                    string,
-                    { title: string; options: Record<string, { text: string }> }
-                >;
-            };
-        }
-    ).personality_quiz.questions,
+    enNode('personality_quiz.questions') as Record<
+        string,
+        { title: string; options: Record<string, { text: string }> }
+    >,
 );
 
 /** A question as the scene pushes it: one option per answer, title on each. */

@@ -80,6 +80,12 @@ function marker(fixture: ObstacleFixture, name: string): { x: number; y: number 
 }
 
 /**
+ * A `MapReach` is a pure function of its fixture and never changes once
+ * built, and re-flooding every door for every census row cost ~0.1 s a row.
+ */
+const DOORS = new Map<ObstacleFixture, { entrance: Entrance; reach: MapReach }[]>();
+
+/**
  * Every door of a map a player can actually arrive at, paired with the flood
  * that starts there.
  *
@@ -90,15 +96,22 @@ function marker(fixture: ObstacleFixture, name: string): { x: number; y: number 
  * owns it). A door nobody can arrive at has no lane to walk, so it is dropped
  * here — and `the doors each map can be entered by` below pins the surviving
  * set so one cannot go quiet by breaking.
+ *
+ * Flooded once per map for the whole file (`DOORS`).
  */
 function usableDoors(fixture: ObstacleFixture) {
-    return (fixture.entrances ?? []).flatMap(entrance => {
-        try {
-            return [{ entrance, reach: mapReach(fixture, entrance) }];
-        } catch {
-            return [];
-        }
-    });
+    let doors = DOORS.get(fixture);
+    if (!doors) {
+        doors = (fixture.entrances ?? []).flatMap(entrance => {
+            try {
+                return [{ entrance, reach: mapReach(fixture, entrance) }];
+            } catch {
+                return [];
+            }
+        });
+        DOORS.set(fixture, doors);
+    }
+    return doors;
 }
 
 /** Which doors a point can be walked straight in from, as sorted facings. */

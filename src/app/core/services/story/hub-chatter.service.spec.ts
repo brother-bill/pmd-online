@@ -1,7 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { HubChatterService } from './hub-chatter.service';
 import { StoryStateService } from './story-state.service';
 import { SaveService } from '../save/save.service';
@@ -9,21 +7,12 @@ import { ServerClock } from '../clock/server-clock.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { HUB_CAST } from '../../../shared/config/hub-chatter';
 import type { HubCastId } from '../../../shared/config/hub-chatter';
+import { enNode } from '../../../../testing/en-pack';
 
 /** The real en.json — these specs read the lines that actually ship. */
-const EN_PATH = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_PATH!, 'utf-8')) as Record<string, unknown>;
-
 const transStub = {
     instant: (key: string, params?: Record<string, string>): unknown => {
-        const value = key
-            .split('.')
-            .reduce<unknown>(
-                (node, part) => (node as Record<string, unknown> | undefined)?.[part],
-                EN,
-            );
+        const value = enNode(key);
         if (typeof value !== 'string') return value ?? key;
         return value.replace(/{{(\w+)}}/g, (_, name: string) => params?.[name] ?? `{{${name}}}`);
     },

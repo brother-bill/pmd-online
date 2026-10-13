@@ -25,6 +25,7 @@ import {
     HOME_EDITOR_CONTROLS_HINT_KEY,
     HomeEditorControlsHintService,
 } from '../../../../core/services/home/home-editor-controls-hint.service';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The editor's palette used to have exactly ONE route into
@@ -332,25 +333,11 @@ describe('HomeEditorComponent — the palette without a mouse (WCAG 2.1.1)', () 
  * Rendered against the REAL en.json — the key-echoing stub the specs above
  * use would pass with every one of these strings deleted from the file.
  */
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(path => join(process.cwd(), path))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookupEn(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 const realTranslate = {
     instant: (key: string, params?: Record<string, unknown>) => {
         let value: string;
         try {
-            value = lookupEn(key);
+            value = enText(key);
         } catch {
             return key;
         }
@@ -414,7 +401,7 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         // A finger has no key: the cap is the help mark, the tip says "tap".
         expect(cap()).toBe('?');
         expect(ui.root.querySelector('.controls-hint')?.textContent).toContain(
-            lookupEn('story.home.editor.controls-hint-touch'),
+            enText('story.home.editor.controls-hint-touch'),
         );
         expect(ui.root.querySelectorAll('.touch-dpad .pad')).toHaveLength(4);
     });
@@ -452,11 +439,11 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
     it('keeps the loop and the key list off the surface, behind one Controls button', async () => {
         const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
         expect(ui.fixture.componentInstance['activePane']()).toBe('palette');
-        expect(ui.root.textContent).not.toContain(lookupEn('story.home.editor.how'));
+        expect(ui.root.textContent).not.toContain(enText('story.home.editor.how'));
         expect(ui.root.querySelector('.how')).toBeNull();
         const controls = ui.root.querySelector<HTMLButtonElement>('.controls-button')!;
         expect(controls.closest('.frame-head'), 'the Controls button is in the header').not.toBeNull();
-        expect(controls.textContent).toContain(lookupEn('story.home.editor.action.controls'));
+        expect(controls.textContent).toContain(enText('story.home.editor.action.controls'));
         // The legend is a reader's only: hidden, and the Controls button's
         // description (a hidden node aria-describedby names is still read).
         const legend = ui.root.querySelector<HTMLElement>('.legend')!;
@@ -517,23 +504,23 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         ui.sync();
 
         const held = ui.root.querySelector('.row-held');
-        expect(held?.textContent?.trim()).toBe(lookupEn('story.home.editor.in-hand'));
+        expect(held?.textContent?.trim()).toBe(enText('story.home.editor.in-hand'));
     });
 
     it('names the piece the cursor is standing on, and says so when there is none', async () => {
         const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
         ui.fixture.componentInstance['activePane'].set('cursor');
         ui.sync();
-        expect(ui.root.textContent).toContain(lookupEn('story.home.editor.under-cursor-empty'));
+        expect(ui.root.textContent).toContain(enText('story.home.editor.under-cursor-empty'));
 
         ui.store.select('table');
         ui.store.setCursor({ x: 2, y: 2 });
         expect(await ui.store.place()).toBe(true);
         ui.sync();
 
-        const name = lookupEn(getFurnitureDef('table')!.nameKey);
+        const name = enText(getFurnitureDef('table')!.nameKey);
         expect(ui.root.textContent).toContain(
-            lookupEn('story.home.editor.under-cursor').replace('{{item}}', name),
+            enText('story.home.editor.under-cursor').replace('{{item}}', name),
         );
         // The whole point: the name is the same one Lift and Put away act on.
         expect(ui.store.itemUnderCursor()?.furnitureId).toBe('table');
@@ -950,8 +937,8 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
  */
 /**
  * Read an app source file whether the runner's cwd is the app or the repo
- * root — the same two-candidate walk `EN_JSON` above does, and for the same
- * reason: the builder does not promise which one it is.
+ * root — the same two-candidate walk `src/testing/en-pack.ts` does, and for
+ * the same reason: the builder does not promise which one it is.
  */
 function appSource(relative: string): string {
     const path = [relative, join('apps/pmd-online', relative)]
@@ -1121,9 +1108,9 @@ describe('HomeEditorComponent — a piece with no art yet says so (playtest 2026
         const ui = await setupWithEnglish([{ itemId: 'floor_tiles', qty: 1 }]);
         const row = ui.root.querySelector('.row-button')!;
 
-        expect(row.textContent).toContain(lookupEn('story.home.furniture.floor_tiles'));
+        expect(row.textContent).toContain(enText('story.home.furniture.floor_tiles'));
         expect(row.querySelector('.row-pending')?.textContent?.trim()).toBe(
-            lookupEn('story.home.editor.art-pending'),
+            enText('story.home.editor.art-pending'),
         );
         // The swatch is a colour and nothing else — the word that used to be
         // inside it is what the owner read as the piece's name.
@@ -1136,7 +1123,7 @@ describe('HomeEditorComponent — a piece with no art yet says so (playtest 2026
     it('puts the same state in the accessible name, which REPLACES the row text', async () => {
         const ui = await setupWithEnglish([{ itemId: 'floor_tiles', qty: 1 }]);
         expect(ui.root.querySelector('.row-button')!.getAttribute('aria-label')).toContain(
-            lookupEn('story.home.editor.art-pending'),
+            enText('story.home.editor.art-pending'),
         );
     });
 
@@ -1146,7 +1133,7 @@ describe('HomeEditorComponent — a piece with no art yet says so (playtest 2026
         expect(row.querySelector('.thumb img')).not.toBeNull();
         expect(row.querySelector('.row-pending')).toBeNull();
         expect(row.getAttribute('aria-label')).not.toContain(
-            lookupEn('story.home.editor.art-pending'),
+            enText('story.home.editor.art-pending'),
         );
     });
 
@@ -1196,8 +1183,8 @@ describe('HomeEditorComponent — a refusal reaches the screen, not only the rea
         expect(await ui.store.placeAt({ x: 2, y: 2 })).toBe(false);
         ui.sync();
         expect(announce(ui.root).textContent).toContain(
-            lookupEn('story.home.editor.save-failed')
-                .replace('{{item}}', lookupEn('story.home.furniture.lamp')),
+            enText('story.home.editor.save-failed')
+                .replace('{{item}}', enText('story.home.furniture.lamp')),
         );
         expect(announce(ui.root).classList.contains('bad')).toBe(true);
         expect(announce(ui.root).getAttribute('role')).toBe('status');
@@ -1218,7 +1205,7 @@ describe('HomeEditorComponent — a refusal reaches the screen, not only the rea
         ui.sync();
 
         expect(announce(ui.root).textContent).toContain(
-            lookupEn('story.home.editor.blocked.occupied'),
+            enText('story.home.editor.blocked.occupied'),
         );
         expect(announce(ui.root).classList.contains('bad')).toBe(true);
     });
@@ -1229,9 +1216,9 @@ describe('HomeEditorComponent — a refusal reaches the screen, not only the rea
         await ui.store.placeAt({ x: 3, y: 3 });
         ui.sync();
 
-        const name = lookupEn(getFurnitureDef('table')!.nameKey);
+        const name = enText(getFurnitureDef('table')!.nameKey);
         expect(announce(ui.root).textContent).toContain(
-            lookupEn('story.home.editor.placed').replace('{{item}}', name),
+            enText('story.home.editor.placed').replace('{{item}}', name),
         );
         expect(announce(ui.root).classList.contains('bad')).toBe(false);
     });
@@ -1258,7 +1245,7 @@ describe('HomeEditorComponent — a refusal reaches the screen, not only the rea
         expect(second).not.toBe(first);
         // …and the difference is invisible: the same words, either way.
         expect(second.replace(/\u200B/g, '')).toBe(first.replace(/\u200B/g, ''));
-        expect(second).toContain(lookupEn('story.home.editor.blocked.out-of-bounds'));
+        expect(second).toContain(enText('story.home.editor.blocked.out-of-bounds'));
     });
 
     /**
@@ -1274,7 +1261,7 @@ describe('HomeEditorComponent — a refusal reaches the screen, not only the rea
 
         const def = getFurnitureDef('chair_wood')!;
         expect(announce(ui.root).textContent).toContain(
-            lookupEn('story.home.editor.selected').replace('{{item}}', lookupEn(def.nameKey)),
+            enText('story.home.editor.selected').replace('{{item}}', enText(def.nameKey)),
         );
         // The store must not be handing the view a finished English string.
         expect(ui.store.announcement()!.itemKey).toBe(def.nameKey);
@@ -1847,7 +1834,7 @@ describe('HomeEditorComponent — the first-time tip names the device in hand', 
         const ui = await setupWithEnglish();
         const input = TestBed.inject(InputDeviceService);
         const tip = () => ui.root.querySelector('.controls-hint-text')?.textContent?.trim();
-        const said = (key: string) => lookupEn('story.home.editor.controls-hint').replace('{{key}}', key);
+        const said = (key: string) => enText('story.home.editor.controls-hint').replace('{{key}}', key);
 
         input.use('keyboard');
         ui.sync();
@@ -1859,7 +1846,7 @@ describe('HomeEditorComponent — the first-time tip names the device in hand', 
 
         input.use('touch');
         ui.sync();
-        expect(tip()).toBe(lookupEn('story.home.editor.controls-hint-touch'));
+        expect(tip()).toBe(enText('story.home.editor.controls-hint-touch'));
 
         // A remap is the player's button, not START.
         input.use('gamepad');
@@ -1894,7 +1881,7 @@ describe('HomeEditorComponent — the Sets pane (doc 58 §4.2.1)', () => {
         await ui.fixture.whenStable();
 
         const tab = ui.root.querySelector('[role="tab"][aria-selected="true"]');
-        expect(text(tab!)).toContain(lookupEn('story.home.editor.tab.sets'));
+        expect(text(tab!)).toContain(enText('story.home.editor.tab.sets'));
         const rows = setRows(ui.root);
         // pageSize="auto" cannot measure in jsdom, so this is the window it
         // drew; the set size is the whole table either way.
@@ -1919,7 +1906,7 @@ describe('HomeEditorComponent — the Sets pane (doc 58 §4.2.1)', () => {
         expect(music!.classList).toContain('complete');
         expect(text(music!.querySelector('.row-count')!)).toBe('4 / 4');
         expect(text(music!.querySelector('.row-set-detail')!)).toBe(
-            `Complete — ${lookupEn('story.home.set-effects.music')}`,
+            `Complete — ${enText('story.home.set-effects.music')}`,
         );
     });
 
@@ -1996,7 +1983,7 @@ describe('HomeEditorComponent — the Sets pane (doc 58 §4.2.1)', () => {
         expect(await ui.store.placeAt({ x: 5, y: 3 })).toBe(true);
         ui.sync();
         const line = text(ui.root.querySelector('.announce')!).replace(/\u200B/g, '');
-        expect(line).toBe(`Set complete: Woodland Cottage — ${lookupEn('story.home.set-effects.cottage')}`);
+        expect(line).toBe(`Set complete: Woodland Cottage — ${enText('story.home.set-effects.cottage')}`);
         expect(line).toBe('Set complete: Woodland Cottage — fireflies drift here now');
     });
 
