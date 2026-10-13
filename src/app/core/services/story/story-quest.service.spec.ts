@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { availableStoryQuests, STORY_QUESTS } from '../../../shared/config/story-quests';
+import { enText } from '../../../../testing/en-pack';
 import { DialogService } from '../dialog/dialog.service';
 import { SaveService } from '../save/save.service';
 import { StoryQuestService } from './story-quest.service';
@@ -57,6 +58,17 @@ describe('StoryQuestService', () => {
             expect.objectContaining({ id: `story-${quest.id}` }),
         );
         expect(open).toHaveBeenCalledOnce();
+    });
+
+    it('shows the intro as the pack\'s sentences, not its keys', async () => {
+        TestBed.overrideProvider(TranslationService, { useValue: { instant: enText } });
+        acceptMission.mockResolvedValueOnce('accepted');
+
+        await TestBed.inject(StoryQuestService).accept(quest);
+
+        const lines = (open.mock.calls[0]![1] as { data: { lines: string[] } }).data.lines;
+        expect(lines).toEqual(quest.intro.map(key => enText(key)));
+        expect(lines[0]).toMatch(/^Whismur: "/);
     });
 
     it('keeps the board and gate notices on the same wording path', () => {

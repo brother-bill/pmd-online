@@ -1051,7 +1051,7 @@ export class BulletinBoardDialogComponent {
                 });
                 this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
                     StoryTextDialogComponent,
-                    { data: { lines: quest.outro } },
+                    { data: { lines: this.storyQuestService.lines(quest.outro) } },
                 );
             }
         }
