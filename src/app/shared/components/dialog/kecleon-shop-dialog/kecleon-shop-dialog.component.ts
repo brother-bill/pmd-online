@@ -145,6 +145,8 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
  * player — with buy/sell at registry prices against the profile's money.
  * The counter is split like the original game: green Kecleon trades in
  * items, his purple brother in TMs (each side buys back only its wares).
+ * The fourth counter, the Wares, is the same component under a different
+ * keeper: Sudowoodo, on the square's east road (owner 2026-10-13).
  *
  * ## One windowed list, whichever tab is showing (doc 29 §7b)
  *
@@ -872,13 +874,21 @@ export class KecleonShopDialogComponent {
     protected readonly nearDetail = inject(PmdPointerMediaService).portraitDetail;
 
     protected readonly kind: ShopKind = this.data?.kind ?? 'items';
+    /**
+     * Who keeps this counter, by i18n key. The Wares are Sudowoodo's since the
+     * owner moved the shop off the base and onto the square (2026-10-13);
+     * every other counter is a Kecleon brother. Each line said across the
+     * counter names its keeper through this (`say` passes it as `keeper`).
+     */
+    private readonly keeperKey =
+        this.kind === 'wares' ? 'story.shop.keeper.sudowoodo' : 'story.shop.keeper.kecleon';
     protected readonly title =
         this.kind === 'tms'
             ? 'Kecleon TM Shop'
             : this.kind === 'megas'
               ? 'Mega Stones'
               : this.kind === 'wares'
-                ? 'Kecleon Wares'
+                ? 'Sudowoodo Wares'
                 : 'Kecleon Shop';
 
     /**
@@ -943,11 +953,11 @@ export class KecleonShopDialogComponent {
     /** The whole button in words: cost AND how many are left today. */
     protected readonly refreshAria = computed(() =>
         this.refreshesLeft() > 0
-            ? this.t('story.shop.refresh.aria', {
+            ? this.say('story.shop.refresh.aria', {
                   cost: this.nextRefreshCost(),
                   left: this.refreshesLeft(),
               })
-            : this.t('story.shop.refresh.none-aria'),
+            : this.say('story.shop.refresh.none-aria'),
     );
 
     /** The cell whose actions are open; null while the grid is showing. */
@@ -962,6 +972,16 @@ export class KecleonShopDialogComponent {
 
     protected t(key: string, params?: Record<string, string | number>): string {
         return this.trans.instant(key, params) as string;
+    }
+
+    /** A line said across the counter: `t`, with the keeper's name as `keeper`. */
+    private say(key: string, params?: Record<string, string | number>): string {
+        return this.t(key, { ...params, keeper: this.keeper() });
+    }
+
+    /** The keeper's name, in the active language. */
+    private keeper(): string {
+        return this.t(this.keeperKey);
     }
 
     /**
@@ -1128,7 +1148,7 @@ export class KecleonShopDialogComponent {
     protected readonly emptyMessage = computed(() => {
         const tab = this.tab();
         if (tab === 'sell') return this.emptyBagMessage;
-        if (!this.stockLoaded()) return this.t('story.shop.loading');
+        if (!this.stockLoaded()) return this.say('story.shop.loading');
         // The swatch shelves say WHY they are empty — it is never the roll
         // (doc 22 §5.3), so neither line may say "today" or "tomorrow": a
         // refresh cannot put a swatch here. Either nothing is cleared yet,
@@ -1152,13 +1172,13 @@ export class KecleonShopDialogComponent {
         // The emote shelf is never a daily roll, so "come back tomorrow" would
         // be a lie: empty means you own every one of them.
         if (tab === 'emotes') {
-            return 'Kecleon: “You’ve bought every emote I stock! Try the dojo, the pond or your garden for the rest.”';
+            return `${this.keeper()}: “You’ve bought every emote I stock! Try the dojo, the pond or your garden for the rest.”`;
         }
         // A roll, but a roll you can own your way through: empty means every
         // piece on today's shelf is already yours.
         if (tab === 'wardrobe') return this.t('story.shop.wardrobe.empty');
         if (this.kind === 'wares') {
-            return `Kecleon: “No ${this.tabLabel().toLowerCase()} on that shelf today — come back tomorrow!”`;
+            return `${this.keeper()}: “No ${this.tabLabel().toLowerCase()} on that shelf today — come back tomorrow!”`;
         }
         return 'Sold out for today — come back tomorrow!';
     });
@@ -1220,7 +1240,7 @@ export class KecleonShopDialogComponent {
             const eggGroups = getPMDSpecies(leader.species)?.eggGroups ?? [];
             if (hagglerActiveFor(leader.iq, leader.dexNo, eggGroups)) {
                 this.hagglerDiscount.set(HAGGLER_DISCOUNT);
-                this.notice.set('Kecleon: “A sharp-eyed haggler! Special prices, friend!”');
+                this.notice.set(`${this.keeper()}: “A sharp-eyed haggler! Special prices, friend!”`);
             }
         });
         void this.refresh();
@@ -1541,13 +1561,13 @@ export class KecleonShopDialogComponent {
             // still does not fit, so the counter is re-read either way.
             await this.refresh();
             if (!madeRoom || !(await this.save.canAddToBag(entry.itemKey, fits))) {
-                this.notice.set(this.t('story.shop.bagFull'));
+                this.notice.set(this.say('story.shop.bagFull'));
                 return;
             }
         }
         const paid = await this.save.spendMoney(entry.buyPrice);
         if (!paid) {
-            this.notice.set("Kecleon: “You're a little short on Poké, friend!”");
+            this.notice.set(`${this.keeper()}: “You're a little short on Poké, friend!”`);
             return;
         }
         await this.save.addToBag(entry.itemKey, bundle);
@@ -1596,7 +1616,7 @@ export class KecleonShopDialogComponent {
         if (this.emotes.isOwned(entry.itemKey)) return;
         const paid = await this.save.spendMoney(entry.buyPrice);
         if (!paid) {
-            this.notice.set("Kecleon: “You're a little short on Poké, friend!”");
+            this.notice.set(`${this.keeper()}: “You're a little short on Poké, friend!”`);
             return;
         }
         await this.emotes.grantPurchase(entry.itemKey);
@@ -1614,7 +1634,7 @@ export class KecleonShopDialogComponent {
         if (!def || this.wardrobe.owned().has(def.id)) return;
         const paid = await this.save.spendMoney(entry.buyPrice);
         if (!paid) {
-            this.notice.set("Kecleon: “You're a little short on Poké, friend!”");
+            this.notice.set(`${this.keeper()}: “You're a little short on Poké, friend!”`);
             return;
         }
         await this.wardrobe.grant([def.id]);
@@ -1632,7 +1652,7 @@ export class KecleonShopDialogComponent {
         if (!recipe || this.crafting.known().has(recipe.id)) return;
         const paid = await this.save.spendMoney(entry.buyPrice);
         if (!paid) {
-            this.notice.set("Kecleon: “You're a little short on Poké, friend!”");
+            this.notice.set(`${this.keeper()}: “You're a little short on Poké, friend!”`);
             return;
         }
         await this.crafting.learn([recipe.id]);
@@ -1683,21 +1703,21 @@ export class KecleonShopDialogComponent {
 
         // Check if refresh is allowed
         if (!this.shopRefresh.canRefresh(count)) {
-            this.notice.set(this.t('story.shop.refresh.spent'));
+            this.notice.set(this.say('story.shop.refresh.spent'));
             return;
         }
 
         // Check if player has enough money
         const hasMoney = this.money() >= cost;
         if (!hasMoney) {
-            this.notice.set(this.t('story.shop.refresh.short'));
+            this.notice.set(this.say('story.shop.refresh.short'));
             return;
         }
 
         // Spend the money
         const paid = await this.save.spendMoney(cost);
         if (!paid) {
-            this.notice.set(this.t('story.shop.refresh.failed'));
+            this.notice.set(this.say('story.shop.refresh.failed'));
             return;
         }
 
@@ -1716,7 +1736,7 @@ export class KecleonShopDialogComponent {
         const tier = rankForRp((await this.save.getProfile()).rankPoints).tier;
         await this.reloadStock(tier);
         await this.refresh();
-        this.notice.set(this.t('story.shop.refresh.done'));
+        this.notice.set(this.say('story.shop.refresh.done'));
     }
 
     /** Emote and Wardrobe cells carry an id; everything else already carries a name. */

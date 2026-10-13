@@ -36,8 +36,8 @@ import { HUB_DESCRIPTOR } from '../hub-world/square-stations';
  * on the map.
  *
  * The maps themselves are PMDO's, converted 1:1 and then authored for W5a:
- * each gained a `spawn`/`house`/`wares`/`sign` point (plus `pond` on the two
- * with water) and one `hub` exit rect at the eastern edge of walkable ground.
+ * each gained a `spawn`/`house`/`sign` point (plus `pond` on the two with
+ * water) and one `hub` exit rect at the eastern edge of walkable ground.
  * That authoring is what this spec guards.
  */
 
@@ -69,16 +69,19 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
     });
 
     it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
-        '%s: the map carries the four points a base needs',
+        '%s: the map carries the points a base needs, and no wares stall',
         (id, terrain) => {
             const map = readDistrictMap(MAPS[id]);
 
-            // The arrival point, the door, the stall and the sign. A missing
-            // one is not a design choice on a painted map — it is authoring
-            // that did not happen, and the scene warns about exactly these.
-            for (const name of ['spawn', 'house', 'wares', 'sign']) {
+            // The arrival point, the door and the sign. A missing one is not
+            // a design choice on a painted map — it is authoring that did not
+            // happen, and the scene warns about exactly these.
+            for (const name of ['spawn', 'house', 'sign']) {
                 expect(map.anchors.get(name), `${id}.json '${name}' point`).toBeDefined();
             }
+            // Kecleon's furniture stall left the base (owner 2026-10-13): the
+            // shop is Sudowoodo's on the square, and the yard has the ground.
+            expect(map.anchors.get('wares'), `${id}.json still has a wares point`).toBeUndefined();
 
             // The pond belongs to the WATER, not to the map: a point on a dry
             // camp would put Whiscash in a snowfield, and a camp with water

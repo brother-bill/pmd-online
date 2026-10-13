@@ -73,7 +73,11 @@ export const HUB_CAST: readonly HubCastDef[] = [
     { id: 'shop', species: 'Kecleon', keyBase: 'story.cast.shop' },
     { id: 'tmshop', species: 'Kecleon', keyBase: 'story.cast.tmshop' },
     { id: 'megashop', species: 'Kecleon', keyBase: 'story.cast.megashop' },
-    { id: 'wareshop', species: 'Kecleon', keyBase: 'story.cast.wareshop' },
+    // The Wares counter's keeper since the owner's 2026-10-13 call: the
+    // furniture shop left Kecleon's stall on the base for Sudowoodo on the
+    // square. Want: to be taken for a real tree. Grudge: anybody who tries
+    // to water him. Same cast id, because it is the same counter.
+    { id: 'wareshop', species: 'Sudowoodo', keyBase: 'story.cast.wareshop' },
     { id: 'storage', species: 'Kangaskhan', keyBase: 'story.cast.storage' },
     { id: 'team', species: 'Chansey', keyBase: 'story.cast.team' },
     { id: 'bank', species: 'Persian', keyBase: 'story.cast.bank' },
@@ -348,11 +352,23 @@ export const HUB_CHATTER: readonly ChatterDef[] = [
         requires: { weekday: 3 },
         weight: 2,
     },
+    /**
+     * Sudowoodo's want and grudge (owner 2026-10-13), with Chansey: her
+     * register is the one cast member near enough to his hedge (~103 px) to
+     * stage a two-hander from the east road. `kecleon-rugs` was the Wares
+     * keeper's line while he was the Kecleon cousin, and went with him.
+     */
     {
-        id: 'kecleon-rugs',
-        speakers: ['wareshop', 'shop'],
-        keyBase: 'story.chatter.kecleon-rugs',
+        id: 'sudowoodo-watering',
+        speakers: ['team', 'wareshop'],
+        keyBase: 'story.chatter.sudowoodo-watering',
         lines: 3,
+    },
+    {
+        id: 'sudowoodo-tree',
+        speakers: ['wareshop'],
+        keyBase: 'story.chatter.sudowoodo-tree',
+        lines: 2,
     },
     {
         id: 'kecleon-stones',
@@ -540,7 +556,10 @@ export const HUB_CHATTER: readonly ChatterDef[] = [
     // ── (b) villagers about your team — the ambient progression readout ──
     {
         id: 'rank-who-are-they',
-        speakers: ['wareshop', 'shop'],
+        // Chansey asks, the tree answers. The Kecleon cousin and his brother
+        // said it while the Wares were on the base, where the pair were never
+        // in one place to say anything.
+        speakers: ['team', 'wareshop'],
         keyBase: 'story.chatter.rank-who-are-they',
         lines: 2,
         requires: { maxRankTier: 1 },

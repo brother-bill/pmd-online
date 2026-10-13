@@ -1,0 +1,6 @@
+{
+    "_comment": "Reviewed crops for GBA UI bars the auto letterbox trim cannot see. {\"<slug>\": {\"x\": 0, \"y\": 0, \"w\": 480, \"h\": 300, \"why\": \"what was cut and why\"}}. Wins over the auto trim. Keys starting with _ are ignored.",
+    "_reviewed": "2026-10-13: all 69 real paintings reviewed on the contact sheet; no GBA UI/status bars. The Transform Forest dark band is scenery, not UI. Only the two flat outer borders below are removed; native pixels are preserved.",
+    "transform-forest": {"x": 10, "y": 3, "w": 460, "h": 309, "why": "Remove only flat near-black outer padding (10px left/right, 3px top); retain the dark canopy and all scenery."},
+    "final-island": {"x": 2, "y": 0, "w": 450, "h": 312, "why": "Remove only the two flat black columns on each side; retain every island and the full vertical scene."}
+}

@@ -34,6 +34,7 @@
         "generate:credits": "node --experimental-strip-types scripts/generate-credits.ts",
         "validate:credits": "node --experimental-strip-types scripts/generate-credits.ts --check",
         "generate:asset-attribution": "node --experimental-strip-types scripts/generate-asset-attribution.ts",
+        "verify:spritecollab-bytes": "node --experimental-strip-types scripts/verify-spritecollab-bytes.ts",
         "test:asset-attribution": "node --experimental-strip-types --test scripts/assets/*.spec.ts",
         "test:lint-rules": "node --test eslint-rules/*.test.mjs",
         "measure:sprite-load": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-sprite-load.ts",
@@ -50,6 +51,7 @@
         "sync:sprite-coverage": "node --experimental-strip-types scripts/sync-sprite-coverage.ts",
         "audit:items": "node --experimental-strip-types scripts/audit-item-assets.ts",
         "audit:placeholders": "node --experimental-strip-types scripts/audit-placeholder-art.ts",
+        "score:redraw-candidates": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/score-redraw-candidates.ts",
         "audit:furniture-projection": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-furniture-projection.ts",
         "audit:rank-badges": "node --experimental-strip-types scripts/audit-rank-badges.ts",
         "audit:move-vfx": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-move-vfx.ts",
@@ -58,6 +60,7 @@
         "generate:learnset-data": "node --experimental-strip-types scripts/generate-learnset-data.ts",
         "generate:evolution-data": "node --experimental-strip-types scripts/generate-evolution-data.ts",
         "generate:save-schema-fixture": "node --experimental-strip-types --no-warnings scripts/generate-save-schema-fixture.ts",
+        "generate:zone-registry": "node --experimental-strip-types scripts/generate-zone-registry.ts",
         "validate:patch-notes": "node scripts/patch-notes/validate.mjs",
         "test:patch-notes": "node --test scripts/patch-notes/*.test.mjs"
     },

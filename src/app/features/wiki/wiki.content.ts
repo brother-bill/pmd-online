@@ -1574,8 +1574,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Furniture is inventory', paragraphs: [
-                'Buy furniture through Wares, then place it with the home editor. A placed piece moves out of the bag: one piece occupies one place. Lift a placed piece to move or turn it where it stands, or Put it away to send it back to your storeroom. Placement checks room limits and blocked spaces.',
-                'A piece with a crafting recipe is made, not bought: learn its recipe and build it at a station (Crafting has the whole of it). The stations themselves are always on the Workshop shelf, and Kecleon still buys any piece you own back at its usual price.',
+                'Buy furniture from Sudowoodo Wares, the counter in Pokémon Square by the east road, then place it with the home editor. A placed piece moves out of the bag: one piece occupies one place. Lift a placed piece to move or turn it where it stands, or Put it away to send it back to your storeroom. Placement checks room limits and blocked spaces.',
+                'A piece with a crafting recipe is made, not bought: learn its recipe and build it at a station (Crafting has the whole of it). The stations themselves are always on the Workshop shelf, and Sudowoodo still buys any piece you own back at its usual price.',
                 'Furniture, wallpaper, floor swatches, terrain and home upgrades provide different ways to customize the plot. Keep paths and entrances usable as you arrange a room.',
                 'Live visits show the host’s home. Visitors cannot edit the owner’s layout or water their flowers; those changes belong to the owner.',
             ] },
@@ -1591,7 +1591,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Opening the editor in a 3D room opens the 3D editor, which can also turn the camera, look from above, and slide side to side; closing it puts you back in walk mode. A visitor walks your rooms in 3D if their own device is set to 3D.',
             ], note: '3D needs WebGL 2. Without it, or with the browser’s data saver on, the house stays 2D and says why. If the graphics device resets mid-visit, the room drops back to 2D for the rest of that visit.' },
             { title: 'Furniture sets', paragraphs: [
-                `Some furniture belongs to a set of six. Place at least four different pieces of one set in the same room and the set is complete: the room takes on its mood — fireflies, morning light, music. It is purely cosmetic and never a stat, and it only fills in what your wallpaper and floor have not already set. The editor’s Sets tab shows how close each room is and what is missing, and visitors see a finished set too. Every piece is on Kecleon’s Wares shelf.`,
+                `Some furniture belongs to a set of six. Place at least four different pieces of one set in the same room and the set is complete: the room takes on its mood — fireflies, morning light, music. It is purely cosmetic and never a stat, and it only fills in what your wallpaper and floor have not already set. The editor’s Sets tab shows how close each room is and what is missing, and visitors see a finished set too. Every piece is on Sudowoodo’s Wares shelf.`,
             ], table: FURNITURE_SET_TABLE },
             { title: 'Sleeping and “Well rested”', paragraphs: [
                 `Choose Sleep on any bed in your own home — a hammock and the tent’s bedding count. The first sleep of each game day leaves you well rested: your next expedition starts with a Belly ${BALANCE.home.restedMaxBellyBonus} bigger than usual, filled to the top. It lasts one expedition, which has to start on that game day or the next. A second nap the same day does nothing.`,
@@ -1620,7 +1620,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'Stations and the Craft button', paragraphs: [
                 'Crafting happens at home. Place a station in your house or yard, walk up to it and choose Craft. The Crafting window has a tab for every kind of station you have placed anywhere on your plot, so one station reaches them all.',
-                `Kecleon’s Wares counter on your plot has a Workshop shelf. It sells each station until you own one, the Hammer, Saw and Tongs until you own them, and wood, plant fiber and leather in bundles of ${BALANCE.crafting.workshopBundle}, always in stock. The Crafting Table is the one to start with; the other stations can also be made at it once you know their recipes.`,
+                `Sudowoodo’s Wares counter in the square has a Workshop shelf. It sells each station until you own one, the Hammer, Saw and Tongs until you own them, and wood, plant fiber and leather in bundles of ${BALANCE.crafting.workshopBundle}, always in stock. The Crafting Table is the one to start with; the other stations can also be made at it once you know their recipes.`,
                 'Crafting is instant and never fails. Materials come out of your bag first and then home storage. Tools are checked for and never spent — you only have to own one. What you make goes to home storage, except clothes, which go straight to your wardrobe; each piece of clothing can be made once.',
                 'Visiting a friend, you can craft at their stations. What you spend comes from your own bag and storage, and what you make goes into your own.',
             ], table: CRAFT_STATION_TABLE },
@@ -1838,7 +1838,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'credits', title: 'Credits & asset sources',
         summary: 'PMD Online is an unofficial fan project built on the work of many artists, researchers, and open-source contributors.',
-        sources: ['docs/asset-attribution.md', 'public/asset-attribution/spritecollab.json', 'public/asset-attribution/audio.json', 'public/asset-attribution/manual.json', 'docs/asset-pipeline.md', 'docs/asset-cdn.md', 'docs/faq/README.md', 'THIRD_PARTY_NOTICES.md', 'package.json', 'src/styles.scss', 'public/fonts/PKMN-Mystery-Dungeon.ttf', 'src/app/core/scenes/dungeon/boss-cutscene.ts'],
+        sources: ['docs/asset-attribution.md', 'public/asset-attribution/spritecollab.json', 'public/asset-attribution/spritecollab-bytes.json', 'public/asset-attribution/audio.json', 'public/asset-attribution/manual.json', 'docs/asset-pipeline.md', 'docs/asset-cdn.md', 'docs/faq/README.md', 'THIRD_PARTY_NOTICES.md', 'package.json', 'src/styles.scss', 'public/fonts/PKMN-Mystery-Dungeon.ttf', 'src/app/core/scenes/dungeon/boss-cutscene.ts'],
         topics: [
             { title: 'Pokémon and the original games', paragraphs: [
                 'Pokémon and the original Pokémon Mystery Dungeon characters, designs, art and audio belong to their respective creators and rights holders, including Nintendo, Creatures, GAME FREAK, The Pokémon Company, and Chunsoft / Spike Chunsoft. This fan game is not an official Pokémon release or an endorsement by those companies.',
@@ -1852,16 +1852,17 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 { label: 'SpriteCollab contributor names', href: 'https://github.com/PMDCollab/SpriteCollab/blob/master/credit_names.txt' },
                 { label: 'SpriteCollab attribution and license', href: 'https://github.com/PMDCollab/SpriteCollab/blob/master/LICENSE.md' },
                 { label: 'Download the captured sprite and portrait artist inventory (JSON)', href: '/asset-attribution/spritecollab.json' },
-            ], note: 'The inventory records artists for each CDN-listed variant from two pinned SpriteCollab snapshots. The pipeline notes and CDN provenance stamp disagree about the shipped source commit, so both candidate credit records are retained. These are not yet verified matches to the served image bytes; today’s upstream credits may differ again.' },
+                { label: 'Download the byte check of the served sprites against both source commits (JSON)', href: '/asset-attribution/spritecollab-bytes.json' },
+            ], note: 'The inventory records artists for each CDN-listed variant from two pinned SpriteCollab snapshots. The pipeline notes and CDN provenance stamp disagree about the shipped source commit, so both candidate credit records are retained. A byte check on 2026-10-13 compared all 214,797 served sprite and portrait files with both: every one is identical to its file at one of the two, and Settings → Credits names the artists of the one each variant actually matches. Today’s upstream credits may differ again.' },
             { title: 'World art and effects: PMDO', paragraphs: [
                 'The asset pipeline takes dungeon tiles, particles, item images, backgrounds, icons, objects and beam effects from PMDODump’s RawAsset collection. PMD: Origins and its content-generation tools are developed by Audino (audinowho) and contributors.',
                 'PMDO’s collection is an upstream source, not a claim that Audino personally drew every asset. It includes material with its own provenance; original PMD art and fan additions must retain their respective credits.',
                 'PMD Online converts these sources into Phaser atlases and serves them through assets.tahatime.com on Cloudflare R2. Hosting and conversion do not transfer authorship.',
             ], links: [{ label: 'Audino and contributors — PMD: Origins / PMDODump', href: 'https://github.com/audinowho/PMDODump' }],
-            note: 'The source collection does not establish every world-art contributor. The manual inventory records individual attribution gaps for UI images, title art and converted district paintings; “manually managed” does not establish who drew them.' },
+            note: 'The source collection does not establish every world-art contributor. The manual inventory records individual attribution gaps for UI images, title art and converted district paintings; “manually managed” does not establish who drew them. The title paintings are Rescue Team DX’s own main-menu artwork, and the town square painting is Red Rescue Team’s Pokémon Square as ripped by Mario’s fan for The Spriters Resource.' },
             { title: 'Audio and manually managed assets', paragraphs: [
                 'The downloadable soundtrack inventory preserves artist, composer and encoder credits embedded in the shipped MP3 files, where present. These tags may describe the whole album; they do not prove who composed a particular track. Missing roles remain listed separately.',
-                'The manual inventory records menu and quiz music, UI art, district paintings and sound effects by CDN path. Original artists, sound designers, rippers and editors still need source records where no individual credit is established. An empty contributor list means unknown, not uncredited public-domain work.',
+                'The manual inventory records the quiz and Stadium music, UI art, title and district paintings and sound effects by CDN path. Original artists, sound designers, rippers and editors still need source records where no individual credit is established. An empty contributor list means unknown, not uncredited public-domain work.',
             ], table: {
                 caption: 'Credits embedded in the served audio files (album-level metadata)',
                 headings: ['Recording group', 'Credited names', 'Role recorded in the file'],
@@ -1870,7 +1871,6 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                     ['Explorers of Sky', 'Arata Iiyoshi; Hideki Sakamoto; Keisuke Ito; Ken-ichi Saito; Yoshihiro Maeda', 'Composer / artist'],
                     ['Rescue Team DX', 'Keisuke Ito; Arata Iiyoshi; Atsuhiro Ishizuna', 'Composer / artist'],
                     ['Explorers of Sky MP3s', 'Rat +_+', 'Encoder'],
-                    ['Menu theme', '@ShinxHijinx', 'Artist'],
                     ['Quiz theme', 'Arata Iiyoshi; Rat +_+', 'Artist; encoder (Vorbis comments)'],
                 ],
             }, links: [
@@ -1878,7 +1878,14 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 { label: 'Download UI, feature art and sound-effect attribution gaps (JSON)', href: '/asset-attribution/manual.json' },
                 { label: 'Captured CDN source versions (JSON)', href: '/asset-attribution/versions.lock.json' },
                 { label: 'Captured manifest fingerprints (JSON)', href: '/asset-attribution/evidence.json' },
-            ], note: 'This is an inventory of public manifests and runtime references, not a complete bucket listing. It captures tags from 297 soundtrack files; 24 fanfare entries in the sound manifest returned 404. Battle sound effects are dynamically named and remain a prefix-level inventory gap. The asset owner’s upload and acquisition records are needed to resolve the remaining credits.' },
+            ], note: 'This is an inventory of public manifests and runtime references, not a complete bucket listing. It captures tags from 321 of the 322 soundtrack files and jingles in the sound manifest; the Stadium’s song carries none, and is “Stadium Rave A”, an APM Music library cue, by its recording. Battle sound effects are dynamically named and remain a prefix-level inventory gap. The asset owner’s upload and acquisition records are needed to resolve the remaining credits.' },
+            { title: 'Generated art', paragraphs: [
+                'Some of the game’s art was made for it with AI image generators, and is credited as such rather than passed off as hand-drawn. PixelLab made the furniture collections, the crafting stations, the starter tents, the 3D home turnarounds, the wardrobe accessories, the rank badges and the material, tool, mega stone, evolution item, TM and café dish icons — 419 pieces, many styled from PMDO’s own objects. PixelLab’s terms leave the output with its maker and ask for no credit; it is credited anyway.',
+                'Spinda’s Café furniture, kitchen stations and stove came from an image generator recorded only as “imagegen”, and the café’s painted facade was generated by the project’s operator with a tool that was not recorded. No generated 3D model is in the game.',
+            ], links: [
+                { label: 'PixelLab — AI pixel-art generator', href: 'https://pixellab.ai' },
+                { label: 'PixelLab terms of service', href: 'https://pixellab.ai/termsofservice' },
+            ], note: 'THIRD_PARTY_NOTICES.md lists every group with its piece count; docs/asset-attribution.md records where each one’s tool is written down.' },
             { title: 'The game font', paragraphs: [
                 'The bundled Pokémon-MD font credits David Fens (2013) in its own font metadata, which also identifies FontStruct and a FontStruct Non-Commercial License. The wiki uses your system font for longer reading.',
             ], links: [{ label: 'David Fens — original FontStruct entry recorded in the font', href: 'https://fontstruct.com/fontstructions/show/877600' }] },
