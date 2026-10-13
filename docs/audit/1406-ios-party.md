@@ -239,7 +239,7 @@ from Trystero's `onJoinError`.
   - `turn.pmd-online.com` resolves, and its UDP 3478 answered one STUN
     binding request. No allocation was attempted, and no credential was
     used or minted against production.
-- **Infra state**, singularity-infra `main` at `ec669c4` (2026-10-03), read
+- **Infra state**, the private infra repository's `main` at `ec669c4` (2026-10-03), read
   from a fresh shallow clone:
   - The `pmd-turn` HelmRelease is unsuspended.
   - The runbook records "Running on hub-eu-1" on 2026-09-30, and its checks
@@ -256,8 +256,8 @@ from Trystero's `onJoinError`.
 Doc 52 proposed the relay; it does not prove the deployment. What the code
 and the measurements support:
 
-- **Host.** hub-eu-1: Hetzner cx33, Falkenstein, 4 vCPU / 8 GB, €8.49/month.
-  It is shared with the k3s control plane, Flux, CNPG and the CI runner
+- **Host.** hub-eu-1. It is shared with the k3s control plane, Flux, CNPG
+  and the CI runner
   (`guidelines/platform/orchestration-plan-2026-09.md:132`).
 - **Deployment and configuration status.**
   - coturn (chart image `coturn/coturn:4.18.0`) is deployed by Flux. The
@@ -363,7 +363,7 @@ In summary:
 3. Let the Play Together code field accept every input `normalizeShareCode`
    can repair: drop the `maxlength` truncation and add NFKC.
 4. Bring doc 52's status, quotas, firewall and relay-range statements in
-   line with singularity-infra `ec669c4`.
+   line with the infra repository's `ec669c4`.
 
 None of these changes the transport, the ICE policy or a shared contract.
 None needs a migration or an OpenAPI regeneration. The deliberately absent

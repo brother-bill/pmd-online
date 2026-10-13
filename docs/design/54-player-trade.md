@@ -4,7 +4,10 @@ _Provenance: written 2026-10-04 by the fleet planning run of ticket #1467,
 from the owner's decision of 2026-10-04 recorded in
 [doc 53 §13](53-crafting.md) ("materials should not be tradeable on the
 market, but players can trade between each other in a session"). **Plan only.
-No code has changed.** Every claim below was read in the code at `98a5053f`.
+No code has changed.** (Written as a plan. **Since built — 2026-10-12
+note:** TR-1…TR-6 all landed on 2026-10-04/05 (#633, #635, #636, #637,
+#639, #640), each with a *landed* note in §9, and the owner answered §10 on
+2026-10-04.) Every claim below was read in the code at `98a5053f`.
 Line numbers drift, so a child re-reads its lines before building on them.
 The decisions here are the planning run's, and each one is marked
 **Decided**. The questions in §10 are the owner's. The build ships the

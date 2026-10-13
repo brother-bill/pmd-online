@@ -110,19 +110,19 @@ They are free now.
 ## Gotchas learned today (expensive to rediscover)
 
 - **A resumed fleet job must run on the account that owns its session.** Session
-  stores are per-account (`~/.fleet/agent-sessions/<account>/…`). `chooseAccount`
+  stores are per-account. `chooseAccount`
   picks by usage, not by session ownership, so a retry on another account gets
   `--resume` with an id that account never saw: exit 1, zero tokens, error text
   "the agent exited with code 1". `decideAccountFailover` has this guard for
   mid-run swaps; nothing applies it to the initial pick.
 - **The runner's worktree sweep cries wolf.** "NEEDS HUMAN PUBLISH" on six
   parked worktrees is false — their `.git/objects/info/alternates` still point
-  at the container's `/workspace/...`, so every git command inside them fails
+  at a path that no longer resolves, so every git command inside them fails
   and the sweep reads that as unpublished. All were verified already on a remote.
-- **A fleet agent can deadlock on host load.** Job #788 wrote itself
-  `until [ loadavg -lt 5 ]; do sleep 5; done` before a timing-sensitive test.
-  `/proc/loadavg` inside a container reports the HOST's load, which five
-  subagents had pushed to 7.94. It waited ~58 min. `agentIdleTimeoutSec` (1800)
+- **A fleet agent can deadlock on host load.** Job #788 wrote itself a
+  wait-until-load-drops loop before a timing-sensitive test, and the load it
+  read (the whole machine's, pushed up by five subagents) never dropped. It
+  waited ~58 min. `agentIdleTimeoutSec` (1800)
   did NOT fire — a job blocked inside a tool call doesn't count as idle.
 - **Adding a spec FILE can turn unrelated specs red.** `isolate: false` + worker
   sharding derived from file count. Seen in `home-editor.component.spec.ts` and
@@ -138,17 +138,11 @@ They are free now.
 
 Recorder is written and ready at
 `~/pmd-playsession.cjs`.
-Launch it with a URL; it opens a VISIBLE Chromium via WSLg and writes JSONL of
+Launch it with a URL; it opens a VISIBLE Chromium and writes JSONL of
 console, page errors, unhandled rejections, failed/4xx requests, long tasks
 (>120ms) and frame-rate dips.
 
-It must run INSIDE wsl: Windows Chrome binds `--remote-debugging-port` to
-127.0.0.1 and WSL is in default NAT mode, so a browser launched on the Windows
-side has a debug port this session cannot reach. Confirmed: TCP to the gateway
-on 9222 connects then resets.
-
-`local1.pmd-online.com` is a Cloudflare tunnel to the dev server and resolves
-fine from WSL; it served "PMD Online Not Running" while the dev server was down.
+Environment-specific setup notes removed 2026-10-12; ask the owner.
 
 ## Fleet state
 

@@ -1,9 +1,8 @@
 # Handoff — 2026-09-15: districts shipped, the West redo and playtest round in flight
 
 Written for the next agent picking this up. Everything below is verified
-state as of 2026-09-15 ~09:30 UTC. Memory notes for Claude sessions live in
-the Claude project memory folder for the monorepo checkout (index `MEMORY.md`); the
-design docs are the durable record: `apps/pmd-online/docs/design/30`–`33`.
+state as of 2026-09-15 ~09:30 UTC. The design docs are the durable record:
+`apps/pmd-online/docs/design/30`–`33`.
 
 ## 1. Where things stand
 
@@ -20,14 +19,14 @@ and mergeable — merge it (merge commit) and redeploy the frontend.**
 
 **Runner update: NOT done.** All three machines run build `0051be3` (pre-
 Codex). Six phases of the agent-agnostic runner plus the publish fix
-(#274), the depends-on fix (#273) and the pid-limit fix (#284) are merged
+(#274), the depends-on fix (#273) and the Playwright worker-cap fix (#284) are merged
 on `develop` and waiting on the owner dispatching the fleet-runner deploy
 from the board ("Ready to deploy") and approving `runner.update`. Until then:
 - jobs that succeed may leave their branch unpushed ("finished but
   unpublished") — see §3 for the manual publish;
 - `--depends-on` releases a dependent when the job succeeds, not when its PR
   merges — dispatch chained tickets by hand after the previous PR lands;
-- in-container Playwright is capped at one worker (512 pids).
+- Playwright inside a fleet job is capped at one worker.
 
 ## 2. In flight right now (fleet board)
 
@@ -84,9 +83,9 @@ develop, merge — never the pointer bump itself (the workflow does that).
 (`pnpm test:goldens:update`), or the pointer-bump compat gate holds.
 
 **Automation that needs a nudge:**
-- submodule push webhook lost (backend restarting, or its `GH_API_TOKEN`
-  expired — it did on 2026-09-15; symptom: `docker logs tahatime-backend-1 |
-  grep -c "returned 401"` > 0): `gh workflow run bump-submodule-pointers.yml
+- submodule push webhook lost (backend restarting, or its token expired —
+  it did on 2026-09-15; environment-specific diagnosis removed 2026-10-12,
+  ask the owner): `gh workflow run bump-submodule-pointers.yml
   -f submodules=apps/pmd-online`
 - a release that is only a pointer bump gets no PR until the schedule:
   `gh workflow run release-train.yml --ref develop` (on `main` the job skips)
@@ -117,8 +116,8 @@ cancel them when you resolve the PR by hand.
 - `scripts/sheet/rsground-to-tiled.py` — PMDO ground map → our Tiled JSON
   (8px collision, exits, stations, NPCs, decorations, animLayers,
   `--carve south:x0-x1` paints a road through a tree band, unflipped).
-- Uploads use the `r2-prod` aws profile (`pipeline/bin/r2-auth.sh`); dry-run
-  by default. CDN prefixes: `feature/district/*.png` (paintings),
+- Uploads need an R2 upload profile with write access (see the owner);
+  dry-run by default. CDN prefixes: `feature/district/*.png` (paintings),
   `objects/`, `icon/`, `bg/`, `beam/`.
 - Maps in the repo: `public/maps/{square,north,south,forest,canyon,cliff,
   snow,garden,spring,peak,cavestop,hut,postoffice,plot}.json`.

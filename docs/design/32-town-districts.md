@@ -42,7 +42,9 @@ blocked; `GroundObjects` with `triggerType` 2 are exits, 1 are interactables;
 `SnowCampCliffs`, `SummitTop`, `ForestGroveTop`).
 
 `~/pokemon-assets/scripts/sheet/rsground-to-tiled.py` converts one map into
-the Tiled JSON our outdoor scenes read (plot.json shape): an image below the
+the Tiled JSON our outdoor scenes read (the shape of `public/maps/*.json`, read
+by `core/scenes/district/district-map.ts`; corrected 2026-10-12: this said
+`plot.json`, which W5a deleted, 883bba9e, #119): an image below the
 player, `obstacles` rects (greedy-merged at 8 px — do not coarsen to 24 or
 one-tile paths close), `Exits`, `Stations` (interactables + markers), `NPCs`
 (species/form/dir from the PMDO roster), `Decorations` (the flower beds PMDO

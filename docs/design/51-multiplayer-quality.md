@@ -2,6 +2,10 @@
 
 _Provenance: written 2026-09-30 by the planning run of ticket #1218, from the
 owner's live co-op report of 2026-09-29. **Plan only. No code has changed.**
+(That was true when written. **Since built, 2026-10-12 note:** all ten §9
+tickets landed on 2026-09-29/30 — 1 #537, 2 #538, 3 #539, 4 #540, 5 #544,
+6 #551, 7 #553, 8 #541, 9 #543, 10 #545 — and the *Landed* notes below
+record what the build settled.)
 Every root cause below was read in the code at `bbdeed2a`, and the
 load-bearing ones were re-read after the first pass. The children are the
 FLEET tickets filed under #1218; §9 lists them. Line numbers drift, so a child

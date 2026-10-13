@@ -206,18 +206,15 @@ dev / `environment.debugHooks` / `?debug` gate as the rest:
 ## Uploading
 
 Owner step — the capture machine has no bucket credentials. **Then bump `TITLE_INTRO_VIDEO_VERSION` in `src/app/shared/config/title-registry.ts`** (a date; `.2`, `.3` for a second cut the same day): the file is cached for a year and the version query is its cache key, so the bump is what makes clients fetch the new cut (the 2026-09-23 upload sat behind the old cut for hours without it). The bucket is
-`pmd-online-images` behind `assets.tahatime.com` (`docs/asset-cdn.md`). The
-`r2-prod` AWS profile is set up by `pipeline/bin/r2-auth.sh`
-(`docs/handoffs/2026-09-15-districts-and-west.md` §4), and it carries the R2
-endpoint itself (`aws configure set endpoint_url
-https://<ACCOUNT_ID>.r2.cloudflarestorage.com --profile r2-prod`, per
-`apps/fleet-runner/README.md`), so from `apps/pmd-online/local-assets/video/`:
+the R2 bucket behind `assets.tahatime.com` (`docs/asset-cdn.md`). Uploading
+needs an R2 upload profile with write access (see the owner); if it carries
+the R2 endpoint itself, then from `apps/pmd-online/local-assets/video/`:
 
 ```bash
 CC="public, max-age=31536000, immutable"
-aws s3 cp title-intro.mp4  s3://pmd-online-images/video/title-intro.mp4  --profile r2-prod --content-type video/mp4  --cache-control "$CC"
-aws s3 cp title-intro.webm s3://pmd-online-images/video/title-intro.webm --profile r2-prod --content-type video/webm --cache-control "$CC"
-aws s3 cp title-intro.jpg  s3://pmd-online-images/video/title-intro.jpg  --profile r2-prod --content-type image/jpeg --cache-control "$CC"
+aws s3 cp title-intro.mp4  s3://<bucket>/video/title-intro.mp4  --profile <r2-profile> --content-type video/mp4  --cache-control "$CC"
+aws s3 cp title-intro.webm s3://<bucket>/video/title-intro.webm --profile <r2-profile> --content-type video/webm --cache-control "$CC"
+aws s3 cp title-intro.jpg  s3://<bucket>/video/title-intro.jpg  --profile <r2-profile> --content-type image/jpeg --cache-control "$CC"
 ```
 
 ## Caching, in one paragraph
@@ -230,7 +227,7 @@ that cache, and the version query is what guarantees it: the app requests
 part of both Cloudflare's and the browser's cache key, so bumping the
 version is a new URL nobody has cached. Upload, bump, ship; never purge.
 
-Add `--endpoint-url https://<ACCOUNT_ID>.r2.cloudflarestorage.com` if your
+Add `--endpoint-url <R2 S3 endpoint>` if your
 profile does not set one. A **replaced** file keeps being served from the edge
 until you purge its URL in the Cloudflare `tahatime.com` zone
 (`docs/sprite-asset-authoring.md`: "Purge replaced URLs in the Cloudflare
