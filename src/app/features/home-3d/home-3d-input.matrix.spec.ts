@@ -24,6 +24,7 @@ import { Home3dOverlayComponent } from '../../shared/components/overlays/home-3d
 import type { Cell } from '../../shared/lib/home/placement';
 import { skipDeferredMetadata } from '../../../testing/deferred-metadata';
 import { FakeEditorPad, FakeHomeSave } from '../../../testing/home-editor-fakes';
+import { keyEchoTranslation } from '../../../testing/fakes/translation';
 import {
     Home3dControls,
     bindHome3dInput,
@@ -61,8 +62,6 @@ import { Home3dStageCamera } from './home-3d-stage-camera';
 /** A slide's stand-in scale: world units per CSS px. */
 const WORLD_PER_PX = 0.01;
 const [LOOK_RIGHT, STRAIGHT, LOOK_LEFT] = HOME_3D_STAGE.editor.yawStops;
-
-const fakeTranslate = { instant: (key: string) => key };
 
 /** The stand-in pick: 10 client px a cell. */
 const cellAt = (x: number, y: number): Cell => ({ x: Math.floor(x / 10), y: Math.floor(y / 10) });
@@ -115,7 +114,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
                 { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
                 { provide: LibGamepadService, useValue: pad },
                 { provide: LibSoundFxService, useValue: { play: () => undefined } },
-                { provide: TranslationService, useValue: fakeTranslate },
+                { provide: TranslationService, useValue: keyEchoTranslation() },
                 { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             ],
         }).compileComponents();
@@ -708,7 +707,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
         async function walk() {
             await TestBed.configureTestingModule({
                 providers: [
-                    { provide: TranslationService, useValue: fakeTranslate },
+                    { provide: TranslationService, useValue: keyEchoTranslation() },
                     { provide: LibGamepadService, useValue: new FakeEditorPad() },
                 ],
             }).compileComponents();

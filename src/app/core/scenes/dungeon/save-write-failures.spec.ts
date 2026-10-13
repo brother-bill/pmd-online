@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
@@ -31,8 +31,11 @@ describe('a dungeon save write that rejects', () => {
     let run: DungeonRunService;
     let store: InstanceType<typeof DungeonTurnStore>;
     let reports: CrashReportService;
+    /** Silenced: a rejected write is logged by the crash reporter on purpose. */
+    let consoleError: MockInstance<typeof console.error>;
 
     beforeEach(() => {
+        consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({});
         run = TestBed.inject(DungeonRunService);
@@ -41,6 +44,8 @@ describe('a dungeon save write that rejects', () => {
         store.startDungeon();
         run.startRun(dungeon, 1234);
     });
+
+    afterEach(() => consoleError.mockRestore());
 
     /** Rest, for real, over a roster write that always fails. */
     async function restWithFailingRosterWrite() {
@@ -77,7 +82,6 @@ describe('a dungeon save write that rejects', () => {
 
     it('is reported once, tagged with the write, and the Rest still goes through', async () => {
         const capture = vi.spyOn(reports, 'captureException');
-        vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
         const { failure, quicksaveRun, changeScene } = await restWithFailingRosterWrite();
 
@@ -94,7 +98,6 @@ describe('a dungeon save write that rejects', () => {
 
     it('fails the same way next time without a second report', async () => {
         const capture = vi.spyOn(reports, 'captureException');
-        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
         await restWithFailingRosterWrite();
         run.startRun(dungeon, 1234);
@@ -104,7 +107,7 @@ describe('a dungeon save write that rejects', () => {
         // The repeat is still logged for devtools — that line is how we know
         // the second failure has been handled at all.
         await vi.waitFor(() =>
-            expect(error).toHaveBeenCalledWith(
+            expect(consoleError).toHaveBeenCalledWith(
                 '[crash-report] (not re-sent)',
                 { where: 'dungeon/persist-leader' },
                 expect.any(Error),

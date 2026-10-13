@@ -4,6 +4,7 @@ import { WikiComponent } from './wiki.component';
 import { WIKI_SECTIONS } from './wiki.content';
 import { WikiCommentsService } from './wiki-comments/wiki-comments.service';
 import { PatchNotesService } from './wiki-patch-notes/patch-notes.service';
+import { keyEchoTranslation } from '../../../testing/fakes/translation';
 
 describe('WikiComponent', () => {
     /**
@@ -32,10 +33,7 @@ describe('WikiComponent', () => {
                 listReleases: async () => [],
             },
         },
-        {
-            provide: TranslationService,
-            useValue: { instant: (key: string) => key, getCurrentLang: () => 'en' },
-        },
+        { provide: TranslationService, useValue: keyEchoTranslation() },
     ];
 
     /**

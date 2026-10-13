@@ -5,6 +5,8 @@ import type { PatchNote, PatchNotePage } from '@singularity/pmd-contracts';
 import { WikiPatchNotesComponent } from './wiki-patch-notes.component';
 import { PatchNotesService } from './patch-notes.service';
 import { enText } from '../../../../testing/en-pack';
+import { settle } from '../../../../testing/fakes/settle';
+import { enTranslation } from '../../../../testing/fakes/translation';
 
 /**
  * The Patch notes tab's panel, rendered against the REAL en.json (like the
@@ -14,11 +16,6 @@ import { enText } from '../../../../testing/en-pack';
  * renderer's allowlist and Angular's sanitiser — because that is the page a
  * player gets.
  */
-
-const transStub = {
-    getCurrentLang: () => 'en',
-    instant: (key: string) => enText(key),
-};
 
 function note(overrides: Partial<PatchNote> = {}): PatchNote {
     return {
@@ -35,25 +32,18 @@ function page(items: PatchNote[], nextCursor: string | null = null): PatchNotePa
     return { items, nextCursor, hasMore: nextCursor !== null };
 }
 
-async function flush(fixture: { detectChanges(): void }): Promise<void> {
-    for (let i = 0; i < 4; i++) {
-        await new Promise(resolve => setTimeout(resolve, 0));
-        fixture.detectChanges();
-    }
-}
-
 async function render(listNotes: PatchNotesService['listNotes']) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         imports: [WikiPatchNotesComponent],
         providers: [
             { provide: PatchNotesService, useValue: { listNotes } },
-            { provide: TranslationService, useValue: transStub },
+            { provide: TranslationService, useValue: enTranslation() },
         ],
     });
     const fixture = TestBed.createComponent(WikiPatchNotesComponent);
     fixture.detectChanges();
-    await flush(fixture);
+    await settle(fixture);
     return { fixture, host: fixture.nativeElement as HTMLElement };
 }
 
@@ -119,7 +109,7 @@ describe('WikiPatchNotesComponent', () => {
         const { fixture, host } = await render(listNotes);
 
         button(host, 'story.wiki.patchNotes.loadMore').click();
-        await flush(fixture);
+        await settle(fixture);
 
         expect(listNotes).toHaveBeenLastCalledWith('cursor-2');
         expect(host.querySelectorAll('article')).toHaveLength(2);
@@ -148,7 +138,7 @@ describe('WikiPatchNotesComponent', () => {
 
         listNotes.mockResolvedValueOnce(page([note()]));
         button(host, 'story.wiki.patchNotes.retry').click();
-        await flush(fixture);
+        await settle(fixture);
 
         expect(listNotes).toHaveBeenCalledTimes(2);
         expect(host.querySelectorAll('article')).toHaveLength(1);
@@ -163,7 +153,7 @@ describe('WikiPatchNotesComponent', () => {
             enText('story.wiki.patchNotes.loading'),
         );
         resolve(page([note()]));
-        await flush(fixture);
+        await settle(fixture);
         expect(host.querySelector('[role="status"]')!.textContent!.trim()).toBe('');
     });
 });

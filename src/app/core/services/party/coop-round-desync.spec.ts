@@ -2,6 +2,7 @@ vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 
+import type { MockInstance } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
 import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
@@ -362,10 +363,11 @@ describe('a co-op desync is never a silent freeze (owner playtest 2026-10-06)', 
     /** Both clients wait at every prompt until the floor reaches this round. */
     let target: number;
     const policy: Policy = now => (now < target ? { type: 'wait' } : null);
+    let consoleError: MockInstance<typeof console.error>;
 
     beforeEach(() => {
         vi.useFakeTimers();
-        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         net = new FakeNet();
         clients = [];
     });
@@ -373,6 +375,7 @@ describe('a co-op desync is never a silent freeze (owner playtest 2026-10-06)', 
     afterEach(async () => {
         for (const client of clients) await client.stop();
         vi.useRealTimers();
+        consoleError.mockRestore();
     });
 
     async function settle(passes = 6): Promise<void> {

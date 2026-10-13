@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ServerClock } from '../../core/services/clock/server-clock.service';
 import { DialogService } from '../../core/services/dialog/dialog.service';
+import { keyEchoTranslation } from '../../../testing/fakes/translation';
 import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { FISHING_3D } from '../../shared/config/fishing-3d.config';
@@ -17,11 +18,6 @@ import {
 } from '../../core/services/fishing/fishing.service';
 import { LakeQualitySettingService } from './lake-quality-setting.service';
 import { LakesideViewComponent } from './lakeside-view.component';
-
-const transStub = {
-    instant: (key: string, params?: Record<string, unknown>) =>
-        params && Object.keys(params).length > 0 ? `${key} ${JSON.stringify(params)}` : key,
-};
 
 function fakeFishing() {
     const phase = signal<FishingUiPhase>('idle');
@@ -77,7 +73,7 @@ function render() {
     TestBed.configureTestingModule({
         imports: [LakesideViewComponent],
         providers: [
-            { provide: TranslationService, useValue: transStub },
+            { provide: TranslationService, useValue: keyEchoTranslation() },
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game: { loop } }) } },
             { provide: SaveService, useValue: { getLeader: () => Promise.resolve(undefined) } },
             { provide: FishingService, useValue: fishing as unknown as FishingService },
