@@ -15,6 +15,13 @@ import { UiOverlayAssetLoaderService } from '../../services/ui-overlay-asset-loa
 import { InputDeviceService } from '../../services/input/input-device.service';
 import { INTRO_BGM, MENU_BGM, TITLE_BGM } from '../../../shared/config/music-registry';
 import {
+    BOOT_BACKGROUND,
+    BOOT_GLOW_RADIUS,
+    BOOT_GLOW_STOPS,
+    BOOT_WORDMARK_INLINE_KEY,
+    BOOT_WORDMARK_KEY,
+    BOOT_WORDMARK_WIDTH,
+    BOOT_WORDMARK_Y,
     MENU_BACKGROUND_KEY,
     TITLE_SCREEN_POSTER_KEY,
     capturePaintingPath,
@@ -23,6 +30,9 @@ import {
     titleScreenPosterPath,
 } from '../../../shared/config/title-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { MENU_BORDER_KEY, MENU_BORDER_SLICE } from '../../../shared/config/menu-border.config';
+import { PMD_GOLD } from '../../../shared/config/ui-colours.config';
+import { retireBootSplash } from '../../boot/boot-splash';
 import {
     playWithGestureGate,
     BootSequence,
@@ -35,14 +45,38 @@ import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 
-/** Design-space layout — the game renders 1920×1080 and FITs it to the page. */
-const CENTER_X = 960;
-const TITLE_Y = 400;
-const BAR_Y = 600;
+/**
+ * Design-space layout — the game renders 1920×1080 and FITs it to the page.
+ * x is the camera's centre (a touch landscape game is wider than 1920). The
+ * wordmark's own numbers are shared with the pre-boot splash
+ * (`BOOT_WORDMARK_*`, title-registry.ts).
+ */
+const BAR_Y = 744;
 const BAR_W = 720;
-const BAR_H = 28;
-const STATUS_Y = 660;
-const GATE_Y = 800;
+/** Outer height, frame included. */
+const BAR_H = 56;
+/**
+ * Design px per frame source px. A whole number, so the pixel-art ring is
+ * never resampled: 2 draws its 8 px corners at 16, about the 14 the DOM
+ * menus give the same file.
+ */
+const FRAME_SCALE = 2;
+/** The ring's opaque width in source px; the dark panel tucks under half of it. */
+const FRAME_RING = 7;
+/** Space between the ring and the fill, design px. */
+const FILL_PAD = 4;
+const STATUS_Y = 812;
+const GATE_Y = 900;
+
+/** The menus' panel fill (menu-overlay's rgba(36, 36, 36, 0.9)). */
+const PANEL_FILL = 0x242424;
+const PANEL_ALPHA = 0.9;
+/** The wordmark's cream, as the fill's top light. */
+const FILL_LIGHT = 0xfff4dc;
+const GLOW_KEY = 'bootGlow';
+/** One slow breath of the glow; held still under reduced motion. */
+const GLOW_BREATH_MS = 2400;
+const GLOW_BREATH_MIN_ALPHA = 0.7;
 
 /**
  * The loading screen, and the gate that lets the rest of the front door make
@@ -78,6 +112,8 @@ export class PreloaderScene extends Scene {
     private readonly inputDevice = inject(InputDeviceService);
 
     private bar?: Phaser.GameObjects.Rectangle;
+    private barLight?: Phaser.GameObjects.Rectangle;
+    private barMaxW = 0;
     private status?: Phaser.GameObjects.Text;
     private gatePrompt?: Phaser.GameObjects.Text;
     /** Set once the gate is waiting on a gesture; polled for a pad press. */
@@ -154,34 +190,126 @@ export class PreloaderScene extends Scene {
 
     // ── the loading screen ──────────────────────────────────────────────
 
+    /**
+     * The loading screen (doc 40 §1.1): the film's wordmark on the night
+     * blue, a soft light behind it, and the bar in the menus' own frame.
+     * Its first frame is the pre-boot splash's picture, which is why the
+     * splash is retired from here, once that frame has been drawn.
+     */
     private buildLoadingScreen(): void {
-        this.cameras.main.setBackgroundColor('#0b0d1c');
+        const cx = this.cameras.main.centerX;
+        this.cameras.main.setBackgroundColor(BOOT_BACKGROUND);
 
-        addWorldText(this, 1, CENTER_X, TITLE_Y, String(this.trans.instant('title.game')), 80, {
-            color: '#ffe9a8',
-            align: 'center',
-            stroke: '#1d1f3e',
-            strokeThickness: 6,
-        }).setOrigin(0.5);
+        this.drawGlow(cx);
+        this.drawWordmark(cx);
+        this.drawBar(cx);
 
-        this.add.rectangle(CENTER_X, BAR_Y, BAR_W, BAR_H).setStrokeStyle(2, 0xffe9a8);
-        this.bar = this.add
-            .rectangle(CENTER_X - BAR_W / 2 + 4, BAR_Y, 0, BAR_H - 8, 0xffe9a8)
-            .setOrigin(0, 0.5);
-
+        // Pokémon-MD, the menus' face. The font may still be on its way at
+        // this point (the "Setting the type" step waits for it), and a
+        // canvas rasterises with whatever face it has, so the line is
+        // re-rasterised once the font is in. Spanish and Japanese lines use
+        // glyphs the face lacks, which come from the fallback face as they
+        // do in every dialog.
         this.status = addWorldText(
             this,
             1,
-            CENTER_X,
+            cx,
             STATUS_Y,
             String(this.trans.instant('title.boot.assets')),
             32,
             { color: '#d8d8e4', align: 'center' },
         ).setOrigin(0.5);
+        void firstValueFrom(this.overlayAssets.fontLoaded$.pipe(filter(Boolean))).then(() => {
+            if (this.status?.active) this.status.updateText();
+        });
+
+        this.events.once(Phaser.Scenes.Events.RENDER, () =>
+            retireBootSplash(document, { reducedMotion: prefersReducedMotion() }),
+        );
+    }
+
+    private drawGlow(cx: number): void {
+        if (!this.textures.exists(GLOW_KEY)) {
+            const size = BOOT_GLOW_RADIUS * 2;
+            const texture = this.textures.createCanvas(GLOW_KEY, size, size);
+            const ctx = texture?.getContext();
+            if (!texture || !ctx) return;
+            const gradient = ctx.createRadialGradient(
+                BOOT_GLOW_RADIUS,
+                BOOT_GLOW_RADIUS,
+                0,
+                BOOT_GLOW_RADIUS,
+                BOOT_GLOW_RADIUS,
+                BOOT_GLOW_RADIUS,
+            );
+            for (const [at, colour] of BOOT_GLOW_STOPS) gradient.addColorStop(at, colour);
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, size, size);
+            texture.refresh();
+            texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+        }
+        const glow = this.add.image(cx, BOOT_WORDMARK_Y, GLOW_KEY);
+        if (prefersReducedMotion()) return;
+        this.tweens.add({
+            targets: glow,
+            alpha: { from: 1, to: GLOW_BREATH_MIN_ALPHA },
+            duration: GLOW_BREATH_MS / 2,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut',
+        });
+    }
+
+    /**
+     * The CDN copy when BootScene got it (sharp at any density), else the
+     * splash's inline copy, else the name in type — never nothing.
+     */
+    private drawWordmark(cx: number): void {
+        const key = [BOOT_WORDMARK_KEY, BOOT_WORDMARK_INLINE_KEY].find(k => this.textures.exists(k));
+        if (!key) {
+            addWorldText(this, 1, cx, BOOT_WORDMARK_Y, String(this.trans.instant('title.game')), 80, {
+                color: '#fff4dc',
+                align: 'center',
+                stroke: '#2a1a33',
+                strokeThickness: 6,
+            }).setOrigin(0.5);
+            return;
+        }
+        // Painted art, not pixel art: the game's nearest-neighbour default
+        // would stair-step its curves at any scale but 1.
+        this.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+        const mark = this.add.image(cx, BOOT_WORDMARK_Y, key);
+        mark.setScale(BOOT_WORDMARK_WIDTH / mark.width);
+    }
+
+    /**
+     * A menu panel: the dark fill tucked under the ring, the ring nine-sliced
+     * over it, and the gold fill inside. Without the frame texture (a CDN
+     * miss) it is the panel with a gold rule round it.
+     */
+    private drawBar(cx: number): void {
+        const tuck = (FRAME_RING / 2) * FRAME_SCALE;
+        this.add.rectangle(cx, BAR_Y, BAR_W - tuck * 2, BAR_H - tuck * 2, PANEL_FILL, PANEL_ALPHA);
+        if (this.textures.exists(MENU_BORDER_KEY)) {
+            const corner = MENU_BORDER_SLICE * FRAME_SCALE;
+            this.add.nineslice(cx, BAR_Y, MENU_BORDER_KEY, undefined, BAR_W, BAR_H, corner, corner, corner, corner);
+        } else {
+            this.add.rectangle(cx, BAR_Y, BAR_W, BAR_H).setStrokeStyle(2, goldHex());
+        }
+        const inset = FRAME_RING * FRAME_SCALE + FILL_PAD;
+        const left = cx - BAR_W / 2 + inset;
+        const height = BAR_H - inset * 2;
+        this.bar = this.add.rectangle(left, BAR_Y, 0, height, goldHex()).setOrigin(0, 0.5);
+        this.barLight = this.add
+            .rectangle(left, BAR_Y - height / 2, 0, Math.round(height / 3), FILL_LIGHT, 0.75)
+            .setOrigin(0, 0);
+        this.barMaxW = BAR_W - inset * 2;
     }
 
     private render(state: BootProgress): void {
-        this.bar?.setSize(Math.max(1, (BAR_W - 8) * state.progress), BAR_H - 8);
+        const width = Math.max(1, Math.round(this.barMaxW * state.progress));
+        if (this.bar) this.bar.width = width;
+        if (this.barLight) this.barLight.width = width;
         if (state.key && this.status) {
             const label = String(this.trans.instant(state.key));
             if (this.status.text !== label) this.status.setText(label);
@@ -347,7 +475,7 @@ export class PreloaderScene extends Scene {
         // words wait a moment: where autoplay is allowed (desktop) playback
         // starts within a frame or two and the prompt is cleared before it
         // would ever have been seen, instead of flashing "press anything".
-        const prompt = addWorldText(this, 1, CENTER_X, GATE_Y, this.gateText(), 48, {
+        const prompt = addWorldText(this, 1, this.cameras.main.centerX, GATE_Y, this.gateText(), 48, {
             color: '#ffffff',
             align: 'center',
         })
@@ -408,4 +536,9 @@ export class PreloaderScene extends Scene {
         // (IntroScene passes that itself).
         this.scene.start(key, key === Scenes.Title ? { fadeFrom: 'black' } : undefined);
     }
+}
+
+/** `--pmd-gold` as the number a Phaser shape takes. */
+function goldHex(): number {
+    return Number.parseInt(PMD_GOLD.slice(1), 16);
 }

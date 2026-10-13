@@ -7638,7 +7638,7 @@
     },
     "title": {
         "game": "PMD Online",
-        "credits": "Credits are in {{settings}}",
+        "byline": "by {{author}} and friends",
         "footer": "Fan project · Pokémon © Nintendo / Creatures / GAME FREAK",
         "boot": {
             "assets": "Loading…",

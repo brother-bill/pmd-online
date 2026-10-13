@@ -646,6 +646,12 @@ export const BALANCE = {
         buildStampCapMs: 2000,
         /** Bound on warming the three front-door tracks to `canplaythrough`. */
         bgmReadyCapMs: 6000,
+        /**
+         * Per-file bound on BootScene's two loads (the CDN wordmark and the
+         * menu frame). The pre-boot splash is on screen meanwhile, and a load
+         * that misses it only means the inline wordmark or the drawn frame.
+         */
+        bootArtTimeoutMs: 3000,
         /** Title→menu fade, and the title BGM's fade-out. */
         fadeMs: 400,
         /**

@@ -1,5 +1,6 @@
 import type { Route } from '@angular/router';
 import { PhaserGameComponent } from './core/components/phaser-game/phaser-game.component';
+import { OWNS_BOOT_SPLASH } from './core/boot/boot-splash';
 
 export const appRoutes: Route[] = [
     {
@@ -11,5 +12,8 @@ export const appRoutes: Route[] = [
         path: '',
         component: PhaserGameComponent,
         canActivate: [],
+        // Its loading screen retires the pre-boot splash; any other first
+        // page has AppComponent do it (boot-splash.ts).
+        data: { [OWNS_BOOT_SPLASH]: true },
     },
 ];

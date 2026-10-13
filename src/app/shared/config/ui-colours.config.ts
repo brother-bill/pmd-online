@@ -14,6 +14,9 @@
 /** `--pmd-info`: neutral information — here, a peer's name over their ghost. */
 export const PMD_INFO = '#80d8ff';
 
+/** `--pmd-gold`: the menus' accent — here, the loading screen's progress fill. */
+export const PMD_GOLD = '#ffd76a';
+
 /**
  * The party-tag palette (doc 50 §7a.3): `pt mod 8` picks one of these for a
  * party's ghost labels and roster rows, so several parties in one world read

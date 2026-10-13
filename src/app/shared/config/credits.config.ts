@@ -3,8 +3,7 @@
  * is the same in every language, so it lives here and the i18n packs carry
  * only the sentence around it (`story.settings.credits.madeBy`).
  *
- * The title screen used to print this as "by brotherbill", spelled out in
- * all three packs. It now points at the Credits screen instead
- * (`title.credits`).
+ * The title screen's byline reads it too (`title.byline`, "by {{author}}
+ * and friends"); everyone else is on the Credits screen.
  */
 export const GAME_AUTHOR = 'brotherbill';

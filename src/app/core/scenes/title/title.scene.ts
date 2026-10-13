@@ -13,6 +13,7 @@ import {
 } from '../../../shared/config/title-registry';
 import { AssetService } from '../../services/asset.service';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { GAME_AUTHOR } from '../../../shared/config/credits.config';
 import { OneShot } from '../../boot/boot-sequence';
 import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
@@ -51,7 +52,7 @@ interface TitleData {
  * game's music level and the song's own loop point.
  *
  * Everything the player READS is drawn here, not baked into the picture:
- * the maker's line, the prompt and the legal line. The prompt's wording is
+ * the byline ("by brotherbill and friends"), the prompt and the legal line. The prompt's wording is
  * not a placeholder — "Press START" on a gamepad, "Press Enter" on a
  * keyboard, "Tap to start" on a phone, off `InputDeviceService`, which
  * watches raw hardware: a screen that tells a phone player to press Enter
@@ -97,12 +98,11 @@ export class TitleScene extends BaseScene {
 
         this.drawPicture(camera, still);
 
-        // Under the film's wordmark, in the same cream: where the credits
-        // are. The maker's name and everyone else's live in Settings → Credits.
-        const credits = this.trans.instant('title.credits', {
-            settings: this.trans.instant('common_settings'),
-        });
-        addWorldText(this, 1, camera.centerX, BYLINE_Y, String(credits), 30, {
+        // Under the film's wordmark, in the same cream: who made it. The
+        // name is GAME_AUTHOR in every language; the full credits stay in
+        // Settings → Credits (owner, 2026-10-13).
+        const byline = this.trans.instant('title.byline', { author: GAME_AUTHOR });
+        addWorldText(this, 1, camera.centerX, BYLINE_Y, String(byline), 30, {
             color: '#fff4dc',
             align: 'center',
             stroke: '#2a1a33',
