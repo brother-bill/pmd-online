@@ -1,5 +1,10 @@
 # Explorers of Sky reference guides (not in the repository)
 
+> **Looking for the player FAQ?** It is in the game's wiki: `/wiki#questions`
+> ("Questions new players ask", `src/app/features/wiki/wiki.content.ts`).
+> This folder is for maintainers: the community guides the data generators
+> read, which the repository cannot carry.
+
 The game's Explorers of Sky data (recruit rates, IQ skills, learnsets,
 evolutions, move PP and descriptions, per-floor spawns) was first transcribed
 from community guides. Those guides are their authors' copyrighted writing.

@@ -234,10 +234,12 @@ export const WORLD_MAP_ROOT = 'the-hometown-wilds';
 // ─── Art (doc 41 §4 / §9) ───
 
 /**
- * The CDN keys the painting will land under. `feature/` is the hand-managed
- * prefix (no manifest, no ingest category), so the game names every file.
- * Until the owner uploads them each one 404s ONCE per session and its CSS
- * placeholder stands — a blank map is never a possible outcome (§9 W2).
+ * The CDN keys of the painting. `feature/` is the hand-managed prefix (no
+ * manifest, no ingest category), so the game names every file. The backdrop,
+ * the frame and the emblems are live (2026-10-04). The strips and the flag
+ * are not made yet, so each of those 404s ONCE per session. Any file that
+ * is missing keeps its CSS placeholder, so a blank map is never a possible
+ * outcome (§9 W2).
  */
 export const WORLD_MAP_ART_BASE = 'feature/world-map';
 

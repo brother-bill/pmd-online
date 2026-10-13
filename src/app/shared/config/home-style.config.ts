@@ -1,6 +1,8 @@
 import { isOutdoorRoom } from '../lib/home/yard-ground';
 import { BALANCE } from './balance.config';
 import type { RoomLightTint } from './room-effects.config';
+import { mixTint } from '../lib/lighting/lighting-clock';
+import type { LightingFrame } from '../lib/lighting/lighting.types';
 import { DEFAULT_SWATCH_FPS } from './swatch-registry';
 import type { SheetSwatchRef, SwatchRef } from './swatch-registry';
 
@@ -167,6 +169,22 @@ export function roomSurfaces(
 /** The ambient tint a style lays over its room when nothing declares a light. */
 export function homeStyleAmbient(id: HomeStyleId): RoomLightTint {
     return BALANCE.homeInterior.styles[id].ambient;
+}
+
+/**
+ * That ambient, leaned toward the town's light outside: cooler toward the
+ * sky's tint as dusk comes on, and a little heavier at night. Noon (dusk 0,
+ * night 0) returns the style's own tint unchanged.
+ */
+export function ambientAtHour(
+    ambient: RoomLightTint,
+    outside: Pick<LightingFrame, 'tint' | 'duskMix' | 'nightStrength'>,
+): RoomLightTint {
+    const bias = BALANCE.homeInterior.hourBias;
+    return {
+        colour: mixTint(ambient.colour, outside.tint, bias.colourMix * outside.duskMix),
+        alpha: ambient.alpha + bias.nightAlpha * outside.nightStrength,
+    };
 }
 
 /** The colour of a style's side-wall strips and front lip. */

@@ -7,6 +7,10 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { WorldMapOverlayComponent } from './world-map-overlay.component';
 import { WorldMapService } from '../../../../core/services/world-map/world-map.service';
 import { WorldMapArtService } from '../../../../core/services/world-map/world-map-art.service';
+import type {
+    WorldMapArtStatus,
+    WorldMapArtUrls,
+} from '../../../../core/services/world-map/world-map-art.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../../../core/services/progression/progression.service';
@@ -19,7 +23,13 @@ import type { DungeonDef } from '../../../config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../config/pit-config';
 import { RAID_FLOORS, raidBossLevel, raidEnemyLevel } from '../../../config/raid-config';
 import { REGIONS, dungeonIdsInRegion } from '../../../config/regions.config';
-import { WORLD_MAP_NODES } from '../../../config/world-map.config';
+import { BALANCE } from '../../../config/balance.config';
+import {
+    WORLD_MAP_ART,
+    WORLD_MAP_EMBLEM_KEYS,
+    WORLD_MAP_NODES,
+    worldMapEmblemPath,
+} from '../../../config/world-map.config';
 import { enInstant, enText } from '../../../../../testing/en-pack';
 
 /**
@@ -43,7 +53,33 @@ interface Save {
     cleared: string[];
 }
 
-function harness(save: Save) {
+/**
+ * The art service as the overlay reads it: a status and what has decoded.
+ * Defaults to `missing` — the placeholder, drawn at once — so the specs
+ * about input and state need not wait on a painting.
+ */
+function fakeArt(initial: WorldMapArtStatus = 'missing') {
+    const status = signal<WorldMapArtStatus>(initial);
+    const urls = signal<WorldMapArtUrls>({});
+    return {
+        status,
+        snapshot: () => urls(),
+        url: (path: string) => urls()[path] ?? null,
+        ensureLoaded: vi.fn(),
+        /** Everything the reveal waits on has decoded. */
+        decode(): void {
+            const out: Record<string, string> = {
+                [WORLD_MAP_ART.backdrop]: 'cdn/backdrop.png',
+                [WORLD_MAP_ART.nodeFrame]: 'cdn/node-frame.png',
+            };
+            for (const key of WORLD_MAP_EMBLEM_KEYS) out[worldMapEmblemPath(key)] = `cdn/${key}.png`;
+            urls.set(out);
+            status.set('ready');
+        },
+    };
+}
+
+function harness(save: Save, art = fakeArt()) {
     const pad = new Subject<{ type: string; action: string }>();
     const openDialogs = signal(0);
     const dialogClosed: Subject<unknown>[] = [];
@@ -62,7 +98,7 @@ function harness(save: Save) {
     };
     TestBed.configureTestingModule({
         providers: [
-            { provide: WorldMapArtService, useValue: { url: () => null, ensureLoaded: vi.fn() } },
+            { provide: WorldMapArtService, useValue: art },
             {
                 provide: DialogService,
                 useValue: {
@@ -138,8 +174,8 @@ describe('WorldMapOverlayComponent', () => {
         TestBed.resetTestingModule();
     });
 
-    function setup(save: Save) {
-        const h = harness(save);
+    function setup(save: Save, art?: ReturnType<typeof fakeArt>) {
+        const h = harness(save, art);
         cleanup = () => {
             h.fixture.destroy();
             h.fixture.nativeElement.remove();
@@ -481,5 +517,116 @@ describe('WorldMapOverlayComponent', () => {
         await settle(fixture);
         expect(await answer).toBeUndefined();
         expect(map.isOpen()).toBe(false);
+    });
+    describe('the painting (owner, 2026-10-13: no placeholder before the art)', () => {
+        const drawn = (root: HTMLElement) => ({
+            loading: root.querySelector('.stage-loading'),
+            placeholder: root.querySelector('.placeholder-void, .placeholder-sky, .land, .land-rim'),
+            backdrop: root.querySelector<HTMLImageElement>('img.backdrop'),
+            nodes: nodeButtons(root).length,
+        });
+
+        it('opens on a loading panel with nothing drawn, then reveals the painting whole, in one fade', async () => {
+            const art = fakeArt('loading');
+            const { fixture, map, dialogOpen } = setup({ arrived: [HOME, COAST], cleared: [] }, art);
+            void map.open();
+            await settle(fixture);
+            const root = fixture.nativeElement as HTMLElement;
+            expect(art.ensureLoaded).toHaveBeenCalled();
+            let now = drawn(root);
+            expect(now.loading?.getAttribute('role')).toBe('status');
+            expect(now.loading?.textContent).toContain(enText('world_map.loading'));
+            expect(root.querySelector('.world-map')?.getAttribute('aria-busy')).toBe('true');
+            expect(now.placeholder).toBeNull();
+            expect(now.backdrop).toBeNull();
+            expect(now.nodes).toBe(0);
+            expect(root.querySelector('.card')).toBeNull();
+            // Nothing is drawn, so Enter has no node to open.
+            key(fixture, 'Enter');
+            expect(dialogOpen).not.toHaveBeenCalled();
+
+            art.decode();
+            await settle(fixture);
+            now = drawn(root);
+            expect(now.loading).toBeNull();
+            expect(now.placeholder).toBeNull();
+            expect(now.backdrop?.getAttribute('src')).toBe('cdn/backdrop.png');
+            expect(root.querySelector('.emblem-placeholder')).toBeNull();
+            expect(root.querySelector('.world-map')?.getAttribute('aria-busy')).toBe('false');
+            // Art layer, nodes and card fade together; focus lands on "you are here".
+            expect(root.querySelector('.stage')?.classList).toContain('reveal');
+            expect(root.querySelector('.nodes')?.classList).toContain('reveal');
+            expect(root.querySelector('.card')?.classList).toContain('reveal');
+            expect((document.activeElement as HTMLElement | null)?.dataset['node']).toBe(COAST);
+        });
+
+        it('is simply there, with no fade, when the square already decoded it', async () => {
+            const art = fakeArt('loading');
+            art.decode();
+            const { fixture, map } = setup({ arrived: [HOME], cleared: [] }, art);
+            void map.open();
+            await settle(fixture);
+            const root = fixture.nativeElement as HTMLElement;
+            const now = drawn(root);
+            expect(now.loading).toBeNull();
+            expect(now.placeholder).toBeNull();
+            expect(now.backdrop).not.toBeNull();
+            expect(root.querySelector('.stage')?.classList).not.toContain('reveal');
+        });
+
+        it('draws the placeholder at once when the painting is missing', async () => {
+            const { fixture, map } = setup({ arrived: [HOME], cleared: [] }, fakeArt('missing'));
+            void map.open();
+            await settle(fixture);
+            const now = drawn(fixture.nativeElement);
+            expect(now.loading).toBeNull();
+            expect(now.placeholder).not.toBeNull();
+            expect(now.backdrop).toBeNull();
+            expect(now.nodes).toBeGreaterThan(0);
+        });
+
+        it('stops waiting after worldMapArtWaitMs, and never swaps late art in under the player', async () => {
+            vi.useFakeTimers();
+            try {
+                const art = fakeArt('loading');
+                const { fixture, map } = setup({ arrived: [HOME], cleared: [] }, art);
+                void map.open();
+                await settle(fixture);
+                const root = fixture.nativeElement as HTMLElement;
+                vi.advanceTimersByTime(BALANCE.worldMapArtWaitMs - 1);
+                await settle(fixture);
+                expect(drawn(root).loading).not.toBeNull();
+                vi.advanceTimersByTime(1);
+                await settle(fixture);
+                expect(drawn(root).loading).toBeNull();
+                expect(drawn(root).placeholder).not.toBeNull();
+
+                // The painting lands mid-view: this open keeps what it drew.
+                art.decode();
+                await settle(fixture);
+                expect(drawn(root).placeholder).not.toBeNull();
+                expect(drawn(root).backdrop).toBeNull();
+                expect(root.querySelector('.marker.framed')).toBeNull();
+
+                // …and the next open is the painting.
+                map.close(undefined);
+                await settle(fixture);
+                void map.open();
+                await settle(fixture);
+                expect(drawn(root).placeholder).toBeNull();
+                expect(drawn(root).backdrop).not.toBeNull();
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it('still backs out with Escape while it waits', async () => {
+            const { fixture, map } = setup({ arrived: [HOME], cleared: [] }, fakeArt('loading'));
+            const answer = map.open();
+            await settle(fixture);
+            expect(key(fixture, 'Escape').defaultPrevented).toBe(true);
+            expect(map.isOpen()).toBe(false);
+            await expect(answer).resolves.toBeUndefined();
+        });
     });
 });

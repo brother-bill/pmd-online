@@ -296,6 +296,40 @@ function frameSpeakerWith(speaker: Rect, view: FramingView, zoom: number, margin
     };
 }
 
+/** What a settled framing holds: everyone, the boss and the hero, or the hero alone. */
+export type SettledShot = 'cast' | 'pair' | 'hero';
+
+/**
+ * The framing the white clears on once the hero stands on its combat slot
+ * (`settleBossFormation`, which in co-op warps the hero there under the
+ * white — up to two tiles from where the scene framed it). `hero` is the
+ * hero's body ON that slot, `boss` the boss's, `cast` everyone as the fight
+ * will open. Tried in order, first fit wins:
+ *
+ * - `cast` — the whole cast, hero's slot included (`frameCast`);
+ * - `pair` — the boss and the hero's slot: the fight's two leads;
+ * - `hero` — the hero's slot alone, in the clear strip nearest the middle
+ *   (`frameSpeaker`, at the floor zoom).
+ *
+ * So the hero lands inside the framed area on every screen; before this the
+ * camera kept whatever the last line had panned to and the warp's landing
+ * re-centred it on the leader, under the story box on a small phone.
+ */
+export function frameSettled(
+    cast: readonly Rect[],
+    boss: Rect,
+    hero: Rect,
+    view: FramingView,
+    tuning: FramingTuning,
+): (CameraFraming & { shot: SettledShot }) | null {
+    const whole = frameCast([...cast, boss, hero], view, tuning);
+    if (!whole) return null;
+    if (whole.fits) return { ...whole, shot: 'cast' };
+    const pair = frameCast([boss, hero], view, tuning);
+    if (pair?.fits) return { ...pair, shot: 'pair' };
+    return { ...frameSpeaker(hero, view, whole.zoom, tuning.marginPx), shot: 'hero' };
+}
+
 /** A world rect as it lands in the view under `framing`, VIEW px. */
 export function projectRect(rect: Rect, framing: CameraFraming, view: FramingView): Rect {
     return {

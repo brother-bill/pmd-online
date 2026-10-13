@@ -9,6 +9,8 @@ import { StoryTextDialogComponent } from './story-text-dialog.component';
 import type { StoryTextData } from './story-text-dialog.component';
 import type { StoryPortraitRoom } from './story-portrait-placement';
 import { STORY_PORTRAIT, placeStoryPortrait } from './story-portrait-placement';
+import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
+import { UI_PHONE_LAYOUT_QUERY } from '../../../config/ui-scale.config';
 
 /**
  * Owner, 2026-10-05: "on mobile portrait, maybe others too, when a text
@@ -147,7 +149,7 @@ describe('the story box applies the placement', () => {
         });
     }
 
-    function render(lines: StoryTextData['lines']) {
+    function render(lines: StoryTextData['lines'], media = new FakeMediaMatcher()) {
         TestBed.configureTestingModule({
             imports: [StoryTextDialogComponent],
             providers: [
@@ -165,6 +167,7 @@ describe('the story box applies the placement', () => {
                 },
                 { provide: LibSoundFxService, useValue: { play: () => undefined } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                media.provider(),
             ],
         });
         const fixture = TestBed.createComponent(StoryTextDialogComponent);
@@ -173,7 +176,9 @@ describe('the story box applies the placement', () => {
         const body = (): HTMLElement => host.querySelector<HTMLElement>('.story-body')!;
         return {
             host,
+            fixture,
             mode(): string {
+                if (body().classList.contains('portrait-compact')) return 'compact';
                 if (body().classList.contains('portrait-docked')) return 'docked';
                 if (body().classList.contains('portrait-stacked')) return 'stacked';
                 return 'above';
@@ -221,6 +226,33 @@ describe('the story box applies the placement', () => {
 
         // A new speaker is a new run: judged afresh, and it fits.
         box.readLine();
+        expect(box.mode()).toBe('above');
+        expect(box.size()).toBe('');
+    });
+
+    it('is the compact box on a phone: one line, the face docked small from the first line', () => {
+        stubLayout();
+        const media = new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: true });
+        // A face that fits above with room to spare: a phone docks it anyway.
+        geometry.faceTop = 500;
+        const box = render(
+            [
+                { text: 'A short line.', speaker: BIDOOF },
+                { text: 'Someone new.', speaker: HERO },
+            ],
+            media,
+        );
+        expect(box.host.querySelector('.story-box')!.classList).toContain('compact');
+        expect(box.mode()).toBe('compact');
+        expect(box.size()).toBe(`${STORY_PORTRAIT.compactSize}px`);
+        // A new speaker is no new judgement on a phone.
+        box.readLine();
+        expect(box.mode()).toBe('compact');
+
+        // Turned into something that is not a phone: the box is judged afresh.
+        media.set(UI_PHONE_LAYOUT_QUERY, false);
+        box.fixture.detectChanges();
+        expect(box.host.querySelector('.story-box')!.classList).not.toContain('compact');
         expect(box.mode()).toBe('above');
         expect(box.size()).toBe('');
     });

@@ -1,14 +1,21 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { stallSlotsForTier } from '@singularity/pmd-contracts';
+import { isVaultEligible, stallSlotsForTier } from '@singularity/pmd-contracts';
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, abilityGapSentence, ACCURACY_STAGES,
-    BLOCKED_MOVES, DUNGEON_SCALE_TABLE, FOOD_TABLE, HELD_TABLE, IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE,
-    MATERIAL_TABLE, MOVE_SUPPORT, RANK_TABLE, REGION_TABLE, SEED_ORB_TABLE,
-    SPECS_TABLE, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TRAP_TABLE_WIKI,
-    TYPE_CHART, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE, XRAY_ITEMS,
-    ZOOM_ITEMS,
+    BLOCKED_MOVES, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE, DUNGEON_SCALE_TABLE, FIRST_CLEAR_CAP,
+    FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
+    HUB_MENU_ROWS, IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE,
+    MATERIAL_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, REGION_TABLE, SEED_ORB_TABLE,
+    SPECS_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TRADE_NEVER,
+    TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
+    XRAY_ITEMS, ZOOM_ITEMS,
 } from './wiki.content';
+import { enNode, enText } from '../../../testing/en-pack';
+import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes.config';
+import { FURNITURE_SETS } from '../../shared/config/furniture-sets.config';
+import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
+import { firstClearLevelCap } from '../../shared/lib/dungeon/progression/first-clear-cap';
 import { calculatePMDDamage } from '../../shared/lib/pokemon-data/pmd-damage';
 import { BALANCE } from '../../shared/config/balance.config';
 import { ITEM_REGISTRY, canZoomDungeon, minimapRevealsFor } from '../../shared/config/item-registry';
@@ -358,5 +365,152 @@ describe('player wiki derived tables', () => {
             const top = Math.min(100, dl + BALANCE.dungeonFloorLevelSpan);
             expect(row[3], row[0]).toBe(dl === top ? String(dl) : `${dl}–${top}`);
         }
+    });
+});
+
+/**
+ * The 2026-10-13 refresh: Zosma, player trade, crafting, the 3D home, the
+ * first-clear cap and the town menu. Each test below holds a sentence the
+ * page now says to the code or the string that makes it true, so the next
+ * change to any of them turns this red instead of leaving the page behind.
+ */
+describe('player wiki, the 2026-10-13 refresh', () => {
+    const section = (id: string) => WIKI_SECTIONS.find(s => s.id === id)!;
+    const prose = (id: string): string => section(id).topics
+        .flatMap(topic => [
+            ...(topic.paragraphs ?? []), ...(topic.bullets ?? []),
+            topic.note ?? '', topic.difference ?? '',
+        ])
+        .join(' ');
+    const allProse = (): string => WIKI_SECTIONS.map(s => `${s.summary} ${prose(s.id)}`).join(' ');
+
+    it('no longer says anything the 2026-09-29 → 10-12 landings made untrue', () => {
+        const text = allProse();
+        // Zosma has a relay; the party room still has none.
+        expect(text).not.toMatch(/there is no game server in the middle/);
+        // doc 39: the floor channel is sequenced, acked and resent.
+        expect(text).not.toMatch(/still have no acknowledgement/);
+        // doc 55: the host settles every strike, not only enemy turns.
+        expect(text).not.toMatch(/Things that are yours alone — your recruits/);
+        // #483: every dungeon.log key is in es and ja.
+        expect(text).not.toMatch(/most of (its|them|their) lines? (have|are) not|still holding the English text/);
+        // The garden reads the server's game day, and sleeping does not advance it.
+        expect(text).not.toMatch(/local calendar day|one day ahead of the calendar/);
+        // The Post's own stall table, not the old client copy.
+        expect(text).not.toMatch(/one stall at Normal|twelve at Guildmaster/);
+        // Home tables are playable (doc 59's `play` verb), and the Stadium dances together.
+        expect(text).not.toMatch(/sitting down to play at it is not wired yet|nobody plays the chart with you/);
+        // Badges: six tiers have art.
+        expect(text).not.toMatch(/carries no (rank )?badge sprites/);
+        // `audit:move-vfx`, 2026-10-13: 5 of 465 moves on the type stand-in, not four in ten.
+        expect(text).not.toMatch(/four in ten moves/);
+        // doc 51 §3 E: a party run brings each player's leader only.
+        expect(text).not.toMatch(/parties stack in multiplayer/);
+    });
+
+    it('describes Zosma as the one relay, and keeps Team Talk in the party', () => {
+        const text = prose('multiplayer');
+        expect(text).toContain('Zosma');
+        expect(text).toMatch(/Team Talk.*never leaves your party/);
+        expect(text).toMatch(/Mute & hide/);
+        expect(text).toContain(String(BALANCE.partyMaxPlayers));
+        expect(section('multiplayer').topics.map(t => t.title)).toContain('Zosma, the public town');
+    });
+
+    it('names the town menu rows the menu actually has, in its order', () => {
+        const source = readFileSync(
+            join(cwd(), 'src/app/shared/components/overlays/hub-menu/hub-menu.component.ts'), 'utf-8',
+        );
+        const rows = /const MAIN_ROWS = \[([^\]]+)\]/.exec(source)?.[1]
+            .split(',').map(row => row.trim().replace(/'/g, '')).filter(Boolean);
+        const label: Record<string, string> = {
+            bag: 'story.hub_menu.bag', moves: 'story.hub_menu.moves', team: 'story.hub_menu.team',
+            coop: 'story.party.status.open', zosma: 'story.zosma.menu', logs: 'story.hub_menu.logs',
+            settings: 'story.hub_menu.settings',
+        };
+        expect(rows, 'MAIN_ROWS moved — re-read the menu section').toBeDefined();
+        expect(HUB_MENU_ROWS).toEqual(rows!.map(row => enText(label[row])));
+    });
+
+    it('splits the rank badges exactly as the ladder does', () => {
+        expect([...RANK_BADGE_ART, ...RANK_BADGE_GLYPH].sort())
+            .toEqual(RANK_TIERS.map(tier => tier.name).sort());
+        const text = prose('rank');
+        for (const name of RANK_BADGE_GLYPH) expect(text).toContain(name);
+    });
+
+    it('says the log is translated only while every dungeon.log key really is', () => {
+        const flat = (node: unknown, prefix = ''): string[] =>
+            typeof node === 'object' && node !== null
+                ? Object.entries(node).flatMap(([k, v]) => flat(v, `${prefix}${k}.`))
+                : [prefix.slice(0, -1)];
+        const pack = (lang: string) => JSON.parse(
+            readFileSync(join(cwd(), `public/i18n/${lang}.json`), 'utf-8'),
+        ) as { dungeon?: { log?: unknown } };
+        const en = flat(enNode('dungeon.log'));
+        expect(en.length).toBeGreaterThan(100);
+        for (const lang of ['es', 'ja']) {
+            const keys = new Set(flat(pack(lang).dungeon?.log));
+            expect(en.filter(key => !keys.has(key)), lang).toEqual([]);
+        }
+        expect(prose('floors')).toMatch(/written in English, Spanish and Japanese/);
+    });
+
+    it('lists trade categories from the trade table, every category once', () => {
+        expect(TRADE_YES.length + TRADE_NEVER.length).toBe(Object.keys(TRADE_CATEGORY_RULES).length);
+        expect(TRADE_YES).toContain('crafting materials');
+        expect(TRADE_NEVER.some(phrase => phrase.startsWith('tools'))).toBe(true);
+        expect(prose('trading-rescues')).toContain(`up to ${BALANCE.trade.maxRows} different items`);
+    });
+
+    it('says "may be listed at the Post" only of what the Post will list', () => {
+        const rows = [HELD_TABLE, STONE_TABLE, FOOD_TABLE, SEED_ORB_TABLE, THROWABLE_TM_TABLE, KEY_BOX_TABLE]
+            .flatMap(table => table.rows);
+        const byName = new Map(Object.values(ITEM_REGISTRY).map(item => [item.name, item.id]));
+        for (const [name, line] of rows) {
+            const listed = line.includes('May be listed at Pelipper');
+            expect(listed, name).toBe(isVaultEligible(byName.get(name)!));
+        }
+        // Mega stones are progression-bound and never on the Post.
+        expect(STONE_TABLE.rows.every(row => !row[1].includes('May be listed'))).toBe(true);
+    });
+
+    it('builds the crafting tables from the recipe registry', () => {
+        expect(CRAFT_STATION_TABLE.rows).toHaveLength(CRAFT_STATIONS.length);
+        const made = CRAFT_STATION_TABLE.rows.reduce((sum, row) => sum + Number(row[2]), 0);
+        expect(made).toBe(CRAFT_RECIPES.length);
+        for (const station of CRAFT_STATIONS) {
+            expect(CRAFT_STATION_NAMES[station]).toBe(enText(`story.crafting.station.${station}`).replace("'", '’'));
+        }
+        expect(STARTER_RECIPES.length).toBeGreaterThan(0);
+        for (const name of [...STARTER_RECIPES, ...UNUSED_TOOLS]) expect(name, name).not.toMatch(/_/);
+        for (const row of HAUL_TABLE.rows) {
+            for (const cell of row) expect(cell, row[0]).not.toMatch(/_/);
+        }
+        expect(HAUL_TABLE.rows).toHaveLength(Object.keys(BALANCE.crafting.haul.table).length);
+    });
+
+    it('names each furniture set and its effect as the game does', () => {
+        expect(FURNITURE_SET_TABLE.rows).toHaveLength(FURNITURE_SETS.length);
+        for (const set of FURNITURE_SETS) {
+            expect(FURNITURE_SET_NAMES[set.id]).toBe(enText(set.nameKey));
+            expect(FURNITURE_SET_EFFECTS[set.id]).toBe(enText(set.effectKey));
+        }
+        for (const row of FURNITURE_SET_TABLE.rows) expect(row[1], row[0]).not.toMatch(/_/);
+    });
+
+    it('finds the first-clear cap where the cap itself starts', () => {
+        expect(FIRST_CLEAR_CAP.count).toBeGreaterThan(0);
+        expect(FIRST_CLEAR_CAP.firstLevel).toBeGreaterThanOrEqual(BALANCE.firstClearCapMinRecommendedLevel);
+        const first = FIRST_CLEAR_CAP.first!;
+        const before = DUNGEON_REGISTRY.find(def => def.index === first.index - 1);
+        if (before) expect(firstClearLevelCap(before, { kind: 'expedition', cleared: false })).toBeNull();
+        expect(prose('exploring')).toContain(first.displayName);
+    });
+
+    it('opens with at least ten player questions, each one a question', () => {
+        expect(WIKI_SECTIONS[0].id).toBe('questions');
+        expect(section('questions').topics.length).toBeGreaterThanOrEqual(10);
+        for (const topic of section('questions').topics) expect(topic.title).toMatch(/\?$/);
     });
 });

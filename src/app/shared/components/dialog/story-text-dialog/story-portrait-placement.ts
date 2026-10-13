@@ -20,6 +20,14 @@
  *   preference on a portrait phone), and a column of one-word lines is not
  *   text any more.
  *
+ * A phone (`UI_PHONE_LAYOUT_QUERY`) skips the rule: its box is the compact
+ * one, and the face is `compact` from the first line — docked on the LEFT
+ * at `compactSize` (the advance hint owns the bottom-right corner), the
+ * speaker's name moved over the text beside it so the face column is no
+ * taller than the face. Floating 96px over a box that is
+ * already a third of a 320px screen is what put half the canvas under the
+ * dialog (owner playtest 2026-10-07).
+ *
  * Every number is a design-space px — the units the dialog's own stylesheet
  * is authored in, before the pane's zoom (`--ui-magnification`).
  */
@@ -41,9 +49,11 @@ export const STORY_PORTRAIT = {
      * scale has ~208 for text and face together, so its face docks at 56.
      */
     minTextWidth: 120,
+    /** The phone layout's face: the smallest one, beside one line of text and its name. */
+    compactSize: 40,
 } as const;
 
-export type StoryPortraitMode = 'above' | 'docked' | 'stacked';
+export type StoryPortraitMode = 'above' | 'docked' | 'stacked' | 'compact';
 
 /** What the box measured, in design px. */
 export interface StoryPortraitRoom {

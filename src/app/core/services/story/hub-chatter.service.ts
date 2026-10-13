@@ -17,6 +17,7 @@ import {
     suppressedChatterIds,
 } from '../../../shared/config/hub-chatter';
 import type {
+    ChatterConditions,
     ChatterDef,
     ChatterHistoryEntry,
     ChatterState,
@@ -68,7 +69,7 @@ export class HubChatterService {
     private readonly serverClock = inject(ServerClock);
 
     /** Snapshot minus presence, rebuilt per hub entry; null = say nothing. */
-    private snapshot: Omit<ChatterState, 'present'> | null = null;
+    private snapshot: ChatterConditions | null = null;
     /** Game day key of the snapshot — half of the deterministic seed. */
     private dayKey = '';
     /** Interpolation params injected into every line ({{player}} and friends). */
@@ -98,24 +99,56 @@ export class HubChatterService {
      */
     async refresh(dayKey: string = this.serverClock.gameDay()): Promise<boolean> {
         try {
-            const [profile, party, cast] = await Promise.all([
-                this.save.getProfile(),
-                this.save.getParty(),
-                this.storyState.cast(),
-            ]);
-            const record = profile.story ?? { beats: {}, choices: {}, witnessed: {} };
-            // `standing` is doc 20 §7 class 2 — declared by the content model,
-            // written by nobody yet. The record schema is passthrough, so a
-            // future writer needs no migration and this reader no change.
-            const standing = (record as { standing?: Record<string, number> }).standing ?? {};
-
+            const read = await this.read(dayKey);
             this.dayKey = dayKey;
-            this.params = {
+            this.params = read.params;
+            this.snapshot = read.conditions;
+            return true;
+        } catch (error) {
+            console.error('[HubChatter] snapshot failed — the square stays quiet', error);
+            this.snapshot = null;
+            return false;
+        }
+    }
+
+    /**
+     * The same condition snapshot, read fresh and handed back rather than
+     * kept: what a townsfolk's gated line sets (`square-pois.ts`) are judged
+     * against, so a `requires` means one thing on a bubble and on a talk.
+     * Null when the save cannot be read — only an ungated set plays then.
+     * Leaves this service's own snapshot, history and rounds alone.
+     */
+    async conditions(
+        dayKey: string = this.serverClock.gameDay(),
+    ): Promise<ChatterConditions | null> {
+        try {
+            return (await this.read(dayKey)).conditions;
+        } catch (error) {
+            console.error('[HubChatter] conditions unreadable — only ungated lines', error);
+            return null;
+        }
+    }
+
+    private async read(
+        dayKey: string,
+    ): Promise<{ conditions: ChatterConditions; params: Record<string, string> }> {
+        const [profile, party, cast] = await Promise.all([
+            this.save.getProfile(),
+            this.save.getParty(),
+            this.storyState.cast(),
+        ]);
+        const record = profile.story ?? { beats: {}, choices: {}, witnessed: {} };
+        // `standing` is doc 20 §7 class 2 — declared by the content model,
+        // written by nobody yet. The record schema is passthrough, so a
+        // future writer needs no migration and this reader no change.
+        const standing = (record as { standing?: Record<string, number> }).standing ?? {};
+        return {
+            params: {
                 team: profile.teamName ?? '',
                 player: cast?.current.hero.name ?? '',
                 partner: cast?.current.partner.name ?? '',
-            };
-            this.snapshot = {
+            },
+            conditions: {
                 rankTier: rankForRp(profile.rankPoints ?? 0).tier,
                 beats: stripPrefix(record.beats),
                 choices: stripChoicePrefix(record.choices),
@@ -124,17 +157,12 @@ export class HubChatterService {
                 weekday: dayKeyWeekday(dayKey) ?? -1,
                 // Deterministic from the shared table — the same answer
                 // api-time would give, computed here, with no request.
-                visitor: hubVisitorForDayKey(this.dayKey)?.species ?? null,
+                visitor: hubVisitorForDayKey(dayKey)?.species ?? null,
                 partySize: party.length,
                 partySpecies: new Set(party.map(entry => entry.species)),
                 hasCast: cast !== null,
-            };
-            return true;
-        } catch (error) {
-            console.error('[HubChatter] snapshot failed — the square stays quiet', error);
-            this.snapshot = null;
-            return false;
-        }
+            },
+        };
     }
 
     /** True once a snapshot exists (i.e. the town has anything to say). */

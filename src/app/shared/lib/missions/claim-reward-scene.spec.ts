@@ -1,0 +1,89 @@
+import type { Mission } from '@singularity/pmd-contracts';
+import { claimRewardScene } from './claim-reward-scene';
+
+/** Which board claims get a reward scene, who thanks, and what is handed over. */
+
+function mission(over: Partial<Mission>): Mission {
+    return {
+        id: 'm1',
+        kind: 'story',
+        type: 'find-item',
+        dungeonId: 'tiny-woods',
+        targetFloor: 3,
+        client: 'Whismur',
+        difficulty: 1,
+        reward: { money: 300, rp: 20 },
+        ...over,
+    };
+}
+
+describe('claimRewardScene', () => {
+    it('leaves a daily job to the board notice', () => {
+        expect(claimRewardScene(mission({ kind: 'daily' }))).toBeNull();
+    });
+
+    it('a story quest: its outro first, its client thanks, money → item → rank points', () => {
+        const scene = claimRewardScene(
+            mission({ reward: { money: 300, rp: 20, item: 'oran_berry' } }),
+            ['Whismur: "You found them!"'],
+        )!;
+        expect(scene.narration).toEqual(['Whismur: "You found them!"']);
+        expect(scene.thankers).toEqual([
+            { species: 'Whismur', lines: [{ key: 'story.reward.thanks.client.1' }] },
+        ]);
+        expect(scene.rewards).toEqual([
+            { kind: 'money', amount: 300 },
+            { kind: 'item', itemId: 'oran_berry' },
+            { kind: 'rp', amount: 20 },
+        ]);
+        expect(scene.grant).toBeUndefined();
+    });
+
+    it('a rescue quest stages the one brought home beside the client', () => {
+        const scene = claimRewardScene(
+            mission({ type: 'rescue', client: 'Growlithe', target: 'Arcanine' }),
+        )!;
+        expect(scene.thankers.map(t => t.species)).toEqual(['Growlithe', 'Arcanine']);
+    });
+
+    it('an outlaw is nobody to thank', () => {
+        const scene = claimRewardScene(
+            mission({ type: 'defeat-outlaw', client: 'Magnemite', target: 'Poochyena' }),
+        )!;
+        expect(scene.thankers.map(t => t.species)).toEqual(['Magnemite']);
+    });
+
+    it('a player rescue: the fallen leader thanks, the attached thank-you rides after the job item', () => {
+        const scene = claimRewardScene(
+            mission({
+                kind: 'player-rescue',
+                type: 'rescue',
+                client: 'Team Sparks',
+                target: 'Pikachu',
+                reward: { money: 0, rp: 30, item: 'reviver_seed', bonusItem: 'joy_seed' },
+            }),
+        )!;
+        expect(scene.thankers).toEqual([
+            {
+                species: 'Pikachu',
+                lines: [
+                    { key: 'story.reward.thanks.rescue.1', emotion: 'Joyous' },
+                    { key: 'story.reward.thanks.rescue.2' },
+                ],
+            },
+        ]);
+        expect(scene.rewards).toEqual([
+            { kind: 'item', itemId: 'reviver_seed' },
+            { kind: 'item', itemId: 'joy_seed' },
+            { kind: 'rp', amount: 30 },
+        ]);
+    });
+
+    it("a code rescue's placeholder target stages nobody, but still hands over", () => {
+        const scene = claimRewardScene(
+            mission({ kind: 'player-rescue', type: 'rescue', target: 'Substitute' }),
+        )!;
+        expect(scene.thankers).toEqual([]);
+        expect(scene.rewards).toHaveLength(2);
+    });
+});

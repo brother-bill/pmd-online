@@ -48,29 +48,28 @@ export class PmdPointerMediaService {
     private readonly destroyRef = inject(DestroyRef);
 
     /** True while the primary pointer can hover — a mouse, not a finger. */
-    readonly finePointer = this.track(FINE_POINTER_QUERY);
+    readonly finePointer = trackMediaQuery(this.matcher, this.destroyRef, FINE_POINTER_QUERY);
     /** True on the tall, narrow screens whose dialog footer is far away. */
-    readonly portraitDetail = this.track(PORTRAIT_DETAIL_QUERY);
+    readonly portraitDetail = trackMediaQuery(this.matcher, this.destroyRef, PORTRAIT_DETAIL_QUERY);
+}
 
-    /**
-     * A live signal for one query. Declared as a method rather than inlined
-     * twice because the subscribe/unsubscribe pair is the easy half to get
-     * wrong: `addListener` is the deprecated spelling jsdom still ships and
-     * some older WebKit builds ship ONLY, so both are attempted and whichever
-     * exists is the one torn down.
-     */
-    private track(query: string): Signal<boolean> {
-        const list = this.matcher.matchMedia(query);
-        const state = signal(list.matches);
-        const onChange = (event: MediaQueryListEvent | MediaQueryList) =>
-            state.set(event.matches);
-        if (typeof list.addEventListener === 'function') {
-            list.addEventListener('change', onChange);
-            this.destroyRef.onDestroy(() => list.removeEventListener('change', onChange));
-        } else if (typeof list.addListener === 'function') {
-            list.addListener(onChange);
-            this.destroyRef.onDestroy(() => list.removeListener?.(onChange));
-        }
-        return state.asReadonly();
+/**
+ * A live signal for one query, torn down with `destroyRef`. One function
+ * rather than a copy per service because the subscribe/unsubscribe pair is
+ * the easy half to get wrong: `addListener` is the deprecated spelling jsdom
+ * still ships and some older WebKit builds ship ONLY, so both are attempted
+ * and whichever exists is the one torn down.
+ */
+export function trackMediaQuery(matcher: MediaMatcher, destroyRef: DestroyRef, query: string): Signal<boolean> {
+    const list = matcher.matchMedia(query);
+    const state = signal(list.matches);
+    const onChange = (event: MediaQueryListEvent | MediaQueryList) => state.set(event.matches);
+    if (typeof list.addEventListener === 'function') {
+        list.addEventListener('change', onChange);
+        destroyRef.onDestroy(() => list.removeEventListener('change', onChange));
+    } else if (typeof list.addListener === 'function') {
+        list.addListener(onChange);
+        destroyRef.onDestroy(() => list.removeListener?.(onChange));
     }
+    return state.asReadonly();
 }

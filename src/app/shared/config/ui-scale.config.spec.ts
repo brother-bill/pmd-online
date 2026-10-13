@@ -11,6 +11,9 @@ import {
     UI_FALLBACK_LINE_HEIGHT,
     UI_FONT_LINE_HEIGHT,
     UI_OVERSIZE_TRACKING,
+    UI_PHONE_LAYOUT_QUERY,
+    UI_PHONE_MAX_SHORT_SIDE_PX,
+    UI_PHONE_STORY_BOX_FRACTION,
     UI_REFLOW_WIDTH,
     UI_SCALE_PREF_DEFAULT,
     UI_SCALE_PREF_MAX,
@@ -20,6 +23,7 @@ import {
     UI_SCALE_VARS,
     clampUiScalePref,
     computeUiScaleVars,
+    isPhoneLayout,
     uiMagnificationFloor,
 } from './ui-scale.config';
 import {
@@ -1359,5 +1363,30 @@ describe('UI magnification — the formulas behind the retired browser probes', 
         expect(minWidth, '.status-panel min-width').not.toBeNull();
         const scale = num(computeUiScaleVars(390, 180), '--ui-scale');
         expect(Number(minWidth![1]) * scale).toBeGreaterThan(60);
+    });
+});
+
+describe('UI layout — the phone edge', () => {
+    it('is one query, and the arithmetic twin the audits stage screens with agrees with it', () => {
+        expect(UI_PHONE_LAYOUT_QUERY).toBe(
+            `(max-height: ${UI_PHONE_MAX_SHORT_SIDE_PX}px), (max-width: ${UI_PHONE_MAX_SHORT_SIDE_PX}px)`,
+        );
+        // Every phone either way up, and a window that small, is a phone;
+        // the smallest desktop window this spec measures (960x540) is not.
+        for (const [w, h] of [[480, 320], [800, 480], [844, 390], [926, 428], [320, 480], [390, 844], [1200, 480]]) {
+            expect(isPhoneLayout(w, h), `${w}x${h}`).toBe(true);
+        }
+        for (const [w, h] of [[960, 540], [1280, 720], [1024, 768], [1920, 1080]]) {
+            expect(isPhoneLayout(w, h), `${w}x${h}`).toBe(false);
+        }
+    });
+
+    it('caps the compact story box at the fraction of the screen the camera assumes', () => {
+        const dialog = read('src/app/shared/components/dialog/story-text-dialog/story-text-dialog.component.ts');
+        const compact = /\.story-box\.compact\s*\{([^}]*)\}/.exec(dialog);
+        expect(compact, '.story-box.compact rule').not.toBeNull();
+        expect(compact![1]).toMatch(
+            new RegExp(`max-height:\\s*calc\\(${UI_PHONE_STORY_BOX_FRACTION * 100}dvh \\* var\\(--ui-dialog-zoom-inv, [\\d.]+\\)\\)`),
+        );
     });
 });
