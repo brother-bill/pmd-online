@@ -1412,7 +1412,7 @@ export class TeamManagementDialogComponent {
      * player has pointed at anything, the first one — the leader: a blank
      * pane on open would be a pane that has to be explained.
      */
-    protected readonly cursorCell = computed(() => {
+    protected readonly cursorCell = computed<BoxCell | null>(() => {
         const all = this.cells();
         return all.find(c => c.key === this.cursorKey()) ?? all[0] ?? null;
     });
