@@ -56,7 +56,15 @@ import {
     type Home3dCameraButton,
     type Home3dPointerPick,
 } from './home-3d-input';
-import { HOME_3D_WORLD_PER_PX, home3dCursorRect, home3dPiece, home3dShell, home3dYardShell } from './home-3d-layout';
+import {
+    HOME_3D_WORLD_PER_PX,
+    home3dCursorRect,
+    home3dEmptyHandCursor,
+    home3dPiece,
+    home3dPieceTop,
+    home3dShell,
+    home3dYardShell,
+} from './home-3d-layout';
 import type { Home3dRoomArt, Home3dYardArt } from './home-3d-room';
 import { Home3dScene, type Home3dSceneResident } from './home-3d-scene';
 import { Home3dStageCamera } from './home-3d-stage-camera';
@@ -125,7 +133,13 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
  * in hand, `setCursor` on a tap without — at the anchor of the piece whose
  * picture was clicked (`Home3dScene.pickPiece`), else the floor cell. An
  * empty-handed hover only lights the piece it points at (`highlighted`).
- * No rule lives here — the verdict,
+ * With empty hands the cursor is a pointer, as in 2D: its outline is the
+ * whole footprint of the piece it is on (`home3dEmptyHandCursor`), lit, and
+ * named by a chip over its top (`nameChip`, `aria-hidden`: the docked
+ * editor's "On:" line already says it). With a piece in hand the cursor
+ * shows where it lands (`Home3dCursor`), and while there is a cursor the
+ * scene draws whatever stands in front of it see-through — never in walk
+ * mode, which has no cursor. No rule lives here — the verdict,
  * the refusal and its words are the store's, and the docked editor beside
  * the room (`Home3dOverlayComponent`) shows and speaks them. Its keys and
  * pad are the editor's own; this view adds only the camera
@@ -171,6 +185,12 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
                 <!-- The 2D Phaser text has no live region. The canvas names
                      the prompt; this visual twin must not announce it again. -->
                 <span class="prompt-chip" aria-hidden="true" [style.left.px]="prompt.x" [style.top.px]="prompt.y">{{ prompt.text }}</span>
+            }
+            @if (!walk() && nameChip(); as name) {
+                <!-- The piece the cursor is on, over its top. The docked
+                     editor already says it (its "On:" line); this is that
+                     line's visual twin, and is never read a second time. -->
+                <span class="prompt-chip name-chip" aria-hidden="true" [style.left.px]="name.x" [style.top.px]="name.y">{{ name.text }}</span>
             }
             <div class="stage-tools" role="group" [attr.aria-label]="t('story.home.view3d.camera.label')">
                 @for (button of visibleCameraButtons(); track button.command) {
@@ -343,6 +363,10 @@ export class Home3dViewComponent {
     });
     /** Set only when its text or its whole-px spot moves: a new value is a change-detection pass. */
     protected readonly promptChip = signal<{ text: string; x: number; y: number } | null>(null);
+    /** The editor's twin of the prompt chip: the name of the piece the cursor is on, empty-handed. Set as sparingly. */
+    protected readonly nameChip = signal<{ text: string; x: number; y: number } | null>(null);
+    /** What `nameChip` was last worded from, so a still frame does not word it again. */
+    private nameSaid: { key: string; lang: string; text: string } | null = null;
     private readonly walkPosition = signal('');
     /** What `walkPosition` was last worded from, so a still frame does not word it again. */
     private walkSaid: { x: number; y: number; prompt: string | null; lang: string } | null = null;
@@ -360,13 +384,18 @@ export class Home3dViewComponent {
         if (!room || this.walk()) return null;
         const cell = this.editor.cursor();
         const def = this.editor.heldDef();
-        if (!def) return { rect: home3dCursorRect(room, cell, 1, 1), valid: true, ghost: null };
+        if (!def) {
+            // A pointer: the whole footprint of the piece it is on (2D's).
+            const { rect, cells, instanceId } = home3dEmptyHandCursor(room, cell);
+            return { rect, cells, target: instanceId, valid: true, ghost: null };
+        }
         const rot = this.editor.rot() as PlacedItem['rot'];
         const size = rotatedFootprint(def, rot);
         const candidate: PlacedItem = { instanceId: 'home-3d-ghost', furnitureId: def.id, x: cell.x, y: cell.y, rot, layer: def.layer };
         const piece = home3dPiece(room, candidate);
         return {
             rect: home3dCursorRect(room, cell, size.w, size.h),
+            cells: { x: cell.x, y: cell.y, w: size.w, h: size.h },
             valid: this.editor.validity()?.ok !== false,
             ghost: piece ? { piece, art: home3dFurnitureArt(piece.sheet, piece.animated, this.lookup) } : null,
         };
@@ -388,6 +417,19 @@ export class Home3dViewComponent {
     private readonly highlighted = computed<string | null>(() => {
         if (this.walk() || this.editor.heldDef()) return null;
         return this.pointedPiece() ?? this.editor.itemUnderCursor()?.instanceId ?? null;
+    });
+
+    /**
+     * What the name chip names: the piece under the editor's cursor, with
+     * empty hands — the one the outline snapped to and the docked editor's
+     * "On:" line names — and the top of it as drawn, world units.
+     */
+    private readonly namedPiece = computed(() => {
+        const room = this.editor.room();
+        const item = !room || this.walk() || this.editor.heldDef() ? undefined : this.editor.itemUnderCursor();
+        const def = item ? getFurnitureDef(item.furnitureId) : undefined;
+        const piece = room && item && def ? home3dPiece(room, item) : null;
+        return piece && def ? { nameKey: def.nameKey, top: home3dPieceTop(piece) } : null;
     });
 
     private readonly quality = computed<ThreeQuality>(() => {
@@ -518,7 +560,10 @@ export class Home3dViewComponent {
                     // Built once a tick (`PlotScene.home3dFrame`), and shared
                     // by the camera, the prompt chip and the actors.
                     frame: () => this.overlay.roomFrame(),
-                    framed: frame => this.updateWalkFrame(frame),
+                    framed: frame => {
+                        this.updateWalkFrame(frame);
+                        this.updateNameChip();
+                    },
                     camera,
                     onContextLost: () => this.interrupt(),
                     // A throwing frame stopped the loop: report it, then the
@@ -732,6 +777,30 @@ export class Home3dViewComponent {
         this.promptChip.set({ text: prompt.text, x: chipX, y: chipY });
     }
 
+    /**
+     * The name chip, over the top of the piece the cursor is on, where the
+     * camera draws it this frame. Whole px, and set only when its words or
+     * its spot change, as the prompt chip is.
+     */
+    private updateNameChip(): void {
+        const named = this.namedPiece();
+        const canvas = this.canvas().nativeElement;
+        const at = named && this.scene ? this.scene.toCanvas(named.top, canvas.clientWidth, canvas.clientHeight) : null;
+        if (!named || !at) {
+            this.nameChip.set(null);
+            return;
+        }
+        const lang = this.trans.getCurrentLang();
+        const said = this.nameSaid;
+        const text = said?.key === named.nameKey && said.lang === lang ? said.text : this.t(named.nameKey);
+        this.nameSaid = { key: named.nameKey, lang, text };
+        const x = Math.round(at.x);
+        const y = Math.round(at.y);
+        const chip = this.nameChip();
+        if (chip?.text === text && chip.x === x && chip.y === y) return;
+        this.nameChip.set({ text, x, y });
+    }
+
     /** Is this surface the thing input is for (no prompt raised over it)? */
     private driving(): boolean {
         return this.walk() ? !this.dialogs.hasOpenDialogs() : this.dialogs.drivesInput(this.host.nativeElement);
@@ -845,7 +914,7 @@ export class Home3dViewComponent {
                     camera: this.scene?.cameraState() ?? null,
                     lighting: this.scene?.lighting() ?? null,
                     ...(this.scene?.counts() ?? { furniture: 0, cards: 0, boxes: 0, floorDecals: 0, wallDecals: 0, residents: 0, residentsShown: 0 }),
-                    ...(this.scene?.drawn() ?? { instanceIds: [], cursorCrossed: false, ghost: false, highlighted: null }),
+                    ...(this.scene?.drawn() ?? { instanceIds: [], cursorCrossed: false, ghost: false, highlighted: null, seeThrough: [] }),
                 };
             },
             /** Where cell (x, y)'s centre is on screen, client px — so a spec clicks the room as a player does. */

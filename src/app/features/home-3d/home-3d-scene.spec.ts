@@ -17,6 +17,7 @@ import type { Home3dArt, Home3dImageArt } from './home-3d-art';
 import { Home3dCursor } from './home-3d-cursor';
 import {
     home3dCursorRect,
+    home3dEmptyHandCursor,
     home3dPiece,
     home3dPieces,
     home3dShell,
@@ -1220,6 +1221,312 @@ describe('Home3dScene — a failure never strands the renderer', () => {
         } finally {
             buildCursor.mockRestore();
             roomDispose.mockRestore();
+        }
+    });
+});
+
+/**
+ * Selection and depth cues in the editor's stage camera: the empty-handed
+ * cursor snaps to the piece it is on, a piece in hand shows where it lands
+ * (shadow, fill, drop line), and what stands in the way goes see-through.
+ */
+describe('Home3dCursor — selection and depth cues', () => {
+    /** The registry's 2 x 1 bench (`itemAt` reads the registry): turned once it is 1 x 2, so a snap that ignored the turn would show. */
+    const BENCH = getFurnitureDef('bench')!;
+    const bench: PlacedItem = { instanceId: 'bench-1', furnitureId: BENCH.id, x: 5, y: 2, rot: 1, layer: BENCH.layer };
+    const BENCH_ROOM: RoomLayout = { ...ROOM, placed: [...ROOM.placed, bench] };
+    /** A vase on the registry's table (a box, with a real top): a tabletop piece. */
+    const TABLE: PlacedItem = { instanceId: 'table-1', furnitureId: 'table', x: 4, y: 2, rot: 0, layer: 'object' };
+    const TABLE_ROOM: RoomLayout = { ...ROOM, placed: [TABLE] };
+    const vaseDef = Object.values(FURNITURE_REGISTRY).find(def => def.layer === 'surface' && !def.placeholder)!;
+    const vase = home3dPiece(TABLE_ROOM, { instanceId: 'home-3d-ghost', furnitureId: vaseDef.id, x: TABLE.x, y: TABLE.y, rot: 0, layer: 'surface' })!;
+
+    function within(c: Home3dCursor, prefix: string): THREE.Mesh[] {
+        const out: THREE.Mesh[] = [];
+        c.group.traverse(child => {
+            if (child.name.startsWith(prefix)) out.push(child as THREE.Mesh);
+        });
+        return out;
+    }
+
+    it('with empty hands, outlines the whole footprint of the piece under the cursor, turned as it stands', () => {
+        // The bench's second cell: the outline is the bench, not that cell.
+        expect(BENCH.footprint).toEqual({ w: 2, h: 1 });
+        const snapped = home3dEmptyHandCursor(BENCH_ROOM, { x: 5, y: 3 });
+        expect(snapped.instanceId).toBe(bench.instanceId);
+        expect(snapped.cells).toEqual({ x: 5, y: 2, w: 1, h: 2 });
+        expect(snapped.rect).toEqual(home3dCursorRect(BENCH_ROOM, { x: 5, y: 2 }, 1, 2));
+        const c = new Home3dCursor(BENCH_ROOM, textures());
+        c.set({ rect: snapped.rect, cells: snapped.cells, target: snapped.instanceId, valid: true, ghost: null });
+        c.frame(0.01, 0);
+        const [front, back, left, right] = within(c, 'home-3d-cursor-line:');
+        const { rect } = snapped;
+        expect(rect.u1 - rect.u0).toBeCloseTo(HOME_3D.cellWorld, 12);
+        expect(rect.v1 - rect.v0).toBeCloseTo(2 * HOME_3D.cellWorld, 12);
+        expect(front.position.z).toBeCloseTo(rect.v0, 12);
+        expect(back.position.z).toBeCloseTo(rect.v1, 12);
+        expect(left.position.x).toBeCloseTo(rect.u0, 12);
+        expect(right.position.x).toBeCloseTo(rect.u1, 12);
+        // Bare floor: the one cell, no piece.
+        expect(home3dEmptyHandCursor(BENCH_ROOM, { x: 7, y: 5 })).toEqual({
+            rect: home3dCursorRect(BENCH_ROOM, { x: 7, y: 5 }, 1, 1),
+            cells: { x: 7, y: 5, w: 1, h: 1 },
+            instanceId: null,
+        });
+        // A wall piece outlines on the wall's face.
+        const wall = ROOM.placed.find(placed => placed.furnitureId === wallDef.id)!;
+        expect(home3dEmptyHandCursor(ROOM, wall)).toMatchObject({ rect: { surface: 'wall' }, instanceId: wall.instanceId });
+        c.dispose();
+    });
+
+    it('lights the snapped piece\'s own mesh and no other', () => {
+        const room = new Home3dRoom(home3dShell(BENCH_ROOM), home3dPieces(BENCH_ROOM, fixtureDefs), {
+            floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null,
+        }, textures());
+        const meshes = () => ['home-3d-card:', 'home-3d-turnaround:', 'home-3d-box:', 'home-3d-floor:', 'home-3d-wall:'].flatMap(prefix => named(room, prefix));
+        const before = new Map(meshes().map(mesh => [mesh, (mesh.material as THREE.MeshBasicMaterial).color.getHex()]));
+        room.setHighlight(home3dEmptyHandCursor(BENCH_ROOM, { x: 5, y: 3 }).instanceId);
+        const changed = meshes().filter(mesh => (mesh.material as THREE.MeshBasicMaterial).color.getHex() !== before.get(mesh));
+        expect(changed.map(mesh => mesh.userData['instanceId'])).toEqual([bench.instanceId]);
+        const colour = (changed[0].material as THREE.MeshBasicMaterial).color;
+        expect(colour.equals(new THREE.Color(BENCH.tint).multiplyScalar(HOME_3D.highlight.brighten))).toBe(true);
+        room.dispose();
+    });
+
+    it('casts the ghost\'s contact shadow where the placed piece would cast it', () => {
+        const c = new Home3dCursor(ROOM, textures());
+        const piece = home3dPiece(ROOM, { ...item(CARD.id, 3, 3), instanceId: 'home-3d-ghost' }, fixtureDefs)!;
+        if (piece.kind !== 'card' || !piece.shadow) throw new Error('fixture card casts a shadow');
+        expect(c.ghostShadow).toBeNull();
+        c.set({ rect: home3dCursorRect(ROOM, { x: 3, y: 3 }, 1, 1), valid: true, ghost: { piece, art: null } });
+        c.frame(0.01, 0);
+        const shadow = c.ghostShadow!;
+        expect(shadow.position.x).toBeCloseTo(piece.shadow.x, 12);
+        expect(shadow.position.y).toBe(HOME_3D.floorLift.shadow);
+        expect(shadow.position.z).toBeCloseTo(piece.shadow.z, 12);
+        expect(shadow.scale.x).toBeCloseTo(piece.shadow.w, 12);
+        expect(shadow.scale.z).toBeCloseTo(piece.shadow.d, 12);
+        expect((shadow.material as THREE.MeshBasicMaterial).opacity).toBe(HOME_3D.shadowAlpha);
+        // On the floor, it has no drop line.
+        expect(c.dropLine).toBeNull();
+        // Empty hands: no ghost, no shadow.
+        c.set({ rect: home3dCursorRect(ROOM, { x: 3, y: 3 }, 1, 1), valid: true, ghost: null });
+        expect(c.ghostShadow).toBeNull();
+        c.dispose();
+    });
+
+    it('fills the footprint solid where it fits and striped where it is refused — a shape and a colour apart', () => {
+        const c = new Home3dCursor(ROOM, textures());
+        const piece = home3dPiece(ROOM, { ...item(CARD_TABLE.id, 2, 3), instanceId: 'home-3d-ghost' }, fixtureDefs)!;
+        const rect = home3dCursorRect(ROOM, { x: 2, y: 3 }, 2, 2);
+        c.set({ rect, valid: true, ghost: null });
+        expect(c.fillMesh).toBeNull();
+        c.set({ rect, valid: true, ghost: { piece, art: null } });
+        const fits = c.fillMesh!;
+        const fitsMaterial = fits.material as THREE.MeshBasicMaterial;
+        c.set({ rect, valid: false, ghost: { piece, art: null } });
+        c.frame(0.01, 0);
+        const blocked = c.fillMesh!;
+        const blockedMaterial = blocked.material as THREE.MeshBasicMaterial;
+        // The same mesh, over the footprint: its material is the verdict.
+        expect(blocked).toBe(fits);
+        expect(blocked.position.x).toBeCloseTo((rect.u0 + rect.u1) / 2, 12);
+        expect(blocked.scale.x).toBeCloseTo(rect.u1 - rect.u0, 12);
+        expect(blocked.scale.z).toBeCloseTo(rect.v1 - rect.v0, 12);
+        // Colour: the 2D editor's two.
+        expect(fitsMaterial.color.getHex()).toBe(HOME_3D.cursor.fill.fits.colour);
+        expect(blockedMaterial.color.getHex()).toBe(HOME_3D.cursor.fill.blocked.colour);
+        // Shape: solid, against stripes, `stripesPerCell` to a cell.
+        expect(fitsMaterial.map).toBeNull();
+        expect(blockedMaterial.map).toBeInstanceOf(THREE.DataTexture);
+        expect(blockedMaterial.map!.repeat.x).toBeCloseTo(2 * HOME_3D.cursor.fill.stripesPerCell, 12);
+        const texels = (blockedMaterial.map as THREE.DataTexture).image.data as Uint8Array;
+        const alphas = new Set(Array.from({ length: texels.length / 4 }, (_, i) => texels[i * 4 + 3]));
+        expect(alphas).toEqual(new Set([0, 255]));
+        // Translucent, over the room, under the ghost and the outline — and the cross stays.
+        for (const material of [fitsMaterial, blockedMaterial]) {
+            expect(material.transparent).toBe(true);
+            expect(material.opacity).toBeLessThan(1);
+            expect(material.depthTest).toBe(false);
+        }
+        expect(blocked.renderOrder).toBeLessThan(c.ghostMesh!.renderOrder);
+        expect(c.crossed).toBe(true);
+        c.dispose();
+    });
+
+    it('hangs a thin drop line from a wall or tabletop piece to the floor', () => {
+        const c = new Home3dCursor(ROOM, textures());
+        const wall = home3dPiece(ROOM, { ...item(wallDef.id, 4, 0), instanceId: 'home-3d-ghost' })!;
+        if (wall.kind !== 'wall') throw new Error('a wall piece');
+        c.set({ rect: home3dCursorRect(ROOM, { x: 4, y: 0 }, 1, 1), valid: true, ghost: { piece: wall, art: null } });
+        c.frame(0.01, 0.35);
+        const line = c.dropLine!;
+        const bottom = wall.y - wall.h / 2;
+        expect(bottom).toBeGreaterThan(0);
+        // Down the wall's face, from the piece's bottom edge to the floor, unturned.
+        expect(line.position.x).toBeCloseTo(wall.x, 12);
+        expect(line.position.y).toBeCloseTo(bottom / 2, 12);
+        expect(line.scale.y).toBeCloseTo(bottom, 12);
+        expect(line.rotation.y).toBe(0);
+        // Thin: `dropLinePx` CSS px.
+        expect(line.scale.x).toBeCloseTo(HOME_3D.cursor.dropLinePx * 0.01, 12);
+        expect((line.material as THREE.MeshBasicMaterial).depthTest).toBe(false);
+
+        // A vase on the table: from its feet, turned to the view plane like its card.
+        if (vase.kind !== 'card' || !vase.surface) throw new Error('a tabletop card');
+        expect(vase.y).toBeGreaterThan(0);
+        c.set({ rect: home3dCursorRect(ROOM, TABLE, 1, 1), valid: true, ghost: { piece: vase, art: null } });
+        c.frame(0.01, 0.35);
+        expect(c.dropLine!.position.y).toBeCloseTo(vase.y / 2, 12);
+        expect(c.dropLine!.scale.y).toBeCloseTo(vase.y, 12);
+        expect(c.dropLine!.rotation.y).toBe(0.35);
+        c.dispose();
+    });
+
+    it('keeps the draw-call budget: the cues are a fixed set of meshes over the cursor\'s own two planes', () => {
+        const c = new Home3dCursor(ROOM, textures());
+        const card = home3dPiece(ROOM, { ...item(CARD.id, 3, 3), instanceId: 'home-3d-ghost' }, fixtureDefs)!;
+        const draws = () => {
+            let calls = 0;
+            c.group.traverseVisible(object => {
+                if (object instanceof THREE.Mesh) calls++;
+            });
+            return calls;
+        };
+        const before = new Set<THREE.Object3D>();
+        c.group.traverse(object => before.add(object));
+        // The worst case: refused (the cross), a tabletop piece (its drop
+        // line) — 4 edges and 2 strokes, two-tone, the ghost, the fill and the line.
+        c.set({ rect: home3dCursorRect(ROOM, TABLE, 1, 1), valid: false, ghost: { piece: vase, art: null } });
+        c.frame(0.01, 0);
+        expect(draws()).toBe(12 + 1 + 1 + 2);
+        // A floor piece that fits: the outline, the ghost, its fill and its shadow.
+        c.set({ rect: home3dCursorRect(ROOM, { x: 3, y: 3 }, 1, 1), valid: true, ghost: { piece: card, art: null } });
+        c.frame(0.01, 0);
+        expect(draws()).toBe(8 + 1 + 1 + 1);
+        // Empty hands: the outline alone, as before.
+        c.set({ rect: home3dCursorRect(ROOM, { x: 3, y: 3 }, 1, 1), valid: true, ghost: null });
+        c.frame(0.01, 0);
+        expect(draws()).toBe(8);
+        // No mesh was made along the way but the ghosts, and the fill lies on the outline's geometry.
+        const added: THREE.Object3D[] = [];
+        c.group.traverse(object => {
+            if (!before.has(object)) added.push(object);
+        });
+        expect(added).toEqual([]);
+        const fill = within(c, 'home-3d-cursor-fill')[0];
+        const line = within(c, 'home-3d-cursor-line:')[0];
+        expect(fill.geometry).toBe(line.geometry);
+        c.dispose();
+    });
+});
+
+describe('Home3dScene — see-through occluders in the editor', () => {
+    const art = { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null };
+    /** Low over the floor, from the open front: what stands in front of a cell hides it. */
+    const pose = { az: 0, polar: 1.3, dist: 6 };
+    const front: PlacedItem = { instanceId: 'front-table', furnitureId: 'table', x: 3, y: 4, rot: 0, layer: 'object' };
+    const behind: PlacedItem = { instanceId: 'behind-table', furnitureId: 'table', x: 3, y: 1, rot: 0, layer: 'object' };
+    const layout: RoomLayout = { ...ROOM, placed: [front, behind] };
+
+    function running() {
+        let callback: FrameRequestCallback | undefined;
+        let now = 0;
+        const raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(next => {
+            callback = next;
+            return 1;
+        });
+        const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined);
+        const scene = new HeadlessHome3dScene(document.createElement('canvas'), layout, {
+            camera: { step: () => pose },
+            resolveAssetUrl: path => path,
+            onContextLost: vi.fn(),
+            onFrameError: vi.fn(),
+            art,
+        });
+        scene.start();
+        const material = (id: string) =>
+            (scene as unknown as { room: Home3dRoom }).room.standingPieces().get(id)!.material as THREE.MeshBasicMaterial;
+        return {
+            scene,
+            material,
+            tick: () => callback!((now += 16)),
+            done: () => {
+                scene.dispose();
+                raf.mockRestore();
+                cancel.mockRestore();
+            },
+        };
+    }
+
+    const at = (cell: { x: number; y: number }) => {
+        const { rect, cells, instanceId } = home3dEmptyHandCursor(layout, cell);
+        return { rect, cells, target: instanceId, valid: true, ghost: null };
+    };
+
+    it('fades what stands between the camera and the cursor, and restores it when the cursor moves on or goes', () => {
+        const { scene, material, tick, done } = running();
+        try {
+            tick();
+            expect(scene.drawn().seeThrough).toEqual([]);
+            // Bare floor between the two tables: the front one is in the way.
+            scene.setCursor(at({ x: 3, y: 3 }));
+            tick();
+            expect(scene.drawn().seeThrough).toEqual([front.instanceId]);
+            const faded = material(front.instanceId);
+            expect(faded.transparent).toBe(true);
+            expect(faded.opacity).toBe(HOME_3D.seeThrough.opacity);
+            expect(faded.depthWrite).toBe(false);
+            // The cut is the same texels: alpha times opacity against a scaled test.
+            expect(faded.alphaTest).toBeCloseTo(0.5 * HOME_3D.seeThrough.opacity, 12);
+            expect(material(behind.instanceId).opacity).toBe(1);
+            // On the front table itself: it is the subject, never in the way.
+            scene.setCursor(at({ x: 4, y: 5 }));
+            tick();
+            expect(scene.drawn().seeThrough).toEqual([]);
+            expect(material(front.instanceId).opacity).toBe(1);
+            // Back between them, then no cursor (the editor closed, or walk
+            // mode): opaque again at once, without waiting for a frame.
+            scene.setCursor(at({ x: 3, y: 3 }));
+            tick();
+            expect(scene.drawn().seeThrough).toEqual([front.instanceId]);
+            scene.setCursor(null);
+            const restored = material(front.instanceId);
+            expect(scene.drawn().seeThrough).toEqual([]);
+            expect(restored.transparent).toBe(false);
+            expect(restored.opacity).toBe(1);
+            expect(restored.depthWrite).toBe(true);
+            expect(restored.alphaTest).toBe(0.5);
+            tick();
+            expect(scene.drawn().seeThrough).toEqual([]);
+        } finally {
+            done();
+        }
+    });
+
+    it('keeps a faded piece faded through a re-draw, and adds no draw call', () => {
+        const { scene, tick, done } = running();
+        try {
+            scene.setCursor(at({ x: 3, y: 3 }));
+            tick();
+            const room = (scene as unknown as { room: Home3dRoom }).room;
+            const meshes = () => {
+                let count = 0;
+                room.group.traverseVisible(object => {
+                    if (object instanceof THREE.Mesh) count++;
+                });
+                return count;
+            };
+            const drawn = meshes();
+            room.setSeeThrough(new Set());
+            expect(meshes()).toBe(drawn);
+            tick();
+            // A swatch rebuilds the shell: the new room's front table is faded by the next frame.
+            scene.showRoom(layout, art, 'another-swatch');
+            tick();
+            expect(scene.drawn().seeThrough).toEqual([front.instanceId]);
+        } finally {
+            done();
         }
     });
 });

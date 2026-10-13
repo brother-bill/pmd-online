@@ -42,11 +42,35 @@ export const HOME_3D = {
      * white, inside a 2 px black band, so it holds against a light floor
      * and a dark one alike — and a refused cell crosses it out, so the
      * verdict is never colour alone. `ghostOpacity` is the held piece's card.
+     *
+     * With a piece in hand the outline is FILLED, as the 2D editor's is
+     * (`plot.scene.ts`, the same two colours): solid green where it fits, red
+     * diagonal stripes where it is refused, `stripesPerCell` to a cell. The
+     * stripes are the shape that tells the two apart without the colour
+     * (WCAG 1.4.1), beside the cross. The ghost casts a contact shadow
+     * (`HOME_3D.shadowAlpha`, the room's own), and a wall or tabletop piece,
+     * which casts none, hangs a `dropLinePx` two-tone line to the floor.
      */
     cursor: {
         linePx: 2,
         lift: 0.01,
         ghostOpacity: 0.6,
+        fill: {
+            fits: { colour: 0x8fe08f, opacity: 0.3 },
+            blocked: { colour: 0xff9a8f, opacity: 0.5 },
+            stripesPerCell: 3,
+        },
+        dropLinePx: 1,
+    },
+    /**
+     * See-through occluders: while the editor is up, a standing piece
+     * between the camera and the cursor's footprint (or the ghost) is drawn
+     * at `opacity`, and opaque again once it is not. Never in walk mode.
+     * Above zero and no animation — it snaps, so reduced motion has
+     * nothing to turn off.
+     */
+    seeThrough: {
+        opacity: 0.35,
     },
     /**
      * The selection highlight: the piece a click or Lift would take (the one
