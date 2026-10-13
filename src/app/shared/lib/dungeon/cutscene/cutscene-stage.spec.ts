@@ -169,3 +169,16 @@ describe('CutsceneStage coats', () => {
         expect(loadPokemon).toHaveBeenCalledTimes(2);
     });
 });
+
+describe('StageActor.fadeTo', () => {
+    it('fades the body to the alpha asked and the shadow to half of it, over the time asked', async () => {
+        const { fake, stage } = makeStage();
+        const actor = (await stage.spawn(CAST, { x: 0, y: 0 }))!;
+        const before = fake.tweenCalls.length;
+        await actor.fadeTo(0.8, 300);
+
+        expect(actor.sprite.alpha).toBe(0.8);
+        expect(actor.shadow.alpha).toBeCloseTo(0.4);
+        expect(fake.tweenCalls.slice(before).map(t => t['duration'])).toEqual([300, 300]);
+    });
+});
