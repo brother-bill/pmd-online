@@ -8,6 +8,9 @@
     This is a SEPARATE REPOSITORY, and AGENTS.md discovery stops at its .git —
     so the superproject's copy never reaches an agent working here. That is why
     the shared rules are duplicated into this file rather than linked.
+
+    This repository is public, so the source's internal-only sections (the
+    superproject's operations: hosts, secrets, CI and the fleet) are omitted.
 -->
 
 # Singularity Monorepo
@@ -51,21 +54,25 @@ Codex) is a **generated** full copy: `pnpm run agents:generate`.
   (`PROJECT_DOC_MAX_BYTES` in `apps/fleet-runner/src/drivers/codex.ts`), since
   an operator's `config.toml` reaches no fleet job.
 
-**When something really is driver-specific, mark it — do not fork the
-document.** Two markers are honoured:
+**Mark driver-specific or internal blocks — do not fork the document.**
+Three markers are honoured:
 
 ```markdown
 <!-- claude-only -->
-Dropped from AGENTS.md. For things a Codex agent cannot act on at all.
+Dropped from AGENTS.md: things a Codex agent cannot act on.
 <!-- /claude-only -->
 
 <!-- codex-only -->
-Kept in AGENTS.md. Visible to Claude in this file — the marker says to skip it.
+Kept in AGENTS.md; Claude, reading it here, skips it.
 <!-- /codex-only -->
+
+<!-- internal-only -->
+Ops (hosts, secrets, runners, fleet), never code/DoD/test/commit/migration
+rules. Dropped from public submodules' copies (pmd-online: `public: true`).
+<!-- /internal-only -->
 ```
 
-Each marker must be alone on its line; inside a fenced code block, like the
-one above, it is text. Mistyped or unbalanced markers fail the generator.
+Markers stand alone on a line, are text in a fence, and must balance.
 
 ## Architecture
 - **Type**: Monorepo (Turborepo)
@@ -364,129 +371,7 @@ triggers an install).
   other terminal state. The board's "Waiting on you" shows what is stuck
   behind each unapproved job.
 
-## Lane Ownership and Multi-Team Architecture
-
-The repo hosts several products, split into **lanes**, enforced by **git
-submodules + repo-level GitHub permissions**, not CODEOWNERS.
-
-### Why submodules instead of CODEOWNERS
-
-This GitHub plan does not enforce branch protection on private repos, so
-CODEOWNERS is a hint. A lane in its own repo gives its owner Admin there and
-only **Read** here, so they cannot push outside it.
-
-### Lanes
-
-| Lane | Storage | Owner role on singularity | Owner role on submodules |
-|---|---|---|---|
-| Tahatime | Some paths in singularity directly + `apps/api-time`, `apps/pmd-online` (submodules) + `infra/tahatime/` (gitignored) | `@brother-bill` (Admin) | `@brother-bill` (Admin) |
-| Apexbio | Three submodules: `apps/apexbio`, `apps/apexbio-api`, `libs/apexbio-contracts` + `infra/apexbio/` (gitignored) | `@APEXBIO67` (Read) | `@APEXBIO67` (Admin) |
-
-`@APEXBIO67`'s Read on singularity is load-bearing: no push to any branch
-here, no `libs/` change outside their own `libs/apexbio-contracts` submodule,
-no `workflow_dispatch` from the Actions tab, no access to its secrets.
-
-### Lane storage: submodule-based vs in-repo
-
-- **Submodule-based** (apexbio): code in separate repos; members are Admin
-  there and Read here, which is the enforcement.
-- **In-repo** (tahatime, historical): code in this tree plus submodules.
-  Contributors need Write here, which reaches every path, so **the boundary is
-  trust-based**.
-
-**Prefer submodule-based for any new lane**: create its repos and run the
-bootstrap scripts (`scripts/bootstrap-*.sh`), which support only that. If you
-must add an in-repo lane (the work is shared with the owner and Write here is
-acceptable), set it up by hand, document the deviation in the Lanes table,
-and remember its boundary is honor-system only.
-
-### How they deploy without Write access
-
-Their submodule CI fires `workflow_dispatch` here with a fine-grained PAT
-(`Actions: write` on singularity only, no code push), stored as a secret in
-each submodule repo. The deploy runs here with singularity's `GITHUB_TOKEN`
-and the `apexbio-prod` Environment.
-
-### Root task scoping
-
-Root `build`, `lint`, `test`, `test:coverage` and `test:e2e` cover the
-**tahatime lane only**; each lane runs its own gates in its own repo
-([why](../../guidelines/history/project-incidents.md#2026-09-03-root-lint-crossed-lanes)). The
-apexbio packages need that lane's codegen: its `pnpm run generate`, then
-`pnpm run build:all`. `lint:all` crosses lanes on purpose. (`test:all` means
-lint + test + build for the tahatime lane.)
-
-### Submodule pointer policy
-
-Pointers are **not** auto-synced to submodule HEAD. Whether an unbumped
-pointer matters depends on the submodule:
-
-| Submodule | The deploy ships | Unbumped pointer matters? |
-|---|---|---|
-| `apps/api-time` | **the recorded SHA** (`deploy-backend.yml`, `deploy-frontends.yml`) | **Yes** |
-| `apps/pmd-online` | **the recorded SHA** (its site path, `deploy-sites.yml`; not `deploy-frontends.yml`) | **Yes** |
-| `apps/apexbio-api` | `main` HEAD at deploy time | No |
-
-**For the tahatime lane, singularity's history IS the deployment manifest.**
-After merging into `apps/api-time` or `apps/pmd-online`, bump the pointer in a
-follow-up commit at once, or the next deploy ships the previous submodule
-commit (a frontend ahead of its backend). Only the apexbio lane has loose
-pointers, because its deploy re-resolves `main`.
-
-### pnpm workspace isolation (lane deps)
-
-Submodules isolate code; the `pnpm-workspace.yaml` `packages` globs (not a
-package.json `workspaces` array) isolate dependency graphs. Exclude **per
-app**, only apps whose graph diverges or churns against the shared tree; an
-aligned app stays a member.
-
-- `packages` globs `apps/*` + `libs/*`, which absorbs every checked-out
-  submodule, and **negates `apps/apexbio-api`** (even when checked out), or its
-  install would rewrite the root `pnpm-lock.yaml`, which a Read-only lane
-  cannot commit.
-- An excluded app is its **own install root** (own committed lockfile,
-  `pnpm install --frozen-lockfile` in its directory) and consumes libs through
-  **`file:` links** (`"file:../../libs/apexbio-contracts"`), so the boundary
-  holds even if the lane is later granted Write.
-- **`apps/apexbio` should be negated too**: it no longer aligns
-  ([why](../../guidelines/history/project-incidents.md#2026-09-03-apexbio-measurement)).
-  Not done, because it changes how that lane installs; coordinate it with them.
-- Libs stay in the root workspace, one lockfile, version-aligned.
-
-For a new lane, add a `!apps/<app>` negation for each app to isolate, and
-wire its libs with `file:`.
-
-### Rules
-
-- **`libs/` is read-only to non-maintainers.** Shared library changes need a PR
-  to the maintainer (`@brother-bill`). `libs/apexbio-contracts` is the apexbio
-  lane's own submodule, not a carve-out.
-- **No cross-app imports.** Apexbio code MUST NOT `import` from any tahatime
-  app (`apps/api-time`, `apps/tt-budget`, …), and vice versa. Shared code goes
-  in `libs/`.
-- **Infra is per-lane.** Each lane has its own `infra/<lane>/` (gitignored):
-  docker-compose, nginx, tunnel config and SSH key. No cross-lane key sharing,
-  even on the same Hetzner account; each lane's deploy keypair is scoped to its
-  own VPS.
-- **Actions secrets are scoped via Environments** (`tahatime-prod`,
-  `apexbio-prod`), each holding only its lane's; workflows reference
-  `environment: <lane>-prod`.
-
-### Adding a new lane
-
-Start with [`onboarding/README.md`](../../guidelines/onboarding/README.md), which also routes
-adding a contributor to an existing lane or a single-submodule contractor; the
-apexbio-style
-case is [`onboarding/new-lane.md`](../../guidelines/onboarding/new-lane.md): create three
-submodule repos, add the new dev as Admin there and Read here, scaffold,
-register the submodules, set up the deploy PAT and Environment, hand off the
-infra bundle.
-
 ## Fleet system
-
-The control plane (runners, capabilities, agent jobs, approvals, auto-merge,
-deploys) is documented in [`fleet/README.md`](../../guidelines/fleet/README.md). Read it before
-changing `apps/fleet-runner` or `apps/api-time/src/app-modules/fleet`.
 
 **Plan first, for every app and lib.** A request of unknown scope, spanning
 systems, or touching a shared lib goes to `fleet plan <ticket>` (**Plan first**
@@ -517,119 +402,12 @@ Deploys, and approval-gated capabilities touching production, are the owner's
 once checks pass; the owner reviews it in the game. The PR lists the art it
 adds or changes.
 
-## Which runner CI uses
-
-No workflow hardcodes a runner; every job reads it from a repository
-variable:
-
-```yaml
-runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}          # CI jobs
-runs-on: ${{ vars.CI_CONTAINER_RUNNER || 'ubuntu-latest' }} # Docker-dependent CI
-runs-on: ${{ vars.CI_DEPLOY_RUNNER || 'ubuntu-latest' }}   # deploy-*.yml
-```
-
-Ordinary CI uses `tahatime-ci`; container CI and deploys stay on GitHub, their
-variables unset.
-Never fall back from `CI_CONTAINER_RUNNER` to `CI_RUNNER`: ordinary CI must
-not need privileged Docker on a shared host. New Docker/service-container jobs
-use the container pool; deploys keep theirs. Labels route work; they are not
-a security boundary ([why](../../guidelines/workflow/ci-privilege-boundary.md)). Copy the
-expression into new workflows, so `grep -rn "runs-on: ubuntu-latest"
-.github/workflows/` stays empty. Runner setup:
-[`workflow/self-hosted-runner.md`](../../guidelines/workflow/self-hosted-runner.md).
-
-## Where CI secrets come from
-
-The tahatime lane's CI credentials live in 1Password, read at run time by
-`.github/actions/load-ci-secrets`, once per tier (`ci`, `ci-release`,
-`ci-deploy`), each with its own read-only token (`OP_SA_TOKEN_CI`, `_RELEASE`,
-`_DEPLOY`), as masked step outputs. A new credential goes into that action's
-catalogue, never a new `secrets.X`; rotating one means editing its 1Password
-item. Loaded values go into one step's `with:` or `env:`, never the job
-environment, `git config` or a file, on the self-hosted runner above all.
-[Design](../../guidelines/workflow/ci-secrets-1password.md). Apexbio's secrets are separate.
-
 ## Guidelines Structure
 
 `guidelines/` holds this file, `update-guidelines.sh`, `frontend/` (with
 `a11y/`, `angular-guides/`), `backend/`, `fleet/`, `platform/`, `workflow/`,
 `onboarding/`, `brobot/`, `marketing/`, `history/` (incidents behind these
 rules) and `archive/` (superseded docs, indexed by its README).
-
-## Prod DB Access (read-only)
-
-Under `claude-prod`, or `codex-prod` with no prompt or `--operator`
-([`workflow/codex-prod.md`](../../guidelines/workflow/codex-prod.md)), `$PROD_RO_DATABASE_URL`
-reaches `tahatime_prod` as `claude_ro`: database-enforced read-only, 30s
-`statement_timeout`, `default_transaction_read_only = on`.
-
-- **Only** use `$PROD_RO_DATABASE_URL` for ad-hoc prod queries; never
-  `$DATABASE_URL` (the app writer DSN) for investigation.
-- If it is unset, tell the user; do **not** fall back to another DSN or guess
-  credentials.
-- Always `LIMIT` exploratory queries; inspect schema (`\d table`,
-  `information_schema`) before `SELECT *`. Prefer one-shot
-  `psql "$PROD_RO_DATABASE_URL" -c "SELECT ... LIMIT 100;"`.
-- Do not attempt writes.
-
-## Prod Logs Access (read-only)
-
-Prod runs on a Hetzner VPS as Docker Compose, reached by the SSH alias
-`tahatime-prod`: `tahatime-backend-1` (API, `[API]` logs),
-`tahatime-worker-1` (BullMQ, `[Worker]`), `tahatime-nginx-1`,
-`tahatime-valkey-1` (cache + queue).
-
-- Always prefer `docker logs` over any code change for investigation, scoped
-  with `--since`, `--tail`, `grep`:
-  ```bash
-  ssh tahatime-prod 'docker logs --since 1h --tail 2000 tahatime-backend-1 2>&1'
-  ssh tahatime-prod 'docker logs --since 30m tahatime-worker-1 2>&1 | grep -iE "error|warn"'
-  ```
-- Never run mutating commands over SSH (`docker restart`, `docker exec`
-  writes, `systemctl`, edits). Propose the mutation; the user runs it.
-- If `ssh tahatime-prod` fails, tell the user; try no other host, IP or
-  credential.
-- **When the API is down**, so are the board and `deploy.api-time`. Point the
-  user at [the break-glass runbook](../../guidelines/fleet/README.md#api-is-down-deploy-or-roll-back-without-the-board)
-  (over `ssh tahatime-prod`: `deploy-api-time.sh --break-glass <tag>`,
-  `--rollback`, `stamp` for a build the fleet was not told about; and the k3s
-  equivalent). It mutates production, so never run it.
-
-## Prod Error Monitoring (Sentry, read-only)
-
-A read-only token is at `~/.config/sentry/token` (`$SENTRY_API_TOKEN` in
-interactive shells only; in a tool subshell use
-`TOKEN="$(cat ~/.config/sentry/token)"`). Org `tahatime-llc`, project
-`tahatime-prod` (`$SENTRY_ORG_SLUG`, `$SENTRY_PROJECT_SLUG`;
-`~/.config/sentry/orgproject`). The logger
-(`apps/api-time/src/logger/logger.service.ts`) fingerprints by message, so
-distinct errors stay distinct issues.
-
-- Use it for "is this new, how often, what's the stack?", not log scraping.
-  ```bash
-  curl -sS -H "Authorization: Bearer $TOKEN" \
-    "https://sentry.io/api/0/projects/tahatime-llc/tahatime-prod/issues/?query=is:unresolved&statsPeriod=24h&limit=20"
-  curl -sS -H "Authorization: Bearer $TOKEN" "https://sentry.io/api/0/issues/<ID>/events/latest/"
-  ```
-  `statsPeriod` is `24h` or `14d`; BullMQ failures are tagged `bullmq.queue`
-  and `bullmq.job_name` by
-  `apps/api-time/src/app-modules/worker/sentry-job-failure.ts`
-  (`query=bullmq.queue:budget`).
-- Never POST/PUT/DELETE; writes (resolving an issue) go through its UI.
-- If the token is missing or `/api/0/organizations/` returns 401, tell the
-  user; do **not** ask for a new one mid-task.
-
-## When to reach for which diagnostic source
-
-| Question | Source |
-|---|---|
-| Stack of an error? New since deploy X? | **Sentry** |
-| What did the worker do at 03:14? | **Docker logs** (Sentry has only errors) |
-| Row state for user X / connection Y / item Z | **Prod RO DB** |
-| Did the cron run / webhook arrive? | **Docker logs**, then **Sentry** |
-
-If Sentry answers it, do not also grep docker logs; if the logs show it, do
-not query the DB to re-confirm.
 
 ## Maintenance
 
