@@ -604,7 +604,11 @@ export class HubWorldScene extends DistrictScene {
             .image(point.x, point.y, 'Sign.None')
             .setAlpha(this.stationForgotten(station) ? 0.55 : 1);
         sign.setDepth(ambientPropDepth(sign.y + sign.displayHeight / 2));
-        this.registerLightingArt({ sprite: sign, kind: 'actor' });
+        // A surface, like the fences and stumps around it: as an actor it
+        // took only the tint and read lighter than they did at night. The
+        // sheet is wood grain with no lettering, so nothing here has to stay
+        // legible; the faded alpha carries into the dusk twin.
+        this.registerLightingArt({ sprite: sign, kind: 'surface' });
     }
 
     /**
@@ -1176,7 +1180,9 @@ export class HubWorldScene extends DistrictScene {
                     .setDisplaySize(16, 16)
                     .setTint(0x8a8a8a)
                     .setDepth(DISTRICT_DEPTHS.prop);
-                this.registerLightingArt({ sprite: state.sign, kind: 'actor' });
+                // A surface for the reason `decorateStation`'s sign is; the
+                // grey above is kept as its base tint under the grade.
+                this.registerLightingArt({ sprite: state.sign, kind: 'surface' });
             }
             if (state.road.signpost) this.createRoadSignpost(state.road.signpost);
         }

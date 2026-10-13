@@ -32,6 +32,7 @@ const methods = PlotScene.prototype as unknown as {
     viewTerrain(): ReturnType<typeof terrainFor>;
     viewStructure(): ReturnType<typeof houseForTier>;
     createStructure(): Promise<void>;
+    createSignpost(): void;
     watchYard(): void;
     mountRoom(): Promise<void>;
     handoffInterior(fade: () => Promise<void>, preserve: () => void, transition: () => Promise<void>): Promise<void>;
@@ -173,6 +174,26 @@ describe('plot lighting lifecycle', () => {
         expect(registrations.mock.calls[1][0]).toMatchObject({
             sprite: sprites[1], windows: HOUSE_LIGHTING.house.openings, emissive: true,
         });
+    });
+
+    it('grades the road sign as a surface, unscaled, standing on its posts', () => {
+        // Owner 2026-10-13: the base's sign stayed in daylight at night.
+        const registrations = vi.fn();
+        let sign!: LightingSpriteFixture;
+        const subject = {
+            anchors: { sign: { x: 340, y: 344 } }, textures: { exists: () => true },
+            add: { image: (x: number, y: number, key: string) => {
+                sign = new LightingSpriteFixture(textureFixture(key, 40, 40)).setPosition(x, y);
+                sign.width = 40; sign.height = 40;
+                return sign;
+            } },
+            registerLightingArt: registrations,
+        };
+        methods.createSignpost.call(subject);
+        expect(registrations).toHaveBeenCalledExactlyOnceWith({ sprite: sign, kind: 'surface' });
+        // NEAREST at 0.6 dropped rows; the frame draws 1:1 with row 28 on the anchor.
+        expect([sign.width, sign.height, sign.scaleX, sign.scaleY]).toEqual([40, 40, 1, 1]);
+        expect([sign.x, sign.y, sign.originX, sign.originY]).toEqual([340, 344, 0.5, 0.7]);
     });
 
     it('watches host layout/house changes and redraws the yard in its new geometry', () => {
