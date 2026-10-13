@@ -98,7 +98,7 @@ plants, dolls, instruments), the front-on `_Front` redraws, and every
 that face the view plane, as Paper Mario's props are, and doc 58 §2.4
 expected exactly that.
 
-## 3. The batch (≤ 250 generations; estimate 74)
+## 3. The batch (≤ 250 generations; operator-corrected planning ceiling 175)
 
 The batch has 22 pieces, ranked worst-first. Rank weighs how badly the
 piece reads, then whether it is indoor and walked past, then size.
@@ -135,20 +135,29 @@ shrink.
 
 **Calls and cost.**
 
-| Call | What | Estimate |
-|---|---|---|
-| front-1x1 | `create-1-direction-object`, 14 pieces × 4 candidates = 56 of 64 slots | 25 |
-| front-2x1 | the same tool, 5 pieces × 8 candidates = 40 slots | 25 |
-| turn-driftwood | 4 views, at the batch 1+2 rate of about 2.85 generations a view | 12 |
-| turn-stumps | 2 pieces × 2 views | 12 |
-| **Total** | | **74** |
+The original audit estimated 74 generations from four logical calls. The
+operator checked the actual API and pipeline on 2026-10-13 before spending:
+a large front grid has 16 candidates, so 40 slots take three calls; the
+turnaround endpoint generates eight views per object, then the game uses the
+four or two views it needs. The corrected conservative plan reserves 175,
+with 75 left for targeted rerolls under the unchanged 250 cap.
 
-That is 148 with one re-roll of every call. The cap is 250, which leaves
-726 or more of the 976 for the rest of the cycle (resets 2026-11-04).
+| Call group | Actual requests | Planning ceiling |
+|---|---:|---:|
+| front-1x1 | 1 (64 candidates; 56 requested) | 25 |
+| front-2x1 | 3 (16 candidates each; 40 requested) | 75 |
+| turn-driftwood | 1 eight-direction object; export S/E/N/W | 25 |
+| turn-stumps | 2 eight-direction objects; export S/E each | 50 |
+| **Baseline total** | **7** | **175** |
 
-The stop rules are in the JSON. In short: run front-1x1 first, and stop to
-re-estimate if it costs over 40. Run the driftwood turnaround before the
-stumps, because it measures the rate the stumps are estimated from.
+The first small call used 15 generations and the first large call used 10.
+The ledger for the complete run records the account-wide before/after delta:
+later front and turnaround windows overlap, so their per-script balance
+changes are not individual call costs. Raw outputs are retained alongside
+fitted candidates; only failed pieces receive targeted rerolls.
+
+The first small call remained below its 40-generation stop threshold.
+No live CDN key has been overwritten or uploaded by this generation run.
 
 **Settings.**
 

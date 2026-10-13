@@ -1,0 +1,53 @@
+{
+  "usage": null,
+  "background_job_id": "0ab1f15b-48c9-48b2-8b98-304aab02395d",
+  "object_id": "2e62aabc-f318-4745-8e78-cc2664391148",
+  "status": "queued",
+  "before": 920.0,
+  "request": {
+    "description": "a wide sanded tree-stump table with a golden ring-marked top, a short bark side and flared roots, one sprig of leaves at the rim; low camera angle, a shallow tabletop strip over the front, feet grounded, transparent background",
+    "view": "low top-down",
+    "style_object_id": "f9120f16-d5b0-426e-a034-49c50f6f5e7f"
+  },
+  "reference": "pipeline/staging/objects/Stump_Table_Indoors.None.png",
+  "canvas": 96,
+  "views": [
+    "S",
+    "E"
+  ],
+  "frameNormalization": [
+    {
+      "view": "S",
+      "rawSize": [
+        97,
+        97
+      ],
+      "bounds": [
+        19,
+        26,
+        80,
+        81
+      ],
+      "canvas": 96,
+      "fit": "trim transparent margin, center horizontally and bottom-align; no resize"
+    },
+    {
+      "view": "E",
+      "rawSize": [
+        97,
+        97
+      ],
+      "bounds": [
+        16,
+        19,
+        82,
+        77
+      ],
+      "canvas": 96,
+      "fit": "trim transparent margin, center horizontally and bottom-align; no resize"
+    }
+  ],
+  "after": 905.0,
+  "observed_account_delta": 0.0,
+  "accountDeltaIncludesConcurrentFrontBatch": true
+}
