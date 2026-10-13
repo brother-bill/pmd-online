@@ -7,7 +7,7 @@ import { Subject } from 'rxjs';
 import { UiOverlayAssetLoaderService } from '../../../../core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
 import { map } from 'rxjs/operators';
 import { MenuOverlayComponent } from '../../menu/menu-overlay/menu-overlay.component';
-import { AssetService } from '../../../../core/services/asset.service';
+import { DREAM_BACK, DREAM_FRONT, dreamLayerBackground } from './dream-layers';
 
 @Component({
     selector: 'app-personality-quiz-overlay',
@@ -159,25 +159,17 @@ import { AssetService } from '../../../../core/services/asset.service';
 })
 export class PersonalityQuizOverlayComponent implements OnInit, OnDestroy {
     private uiOverlayAssetLoaderService = inject(UiOverlayAssetLoaderService);
-    private assetService = inject(AssetService);
 
     private destroy$ = new Subject<void>();
     borderStyle$: Observable<string | null>;
-    dreamBackBgUrl: string;
-    dreamFrontBgUrl: string;
+    /** Drawn in code (`dream-layers.ts`), not fetched. */
+    readonly dreamBackBgUrl = dreamLayerBackground(DREAM_BACK);
+    readonly dreamFrontBgUrl = dreamLayerBackground(DREAM_FRONT);
 
     constructor() {
         this.borderStyle$ = this.uiOverlayAssetLoaderService.borderState$.pipe(
             map(state => state.style),
         );
-
-        // Get asset URLs using the AssetService
-        this.dreamBackBgUrl = `url('${this.assetService.getAssetUrl(
-            'feature/personality-quiz/dreambackloop.png',
-        )}')`;
-        this.dreamFrontBgUrl = `url('${this.assetService.getAssetUrl(
-            'feature/personality-quiz/dreamfrontloop.png',
-        )}')`;
     }
 
     ngOnInit() {

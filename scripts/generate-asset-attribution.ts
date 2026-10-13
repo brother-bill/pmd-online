@@ -143,11 +143,17 @@ for (let offset = 0; offset < tasks.length; offset += 8) {
 rows.sort((a, b) => a.path.localeCompare(b.path, 'en'));
 
 const soundText = await required(`${CDN}/sound/manifest.json`);
+// The manifest groups by game, then kind, but the bucket keeps the jingles in
+// their own folder: `sound/fanfare/<game>/`, not beside the soundtrack (the
+// path `musicTrackPath` resolves for `fanfare/<game>/<file>`). Reading them
+// at `sound/<game>/` recorded all 24 as 404s until 2026-10-13.
+const soundPath = (game: string, kind: string, file: string) =>
+    kind === 'fanfare' ? `sound/fanfare/${game}/${file}` : `sound/${game}/${file}`;
 const sound = JSON.parse(soundText) as Record<string, Record<string, { file: string; title: string }[]>>;
 const audio: { path: string; title: string; kind: string; contributors: { role: string; credit: string }[];
     missingRoles: string[]; evidence: string; metadata?: Record<string, unknown> }[] = Object.entries(sound).flatMap(([game, groups]) =>
     Object.entries(groups).flatMap(([kind, tracks]) => tracks.map(track => ({
-        path: `sound/${game}/${track.file}`, title: track.title, kind,
+        path: soundPath(game, kind, track.file), title: track.title, kind,
         contributors: [], missingRoles: ['composer', 'arranger', 'performer', 'ripper', 'editor', 'encoder'],
         evidence: 'sound/manifest.json',
     })))).sort((a, b) => a.path.localeCompare(b.path, 'en'));

@@ -2473,177 +2473,6 @@
       }
     },
     {
-      "path": "sound/blue_rescue_team/2-10-jingle-new-dungeon.mp3",
-      "title": "Jingle ~ New Dungeon",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/blue_rescue_team/2-11-jingle-new-friend-area.mp3",
-      "title": "Jingle ~ New Friend Area",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/blue_rescue_team/2-12-jingle-information.mp3",
-      "title": "Jingle ~ Information",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/blue_rescue_team/2-13-jingle-evolution.mp3",
-      "title": "Jingle ~ Evolution",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/blue_rescue_team/2-14-jingle-special-item-get.mp3",
-      "title": "Jingle ~ Special Item Get",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/blue_rescue_team/2-15-jingle-evolution-2-unused.mp3",
-      "title": "Jingle ~ Evolution 2 (Unused)",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/blue_rescue_team/2-16-jingle-music-box-unused.mp3",
-      "title": "Jingle ~ Music Box (Unused)",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/blue_rescue_team/2-17-jingle-unknown-jingle-1.mp3",
-      "title": "Jingle ~ Unknown Jingle 1",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/blue_rescue_team/2-18-jingle-unknown-jingle-2.mp3",
-      "title": "Jingle ~ Unknown Jingle 2",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
       "path": "sound/blue_rescue_team/2-2-training-unused-2.mp3",
       "title": "Training (Unused 2)",
       "kind": "music",
@@ -2683,9 +2512,9 @@
       }
     },
     {
-      "path": "sound/blue_rescue_team/2-3-jingle-game-over.mp3",
-      "title": "Jingle ~ Game Over",
-      "kind": "fanfare",
+      "path": "sound/custom/stadium-rave.mp3",
+      "title": "Stadium Rave",
+      "kind": "music",
       "contributors": [],
       "missingRoles": [
         "composer",
@@ -2697,122 +2526,10 @@
       ],
       "evidence": "sound/manifest.json",
       "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/blue_rescue_team/2-4-jingle-dungeon-clear.mp3",
-      "title": "Jingle ~ Dungeon Clear",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/blue_rescue_team/2-5-jingle-level-up.mp3",
-      "title": "Jingle ~ Level Up",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/blue_rescue_team/2-6-jingle-rank-up.mp3",
-      "title": "Jingle ~ Rank Up",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/blue_rescue_team/2-7-jingle-bye-bye.mp3",
-      "title": "Jingle ~ Bye-Bye",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/blue_rescue_team/2-8-jingle-reward.mp3",
-      "title": "Jingle ~ Reward",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/blue_rescue_team/2-9-jingle-new-recruit.mp3",
-      "title": "Jingle ~ New Recruit",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
+        "status": "embedded-tags",
+        "tags": {},
+        "id3Sha256": "e54303d2ffe6b184be161d2dd7283cefc258782d175f94fcc898835e836f5a86",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
       }
     },
     {
@@ -3759,25 +3476,6 @@
         },
         "id3Sha256": "63c288d4babd9eba910c0af11fd80544ec392612f5ce304fde802b419dfbb948",
         "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
-      }
-    },
-    {
-      "path": "sound/explorers_of_sky/1-119-here-comes-team-charm.mp3",
-      "title": "Here Comes Team Charm!",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
       }
     },
     {
@@ -8898,120 +8596,6 @@
       }
     },
     {
-      "path": "sound/explorers_of_sky/2-10-jingle-dungeon-k-o.mp3",
-      "title": "Jingle ~ Dungeon K.O.",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/explorers_of_sky/2-11-jingle-dungeon-clear.mp3",
-      "title": "Jingle ~ Dungeon Clear",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/explorers_of_sky/2-12-jingle-unused-1.mp3",
-      "title": "Jingle ~ Unused 1",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/explorers_of_sky/2-13-jingle-unused-2.mp3",
-      "title": "Jingle ~ Unused 2",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/explorers_of_sky/2-14-jingle-unused-3.mp3",
-      "title": "Jingle ~ Unused 3",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
-      "path": "sound/explorers_of_sky/2-15-jingle-unused-4.mp3",
-      "title": "Jingle ~ Unused 4",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
       "path": "sound/explorers_of_sky/2-2-on-the-beach-at-dusk-alternate-arrangement-unused.mp3",
       "title": "On the Beach at Dusk - Alternate Arrangement (Unused)",
       "kind": "music",
@@ -9184,25 +8768,6 @@
       }
     },
     {
-      "path": "sound/explorers_of_sky/2-6-here-comes-team-charm-alternate-arrangement-unused.mp3",
-      "title": "Here Comes Team Charm! - Alternate Arrangement (Unused)",
-      "kind": "fanfare",
-      "contributors": [],
-      "missingRoles": [
-        "composer",
-        "arranger",
-        "performer",
-        "ripper",
-        "editor",
-        "encoder"
-      ],
-      "evidence": "sound/manifest.json",
-      "metadata": {
-        "status": "cdn-404",
-        "note": "Listed in the captured sound manifest but not served at this path."
-      }
-    },
-    {
       "path": "sound/explorers_of_sky/2-7-team-charm-s-theme-alternate-arrangement-unused.mp3",
       "title": "Team Charm's Theme - Alternate Arrangement (Unused)",
       "kind": "music",
@@ -9328,6 +8893,960 @@
           "TENC": "Rat +_+"
         },
         "id3Sha256": "9f69fe866046b48a69a5f50d89e9536a09342ffe2099c53a6f13f91cce1178d5",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/blue_rescue_team/2-10-jingle-new-dungeon.mp3",
+      "title": "Jingle ~ New Dungeon",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor",
+        "encoder"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Blue Rescue Team (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        "id3Sha256": "1a7be0c4bac9fdc31600101c2967fdf544441f9822c303a42eb6cd325d33692d",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/blue_rescue_team/2-11-jingle-new-friend-area.mp3",
+      "title": "Jingle ~ New Friend Area",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor",
+        "encoder"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Blue Rescue Team (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        "id3Sha256": "b2b249a47f94c984940726115eb281f20fbe92147d132147dc1a870562ac6bd7",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/blue_rescue_team/2-12-jingle-information.mp3",
+      "title": "Jingle ~ Information",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor",
+        "encoder"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Blue Rescue Team (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        "id3Sha256": "08072ba5c7c42f1469a8b6189bfbdae5b3dbe4aeb65d476cad193189b0fb182a",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/blue_rescue_team/2-13-jingle-evolution.mp3",
+      "title": "Jingle ~ Evolution",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor",
+        "encoder"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Blue Rescue Team (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        "id3Sha256": "deca5f50c38aef8bb7b1b5d507c2af4ed8fa026d9df4b9f20591a9203ed3e22c",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/blue_rescue_team/2-14-jingle-special-item-get.mp3",
+      "title": "Jingle ~ Special Item Get",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor",
+        "encoder"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Blue Rescue Team (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        "id3Sha256": "55ccc6c5798fac3cd610ac52ae8e188ec39b572ea20c36fb6611453199af0910",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/blue_rescue_team/2-15-jingle-evolution-2-unused.mp3",
+      "title": "Jingle ~ Evolution 2 (Unused)",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor",
+        "encoder"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Blue Rescue Team (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        "id3Sha256": "8b782314dfacb50e5a30587816b505f1ea94c448a399d1047e28cb012b30c5cc",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/blue_rescue_team/2-16-jingle-music-box-unused.mp3",
+      "title": "Jingle ~ Music Box (Unused)",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor",
+        "encoder"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Blue Rescue Team (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        "id3Sha256": "2f7463aed8f8149f8cb84110c2ce43aaad4fdcedf4a557e0a1369b90c3bfa876",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/blue_rescue_team/2-17-jingle-unknown-jingle-1.mp3",
+      "title": "Jingle ~ Unknown Jingle 1",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor",
+        "encoder"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Blue Rescue Team (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        "id3Sha256": "d355845f6d318f45df75279c11fbe062e492ab45c9d3cd3e8d687ab740aa9e28",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/blue_rescue_team/2-18-jingle-unknown-jingle-2.mp3",
+      "title": "Jingle ~ Unknown Jingle 2",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor",
+        "encoder"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Blue Rescue Team (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        "id3Sha256": "f21a7ac3f7780140b85be374eae5040f31a20397952bfefc5c3b23997544e191",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/blue_rescue_team/2-3-jingle-game-over.mp3",
+      "title": "Jingle ~ Game Over",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor",
+        "encoder"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Blue Rescue Team (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TCOP": "Chunsoft, Nintendo"
+        },
+        "id3Sha256": "90baf4ad310c00780c63a691e22d1539a634b4f3602e6710fb97aad4585e1ec6",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/blue_rescue_team/2-4-jingle-dungeon-clear.mp3",
+      "title": "Jingle ~ Dungeon Clear",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor",
+        "encoder"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Blue Rescue Team (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TCOP": "Chunsoft, Nintendo"
+        },
+        "id3Sha256": "69a7d5aa42f0a170dd53f7775a77e09bcdded7be3d482000057cc16ca7bb3a1e",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/blue_rescue_team/2-5-jingle-level-up.mp3",
+      "title": "Jingle ~ Level Up",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor",
+        "encoder"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Blue Rescue Team (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        "id3Sha256": "848e5afd622146ce190d5e24cde050a9e0defe65c9a51192c3ddedd0c13ee41f",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/blue_rescue_team/2-6-jingle-rank-up.mp3",
+      "title": "Jingle ~ Rank Up",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor",
+        "encoder"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Blue Rescue Team (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        "id3Sha256": "f6b5b76ba2a47c929e5f9b3bd1247464aab870012b9d9c1b0233034f74de80ca",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/blue_rescue_team/2-7-jingle-bye-bye.mp3",
+      "title": "Jingle ~ Bye-Bye",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor",
+        "encoder"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Blue Rescue Team (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        "id3Sha256": "737d9974429ae6afc6d4be231a5e5ad7944ca4b92841c6f63ed7975b3dc41969",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/blue_rescue_team/2-8-jingle-reward.mp3",
+      "title": "Jingle ~ Reward",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor",
+        "encoder"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Blue Rescue Team (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        "id3Sha256": "a6e5d067134473852a4b253b525e571d3765d818ecbfa1796ff3929fadc89f27",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/blue_rescue_team/2-9-jingle-new-recruit.mp3",
+      "title": "Jingle ~ New Recruit",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor",
+        "encoder"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Blue Rescue Team (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Atsuhiro Ishizuna",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Atsuhiro Ishizuna"
+        },
+        "id3Sha256": "0402a6f7dd861114f6cfee613654ce2c3dbcf005183bb7fbe3a9c0f8d272aab1",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/explorers_of_sky/1-119-here-comes-team-charm.mp3",
+      "title": "Here Comes Team Charm!",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        },
+        {
+          "role": "encoder",
+          "credit": "Rat +_+"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Explorers of Sky (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda",
+          "TCOP": "Chunsoft",
+          "TENC": "Rat +_+"
+        },
+        "id3Sha256": "d149007f73ea4226fa1612d4f99129f1ab40e17c67f654bd460eae6ce5f5728a",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/explorers_of_sky/2-10-jingle-dungeon-k-o.mp3",
+      "title": "Jingle ~ Dungeon K.O.",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        },
+        {
+          "role": "encoder",
+          "credit": "Rat +_+"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Explorers of Sky (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda",
+          "TCOP": "Chunsoft",
+          "TENC": "Rat +_+"
+        },
+        "id3Sha256": "4e53a2582fb34d80d365ea190b7d7584a368a93ce7ed67e06b3ecf1c8b4b4d8e",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/explorers_of_sky/2-11-jingle-dungeon-clear.mp3",
+      "title": "Jingle ~ Dungeon Clear",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        },
+        {
+          "role": "encoder",
+          "credit": "Rat +_+"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Explorers of Sky (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda",
+          "TCOP": "Chunsoft",
+          "TENC": "Rat +_+"
+        },
+        "id3Sha256": "34f6dc9eb7ad3ad66ca35c50af9f1a499e9ec260e7ff1d907d07fcdd17d2250c",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/explorers_of_sky/2-12-jingle-unused-1.mp3",
+      "title": "Jingle ~ Unused 1",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        },
+        {
+          "role": "encoder",
+          "credit": "Rat +_+"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Explorers of Sky (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda",
+          "TCOP": "Chunsoft",
+          "TENC": "Rat +_+"
+        },
+        "id3Sha256": "8cfb49220719622f121134c9928864b1203abc341b5568e22610d8d60c62ccb4",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/explorers_of_sky/2-13-jingle-unused-2.mp3",
+      "title": "Jingle ~ Unused 2",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        },
+        {
+          "role": "encoder",
+          "credit": "Rat +_+"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Explorers of Sky (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda",
+          "TCOP": "Chunsoft",
+          "TENC": "Rat +_+"
+        },
+        "id3Sha256": "287970dbf480f85bb561ebd08e0fd53d4186f495d5fb3548231b2b1a41fed949",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/explorers_of_sky/2-14-jingle-unused-3.mp3",
+      "title": "Jingle ~ Unused 3",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        },
+        {
+          "role": "encoder",
+          "credit": "Rat +_+"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Explorers of Sky (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda",
+          "TCOP": "Chunsoft",
+          "TENC": "Rat +_+"
+        },
+        "id3Sha256": "a71d3ae580ae529cedcb840df62ff6851e6f6d0a8b6ec2097a864ffae874ffd5",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/explorers_of_sky/2-15-jingle-unused-4.mp3",
+      "title": "Jingle ~ Unused 4",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        },
+        {
+          "role": "encoder",
+          "credit": "Rat +_+"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Explorers of Sky (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda",
+          "TCOP": "Chunsoft",
+          "TENC": "Rat +_+"
+        },
+        "id3Sha256": "b0e41d3bc6543f1b8ddb37c2964d9ba89700d1f6d1751f901ace18758c68961a",
+        "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/explorers_of_sky/2-6-here-comes-team-charm-alternate-arrangement-unused.mp3",
+      "title": "Here Comes Team Charm! - Alternate Arrangement (Unused)",
+      "kind": "fanfare",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        },
+        {
+          "role": "encoder",
+          "credit": "Rat +_+"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "sound/manifest.json",
+      "metadata": {
+        "status": "embedded-tags",
+        "tags": {
+          "TALB": "Pokémon Mystery Dungeon: Explorers of Sky (Original Soundtrack)",
+          "TPE1": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda",
+          "TPE2": "The Pokémon Company",
+          "TCOM": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda",
+          "TCOP": "Chunsoft",
+          "TENC": "Rat +_+"
+        },
+        "id3Sha256": "7b34f870720c12ecc188602195c4ebb09febfda3bb2cfd4168bd1a75fab71dfb",
         "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
       }
     },
