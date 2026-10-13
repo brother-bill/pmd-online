@@ -1,0 +1,2134 @@
+{
+ "Aquarium_Front.None": {
+  "id": "aquarium",
+  "rank": 20,
+  "kind3dAfter": "box",
+  "candidates": [
+   {
+    "name": "01.png",
+    "pass": false,
+    "rankBy": 1.2390350877192982,
+    "fails": [
+     "fills 79% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.7916666666666666,
+    "baseShare": 0.8947368421052632,
+    "feetGap": 0,
+    "boxTop": 16.5,
+    "stretch": 0.9696969696969697,
+    "score": 1.2390350877192982
+   },
+   {
+    "name": "03.png",
+    "pass": false,
+    "rankBy": 1.1863095238095238,
+    "fails": [
+     "fills 73% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.7291666666666666,
+    "baseShare": 0.9142857142857143,
+    "feetGap": 0,
+    "boxTop": 18,
+    "stretch": 0.8888888888888888,
+    "score": 1.1863095238095238
+   },
+   {
+    "name": "02.png",
+    "pass": false,
+    "rankBy": 1.1577380952380951,
+    "fails": [
+     "fills 73% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.7291666666666666,
+    "baseShare": 0.8571428571428571,
+    "feetGap": 0,
+    "boxTop": 17.5,
+    "stretch": 0.9142857142857143,
+    "score": 1.1577380952380951
+   },
+   {
+    "name": "05.png",
+    "pass": false,
+    "rankBy": 1.1495098039215685,
+    "fails": [
+     "fills 71% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.7083333333333334,
+    "baseShare": 0.8823529411764706,
+    "feetGap": 0,
+    "boxTop": 16.5,
+    "stretch": 0.9696969696969697,
+    "score": 1.1495098039215685
+   },
+   {
+    "name": "00.png",
+    "pass": false,
+    "rankBy": 1.1268939393939394,
+    "fails": [
+     "fills 69% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.6875,
+    "baseShare": 0.8787878787878788,
+    "feetGap": 0,
+    "boxTop": 16,
+    "stretch": 1,
+    "score": 1.1268939393939394
+   },
+   {
+    "name": "04.png",
+    "pass": false,
+    "rankBy": 1.1041666666666665,
+    "fails": [
+     "fills 67% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.6666666666666666,
+    "baseShare": 0.875,
+    "feetGap": 0,
+    "boxTop": 18.5,
+    "stretch": 0.8648648648648649,
+    "score": 1.1041666666666665
+   },
+   {
+    "name": "07.png",
+    "pass": false,
+    "rankBy": 1.0916666666666668,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.9333333333333333,
+    "feetGap": 0,
+    "boxTop": 19.5,
+    "stretch": 0.8205128205128205,
+    "score": 1.0916666666666668
+   },
+   {
+    "name": "06.png",
+    "pass": false,
+    "rankBy": 1.0069444444444444,
+    "fails": [
+     "fills 56% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.5625,
+    "baseShare": 0.8888888888888888,
+    "feetGap": 0,
+    "boxTop": 18.5,
+    "stretch": 0.8648648648648649,
+    "score": 1.0069444444444444
+   }
+  ]
+ },
+ "Bath_Sink_Front.None": {
+  "id": "bath_sink",
+  "rank": 17,
+  "kind3dAfter": "box",
+  "candidates": [
+   {
+    "name": "00.png",
+    "pass": true,
+    "rankBy": 1.4583333333333333,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.9166666666666666,
+    "feetGap": 0,
+    "boxTop": 10.5,
+    "stretch": 1.5238095238095237,
+    "score": 1.4583333333333333
+   },
+   {
+    "name": "01.png",
+    "pass": true,
+    "rankBy": 1.4583333333333333,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.9166666666666666,
+    "feetGap": 0,
+    "boxTop": 10.5,
+    "stretch": 1.5238095238095237,
+    "score": 1.4583333333333333
+   },
+   {
+    "name": "02.png",
+    "pass": true,
+    "rankBy": 1.4583333333333333,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.9166666666666666,
+    "feetGap": 0,
+    "boxTop": 10.5,
+    "stretch": 1.5238095238095237,
+    "score": 1.4583333333333333
+   },
+   {
+    "name": "03.png",
+    "pass": true,
+    "rankBy": 1.4583333333333333,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.9166666666666666,
+    "feetGap": 0,
+    "boxTop": 10.5,
+    "stretch": 1.5238095238095237,
+    "score": 1.4583333333333333
+   }
+  ]
+ },
+ "Cafe_Coffee_Machine_Front.None": {
+  "id": "cafe_coffee_machine",
+  "rank": 14,
+  "kind3dAfter": "card",
+  "candidates": [
+   {
+    "name": "00.png",
+    "pass": true,
+    "rankBy": 1.4791666666666667,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.9583333333333334,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4791666666666667
+   },
+   {
+    "name": "01.png",
+    "pass": true,
+    "rankBy": 1.4365942028985508,
+    "fails": [],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.9565217391304348,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4365942028985508
+   },
+   {
+    "name": "02.png",
+    "pass": true,
+    "rankBy": 1.4365942028985508,
+    "fails": [],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.9565217391304348,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4365942028985508
+   },
+   {
+    "name": "03.png",
+    "pass": true,
+    "rankBy": 1.4365942028985508,
+    "fails": [],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.9565217391304348,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4365942028985508
+   }
+  ]
+ },
+ "Cottage_Birdhouse_Front.None": {
+  "id": "cottage_birdhouse",
+  "rank": 13,
+  "kind3dAfter": "card",
+  "candidates": [
+   {
+    "name": "02.png",
+    "pass": true,
+    "rankBy": 1.1041666666666667,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.20833333333333334,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.1041666666666667
+   },
+   {
+    "name": "03.png",
+    "pass": true,
+    "rankBy": 1.1041666666666667,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.20833333333333334,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.1041666666666667
+   },
+   {
+    "name": "01.png",
+    "pass": true,
+    "rankBy": 1.0670289855072463,
+    "fails": [],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.21739130434782608,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0670289855072463
+   },
+   {
+    "name": "00.png",
+    "pass": true,
+    "rankBy": 1.0452898550724639,
+    "fails": [],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.17391304347826086,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0452898550724639
+   }
+  ]
+ },
+ "Crafted_Plank_Table_Front.None": {
+  "id": "plank_table",
+  "rank": 5,
+  "kind3dAfter": "box",
+  "candidates": [
+   {
+    "name": "06.png",
+    "pass": true,
+    "rankBy": 1.4114583333333333,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.8229166666666666,
+    "feetGap": 0,
+    "boxTop": 15.5,
+    "stretch": 1.032258064516129,
+    "score": 1.4114583333333333
+   },
+   {
+    "name": "02.png",
+    "pass": true,
+    "rankBy": 1.40625,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.8125,
+    "feetGap": 0,
+    "boxTop": 15.5,
+    "stretch": 1.032258064516129,
+    "score": 1.40625
+   },
+   {
+    "name": "04.png",
+    "pass": true,
+    "rankBy": 1.40625,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.8125,
+    "feetGap": 0,
+    "boxTop": 14.5,
+    "stretch": 1.103448275862069,
+    "score": 1.40625
+   },
+   {
+    "name": "07.png",
+    "pass": true,
+    "rankBy": 1.40625,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.8125,
+    "feetGap": 0,
+    "boxTop": 9.5,
+    "stretch": 1.6842105263157894,
+    "score": 1.40625
+   },
+   {
+    "name": "01.png",
+    "pass": true,
+    "rankBy": 1.3958333333333333,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.7916666666666666,
+    "feetGap": 0,
+    "boxTop": 14.5,
+    "stretch": 1.103448275862069,
+    "score": 1.3958333333333333
+   },
+   {
+    "name": "00.png",
+    "pass": true,
+    "rankBy": 1.375,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.75,
+    "feetGap": 0,
+    "boxTop": 10,
+    "stretch": 1.6,
+    "score": 1.375
+   },
+   {
+    "name": "03.png",
+    "pass": true,
+    "rankBy": 1.367464539007092,
+    "fails": [],
+    "fill": 0.9791666666666666,
+    "baseShare": 0.776595744680851,
+    "feetGap": 0,
+    "boxTop": 22.5,
+    "stretch": 0.7111111111111111,
+    "score": 1.367464539007092
+   },
+   {
+    "name": "05.png",
+    "pass": false,
+    "rankBy": 1.362145390070922,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.9791666666666666,
+    "baseShare": 0.7659574468085106,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.362145390070922
+   }
+  ]
+ },
+ "Crate_Wood_Front.None": {
+  "id": "crate",
+  "rank": 2,
+  "kind3dAfter": "box",
+  "candidates": [
+   {
+    "name": "reroll-07.png",
+    "pass": true,
+    "rankBy": 1.3986742424242424,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.9791666666666666,
+    "feetGap": 0,
+    "boxTop": 5.5,
+    "stretch": 2.909090909090909,
+    "score": 1.3986742424242424
+   },
+   {
+    "name": "reroll-04.png",
+    "pass": false,
+    "rankBy": 1.5,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 1,
+    "baseShare": 1,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.5
+   },
+   {
+    "name": "03.png",
+    "pass": false,
+    "rankBy": 1.393939393939394,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.9166666666666666,
+    "baseShare": 0.9545454545454546,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.393939393939394
+   },
+   {
+    "name": "02.png",
+    "pass": false,
+    "rankBy": 1.3511904761904763,
+    "fails": [
+     "fills 88% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.875,
+    "baseShare": 0.9523809523809523,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.3511904761904763
+   },
+   {
+    "name": "00.png",
+    "pass": false,
+    "rankBy": 1.2653508771929824,
+    "fails": [
+     "fills 79% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.7916666666666666,
+    "baseShare": 0.9473684210526315,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.2653508771929824
+   },
+   {
+    "name": "01.png",
+    "pass": false,
+    "rankBy": 1.2653508771929824,
+    "fails": [
+     "fills 79% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.7916666666666666,
+    "baseShare": 0.9473684210526315,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.2653508771929824
+   },
+   {
+    "name": "reroll-02.png",
+    "pass": false,
+    "rankBy": 1.2220238095238096,
+    "fails": [
+     "top stretched 4.6×"
+    ],
+    "fill": 1,
+    "baseShare": 0.9583333333333334,
+    "feetGap": 0,
+    "boxTop": 3.5,
+    "stretch": 4.571428571428571,
+    "score": 1.2220238095238096
+   },
+   {
+    "name": "reroll-03.png",
+    "pass": false,
+    "rankBy": 1.06,
+    "fails": [
+     "top stretched 6.4×"
+    ],
+    "fill": 1,
+    "baseShare": 1,
+    "feetGap": 0,
+    "boxTop": 2.5,
+    "stretch": 6.4,
+    "score": 1.06
+   },
+   {
+    "name": "reroll-06.png",
+    "pass": false,
+    "rankBy": 1.06,
+    "fails": [
+     "top stretched 6.4×"
+    ],
+    "fill": 1,
+    "baseShare": 1,
+    "feetGap": 0,
+    "boxTop": 2.5,
+    "stretch": 6.4,
+    "score": 1.06
+   },
+   {
+    "name": "reroll-01.png",
+    "pass": false,
+    "rankBy": 1.049583333333333,
+    "fails": [
+     "top stretched 6.4×"
+    ],
+    "fill": 1,
+    "baseShare": 0.9791666666666666,
+    "feetGap": 0,
+    "boxTop": 2.5,
+    "stretch": 6.4,
+    "score": 1.049583333333333
+   },
+   {
+    "name": "reroll-00.png",
+    "pass": false,
+    "rankBy": 0.8895833333333332,
+    "fails": [
+     "top stretched 8.0×"
+    ],
+    "fill": 1,
+    "baseShare": 0.9791666666666666,
+    "feetGap": 0,
+    "boxTop": 2,
+    "stretch": 8,
+    "score": 0.8895833333333332
+   },
+   {
+    "name": "reroll-05.png",
+    "pass": false,
+    "rankBy": 0.8412499999999999,
+    "fails": [
+     "base 56% of its width: corner-on",
+     "top stretched 6.4×"
+    ],
+    "fill": 1,
+    "baseShare": 0.5625,
+    "feetGap": 0,
+    "boxTop": 2.5,
+    "stretch": 6.4,
+    "score": 0.8412499999999999
+   }
+  ]
+ },
+ "Desk_Study_Front.None": {
+  "id": "desk_study",
+  "rank": 22,
+  "kind3dAfter": "box",
+  "candidates": [
+   {
+    "name": "05.png",
+    "pass": false,
+    "rankBy": 1.1458333333333335,
+    "fails": [
+     "fills 65% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.6458333333333334,
+    "baseShare": 1,
+    "feetGap": 0,
+    "boxTop": 15.5,
+    "stretch": 1.032258064516129,
+    "score": 1.1458333333333335
+   },
+   {
+    "name": "02.png",
+    "pass": false,
+    "rankBy": 1.1354166666666665,
+    "fails": [
+     "fills 67% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.6666666666666666,
+    "baseShare": 0.9375,
+    "feetGap": 0,
+    "boxTop": 14.5,
+    "stretch": 1.103448275862069,
+    "score": 1.1354166666666665
+   },
+   {
+    "name": "00.png",
+    "pass": false,
+    "rankBy": 1.1002419354838708,
+    "fails": [
+     "fills 65% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.6458333333333334,
+    "baseShare": 0.9354838709677419,
+    "feetGap": 0,
+    "boxTop": 7.5,
+    "stretch": 2.1333333333333333,
+    "score": 1.1002419354838708
+   },
+   {
+    "name": "04.png",
+    "pass": false,
+    "rankBy": 1.1002419354838708,
+    "fails": [
+     "fills 65% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.6458333333333334,
+    "baseShare": 0.9354838709677419,
+    "feetGap": 0,
+    "boxTop": 7.5,
+    "stretch": 2.1333333333333333,
+    "score": 1.1002419354838708
+   },
+   {
+    "name": "01.png",
+    "pass": false,
+    "rankBy": 1.0916666666666668,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.9333333333333333,
+    "feetGap": 0,
+    "boxTop": 15.5,
+    "stretch": 1.032258064516129,
+    "score": 1.0916666666666668
+   },
+   {
+    "name": "03.png",
+    "pass": false,
+    "rankBy": 1.090530303030303,
+    "fails": [
+     "fills 69% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.6875,
+    "baseShare": 0.9393939393939394,
+    "feetGap": 0,
+    "boxTop": 6,
+    "stretch": 2.6666666666666665,
+    "score": 1.090530303030303
+   },
+   {
+    "name": "07.png",
+    "pass": false,
+    "rankBy": 1.0783333333333334,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.9333333333333333,
+    "feetGap": 0,
+    "boxTop": 7.5,
+    "stretch": 2.1333333333333333,
+    "score": 1.0783333333333334
+   },
+   {
+    "name": "06.png",
+    "pass": false,
+    "rankBy": 1.067421422663358,
+    "fails": [
+     "fills 65% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.6458333333333334,
+    "baseShare": 0.9354838709677419,
+    "feetGap": 0,
+    "boxTop": 6.5,
+    "stretch": 2.4615384615384617,
+    "score": 1.067421422663358
+   }
+  ]
+ },
+ "Dining_Table_V2.None": {
+  "id": "dining_table",
+  "rank": 4,
+  "kind3dAfter": "box",
+  "candidates": [
+   {
+    "name": "00.png",
+    "pass": false,
+    "rankBy": 1.2612179487179487,
+    "fails": [
+     "fills 81% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.8125,
+    "baseShare": 0.8974358974358975,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.2612179487179487
+   },
+   {
+    "name": "01.png",
+    "pass": false,
+    "rankBy": 1.2612179487179487,
+    "fails": [
+     "fills 81% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.8125,
+    "baseShare": 0.8974358974358975,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.2612179487179487
+   },
+   {
+    "name": "02.png",
+    "pass": false,
+    "rankBy": 1.2612179487179487,
+    "fails": [
+     "fills 81% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.8125,
+    "baseShare": 0.8974358974358975,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.2612179487179487
+   },
+   {
+    "name": "03.png",
+    "pass": false,
+    "rankBy": 1.2612179487179487,
+    "fails": [
+     "fills 81% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.8125,
+    "baseShare": 0.8974358974358975,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.2612179487179487
+   },
+   {
+    "name": "04.png",
+    "pass": false,
+    "rankBy": 1.2612179487179487,
+    "fails": [
+     "fills 81% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.8125,
+    "baseShare": 0.8974358974358975,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.2612179487179487
+   },
+   {
+    "name": "05.png",
+    "pass": false,
+    "rankBy": 1.2612179487179487,
+    "fails": [
+     "fills 81% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.8125,
+    "baseShare": 0.8974358974358975,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.2612179487179487
+   },
+   {
+    "name": "06.png",
+    "pass": false,
+    "rankBy": 1.2612179487179487,
+    "fails": [
+     "fills 81% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.8125,
+    "baseShare": 0.8974358974358975,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.2612179487179487
+   },
+   {
+    "name": "07.png",
+    "pass": false,
+    "rankBy": 1.2612179487179487,
+    "fails": [
+     "fills 81% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.8125,
+    "baseShare": 0.8974358974358975,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.2612179487179487
+   },
+   {
+    "name": "reroll-00.png",
+    "pass": false,
+    "rankBy": 1.0813172043010753,
+    "fails": [
+     "fills 65% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.6458333333333334,
+    "baseShare": 0.8709677419354839,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0813172043010753
+   },
+   {
+    "name": "reroll-01.png",
+    "pass": false,
+    "rankBy": 1.0813172043010753,
+    "fails": [
+     "fills 65% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.6458333333333334,
+    "baseShare": 0.8709677419354839,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0813172043010753
+   },
+   {
+    "name": "reroll-02.png",
+    "pass": false,
+    "rankBy": 1.075,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.9,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.075
+   },
+   {
+    "name": "reroll-03.png",
+    "pass": false,
+    "rankBy": 1.0666666666666667,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.8833333333333333,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0666666666666667
+   },
+   {
+    "name": "reroll-04.png",
+    "pass": false,
+    "rankBy": 1.0666666666666667,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.8833333333333333,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0666666666666667
+   },
+   {
+    "name": "reroll-05.png",
+    "pass": false,
+    "rankBy": 1.0666666666666667,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.8833333333333333,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0666666666666667
+   },
+   {
+    "name": "reroll-06.png",
+    "pass": false,
+    "rankBy": 1.0666666666666667,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.8833333333333333,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0666666666666667
+   },
+   {
+    "name": "reroll-07.png",
+    "pass": false,
+    "rankBy": 1.0666666666666667,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.8833333333333333,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0666666666666667
+   },
+   {
+    "name": "reroll-08.png",
+    "pass": false,
+    "rankBy": 1.0666666666666667,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.8833333333333333,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0666666666666667
+   },
+   {
+    "name": "reroll-09.png",
+    "pass": false,
+    "rankBy": 1.0666666666666667,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.8833333333333333,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0666666666666667
+   },
+   {
+    "name": "reroll-10.png",
+    "pass": false,
+    "rankBy": 1.0666666666666667,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.8833333333333333,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0666666666666667
+   },
+   {
+    "name": "reroll-11.png",
+    "pass": false,
+    "rankBy": 1.0666666666666667,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.8833333333333333,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0666666666666667
+   },
+   {
+    "name": "reroll-12.png",
+    "pass": false,
+    "rankBy": 1.0666666666666667,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.8833333333333333,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0666666666666667
+   },
+   {
+    "name": "reroll-13.png",
+    "pass": false,
+    "rankBy": 1.0666666666666667,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.8833333333333333,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0666666666666667
+   },
+   {
+    "name": "reroll-14.png",
+    "pass": false,
+    "rankBy": 1.0666666666666667,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.8833333333333333,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0666666666666667
+   },
+   {
+    "name": "reroll-15.png",
+    "pass": false,
+    "rankBy": 1.0666666666666667,
+    "fails": [
+     "fills 63% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.625,
+    "baseShare": 0.8833333333333333,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0666666666666667
+   }
+  ]
+ },
+ "Extra_Crates_Front.None": {
+  "id": "extra_crates",
+  "rank": 7,
+  "kind3dAfter": "box",
+  "candidates": [
+   {
+    "name": "reroll-22.png",
+    "pass": true,
+    "rankBy": 1.4791666666666667,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.9583333333333334,
+    "feetGap": 0,
+    "boxTop": 10,
+    "stretch": 1.6,
+    "score": 1.4791666666666667
+   },
+   {
+    "name": "reroll-23.png",
+    "pass": true,
+    "rankBy": 1.4791666666666667,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.9583333333333334,
+    "feetGap": 0,
+    "boxTop": 8,
+    "stretch": 2,
+    "score": 1.4791666666666667
+   },
+   {
+    "name": "reroll-62.png",
+    "pass": true,
+    "rankBy": 1.4791666666666667,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.9583333333333334,
+    "feetGap": 0,
+    "boxTop": 10,
+    "stretch": 1.6,
+    "score": 1.4791666666666667
+   },
+   {
+    "name": "reroll-21.png",
+    "pass": true,
+    "rankBy": 1.46875,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.9375,
+    "feetGap": 0,
+    "boxTop": 10.5,
+    "stretch": 1.5238095238095237,
+    "score": 1.46875
+   },
+   {
+    "name": "reroll-19.png",
+    "pass": true,
+    "rankBy": 1.4365942028985508,
+    "fails": [],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.9565217391304348,
+    "feetGap": 0,
+    "boxTop": 9.5,
+    "stretch": 1.6842105263157894,
+    "score": 1.4365942028985508
+   },
+   {
+    "name": "reroll-17.png",
+    "pass": false,
+    "rankBy": 1.4895833333333333,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 1,
+    "baseShare": 0.9791666666666666,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4895833333333333
+   },
+   {
+    "name": "reroll-13.png",
+    "pass": false,
+    "rankBy": 1.4791666666666667,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 1,
+    "baseShare": 0.9583333333333334,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4791666666666667
+   },
+   {
+    "name": "reroll-16.png",
+    "pass": false,
+    "rankBy": 1.4791666666666667,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 1,
+    "baseShare": 0.9583333333333334,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4791666666666667
+   },
+   {
+    "name": "reroll-18.png",
+    "pass": false,
+    "rankBy": 1.4791666666666667,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 1,
+    "baseShare": 0.9583333333333334,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4791666666666667
+   },
+   {
+    "name": "reroll-36.png",
+    "pass": false,
+    "rankBy": 1.4791666666666667,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 1,
+    "baseShare": 0.9583333333333334,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4791666666666667
+   },
+   {
+    "name": "reroll-37.png",
+    "pass": false,
+    "rankBy": 1.4791666666666667,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 1,
+    "baseShare": 0.9583333333333334,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4791666666666667
+   },
+   {
+    "name": "reroll-12.png",
+    "pass": false,
+    "rankBy": 1.4583333333333335,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.9583333333333334,
+    "baseShare": 1,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4583333333333335
+   },
+   {
+    "name": "reroll-08.png",
+    "pass": false,
+    "rankBy": 1.4365942028985508,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.9565217391304348,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4365942028985508
+   },
+   {
+    "name": "reroll-09.png",
+    "pass": false,
+    "rankBy": 1.4365942028985508,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.9565217391304348,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4365942028985508
+   },
+   {
+    "name": "reroll-10.png",
+    "pass": false,
+    "rankBy": 1.4365942028985508,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.9565217391304348,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4365942028985508
+   },
+   {
+    "name": "reroll-14.png",
+    "pass": false,
+    "rankBy": 1.4365942028985508,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.9565217391304348,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4365942028985508
+   },
+   {
+    "name": "reroll-15.png",
+    "pass": false,
+    "rankBy": 1.4365942028985508,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.9565217391304348,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4365942028985508
+   },
+   {
+    "name": "reroll-20.png",
+    "pass": false,
+    "rankBy": 1.4365942028985508,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.9565217391304348,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4365942028985508
+   },
+   {
+    "name": "reroll-38.png",
+    "pass": false,
+    "rankBy": 1.3645833333333333,
+    "fails": [
+     "base 73% of its width: corner-on",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 1,
+    "baseShare": 0.7291666666666666,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.3645833333333333
+   },
+   {
+    "name": "02.png",
+    "pass": false,
+    "rankBy": 1.3333333333333333,
+    "fails": [
+     "base 67% of its width: corner-on",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 1,
+    "baseShare": 0.6666666666666666,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.3333333333333333
+   },
+   {
+    "name": "03.png",
+    "pass": false,
+    "rankBy": 1.303030303030303,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.9166666666666666,
+    "baseShare": 0.7727272727272727,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.303030303030303
+   },
+   {
+    "name": "01.png",
+    "pass": false,
+    "rankBy": 1.2321428571428572,
+    "fails": [
+     "base 71% of its width: corner-on",
+     "fills 88% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.875,
+    "baseShare": 0.7142857142857143,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.2321428571428572
+   },
+   {
+    "name": "reroll-44.png",
+    "pass": false,
+    "rankBy": 1.21875,
+    "fails": [
+     "base 44% of its width: corner-on"
+    ],
+    "fill": 1,
+    "baseShare": 0.4375,
+    "feetGap": 0,
+    "boxTop": 9.5,
+    "stretch": 1.6842105263157894,
+    "score": 1.21875
+   },
+   {
+    "name": "reroll-60.png",
+    "pass": false,
+    "rankBy": 1.21875,
+    "fails": [
+     "base 44% of its width: corner-on",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 1,
+    "baseShare": 0.4375,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.21875
+   },
+   {
+    "name": "reroll-39.png",
+    "pass": false,
+    "rankBy": 1.2083333333333335,
+    "fails": [
+     "fills 83% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.8333333333333334,
+    "baseShare": 0.75,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.2083333333333335
+   },
+   {
+    "name": "00.png",
+    "pass": false,
+    "rankBy": 1.125,
+    "fails": [
+     "base 50% of its width: corner-on",
+     "fills 88% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.875,
+    "baseShare": 0.5,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.125
+   }
+  ]
+ },
+ "Extra_Dresser_Small_Front.None": {
+  "id": "extra_dresser_small",
+  "rank": 19,
+  "kind3dAfter": "box",
+  "candidates": [
+   {
+    "name": "00.png",
+    "pass": true,
+    "rankBy": 1.35,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.8333333333333334,
+    "feetGap": 0,
+    "boxTop": 6,
+    "stretch": 2.6666666666666665,
+    "score": 1.35
+   },
+   {
+    "name": "01.png",
+    "pass": true,
+    "rankBy": 1.35,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.8333333333333334,
+    "feetGap": 0,
+    "boxTop": 6,
+    "stretch": 2.6666666666666665,
+    "score": 1.35
+   },
+   {
+    "name": "02.png",
+    "pass": true,
+    "rankBy": 1.35,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.8333333333333334,
+    "feetGap": 0,
+    "boxTop": 6,
+    "stretch": 2.6666666666666665,
+    "score": 1.35
+   },
+   {
+    "name": "03.png",
+    "pass": true,
+    "rankBy": 1.35,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.8333333333333334,
+    "feetGap": 0,
+    "boxTop": 6,
+    "stretch": 2.6666666666666665,
+    "score": 1.35
+   }
+  ]
+ },
+ "Extra_Fireplace_Small_Front.None": {
+  "id": "extra_fireplace_small",
+  "rank": 18,
+  "kind3dAfter": "box",
+  "candidates": [
+   {
+    "name": "01.png",
+    "pass": true,
+    "rankBy": 1.5,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 1,
+    "feetGap": 0,
+    "boxTop": 8,
+    "stretch": 2,
+    "score": 1.5
+   },
+   {
+    "name": "02.png",
+    "pass": true,
+    "rankBy": 1.5,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 1,
+    "feetGap": 0,
+    "boxTop": 8,
+    "stretch": 2,
+    "score": 1.5
+   },
+   {
+    "name": "03.png",
+    "pass": true,
+    "rankBy": 1.5,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 1,
+    "feetGap": 0,
+    "boxTop": 8,
+    "stretch": 2,
+    "score": 1.5
+   },
+   {
+    "name": "00.png",
+    "pass": true,
+    "rankBy": 1.4895833333333333,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.9791666666666666,
+    "feetGap": 0,
+    "boxTop": 8,
+    "stretch": 2,
+    "score": 1.4895833333333333
+   }
+  ]
+ },
+ "Extra_Rug_Rolled_Front.None": {
+  "id": "extra_rug_rolled",
+  "rank": 15,
+  "kind3dAfter": "card",
+  "candidates": [
+   {
+    "name": "00.png",
+    "pass": true,
+    "rankBy": 1.4375,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.875,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4375
+   },
+   {
+    "name": "01.png",
+    "pass": true,
+    "rankBy": 1.4375,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.875,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4375
+   },
+   {
+    "name": "02.png",
+    "pass": true,
+    "rankBy": 1.4375,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.875,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4375
+   },
+   {
+    "name": "03.png",
+    "pass": true,
+    "rankBy": 1.4375,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.875,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4375
+   }
+  ]
+ },
+ "Garden_Beehive_Front.None": {
+  "id": "garden_beehive",
+  "rank": 12,
+  "kind3dAfter": "card",
+  "candidates": [
+   {
+    "name": "03.png",
+    "pass": true,
+    "rankBy": 1.4375,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.875,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4375
+   },
+   {
+    "name": "02.png",
+    "pass": true,
+    "rankBy": 1.4166666666666667,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.8333333333333334,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.4166666666666667
+   },
+   {
+    "name": "01.png",
+    "pass": true,
+    "rankBy": 1.3931159420289856,
+    "fails": [],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.8695652173913043,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.3931159420289856
+   },
+   {
+    "name": "00.png",
+    "pass": true,
+    "rankBy": 1.3713768115942029,
+    "fails": [],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.8260869565217391,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.3713768115942029
+   }
+  ]
+ },
+ "Kitchen_Microwave_Front.None": {
+  "id": "kitchen_microwave",
+  "rank": 9,
+  "kind3dAfter": "box",
+  "candidates": [
+   {
+    "name": "00.png",
+    "pass": true,
+    "rankBy": 1.4583333333333333,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.9166666666666666,
+    "feetGap": 0,
+    "boxTop": 12,
+    "stretch": 1.3333333333333333,
+    "score": 1.4583333333333333
+   },
+   {
+    "name": "01.png",
+    "pass": true,
+    "rankBy": 1.4583333333333333,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.9166666666666666,
+    "feetGap": 0,
+    "boxTop": 12,
+    "stretch": 1.3333333333333333,
+    "score": 1.4583333333333333
+   },
+   {
+    "name": "02.png",
+    "pass": true,
+    "rankBy": 1.4583333333333333,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.9166666666666666,
+    "feetGap": 0,
+    "boxTop": 11.5,
+    "stretch": 1.391304347826087,
+    "score": 1.4583333333333333
+   },
+   {
+    "name": "03.png",
+    "pass": true,
+    "rankBy": 1.4583333333333333,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.9166666666666666,
+    "feetGap": 0,
+    "boxTop": 12,
+    "stretch": 1.3333333333333333,
+    "score": 1.4583333333333333
+   }
+  ]
+ },
+ "Logs_Small_Front.None": {
+  "id": "logs_small",
+  "rank": 16,
+  "kind3dAfter": "card",
+  "candidates": [
+   {
+    "name": "02.png",
+    "pass": true,
+    "rankBy": 1.1770833333333333,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.3541666666666667,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.1770833333333333
+   },
+   {
+    "name": "03.png",
+    "pass": true,
+    "rankBy": 1.125,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.25,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.125
+   },
+   {
+    "name": "00.png",
+    "pass": true,
+    "rankBy": 1.1145833333333333,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.22916666666666666,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.1145833333333333
+   },
+   {
+    "name": "01.png",
+    "pass": true,
+    "rankBy": 1.1145833333333333,
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.22916666666666666,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.1145833333333333
+   }
+  ]
+ },
+ "Mailbox_Wood_Front.None": {
+  "id": "mailbox",
+  "rank": 11,
+  "kind3dAfter": "card",
+  "candidates": [
+   {
+    "name": "01.png",
+    "pass": true,
+    "rankBy": 1.0189393939393938,
+    "fails": [],
+    "fill": 0.9166666666666666,
+    "baseShare": 0.20454545454545456,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0189393939393938
+   },
+   {
+    "name": "03.png",
+    "pass": false,
+    "rankBy": 1.1041666666666667,
+    "fails": [
+     "angled base (rule d)"
+    ],
+    "fill": 1,
+    "baseShare": 0.20833333333333334,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.1041666666666667
+   },
+   {
+    "name": "00.png",
+    "pass": false,
+    "rankBy": 1.0189393939393938,
+    "fails": [
+     "angled base (rule d)"
+    ],
+    "fill": 0.9166666666666666,
+    "baseShare": 0.20454545454545456,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0189393939393938
+   },
+   {
+    "name": "02.png",
+    "pass": false,
+    "rankBy": 1.0189393939393938,
+    "fails": [
+     "angled base (rule d)"
+    ],
+    "fill": 0.9166666666666666,
+    "baseShare": 0.20454545454545456,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0189393939393938
+   }
+  ]
+ },
+ "Shelf_Trophy_Front.None": {
+  "id": "trophy_shelf",
+  "rank": 21,
+  "kind3dAfter": "box",
+  "candidates": [
+   {
+    "name": "00.png",
+    "pass": false,
+    "rankBy": 1.0625,
+    "fails": [
+     "fills 56% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.5625,
+    "baseShare": 1,
+    "feetGap": 0,
+    "boxTop": 15.5,
+    "stretch": 1.032258064516129,
+    "score": 1.0625
+   },
+   {
+    "name": "02.png",
+    "pass": false,
+    "rankBy": 1.0476190476190477,
+    "fails": [
+     "fills 58% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.5833333333333334,
+    "baseShare": 0.9285714285714286,
+    "feetGap": 0,
+    "boxTop": 18,
+    "stretch": 0.8888888888888888,
+    "score": 1.0476190476190477
+   },
+   {
+    "name": "04.png",
+    "pass": false,
+    "rankBy": 1.0476190476190477,
+    "fails": [
+     "fills 58% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.5833333333333334,
+    "baseShare": 0.9285714285714286,
+    "feetGap": 0,
+    "boxTop": 12,
+    "stretch": 1.3333333333333333,
+    "score": 1.0476190476190477
+   },
+   {
+    "name": "07.png",
+    "pass": false,
+    "rankBy": 1.0476190476190477,
+    "fails": [
+     "fills 58% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.5833333333333334,
+    "baseShare": 0.9285714285714286,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0476190476190477
+   },
+   {
+    "name": "06.png",
+    "pass": false,
+    "rankBy": 1.0297619047619049,
+    "fails": [
+     "fills 58% of the width: the back panel shows beside it",
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.5833333333333334,
+    "baseShare": 0.8928571428571429,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.0297619047619049
+   },
+   {
+    "name": "01.png",
+    "pass": false,
+    "rankBy": 1.0032051282051282,
+    "fails": [
+     "fills 54% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.5416666666666666,
+    "baseShare": 0.9230769230769231,
+    "feetGap": 0,
+    "boxTop": 19.5,
+    "stretch": 0.8205128205128205,
+    "score": 1.0032051282051282
+   },
+   {
+    "name": "03.png",
+    "pass": false,
+    "rankBy": 1.0032051282051282,
+    "fails": [
+     "fills 54% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.5416666666666666,
+    "baseShare": 0.9230769230769231,
+    "feetGap": 0,
+    "boxTop": 19.5,
+    "stretch": 0.8205128205128205,
+    "score": 1.0032051282051282
+   },
+   {
+    "name": "05.png",
+    "pass": false,
+    "rankBy": 1.0032051282051282,
+    "fails": [
+     "fills 54% of the width: the back panel shows beside it"
+    ],
+    "fill": 0.5416666666666666,
+    "baseShare": 0.9230769230769231,
+    "feetGap": 0,
+    "boxTop": 19.5,
+    "stretch": 0.8205128205128205,
+    "score": 1.0032051282051282
+   }
+  ]
+ },
+ "Tech_Speaker_Front.None": {
+  "id": "tech_speaker",
+  "rank": 10,
+  "kind3dAfter": "card",
+  "candidates": [
+   {
+    "name": "00.png",
+    "pass": true,
+    "rankBy": 1.3083333333333333,
+    "fails": [],
+    "fill": 0.8333333333333334,
+    "baseShare": 0.95,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.3083333333333333
+   },
+   {
+    "name": "01.png",
+    "pass": true,
+    "rankBy": 1.3083333333333333,
+    "fails": [],
+    "fill": 0.8333333333333334,
+    "baseShare": 0.95,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.3083333333333333
+   },
+   {
+    "name": "02.png",
+    "pass": true,
+    "rankBy": 1.3083333333333333,
+    "fails": [],
+    "fill": 0.8333333333333334,
+    "baseShare": 0.95,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.3083333333333333
+   },
+   {
+    "name": "03.png",
+    "pass": true,
+    "rankBy": 1.3083333333333333,
+    "fails": [],
+    "fill": 0.8333333333333334,
+    "baseShare": 0.95,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.3083333333333333
+   }
+  ]
+ },
+ "Turn2_stump_table": {
+  "id": "stump_table",
+  "rank": 6,
+  "kind3dAfter": "turnaround",
+  "candidates": [
+   {
+    "name": "00.png",
+    "pass": true,
+    "rankBy": 0,
+    "fails": [],
+    "frames": [
+     {
+      "bottom": 95,
+      "width": 54
+     },
+     {
+      "bottom": 95,
+      "width": 64
+     }
+    ],
+    "art": 85.5,
+    "feet": 0
+   }
+  ]
+ },
+ "Turn2_stump_table_indoors": {
+  "id": "stump_table_indoors",
+  "rank": 3,
+  "kind3dAfter": "turnaround",
+  "candidates": [
+   {
+    "name": "00.png",
+    "pass": true,
+    "rankBy": 0,
+    "fails": [],
+    "frames": [
+     {
+      "bottom": 95,
+      "width": 61
+     },
+     {
+      "bottom": 95,
+      "width": 65
+     }
+    ],
+    "art": 75.5,
+    "feet": 0
+   }
+  ]
+ },
+ "Turn4_driftwood_table_V2": {
+  "id": "driftwood_table",
+  "rank": 1,
+  "kind3dAfter": "turnaround",
+  "candidates": [
+   {
+    "name": "00.png",
+    "pass": true,
+    "rankBy": 0,
+    "fails": [],
+    "frames": [
+     {
+      "bottom": 67,
+      "width": 48
+     },
+     {
+      "bottom": 67,
+      "width": 35
+     },
+     {
+      "bottom": 67,
+      "width": 48
+     },
+     {
+      "bottom": 67,
+      "width": 35
+     }
+    ],
+    "art": 45.5,
+    "feet": 0
+   }
+  ]
+ },
+ "Winter_Present_Front.None": {
+  "id": "winter_present",
+  "rank": 8,
+  "kind3dAfter": "box",
+  "candidates": [
+   {
+    "name": "02.png",
+    "pass": true,
+    "rankBy": 1.393939393939394,
+    "fails": [],
+    "fill": 0.9166666666666666,
+    "baseShare": 0.9545454545454546,
+    "feetGap": 0,
+    "boxTop": 17.5,
+    "stretch": 0.9142857142857143,
+    "score": 1.393939393939394
+   },
+   {
+    "name": "00.png",
+    "pass": false,
+    "rankBy": 1.3931159420289856,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.8695652173913043,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.3931159420289856
+   },
+   {
+    "name": "01.png",
+    "pass": false,
+    "rankBy": 1.3931159420289856,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.8695652173913043,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.3931159420289856
+   },
+   {
+    "name": "03.png",
+    "pass": false,
+    "rankBy": 1.3713768115942029,
+    "fails": [
+     "no box cut: no unbroken outline under the top"
+    ],
+    "fill": 0.9583333333333334,
+    "baseShare": 0.8260869565217391,
+    "feetGap": 0,
+    "boxTop": null,
+    "stretch": null,
+    "score": 1.3713768115942029
+   }
+  ]
+ }
+}

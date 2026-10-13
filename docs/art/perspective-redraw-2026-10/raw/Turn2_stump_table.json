@@ -1,0 +1,53 @@
+{
+  "usage": null,
+  "background_job_id": "145cab2c-56d5-4a2c-86ae-6c371f7e99ad",
+  "object_id": "45fc7445-7e46-4ca1-ab30-d16348280236",
+  "status": "queued",
+  "before": 905.0,
+  "request": {
+    "description": "a wide weathered tree-stump table with a pale ring-marked top, a grey-green bark side and mossy flared roots, one sprig of leaves at the rim; low camera angle, a shallow tabletop strip over the front, feet grounded, transparent background",
+    "view": "low top-down",
+    "style_object_id": "f9120f16-d5b0-426e-a034-49c50f6f5e7f"
+  },
+  "reference": "pipeline/staging/objects/Stump_Table.None.png",
+  "canvas": 96,
+  "views": [
+    "S",
+    "E"
+  ],
+  "frameNormalization": [
+    {
+      "view": "S",
+      "rawSize": [
+        97,
+        97
+      ],
+      "bounds": [
+        21,
+        23,
+        76,
+        74
+      ],
+      "canvas": 96,
+      "fit": "trim transparent margin, center horizontally and bottom-align; no resize"
+    },
+    {
+      "view": "E",
+      "rawSize": [
+        97,
+        97
+      ],
+      "bounds": [
+        17,
+        22,
+        81,
+        75
+      ],
+      "canvas": 96,
+      "fit": "trim transparent margin, center horizontally and bottom-align; no resize"
+    }
+  ],
+  "after": 865.0,
+  "observed_account_delta": 40.0,
+  "accountDeltaIncludesConcurrentFrontBatch": true
+}
