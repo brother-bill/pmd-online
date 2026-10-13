@@ -2,8 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,6 +21,7 @@ import { placementFor } from '../../../config/regions.config';
 import type { DungeonSelectDialogData } from './dungeon-select-dialog.component';
 import { DungeonSelectDialogComponent } from './dungeon-select-dialog.component';
 import { bossMatchup, isUnderLevel, teamTopLevel } from './dungeon-entry-info';
+import { enInstant, enText } from '../../../../../testing/en-pack';
 
 /**
  * Entering a dungeon is two steps, on every input (player feedback relayed
@@ -42,27 +41,7 @@ import { bossMatchup, isUnderLevel, teamTopLevel } from './dungeon-entry-info';
  * re-emits "down", which is exactly the press being refused.
  */
 
-const EN = JSON.parse(
-    readFileSync(
-        ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-            .map(p => join(process.cwd(), p))
-            .find(existsSync)!,
-        'utf-8',
-    ),
-) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
-function fill(key: string, params: Record<string, unknown> = {}): string {
-    return lookup(key).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) => String(params[name] ?? ''));
-}
-
-const transStub = { instant: (key: string, params?: Record<string, unknown>) => fill(key, params) };
+const transStub = { instant: (key: string, params?: Record<string, unknown>) => enInstant(key, params) };
 
 const CONFIRM = 'pmdDialogConfirm';
 const CANCEL = 'pmdDialogCancel';
@@ -224,7 +203,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
 
     function factValue(label: string): string | undefined {
         const facts = [...pane().querySelectorAll('.fact')];
-        const fact = facts.find(f => f.querySelector('dt')?.textContent?.trim() === lookup(label));
+        const fact = facts.find(f => f.querySelector('dt')?.textContent?.trim() === enText(label));
         return fact?.querySelector('dd')?.textContent?.trim();
     }
 
@@ -255,14 +234,14 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
             expect(info()!.querySelector('h2')!.textContent).toContain(TINY_WOODS.displayName);
             const dl = dungeonLevel(TINY_WOODS.index);
             expect(factValue('dungeon_select.info.label.recommended')).toBe(
-                fill('dungeon_select.info.value.recommended', { level: dl }),
+                enInstant('dungeon_select.info.value.recommended', { level: dl }),
             );
             expect(factValue('dungeon_select.info.label.floors')).toBe(
-                fill('dungeon_select.info.value.floors', { floors: TINY_WOODS.floors }),
+                enInstant('dungeon_select.info.value.floors', { floors: TINY_WOODS.floors }),
             );
             // The team's own levels, beside the dungeon's.
             expect(info()!.textContent).toContain('Piplup');
-            expect(info()!.textContent).toContain(fill('dungeon_select.info.member_level', { level: 20 }));
+            expect(info()!.textContent).toContain(enInstant('dungeon_select.info.member_level', { level: 20 }));
 
             enterButton().click();
             expect(closed).toHaveBeenCalledWith(TINY_WOODS);
@@ -285,7 +264,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
             await settle();
             expect(closed).not.toHaveBeenCalled();
             expect(info()!.textContent).toContain(
-                fill('dungeon_select.info.pit_rule.copies', { level: 5 }),
+                enInstant('dungeon_select.info.pit_rule.copies', { level: 5 }),
             );
             enterButton().click();
             expect((closed.mock.calls[0][0] as DungeonDef).id).toBe(PIT_ID);
@@ -302,7 +281,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
             row(/tiny woods/i).click();
             await settle();
             expect(info()!.textContent).toContain(
-                fill('dungeon_select.info.bag_summary', { used: 5, cap: 24, items: 123 }),
+                enInstant('dungeon_select.info.bag_summary', { used: 5, cap: 24, items: 123 }),
             );
         });
 
@@ -320,7 +299,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
     describe('the first-clear cap (doc 02 §3.1)', () => {
         const rules = () => [...pane().querySelectorAll('.rules li')].map(li => li.textContent?.trim());
         const partyRows = () => [...pane().querySelectorAll('.rows .row')].map(li => li.textContent ?? '');
-        const terms = () => fill('dungeon_select.info.first_clear.terms', { min: CAP_MIN });
+        const terms = () => enInstant('dungeon_select.info.first_clear.terms', { min: CAP_MIN });
         const cap = dungeonLevel(CAPPING.index);
 
         it('found a dungeon that caps and one just under the threshold', () => {
@@ -338,10 +317,10 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
             await settle();
 
             expect(rules()).toEqual([
-                fill('dungeon_select.info.first_clear.rule', { level: cap }),
-                fill('dungeon_select.info.first_clear.affects', {
+                enInstant('dungeon_select.info.first_clear.rule', { level: cap }),
+                enInstant('dungeon_select.info.first_clear.affects', {
                     level: cap,
-                    names: fill('dungeon_select.info.first_clear.member', {
+                    names: enInstant('dungeon_select.info.first_clear.member', {
                         species: 'Piplup',
                         level: 80,
                     }),
@@ -353,9 +332,9 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
             // The party list says it per member: Piplup capped, Turtwig (Lv 2) not
             const [piplup, turtwig] = partyRows();
             expect(piplup).toContain(
-                fill('dungeon_select.info.member_level_capped', { level: 80, cap }),
+                enInstant('dungeon_select.info.member_level_capped', { level: 80, cap }),
             );
-            expect(turtwig).toContain(fill('dungeon_select.info.member_level', { level: 2 }));
+            expect(turtwig).toContain(enInstant('dungeon_select.info.member_level', { level: 2 }));
             expect(turtwig).not.toContain('capped');
         });
 
@@ -366,7 +345,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
             row(CAPPING_ROW).click();
             await settle();
 
-            expect(rules()).toContain(fill('dungeon_select.info.first_clear.affects_none'));
+            expect(rules()).toContain(enInstant('dungeon_select.info.first_clear.affects_none'));
         });
 
         it('once cleared, says nothing about a cap', async () => {
@@ -393,7 +372,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                 expect(pane().querySelector('.rules'), String(pattern)).toBeNull();
                 expect(info()!.textContent, String(pattern)).not.toContain('capped');
                 const [piplup] = partyRows();
-                expect(piplup).toContain(fill('dungeon_select.info.member_level', { level: 80 }));
+                expect(piplup).toContain(enInstant('dungeon_select.info.member_level', { level: 80 }));
                 ref.close();
                 await settle();
             }
@@ -408,8 +387,8 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
         describe('online, where any member’s first clear caps the party', () => {
             const VETERAN = { peerId: 'peer-vet', species: 'Lucario', level: 90, name: 'Vet' };
             const ROOKIE = { peerId: 'peer-new', species: 'Pichu', level: 1, name: 'New' };
-            const selfNote = () => fill('dungeon_select.info.first_clear.party_self', { level: cap });
-            const anyNote = () => fill('dungeon_select.info.first_clear.party_any', { level: cap });
+            const selfNote = () => enInstant('dungeon_select.info.first_clear.party_self', { level: cap });
+            const anyNote = () => enInstant('dungeon_select.info.first_clear.party_any', { level: cap });
 
             it('a first clear for you caps every entrant over it, and the note says why', async () => {
                 cleared = false;
@@ -421,21 +400,21 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
 
                 const [you, veteran, rookie] = partyRows();
                 expect(you).toContain('Piplup');
-                expect(you).toContain(fill('dungeon_select.info.member_level_capped', { level: 80, cap }));
+                expect(you).toContain(enInstant('dungeon_select.info.member_level_capped', { level: 80, cap }));
                 expect(veteran).toContain('Lucario');
-                expect(veteran).toContain(fill('dungeon_select.info.member_level_capped', { level: 90, cap }));
+                expect(veteran).toContain(enInstant('dungeon_select.info.member_level_capped', { level: 90, cap }));
                 // Under the cap is untouched, online as solo.
-                expect(rookie).toContain(fill('dungeon_select.info.member_level', { level: 1 }));
+                expect(rookie).toContain(enInstant('dungeon_select.info.member_level', { level: 1 }));
                 expect(rookie).not.toContain('capped');
                 expect(partyRows().some(text => text.includes(selfNote()))).toBe(true);
                 expect(partyRows().some(text => text.includes(anyNote()))).toBe(false);
                 // The rules name everyone it touches, teammates included.
                 expect(rules()).toContain(
-                    fill('dungeon_select.info.first_clear.affects', {
+                    enInstant('dungeon_select.info.first_clear.affects', {
                         level: cap,
                         names: [
-                            fill('dungeon_select.info.first_clear.member', { species: 'Piplup', level: 80 }),
-                            fill('dungeon_select.info.first_clear.member', { species: 'Lucario', level: 90 }),
+                            enInstant('dungeon_select.info.first_clear.member', { species: 'Piplup', level: 80 }),
+                            enInstant('dungeon_select.info.first_clear.member', { species: 'Lucario', level: 90 }),
                         ].join(', '),
                     }),
                 );
@@ -451,17 +430,17 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                 // No verdict on any row: this client cannot read the
                 // teammate's record until the run starts.
                 const [you, veteran] = partyRows();
-                expect(you).toContain(fill('dungeon_select.info.member_level', { level: 80 }));
-                expect(veteran).toContain(fill('dungeon_select.info.member_level', { level: 90 }));
+                expect(you).toContain(enInstant('dungeon_select.info.member_level', { level: 80 }));
+                expect(veteran).toContain(enInstant('dungeon_select.info.member_level', { level: 90 }));
                 expect(partyRows().some(text => text.includes(anyNote()))).toBe(true);
                 expect(partyRows().some(text => text.includes(selfNote()))).toBe(false);
                 expect(rules()).toEqual([
-                    fill('dungeon_select.info.first_clear.rule_party', { level: cap }),
-                    fill('dungeon_select.info.first_clear.affects_party', {
+                    enInstant('dungeon_select.info.first_clear.rule_party', { level: cap }),
+                    enInstant('dungeon_select.info.first_clear.affects_party', {
                         level: cap,
                         names: [
-                            fill('dungeon_select.info.first_clear.member', { species: 'Piplup', level: 80 }),
-                            fill('dungeon_select.info.first_clear.member', { species: 'Lucario', level: 90 }),
+                            enInstant('dungeon_select.info.first_clear.member', { species: 'Piplup', level: 80 }),
+                            enInstant('dungeon_select.info.first_clear.member', { species: 'Lucario', level: 90 }),
                         ].join(', '),
                     }),
                     terms(),
@@ -479,10 +458,10 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                 expect(pane().querySelector('.rules')).toBeNull();
                 expect(info()!.textContent).not.toContain('capped');
                 expect(info()!.textContent).not.toContain(
-                    lookup('dungeon_select.info.first_clear.party_self').split('{{')[0],
+                    enText('dungeon_select.info.first_clear.party_self').split('{{')[0],
                 );
                 expect(info()!.textContent).not.toContain(
-                    lookup('dungeon_select.info.first_clear.party_any').split('{{')[0],
+                    enText('dungeon_select.info.first_clear.party_any').split('{{')[0],
                 );
             });
         });
@@ -497,7 +476,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
             await settle();
 
             // The HIGHEST level on the team (Turtwig is Lv 2), not the leader's.
-            const expected = fill('dungeon_select.info.under_level', { team: 2, recommended });
+            const expected = enInstant('dungeon_select.info.under_level', { team: 2, recommended });
             expect(warning()!.textContent).toContain(expected);
             const id = warning()!.id;
             expect(id).not.toBe('');
@@ -522,7 +501,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
             row(/kyogre raid/i).click();
             await settle();
             expect(warning()!.textContent).toContain(
-                fill('dungeon_select.info.under_level_raid', {
+                enInstant('dungeon_select.info.under_level_raid', {
                     team: 20,
                     recommended: RAID_DUNGEON_LEVEL,
                 }),
@@ -645,10 +624,10 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
             expect(info()).not.toBeNull();
             expect(pane().querySelector('.dungeon-list')).toBeNull();
             expect(factValue('dungeon_select.info.label.recommended')).toBe(
-                fill('dungeon_select.info.value.recommended', { level: RAID_DUNGEON_LEVEL }),
+                enInstant('dungeon_select.info.value.recommended', { level: RAID_DUNGEON_LEVEL }),
             );
             expect(factValue('dungeon_select.info.label.boss')).toBe(
-                fill('dungeon_select.info.value.boss_shiny', {
+                enInstant('dungeon_select.info.value.boss_shiny', {
                     species: 'Kyogre',
                     level: raidBossLevel(),
                 }),
@@ -656,7 +635,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
             expect(factValue('dungeon_select.info.label.boss_type')).toBe('Water');
             expect(factValue('dungeon_select.info.label.weak_to')).toBe('Electric, Grass');
             expect(info()!.textContent).toContain(
-                fill('dungeon_select.info.raid_rule.enrage', {
+                enInstant('dungeon_select.info.raid_rule.enrage', {
                     percent: Math.round(BALANCE.raidBossEnrageAtHpFraction * 100),
                 }),
             );

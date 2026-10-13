@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -15,6 +13,7 @@ import type { WithdrawalDelivery } from '../../../../core/services/market/vault-
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { BALANCE, MARKET } from '../../../config/balance.config';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The Post's face (doc 24 §8). Rendered against the REAL en.json, so a
@@ -25,24 +24,10 @@ import { BALANCE, MARKET } from '../../../config/balance.config';
  * an error.
  */
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 /** Minimal ngx-translate stand-in: real en.json strings, `{{x}}` params. */
 const transStub = {
     instant: (key: string, params?: Record<string, unknown>) =>
-        lookup(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
+        enText(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
             String(params?.[name] ?? `{{${name}}}`),
         ),
 };
@@ -79,7 +64,7 @@ function marketStub(overrides: Partial<Record<string, unknown>> = {}) {
  * loudly on a renamed key, which an id never did.
  */
 function tab(element: HTMLElement, key: string): HTMLButtonElement {
-    const label = lookup(`story.market.tabs.${key}`);
+    const label = enText(`story.market.tabs.${key}`);
     return [...element.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
         button => button.textContent!.trim() === label,
     )!;
@@ -168,7 +153,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         resolve({ data: emptyMarketPage, source: 'server' });
         await flush(fixture);
         const message = element.querySelector('.delayed');
-        expect(message?.textContent).toContain(lookup('story.market.rateLimited'));
+        expect(message?.textContent).toContain(enText('story.market.rateLimited'));
         expect(message?.closest('[role="status"]')).not.toBeNull();
     });
 
@@ -218,18 +203,18 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         // …and its accessible name says it in words.
         const button = sortedHeader.querySelector('button')!;
         expect(button.getAttribute('aria-label')).toContain(
-            lookup('story.market.sort.ascending'),
+            enText('story.market.sort.ascending'),
         );
     });
 
     it('gives the market table a caption so the grid is not an unlabelled slab', () => {
         expect(host.querySelector('caption')?.textContent?.trim()).toBe(
-            lookup('story.market.table.caption'),
+            enText('story.market.table.caption'),
         );
     });
 
     it('shows guests the read-only face and the sign-in affordance', () => {
-        expect(host.textContent).toContain(lookup('story.market.guest.signin'));
+        expect(host.textContent).toContain(enText('story.market.guest.signin'));
         // No buy affordance without an account
         expect(host.querySelector('tbody button')).toBeNull();
     });
@@ -237,10 +222,10 @@ describe('Trade Post dialog (doc 24 §8)', () => {
     it('wears the offline face — an authored line, never an error or a spinner', () => {
         const delayed = host.querySelector('[role="note"]');
         expect(delayed?.textContent).toContain('Courier');
-        expect(host.textContent).toContain(lookup('story.square.post.delayed'));
+        expect(host.textContent).toContain(enText('story.square.post.delayed'));
         // Nothing simulated: an empty cached page reads as empty, not as
         // invented listings.
-        expect(host.textContent).toContain(lookup('story.market.empty.market'));
+        expect(host.textContent).toContain(enText('story.market.empty.market'));
     });
 
     it('has one live region so results are announced, not only shown', () => {
@@ -276,11 +261,11 @@ describe('Trade Post dialog (doc 24 §8)', () => {
                 code: 'insufficient-wallet',
                 raw: 'insufficient-wallet',
             });
-            expect(notice).toBe(lookup('story.market.refusal.insufficient-wallet'));
+            expect(notice).toBe(enText('story.market.refusal.insufficient-wallet'));
         });
 
         it('keeps the counter’s own line when nothing came back to quote', async () => {
-            expect(await withdrawWallet(null)).toBe(lookup('story.market.withdraw.fail'));
+            expect(await withdrawWallet(null)).toBe(enText('story.market.withdraw.fail'));
         });
     });
 
@@ -326,7 +311,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
             const notice = await withdrawWallet(withdrawalsStub({ deliver }));
             expect(deliver).toHaveBeenCalledWith(claimedPoke);
             expect(notice).toBe(
-                lookup('story.market.withdraw.ok.poke').replace('{{amount}}', '250'),
+                enText('story.market.withdraw.ok.poke').replace('{{amount}}', '250'),
             );
         });
 
@@ -337,7 +322,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
             });
             const notice = await withdrawWallet(withdrawalsStub({ deliver }));
             expect(notice).toBe(
-                `${lookup('story.market.withdraw.ok.poke').replace('{{amount}}', '250')} ${lookup(
+                `${enText('story.market.withdraw.ok.poke').replace('{{amount}}', '250')} ${enText(
                     'story.market.refusal.withdrawal-gone',
                 )}`,
             );
@@ -347,7 +332,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
             const deliver = landed({ acked: false, refusal: null });
             const notice = await withdrawWallet(withdrawalsStub({ deliver }));
             expect(notice).toBe(
-                lookup('story.market.withdraw.ok.poke').replace('{{amount}}', '250'),
+                enText('story.market.withdraw.ok.poke').replace('{{amount}}', '250'),
             );
         });
 
@@ -369,7 +354,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
             expect(recover).toHaveBeenCalledTimes(1);
             const notice = (fixture.nativeElement as HTMLElement).querySelector('.notice')!;
             expect(notice.textContent!.trim()).toBe(
-                lookup('story.market.withdraw.recovered').replace('{{goods}}', 'Reviver Seed ×2'),
+                enText('story.market.withdraw.recovered').replace('{{goods}}', 'Reviver Seed ×2'),
             );
         });
 
@@ -393,8 +378,8 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         tab(element, 'stall').click();
         await flush(fixture);
         expect(tab(element, 'stall').textContent!.trim()).toBe('Sell');
-        expect(element.textContent).toContain(lookup('story.market.list.heading'));
-        expect(element.textContent).toContain(lookup('story.market.empty.listable'));
+        expect(element.textContent).toContain(enText('story.market.list.heading'));
+        expect(element.textContent).toContain(enText('story.market.empty.listable'));
     });
 
     // The count is the Post's own rule (stallSlotsForTier in pmd-contracts),
@@ -418,13 +403,13 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         const fixture = await render(marketStub({ signedIn: true }));
         const element = fixture.nativeElement as HTMLElement;
         const importsTab = [...element.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
-            t => t.textContent?.includes(lookup('story.market.tabs.imports')),
+            t => t.textContent?.includes(enText('story.market.tabs.imports')),
         )!;
         importsTab.click();
         fixture.detectChanges();
         await flush(fixture);
-        expect(element.textContent).toContain(lookup('story.square.post.kecleon.1'));
-        expect(element.textContent).toContain(lookup('story.square.post.kecleon.2'));
+        expect(element.textContent).toContain(enText('story.square.post.kecleon.1'));
+        expect(element.textContent).toContain(enText('story.square.post.kecleon.2'));
     });
 
     it('the stall price input is labelled and describes its own bounds', async () => {
@@ -459,14 +444,14 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         );
         const element = fixture.nativeElement as HTMLElement;
         const stallTab = [...element.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
-            t => t.textContent?.includes(lookup('story.market.tabs.stall')),
+            t => t.textContent?.includes(enText('story.market.tabs.stall')),
         )!;
         stallTab.click();
         fixture.detectChanges();
         await flush(fixture);
 
         const pick = [...element.querySelectorAll<HTMLButtonElement>('.row button')].find(
-            b => b.textContent?.includes(lookup('story.market.list.pick')),
+            b => b.textContent?.includes(enText('story.market.list.pick')),
         );
         if (!pick) throw new Error(`no pick button in: ${element.textContent}`);
         pick.click();
@@ -494,11 +479,11 @@ describe('Trade Post dialog (doc 24 §8)', () => {
 
         const fixture = await render(market);
         const element = fixture.nativeElement as HTMLElement;
-        expect(element.textContent).toContain(lookup('story.market.guest.signin'));
+        expect(element.textContent).toContain(enText('story.market.guest.signin'));
 
         session.set(true);
         fixture.detectChanges();
-        expect(element.textContent).not.toContain(lookup('story.market.guest.signin'));
+        expect(element.textContent).not.toContain(enText('story.market.guest.signin'));
     });
 
     /**
@@ -524,7 +509,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
                 const fixture = await render(marketStub({ signedIn: true, imports }));
                 const element = fixture.nativeElement as HTMLElement;
                 [...element.querySelectorAll<HTMLButtonElement>('.tab')]
-                    .find(tab => tab.textContent!.trim() === lookup('story.market.tabs.imports'))!
+                    .find(tab => tab.textContent!.trim() === enText('story.market.tabs.imports'))!
                     .click();
                 await flush(fixture);
                 const list = element.querySelector<HTMLElement>('.pane .rows')!;
@@ -576,8 +561,8 @@ describe('Trade Post dialog (doc 24 §8)', () => {
                 expect(imports).toHaveBeenCalledTimes(2);
                 expect(positions()).toEqual(lastWindow);
                 expect(page()).toBe(lastPage);
-                expect(list.textContent).not.toContain(lookup('story.square.post.kecleon.2'));
-                expect(element.textContent).toContain(lookup('story.square.post.delayed'));
+                expect(list.textContent).not.toContain(enText('story.square.post.kecleon.2'));
+                expect(element.textContent).toContain(enText('story.square.post.delayed'));
 
                 // An authoritative empty stock still clears the list.
                 imports.mockResolvedValue({
@@ -585,7 +570,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
                 });
                 (poll as () => void)();
                 await flush(fixture);
-                expect(list.textContent).toContain(lookup('story.square.post.kecleon.2'));
+                expect(list.textContent).toContain(enText('story.square.post.kecleon.2'));
             },
         );
 
@@ -593,7 +578,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
             const fixture = await render(marketStub());
             const element = fixture.nativeElement as HTMLElement;
             [...element.querySelectorAll<HTMLButtonElement>('.tab')]
-                .find(tab => tab.textContent!.trim() === lookup(label))!
+                .find(tab => tab.textContent!.trim() === enText(label))!
                 .click();
             fixture.detectChanges();
             return element;

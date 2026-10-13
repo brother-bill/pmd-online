@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -16,6 +14,7 @@ import {
     type RpsThrow,
 } from '../../../lib/minigames/rock-paper-scissors';
 import { DEFAULT_RPS_OPPONENT } from '../../../config/rps-opponents';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The hand game, rendered against the REAL en.json and opened through
@@ -34,11 +33,6 @@ import { DEFAULT_RPS_OPPONENT } from '../../../config/rps-opponents';
  *   `fetch` is watched; a set still plays, scores and returns.
  */
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(path => join(process.cwd(), path))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
 /**
  * A line of the opponent the dialog actually mints, by suffix.
  *
@@ -49,21 +43,12 @@ const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown
  * accountable for is that the dialog says the row's OWN lines — not which row.
  */
 function opponentLine(suffix: string): string {
-    return lookup(`${DEFAULT_RPS_OPPONENT.keyBase}.${suffix}`);
-}
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
+    return enText(`${DEFAULT_RPS_OPPONENT.keyBase}.${suffix}`);
 }
 
 const transStub = {
     instant: (key: string, params?: Record<string, unknown>) =>
-        lookup(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
+        enText(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
             String(params?.[name] ?? `{{${name}}}`),
         ),
 };
@@ -149,7 +134,7 @@ describe('rock-paper-scissors dialog', () => {
 
     /** Throw `shape` by clicking it, the way a touch player does. */
     function play(shape: RpsThrow): void {
-        buttonNamed(lookup(`story.rps.throw.${shape}`)).click();
+        buttonNamed(enText(`story.rps.throw.${shape}`)).click();
         tick();
     }
 
@@ -186,12 +171,12 @@ describe('rock-paper-scissors dialog', () => {
             open();
             expect(text('.speaker')).toContain(opponentLine('greet'));
             expect(throwButtons()).toHaveLength(3);
-            expect(text('.empty')).toBe(lookup('story.rps.ui.choose'));
+            expect(text('.empty')).toBe(enText('story.rps.ui.choose'));
         });
 
         it('announces the tell honestly — the throw the opponent is leaning on', () => {
             open();
-            expect(text('.tell')).toContain(lookup(`story.rps.throw.${dailyTell(DAY_KEY)}`));
+            expect(text('.tell')).toContain(enText(`story.rps.throw.${dailyTell(DAY_KEY)}`));
         });
 
         it('plays a full set and hands the caller a result', () => {
@@ -199,7 +184,7 @@ describe('rock-paper-scissors dialog', () => {
             winTheSet();
             expect(throwButtons()).toHaveLength(0);
 
-            buttonNamed(lookup('story.rps.ui.done')).click();
+            buttonNamed(enText('story.rps.ui.done')).click();
             tick();
 
             expect(closed).not.toBe('pending');
@@ -252,7 +237,7 @@ describe('rock-paper-scissors dialog', () => {
         it('returns nothing when the player walks out mid-set', () => {
             open();
             play('rock');
-            buttonNamed(lookup('story.rps.ui.leave')).click();
+            buttonNamed(enText('story.rps.ui.leave')).click();
             tick();
             expect(closed).toBeUndefined();
         });
@@ -260,7 +245,7 @@ describe('rock-paper-scissors dialog', () => {
         it('offers another set, and the rematch starts level', () => {
             open();
             winTheSet();
-            buttonNamed(lookup('story.rps.ui.again')).click();
+            buttonNamed(enText('story.rps.ui.again')).click();
             tick();
             expect(throwButtons()).toHaveLength(3);
             expect(text('.score')).toContain(
@@ -279,7 +264,7 @@ describe('rock-paper-scissors dialog', () => {
             for (const shape of ['rock', 'paper', 'scissors'] as const) {
                 expect(
                     throwButtons().some(button =>
-                        button.textContent?.includes(lookup(`story.rps.throw.${shape}`)),
+                        button.textContent?.includes(enText(`story.rps.throw.${shape}`)),
                     ),
                 ).toBe(true);
             }
@@ -340,9 +325,9 @@ describe('rock-paper-scissors dialog', () => {
             }
             const names = throwButtons().map(button => button.getAttribute('aria-label'));
             expect(names).toEqual([
-                lookup('story.rps.throw.rock'),
-                lookup('story.rps.throw.paper'),
-                lookup('story.rps.throw.scissors'),
+                enText('story.rps.throw.rock'),
+                enText('story.rps.throw.paper'),
+                enText('story.rps.throw.scissors'),
             ]);
         });
 
@@ -353,11 +338,11 @@ describe('rock-paper-scissors dialog', () => {
 
             play('rock');
             const announced = text('.announce');
-            expect(announced).toContain(lookup('story.rps.ui.you'));
+            expect(announced).toContain(enText('story.rps.ui.you'));
             expect(announced).toContain(opponentLine('name'));
             // The outcome is a sentence, never a colour or an animation.
             const outcomes = ['result-win', 'result-loss', 'result-draw'].map(key =>
-                lookup(`story.rps.ui.${key}`).replace(/\{\{\w+\}\}/g, '').trim(),
+                enText(`story.rps.ui.${key}`).replace(/\{\{\w+\}\}/g, '').trim(),
             );
             expect(outcomes.some(outcome => announced.includes(outcome))).toBe(true);
         });
@@ -366,7 +351,7 @@ describe('rock-paper-scissors dialog', () => {
             open();
             winTheSet();
             expect(text('.announce')).toContain(
-                lookup('story.rps.ui.set-win').split('{{')[0].trim(),
+                enText('story.rps.ui.set-win').split('{{')[0].trim(),
             );
         });
 
@@ -376,7 +361,7 @@ describe('rock-paper-scissors dialog', () => {
             // The words are in the DOM, not produced by the animation — the
             // animation only moves an element that already reads correctly.
             expect(pane().querySelectorAll('.hand-text')).toHaveLength(2);
-            expect(text('.hand-text')).toContain(lookup('story.rps.ui.you'));
+            expect(text('.hand-text')).toContain(enText('story.rps.ui.you'));
         });
     });
 
@@ -384,7 +369,7 @@ describe('rock-paper-scissors dialog', () => {
         it('plays, scores and returns a result with no network at all', () => {
             open();
             winTheSet();
-            buttonNamed(lookup('story.rps.ui.done')).click();
+            buttonNamed(enText('story.rps.ui.done')).click();
             tick();
             expect((closed as RpsMatchResult).won).toBe(true);
             expect(fetchSpy).not.toHaveBeenCalled();
@@ -395,7 +380,7 @@ describe('rock-paper-scissors dialog', () => {
             // through the same pure function api-time would run.
             open({ seed: SEED });
             expect(text('.tell')).not.toBe('');
-            expect(text('.tell')).toContain(lookup('story.rps.ui.tell-label'));
+            expect(text('.tell')).toContain(enText('story.rps.ui.tell-label'));
             expect(fetchSpy).not.toHaveBeenCalled();
         });
     });

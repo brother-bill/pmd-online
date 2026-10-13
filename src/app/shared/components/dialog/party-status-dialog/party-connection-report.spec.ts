@@ -1,27 +1,13 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type {
     FloorRoundDiagnostics,
     PartyConnectionDiagnostics,
 } from '../../../lib/multiplayer/connection-diagnostics';
 import type { MpLogEntry } from '../../../lib/multiplayer/mp-event-log';
 import { REPORT_RECENT_EVENTS, formatConnectionReport } from './party-connection-report';
-
-const PACK_DIR = ['public/i18n', 'apps/pmd-online/public/i18n']
-    .map(path => join(process.cwd(), path))
-    .find(existsSync)!;
-const EN = JSON.parse(readFileSync(join(PACK_DIR, 'en.json'), 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): unknown {
-    let node: unknown = EN;
-    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
-    return node;
-}
+import { enText } from '../../../../../testing/en-pack';
 
 function t(key: string, params: Record<string, unknown> = {}): string {
-    const template = lookup(key);
-    if (typeof template !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(params[name] ?? ''));
+    return enText(key).replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(params[name] ?? ''));
 }
 
 function diagnostics(patch: Partial<PartyConnectionDiagnostics> = {}): PartyConnectionDiagnostics {

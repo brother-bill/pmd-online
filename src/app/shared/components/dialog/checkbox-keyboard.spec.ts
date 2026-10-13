@@ -386,30 +386,15 @@ describe('checkbox keyboard operability', () => {
             await settle();
             const box = await openFilters();
             expect(box).toBeTruthy();
+            // The box grid is a page owner (PgUp/PgDn, the triggers), and
+            // anything a page handler consumed would never reach the control:
+            // `pressSpace` is false when the keydown came back cancelled.
             expect(pressSpace(box)).toBe(true);
             await settle();
             expect(
                 (dialog as unknown as { store: { filters: () => { shiny: boolean | null } } })
                     .store.filters().shiny,
             ).toBe(true);
-        });
-
-        it('is not stolen by the dialog’s own page-turn key handler', async () => {
-            // The box grid is a page owner (PgUp/PgDn, the triggers).
-            // Anything a page handler consumed would never reach the
-            // control, so SPACE has to come back out uncancelled.
-            openIn(TeamManagementDialogComponent);
-            await settle();
-            const box = await openFilters();
-            box.focus();
-            const event = new KeyboardEvent('keydown', {
-                key: ' ',
-                keyCode: SPACE,
-                bubbles: true,
-                cancelable: true,
-            } as KeyboardEventInit);
-            box.dispatchEvent(event);
-            expect(event.defaultPrevented).toBe(false);
         });
 
         it('exposes checkbox role, checked state and a name on its one box', async () => {

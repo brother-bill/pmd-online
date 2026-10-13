@@ -6,6 +6,7 @@ import { checkpointOf } from '../app/shared/lib/kitchen/kitchen-run';
 import type { CkFramePayload } from '../app/shared/lib/kitchen/kitchen-protocol';
 import { isHostInput } from '../app/shared/lib/kitchen/kitchen-protocol';
 import { layoutOf } from '../app/shared/lib/kitchen/kitchen-layout';
+import { BALANCE } from '../app/shared/config/balance.config';
 import { getBlueprint } from '../app/shared/config/restaurant/blueprints';
 import { KitchenSession, nextRoster } from '../app/core/services/restaurant/restaurant-session';
 import { LoopbackKitchenTransport } from '../app/core/services/restaurant/kitchen-transport';
@@ -238,16 +239,26 @@ describe('restaurant sync — the run (§16.6)', () => {
         expect(guest.current()!.layout).toEqual(moved);
         const chefs = host.current()!.chefs.map(chef => ({ peer: chef.peer, species: chef.species }));
         host.host({ kind: 'open', roster: chefs });
-        expect(rig.runUntil(both('ended'), 400_000)).toBe(true);
+        // Thirty seconds of day 2's service on the moved counters is the
+        // claim; the rest of a four-minute day is the same sync as day 1
+        // and cost ~3 s of real stepKitchen.
+        const intoService = (s: KitchenSession) => {
+            const state = s.current()!;
+            return state.run!.day === 2 && state.phase !== 'countdown' && state.tick >= state.clock.start + 30 * BALANCE.restaurant.tickHz;
+        };
+        expect(rig.runUntil(() => intoService(host) && intoService(guest), 60_000)).toBe(true);
 
-        const [a, b] = hashes(rig, ['aaa', 'bbb']);
-        expect(b).toBe(a);
-        expect(host.current()!.run!.day).toBe(2);
-        expect(replay(start, room.framesBy.get('aaa')!)).toBe(a);
+        // The host is a round trip ahead: the guest is checked against the
+        // host's frames up to the one it has applied.
+        const applied = room.framesBy.get('aaa')!.filter(frame => frame.s <= guest.stats().frameSeq);
+        expect(replay(start, applied)).toBe(guest.stats().hash);
+        expect(guest.current()!.run!.day).toBe(2);
+        expect(guest.current()!.layout).toEqual(moved);
         for (const s of [host, guest]) expect(s.stats().desyncs).toBe(0);
         expect(guest.stats().rttMs).not.toBeNull();
-        // Two whole four-minute days of a cooking crew: ~9 s of real
-        // stepKitchen on this box, over vitest's 5 s default.
+        // A whole four-minute day of a cooking crew (it has to be WON): ~3 s
+        // of real stepKitchen on this box, over vitest's 5 s default on a
+        // slower one.
     }, 60_000);
 
     it('solo is the same session on the loopback: host, one tick per 50 ms, and the pause holds time', () => {

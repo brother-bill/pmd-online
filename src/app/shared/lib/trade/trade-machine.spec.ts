@@ -943,25 +943,35 @@ describe('trade machine: conservation over a lossy wire', () => {
     // per test has room to spare, and no budget was raised.
     const SEEDS = 150;
     const PER_TEST = 25;
-    const edges = new Map<string, number>();
-    let held = 0;
-    let seedsRun = 0;
+    // Each seed runs once, whichever test asks first: the census below reads
+    // every seed's run, and must not depend on the seed tests having run
+    // before it (`--sequence.shuffle` puts it first; 2026-10-13).
+    const runs = new Map<number, ReturnType<typeof runSchedule>>();
+    const scheduled = (seed: number) => {
+        let run = runs.get(seed);
+        if (!run) {
+            run = runSchedule(seed);
+            runs.set(seed, run);
+        }
+        return run;
+    };
 
     for (let first = 1; first <= SEEDS; first += PER_TEST) {
         const last = Math.min(SEEDS, first + PER_TEST - 1);
         it(`seeds ${first}–${last}: no seed creates or destroys an item, and every trade resolves`, () => {
-            for (let seed = first; seed <= last; seed++) {
-                const run = runSchedule(seed);
-                held += run.held;
-                seedsRun++;
-                for (const [edge, n] of run.world.edges) edges.set(edge, (edges.get(edge) ?? 0) + n);
-            }
+            for (let seed = first; seed <= last; seed++) scheduled(seed);
         });
     }
 
     it('the schedules still reach every way a commit can end', () => {
-        // Reads what the seed tests above collected; they run first, in order.
-        expect(seedsRun).toBe(SEEDS);
+        const edges = new Map<string, number>();
+        let held = 0;
+        for (let seed = 1; seed <= SEEDS; seed++) {
+            const run = scheduled(seed);
+            held += run.held;
+            for (const [edge, n] of run.world.edges) edges.set(edge, (edges.get(edge) ?? 0) + n);
+        }
+        expect(runs.size).toBe(SEEDS);
         // The schedules are worth something only if they keep reaching every
         // way a commit can end. Measured 2026-10-05: 127 settles, 54 refunds
         // on void, 18 voids on a crossed give, 3 refused commits.

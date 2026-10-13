@@ -1,11 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { BufferedActionIndicatorComponent } from './buffered-action-indicator.component';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The buffered action on screen (owner, 2026-10-06): what is queued, that it
@@ -17,23 +16,9 @@ import { BufferedActionIndicatorComponent } from './buffered-action-indicator.co
  * pack fails here rather than rendering raw.
  */
 
-const PACK_DIR = ['public/i18n', 'apps/pmd-online/public/i18n']
-    .map(path => join(process.cwd(), path))
-    .find(existsSync)!;
-const EN = JSON.parse(readFileSync(join(PACK_DIR, 'en.json'), 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): unknown {
-    let node: unknown = EN;
-    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
-    return node;
-}
-
 const transStub = {
-    instant: (key: string, params?: Record<string, unknown>) => {
-        const text = lookup(key);
-        if (typeof text !== 'string') throw new Error(`missing en.json key: ${key}`);
-        return text.replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? ''));
-    },
+    instant: (key: string, params?: Record<string, unknown>) =>
+        enText(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? '')),
 };
 
 function render() {

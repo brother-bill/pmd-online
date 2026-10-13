@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -7,6 +5,7 @@ import { WikiDiscussionComponent } from './wiki-discussion.component';
 import { WikiCommentsService } from '../wiki-comments/wiki-comments.service';
 import { PatchNotesService } from '../wiki-patch-notes/patch-notes.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
+import { enText } from '../../../../testing/en-pack';
 
 /**
  * The foot of the wiki: Comments | Patch notes, as Angular Aria tabs.
@@ -17,23 +16,9 @@ import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-playe
  * own behaviour has its own specs; here they are stubbed down to "answered".
  */
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(path => join(process.cwd(), path))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 const transStub = {
     getCurrentLang: () => 'en',
-    instant: (key: string) => lookup(key),
+    instant: (key: string) => enText(key),
 };
 
 const emptyPage = { items: [], nextCursor: null, hasMore: false };
@@ -98,12 +83,12 @@ describe('WikiDiscussionComponent', () => {
         const list = host.querySelector('[role="tablist"]')!;
         const heading = host.querySelector(`#${list.getAttribute('aria-labelledby')}`)!;
         expect(heading.tagName).toBe('H2');
-        expect(heading.textContent!.trim()).toBe(lookup('story.wiki.discussion.title'));
+        expect(heading.textContent!.trim()).toBe(enText('story.wiki.discussion.title'));
 
         const tabs = [...list.querySelectorAll('[role="tab"]')];
         expect(tabs.map(t => t.textContent!.trim())).toEqual([
-            lookup('story.wiki.comments.title'),
-            lookup('story.wiki.patchNotes.title'),
+            enText('story.wiki.comments.title'),
+            enText('story.wiki.patchNotes.title'),
         ]);
         expect(tab('comments').getAttribute('aria-selected')).toBe('true');
         expect(tab('patch-notes').getAttribute('aria-selected')).toBe('false');

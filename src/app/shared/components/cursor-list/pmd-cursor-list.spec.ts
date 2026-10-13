@@ -2,8 +2,6 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { PMD_CURSOR_PLACEHOLDER_CLASS, PmdCursorListDirective } from './pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from './pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from './pmd-cursor-row.directive';
@@ -14,6 +12,7 @@ import { InputBindingsService } from '../../../core/services/input/input-binding
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { pullPageTrigger } from '../../../../testing/fake-gamepad';
+import { enText } from '../../../../testing/en-pack';
 
 /**
  * The cursor-list mechanism (docs/design/29-retro-lists.md).
@@ -28,23 +27,9 @@ import { pullPageTrigger } from '../../../../testing/fake-gamepad';
  */
 
 /** The real en.json, so a missing `list_nav.*` key fails here. */
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 const transStub = {
     instant: (key: string, params?: Record<string, unknown>) =>
-        lookup(key).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) =>
+        enText(key).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) =>
             String(params?.[name] ?? '')),
 };
 
@@ -266,8 +251,8 @@ describe('appPmdCursorList', () => {
 
     it('gives the chevrons real names and disables them at the ends', async () => {
         const [up, down] = chevrons();
-        expect(up.getAttribute('aria-label')).toBe(lookup('list_nav.prev_page'));
-        expect(down.getAttribute('aria-label')).toBe(lookup('list_nav.next_page'));
+        expect(up.getAttribute('aria-label')).toBe(enText('list_nav.prev_page'));
+        expect(down.getAttribute('aria-label')).toBe(enText('list_nav.next_page'));
         // The glyph itself says nothing to a screen reader (4.1.2).
         expect(up.querySelector('.glyph')!.getAttribute('aria-hidden')).toBe('true');
 

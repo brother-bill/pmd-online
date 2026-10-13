@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -10,6 +8,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { BALANCE } from '../../../config/balance.config';
 import { linkBoxRequiredAt } from '../../../lib/dungeon/progression';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * Electivire's counter (doc 30 §1.5), end to end at the component level:
@@ -25,25 +24,11 @@ import { linkBoxRequiredAt } from '../../../lib/dungeon/progression';
  * thing here that a player can lose real progress to.
  */
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(path => join(process.cwd(), path))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 const transStub = {
     instant: (key: string, params?: Record<string, unknown>) => {
         let value: string;
         try {
-            value = lookup(key);
+            value = enText(key);
         } catch {
             return key;
         }

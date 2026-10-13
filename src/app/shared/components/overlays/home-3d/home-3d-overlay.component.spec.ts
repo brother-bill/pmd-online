@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -12,6 +12,7 @@ import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../../
 import { PondOverlayService } from '../../../../core/services/fishing/pond-overlay.service';
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
 import { skipDeferredMetadata } from '../../../../../testing/deferred-metadata';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The home in 3D, full view (ticket #1583, step 2): the 3D half of the
@@ -21,22 +22,10 @@ import { skipDeferredMetadata } from '../../../../../testing/deferred-metadata';
  * real en.json. The room inside it has its own specs (`features/home-3d`).
  */
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(path => join(process.cwd(), path))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 const transStub = {
     instant: (key: string) => {
         try {
-            return lookup(key);
+            return enText(key);
         } catch {
             return key;
         }
@@ -102,19 +91,19 @@ describe('The home in 3D — full view', () => {
         expect(root.getAttribute('role')).toBe('dialog');
         expect(root.getAttribute('aria-modal')).toBe('true');
         expect(el.querySelector(`#${root.getAttribute('aria-labelledby')}`)?.textContent?.trim()).toBe(
-            lookup('story.home.view3d.title'),
+            enText('story.home.view3d.title'),
         );
         // Described by the intro, which is off screen since 2026-10-07 (the
         // bar is the title and "2D view"; owner playtest: less on screen).
         const intro = el.querySelector<HTMLElement>(`#${root.getAttribute('aria-describedby')}`)!;
-        expect(intro.textContent?.trim()).toBe(lookup('story.home.view3d.intro'));
+        expect(intro.textContent?.trim()).toBe(enText('story.home.view3d.intro'));
         expect(intro.hidden).toBe(true);
         const buttons = [...el.querySelectorAll<HTMLButtonElement>('.bar button')];
         expect(buttons).toHaveLength(1);
         expect(buttons[0].type).toBe('button');
         // The glyph is hidden from the name, so the name is the words.
         expect(buttons[0].querySelector('.glyph')?.getAttribute('aria-hidden')).toBe('true');
-        expect(buttons[0].textContent).toContain(lookup('story.home.view3d.to-2d'));
+        expect(buttons[0].textContent).toContain(enText('story.home.view3d.to-2d'));
         expect(el.querySelector('app-pmd-dialog-frame')).toBeNull();
         expect(document.activeElement).toBe(root);
     });

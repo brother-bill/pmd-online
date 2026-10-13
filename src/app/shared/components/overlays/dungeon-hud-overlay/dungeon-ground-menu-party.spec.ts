@@ -2,8 +2,6 @@ import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
-import { readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { LibGamepadService } from '@singularity/ngx-ui';
@@ -16,6 +14,7 @@ import { DungeonActionService } from '../../../../core/services/dungeon-action/d
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
+import { enNode } from '../../../../../testing/en-pack';
 
 /**
  * The ground menu's Party page, as far as the order goes (doc 30 §1.5):
@@ -30,19 +29,9 @@ import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon
  * queries are the accessible names a player's screen reader hears.
  */
 
-const file = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(path => join(process.cwd(), path))
-    .find(existsSync)!;
-const en = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
 const translations = {
     instant(key: string, params?: Record<string, unknown>) {
-        let value: unknown = en;
-        for (const part of key.split('.')) {
-            value =
-                typeof value === 'object' && value !== null
-                    ? (value as Record<string, unknown>)[part]
-                    : undefined;
-        }
+        const value = enNode(key);
         if (typeof value !== 'string') return key;
         return value.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params?.[name] ?? ''));
     },

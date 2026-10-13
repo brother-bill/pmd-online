@@ -15,6 +15,14 @@ import { nextFrame } from '../helpers/walk';
  * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): it opens
  * its own contexts at phone and desktop sizes, and the wheel is measured
  * against the magnification the app resolved on load.
+ *
+ * Two tests, three boots. There were five tests and six boots, each one a
+ * cold page AND a dungeon entry: a desktop compass test whose every
+ * assertion (four spokes, no pair overlapping, up above down and left of
+ * right) the size probe makes at both magnifications, and two phone layout
+ * and touch tests that booted the same 390x844 phone three times. The phone
+ * now boots once, as a phone really is — touch — and that one test measures
+ * the layout, cancels, and casts.
  */
 
 /**
@@ -59,77 +67,6 @@ function overlaps(
     return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
-test.describe('move wheel layout', () => {
-    test('spokes sit in four directions without overlapping', async ({ page }) => {
-        await bootToHub(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
-        await enterDungeon(page);
-
-        await openWheel(page);
-        const rects = await spokeRects(page);
-        await page.keyboard.up('q');
-
-        expect(rects).toHaveLength(4);
-
-        // No pair may intersect — this is the actual reported bug.
-        for (let i = 0; i < rects.length; i++) {
-            for (let j = i + 1; j < rects.length; j++) {
-                expect(
-                    overlaps(rects[i], rects[j]),
-                    `${rects[i].dir} overlaps ${rects[j].dir}`,
-                ).toBe(false);
-            }
-        }
-
-        // ...and they must actually be arranged as a compass, not stacked.
-        const by = Object.fromEntries(rects.map(r => [r.dir!, r]));
-        const cx = (r: { x: number; w: number }) => r.x + r.w / 2;
-        const cy = (r: { y: number; h: number }) => r.y + r.h / 2;
-        expect(cy(by['up'])).toBeLessThan(cy(by['down']));
-        expect(cx(by['left'])).toBeLessThan(cx(by['right']));
-    });
-
-    test('fills the screen and stays on it at phone size', async ({ page }) => {
-        await page.setViewportSize({ width: 390, height: 844 });
-        await bootToHub(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
-        await enterDungeon(page);
-
-        await openWheel(page);
-        const wheel = await page.locator('.wheel').boundingBox();
-        const nameSize = await page.evaluate(() => {
-            const el = document.querySelector('.wheel .spoke .move');
-            return el ? parseFloat(getComputedStyle(el).fontSize) : 0;
-        });
-        const rects = await spokeRects(page);
-        await page.keyboard.up('q');
-
-        // The wheel renders OUTSIDE the HUD's design box now, so it is sized
-        // against the real viewport — no longer capped by the 390x180 canvas
-        // strip that portrait gives the HUD.
-        const viewport = page.viewportSize()!;
-        const shortEdge = Math.min(viewport.width, viewport.height);
-        expect(wheel!.width).toBeGreaterThan(shortEdge * 0.7);
-        // 14px x MIN_UI_MAGNIFICATION (1.3) = 18.2px is what the model
-        // guarantees here — a portrait phone's raw fit sits under the floor,
-        // so this is the floor's own number, measured. It read 12px before
-        // the wheel was converted (`clamp(12px, 2.2vmin, 19px)` on a 390px
-        // viewport resolves to the clamp's minimum).
-        expect(nameSize).toBeGreaterThanOrEqual(16);
-        for (let i = 0; i < rects.length; i++) {
-            for (let j = i + 1; j < rects.length; j++) {
-                expect(overlaps(rects[i], rects[j])).toBe(false);
-            }
-        }
-        for (const r of rects) {
-            expect(r.x, `${r.dir} clipped left`).toBeGreaterThanOrEqual(0);
-            expect(r.y, `${r.dir} clipped top`).toBeGreaterThanOrEqual(0);
-            expect(r.x + r.w, `${r.dir} clipped right`).toBeLessThanOrEqual(viewport.width);
-            expect(r.y + r.h, `${r.dir} clipped bottom`).toBeLessThanOrEqual(viewport.height);
-        }
-    });
-});
-
 /**
  * The size probe: the wheel fills the game screen and its text is magnified
  * by the one model.
@@ -160,7 +97,11 @@ test.describe('move wheel layout', () => {
  * top of the preference range (WCAG 2.2 SC 1.4.4's 200%) — the size at which
  * "it fills the screen" and "nothing is clipped off it" are hardest to hold
  * at once. The bottom of the range is the legibility floor and is measured by
- * the phone test above, which runs at it.
+ * the phone test below, which runs at it.
+ *
+ * This is also the desktop compass guard — the reported bug was spokes
+ * overlapping — so the overlap and arrangement checks below run at both
+ * passes.
  */
 
 /** The laptop the Done criteria name, and a 16:10 one — so the canvas is
@@ -392,17 +333,25 @@ async function tapOpenWheel(page: Page): Promise<void> {
 }
 
 /**
- * Touch casting.
+ * The wheel on a phone: it fills the screen, a tap outside it cancels, and a
+ * tapped spoke casts.
  *
  * On a phone the wheel used to be unusable: it only closed on a direction
  * from the stick or d-pad, so casting meant holding one finger on the L/R
  * pill while a second worked the stick. The wheel now latches open on touch
  * and each spoke is a direct tap target — one finger, on the move you want.
+ *
+ * One boot for all three, in that order: the cancel spends no turn, so the
+ * same player phase takes the cast. This was three cold tests (a keyboard
+ * layout pass at this size, then cast and cancel as touch), and the layout
+ * is the same CSS whichever input opened it.
  */
-test.describe('move wheel on touch', () => {
+test.describe('move wheel on a phone', () => {
     test.use({ hasTouch: true, isMobile: true });
 
-    test('tapping the L pill then a spoke casts that move', async ({ page }) => {
+    test('fills the screen and stays on it, a tap outside cancels, and a tapped spoke casts', async ({
+        page,
+    }) => {
         await page.setViewportSize({ width: 390, height: 844 });
         await bootToHub(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
@@ -412,7 +361,6 @@ test.describe('move wheel on touch', () => {
             () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
             { timeout: 20_000 },
         );
-
         const ppBefore = await waitForMoveSlots(page);
 
         // Tap (not hold) the L pill — on touch this LATCHES the wheel open.
@@ -426,10 +374,35 @@ test.describe('move wheel on touch', () => {
         await nextFrame(page);
         await expect(page.locator('.wheel')).toBeVisible();
 
-        // Every spoke must be fully on screen — a magnified wheel used to
-        // push the top/bottom ones outside the clipped overlay box.
+        // ── the layout ──
+        const wheel = await page.locator('.wheel').boundingBox();
+        const nameSize = await page.evaluate(() => {
+            const el = document.querySelector('.wheel .spoke .move');
+            return el ? parseFloat(getComputedStyle(el).fontSize) : 0;
+        });
         const rects = await spokeRects(page);
         const vp = page.viewportSize()!;
+
+        // The wheel renders OUTSIDE the HUD's design box now, so it is sized
+        // against the real viewport — no longer capped by the 390x180 canvas
+        // strip that portrait gives the HUD.
+        expect(wheel!.width).toBeGreaterThan(Math.min(vp.width, vp.height) * 0.7);
+        // 14px x MIN_UI_MAGNIFICATION (1.3) = 18.2px is what the model
+        // guarantees here — a portrait phone's raw fit sits under the floor,
+        // so this is the floor's own number, measured. It read 12px before
+        // the wheel was converted (`clamp(12px, 2.2vmin, 19px)` on a 390px
+        // viewport resolves to the clamp's minimum).
+        expect(nameSize).toBeGreaterThanOrEqual(16);
+        expect(rects).toHaveLength(4);
+        for (let i = 0; i < rects.length; i++) {
+            for (let j = i + 1; j < rects.length; j++) {
+                expect(overlaps(rects[i], rects[j]), `${rects[i].dir} overlaps ${rects[j].dir}`).toBe(
+                    false,
+                );
+            }
+        }
+        // Every spoke must be fully on screen — a magnified wheel used to
+        // push the top/bottom ones outside the clipped overlay box.
         for (const r of rects) {
             expect(r.x, `${r.dir} clipped left`).toBeGreaterThanOrEqual(0);
             expect(r.y, `${r.dir} clipped top`).toBeGreaterThanOrEqual(0);
@@ -437,7 +410,22 @@ test.describe('move wheel on touch', () => {
             expect(r.y + r.h, `${r.dir} clipped bottom`).toBeLessThanOrEqual(vp.height);
         }
 
-        // One finger, straight onto the move.
+        // ── a tap outside the spokes cancels without casting ──
+        // A CORNER of the backdrop. It used to be (195, 60) — dead centre,
+        // near the top — which stopped being backdrop the moment the wheel
+        // grew to fill the screen and the 'up' spoke moved to the top edge.
+        // The corners are the part of a compass no spoke can ever reach.
+        await page.locator('.wheel-backdrop').tap({ position: { x: 8, y: 8 } });
+        await expect(page.locator('.wheel')).toHaveCount(0, { timeout: 5_000 });
+        expect(
+            await page.evaluate(
+                () => (window as any).__pmdTestApi.dungeonState().player?.moveSlots?.[0]?.currentPp,
+            ),
+            'the cancel spent PP',
+        ).toBe(ppBefore);
+
+        // ── one finger, straight onto the move ──
+        await tapOpenWheel(page);
         await page.locator('.wheel .spoke.up').tap();
 
         // The wheel closes and the move actually fired (PP spent).
@@ -453,32 +441,5 @@ test.describe('move wheel on touch', () => {
                 { timeout: 15_000 },
             )
             .toBeLessThan(ppBefore);
-    });
-
-    test('tapping outside the spokes cancels without casting', async ({ page }) => {
-        await page.setViewportSize({ width: 390, height: 844 });
-        await bootToHub(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
-        await enterDungeon(page);
-
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
-            { timeout: 20_000 },
-        );
-        const ppBefore = await waitForMoveSlots(page);
-
-        await tapOpenWheel(page);
-
-        // A CORNER of the backdrop. It used to be (195, 60) — dead centre,
-        // near the top — which stopped being backdrop the moment the wheel
-        // grew to fill the screen and the 'up' spoke moved to the top edge.
-        // The corners are the part of a compass no spoke can ever reach.
-        await page.locator('.wheel-backdrop').tap({ position: { x: 8, y: 8 } });
-        await expect(page.locator('.wheel')).toHaveCount(0, { timeout: 5_000 });
-
-        const ppAfter = await page.evaluate(
-            () => (window as any).__pmdTestApi.dungeonState().player?.moveSlots?.[0]?.currentPp,
-        );
-        expect(ppAfter).toBe(ppBefore);
     });
 });

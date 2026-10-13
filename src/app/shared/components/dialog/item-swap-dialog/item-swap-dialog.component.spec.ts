@@ -1,10 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ItemSwapDialogComponent } from './item-swap-dialog.component';
 import type { ItemSwapData } from './item-swap-dialog.component';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The full-bag step-over prompt (doc 06 §3.1). It used to be hard-coded
@@ -13,25 +12,10 @@ import type { ItemSwapData } from './item-swap-dialog.component';
  * show (ticket #1580), so these assertions read the text a player sees.
  */
 
-/** The real en.json, so a missing/renamed key fails here too. */
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(p => join(process.cwd(), p))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 /** ngx-translate stand-in: real en.json copy, with {{param}} filled in. */
 const transStub = {
     instant: (key: string, params?: Record<string, string | number>) => {
-        let text = lookup(key);
+        let text = enText(key);
         for (const [name, value] of Object.entries(params ?? {})) {
             text = text.split(`{{${name}}}`).join(String(value));
         }

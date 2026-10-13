@@ -1,31 +1,22 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { readFileSync, existsSync } from 'node:fs';
 import { EMPTY } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
-import { join } from 'node:path';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 import { DungeonResultOverlayComponent } from '../../overlays/dungeon-hud-overlay/dungeon-result-overlay.component';
 import { EventBus, AppEvents } from '../../../events';
+import { enNode } from '../../../../../testing/en-pack';
 
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 
-const file = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(path => join(process.cwd(), path)).find(existsSync)!;
-const en = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
 const translations = {
     instant(key: string, params?: Record<string, unknown>) {
-        let value: unknown = en;
-        for (const part of key.split('.')) {
-            value = typeof value === 'object' && value !== null
-                ? (value as Record<string, unknown>)[part]
-                : undefined;
-        }
+        const value = enNode(key);
         // ngx-translate hands back the key it could not resolve; the log
         // relies on that (doc 30 §1.7), so the fake has to do it too.
         if (typeof value !== 'string') return key;

@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -17,6 +15,7 @@ import { TownRecordsService } from '../../../../core/services/town-records/town-
 import { FISHING_RODS } from '../../../config/fishing.config';
 import { emptyFishingRecord } from '../../../lib/fishing/fishing-records';
 import { LAKESIDE_AVAILABLE } from '../../../../features/fishing-3d/lakeside-capability';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * Whiscash Pond in full view (owner playtest 2026-09-27): the lake covers the
@@ -29,26 +28,12 @@ import { LAKESIDE_AVAILABLE } from '../../../../features/fishing-3d/lakeside-cap
  * would pass with the copy deleted.
  */
 
-const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
-    .map(path => join(process.cwd(), path))
-    .find(existsSync);
-const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
-
-function lookup(key: string): string {
-    let node: unknown = EN;
-    for (const part of key.split('.')) {
-        node = (node as Record<string, unknown> | undefined)?.[part];
-    }
-    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
-    return node;
-}
-
 /** ngx-translate stand-in over the real en.json, with `{{x}}` params. */
 const transStub = {
     instant: (key: string, params?: Record<string, unknown>) => {
         let value: string;
         try {
-            value = lookup(key);
+            value = enText(key);
         } catch {
             return key;
         }
@@ -169,12 +154,12 @@ describe('Whiscash Pond — the lake in full view', () => {
         expect(root.getAttribute('role')).toBe('dialog');
         expect(root.getAttribute('aria-modal')).toBe('true');
         expect(el.querySelector(`#${root.getAttribute('aria-labelledby')}`)?.textContent?.trim()).toBe(
-            lookup('story.fishing.ui.title'),
+            enText('story.fishing.ui.title'),
         );
         expect([...el.querySelectorAll('.bar button')].map(b => b.textContent?.trim())).toEqual([
-            lookup('story.fishing.ui.button.log'),
-            lookup('story.fishing.ui.button.rods'),
-            lookup('story.fishing.ui.leave'),
+            enText('story.fishing.ui.button.log'),
+            enText('story.fishing.ui.button.rods'),
+            enText('story.fishing.ui.leave'),
         ]);
         expect(el.querySelector('[role="tab"], [role="tablist"], [role="tabpanel"]')).toBeNull();
         // Focus goes to the surface first; the lake moves it to Cast.
@@ -209,9 +194,9 @@ describe('Whiscash Pond — the lake in full view', () => {
     it('explains an unavailable 3D view accessibly, and the panels still work', async () => {
         const { el, openPanel, panel } = await render({ lakeAvailable: false });
         expect(el.querySelector('.lake-unavailable')?.getAttribute('role')).toBe('status');
-        expect(el.textContent).toContain(lookup('story.fishing.ui.lake.unavailableTitle'));
-        expect(el.textContent).toContain(lookup('story.fishing.ui.lake.unavailable'));
-        openPanel(lookup('story.fishing.ui.button.log'));
+        expect(el.textContent).toContain(enText('story.fishing.ui.lake.unavailableTitle'));
+        expect(el.textContent).toContain(enText('story.fishing.ui.lake.unavailable'));
+        openPanel(enText('story.fishing.ui.button.log'));
         expect(panel('log').hidden).toBe(false);
     });
 
@@ -229,7 +214,7 @@ describe('Whiscash Pond — the lake in full view', () => {
         const line = el.querySelector<HTMLElement>('.held')!;
         expect(line.hidden).toBe(false);
         expect(line.textContent?.trim()).toBe(
-            lookup('story.fishing.ui.held').replace('{{items}}', 'Driftwood Table, Oran Berry ×2'),
+            enText('story.fishing.ui.held').replace('{{items}}', 'Driftwood Table, Oran Berry ×2'),
         );
     });
 
@@ -240,14 +225,14 @@ describe('Whiscash Pond — the lake in full view', () => {
             expect(panel('rods').hidden).toBe(true);
 
             fishingStub.phase.set('bite');
-            openPanel(lookup('story.fishing.ui.button.log'));
+            openPanel(enText('story.fishing.ui.button.log'));
             expect(panel('log').hidden).toBe(false);
-            expect(button(lookup('story.fishing.ui.button.log')).getAttribute('aria-expanded')).toBe('true');
+            expect(button(enText('story.fishing.ui.button.log')).getAttribute('aria-expanded')).toBe('true');
             expect(fishingStub.end).not.toHaveBeenCalled();
             expect(el.textContent).not.toContain('Reel your line in');
 
             // One at a time: Rods replaces the Log.
-            openPanel(lookup('story.fishing.ui.button.rods'));
+            openPanel(enText('story.fishing.ui.button.rods'));
             expect(panel('log').hidden).toBe(true);
             expect(panel('rods').hidden).toBe(false);
             expect(fishingStub.end).not.toHaveBeenCalled();
@@ -255,12 +240,12 @@ describe('Whiscash Pond — the lake in full view', () => {
 
         it('each is a dialog named by its heading, takes the pad, and gives it back on Close', async () => {
             const { fixture, openPanel, panel, button } = await render();
-            openPanel(lookup('story.fishing.ui.button.log'));
+            openPanel(enText('story.fishing.ui.button.log'));
             await fixture.whenStable();
             const log = panel('log');
             expect(log.getAttribute('role')).toBe('dialog');
             expect(log.querySelector(`#${log.getAttribute('aria-labelledby')}`)?.textContent?.trim()).toBe(
-                lookup('story.fishing.ui.button.log'),
+                enText('story.fishing.ui.button.log'),
             );
             expect(dialogs.claims.at(-1)?.element).toBe(log);
             // B shuts the panel, not the pond, and focus goes back to its button.
@@ -268,13 +253,13 @@ describe('Whiscash Pond — the lake in full view', () => {
             fixture.detectChanges();
             expect(log.hidden).toBe(true);
             expect(dialogs.claims).toHaveLength(1);
-            expect(document.activeElement).toBe(button(lookup('story.fishing.ui.button.log')));
+            expect(document.activeElement).toBe(button(enText('story.fishing.ui.button.log')));
         });
 
         it('Escape shuts an open panel first, then leaves the pond', async () => {
             const { fixture, openPanel, panel } = await render();
             const close = vi.spyOn(TestBed.inject(PondOverlayService), 'close');
-            openPanel(lookup('story.fishing.ui.button.rods'));
+            openPanel(enText('story.fishing.ui.button.rods'));
             const escape = () =>
                 document.activeElement!.dispatchEvent(
                     new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
@@ -299,18 +284,18 @@ describe('Whiscash Pond — the lake in full view', () => {
 
         it('Rods & Prizes says what each rod DOES as well as what opens it', async () => {
             const { panel, openPanel } = await render();
-            openPanel(lookup('story.fishing.ui.button.rods'));
+            openPanel(enText('story.fishing.ui.button.rods'));
             const rods = panel('rods');
-            expect(rods.textContent).toContain(lookup('story.fishing.ui.rodsHelp'));
-            expect(rods.textContent).toContain(lookup('story.fishing.ui.prizesHelp'));
+            expect(rods.textContent).toContain(enText('story.fishing.ui.rodsHelp'));
+            expect(rods.textContent).toContain(enText('story.fishing.ui.prizesHelp'));
             for (const rod of FISHING_RODS) {
-                expect(rods.textContent).toContain(lookup(rod.nameKey));
-                expect(rods.textContent, `${rod.id} has no description on screen`).toContain(lookup(rod.descKey));
+                expect(rods.textContent).toContain(enText(rod.nameKey));
+                expect(rods.textContent, `${rod.id} has no description on screen`).toContain(enText(rod.descKey));
             }
             // `old` is the only rod a fresh pond opens; the other two must show
             // the requirement rather than nothing at all.
-            expect(rods.textContent).toContain(lookup('story.fishing.rod.good.gate'));
-            expect(rods.textContent).toContain(lookup('story.fishing.rod.super.gate'));
+            expect(rods.textContent).toContain(enText('story.fishing.rod.good.gate'));
+            expect(rods.textContent).toContain(enText('story.fishing.rod.super.gate'));
         });
 
         /**
@@ -321,7 +306,7 @@ describe('Whiscash Pond — the lake in full view', () => {
          */
         it('the list is the panel\'s named scroll region', async () => {
             const { panel, openPanel } = await render();
-            openPanel(lookup('story.fishing.ui.button.rods'));
+            openPanel(enText('story.fishing.ui.button.rods'));
             const region = panel('rods').querySelector<HTMLElement>('.panel-body')!;
             expect(region.hasAttribute('data-pmd-scroll-region')).toBe(true);
             expect(region.getAttribute('aria-labelledby')).toBe('pond-panel-rods-title');
@@ -329,7 +314,7 @@ describe('Whiscash Pond — the lake in full view', () => {
 
         it('an unaffordable prize is aria-disabled, not disabled — and pressing it says why', async () => {
             const { fixture, panel, openPanel } = await render();
-            openPanel(lookup('story.fishing.ui.button.rods'));
+            openPanel(enText('story.fishing.ui.button.rods'));
             const prizes = [...panel('rods').querySelectorAll<HTMLButtonElement>('.panel-body button')];
             expect(prizes.length).toBeGreaterThan(0);
             for (const prize of prizes) {
@@ -341,7 +326,7 @@ describe('Whiscash Pond — the lake in full view', () => {
             fixture.detectChanges();
             expect(fishingStub.buyPrize).not.toHaveBeenCalled();
             expect(panel('rods').querySelector('.notice')?.textContent?.trim()).toBe(
-                lookup('story.fishing.ui.cannotAfford'),
+                enText('story.fishing.ui.cannotAfford'),
             );
         });
     });

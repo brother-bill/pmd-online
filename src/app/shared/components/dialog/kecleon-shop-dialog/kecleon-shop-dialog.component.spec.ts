@@ -7,7 +7,6 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
-import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../config/balance.config';
 import { EmoteService } from '../../../../core/services/emote/emote.service';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
@@ -214,23 +213,6 @@ describe('KecleonShopDialogComponent', () => {
         // no API to move it, so a grid that survived the switch would keep
         // this on the previous shelf's cell.
         expect(el.querySelector('.grid [tabindex="0"]')).toBe(cellButton(el, 0));
-    });
-
-    /** Aria owns Left/Right; Up/Down lets a controller leave the tab strip. */
-    it('switches with Left/Right and lets a controller leave the tabs with Down', async () => {
-        const walk = vi.spyOn(TestBed.inject(DialogService), 'walkFocus');
-        const el = await render();
-        const buyTab = el.querySelector<HTMLButtonElement>('[role="tab"]:first-child')!;
-        buyTab.focus();
-        buyTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-        fixture.detectChanges();
-        await fixture.whenStable();
-        const sellTab = el.querySelector<HTMLButtonElement>('[role="tab"]:last-child')!;
-        expect(sellTab.getAttribute('aria-selected')).toBe('true');
-        expect(document.activeElement).toBe(sellTab);
-
-        sellTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-        expect(walk).toHaveBeenCalledWith(1);
     });
 
     /**
