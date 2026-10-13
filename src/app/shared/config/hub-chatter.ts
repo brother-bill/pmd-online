@@ -182,14 +182,29 @@ export interface ChatterState {
     present: ReadonlySet<HubCastId>;
 }
 
+/**
+ * Everything a `ChatterRequires` is judged against: the state minus who is
+ * standing in the square. Presence is the chatter's own rule (a line nobody
+ * is there to say); a townsfolk's line set (`square-pois.ts`) has its speaker
+ * by construction, and reads only this.
+ */
+export type ChatterConditions = Omit<ChatterState, 'present'>;
+
 /** Does this entry's condition set hold right now? Pure. */
 export function chatterMatches(def: ChatterDef, state: ChatterState): boolean {
     // A line nobody is there to say is not a line. This check is what makes
     // forgotten places, gated stations and a missing sprite all behave the
     // same way without a single special case in the content.
     if (def.speakers.some(speaker => !state.present.has(speaker))) return false;
+    return requiresMet(def.requires, state);
+}
 
-    const req = def.requires;
+/**
+ * Does this condition set hold? THE one matcher for a `ChatterRequires`,
+ * wherever the set hangs — an ambient line here, a townsfolk's line set in
+ * `square-pois.ts`. No `requires` always holds. Pure.
+ */
+export function requiresMet(req: ChatterRequires | undefined, state: ChatterConditions): boolean {
     if (!req) return true;
 
     if (req.minRankTier !== undefined && state.rankTier < req.minRankTier) return false;

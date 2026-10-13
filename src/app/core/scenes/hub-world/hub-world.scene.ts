@@ -24,10 +24,14 @@ import {
     SQUARE_POIS,
     SQUARE_TOWNSFOLK,
     poiInteractable,
+    sameTownsfolkLook,
     townsfolkInteractable,
+    townsfolkLineSet,
+    townsfolkLook,
+    townsfolkPresent,
     townsfolkSpriteId,
 } from './square-pois';
-import type { SquareTownsfolk } from './square-pois';
+import type { SquareTownsfolk, TownsfolkLineSet, TownsfolkLook } from './square-pois';
 import type { RoadSignpost, SquareRoad, SquareStationKey } from './square-stations';
 import { Scenes } from '../../../shared/enums/scenes';
 import { AppEvents } from '../../../shared/events';
@@ -246,6 +250,13 @@ export class HubWorldScene extends DistrictScene {
      * after an await compares this and bails if the square has moved on.
      */
     private hubVisitId = 0;
+    /**
+     * Who each townsfolk was stood up as this visit, by row id: a line set
+     * re-picked mid-visit may change only the lines, never this.
+     */
+    private readonly townsfolkLooks = new Map<string, TownsfolkLook>();
+    /** The square's neighbours (a field so a spec can stand made-up ones). */
+    private readonly townsfolkRows: readonly SquareTownsfolk[] = SQUARE_TOWNSFOLK;
 
     /** Everyone mirrored in the square (doc 10 §2 presence; strangers too in a world, doc 50 §7.1), by peer id. */
     private hubGhosts = new Map<
@@ -358,6 +369,7 @@ export class HubWorldScene extends DistrictScene {
         this.guildLight?.destroy();
         this.guildLight = undefined;
         this.hubVisitId++;
+        this.townsfolkLooks.clear();
         this.river = undefined;
         this.roads.clear();
         // Last visit's daily visitor is still in the table (the instance is
@@ -964,19 +976,30 @@ export class HubWorldScene extends DistrictScene {
      */
     private async createTownsfolk(): Promise<void> {
         const visitId = this.hubVisitId;
-        for (const row of SQUARE_TOWNSFOLK) {
+        this.watchTownsfolkLines();
+        // What they say and how they look follow the story (square-pois.ts):
+        // the same condition snapshot the ambient chatter is judged on.
+        const conditions = await this.chatterService.conditions();
+        for (const row of this.townsfolkRows) {
             if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
-            await this.createTownsfolkOne(row, visitId);
+            // Nobody to stand up until the story brings them.
+            if (!townsfolkPresent(row, conditions)) continue;
+            await this.createTownsfolkOne(row, townsfolkLineSet(row, conditions), visitId);
         }
     }
 
-    private async createTownsfolkOne(row: SquareTownsfolk, visitId: number): Promise<void> {
+    private async createTownsfolkOne(
+        row: SquareTownsfolk,
+        set: TownsfolkLineSet | null,
+        visitId: number,
+    ): Promise<void> {
         try {
+            const look = townsfolkLook(row, set);
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
-                townsfolkSpriteId(row),
-                row.species,
-                { animations: HUB_STATION_ANIMATIONS },
+                townsfolkSpriteId(look),
+                look.species,
+                { animations: HUB_STATION_ANIMATIONS, ...look.variant },
             );
             // The instance is reused across transitions: a load that lands
             // after the player left must not stand somebody in this visit.
@@ -991,10 +1014,56 @@ export class HubWorldScene extends DistrictScene {
                 sprites.sprite.setVisible(false);
                 sprites.shadow.setVisible(false);
             }
-            this.addInteractable(townsfolkInteractable(row), { ...sprites, driver, facing: row.facing });
+            this.townsfolkLooks.set(row.id, look);
+            this.addInteractable(townsfolkInteractable(row, set), { ...sprites, driver, facing: row.facing });
         } catch {
             /* one absent neighbour is a quieter square, never an error */
         }
+    }
+
+    /**
+     * Re-pick what each townsfolk standing here says, from a fresh read of
+     * the story, rank and party: run when a beat or a choice is written and
+     * when a dialog closes. Only the LINES move mid-visit — a set that would
+     * change who stands there, or that nobody's set holds any more, waits
+     * for the next visit, so a line never comes out of the wrong body.
+     */
+    private async refreshTownsfolkLines(): Promise<void> {
+        const visitId = this.hubVisitId;
+        const conditions = await this.chatterService.conditions();
+        if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
+        for (const row of this.townsfolkRows) {
+            const mounted = this.townsfolkLooks.get(row.id);
+            if (!mounted || row.response.kind !== 'talk') continue;
+            const set = townsfolkLineSet(row, conditions);
+            if (!set || !sameTownsfolkLook(mounted, townsfolkLook(row, set))) continue;
+            const def = townsfolkInteractable(row, set);
+            const body = this.interactables.bodyOf(def.key);
+            if (body) this.addInteractable(def, body);
+        }
+    }
+
+    /**
+     * Re-pick on every story write. A story scene in the square records its
+     * choice only AFTER it has ended (`playAwakening`'s `setChoice`), so the
+     * cutscene's own end is too early to read; the story's revision is not.
+     */
+    private watchTownsfolkLines(): void {
+        let seen = this.storyState.revision();
+        const onUpdate = () => {
+            const revision = this.storyState.revision();
+            if (revision === seen) return;
+            seen = revision;
+            void this.refreshTownsfolkLines();
+        };
+        this.events.on('update', onUpdate);
+        this.events.once('shutdown', () => this.events.off('update', onUpdate));
+    }
+
+    /** A dialog can change the rank or the party a line set asks about. */
+    protected override onUiClosed(): void {
+        super.onUiClosed();
+        void this.refreshTownsfolkLines();
     }
 
     /**
