@@ -1,0 +1,1194 @@
+{
+  "generated": "2026-10-13",
+  "dropped": {
+    "pos": 58,
+    "index": 58,
+    "file_number": 58,
+    "file": "58-section-header.png",
+    "slug": "section-header",
+    "name": "(section header)",
+    "group": "Boss arenas",
+    "source": "XBjlAe1",
+    "kind": null
+  },
+  "entries": [
+    {
+      "slug": "beau-plains",
+      "file": "00-beau-plains.png",
+      "source_mode": "RGBA8",
+      "source_size": [
+        480,
+        311
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        311
+      ],
+      "pixel_sha256": "2e8159ab7fe2cfeb449eb5a0a157eaf8dbbbac217f6ac981cb166d6b98b71fc9",
+      "notes": []
+    },
+    {
+      "slug": "sky-blue-plains",
+      "file": "01-sky-blue-plains.png",
+      "source_mode": "P8",
+      "source_size": [
+        456,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        336
+      ],
+      "pixel_sha256": "67721299f6885c50f4bbce6d8fdb56e30be3ad3a9413c4e60c9d53b034451d0c",
+      "notes": []
+    },
+    {
+      "slug": "sacred-field",
+      "file": "02-sacred-field.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        312
+      ],
+      "pixel_sha256": "2fbe214de0a2f2c25db9cd6d0f6e48855212e9cc8e738758b96ca590396eb965",
+      "notes": []
+    },
+    {
+      "slug": "safari",
+      "file": "03-safari.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        336
+      ],
+      "pixel_sha256": "7f20a59d3b066f1aaaa917db04545fd77c172af47eecc0177f16d784aa13f04d",
+      "notes": []
+    },
+    {
+      "slug": "wild-plains",
+      "file": "04-wild-plains.png",
+      "source_mode": "P8",
+      "source_size": [
+        456,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        336
+      ],
+      "pixel_sha256": "3d0051bce94d9df3a5b8c4b204aaecd2ab1239b6dbb8eed459e72cd2d733a416",
+      "notes": []
+    },
+    {
+      "slug": "ravaged-field",
+      "file": "05-ravaged-field.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        312
+      ],
+      "pixel_sha256": "6bf29bfe98759be7ae96a0013c1daa7c34f7907ca787785d97b763e552e3d8e8",
+      "notes": []
+    },
+    {
+      "slug": "magnetic-quarry",
+      "file": "06-magnetic-quarry.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        240
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        240
+      ],
+      "pixel_sha256": "290f6fabc05ac423f107a8c5bb713576932d17de296e7304110f836c7fd2769a",
+      "notes": []
+    },
+    {
+      "slug": "thunder-meadow",
+      "file": "07-thunder-meadow.png",
+      "source_mode": "RGB8",
+      "source_size": [
+        455,
+        335
+      ],
+      "box": [
+        0,
+        0,
+        455,
+        335
+      ],
+      "pixel_sha256": "61b1c2d1000ef286bff4f49e51ce846e0469d5e77d8702dff10ee3c02b25ffe2",
+      "notes": []
+    },
+    {
+      "slug": "turtleshell-pond",
+      "file": "08-turtleshell-pond.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        336
+      ],
+      "pixel_sha256": "737e82daa984418aa143298dd62d597a1b5639a6db2b185cac4396f95cf217f3",
+      "notes": []
+    },
+    {
+      "slug": "tadpole-pond",
+      "file": "09-tadpole-pond.png",
+      "source_mode": "RGB8",
+      "source_size": [
+        504,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        504,
+        336
+      ],
+      "pixel_sha256": "c0e7316396f9335090316f63e2703beab6ae93a9ae130aff69df75efecab3fb0",
+      "notes": []
+    },
+    {
+      "slug": "healing-forest",
+      "file": "10-healing-forest.png",
+      "source_mode": "RGBA8",
+      "source_size": [
+        480,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        336
+      ],
+      "pixel_sha256": "e64f2fcc383242b34d7cbbd61469903e296f8e50f6bfccc1155079bca23f57ad",
+      "notes": []
+    },
+    {
+      "slug": "mushroom-forest",
+      "file": "11-mushroom-forest.png",
+      "source_mode": "P8",
+      "source_size": [
+        456,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        336
+      ],
+      "pixel_sha256": "1e10db08efc795073b845e286d02e3751468342510d32ca6673128e26071e224",
+      "notes": []
+    },
+    {
+      "slug": "transform-forest",
+      "file": "12-transform-forest.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        312
+      ],
+      "box": [
+        10,
+        3,
+        470,
+        312
+      ],
+      "pixel_sha256": "010d91cf03e79e6be033364f5c0925fcb2c1cc13cb3efffe230284c0f38b7155",
+      "notes": [
+        "crops.json: (10, 3, 470, 312) — Remove only flat near-black outer padding (10px left/right, 3px top); retain the dark canopy and all scenery.",
+        "REVIEW: 21-row dark band at the top (UI bar?) — crop it in crops.json if it is not scenery"
+      ]
+    },
+    {
+      "slug": "secretive-forest",
+      "file": "13-secretive-forest.png",
+      "source_mode": "P8",
+      "source_size": [
+        456,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        312
+      ],
+      "pixel_sha256": "a278c42d1c3c0d47a5796cf29b3fa0cd55a4df5a3b809b6e6dc6e456361b86ce",
+      "notes": []
+    },
+    {
+      "slug": "jungle",
+      "file": "14-jungle.png",
+      "source_mode": "P8",
+      "source_size": [
+        456,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        336
+      ],
+      "pixel_sha256": "a6706da8ec5a9c2c0754521b5ea917bf1164ad79a123287353510bc90d625927",
+      "notes": []
+    },
+    {
+      "slug": "mist-rise-forest",
+      "file": "15-mist-rise-forest.png",
+      "source_mode": "P8",
+      "source_size": [
+        456,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        312
+      ],
+      "pixel_sha256": "0b1be9e64abfd2be8003a2e568dd4920ccb36b7e4dd6c71186f508a2b1dfcda5",
+      "notes": []
+    },
+    {
+      "slug": "flyaway-forest",
+      "file": "16-flyaway-forest.png",
+      "source_mode": "P8",
+      "source_size": [
+        456,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        312
+      ],
+      "pixel_sha256": "99dbe146fad6c75b2438ec9de6446d9dfe77975b8130e5f7d98356bcefdbc434",
+      "notes": []
+    },
+    {
+      "slug": "overgrown-forest",
+      "file": "17-overgrown-forest.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        312
+      ],
+      "pixel_sha256": "36d22d36b3c46295befbe9079e7e856dbcae9b7c9902594ab7dcc1bf030d1094",
+      "notes": []
+    },
+    {
+      "slug": "energetic-forest",
+      "file": "18-energetic-forest.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        336
+      ],
+      "pixel_sha256": "46420930725204528be860d7154f8eb686a9819a0e410536f482b45ff04fb830",
+      "notes": []
+    },
+    {
+      "slug": "scorched-plains",
+      "file": "19-scorched-plains.png",
+      "source_mode": "P8",
+      "source_size": [
+        456,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        336
+      ],
+      "pixel_sha256": "8f0fb88e50ec1e657d2b0cee5769df905a8003b3f844e34a8c85e1a8dd3e991c",
+      "notes": []
+    },
+    {
+      "slug": "crater",
+      "file": "20-crater.png",
+      "source_mode": "P8",
+      "source_size": [
+        456,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        312
+      ],
+      "pixel_sha256": "444caeec30efcc132def2b9c7675d12cc586be53340c71435899b91ae5b6767d",
+      "notes": []
+    },
+    {
+      "slug": "volcanic-pit",
+      "file": "21-volcanic-pit.png",
+      "source_mode": "RGBA8",
+      "source_size": [
+        480,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        312
+      ],
+      "pixel_sha256": "143096c109b25b023823bfe7d9e1b91d82df56ae642c8998a10609cb30311f9c",
+      "notes": []
+    },
+    {
+      "slug": "ancient-ruins",
+      "file": "22-ancient-ruins.png",
+      "source_mode": "RGB8",
+      "source_size": [
+        480,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        312
+      ],
+      "pixel_sha256": "2b3ec674112431af465a564564a30e853e8eb450f6a6655d895f120ef5d819fa",
+      "notes": []
+    },
+    {
+      "slug": "aged-chamber-an",
+      "file": "23-aged-chamber-an.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        312
+      ],
+      "pixel_sha256": "9b2d547e526c5bc5fcf18886fd346ee513d1a63a5651f1adc7c750d0530e6bfc",
+      "notes": []
+    },
+    {
+      "slug": "aged-chamber-o",
+      "file": "24-aged-chamber-o.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        312
+      ],
+      "pixel_sha256": "e9bd06a38a54ca01d4a60f3a60cabaedc3a56ed295c71704e9cf816275e84ddb",
+      "notes": []
+    },
+    {
+      "slug": "furnace-desert",
+      "file": "25-furnace-desert.png",
+      "source_mode": "P8",
+      "source_size": [
+        457,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        457,
+        336
+      ],
+      "pixel_sha256": "f0f82170279a8244ea88fd035a3d8c8cf941f2a0dc9818befe1e9ed367e6f1dc",
+      "notes": []
+    },
+    {
+      "slug": "waterfall-lake",
+      "file": "26-waterfall-lake.png",
+      "source_mode": "RGBA8",
+      "source_size": [
+        456,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        312
+      ],
+      "pixel_sha256": "464929655da26d49ac89404aa1041fa741f6d1f3e28fa6920efb8e2cd034a6eb",
+      "notes": []
+    },
+    {
+      "slug": "mystic-lake",
+      "file": "27-mystic-lake.png",
+      "source_mode": "P8",
+      "source_size": [
+        481,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        481,
+        336
+      ],
+      "pixel_sha256": "825f3e43c1972d85b46d3493d047e2df2668fb5b5e305045be92bda27dc72163",
+      "notes": []
+    },
+    {
+      "slug": "rub-a-dub-river",
+      "file": "28-rub-a-dub-river.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        336
+      ],
+      "pixel_sha256": "f5f836f2abe24f903b958c395428d5d9465bea7390a11d3d5776babbf2e69d66",
+      "notes": []
+    },
+    {
+      "slug": "mt-deepgreen",
+      "file": "29-mt-deepgreen.png",
+      "source_mode": "P8",
+      "source_size": [
+        504,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        504,
+        336
+      ],
+      "pixel_sha256": "ee5b71efe51d690fbd4e727bd10c4d77d512128a8d06ccbcc6facd23c9c39615",
+      "notes": []
+    },
+    {
+      "slug": "mt-cleft",
+      "file": "30-mt-cleft.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        336
+      ],
+      "pixel_sha256": "b67b70847febc1b3b5ac7c67872a912a26a91a95cc1b5e5f9c68138e904a548d",
+      "notes": []
+    },
+    {
+      "slug": "mt-moonview",
+      "file": "31-mt-moonview.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        336
+      ],
+      "pixel_sha256": "95c0c5ef54fb7017dd757a008bcddaeaf2fd013ce82620c64f71390f5c8f2889",
+      "notes": []
+    },
+    {
+      "slug": "mt-discipline",
+      "file": "32-mt-discipline.png",
+      "source_mode": "P8",
+      "source_size": [
+        476,
+        334
+      ],
+      "box": [
+        0,
+        0,
+        476,
+        334
+      ],
+      "pixel_sha256": "6bd8ed9d194bd5948557d4051ba9e61056fa79989936d9a9ccb64b5cad7f4410",
+      "notes": []
+    },
+    {
+      "slug": "darkness-ridge",
+      "file": "33-darkness-ridge.png",
+      "source_mode": "P8",
+      "source_size": [
+        456,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        312
+      ],
+      "pixel_sha256": "ca65b084eea6dba933b5f27deaef218befade3f7d4a8443da63c38d8e3ef0b09",
+      "notes": []
+    },
+    {
+      "slug": "rainbow-peak",
+      "file": "34-rainbow-peak.png",
+      "source_mode": "P8",
+      "source_size": [
+        456,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        312
+      ],
+      "pixel_sha256": "fdb2c9e096154978c4999f68120f8f64cf27fa9b135d6db9a2c060052e104d5b",
+      "notes": []
+    },
+    {
+      "slug": "peanut-swamp",
+      "file": "35-peanut-swamp.png",
+      "source_mode": "RGB8",
+      "source_size": [
+        528,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        528,
+        336
+      ],
+      "pixel_sha256": "65e6bfc4f7eec00240f703b4be1d7d6930f0448c38e3631e48fbd1bd4ac5b994",
+      "notes": []
+    },
+    {
+      "slug": "poison-swamp",
+      "file": "36-poison-swamp.png",
+      "source_mode": "P8",
+      "source_size": [
+        456,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        336
+      ],
+      "pixel_sha256": "40d3dc54ecf95a73115a8fe9f3533406e0555e93647006f147749ba9b90dbeab",
+      "notes": []
+    },
+    {
+      "slug": "echo-cave",
+      "file": "37-echo-cave.png",
+      "source_mode": "P8",
+      "source_size": [
+        504,
+        360
+      ],
+      "box": [
+        0,
+        0,
+        504,
+        360
+      ],
+      "pixel_sha256": "c63f8200a1e902b05197b686e12c8d9cedc22cb9bd82ab6f545fe3be4b587806",
+      "notes": []
+    },
+    {
+      "slug": "dragon-cave",
+      "file": "38-dragon-cave.png",
+      "source_mode": "P8",
+      "source_size": [
+        456,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        312
+      ],
+      "pixel_sha256": "c38a49185aa39ba57dec585d7bc93d9d68fb4130d2823ae69409e6cab8dbaaa0",
+      "notes": []
+    },
+    {
+      "slug": "boulder-cave",
+      "file": "39-boulder-cave.png",
+      "source_mode": "P8",
+      "source_size": [
+        504,
+        360
+      ],
+      "box": [
+        0,
+        0,
+        504,
+        360
+      ],
+      "pixel_sha256": "eb587e2be43bdd9c62f3d38dbdc74f5df139932d9057a10fa1cfdcb066ac999c",
+      "notes": []
+    },
+    {
+      "slug": "cryptic-cave",
+      "file": "40-cryptic-cave.png",
+      "source_mode": "P8",
+      "source_size": [
+        360,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        360,
+        312
+      ],
+      "pixel_sha256": "bee2d2adb6abf99e8f8e09a95e84d21f9829bdee5ee44338f71dde99f64ae65c",
+      "notes": []
+    },
+    {
+      "slug": "decrepit-lab",
+      "file": "41-decrepit-lab.png",
+      "source_mode": "RGB8",
+      "source_size": [
+        480,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        312
+      ],
+      "pixel_sha256": "d1fae43ce0aaaef507bf2893aa5c1560e32ac777566a22d5e95682340b80173d",
+      "notes": []
+    },
+    {
+      "slug": "power-plant",
+      "file": "42-power-plant.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        312
+      ],
+      "pixel_sha256": "73b8101a20b123b6369fa9c556100f674d621971d68847c4f6602faa58070415",
+      "notes": []
+    },
+    {
+      "slug": "shallow-beach",
+      "file": "43-shallow-beach.png",
+      "source_mode": "P8",
+      "source_size": [
+        552,
+        288
+      ],
+      "box": [
+        0,
+        0,
+        552,
+        288
+      ],
+      "pixel_sha256": "fb8046cc6b3f8e08bed476e942d43f586fb778bbfa756dcd6cd46220c76582ba",
+      "notes": []
+    },
+    {
+      "slug": "ice-floe-beach",
+      "file": "44-ice-floe-beach.png",
+      "source_mode": "RGB8",
+      "source_size": [
+        425,
+        288
+      ],
+      "box": [
+        0,
+        0,
+        425,
+        288
+      ],
+      "pixel_sha256": "85688aac62e0a7991411d93e8988fab65d15f208ba3bcc4f132b3ff6c23993c8",
+      "notes": []
+    },
+    {
+      "slug": "frigid-cavern",
+      "file": "45-frigid-cavern.png",
+      "source_mode": "RGB8",
+      "source_size": [
+        480,
+        360
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        360
+      ],
+      "pixel_sha256": "b2cfd21305fcef939251e81de8838d9a8bc70e81a4a2f56ab1303a1c4c08e451",
+      "notes": []
+    },
+    {
+      "slug": "legendary-island",
+      "file": "46-legendary-island.png",
+      "source_mode": "RGB8",
+      "source_size": [
+        478,
+        261
+      ],
+      "box": [
+        0,
+        0,
+        478,
+        261
+      ],
+      "pixel_sha256": "b73b7413923d95f5d614b10c178adbd48e797e2dbbddff68f6ceda88019ccd46",
+      "notes": []
+    },
+    {
+      "slug": "southern-island",
+      "file": "47-southern-island.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        336
+      ],
+      "pixel_sha256": "5d9cde012fbf8326aabe5e3f86cfa0267e3675d401cf32a0392497afb1bb02bd",
+      "notes": []
+    },
+    {
+      "slug": "final-island",
+      "file": "48-final-island.png",
+      "source_mode": "P8",
+      "source_size": [
+        454,
+        312
+      ],
+      "box": [
+        2,
+        0,
+        452,
+        312
+      ],
+      "pixel_sha256": "34a41b44d332728d1de0d31911ff26b4085390d57d554e3886681900253031ab",
+      "notes": [
+        "crops.json: (2, 0, 452, 312) — Remove only the two flat black columns on each side; retain every island and the full vertical scene."
+      ]
+    },
+    {
+      "slug": "enclosed-island",
+      "file": "49-enclosed-island.png",
+      "source_mode": "P8",
+      "source_size": [
+        368,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        368,
+        312
+      ],
+      "pixel_sha256": "ccbef90a1aa41cfe1e7d6af17bc95c6f029fa077faa337e57121516ba4483c64",
+      "notes": []
+    },
+    {
+      "slug": "treasure-sea",
+      "file": "50-treasure-sea.png",
+      "source_mode": "RGB8",
+      "source_size": [
+        480,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        312
+      ],
+      "pixel_sha256": "6bfe462c6aa66fb4cfdfa1458f8373e9ae355dc234f5b864b2993cb3755c81b4",
+      "notes": []
+    },
+    {
+      "slug": "deep-sea-floor",
+      "file": "51-deep-sea-floor.png",
+      "source_mode": "RGB8",
+      "source_size": [
+        480,
+        335
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        335
+      ],
+      "pixel_sha256": "1e0c6d245a8b16effb36b6868b6436a888c84a21420f83ee1551b620b3658195",
+      "notes": []
+    },
+    {
+      "slug": "seafloor-cave",
+      "file": "52-seafloor-cave.png",
+      "source_mode": "P8",
+      "source_size": [
+        360,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        360,
+        336
+      ],
+      "pixel_sha256": "4e5175684869affd304a37175367050db65b25c86a9f3517d2ae037de641fc82",
+      "notes": []
+    },
+    {
+      "slug": "seafloor-cave-glowing",
+      "file": "53-seafloor-cave-glowing.png",
+      "source_mode": "P8",
+      "source_size": [
+        360,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        360,
+        336
+      ],
+      "pixel_sha256": "af1d1397d7553834778c876b787be877452a0d170371589d3e650d07f2d78ee5",
+      "notes": []
+    },
+    {
+      "slug": "bountiful-sea",
+      "file": "54-bountiful-sea.png",
+      "source_mode": "P8",
+      "source_size": [
+        456,
+        240
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        240
+      ],
+      "pixel_sha256": "031839a19e736182ac277bf6cc63c3882f37c9b926050d0a7f4d640c4ae8062b",
+      "notes": []
+    },
+    {
+      "slug": "serene-sea",
+      "file": "55-serene-sea.png",
+      "source_mode": "P8",
+      "source_size": [
+        528,
+        360
+      ],
+      "box": [
+        0,
+        0,
+        528,
+        360
+      ],
+      "pixel_sha256": "d26e3aad92fc7e40c7c333ed5e10f0f640c2aa1b9a5ddbabdf64358e42430ee0",
+      "notes": []
+    },
+    {
+      "slug": "deep-sea-current",
+      "file": "56-deep-sea-current.png",
+      "source_mode": "P8",
+      "source_size": [
+        456,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        312
+      ],
+      "pixel_sha256": "dec25232e5dcd9e7f91f61995fd8630cb4a57bd9b8f069c345a02b41fc588d9b",
+      "notes": []
+    },
+    {
+      "slug": "stratos-lookout",
+      "file": "57-stratos-lookout.png",
+      "source_mode": "P8",
+      "source_size": [
+        320,
+        312
+      ],
+      "box": [
+        0,
+        0,
+        320,
+        312
+      ],
+      "pixel_sha256": "156af17901c6afe7cb7e35aa9b4e6472c054f21498e578c90e6e17ec77f3f466",
+      "notes": []
+    },
+    {
+      "slug": "frosty-grotto",
+      "file": "59-frosty-grotto.png",
+      "source_mode": "P8",
+      "source_size": [
+        456,
+        352
+      ],
+      "box": [
+        0,
+        0,
+        456,
+        352
+      ],
+      "pixel_sha256": "865b0e9d4c64bade38aa6e1348bb767609cbf9ab055996ff8d192ee1eabcbb4a",
+      "notes": []
+    },
+    {
+      "slug": "magma-cavern",
+      "file": "60-magma-cavern.png",
+      "source_mode": "P8",
+      "source_size": [
+        432,
+        352
+      ],
+      "box": [
+        0,
+        0,
+        432,
+        352
+      ],
+      "pixel_sha256": "e1357029c40d0c42cb3e861ca8db4d8abc96207ead6d611ba2749df2d16750c2",
+      "notes": []
+    },
+    {
+      "slug": "mt-blaze",
+      "file": "61-mt-blaze.png",
+      "source_mode": "P8",
+      "source_size": [
+        536,
+        480
+      ],
+      "box": [
+        0,
+        0,
+        536,
+        480
+      ],
+      "pixel_sha256": "fe835bf548e453babd1a531b253d012e7ed3ee0f52f2620b195ae1195303c67a",
+      "notes": []
+    },
+    {
+      "slug": "mt-faraway",
+      "file": "62-mt-faraway.png",
+      "source_mode": "RGBA8",
+      "source_size": [
+        504,
+        448
+      ],
+      "box": [
+        0,
+        0,
+        504,
+        448
+      ],
+      "pixel_sha256": "c3e3d438aec79f2dae21263e0960f2946e87fc86ee729470a8cae6d2384817eb",
+      "notes": []
+    },
+    {
+      "slug": "silver-trench",
+      "file": "63-silver-trench.png",
+      "source_mode": "P8",
+      "source_size": [
+        488,
+        448
+      ],
+      "box": [
+        0,
+        0,
+        488,
+        448
+      ],
+      "pixel_sha256": "ca22f0468524b7e5b918a5df0cc35aa202cfd60c7234611acead68ca7484f5e3",
+      "notes": []
+    },
+    {
+      "slug": "mt-thunder",
+      "file": "64-mt-thunder.png",
+      "source_mode": "RGBA8",
+      "source_size": [
+        432,
+        352
+      ],
+      "box": [
+        0,
+        0,
+        432,
+        352
+      ],
+      "pixel_sha256": "1aac9766b37f102b5a6e30c1687a1a0148360b643018360a32363195af771078",
+      "notes": []
+    },
+    {
+      "slug": "northern-range",
+      "file": "65-northern-range.png",
+      "source_mode": "P8",
+      "source_size": [
+        432,
+        280
+      ],
+      "box": [
+        0,
+        0,
+        432,
+        280
+      ],
+      "pixel_sha256": "6afc213932d2946f492b0a89bc15c3bc8b9ab0948bdd00f6092fcc551a01f7d4",
+      "notes": []
+    },
+    {
+      "slug": "mt-steel",
+      "file": "66-mt-steel.png",
+      "source_mode": "P8",
+      "source_size": [
+        440,
+        336
+      ],
+      "box": [
+        0,
+        0,
+        440,
+        336
+      ],
+      "pixel_sha256": "a987147b8c9cb5ea18e2d46b9a094d3a0c231c622ddd36c483ee1ddf94a96db4",
+      "notes": []
+    },
+    {
+      "slug": "stormy-sea",
+      "file": "67-stormy-sea.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        392
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        392
+      ],
+      "pixel_sha256": "1715c3db01119256aebb19ae70d0f88990c1929014121a2bc8a160c746fa68f3",
+      "notes": []
+    },
+    {
+      "slug": "sky-tower",
+      "file": "68-sky-tower.png",
+      "source_mode": "RGBA8",
+      "source_size": [
+        528,
+        496
+      ],
+      "box": [
+        0,
+        0,
+        528,
+        496
+      ],
+      "pixel_sha256": "d29a09444192bb5fbe4705b04dbc7996c009f8be1d1cc1cb3149ec3db08d8ad1",
+      "notes": []
+    },
+    {
+      "slug": "sinister-woods",
+      "file": "69-sinister-woods.png",
+      "source_mode": "P8",
+      "source_size": [
+        480,
+        376
+      ],
+      "box": [
+        0,
+        0,
+        480,
+        376
+      ],
+      "pixel_sha256": "b61d720a41055389f4dc1f2cda4e968ebfefab46a2601132de2f9dda9235339a",
+      "notes": []
+    }
+  ]
+}
