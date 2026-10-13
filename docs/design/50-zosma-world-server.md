@@ -211,6 +211,8 @@ The server keys fan-out on a **room key** that the client sets with a
   (`peersIn`, `DistrictScene.peersHere`). The server's filter is for
   bandwidth, not correctness.
 
+Friend plots ([doc 22 §6.4](22-home-building.md#64-friend-plots--ticket-2018-design)) never ride Zosma: `plot` is not a world room; `homeSnap` (and the `plotDirty` hint) is party traffic.
+
 ### §5.2 Two relay kinds: state and msg
 
 Today a town scene pushes the **full** ~30-field presence record every 50 ms
