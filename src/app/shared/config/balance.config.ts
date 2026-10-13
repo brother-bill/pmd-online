@@ -2569,6 +2569,16 @@ export const BALANCE = {
             dome: { ambient: { colour: 0xc6d0ea, alpha: 0.08 }, trim: 0x5c5a60 },
             hut: { ambient: { colour: 0xd6e6a8, alpha: 0.08 }, trim: 0x4e3a22 },
         },
+        /**
+         * The style ambient leans a touch toward the hour outside (owner
+         * 2026-10-13: "similar to whatever the environment is"), sampled
+         * from the town's `lighting.keyframes` when the room is staged:
+         * `colourMix` of the way to the sky's tint at full dusk, and
+         * `nightAlpha` more cover at full night. 0.1 + 0.05 still stays
+         * under LIGHT_TINT's alphas, for the label-contrast reason above.
+         * A room-effects light is a choice and is never biased.
+         */
+        hourBias: { colourMix: 0.45, nightAlpha: 0.05 },
     },
     /**
      * The yard pane — the editor's yard, drawn in the room scene and the 3D
