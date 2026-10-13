@@ -2,8 +2,11 @@
 
 Multiplayer Pokemon Mystery Dungeon game built with Angular 21 + Phaser 4 (4.2.1).
 
-**Last updated: 2026-10-13** (the player wiki brought up to date with
-the 2026-09-29 → 10-12 landings — see the last bullet of that section).
+**Last updated: 2026-10-13** (a docs truth pass: the item count under Key
+directories, the July "redeploy api-time" warning closed, and the
+two-player e2e gap stated exactly; before it the same day, the player wiki
+brought up to date with the 2026-09-29 → 10-12 landings — see the last
+bullet of that section).
 Before that, **2026-10-12** (docs-vs-code correction pass: counts
 recounted, the raid entry gate corrected — it was reverted on 2026-09-22 —
 architecture rows for Zosma and three.js, and a themed summary of what
@@ -72,8 +75,10 @@ within a week. Check the last CI run.
 - `src/app/shared/lib/dungeon/turn-system/` — turn engine, combat, status, AI, items
 - `src/app/shared/lib/dungeon/progression/` — XP, level-up, recruitment, rank, evolution
 - `src/app/shared/lib/multiplayer/` — pure floor-host protocol (reducer + validator + hash)
-- `src/app/shared/config/` — dungeon registry (104), items (526, of which 313 furniture), shops, story
-  quests (26), regions, raids, balance, and the generated tables
+- `src/app/shared/config/` — dungeon registry (104), items (723 entries, of
+  which 475 furniture/swatch rows — the 2026-10-12 recount under "Size"
+  above; the old "526, of which 313 furniture" was the 2026-09-21 registry),
+  shops, story quests (26), regions, raids, balance, and the generated tables
   (`dungeon-spawn-tables.generated.ts`, `fishing-pools.generated.ts`)
 - `src/app/core/services/` — save, sync, auth, rescue, party/floor-sync, dungeon-run, test-api
 - `src/testing/goldens/` — the 4 committed JSON golden fixtures (`pnpm test:goldens:update`)
@@ -115,7 +120,8 @@ than the one-line-per-PR list below; `git log --first-parent
   view (#712), editor with the 2D/3D toggle on (#716), walk mode (#752,
   #764), furniture 3D kinds, boxes and turnarounds (#735–#788), sets, well
   rested and crop beds (#738–#746), the stage camera and piece picking
-  (#801–#818). `BALANCE.home3dEnabled` is `true` (`balance.config.ts:2367`).
+  (#801–#818). `BALANCE.home3dEnabled` is `true` (`balance.config.ts:2379`
+  at `c98f2ff1`; it was `:2367` on 2026-10-12).
 - **Server clock** — the client's game day is the server's (2 AM US Eastern
   reset), and daily seeds, pacing caps, the garden and lighting read it
   (#621, #623, #624, #626, #628, #631).
@@ -324,7 +330,12 @@ api-time pmd 40 green, lint clean, 72 item textures CDN-verified):
 - **Save-sync stripping** — the contracts `PmdRosterEntrySchema` was missing
   `iq`/`shiny`/`gender`, so `PmdSaveBlobSchema.parse()` silently dropped them
   from every snapshot; added (with `statBoosts`) as optional fields.
-  ⚠ Redeploy api-time so the server stops stripping them on its side.
+  ~~⚠ Redeploy api-time so the server stops stripping them on its side.~~
+  **Done** (closed 2026-10-13): the contract carries all four
+  (`libs/pmd-contracts/src/save-schema.ts:103-109`), and api-time has been
+  redeployed many times since July — the 2026-09-28 `@Public()` clock fix
+  and the TURN credentials production mints (doc 49 §7.1) both had to go
+  live to be observed working.
 
 ## Completed (roadmap-audit fix campaign, 2026-07-05)
 
@@ -457,7 +468,16 @@ exists.
   channel since 2026-09-28 (`TableHost.receive` in `seq-table.ts`, the outbox
   in `table-session.service.ts`). Finding: [audit F6](docs/audit/2026-09-11-p2p-plumbing.md);
   design and per-channel status: [doc 39](docs/design/39-intent-reliability.md)
-- Two-context MP e2e untested (Trystero needs public relays — flaky in CI)
+- **The P2P party room has no two-player e2e** (Trystero needs the public
+  Nostr signalling relays, which the suite must not depend on). The suite
+  does have one two-player spec, `e2e/tests/zosma-party.spec.ts` (#532):
+  two browser contexts on a local `apps/pmd-world` relay, meeting in Zosma,
+  inviting, sharing a party tag and dancing one Stadium run. It tests the
+  **world relay**, not the P2P room, and cuts the P2P link on purpose — its
+  header says so. Floor sync, co-op combat, tables, spars, trade and Team
+  Talk between two real clients are covered only by unit specs and the
+  combat golden (corrected 2026-10-13: this line used to read "Two-context
+  MP e2e untested", which stopped being true with #532)
 - **Parked by the owner (2026-09-28), all "not now — stability first".**
   These were open questions; they are decided, and the answer is "not yet":
   - Wands ([doc 30 §1.4](docs/design/30-pmd-feature-gaps.md); passthrough F-H).
