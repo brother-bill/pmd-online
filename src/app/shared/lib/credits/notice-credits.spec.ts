@@ -22,6 +22,7 @@ describe('credits.generated.ts', () => {
         const fresh = buildCredits({
             notices: read(CREDIT_SOURCE_FILES.notices),
             spriteCollab: JSON.parse(read(CREDIT_SOURCE_FILES.spriteCollab)),
+            spriteBytes: JSON.parse(read(CREDIT_SOURCE_FILES.spriteBytes)),
             fileCredits: CREDIT_SOURCE_FILES.fileCredits.map(path => JSON.parse(read(path))),
         });
         expect(CREDITS, 'stale: run `pnpm run generate:credits`').toEqual(fresh);
@@ -136,6 +137,31 @@ describe('spriteArtists', () => {
             ],
         };
         expect(spriteArtists(record)).toEqual({ names: ['bea', 'Zed'], unnamed: 1 });
+    });
+
+    it('credits only the commits the served bytes match, and every candidate when none matched whole', () => {
+        const record: SpriteCollabRecord = {
+            snapshotOrder: ['old', 'new'],
+            snapshots: [
+                { commit: 'old', artists: { a: { name: 'Ann' }, b: { name: 'Bo' }, c: { name: 'Cy' } } },
+                { commit: 'new', artists: { a: { name: 'Ann' }, b: { name: 'Bo' }, c: { name: 'Cy' }, d: { name: 'Di' } } },
+            ],
+            assets: [
+                // Served bytes are the old commit's: the new commit's redraw credit is not ours.
+                { path: 'sprites/0001/0000/', snapshots: [{ artists: ['a'] }, { artists: ['b'] }] },
+                // Half the files match each: unsettled, so both candidates stay.
+                { path: 'sprites/0002/0000/', snapshots: [{ artists: ['c'] }, { artists: ['d'] }] },
+            ],
+        };
+        const bytes = {
+            snapshotOrder: ['old', 'new'],
+            variants: [
+                { path: 'sprites/0001/0000/', files: 3, matches: [3, 1] },
+                { path: 'sprites/0002/0000/', files: 2, matches: [1, 1] },
+            ],
+        };
+        expect(spriteArtists(record, bytes)).toEqual({ names: ['Ann', 'Cy', 'Di'], unnamed: 0 });
+        expect(spriteArtists(record).names).toEqual(['Ann', 'Bo', 'Cy', 'Di']);
     });
 });
 

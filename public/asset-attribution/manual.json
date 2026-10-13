@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewedOn": "2026-09-17",
+  "reviewedOn": "2026-10-13",
   "scope": "Runtime-referenced feature/UI images, screen themes and SFX. Wildcard entries are unresolved inventories, not verified file lists. Empty contributors means unknown, not public domain.",
   "assets": [
     {
@@ -91,10 +91,14 @@
         "ripper",
         "editor"
       ],
-      "provenance": "Artist credit transcribed from the served MP3 TPE1 tag; not independent verification of authorship. No original source/acquisition record is available.",
+      "provenance": "Artist credit transcribed from the served MP3 TPE1 tag; not independent verification of authorship. The file's own tags (read 2026-10-13) title it as Explorers of Sky's track 002 and carry a YouTube URL in its purl/comment frames plus an Lavf encoder tag, the marks a YouTube download leaves: @ShinxHijinx is most likely the channel that uploaded it on 2015-02-20, not its composer. No acquisition record is available.",
       "sha256": "bb4e02f4df0708b0f956e981eb2418aae5c0a9ed281408483c943df7486492d0",
       "metadata": {
-        "TPE1": "@ShinxHijinx"
+        "TPE1": "@ShinxHijinx",
+        "TIT2": "002 - Top Menu Theme - (Pokémon Mystery Dungeon - Explorers of Sky)",
+        "TDRC": "20150220",
+        "TXXX:purl": "https://www.youtube.com/watch?v=Yx1OWa8NM30",
+        "TSSE": "Lavf58.76.100"
       }
     },
     {
@@ -234,8 +238,9 @@
         "ripper",
         "editor"
       ],
-      "provenance": "Manually managed asset; original source and individual credits are not recorded",
-      "sha256": "c4d11111956ba0c63021ad5e532110a8ad72000ebb9d5d496e374874b1724f38"
+      "provenance": "Pixel-identical (RGBA, every opaque pixel and every alpha) to the top-left 24x24 tile of the pinned DumpAsset source, checked 2026-10-13; a crop, so not byte-identical. Individual artist, ripper and editor credits remain unverified.",
+      "sha256": "c4d11111956ba0c63021ad5e532110a8ad72000ebb9d5d496e374874b1724f38",
+      "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/UI/MenuBorder.png"
     },
     {
       "path": "feature/district/forest.png",

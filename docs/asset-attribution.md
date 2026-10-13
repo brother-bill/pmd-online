@@ -40,17 +40,22 @@ the image bytes. An operator must reconcile the upload's source checkout
 and generated output with the bucket before retiring either candidate.
 
 `sound/manifest.json` supplies filenames/titles, not individual credits. The
-capture reads ID3 tags directly from the served files: **297 music files**
-contain tags; **24 fanfare entries return 404** and are recorded as such,
-not attributed from another recording. The raw tag strings and ID3 SHA-256
-remain in each record. The observed album-level credits are:
+capture reads ID3 tags directly from the served files: of its **322 files**,
+321 carry credit tags (297 music tracks and all 24 jingles) and one, Stadium
+Rave (`sound/custom/stadium-rave.mp3`), carries none. The manifest groups a
+game's tracks by kind, and the bucket keeps the jingles in their own folder,
+`sound/fanfare/<game>/` (where `musicTrackPath` finds them). Until 2026-10-13
+the capture read them at `sound/<game>/` and recorded all 24 as 404s; it now
+reads the served path. A 404 is still recorded as such, never attributed
+from another recording. The raw tag strings and ID3 SHA-256 remain in each
+record. The observed album-level credits are:
 
 | Recording group | Embedded composer/artist credit | Other embedded credit |
 |---|---|---|
 | Blue Rescue Team | Arata Iiyoshi / Atsuhiro Ishizuna | Album artist: The Pokémon Company |
 | Explorers of Sky | Arata Iiyoshi / Hideki Sakamoto / Keisuke Ito / Ken-ichi Saito / Yoshihiro Maeda | Album artist: The Pokémon Company; encoder: Rat +_+ |
 | Rescue Team DX | Keisuke Ito / Arata Iiyoshi / Atsuhiro Ishizuna | Album artist: The Pokémon Company |
-| Menu theme (`feature/main-menu/002-TopMenuTheme.mp3`) | Artist tag: @ShinxHijinx | No composer/ripper/editor tag established |
+| Menu theme (`feature/main-menu/002-TopMenuTheme.mp3`) | Artist tag: @ShinxHijinx | Title tag names Explorers of Sky's track 002; purl/comment tags carry https://www.youtube.com/watch?v=Yx1OWa8NM30 and the encoder tag is Lavf, so this is most likely a YouTube download and @ShinxHijinx its uploader. No composer/ripper/editor tag |
 | Quiz theme (`feature/personality-quiz/quiz-music.ogg`) | Artist: Arata Iiyoshi; composer field lists the five Explorers of Sky composers above | Encoder: Rat +_+ (Vorbis comments) |
 
 These are **file metadata claims**, not independently verified track-by-track
@@ -58,8 +63,13 @@ composer assignments. The encoder tag is not relabelled as a ripper credit.
 The manually reviewed Ogg files retain their Vorbis comments in `manual.json`;
 the quiz has named credits, while the six menu/fanfare effects have no such tags.
 For the cursor and six menu/fanfare effects, `manual.json` records byte-identical
-matches to pinned DumpAsset files; matching bytes establish the source copy,
-not an individual's authorship. Other individual UI/art and extraction credits
+matches to pinned DumpAsset files, and for the menu border a pixel-identical
+crop of DumpAsset's `Content/UI/MenuBorder.png` (its top-left tile, checked
+2026-10-13); matching bytes establish the source copy, not an individual's
+authorship. The district paintings are renders of DumpAsset's ground maps, so
+they share PMDO's terms too. The six title paintings, the square painting
+(`feature/hub-world/5327.png`) and the quiz's two dream layers match no file
+in DumpAsset at the pinned commit (by blob hash), and no source is recorded. Other individual UI/art and extraction credits
 remain unknown. Empty `contributors` arrays and `missingRoles` preserve that
 fact per file. A game title, filename, familiar melody, or an
 upstream project's maintainer is insufficient evidence of a particular
@@ -83,6 +93,45 @@ source trees). PMDO's
 include Lurils for map edits, MusicalCombusken for its title logo, Rao Kurai
 and Skelothan for custom music, among others; those project-level credits
 are not evidence that their particular work is in our manually managed files.
+
+## Generated art
+
+`THIRD_PARTY_NOTICES.md` § Generated art is the credit players see (and the
+Credits screen renders). This is where each row's evidence lives. None of this
+art has a per-file record in `manual.json` except the café facade: it is not
+third-party work, and the records below are the project's own.
+
+| Group | Pieces | Tool, as recorded | Where the record is |
+|---|---|---|---|
+| 2026-10-04 furniture collection | 122 | PixelLab, "styled from our own objects" | `furniture-registry.ts` (the collection's header comment); `docs/art/new-furniture-2026-10-04.json` `_doc` |
+| Its crafting stations and `rug_long` | 7 + 1 | PixelLab (same JSON, `ownedBy` rows) | `docs/art/new-furniture-2026-10-04.json`; `placeholder-art.ts` (`workshop: 'generate'`) |
+| Second batch (dolls, bath, kitchen, Snorlax beanbag, pool table, canopy bed) and the `Crafted_*` pieces | 18 + 13 | PixelLab **by inference**: `docs/art/new-furniture-2026-10-04-b.json` says only "same rules as" the first batch's JSON | that JSON; doc 53 §10 |
+| Thirty former placeholders (aquarium … window, weeds) | 30 | PixelLab `create-1-direction-object`, our PMDO/custom objects as style references | commit d09bc0a2 |
+| Starter tents | 16 | PixelLab, 120² drawn at 80² | doc 56 (the starter-tent section); commit d855fa99 |
+| 3D turnaround sheets (`Turn2_`/`Turn4_`/`Turn8_`) | 22 | PixelLab, the row's 2D sheet as `reference_image` | doc 58 (the turnaround batches); `docs/art/driftwood-renderer-comparison.md` |
+| Wardrobe accessories | 48 | PixelLab, batch `icons_wardrobe_tools` | `docs/art/wardrobe-src/README.md`; `wardrobe-sources.ts` |
+| Materials and tools (`item/Mat_*`, `item/Tool_*`) | 19 + 16 | PixelLab | `item-registry.ts` (the crafting-materials header) |
+| Mega stones, evolution items, TM discs, café dishes | 47 + 27 + 16 + 11 | PixelLab | commit 0f37de37 ("Wire the PixelLab item icons") |
+| Rank badges | 6 | PixelLab, 16x16 | `rank.config.ts` (the `RankBadge` doc) |
+| Café furniture, kitchen stations and stove (`Stove_Iron.4`) | 20 + 1 | "imagegen". The README names no model, and doc 42's café prompts are each labelled "RD Plus" (Retro Diffusion). The two records disagree and neither names the model actually run | `docs/reference/restaurant-art/README.md`; `source/` keeps the originals |
+| Café facade (`feature/district/restaurant-facade.png`) | 1 | "Operator-generated", tool not recorded | `manual.json` |
+
+Shipped by the operator with **no tool recorded either way**, and so not in
+the notices' generated-art table: the 31 front-on redraws
+(`docs/art/front-redraw-2026-10-06.json`), the four home floor/wall sheets
+(commit 3707d3fb) and `Crop_Reviver.None` (commit 58db9212). Name the tool
+here and in the notices if it turns out to be a generator.
+
+Not generated: the world-map art (`docs/reference/world-map-art/PROMPTS.md`
+says so, and it is staged, not published), the favicon (a sprite crop) and the
+title film (rendered from game assets by `scripts/title-film`). Tripo 3D
+models are parked (doc 58), so none ships.
+
+PixelLab's terms were read on 2026-10-13 (last updated 2025-11-23): the
+maker owns the output and may use it for any purpose without permission, bar
+training other models (§1.3, §3.3); no attribution is required; free and
+subscription output are not distinguished; use is bound to the Open RAIL-M
+use restrictions (§4). Re-read them when the art is next published.
 
 ## Updating and publishing
 
