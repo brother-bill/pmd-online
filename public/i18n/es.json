@@ -6002,6 +6002,32 @@
         "results": {
             "lootStored": "📦 La bolsa estaba llena; enviado al almacén:",
             "lootOwed": "🧺 No quedaba espacio; te espera en la plaza:"
+        },
+        "reward": {
+            "thanks": {
+                "client": {
+                    "1": "Gracias, {{player}}, de verdad. ¡Esto es para tu equipo!"
+                },
+                "rescued": {
+                    "1": "¡G-gracias por venir a buscarme!"
+                },
+                "rescue": {
+                    "1": "¡Llegaste hasta allí por nosotros…! ¡Gracias, {{player}}!",
+                    "2": "Nunca lo olvidaremos. Por favor, acepta esto con nuestro agradecimiento."
+                }
+            },
+            "handout": {
+                "item": "{{giver}} te ofrece una recompensa: ¡{{item}}!",
+                "items": "{{giver}} te ofrece una recompensa: ¡{{item}} x{{count}}!",
+                "money": "{{giver}} te ofrece una recompensa: ¡{{amount}} Poké!",
+                "rp": "{{giver}} respalda a tu equipo: ¡{{amount}} puntos de rango!"
+            },
+            "handout_anon": {
+                "item": "Una recompensa para tu equipo: ¡{{item}}!",
+                "items": "Una recompensa para tu equipo: ¡{{item}} x{{count}}!",
+                "money": "Una recompensa para tu equipo: ¡{{amount}} Poké!",
+                "rp": "¡Tu equipo gana {{amount}} puntos de rango!"
+            }
         }
     },
     "species": {

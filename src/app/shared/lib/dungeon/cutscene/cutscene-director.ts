@@ -122,6 +122,54 @@ export class CutsceneDirector {
     }
 
     /**
+     * A ring of gold sparkles bursting off a sprite (a reward handed over,
+     * `reward-scene.ts`). The angles are evenly spaced, not rolled — a
+     * flourish has no business drawing from the seeded gameplay stream.
+     * Resolves when the last sparkle has faded.
+     */
+    async sparkle(
+        target: { x: number; y: number; displayHeight?: number },
+        count = 6,
+        radius = 22,
+        durationMs = 520,
+    ): Promise<void> {
+        const cx = target.x;
+        const cy = target.y - (target.displayHeight ?? 24) * 0.3;
+        const bursts: Promise<void>[] = [];
+        for (let i = 0; i < count; i++) {
+            const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
+            const star = addCrispText(this.scene, cx, cy, '✦', {
+                fontSize: '12px',
+                color: '#ffe680',
+                stroke: '#6a4a00',
+                strokeThickness: 2,
+            })
+                .setOrigin(0.5, 0.5)
+                .setScale(0.4)
+                .setDepth(8000);
+            bursts.push(
+                new Promise<void>(resolve => {
+                    this.scene.tweens.add({
+                        targets: star,
+                        x: cx + Math.cos(angle) * radius,
+                        y: cy + Math.sin(angle) * radius,
+                        scale: 1,
+                        alpha: 0,
+                        duration: durationMs,
+                        delay: i * 20,
+                        ease: 'Cubic.easeOut',
+                        onComplete: () => {
+                            star.destroy();
+                            resolve();
+                        },
+                    });
+                }),
+            );
+        }
+        await Promise.all(bursts);
+    }
+
+    /**
      * Pop an emotion glyph over a sprite's head ('!', '?', '…', '♪', '💢').
      * Resolves when it fades.
      */
