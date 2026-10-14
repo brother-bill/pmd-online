@@ -1,3 +1,4 @@
+import { ZONE_REGISTRY } from '../../../shared/config/zone-registry';
 import { TestBed } from '@angular/core/testing';
 import { ZoneAccessService } from './zone-access.service';
 import { SaveService } from '../save/save.service';
@@ -31,6 +32,15 @@ function configure(beats: Record<string, boolean> = {}): {
 }
 
 describe('ZoneAccessService', () => {
+    it('keeps every classified, intro-candidate, unknown and non-place EOS export closed', async () => {
+        const { service } = configure({ 'spine.act1.lugia': true });
+        const eos = ZONE_REGISTRY.filter(row => row.source === 'explorers');
+        expect(eos).toHaveLength(383);
+        expect(eos.some(row => row.tags.includes('intro-candidate') && row.nameKey)).toBe(true);
+        expect(eos.some(row => !row.nameKey)).toBe(true);
+        for (const row of eos) expect(await service.canVisit(row.slug), row.slug).toBe(false);
+    });
+
     it('opens the Plains on a fresh post-quiz save', async () => {
         const { service } = configure();
         for (const slug of [
