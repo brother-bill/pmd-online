@@ -5,6 +5,7 @@ import {
     UI_SCALE_PREF_MIN,
     UI_SCALE_PREF_STEPS,
 } from '../../../shared/config/ui-scale.config';
+import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { UiSettingsService } from './ui-settings.service';
 
 const STORAGE_KEY = 'pmd:ui-settings';
@@ -155,5 +156,49 @@ describe('Always daytime persistence', () => {
         expect(service.reduceMotion()).toBe(true);
         service.setAlwaysDaytime(false);
         expect(service.alwaysDaytime()).toBe(false);
+    });
+});
+
+describe('Shared reduced-motion preference', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it.each([false, true])('overrides OS=%s in both directions and reloads the choice', os => {
+        vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: os })));
+        const service = freshService();
+        expect(prefersReducedMotion()).toBe(os);
+        service.setReduceMotion(!os);
+        expect(service.reduceMotion()).toBe(!os);
+        expect(prefersReducedMotion()).toBe(!os);
+        expect(freshService().reduceMotion()).toBe(!os);
+        expect(prefersReducedMotion()).toBe(!os);
+        service.setReduceMotion(os);
+        expect(prefersReducedMotion()).toBe(os);
+    });
+
+    it('keeps following the OS when only scale is saved', () => {
+        let os = false;
+        vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: os })));
+        freshService().setScale(1.5);
+        os = true;
+        expect(prefersReducedMotion()).toBe(true);
+        expect(freshService().reduceMotion()).toBe(true);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('reduceMotion');
+    });
+
+    it('clears a previous session choice when a fresh service finds invalid motion storage', () => {
+        vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
+        for (const raw of ['null', 'broken json', '{"reduceMotion":"true"}', '{}']) {
+            freshService().setReduceMotion(true);
+            localStorage.setItem(STORAGE_KEY, raw);
+            expect(freshService().reduceMotion()).toBe(false);
+            expect(prefersReducedMotion()).toBe(false);
+        }
+    });
+
+    it('honours the session choice even when storage cannot persist it', () => {
+        vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
+        freshService().setReduceMotion(true);
+        expect(prefersReducedMotion()).toBe(true);
     });
 });
