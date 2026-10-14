@@ -1,3 +1,4 @@
+import { Subject } from 'rxjs';
 import { HubWorldScene } from './hub-world.scene';
 import type { PmdRunState } from '../../services/database/database.service';
 
@@ -11,23 +12,19 @@ describe('hub rescue lifecycle', () => {
         expect(await HubWorldScene.prototype['resolveRescueStatus'].call(scene, state)).toBe('waiting');
         expect(settleCollapse).not.toHaveBeenCalled();
     });
-    it('settles a cancelled SOS using the existing penalty and legacy attached-item refund', async () => {
-        let money = 200;
-        const bankToStorage = vi.fn();
-        const clearRunState = vi.fn();
+    it('delegates cancelled collapse settlement to the durable save owner', async () => {
+        const settleFrozenCollapse = vi.fn().mockResolvedValue(true);
         const scene = Object.assign(Object.create(HubWorldScene.prototype), {
-            save: { mutateProfile: async (mutate: (current: { money: number }) => { patch: { money?: number } }) => {
-                money = mutate({ money }).patch.money ?? money;
-            }, bankToStorage },
-            hubVisitId: 1, auth: { accountVersion: 1 }, scene: { isActive: () => true },
-            db: { clearRunState, listRunStates: async () => [state] }, rescue: { listMine: async () => [{ id: 42, status: 'cancelled' }] },
+            hubVisitId: 1, scene: { isActive: () => true }, auth: { accountVersion: 1 }, save: { settleFrozenCollapse },
+            rescue: { listMine: async () => [{ id: 42, status: 'cancelled' }] },
             dialogService: { confirm: async () => true },
         }) as HubWorldScene;
         expect(await HubWorldScene.prototype['resolveRescueStatus'].call(scene, state)).toBe('expired');
-        expect(money).toBeLessThan(200);
-        expect(bankToStorage).toHaveBeenCalledWith('oran_berry', 2);
-        expect(bankToStorage).toHaveBeenCalledWith('joy_seed', 1);
-        expect(clearRunState).toHaveBeenCalledExactlyOnceWith('tiny-woods');
+        expect(settleFrozenCollapse).toHaveBeenCalledWith(state, expect.any(Function));
+        const ownsAccount = settleFrozenCollapse.mock.calls[0][1] as () => boolean;
+        expect(ownsAccount()).toBe(true);
+        Object.assign(scene, { auth: { accountVersion: 2 } });
+        expect(ownsAccount()).toBe(false);
     });
 
     it.each(['account', 'visit', 'shutdown'] as const)('retires a pending review before writes after %s replacement', async change => {
@@ -54,25 +51,50 @@ describe('hub rescue lifecycle', () => {
         expect(clearRunState).not.toHaveBeenCalled();
     });
 
-    it('does not refund or clear a replacement account after the monetary await', async () => {
-        let release!: () => void;
-        const gate = new Promise<void>(resolve => { release = resolve; });
+    it.each(['visit', 'account'] as const)('starts a new %s review while the old database read is pending', async change => {
+        let releaseOld!: () => void;
+        const oldGate = new Promise<void>(resolve => { releaseOld = resolve; });
+        let releaseNew!: () => void;
+        const newGate = new Promise<void>(resolve => { releaseNew = resolve; });
         let account = 1;
-        const bankToStorage = vi.fn();
-        const clearRunState = vi.fn();
+        const listRunStates = vi.fn()
+            .mockImplementationOnce(async () => { await oldGate; return []; })
+            .mockImplementationOnce(async () => { await newGate; return []; });
         const scene = Object.assign(Object.create(HubWorldScene.prototype), {
             hubVisitId: 1, auth: { get accountVersion() { return account; } }, scene: { isActive: () => true },
-            db: { listRunStates: async () => [state], clearRunState },
-            save: { mutateProfile: async (mutate: (profile: { money: number }) => { patch: { money?: number }; result: number }) => {
-                await gate;
-                expect(mutate({ money: 200 })).toEqual({ patch: {}, result: 0 });
-            }, bankToStorage },
+            run: { isActive: () => false }, awaitRejoinFollow: async () => {}, db: { listRunStates },
         }) as HubWorldScene;
-        const settlement = HubWorldScene.prototype['settleCollapse'].call(scene, state);
+        const old = HubWorldScene.prototype['resolveFrozenRun'].call(scene);
         await new Promise(resolve => setTimeout(resolve, 0));
-        account++; release();
-        expect(await settlement).toBe(false);
-        expect(bankToStorage).not.toHaveBeenCalled();
-        expect(clearRunState).not.toHaveBeenCalled();
+        if (change === 'visit') Object.assign(scene, { hubVisitId: 2 }); else account++;
+        const next = HubWorldScene.prototype['resolveFrozenRun'].call(scene);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        try {
+            expect(listRunStates).toHaveBeenCalledTimes(2);
+            releaseOld(); await old;
+            expect(HubWorldScene.prototype['resolveFrozenRun'].call(scene)).toBe(next);
+        } finally { releaseOld(); releaseNew(); await Promise.all([old, next]); }
     });
+
+
+    it.each(['visit', 'account'] as const)('keeps a replacement %s review owned while the old dialog settles', async change => {
+        const dialogs = [new Subject<undefined>(), new Subject<undefined>()];
+        let account = 1;
+        const open = vi.fn().mockReturnValueOnce({ closed: dialogs[0] }).mockReturnValueOnce({ closed: dialogs[1] });
+        const scene = Object.assign(Object.create(HubWorldScene.prototype), {
+            hubVisitId: 1, auth: { get accountVersion() { return account; } }, scene: { isActive: () => true },
+            run: { isActive: () => false }, awaitRejoinFollow: async () => {},
+            db: { listRunStates: async () => [{ ...state, status: 'active' }] }, dialogService: { open },
+        }) as HubWorldScene;
+        const old = HubWorldScene.prototype['resolveFrozenRun'].call(scene);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        if (change === 'visit') Object.assign(scene, { hubVisitId: 2 }); else account++;
+        const next = HubWorldScene.prototype['resolveFrozenRun'].call(scene);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(open).toHaveBeenCalledTimes(2);
+        dialogs[0].next(undefined); await old;
+        expect(HubWorldScene.prototype['resolveFrozenRun'].call(scene)).toBe(next);
+        dialogs[1].next(undefined); await next;
+    });
+
 });

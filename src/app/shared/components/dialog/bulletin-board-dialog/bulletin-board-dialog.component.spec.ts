@@ -3,6 +3,7 @@ import { Subject } from 'rxjs';
 import { HubWorldScene } from '../../../../core/scenes/hub-world/hub-world.scene';
 import { AppEvents, EventBus } from '../../../events';
 import { BALANCE } from '../../../config/balance.config';
+import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
 import type { RescueJob } from '../../../../core/services/rescue/rescue.service';
 import { rescueJobToMission } from '../../../../core/services/rescue/rescue.service';
 import { DialogRef } from '@angular/cdk/dialog';
@@ -343,32 +344,40 @@ describe('BulletinBoardDialogComponent', () => {
         expect(h.clearRunState).not.toHaveBeenCalled();
     });
 
-    it('routes withdrawn frozen loot through one Hub review despite concurrent callers', async () => {
+    it('routes withdrawn frozen loot through one real durable Hub review despite concurrent callers', async () => {
         const jobs = [rescueJob({ postedByMe: true })];
-        const states = [{ id: 'run', status: 'awaiting-rescue', rescueJobId: 42, dungeonId: 'tiny-woods',
-            inventory: [{ itemKey: 'oran_berry', count: 4 }], rescueRewardItem: 'joy_seed' }];
-        const h = rescueProviders(jobs, states);
+        const state = { id: 'tiny-woods', runSeed: 42, updatedAt: 'frozen', status: 'awaiting-rescue',
+            rescueJobId: 42, dungeonId: 'tiny-woods', inventory: [{ itemKey: 'oran_berry', count: 4 }], rescueRewardItem: 'joy_seed' };
+        const h = rescueProviders(jobs, [state]);
+        const financial = fakeDatabaseService({ profile: [{ ...PROFILE, id: 'main', money: 200, storyFlags: {} }], runStates: [state] });
+        TestBed.overrideProvider(DatabaseService, { useValue: financial.service });
+        TestBed.overrideProvider(SaveService, { useFactory: () => new SaveService() });
+        const save = TestBed.inject(SaveService);
+        vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 64, home: 64 });
         let releaseMoney!: () => void;
         let releaseStorage!: () => void;
         const moneyGate = new Promise<void>(resolve => { releaseMoney = resolve; });
         const storageGate = new Promise<void>(resolve => { releaseStorage = resolve; });
-        let money = 200;
-        const mutateProfile = vi.fn(async (mutate: (profile: { money: number }) => { patch: { money?: number } }) => {
-            await moneyGate; money = mutate({ money }).patch.money ?? money;
+        const mutate = save.mutateProfile.bind(save);
+        let profileWrites = 0;
+        const mutateProfile = vi.spyOn(save, 'mutateProfile').mockImplementation(async change => {
+            if (++profileWrites === 1) await moneyGate;
+            return mutate(change);
         });
-        const bankToStorage = vi.fn(async () => storageGate);
-        TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE,
-            getMissions: async () => [], mutateProfile, bankToStorage } });
-        h.cancel.mockImplementation(async () => {
-            jobs[0] = rescueJob({ postedByMe: true, status: 'cancelled' });
-            return rescueJob({ status: 'cancelled' });
-        });
-        h.clearRunState.mockImplementation(() => { states.splice(0); });
+        const database: DatabaseService = financial.service;
+        const write = database.withSaveMutation.bind(database);
+        let mutations = 0;
+        vi.spyOn(database, 'withSaveMutation').mockImplementation((generation, active, mutation) =>
+            write(generation, active, async owned => {
+                if (++mutations === 3) await storageGate;
+                return mutation(owned);
+            }));
+        const cleared = vi.spyOn(database, 'clearFrozenCollapse');
+        h.cancel.mockImplementation(async () => { jobs[0] = rescueJob({ status: 'cancelled', postedByMe: true }); return jobs[0]; });
         const el = await render();
         const hub = Object.assign(Object.create(HubWorldScene.prototype), {
             hubVisitId: 1, auth: TestBed.inject(PmdAuthService), scene: { isActive: () => true },
-            run: { isActive: () => false }, awaitRejoinFollow: async () => {},
-            db: TestBed.inject(DatabaseService), save: TestBed.inject(SaveService),
+            run: { isActive: () => false }, awaitRejoinFollow: async () => {}, db: financial.service, save,
             rescue: TestBed.inject(RescueService), dialogService: { confirm: async () => true },
         }) as HubWorldScene;
         const review = () => HubWorldScene.prototype['resolveFrozenRun'].call(hub);
@@ -384,20 +393,19 @@ describe('BulletinBoardDialogComponent', () => {
         await new Promise(resolve => setTimeout(resolve, 0));
         try {
             expect(mutateProfile).toHaveBeenCalledTimes(1);
-            expect(h.clearRunState).not.toHaveBeenCalled();
+            expect(cleared).not.toHaveBeenCalled();
             expect(emit).toHaveBeenCalledWith(AppEvents.OPEN_EXPEDITION_REVIEW, {});
-            releaseMoney();
-            await new Promise(resolve => setTimeout(resolve, 0));
-            expect(bankToStorage).toHaveBeenCalledTimes(1);
-            expect(h.clearRunState).not.toHaveBeenCalled();
+            releaseMoney(); await new Promise(resolve => setTimeout(resolve, 0));
+            expect((await save.getStorage()).reduce((sum, row) => sum + row.qty, 0)).toBe(0);
+            expect(cleared).not.toHaveBeenCalled();
         } finally {
             releaseMoney(); releaseStorage();
-            await Promise.all([withdrawing, concurrent, ...eventReviews]);
-            emit.mockRestore();
+            await Promise.all([withdrawing, concurrent, ...eventReviews]); emit.mockRestore();
         }
-        expect(money).toBe(200 * (1 - BALANCE.collapseMoneyLossPct));
-        expect(bankToStorage.mock.calls).toEqual([['oran_berry', 2], ['joy_seed', 1]]);
-        expect(h.clearRunState).toHaveBeenCalledExactlyOnceWith('tiny-woods');
+        expect((await save.getProfile()).money).toBe(200 * (1 - BALANCE.collapseMoneyLossPct));
+        expect(Object.fromEntries((await save.getStorage()).map(row => [row.itemId, row.qty + row.lockedQty])))
+            .toEqual({ oran_berry: 2, joy_seed: 1 });
+        expect(cleared).toHaveBeenCalledTimes(1);
     });
 
     it.each(['closed', 'account'] as const)('does not dispatch late withdrawal settlement after %s replacement', async change => {

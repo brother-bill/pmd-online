@@ -258,7 +258,7 @@ export class HubWorldScene extends DistrictScene {
      */
     private hubVisitId = 0;
     private readonly auth = inject(PmdAuthService);
-    private frozenRunReview?: Promise<void>;
+    private frozenRunReview?: { visit: number; account: number; promise: Promise<void> };
     /**
      * Who each townsfolk was stood up as this visit, by row id: a line set
      * re-picked mid-visit may change only the lines, never this.
@@ -2379,12 +2379,15 @@ export class HubWorldScene extends DistrictScene {
      * reopens after an abandon until the player resumes or dismisses.
      */
     private resolveFrozenRun(): Promise<void> {
-        if (this.frozenRunReview) return this.frozenRunReview;
-        const review = this.reviewFrozenRuns().finally(() => {
-            if (this.frozenRunReview === review) this.frozenRunReview = undefined;
+        const visit = this.hubVisitId;
+        const account = this.auth.accountVersion;
+        if (this.frozenRunReview?.visit === visit && this.frozenRunReview.account === account) return this.frozenRunReview.promise;
+        const slot = { visit, account, promise: Promise.resolve() };
+        slot.promise = this.reviewFrozenRuns().finally(() => {
+            if (this.frozenRunReview === slot) this.frozenRunReview = undefined;
         });
-        this.frozenRunReview = review;
-        return review;
+        this.frozenRunReview = slot;
+        return slot.promise;
     }
 
     private async reviewFrozenRuns(): Promise<void> {
@@ -2472,33 +2475,9 @@ export class HubWorldScene extends DistrictScene {
     }
 
     /** The collapse lands (doc 05 §4 rule 5): money cut, partial loot, run cleared. */
-    private async settleCollapse(state: PmdRunState): Promise<boolean> {
-        const visit = this.hubVisitId;
+    private settleCollapse(state: PmdRunState): Promise<boolean> {
         const account = this.auth.accountVersion;
-        const alive = () => this.hubVisitId === visit && this.auth.accountVersion === account && this.scene.isActive();
-        const current = () => this.db.listRunStates().then(states => states.some(row =>
-            row.id === state.id && row.runSeed === state.runSeed && row.rescueJobId === state.rescueJobId));
-        if (!(await current()) || !alive()) return false;
-        // The cut remains inside the profile lock; an old review may not write
-        // into a replacement visit/account or clear its newly frozen run.
-        await this.save.mutateProfile(profile => {
-            if (!alive()) return { patch: {}, result: 0 };
-            const lost = Math.floor(profile.money * BALANCE.collapseMoneyLossPct);
-            return lost > 0
-                ? { patch: { money: profile.money - lost }, result: lost }
-                : { patch: {}, result: 0 };
-        });
-        if (!alive()) return false;
-        for (const item of state.inventory) {
-            const qty = Math.floor(item.count * (1 - BALANCE.collapseItemLossPct));
-            if (qty > 0) await this.save.bankToStorage(item.itemKey, qty);
-            if (!alive()) return false;
-        }
-        // Old posting-time gifts still return in full, outside the loss cut.
-        if (state.rescueRewardItem) await this.save.bankToStorage(state.rescueRewardItem, 1);
-        if (!alive() || !(await current()) || !alive()) return false;
-        await this.db.clearRunState(state.dungeonId);
-        return alive();
+        return this.save.settleFrozenCollapse(state, () => this.auth.accountVersion === account);
     }
 
     /**
@@ -2545,7 +2524,10 @@ export class HubWorldScene extends DistrictScene {
             return 'waiting'; // offline — ask the server again next visit
         }
         // Expired (or deleted): the collapse lands now (§4 rule 5)
+        const visit = this.hubVisitId;
+        const account = this.auth.accountVersion;
         if (!(await this.settleCollapse(state))) return 'waiting';
+        if (this.hubVisitId !== visit || this.auth.accountVersion !== account || !this.scene.isActive()) return 'expired';
         await this.dialogService.confirm({
             title: 'No rescue came…',
             body: 'The SOS expired. Your team was carried home — the collapse penalty applies.',

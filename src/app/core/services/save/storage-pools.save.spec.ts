@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { HubWorldScene } from '../../scenes/hub-world/hub-world.scene';
 import { SaveService } from './save.service';
-import { DatabaseService } from '../database/database.service';
+import { DatabaseService, type PmdRunState } from '../database/database.service';
 import { FakeCollection, fakeDatabaseService } from '../database/database.testing';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
@@ -36,11 +37,12 @@ describe('storage limits in the save (doc 57)', () => {
             optionalCollection: async (name: string) =>
                 (collections as Record<string, unknown>)[name] ?? null,
         };
+        Object.setPrototypeOf(service, DatabaseService.prototype);
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [SaveService, { provide: DatabaseService, useValue: service }],
         });
-        return { save: TestBed.inject(SaveService), db };
+        return { save: TestBed.inject(SaveService), db, service };
     }
 
     /** `qty + lockedQty` per item: what the player owns in storage. */
@@ -262,16 +264,24 @@ describe('storage limits in the save (doc 57)', () => {
     describe('importBlob', () => {
         function blob(storage: PmdSaveBlob['storage'], home?: unknown): PmdSaveBlob {
             return {
-                profile: { ...PROFILE, quizCompleted: true },
+                profile: { ...PROFILE, teamName: 'Fixture team' },
                 roster: [],
                 bag: [],
                 storage,
-                progress: { highestUnlockedIndex: 1, clearedIds: [], updatedAt: '' },
+                progress: { id: 'main', highestUnlockedIndex: 1, clearedIds: [], updatedAt: '' },
                 missions: [],
                 ...(home === undefined ? {} : { home }),
-                savedAt: '2026-10-06T00:00:00.000Z',
+                savedAt: '2026-10-06T00:00:00.000Z', schemaVersion: 2,
             } as unknown as PmdSaveBlob;
         }
+
+        it('refuses malformed replacement before invalidating the existing save and frozen run', async () => {
+            const state = { id: 'tiny-woods', dungeonId: 'tiny-woods', status: 'awaiting-rescue', runSeed: 42 };
+            const { save, db } = harness({ profile: [{ ...PROFILE, money: 200 }], runStates: [state] });
+            await expect(save.importBlob({} as PmdSaveBlob)).rejects.toThrow();
+            expect(db.collections.pmdRunState.rows).toEqual([state]);
+            expect((await save.getProfile()).money).toBe(200);
+        });
 
         it('rebalances a restored snapshot that is over a limit', async () => {
             const { save } = harness();
@@ -289,5 +299,52 @@ describe('storage limits in the save (doc 57)', () => {
             );
             expect(await save.getStorage()).toEqual([{ itemId: CHAIR, qty: big, lockedQty: 0 }]);
         });
+        it.each(['import', 'reset'] as const)('finishes a committed old debit before %s and rejects its later goods writes', async replacement => {
+            const state = { id: 'tiny-woods', dungeonId: 'tiny-woods', runSeed: 42, updatedAt: 'frozen',
+                status: 'awaiting-rescue', inventory: [{ itemKey: 'oran_berry', count: 4 }], rescueRewardItem: 'joy_seed' };
+            const { save, db, service } = harness({ profile: [{ ...PROFILE, money: 200 }], runStates: [state] });
+            let release!: () => void;
+            const gate = new Promise<void>(resolve => { release = resolve; });
+            const upsert = db.collections.pmdProfile.upsert.bind(db.collections.pmdProfile);
+            let writes = 0;
+            vi.spyOn(db.collections.pmdProfile, 'upsert').mockImplementation(async row => {
+                await upsert(row);
+                if (++writes === 1) await gate;
+            });
+            const settling = save.settleFrozenCollapse(state as PmdRunState, () => true);
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(db.collections.pmdProfile.rows[0]['money']).toBe(0);
+            const incoming = blob([{ itemId: 'oran_berry', qty: 9 }]);
+            incoming.profile.money = 700;
+            const replacing = replacement === 'import' ? save.importBlob(incoming) : save.resetSave();
+            release();
+            expect(await settling).toBe(false);
+            await replacing;
+            expect((await save.getProfile()).money).toBe(replacement === 'import' ? 700 : 0);
+            expect(await save.getStorage()).toEqual(replacement === 'import' ? [{ itemId: 'oran_berry', qty: 9, lockedQty: 0 }] : []);
+            expect(Object.keys((await save.getProfile()).storyFlags)).toHaveLength(0);
+            expect(db.collections.pmdRunState.rows).toHaveLength(0);
+            expect(await save.settleFrozenCollapse(state as PmdRunState, () => true)).toBe(false);
+            const open = vi.fn();
+            const hub = Object.assign(Object.create(HubWorldScene.prototype), {
+                hubVisitId: 2, auth: { accountVersion: 2 }, scene: { isActive: () => true },
+                run: { isActive: () => false }, awaitRejoinFollow: async () => {}, db: service, save, dialogService: { open },
+            }) as HubWorldScene;
+            await HubWorldScene.prototype['resolveFrozenRun'].call(hub);
+            expect(open).not.toHaveBeenCalled();
+        });
+
     });
+    it.each(['usable', 'locked', 'spend', 'consume', 'normalize'] as const)('retains pending collapse receipts when %s empties a row', async operation => {
+        const receipts = { 'frozen-a': true };
+        const { save } = harness({ storage: [{ itemId: 'oran_berry', qty: operation === 'locked' || operation === 'normalize' ? 0 : 2,
+            lockedQty: operation === 'locked' ? 2 : 0, collapseReceipts: receipts }] });
+        if (operation === 'usable') expect(await save.withdrawFromStorage('oran_berry', 2)).toBe(true);
+        else if (operation === 'locked') expect(await save.withdrawLockedFromStorage('oran_berry', 2)).toBe(true);
+        else if (operation === 'spend') expect(await save.spendItems([{ itemId: 'oran_berry', qty: 2, from: 'storage' }])).toBe(true);
+        else if (operation === 'consume') expect(await save.consumeFromStorage('oran_berry', 2)).toBe(true);
+        else await save.normalizeStorageOverflow();
+        expect(await save.getStorage()).toEqual([{ itemId: 'oran_berry', qty: 0, lockedQty: 0, collapseReceipts: receipts }]);
+    });
+
 });
