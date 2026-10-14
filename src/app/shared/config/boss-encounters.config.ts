@@ -3,9 +3,9 @@ import { BIDOOF_SAVINGS_CHOICE_ID, playBossIntro, playBossOutro } from '../../co
 import type { BossEncounterContext } from '../../core/scenes/dungeon/boss-cutscene';
 import { playLugiaIntro, playLugiaOutro } from '../../core/scenes/dungeon/lugia-cutscene';
 import { playMewtwoIntro, playMewtwoOutro } from '../../core/scenes/dungeon/mewtwo-cutscene';
+import { playMewIntro } from '../../core/scenes/dungeon/mew-encounter';
 import { moltresEncounter } from '../../core/scenes/dungeon/moltres-encounter';
 import type { EncounterStory } from '../../core/scenes/dungeon/moltres-encounter';
-import { playMewIntro } from '../../core/scenes/dungeon/mew-encounter';
 import type { StoryTextResult } from '../components/dialog/story-text-dialog/story-text-dialog.component';
 
 /**
