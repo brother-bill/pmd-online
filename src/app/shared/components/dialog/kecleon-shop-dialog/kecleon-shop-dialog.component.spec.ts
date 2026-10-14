@@ -542,20 +542,31 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         expect(hover.isOpen()).toBe(true);
     });
 
-    it('closes its owned terrain picker on destruction without refreshing the disposed counter', async () => {
+    it('retires a real hover action when shop destruction closes its owned terrain picker', async () => {
         money = 10_000;
-        await render();
+        vi.spyOn(TestBed.inject(PmdPointerMediaService), 'finePointer').mockReturnValue(true);
+        const el = await render();
+        openShelf(el, 'Ground');
         const closed = new Subject<unknown>();
         const close = vi.fn(() => { closed.next(undefined); closed.complete(); });
         vi.spyOn(TestBed.inject(DialogService), 'open').mockReturnValue({ closed, close } as unknown as ReturnType<DialogService['open']>);
-        const sync = TestBed.inject(SyncService);
-        const dirty = vi.spyOn(sync, 'markDirty');
+        const dirty = vi.spyOn(TestBed.inject(SyncService), 'markDirty');
         dirty.mockClear();
-        const pending = (fixture.componentInstance as unknown as { buyGround(): Promise<void> }).buyGround();
+        const hover = fixture.debugElement.query(By.directive(PmdHoverDetailDirective)).injector.get(PmdHoverDetailDirective);
+        const cell = el.querySelector<HTMLElement>('[role="gridcell"]')!;
+        cell.querySelector<HTMLButtonElement>('button')!.focus();
+        fixture.detectChanges();
+        hover.enterActions(cell);
+        expect(hover.isOpen()).toBe(true);
+        // Exercise the shared async action wrapper, not only buyGround():
+        // it previously registered afterNextRender after this view died.
+        hover.runPrimary();
         fixture.destroy();
-        await pending;
+        await new Promise(resolve => setTimeout(resolve, 0));
+        await new Promise(resolve => setTimeout(resolve, 0));
         expect(close).toHaveBeenCalledOnce();
         expect(dirty).not.toHaveBeenCalled();
+        expect(hover.isOpen()).toBe(false);
     });
 
     it('is kept by Sudowoodo, not a Kecleon (owner 2026-10-13)', async () => {
