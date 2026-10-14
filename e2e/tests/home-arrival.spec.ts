@@ -60,9 +60,14 @@ test('welcomed Play starts at the purchased home and its east road reaches the s
     await prepare(page, { welcomed: true, tier: 1 });
     await sceneIs(page, 'PlotScene');
     await waitForPlayerControl(page);
+    // Player control precedes the async saved-layout and house-art loads.
+    // Require the owned house to finish drawing before inspecting this base.
+    await expect(async () => {
+        const readyBase = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
+        expect(readyBase.house).toBe('house'); // tier 1, not the tutorial's tier-0 tent
+        expect(readyBase.houseDrawn).toBe(true);
+    }).toPass({ timeout: 30_000 });
     const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
-    expect(base.house).toBe('house'); // tier 1, not the tutorial's tier-0 tent
-    expect(base.houseDrawn).toBe(true);
     await near(page, base.spawn);
     expect(base.exits.hub).toBeTruthy();
     const toward = base.exits.hub.x + base.exits.hub.w / 2 > base.spawn.x ? 'ArrowRight' : 'ArrowLeft';
