@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TutorialMemoryRoom, type TutorialMemoryRoomDeps } from './tutorial-memory-room';
 import { buildMemoryRoom } from '../../../shared/lib/dungeon/tutorial/memory-room';
 import type { StageActor } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { StoryScript } from '../../../shared/lib/story/story-script';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { TUTORIAL_LINES } from '../../../shared/config/tutorial-lines';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { tileToWorld, DungeonConfig } from '../../../shared/config/dungeon.config';
@@ -40,6 +41,8 @@ function setup() {
     const floor = buildMemoryRoom(2943);
     return { room: new TutorialMemoryRoom(deps, floor), floor, deps, actor, stage, chain, circuit, say, onFound };
 }
+
+afterEach(() => vi.useRealTimers());
 
 describe('TutorialMemoryRoom', () => {
     it('declares the walking role once and stages a tight looping circuit', async () => {
@@ -151,6 +154,47 @@ describe('TutorialMemoryRoom', () => {
         expect(chain).not.toHaveBeenCalled();
         expect(say).toHaveBeenCalledOnce();
         expect(onFound).toHaveBeenCalledOnce();
+    });
+
+    it.each(['animations', 'spawn'] as const)(
+        'bounds a stalled %s load, completes once as dialogue, and cleans up late arrival',
+        async phase => {
+            vi.useFakeTimers();
+            const { room, floor, stage, say, onFound, actor, chain } = setup();
+            const loaded = deferred<void>();
+            const spawned = deferred<StageActor | null>();
+            if (phase === 'animations') stage.ensureLoaded.mockImplementation(() => loaded.promise);
+            else stage.spawn.mockImplementation(() => spawned.promise);
+            const found = room.update(floor.approachAt);
+            await vi.advanceTimersByTimeAsync(BALANCE.cutsceneBeatDeadlineMs - 1);
+            expect(say).not.toHaveBeenCalled();
+            expect(onFound).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(1);
+            await found;
+            expect(say).toHaveBeenCalledOnce();
+            expect(onFound).toHaveBeenCalledOnce();
+            await room.update(floor.approachAt);
+            room.destroy();
+            loaded.resolve();
+            spawned.resolve(actor as unknown as StageActor);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(chain).not.toHaveBeenCalled();
+            expect(say).toHaveBeenCalledOnce();
+            expect(onFound).toHaveBeenCalledOnce();
+            if (phase === 'animations') expect(stage.spawn).not.toHaveBeenCalled();
+            else expect(stage.remove).toHaveBeenCalledExactlyOnceWith(actor);
+        },
+    );
+
+    it.each(['animations', 'spawn'] as const)('continues as dialogue after rejected %s loading', async phase => {
+        const { room, floor, stage, say, onFound } = setup();
+        if (phase === 'animations') stage.ensureLoaded.mockRejectedValue(new Error('atlas offline'));
+        else stage.spawn.mockRejectedValue(new Error('sprite offline'));
+        await room.update(floor.approachAt);
+        await room.update(floor.approachAt);
+        expect(say).toHaveBeenCalledOnce();
+        expect(onFound).toHaveBeenCalledOnce();
+        room.destroy();
     });
 
     it('propagates ending failures without triggering the scene again', async () => {

@@ -1,3 +1,4 @@
+import { bounded } from '../base/camera-fade';
 import type { Scene, Tweens } from 'phaser';
 import { tileToWorld, DungeonConfig } from '../../../shared/config/dungeon.config';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
@@ -22,6 +23,7 @@ export interface TutorialMemoryRoomDeps {
 export class TutorialMemoryRoom {
     private state: 'armed' | 'presenting' | 'done' | 'destroyed' = 'armed';
     private loading?: Promise<void>;
+    private loadingExpired = false;
     private actor?: StageActor;
     private circuit?: Tweens.TweenChain;
 
@@ -32,7 +34,7 @@ export class TutorialMemoryRoom {
 
     /** Call on floor entry; safe to await again when the leader approaches. */
     start(): Promise<void> {
-        return this.loading ??= this.spawnChild();
+        return this.loading ??= this.loadChild();
     }
 
     /** Await at the scene's approach seam so dialog/reward failures propagate. */
@@ -78,14 +80,24 @@ export class TutorialMemoryRoom {
         this.circuit = undefined;
     }
 
+    /** Loading is optional theater: a failed or stalled atlas leaves dialogue playable. */
+    private async loadChild(): Promise<void> {
+        const loaded = await bounded(this.spawnChild().then(() => true, () => false));
+        if (loaded === true) return;
+        this.loadingExpired = true;
+        this.stopCircuit();
+        if (this.actor) this.deps.stage.remove(this.actor);
+        this.actor = undefined;
+    }
+
     private async spawnChild(): Promise<void> {
         const { stage, child, scene } = this.deps;
         await stage.ensureLoaded([{ species: child.species, animations: CUTSCENE_WALK_ANIMATIONS }]);
-        if (this.isDestroyed()) return;
+        if (this.isDestroyed() || this.loadingExpired) return;
         const at = { x: tileToWorld(this.room.childAt.x), y: tileToWorld(this.room.childAt.y) };
         const actor = await stage.spawn(child.species, at);
         if (!actor) return; // Missing art still leaves the dialog playable.
-        if (this.isDestroyed()) {
+        if (this.isDestroyed() || this.loadingExpired) {
             stage.remove(actor);
             return;
         }
