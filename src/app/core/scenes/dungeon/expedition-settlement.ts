@@ -112,3 +112,12 @@ export function missionCredits(
     }
     return { rescuesCompleted, missionsCompleted };
 }
+
+/** Tutorial clears and faints return the entire haul; neither awards a clear bonus. */
+export function tutorialSettlement(
+    inventory: readonly ReturnedItemRow[],
+    runMoney: number,
+    endReason: 'clear' | 'defeat' | 'escape' | null,
+): { inventory: ReturnedItemRow[]; moneyEarned: number; moneyLost: number; lostQty: number; outcome: typeof endReason } {
+    return { inventory: inventory.map(row => ({ ...row })), moneyEarned: runMoney, moneyLost: 0, lostQty: 0, outcome: endReason };
+}
