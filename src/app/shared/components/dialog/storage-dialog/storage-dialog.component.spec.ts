@@ -1,5 +1,8 @@
+import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
+import { matchesStorageKind } from '../../../lib/items/storage-pools';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
 import { By } from '@angular/platform-browser';
 import { onTestFinished } from 'vitest';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
@@ -572,9 +575,9 @@ describe('StorageDialogComponent', () => {
         const el = await render();
         expect(cells(el)).toHaveLength(2);
         const filter = el.querySelector<HTMLSelectElement>('.filter-input')!;
-        expect([...filter.options].map(o => o.value)).toEqual(['all', 'dungeon', 'held', 'base']);
+        expect([...filter.options].map(o => o.value)).toEqual(['all', 'dungeon', 'held', 'crafting', 'furniture']);
 
-        filter.value = 'base';
+        filter.value = 'furniture';
         filter.dispatchEvent(new Event('change'));
         fixture.detectChanges();
         expect(cells(el)).toHaveLength(1);
@@ -1064,7 +1067,7 @@ describe('StorageDialogComponent', () => {
             expect(counters(el)).toEqual([kangaskhan, home]);
             expect(el.querySelector('h3.section')!.textContent).toContain(logText('story.storage.vault'));
 
-            filterTo(el, 'base');
+            filterTo(el, 'furniture');
             expect(counters(el)).toEqual([home]);
             filterTo(el, 'dungeon');
             expect(counters(el)).toEqual([kangaskhan]);
@@ -1095,7 +1098,7 @@ describe('StorageDialogComponent', () => {
             expect(home.read).toContain(logText('capacity.locked', { n: 2 }));
 
             // Each note follows its own counter through the filter.
-            filterTo(el, 'base');
+            filterTo(el, 'furniture');
             expect(notes()).toEqual([
                 { pool: 'home', text: `· ${logText('story.storage.lockedNote', { n: 2 })}` },
             ]);
@@ -1113,6 +1116,114 @@ describe('StorageDialogComponent', () => {
             expect(home.querySelectorAll('.sr-only')).toHaveLength(1);
         });
     });
+    describe('the storage subsets', () => {
+        const ROWS = [
+            { itemId: 'oran_berry', qty: 4, stickyQty: 0 },
+            { itemId: 'power_band', qty: 1, stickyQty: 0 },
+            { itemId: 'wood', qty: 30, stickyQty: 0 },
+            { itemId: 'chisel', qty: 1, stickyQty: 0 },
+            { itemId: 'stump_chair', qty: 1, stickyQty: 0 },
+            { itemId: 'garden_sunflower', qty: 1, stickyQty: 0 },
+            { itemId: 'watering_can', qty: 1, stickyQty: 0 },
+            { itemId: 'reviver_seed', qty: 3, stickyQty: 0 },
+        ];
+        function filter(el: HTMLElement, kind: string): void {
+            const select = el.querySelector<HTMLSelectElement>('.filter-input')!;
+            select.value = kind;
+            select.dispatchEvent(new Event('change'));
+            fixture.detectChanges();
+        }
+        function shownIds(): string[] {
+            return fixture.debugElement.query(By.directive(PmdIconGridDirective))
+                .injector.get(PmdIconGridDirective).items().map((cell: { itemId: string }) => cell.itemId);
+        }
+        it('shows actual categories and recipe inputs on both sides and their capacity pools', async () => {
+            const save = TestBed.inject(SaveService);
+            vi.spyOn(save, 'getBag').mockResolvedValue(ROWS);
+            vi.spyOn(save, 'getStorage').mockResolvedValue(ROWS.map(row => ({ ...row, lockedQty: 0 })));
+            const el = await render();
+            for (const side of ['bag', 'vault'] as const) {
+                await openSide(el, side);
+                for (const [kind, ids] of [
+                    ['all', ROWS.map(row => row.itemId)],
+                    ['dungeon', ['oran_berry', 'reviver_seed']],
+                    ['held', ['power_band']],
+                    ['crafting', ['wood', 'chisel', 'watering_can', 'reviver_seed']],
+                    ['furniture', ['stump_chair', 'garden_sunflower', 'watering_can']],
+                ] as const) {
+                    filter(el, kind);
+                    expect(shownIds()).toEqual(ids);
+                    if (side === 'vault') {
+                        const pools = [...el.querySelectorAll<HTMLElement>('.counter[data-pool]')].map(node => node.dataset['pool']);
+                        expect(pools).toEqual(kind === 'all' || kind === 'crafting' ? ['kangaskhan', 'home'] : kind === 'furniture' ? ['home'] : ['kangaskhan']);
+                    }
+                }
+            }
+        });
+
+        it('names an empty filtered view instead of claiming the whole bag is empty', async () => {
+            TestBed.overrideProvider(TranslateService, { useValue: { instant: logText } });
+            vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([ROWS[0]]);
+            const el = await render();
+            filter(el, 'furniture');
+            expect(cells(el)).toHaveLength(1); // the Aria grid's empty placeholder
+            expect(el.querySelector('.cell.empty')!.textContent!.trim()).toBe(logText('story.storage.filter.empty', { kind: logText('story.storage.filter.furniture') }));
+        });
+
+        it('keeps home subsets inside the home pool, including recipe-input exceptions', async () => {
+            TestBed.overrideProvider(DIALOG_DATA, { useValue: { scope: 'home' } });
+            vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue(ROWS);
+            const el = await render();
+            filter(el, 'crafting');
+            expect(shownIds()).toEqual(['wood', 'chisel', 'watering_can']);
+            filter(el, 'furniture');
+            expect(shownIds()).toEqual(['stump_chair', 'garden_sunflower', 'watering_can']);
+            filter(el, 'base');
+            expect(shownIds()).toEqual(ROWS.filter(row => !['oran_berry', 'power_band', 'reviver_seed'].includes(row.itemId)).map(row => row.itemId));
+        });
+
+        it('resets a paginated cursor and quantity panel, then transfers the visible real item', async () => {
+            const save = TestBed.inject(SaveService);
+            // Enough real dungeon rows to put the cursor beyond the first page.
+            const dungeonIds = Object.keys(ITEM_CONFIGS).filter(id => matchesStorageKind(id, 'dungeon') && !matchesStorageKind(id, 'crafting')).slice(0, WINDOW + 2);
+            expect(dungeonIds.length).toBeGreaterThan(WINDOW);
+            const rows = [...dungeonIds.map(itemId => ({ itemId, qty: 4, stickyQty: 0 })), ROWS[2]];
+            vi.spyOn(save, 'getBag').mockResolvedValue(rows);
+            vi.spyOn(save, 'getStorage').mockResolvedValue(rows.map(row => ({ ...row, lockedQty: 0 })));
+            const deposit = vi.spyOn(save, 'depositToStorage');
+            const withdraw = vi.spyOn(save, 'withdrawFromStorage');
+            const el = await render();
+            let grid = fixture.debugElement.query(By.directive(PmdIconGridDirective)).injector.get(PmdIconGridDirective);
+            grid.pointTo(WINDOW);
+            fixture.detectChanges();
+            await openCell(el, 0);
+            el.querySelectorAll<HTMLButtonElement>('.qty-step')[1].click();
+            fixture.detectChanges();
+            filter(el, 'crafting');
+            expect(el.querySelector('.panel')).toBeNull();
+            expect(grid.cursor()).toBe(0);
+            expect(shownIds()).toEqual(['wood']);
+            await openCell(el, 0);
+            expect(el.querySelector('[role="spinbutton"]')!.getAttribute('aria-valuenow')).toBe('1');
+            el.querySelectorAll<HTMLButtonElement>('.qty-step')[1].click();
+            fixture.detectChanges();
+            actions(el)[0].click();
+            await settle();
+            expect(deposit).toHaveBeenCalledWith('wood', 2);
+            await openSide(el, 'vault');
+            filter(el, 'all');
+            grid = fixture.debugElement.query(By.directive(PmdIconGridDirective)).injector.get(PmdIconGridDirective);
+            grid.pointTo(WINDOW);
+            fixture.detectChanges();
+            filter(el, 'crafting');
+            expect(grid.cursor()).toBe(0);
+            await openCell(el, 0);
+            actions(el)[1].click();
+            await settle();
+            expect(withdraw).toHaveBeenCalledWith('wood', 30);
+        });
+    });
+
     describe('the home chest (doc 58 §3.2)', () => {
         /**
          * Real registry ids this time, because the scope is decided by the
@@ -1179,13 +1290,13 @@ describe('StorageDialogComponent', () => {
             expect(el.querySelector('.elsewhere')).toBeNull();
         });
 
-        it("counts the home limit only, and has no filter and no travelling Pokémon tab", async () => {
+        it("counts the home limit only, with subset filters and no travelling Pokémon tab", async () => {
             useScope('home');
             const el = await render();
             const tabs = [...el.querySelectorAll('[role="tab"]')].map(tab => tab.textContent!.trim());
             expect(tabs).toEqual(['story.storage.bag', 'story.storage.vault']);
             expect(el.querySelector('app-travelling-pokemon-pane')).toBeNull();
-            expect(el.querySelector('.filter')).toBeNull();
+            expect([...el.querySelector<HTMLSelectElement>('.filter-input')!.options].map(o => o.value)).toEqual(['base', 'crafting', 'furniture']);
 
             await openSide(el, 'vault');
             const pools = [...el.querySelectorAll<HTMLElement>('h3.section .counter')].map(
@@ -1255,7 +1366,7 @@ describe('StorageDialogComponent', () => {
             expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('Kangaskhan Storage');
             expect(el.querySelectorAll('[role="tab"]')).toHaveLength(3);
             expect([...el.querySelector<HTMLSelectElement>('.filter-input')!.options].map(o => o.value)).toEqual([
-                'all', 'dungeon', 'held', 'base',
+                'all', 'dungeon', 'held', 'crafting', 'furniture',
             ]);
             expect(ids(el)).toEqual(MIXED_BAG.map(row => row.itemId));
             expect(el.querySelector('.elsewhere')).toBeNull();

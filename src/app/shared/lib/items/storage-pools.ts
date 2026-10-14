@@ -1,3 +1,5 @@
+import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
+import { WATERING_CAN_ID } from '../../config/item-registry';
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
 import { ITEM_CONFIGS, ItemCategory } from '../../types/dungeon-item-types';
@@ -31,15 +33,48 @@ export type StoragePool = 'kangaskhan' | 'home';
 export const STORAGE_POOLS: readonly StoragePool[] = ['kangaskhan', 'home'];
 
 /**
- * "Base & garden": what you keep at home. Crafting stock and tools join the
- * furniture there (doc 53 §1.3). It is the storage dialog's tab AND the home
- * pool, so a row can never be filed under one and counted under the other.
+ * What counts toward home storage. UI subsets do not change this pool:
+ * crafting stock and tools join the furniture there (doc 53 §1.3).
  */
 export const BASE_CATEGORIES: ReadonlySet<ItemCategory> = new Set<ItemCategory>([
     ItemCategory.Furniture,
     ItemCategory.Material,
     ItemCategory.Tool,
 ]);
+
+/** UI views over the same rows; `base` is the home chest's All home view. */
+export type StorageKind = 'all' | 'base' | 'dungeon' | 'held' | 'crafting' | 'furniture';
+
+const HELD_CATEGORIES: ReadonlySet<ItemCategory> = new Set([
+    ItemCategory.Held, ItemCategory.Band, ItemCategory.Scarf,
+]);
+const CRAFTING_INPUTS: ReadonlySet<string> = new Set(CRAFT_RECIPES.flatMap(recipe => [
+    ...recipe.inputs.map(input => input.itemId), ...(recipe.tools ?? []),
+]));
+
+/**
+ * Materials and tools, plus every actual recipe input, are crafting stock.
+ * Cross-category inputs (Reviver Seed) also remain in their dungeon view;
+ * the Watering Can is both a tool and garden equipment. These are views,
+ * never a move between pools or a second stored copy.
+ */
+export function matchesStorageKind(itemId: string, kind: StorageKind): boolean {
+    const category = ITEM_CONFIGS[itemId]?.category;
+    switch (kind) {
+        case 'all': return true;
+        case 'base': return category !== undefined && BASE_CATEGORIES.has(category);
+        case 'crafting': return category === ItemCategory.Material || category === ItemCategory.Tool || CRAFTING_INPUTS.has(itemId);
+        case 'furniture': return category === ItemCategory.Furniture || itemId === WATERING_CAN_ID;
+        case 'held': return category !== undefined && HELD_CATEGORIES.has(category);
+        case 'dungeon': return category === undefined || (!BASE_CATEGORIES.has(category) && !HELD_CATEGORIES.has(category));
+    }
+}
+
+/** Relevant capacity pools, independent of the number of matching rows. */
+export function storagePoolsForKind(kind: StorageKind): readonly StoragePool[] {
+    if (kind === 'all' || kind === 'crafting') return STORAGE_POOLS;
+    return kind === 'base' || kind === 'furniture' ? ['home'] : ['kangaskhan'];
+}
 
 /** A storage row as the limits see it. Only `qty` counts toward a limit. */
 export interface StorageRow {
