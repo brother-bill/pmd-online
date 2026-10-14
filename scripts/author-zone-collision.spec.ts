@@ -32,7 +32,31 @@ test('a single blocked pixel blocks its cell; invalid dimensions fail', () => {
     mask[7] = 0;
     assert.deepEqual(mergeObstacles(16, 8, mask), [{ x: 0, y: 0, w: 8, h: 8 }]);
     assert.deepEqual(mergeObstacles(16, 8, mask.fill(1)), []);
-    assert.throws(() => mergeObstacles(9, 8, new Uint8Array(72)), /multiples of 8/);
+    assert.throws(() => mergeObstacles(9, 8, new Uint8Array(71)), /match the mask/);
+});
+
+test('preserves native odd dimensions and clips edge cells without losing walkability', () => {
+    const mask = new Uint8Array(9 * 11).fill(1);
+    mask[10 * 9 + 8] = 0;
+    const map = authorMap(9, 11, 'feature/zone/odd.png', mask);
+    const parsed = readDistrictMap(map);
+    assert.equal(parsed.widthPx, 9);
+    assert.equal(parsed.heightPx, 11);
+    assert.deepEqual(parsed.colliders, [{ kind: 'rect', x: 8, y: 8, w: 1, h: 3 }]);
+    assert.deepEqual(authorMap(9, 11, '', mask, map), map);
+    assert.deepEqual(mergeObstacles(9, 11, mask.fill(1)), []);
+    assert.deepEqual(mergeObstacles(9, 11, mask.fill(0)), [{ x: 0, y: 0, w: 9, h: 11 }]);
+});
+
+test('authors Beau Plains at its actual 480x311 native size', () => {
+    const width = 480, height = 311;
+    const mask = new Uint8Array(width * height).fill(1);
+    mask.fill(0, width * 304);
+    const map = authorMap(width, height, 'feature/zone/beau-plains.png', mask);
+    const parsed = readDistrictMap(map);
+    assert.equal(parsed.widthPx, width);
+    assert.equal(parsed.heightPx, height);
+    assert.deepEqual(parsed.colliders, [{ kind: 'rect', x: 0, y: 304, w: 480, h: 7 }]);
 });
 
 test('rerun preserves hand-authored layers, image and map properties; IDs remain unique', () => {

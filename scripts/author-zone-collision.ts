@@ -31,8 +31,8 @@ export function walkablePixels(image: PixelBuffer, hsl?: WaterMaskSpec): Uint8Ar
  */
 export function mergeObstacles(width: number, height: number, walkable: Uint8Array): MapRect[] {
     if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0 ||
-        width % GRID || height % GRID || walkable.length !== width * height) {
-        throw new Error('Painting dimensions must be positive multiples of 8 and match the mask');
+        walkable.length !== width * height) {
+        throw new Error('Painting dimensions must be positive integers and match the mask');
     }
     const rects: MapRect[] = [];
     let previous = new Map<string, MapRect>();
@@ -40,8 +40,10 @@ export function mergeObstacles(width: number, height: number, walkable: Uint8Arr
         const blocked: boolean[] = [];
         for (let x = 0; x < width; x += GRID) {
             let solid = false;
-            for (let dy = 0; dy < GRID; dy++) {
-                for (let dx = 0; dx < GRID; dx++) if (!walkable[(y + dy) * width + x + dx]) solid = true;
+            for (let dy = 0; dy < Math.min(GRID, height - y); dy++) {
+                for (let dx = 0; dx < Math.min(GRID, width - x); dx++) {
+                    if (!walkable[(y + dy) * width + x + dx]) solid = true;
+                }
             }
             blocked.push(solid);
         }
@@ -51,11 +53,11 @@ export function mergeObstacles(width: number, height: number, walkable: Uint8Arr
             const start = cell;
             while (blocked[cell]) cell++;
             const x = start * GRID;
-            const w = (cell - start) * GRID;
+            const w = Math.min(cell * GRID, width) - x;
             const key = `${x}:${w}`;
             const old = previous.get(key);
             const rect = old ?? { x, y, w, h: 0 };
-            rect.h += GRID;
+            rect.h += Math.min(GRID, height - y);
             if (!old) rects.push(rect);
             next.set(key, rect);
         }
@@ -71,10 +73,13 @@ export function authorMap(width: number, height: number, image: string, walkable
     if (existing && (existing.width * existing.tilewidth !== width || existing.height * existing.tileheight !== height)) {
         throw new Error('Painting dimensions changed; migrate hand-authored coordinates before re-running');
     }
+    // Tiled's grid is metadata; collision rectangles still use native pixels.
+    // A 1px metadata grid preserves odd-sized captures without padding art.
+    const mapGrid = width % GRID || height % GRID ? 1 : GRID;
     const map = existing ? structuredClone(existing) : {
         type: 'map', version: '1.10', tiledversion: '1.10.2', orientation: 'orthogonal',
         renderorder: 'right-down', infinite: false, tilesets: [],
-        width: width / GRID, height: height / GRID, tilewidth: GRID, tileheight: GRID,
+        width: width / mapGrid, height: height / mapGrid, tilewidth: mapGrid, tileheight: mapGrid,
         layers: [
             { id: 1, type: 'imagelayer', name: 'Below Player', image, visible: true, opacity: 1, x: 0, y: 0 },
             { id: 2, type: 'objectgroup', name: 'obstacles', objects: [] },
