@@ -1,5 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { Subject } from 'rxjs';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
+import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.service';
+import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { KecleonShopDialogComponent } from './kecleon-shop-dialog.component';
@@ -416,10 +422,12 @@ describe('KecleonShopDialogComponent', () => {
  */
 describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
     let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
+    let money = 900;
     const cleared = signal<ReadonlySet<string>>(new Set());
 
     beforeEach(async () => {
         cleared.set(new Set());
+        money = 900;
         await TestBed.configureTestingModule({
             imports: [KecleonShopDialogComponent],
             providers: [
@@ -429,7 +437,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
                 {
                     provide: SaveService,
                     useValue: {
-                        getProfile: async () => ({ money: 900, rankPoints: 0 }),
+                        getProfile: async () => ({ money, rankPoints: 0 }),
                         getLeader: async () => null,
                         getBag: async () => [],
                         getStorage: async () => [],
@@ -487,6 +495,68 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
     const tinyWoodsWallName = ITEM_CONFIGS[tinyWoodsWall.id]?.name ?? tinyWoodsWall.id;
     const listsTinyWoodsWall = (el: HTMLElement): boolean =>
         cellLabels(el).some(label => label.startsWith(`${tinyWoodsWallName}, `));
+
+    it.each([
+        ['hover', 'cancelled'], ['hover', 'changed'], ['inline', 'cancelled'], ['inline', 'changed'],
+    ] as const)('keeps the %s action card out of the %s terrain picker, then returns to its cell', async (route, outcome) => {
+        money = 10_000;
+        const media = TestBed.inject(PmdPointerMediaService);
+        vi.spyOn(media, 'finePointer').mockReturnValue(true);
+        const closed = new Subject<unknown>();
+        const dialog = TestBed.inject(DialogService);
+        const el = await render();
+        openShelf(el, 'Ground');
+        const hover = fixture.debugElement.query(By.directive(PmdHoverDetailDirective)).injector.get(PmdHoverDetailDirective);
+        const grid = fixture.debugElement.query(By.directive(PmdIconGridDirective)).injector.get(PmdIconGridDirective);
+        const restore = vi.spyOn(grid, 'restoreCursor');
+        const cell = el.querySelector<HTMLElement>('[role="gridcell"]')!;
+        const button = cell.querySelector<HTMLButtonElement>('button')!;
+        button.focus();
+        fixture.detectChanges();
+        hover.enterActions(cell);
+        expect(hover.isOpen()).toBe(true);
+        if (route === 'inline') {
+            button.click();
+            fixture.detectChanges();
+            expect(el.querySelector('.panel')).not.toBeNull();
+        }
+        const open = vi.spyOn(dialog, 'open').mockImplementation(() => {
+            expect(hover.isOpen()).toBe(false);
+            return { closed, close: vi.fn() } as unknown as ReturnType<DialogService['open']>;
+        });
+        const action = (fixture.componentInstance as unknown as { hoverDetail(): { actions: { run(): unknown }[] } }).hoverDetail().actions[0];
+        const pending = action.run() as Promise<void>;
+        fixture.detectChanges();
+        hover.enterActions(cell);
+        expect(hover.isOpen()).toBe(false);
+        expect(open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ data: { price: BALANCE.terrainRepickPrice } }));
+        expect(restore).not.toHaveBeenCalled();
+        if (outcome === 'changed') vi.spyOn(TestBed.inject(HomeTerrainService), 'terrain').mockReturnValue('snow');
+        closed.next(undefined);
+        closed.complete();
+        await pending;
+        fixture.detectChanges();
+        expect(el.querySelector('.notice')!.textContent).toContain(outcome === 'changed' ? 'story.home.terrain.ware.moved' : 'story.home.terrain.ware.kept');
+        expect(restore).toHaveBeenCalledWith(0);
+        hover.enterActions(cell);
+        expect(hover.isOpen()).toBe(true);
+    });
+
+    it('closes its owned terrain picker on destruction without refreshing the disposed counter', async () => {
+        money = 10_000;
+        await render();
+        const closed = new Subject<unknown>();
+        const close = vi.fn(() => { closed.next(undefined); closed.complete(); });
+        vi.spyOn(TestBed.inject(DialogService), 'open').mockReturnValue({ closed, close } as unknown as ReturnType<DialogService['open']>);
+        const sync = TestBed.inject(SyncService);
+        const dirty = vi.spyOn(sync, 'markDirty');
+        dirty.mockClear();
+        const pending = (fixture.componentInstance as unknown as { buyGround(): Promise<void> }).buyGround();
+        fixture.destroy();
+        await pending;
+        expect(close).toHaveBeenCalledOnce();
+        expect(dirty).not.toHaveBeenCalled();
+    });
 
     it('is kept by Sudowoodo, not a Kecleon (owner 2026-10-13)', async () => {
         const el = await render();
