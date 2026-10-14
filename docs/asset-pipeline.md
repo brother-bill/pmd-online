@@ -71,6 +71,78 @@ pipeline/bin/upload.sh --live meta              # provenance stamp
 #    (dashboard → tahatime.com zone → Caching → Purge). New files need no purge.
 ```
 
+## Explorers of Sky map backgrounds — pending import
+
+Source: Project Pokémon's albums `878-map-backgrounds`,
+`908-animated-map-backgrounds-gif` and `879-animated-map-backgrounds`.
+The operator's 2026-10-13 inventory reports 420 downloads: 338 still PNGs,
+42 GIFs and 40 APNGs, plus `catalogue.json`, with 15 byte-identical groups.
+These are input counts, not verified import counts. Two empty `D15P41A.gif`
+downloads were dropped upstream; do not invent a row for the missing download.
+
+**Job 2956, 2026-10-14: not staged or uploaded.** The job's home is `/tmp`;
+neither the inbox nor the external pipeline exists in the container. Searches
+under the available workspace, home, temporary and mount directories found no
+`pokemon-assets` directory. Mount the source inbox and pipeline into the job
+before continuing. No source bytes, dimensions, animation delays, unique count
+or imported contact sheet were verified. No Explorers registry or attribution
+rows have been added.
+
+Start with these read-only preflight commands in the environment holding the
+assets (these commands have not succeeded in this job):
+
+```bash
+test -r ~/pokemon-assets/custom/inbox/projectpokemon-map-backgrounds/catalogue.json
+test -d ~/pokemon-assets/pipeline
+cat ~/pokemon-assets/pipeline/README.md
+```
+
+The import must record its actual conversion and staging commands here once
+the pipeline is available. Keep the following evidence with the staged batch:
+
+- Parse the catalogue as data; verify each listed file's bytes and SHA-256.
+  Decode downloads only with image tools. Group by catalogue SHA-256, choose
+  one stable canonical file per group, and retain every other title/album/page
+  as an alias in the manifest. Distinct animation formats are not duplicates
+  merely because their title or first frame matches.
+- Stage each unique still at its decoded dimensions, without resizing or
+  filtering. A map larger than the DS's 256×192 display is not evidence that
+  it was upscaled; retain the map render's pixels.
+- Decode GIF and APNG composited frames with the pipeline's Pillow 11.3,
+  preserving disposal, blend and transparency. For APNG, exclude a separate
+  default image from the animation when Pillow reports one. Write a native-size
+  frame-zero PNG, horizontal RGBA sheet and Phaser atlas JSON with numbered
+  frames, like `objects/`. Preserve source frame delays in the manifest. For
+  unequal delays, repeat frames at their common time step so the registry's
+  single `fps` preserves playback timing; never silently average delays.
+- Use keys exclusively under `feature/zone/eos/`. Each unique registry row
+  carries `source: 'explorers'`, the canonical original ID as `sourceId`, an
+  ID-based slug/place ID, empty tags until classified, and `frames` for an
+  animation. Leave `nameKey` absent until the naming ticket.
+- Add one `manual.json` attribution row per staged image/sheet, with its
+  output SHA-256 and catalogue page URL. Credit Project Pokémon as the source
+  host; do not guess an individual artist or ripper. Preserve original source
+  hashes and aliases in the import manifest.
+- Generate a labelled contact sheet from the staged stills/frame-zero images,
+  with canonical ID, kind, dimensions and aliases. Report raw downloads,
+  unique imports and animated imports separately.
+
+Registry integration needs a separate file lease: `zone-registry.ts` currently
+widens `zone-registry.generated.ts`, whose generator also freezes
+`src/testing/fixtures/zone-manifest.json`. The manifest parser only accepts
+flat zone/district PNG keys and Rescue Team kinds, and
+`zone-registry.spec.ts` pins all 69 rows to Rescue Team and the frozen manifest.
+Extend those inputs and guards for the EOS subdirectory and animation metadata
+before adding rows; appending rows only to the wrapper leaves those checks red.
+
+**OWNER_REQUIRED: live upload remains a production write.** Prepare a dry-run
+restricted to the new EOS keys and their attribution sidecars after staging.
+Do not run `upload.sh --live` here. Following owner approval and upload to
+`pmd-online-images`, HEAD-check every new still, sheet, atlas and manifest key
+against the staged inventory and record failures. Purge the CDN cache only if
+the dry-run identifies existing keys being replaced. Full batch unit and
+deployment browser validation remain release gates.
+
 ## Keeping THIS repo in sync afterwards
 
 ```bash
