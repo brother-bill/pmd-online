@@ -1263,3 +1263,16 @@ describe('parsePartyVoteMessage', () => {
         ]) expect(parsePartyVoteMessage(raw)).toBeNull();
     });
 });
+
+
+describe('run identity parsing', () => {
+    it('keeps the starter identity and rejects malformed or oversized identities', async () => {
+        const { parseRunStart } = await import('./parse');
+        const base = { dungeonId: 'tiny-woods', runSeed: 42 };
+        expect(parseRunStart({ ...base, runId: 'shared-instance' })?.runId).toBe('shared-instance');
+        for (const runId of ['', 'x'.repeat(65), 123]) {
+            expect(parseRunStart({ ...base, runId })).toBeNull();
+        }
+        expect(parseRunStart(base)).toEqual(base);
+    });
+});

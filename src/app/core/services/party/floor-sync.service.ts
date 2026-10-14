@@ -2490,7 +2490,8 @@ export class FloorSyncService {
         return vitals;
     }
 
-    private electFloorHost(floor: number): string {
+    /** The same eligible roster used by election and boss voting. */
+    floorHostCandidates(floor: number): readonly string[] {
         const onFloor = this.session
             .peersOnFloor(floor)
             .map(p => p.peerId)
@@ -2512,15 +2513,19 @@ export class FloorSyncService {
         const pool = this.coldJoinPending()
             ? candidates.filter(peerId => peerId !== this.session.selfId)
             : candidates;
-        if (pool.length === 0) return electHost(candidates);
+        if (pool.length === 0) return [...new Set(candidates)].sort();
         const settled = pool.filter(peerId => !this.isBenched(peerId));
-        if (settled.length > 0) return electHost(settled);
+        if (settled.length > 0) return [...new Set(settled)].sort();
         // Everyone left is benched (a joiner asked while a handover from the
         // incumbent was in flight): the floor stays with whoever it seats.
         const seated = pool.filter(peerId => this.state?.peers[peerId] !== undefined);
-        return electHost(seated.length > 0 ? seated : pool);
+        return [...new Set(seated.length > 0 ? seated : pool)].sort();
     }
 
+
+    private electFloorHost(floor: number): string {
+        return electHost(this.floorHostCandidates(floor));
+    }
     /**
      * May this sender speak for the floor? (doc 10 §2 — the table's rule,
      * `table-session.ts:231`: "a stale ex-host cannot keep writing into a

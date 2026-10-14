@@ -1,8 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { createEnvironmentInjector, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { DungeonScene } from './dungeon.scene';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import type { BossCutsceneContext, BossEncounterContext } from './boss-cutscene';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { bossEncounter } from '../../../shared/config/boss-encounters.config';
+import { PartyVoteService, PartyVoteCancelledError } from '../../services/party/party-vote.service';
+import { PartySessionService } from '../../services/party/party-session.service';
+import { BALANCE } from '../../../shared/config/balance.config';
+import type { PartyVoteMessage } from '../../../shared/lib/multiplayer/party-vote';
+import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 
 const proto = DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
 function invoke<T>(scene: object, method: string, ...args: unknown[]): T {
@@ -31,6 +39,7 @@ function harness(dungeonId = 'tiny-woods') {
     const ready = deferred();
     const status = { inCutscene: 0 };
     const player = {
+        destroy: vi.fn(),
         turnLocked: false,
         currentGridPosition: { x: 9, y: 12 },
         sprite: { x: 9, y: 12 },
@@ -47,6 +56,7 @@ function harness(dungeonId = 'tiny-woods') {
         sfx: { play: vi.fn() },
         player,
         playerDexNo: 1,
+        firstVisit: true,
         boss: definition.boss,
         dungeonId,
         script: new StoryScript({ instant: (key: string) => key }, { hero: speaker, partner: speaker }),
@@ -65,10 +75,11 @@ function harness(dungeonId = 'tiny-woods') {
     } as unknown as BossEncounterContext;
     const bosses = Array.from({ length: definition.boss.count ?? 1 }, (_, i) => ({ id: `boss-${i}` }));
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
+        scene: { isActive: () => true },
         _cutsceneActive: false,
         bossIntroDone: false,
         bossVisit: Promise.resolve('first'),
-        run: { isRaid: () => false, isPit: () => false },
+        run: { dungeon: () => definition, runSeed: () => 42, runInstanceId: () => 'shared-run', isRaid: () => false, isPit: () => false },
         bossArena: {},
         bossStandIns: [],
         enemies: [] as { id: string }[],
@@ -83,7 +94,7 @@ function harness(dungeonId = 'tiny-woods') {
             },
         },
         dungeonTurnStore: { floorNumber: () => 3, setCutsceneActive: vi.fn() },
-        turnEngine: { setEnemies: vi.fn() },
+        turnEngine: { setEnemies: vi.fn(), stop: vi.fn() },
         buildBossCutsceneCtx: async () => ctx,
         preloadCutscenePortraits: vi.fn(),
         refreshLeaderSwitchLock: vi.fn(),
@@ -183,6 +194,81 @@ describe('local boss cutscenes', () => {
         expect(spawned).toBeLessThan(homed);
     });
 
+    it.each(['fight', 'pass'] as const)('two clients follow the host %s result and release an AFK open choice', async outcome => {
+        vi.useFakeTimers();
+        TestBed.configureTestingModule({});
+        const clients = [harness(), harness()];
+        const injectors: EnvironmentInjector[] = [];
+        const sessions = clients.map((h, index) => Object.assign(h.scene.session, {
+            selfId: `peer-${index}`,
+            isActive: () => true,
+            onVoteMessage: undefined as ((message: PartyVoteMessage, from: string) => void) | undefined,
+            onVotePeerLeave: undefined as ((peerId: string) => void) | undefined,
+            sendVote: vi.fn((message: PartyVoteMessage) => {
+                for (const other of sessions) {
+                    if (other.selfId !== `peer-${index}`) other.onVoteMessage?.(message, `peer-${index}`);
+                }
+            }),
+        }));
+        const intro = vi.spyOn(bossEncounter('tiny-woods').first, 'intro');
+        try {
+            for (const [index, h] of clients.entries()) {
+                const injector = createEnvironmentInjector([
+                    { provide: PartySessionService, useValue: sessions[index] },
+                ], TestBed.inject(EnvironmentInjector));
+                injectors.push(injector);
+                const partyVote = runInInjectionContext(injector, () => new PartyVoteService());
+                Object.assign(h.scene, {
+                    partyVote,
+                    floorSync: {
+                        floorHostCandidates: vi.fn(() => ['peer-0', 'peer-1']),
+                        currentHostId: () => 'peer-0',
+                    },
+                    buildDungeonStoryScript: async () => h.ctx.script,
+                    saveService: { setStoryFlag: vi.fn(async () => undefined) },
+                    recordBossStoryBeat: vi.fn(async () => undefined),
+                    storySay: { say: vi.fn(async (lines: StoryLine[]) => {
+                        const party = lines[0].choice!.party!;
+                        // The second reader remains AFK. The dialog closes on the
+                        // result promise even when its local ballot never resolves.
+                        if (index === 0) party.choose(outcome);
+                        await party.result;
+                        return {};
+                    }) },
+                });
+                Object.assign(h.scene.dungeonTurnStore, { addMessage: vi.fn(), setEndReason: vi.fn() });
+            }
+            intro.mockImplementation(async ctx => {
+                const h = clients.find(client => client.ctx === ctx)!;
+                const choice = await invoke<Promise<string>>(h.scene, 'bossPartyChoice', {
+                    step: 'greeting', promptKey: 'story.test.prompt', optionKeys: ['fight', 'pass'], tieBreak: 'fight',
+                });
+                if (choice === 'pass') await invoke(h.scene, 'passBossWithoutFight');
+            });
+            const runs = clients.map(h => invoke<Promise<void>>(h.scene, 'runBossIntroCinematic', []));
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteTimeoutMs);
+            await Promise.all(runs);
+            for (const h of clients) {
+                const scene = h.scene as typeof h.scene & {
+                    bossEncounterState: { step: string; openChoice: boolean; outcome: string };
+                    storySay: { say: ReturnType<typeof vi.fn> };
+                };
+                expect(scene.bossEncounterState).toMatchObject({ step: 'greeting', openChoice: false, outcome });
+                const lines = scene.storySay.say.mock.calls[0][0] as StoryLine[];
+                expect(lines[0].choice!.id).toBe('boss:shared-run:tiny-woods:greeting');
+                expect(await lines[0].choice!.party!.result).toBe(outcome);
+                expect(scene.spawnBosses).toHaveBeenCalledTimes(outcome === 'fight' ? 1 : 0);
+                expect(scene.seedFloorSyncEnemies).toHaveBeenCalledTimes(outcome === 'fight' ? 1 : 0);
+                expect((scene.dungeonTurnStore as typeof scene.dungeonTurnStore & { setEndReason: ReturnType<typeof vi.fn> }).setEndReason).toHaveBeenCalledTimes(outcome === 'pass' ? 1 : 0);
+            }
+        } finally {
+            intro.mockRestore();
+            for (const injector of injectors) injector.destroy();
+            TestBed.resetTestingModule();
+            vi.useRealTimers();
+        }
+    });
+
     it('does not publish scripted movement, auto-pass, reconcile, roll back or swap a reader', () => {
         const scene = { _cutsceneActive: true, selfDriftStrikes: 14 };
         Object.setPrototypeOf(scene, DungeonScene.prototype);
@@ -217,5 +303,94 @@ describe('local boss cutscenes', () => {
         const ctx = await invoke<Promise<BossCutsceneContext>>(h.scene, 'buildBossCutsceneCtx');
         expect(ctx.bossTile).toEqual({ x: 9, y: 4 });
         expect(ctx.walkInTarget).toEqual({ x: 9, y: 8 });
+    });
+});
+
+
+describe('boss vote lifecycle', () => {
+    const injectors: EnvironmentInjector[] = [];
+    beforeEach(() => { vi.useFakeTimers(); TestBed.configureTestingModule({}); });
+    afterEach(() => {
+        for (const injector of injectors.splice(0)) injector.destroy();
+        TestBed.resetTestingModule();
+        vi.useRealTimers();
+    });
+
+    function client(index: number) {
+        const h = harness();
+        let active = true;
+        const session = Object.assign(h.scene.session, {
+            selfId: `peer-${index}`, isActive: () => active,
+            sendVote: vi.fn(),
+            onVoteMessage: undefined as ((message: PartyVoteMessage, from: string) => void) | undefined,
+            onVotePeerLeave: undefined as ((id: string) => void) | undefined,
+            onVoteSessionLeave: undefined as (() => void) | undefined,
+        });
+        const injector = createEnvironmentInjector([{ provide: PartySessionService, useValue: session }], TestBed.inject(EnvironmentInjector));
+        injectors.push(injector);
+        Object.assign(h.scene, {
+            partyVote: runInInjectionContext(injector, () => new PartyVoteService()),
+            buildDungeonStoryScript: async () => h.ctx.script,
+            floorSync: { floorHostCandidates: () => ['peer-0', 'peer-1'], currentHostId: () => 'peer-0' },
+            scene: { isActive: () => true },
+        });
+        return { ...h, session, leave: () => { active = false; session.onVoteSessionLeave?.(); } };
+    }
+    const choice = { step: 'greeting', promptKey: 'story.test.prompt', optionKeys: ['fight', 'pass'], tieBreak: 'fight' };
+
+    it('uses another shared instance for the same seeded run, so both clients vote again', async () => {
+        const clients = [client(0), client(1)];
+        for (const sender of clients) sender.session.sendVote.mockImplementation(message => {
+            for (const other of clients) if (other !== sender) other.session.onVoteMessage?.(message, sender.session.selfId);
+        });
+        for (const [instance, outcome] of [['first-instance', 'fight'], ['next-instance', 'pass']]) {
+            for (const h of clients) Object.assign(h.scene, {
+                run: { ...h.scene.run, runInstanceId: () => instance },
+                storySay: { say: vi.fn(async (lines: StoryLine[]) => {
+                    const party = lines[0].choice!.party!;
+                    party.choose(outcome);
+                    await party.result;
+                    return {};
+                }) },
+            });
+            const results = await Promise.all(clients.map(h => invoke<Promise<string>>(h.scene, 'bossPartyChoice', choice)));
+            expect(results).toEqual([outcome, outcome]);
+        }
+    });
+
+    it('reoffers a cancelled party choice locally after leaving without inventing an outcome', async () => {
+        const h = client(0);
+        const say = vi.fn(async (lines: StoryLine[]) => {
+            const party = lines[0].choice!.party!;
+            if (say.mock.calls.length === 2) party.choose('pass');
+            await party.result;
+            return {};
+        });
+        Object.assign(h.scene, { storySay: { say } });
+        const pending = invoke<Promise<string>>(h.scene, 'bossPartyChoice', choice);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(say).toHaveBeenCalledOnce();
+        h.leave();
+        expect(await pending).toBe('pass');
+        expect(say).toHaveBeenCalledTimes(2);
+        const retry = say.mock.calls[1][0][0].choice!.party!;
+        expect(retry.progress().deadlineAt).toBeNull();
+    });
+
+    it('shutdown rejects the waiting vote and removes its retry timer', async () => {
+        const h = client(0);
+        Object.assign(h.scene, {
+            storySay: { say: async (lines: StoryLine[]) => { await lines[0].choice!.party!.result; return {}; } },
+            floorEntry: { clear: vi.fn() }, setGraypatch: vi.fn(), cleanupTurnSystem: vi.fn(),
+        });
+        Object.assign(h.scene.dungeonTurnStore, { endDungeon: vi.fn() });
+        const pending = invoke<Promise<string>>(h.scene, 'bossPartyChoice', choice);
+        const rejection = expect(pending).rejects.toBeInstanceOf(PartyVoteCancelledError);
+        await vi.advanceTimersByTimeAsync(0);
+        invoke(h.scene, 'onShutdown');
+        await rejection;
+        const sends = h.session.sendVote.mock.calls.length;
+        await vi.advanceTimersByTimeAsync(BALANCE.partyVoteRetryMs * 2);
+        expect(h.session.sendVote).toHaveBeenCalledTimes(sends);
     });
 });
