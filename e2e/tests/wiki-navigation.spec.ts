@@ -75,7 +75,9 @@ test('real keyboard fragment links, history and table focus remain accessible', 
     await expect(page).toHaveURL(/#wiki-top$/);
     await viewportOwned(page);
     await noStaticRing(page, 'wiki-top');
-    const table = page.getByRole('region').filter({ has: page.locator('table') }).first();
+    const table = page.locator('app-wiki .table-scroll[role="region"][tabindex="0"]')
+        .filter({ has: page.locator('table') }).first();
+    await expect(table).toHaveAttribute('aria-label', /.+/);
     await table.focus();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Shift+Tab');
