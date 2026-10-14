@@ -137,25 +137,8 @@ export interface PendingPrize {
     wonAt: string;
 }
 
-/**
- * The guild's signed attestation (doc 28 §7). The payload travels to peers
- * over P2P alongside its detached signature; a peer verifies it against the
- * contracts public key before believing anything it says. MP-1 still holds:
- * a verified attestation gates a MATCH, it never writes the local save.
- */
-export interface AttestationPayload {
-    [key: string]: string | number;
-    /** The register's account id for this player. */
-    playerId: string;
-    /** How many of this player's roster entries carry the seal. */
-    registeredCount: number;
-    issuedAt: string;
-    expiresAt: string;
-}
-
-/** A payload plus its detached base64 signature — what peers exchange. */
-export interface SignedAttestation {
-    payload: AttestationPayload;
-    /** base64 ECDSA P-256 signature over the canonical payload JSON. */
-    sig: string;
-}
+/** Canonical API envelope; exact signed bytes travel unchanged to peers and cache. */
+export type {
+    AttestationPayload,
+    AttestationResponse as SignedAttestation,
+} from '@singularity/pmd-contracts';

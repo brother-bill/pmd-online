@@ -1,146 +1,93 @@
 import {
-    canonicalAttestationJson,
-    importAttestationKey,
-    isAttestationFresh,
-    isAttestationPayload,
-    verifyAttestation,
-    verifyAttestationSignature,
-} from './attestation';
-import type { AttestationPayload } from './registry-types';
+    attestationBytes,
+    toBase64,
+    type AttestationPayload,
+} from '@singularity/pmd-contracts';
+import { verifyAttestation } from './attestation';
 
-const subtle = globalThis.crypto.subtle;
-const NOW = new Date('2026-09-10T12:00:00.000Z');
-
-function bytesToBase64(bytes: ArrayBuffer): string {
-    const view = new Uint8Array(bytes);
-    let binary = '';
-    for (const byte of view) binary += String.fromCharCode(byte);
-    return btoa(binary);
-}
-
+const NOW = new Date('2026-10-14T12:00:00Z');
 const payload = (overrides: Partial<AttestationPayload> = {}): AttestationPayload => ({
-    playerId: 'player-42',
-    registeredCount: 137,
-    issuedAt: '2026-09-10T11:00:00.000Z',
-    expiresAt: '2026-09-10T23:00:00.000Z',
+    user: 42,
+    teamName: 'Rescue Team',
+    rankTier: 1,
+    issuedAt: '2026-10-14T11:00:00Z',
+    expiresAt: '2026-10-15T11:00:00Z',
+    pokemon: [{
+        id: 'server-id', species: 'Pikachu', dexNo: 25, shiny: true,
+        mirrorHash: 'mirror-hash', level: 12, moves: ['Thunder Shock'],
+    }],
     ...overrides,
 });
 
-/** A throwaway guild key pair — the register's real one ships with T7a. */
-async function guildKeys() {
-    const pair = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
-        'sign',
-        'verify',
-    ]);
-    const spki = bytesToBase64(await subtle.exportKey('spki', pair.publicKey));
-    return { pair, spki };
+async function signer() {
+    const pair = await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
+    const publicKey = toBase64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
+    const signBytes = async (bytes: Uint8Array<ArrayBuffer>) => ({
+        payload: toBase64(bytes),
+        sig: toBase64(new Uint8Array(await crypto.subtle.sign('Ed25519', pair.privateKey, bytes))),
+    });
+    return { publicKey, signBytes, sign: (body: AttestationPayload) => signBytes(attestationBytes(body)) };
 }
 
-async function sign(key: CryptoKey, value: AttestationPayload): Promise<string> {
-    const bytes = new TextEncoder().encode(canonicalAttestationJson(value));
-    return bytesToBase64(
-        await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, bytes as unknown as ArrayBuffer),
-    );
-}
-
-describe('guild attestation (doc 28 §7)', () => {
-    it('accepts a genuine, unexpired attestation', async () => {
-        const { pair, spki } = await guildKeys();
+describe('canonical roster attestation adapter', () => {
+    it('returns the verified individual roster from the real base64 response shape', async () => {
+        const key = await signer();
         const body = payload();
-        const signed = { payload: body, sig: await sign(pair.privateKey, body) };
-        const key = await importAttestationKey(spki, subtle);
-
-        expect(await verifyAttestation(signed, key, subtle, NOW)).toBe(true);
+        const response = await key.sign(body);
+        expect(typeof response.payload).toBe('string');
+        expect(await verifyAttestation(response, key.publicKey, NOW)).toEqual({ ok: true, payload: body });
     });
 
-    it('rejects a tampered payload — the count is what a lobby would trust', async () => {
-        const { pair, spki } = await guildKeys();
+    it('verifies exact received bytes without reserialising them', async () => {
+        const key = await signer();
         const body = payload();
-        const sig = await sign(pair.privateKey, body);
-        const key = await importAttestationKey(spki, subtle);
-
-        const forged = { payload: payload({ registeredCount: 9999 }), sig };
-        expect(await verifyAttestation(forged, key, subtle, NOW)).toBe(false);
-        // …and so is a different player claiming this signature
-        const stolen = { payload: payload({ playerId: 'someone-else' }), sig };
-        expect(await verifyAttestation(stolen, key, subtle, NOW)).toBe(false);
+        const bytes = new TextEncoder().encode(JSON.stringify(body, null, 2));
+        expect(await verifyAttestation(await key.signBytes(bytes), key.publicKey, NOW))
+            .toEqual({ ok: true, payload: body });
     });
 
-    it("rejects a signature made by somebody else's key", async () => {
-        const { pair } = await guildKeys();
-        const impostor = await guildKeys();
-        const body = payload();
-        const signed = { payload: body, sig: await sign(impostor.pair.privateKey, body) };
-        const guildKey = await importAttestationKey(
-            bytesToBase64(await subtle.exportKey('spki', pair.publicKey)),
-            subtle,
-        );
-
-        expect(await verifyAttestation(signed, guildKey, subtle, NOW)).toBe(false);
+    it('rejects roster and identity tampering, including expired forgery, before expiry', async () => {
+        const key = await signer();
+        const response = await key.sign(payload());
+        for (const body of [
+            payload({ user: 99 }),
+            payload({ pokemon: [{ ...payload().pokemon[0], level: 100 }] }),
+            payload({ expiresAt: '2020-01-01T00:00:00Z' }),
+        ]) {
+            expect(await verifyAttestation({ ...response, payload: toBase64(attestationBytes(body)) }, key.publicKey, NOW))
+                .toEqual({ ok: false, reason: 'bad-signature' });
+        }
     });
 
-    it('rejects an expired attestation even though the signature is genuine', async () => {
-        const { pair, spki } = await guildKeys();
-        const body = payload({ expiresAt: '2026-09-10T11:30:00.000Z' });
-        const signed = { payload: body, sig: await sign(pair.privateKey, body) };
-        const key = await importAttestationKey(spki, subtle);
-
-        expect(await verifyAttestationSignature(signed, key, subtle)).toBe(true);
-        expect(await verifyAttestation(signed, key, subtle, NOW)).toBe(false);
-        expect(isAttestationFresh(body, NOW)).toBe(false);
+    it('rejects a wrong key and a tampered signature', async () => {
+        const key = await signer();
+        const other = await signer();
+        const response = await key.sign(payload());
+        expect(await verifyAttestation(response, other.publicKey, NOW)).toEqual({ ok: false, reason: 'bad-signature' });
+        expect(await verifyAttestation({ ...response, sig: toBase64(new Uint8Array(64)) }, key.publicKey, NOW))
+            .toEqual({ ok: false, reason: 'bad-signature' });
     });
 
-    it('rejects one that is not valid yet, and one with no window at all', () => {
-        expect(isAttestationFresh(payload({ issuedAt: '2026-09-11T00:00:00.000Z' }), NOW)).toBe(
-            false,
-        );
-        expect(isAttestationFresh(payload({ expiresAt: 'not-a-date' }), NOW)).toBe(false);
+    it.each(['2026-10-14T12:00:00Z', '2020-01-01T00:00:00Z', 'invalid'])('rejects genuine expiry %s', async expiresAt => {
+        const key = await signer();
+        expect(await verifyAttestation(await key.sign(payload({ expiresAt })), key.publicKey, NOW))
+            .toEqual({ ok: false, reason: 'expired' });
     });
 
-    it('fails closed with no key — an unverifiable claim is never a verified one', async () => {
-        const { pair } = await guildKeys();
-        const body = payload();
-        const signed = { payload: body, sig: await sign(pair.privateKey, body) };
-
-        // This is the state the app ships in until T7a publishes the key
-        expect(await importAttestationKey('', subtle)).toBeNull();
-        expect(await verifyAttestation(signed, null, subtle, NOW)).toBe(false);
-        expect(await importAttestationKey('not-base64-spki', subtle)).toBeNull();
+    it('keeps the canonical issuedAt semantics rather than imposing a legacy window', async () => {
+        const key = await signer();
+        const body = payload({ issuedAt: '2026-10-15T00:00:00Z' });
+        expect(await verifyAttestation(await key.sign(body), key.publicKey, NOW)).toEqual({ ok: true, payload: body });
     });
 
-    it('survives junk off the wire without throwing', async () => {
-        const { spki } = await guildKeys();
-        const key = await importAttestationKey(spki, subtle);
-        expect(isAttestationPayload(null)).toBe(false);
-        expect(isAttestationPayload({ playerId: 'x' })).toBe(false);
-        expect(isAttestationPayload(payload())).toBe(true);
-        await expect(
-            verifyAttestation(
-                { payload: payload(), sig: '!!!not base64!!!' },
-                key,
-                subtle,
-                NOW,
-            ),
-        ).resolves.toBe(false);
-    });
-
-    it('canonicalises key order so a re-serialised payload still verifies', async () => {
-        const { pair, spki } = await guildKeys();
-        const body = payload();
-        const sig = await sign(pair.privateKey, body);
-        const key = await importAttestationKey(spki, subtle);
-
-        // What a peer hands us has been through JSON — key order is not
-        // preserved by anything, so the canonical form must not depend on it.
-        const reordered = JSON.parse(
-            JSON.stringify({
-                expiresAt: body.expiresAt,
-                registeredCount: body.registeredCount,
-                issuedAt: body.issuedAt,
-                playerId: body.playerId,
-            }),
-        ) as AttestationPayload;
-        expect(canonicalAttestationJson(reordered)).toBe(canonicalAttestationJson(body));
-        expect(await verifyAttestation({ payload: reordered, sig }, key, subtle, NOW)).toBe(true);
+    it('reports no-key before malformed, and rejects legacy or invalid decoded payloads', async () => {
+        const key = await signer();
+        expect(await verifyAttestation(null, '', NOW)).toEqual({ ok: false, reason: 'no-key' });
+        for (const response of [null, { payload: payload(), sig: 'x' }, { payload: '!', sig: '!' },
+            await key.signBytes(new TextEncoder().encode(JSON.stringify({ playerId: '42', registeredCount: 999 }))),
+            await key.signBytes(new TextEncoder().encode(JSON.stringify({ ...payload(), pokemon: [{ ...payload().pokemon[0], moves: Array<string>(5).fill('Tackle') }] }))),
+        ]) {
+            expect(await verifyAttestation(response, key.publicKey, NOW)).toEqual({ ok: false, reason: 'malformed' });
+        }
     });
 });
