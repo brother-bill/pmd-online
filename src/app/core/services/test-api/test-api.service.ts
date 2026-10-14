@@ -3,6 +3,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { environment } from '../../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
+import type { BossEncounterState } from '../../scenes/dungeon/boss-cutscene';
 import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
 import type { ResetLifecycleOwner } from './reset-lifecycle-diagnostics';
 import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
@@ -967,6 +968,14 @@ export class TestApiService {
                 runSeed: this.run.isActive() ? this.run.runSeed() : null,
                 isPit: this.run.isPit(),
             }),
+
+            /** The boss runtime's current dialogue step and agreed outcome. */
+            bossEncounter: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    bossEncounter?: () => BossEncounterState | null;
+                } | undefined;
+                return scene?.bossEncounter?.() ?? null;
+            },
 
             /** Active Phaser scene key (e.g. 'HubWorldScene') — routing asserts. */
             currentScene: () => this.scenes.getCurrentScene()?.scene.key ?? null,
