@@ -1,3 +1,4 @@
+import type { YardRect } from '../../shared/lib/home/yard-ground';
 import { home3dBoxPixels, home3dBoxTexture, home3dFiveFaceBoxGeometry } from './home-3d-box';
 import * as THREE from 'three';
 
@@ -39,6 +40,8 @@ export interface Home3dRoomArt {
 
 /** The yard's pictures, and where `home3dYardShell` lays them. */
 export interface Home3dYardArt {
+    readonly onSupportFailure?: () => void;
+    readonly supports?: readonly { readonly at: YardRect; readonly art: Home3dImageArt }[];
     readonly shell: Home3dYardShell;
     /** The camp painting's cut; null draws generic grass alone. */
     readonly ground: Home3dImageArt | null;
@@ -399,6 +402,30 @@ export class Home3dRoom {
             this.group.add(this.groundPlane('home-3d-yard-ground', shell.ground, HOME_3D.yardDecalLift.ground, material));
             this.paint(material, yard.ground, 1, 1);
         }
+        const supportLoads: Promise<boolean>[] = [];
+        if (yard?.supports?.length) this.group.visible = false;
+        for (const tile of yard?.supports ?? []) {
+            const rect = home3dYardShell(grid, { region: tile.at, at: tile.at }, null).ground!;
+            const material = new THREE.MeshLambertMaterial({ color: 0xffffff });
+            const mesh = this.groundPlane('home-3d-yard-support', rect, (HOME_3D.yardDecalLift.ground + HOME_3D.yardDecalLift.veil) / 2, material);
+            mesh.visible = false;
+            this.group.add(mesh);
+            // Native tile crops already share the world's repeat/phase; never scale to a cell.
+            supportLoads.push(this.textures.load(tile.art).then(texture => {
+                if (this.disposed) return false;
+                material.map = texture;
+                material.needsUpdate = true;
+                mesh.visible = true;
+                return true;
+            }, () => {
+                return false;
+            }));
+        }
+        if (supportLoads.length) void Promise.all(supportLoads).then(results => {
+            if (this.disposed) return;
+            this.group.visible = results.every(Boolean);
+            if (!this.group.visible) yard?.onSupportFailure?.();
+        });
         const veil = BALANCE.homeYard.veil;
         for (const band of shell.bands) {
             const material = new THREE.MeshBasicMaterial({

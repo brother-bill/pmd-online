@@ -1,3 +1,4 @@
+import { GROUND_TIMBER } from '../../core/scenes/district/district-ground-surfaces';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -645,12 +646,17 @@ export class Home3dViewComponent {
             shell: home3dYardShell(room, cut, houseArt ? house : null),
             ground: ground && cut ? { kind: 'image', image: ground.image, region: cut.region } : null,
             house: houseArt,
+            onSupportFailure: () => this.interrupt(),
+            supports: (facts?.supports ?? []).map(tile => ({
+                at: tile.at,
+                art: { kind: 'image' as const, image: GROUND_TIMBER.image, region: tile.source },
+            })),
         };
     }
 
     /** Changes exactly when `artFor` would paint the shell differently. */
     private surfaceKey(room: RoomLayout): string {
-        if (isOutdoorRoom(room)) return JSON.stringify([room.id, room.w, room.h]);
+        if (isOutdoorRoom(room)) return JSON.stringify([room.id, room.w, room.h, this.facts?.yard]);
         return JSON.stringify([room.id, room.w, room.h, room.wallpaper ?? null, room.floor ?? null]);
     }
 

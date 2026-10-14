@@ -1,3 +1,5 @@
+import { groundTimberReady } from '../district/district-ground-surfaces-renderer';
+import { yardGroundSupportTiles } from '../../../shared/lib/home/yard-ground';
 import Phaser from 'phaser';
 import { HomeDeedsService } from '../../services/home/home-deeds.service';
 import { HOME_ARRIVAL_BEAT } from '../../../shared/lib/story/home-arrival';
@@ -3121,6 +3123,12 @@ export class PlotScene extends DistrictScene {
         return source ? yardGroundCut(origin, room, { w: source.width, h: source.height }) : null;
     }
 
+    private yardSupports(descriptor: DistrictDescriptor) {
+        const entry = this.cache.tilemap.get(districtCacheKey(descriptor)) as { data?: TiledMapJson } | undefined;
+        const surfaces = entry?.data ? readDistrictMap(entry.data).groundSurfaces : [];
+        return surfaces.length && groundTimberReady(this) ? surfaces : [];
+    }
+
     /** The yard pane's ground and structure, for `interior-set.ts`. */
     private yardGroundArt(room: RoomLayout): YardGroundArt {
         const camp = this.yardOnCamp(room);
@@ -3130,6 +3138,7 @@ export class PlotScene extends DistrictScene {
         const texture = this.sheetLoader.textureKey('objects', house.sheet);
         return {
             ground: cut ? { texture: belowTextureKey(camp.descriptor), cut } : null,
+            supports: cut ? yardGroundSupportTiles(this.yardSupports(camp.descriptor), cut) : [],
             house: this.textures.exists(texture)
                 ? {
                     def: house,
@@ -3154,6 +3163,7 @@ export class PlotScene extends DistrictScene {
         const house = this.viewStructure();
         return {
             ground: cut && camp.descriptor.image ? { image: camp.descriptor.image, cut } : null,
+            supports: cut ? yardGroundSupportTiles(this.yardSupports(camp.descriptor), cut) : [],
             house: this.sheetLoader.exists('objects', house.sheet)
                 ? {
                     sheet: house.sheet,

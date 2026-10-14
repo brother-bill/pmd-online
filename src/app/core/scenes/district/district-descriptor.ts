@@ -1,3 +1,5 @@
+import { DistrictGroundSurfaces } from './district-ground-surfaces-renderer';
+import { supportedGroundColliders } from './district-ground-surfaces';
 import type Phaser from 'phaser';
 import type { DistrictAmbienceOptions } from './ambience/district-ambience';
 import type { LightingProfile } from '../../../shared/lib/lighting/lighting.types';
@@ -243,6 +245,10 @@ export function mountDistrictMap(
         }
     }
 
+    if (data.groundSurfaces.length) {
+        const supports = new DistrictGroundSurfaces(scene, data.groundSurfaces);
+        data.colliders = supportedGroundColliders(data.rawColliders, supports.rendered);
+    }
     const obstacles = buildColliders(scene, data.colliders, { debug: opts.debug });
     scene.physics.world.setBounds(0, 0, data.widthPx, data.heightPx);
 

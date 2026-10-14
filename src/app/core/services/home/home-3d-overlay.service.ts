@@ -1,3 +1,4 @@
+import type { GroundSurfaceTile } from '../../../shared/lib/home/yard-ground';
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -29,6 +30,7 @@ export interface Home3dResident {
  *    own px. Null: no art yet, and no structure drawn.
  */
 export interface Home3dYardFacts {
+    readonly supports?: readonly GroundSurfaceTile[];
     readonly ground: { readonly image: string; readonly cut: YardGroundCut } | null;
     readonly house: {
         readonly sheet: string;

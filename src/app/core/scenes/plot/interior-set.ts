@@ -1,3 +1,6 @@
+import type { GroundSurfaceTile } from '../district/district-ground-surfaces';
+import { GROUND_TIMBER_TEXTURE, groundTimberReady } from '../district/district-ground-surfaces-renderer';
+import type { LightingRegistration } from '../../../shared/lib/lighting/lighting.types';
 import { boxViewKey } from '../../../shared/lib/home/box-views';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
@@ -231,6 +234,7 @@ export interface InteriorSetOptions {
  * grass (`BALANCE.homeYard.grass`) under it all, and no house.
  */
 export interface YardGroundArt {
+    supports?: readonly GroundSurfaceTile[];
     ground: { texture: string; cut: YardGroundCut } | null;
     house: {
         def: HouseDef;
@@ -285,8 +289,10 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
     const { scene } = options;
     let objects: Phaser.GameObjects.GameObject[] = [];
     let room = options.room;
+    const supportLighting: LightingRegistration[] = [];
 
     const clear = () => {
+        for (const light of supportLighting.splice(0)) light.destroy();
         for (const object of objects) object.destroy();
         objects = [];
     };
@@ -534,6 +540,19 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
                 .setDepth(DEPTH.floorSkin);
             objects.push(image);
             registerDistrictArt(scene, { sprite: image, kind: 'surface' });
+        }
+        if (art.supports?.length && groundTimberReady(scene)) {
+            const texture = scene.textures.get(GROUND_TIMBER_TEXTURE);
+            for (const tile of art.supports) {
+                const { x, y, w, h } = tile.source;
+                const frame = `ground:${x},${y},${w},${h}`;
+                if (!texture.has(frame)) texture.add(frame, 0, x, y, w, h);
+                const image = scene.add.image(origin.x + tile.at.x, origin.y + tile.at.y, GROUND_TIMBER_TEXTURE, frame)
+                    .setOrigin(0).setDepth((DEPTH.floorSkin + DEPTH.threshold) / 2);
+                objects.push(image);
+                const light = registerDistrictArt(scene, { sprite: image, kind: 'surface' });
+                if (light) supportLighting.push(light);
+            }
         }
         for (const band of yardMarginBands(room)) {
             objects.push(
