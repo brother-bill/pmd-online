@@ -2890,6 +2890,7 @@ export class DungeonScene extends BaseScene {
 
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
+            this.tutorialReturn = undefined;
             // A new run must not inherit carry state from the previous one
             this.carryOver = undefined;
             this.allyCarry.clear();
@@ -5380,23 +5381,21 @@ export class DungeonScene extends BaseScene {
      * every write and await here is in the order the save depends on.
      */
     private async returnToHub(): Promise<void> {
+        // endRun clears tutorial mode before scene shutdown; late duplicate
+        // events must not fall through into ordinary expedition settlement.
+        if (this.tutorialReturn && !this.run.isActive()) return;
         if (this.run.isTutorial?.()) {
             const controller = this.tutorialCoachAbort;
-            const live = () => this.tutorialCoachAbort === controller && !controller?.signal.aborted &&
-                this.run.isActive() && !!this.run.isTutorial?.();
-            const settlement = tutorialSettlement(
-                collapseStacks(this.dungeonTurnStore.inventory()),
-                this.dungeonTurnStore.runMoney(),
-                this.dungeonTurnStore.endReason(),
-            );
-            await this.saveService.returnLootToBag(settlement.inventory, `tutorial:${this.run.runSeed()}`);
-            if (!live()) return;
-            if (settlement.moneyEarned > 0) await this.saveService.earnMoney(settlement.moneyEarned);
-            if (!live()) return;
-            this.run.endRun();
-            this.cleanupTurnSystem();
-            this.dungeonTurnStore.endDungeon();
-            this.changeScene();
+            if (!controller || controller.signal.aborted || !this.run.isActive()) return;
+            const seed = this.run.runSeed();
+            // Duplicate return events join this visit's one additive settlement.
+            if (this.tutorialReturn?.controller === controller && this.tutorialReturn.seed === seed) {
+                await this.tutorialReturn.promise;
+                return;
+            }
+            const promise = this.settleTutorialReturn(controller, seed);
+            this.tutorialReturn = { controller, seed, promise };
+            await promise;
             return;
         }
         if (this.run.sparring()) {
@@ -5890,6 +5889,29 @@ export class DungeonScene extends BaseScene {
     private tutorialMemoryRoom?: TutorialMemoryRoom;
     private tutorialMemoryLayout?: MemoryRoom;
     private tutorialChildFound = false;
+    private tutorialReturn?: { controller: AbortController; seed: number; promise: Promise<void> };
+
+    /** Keep earned levels/moves and the haul, without expedition bonuses or losses. */
+    private async settleTutorialReturn(controller: AbortController, seed: number): Promise<void> {
+        const live = () => this.tutorialCoachAbort === controller && !controller.signal.aborted &&
+            this.run.isActive() && !!this.run.isTutorial?.() && this.run.runSeed() === seed;
+        const settlement = tutorialSettlement(
+            collapseStacks(this.dungeonTurnStore.inventory()),
+            this.dungeonTurnStore.runMoney(),
+            this.dungeonTurnStore.endReason(),
+        );
+        await this.persistLeader();
+        if (!live()) return;
+        await this.saveService.returnLootToBag(settlement.inventory, `tutorial:${seed}`);
+        if (!live()) return;
+        if (settlement.moneyEarned > 0) await this.saveService.earnMoney(settlement.moneyEarned);
+        if (!live()) return;
+        this.run.endRun();
+        this.cleanupTurnSystem();
+        this.dungeonTurnStore.endDungeon();
+        this.changeScene();
+    }
+
 
     /** End only this visit's coach/dialog; an old continuation cannot unlock a new visit. */
     private clearTutorialCoach(): void {

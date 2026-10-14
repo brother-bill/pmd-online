@@ -199,6 +199,7 @@ describe('DungeonScene scripted tutorial floor', () => {
 
     it.each(['clear', 'defeat'] as const)('returns the full bag quietly on tutorial %s without expedition writes', async reason => {
         const { scene } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
         const returnLootToBag = vi.fn().mockResolvedValue({});
         const earnMoney = vi.fn().mockResolvedValue(undefined);
         const recordClear = vi.fn();
@@ -219,6 +220,87 @@ describe('DungeonScene scripted tutorial floor', () => {
         expect(recordClear).not.toHaveBeenCalled();
         expect(clearRunState).not.toHaveBeenCalled();
         expect((scene as unknown as { dialogService: { open: () => void } }).dialogService.open).not.toHaveBeenCalled();
+    });
+
+    it('persists tutorial-earned levels, EXP and learned moves before a quiet faint return', async () => {
+        const { scene } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        const writes: string[] = [];
+        const updateRosterEntry = vi.fn(async () => { writes.push('roster'); });
+        const returnLootToBag = vi.fn(async () => { writes.push('bag'); });
+        Object.assign(scene, {
+            leaderEntry: { id: 'hero' },
+            playerAdapter: { id: 'hero', stats: { level: 6, xp: 33 }, moves: ['Tackle', 'Growl'] },
+            saveService: { updateRosterEntry, returnLootToBag },
+        });
+        Object.assign((scene as unknown as { turnEngine: object }).turnEngine, {
+            getPpSnapshot: () => undefined, getMoveLinks: () => undefined,
+        });
+        Object.assign((scene as unknown as { run: object }).run, { runSeed: () => 42 });
+        Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
+            inventory: () => [], runMoney: () => 0, endReason: () => 'defeat',
+        });
+        await call(scene, 'returnToHub');
+        expect(updateRosterEntry).toHaveBeenCalledExactlyOnceWith('hero', {
+            level: 6, xp: 33, moves: ['Tackle', 'Growl'],
+        });
+        expect(writes).toEqual(['roster', 'bag']);
+        expect((scene as unknown as { changeScene: () => void }).changeScene).toHaveBeenCalledOnce();
+    });
+
+    it('joins duplicate real return events while the additive bag write is pending', async () => {
+        const { scene, handlers, setActive } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        let finish!: () => void;
+        const returnLootToBag = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+        const earnMoney = vi.fn().mockResolvedValue(undefined);
+        Object.assign(scene, { saveService: { returnLootToBag, earnMoney } });
+        Object.assign((scene as unknown as { run: object }).run, { runSeed: () => 42 });
+        Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
+            inventory: () => [{ itemKey: 'oran_berry', count: 3 }], runMoney: () => 20, endReason: () => 'defeat',
+        });
+        let tutorial = true;
+        const endRun = vi.fn(() => { tutorial = false; setActive(false); });
+        Object.assign((scene as unknown as { run: object }).run, { isTutorial: () => tutorial, endRun });
+        call(scene, 'setupEventHandlers');
+        const returnEvent = handlers.get(AppEvents.RETURN_TO_HUB)![0];
+        const payload = { x: 0, y: 0, itemKey: '', count: 0 };
+        const first = returnEvent(payload);
+        const duplicate = returnEvent(payload);
+        await Promise.resolve();
+        expect(returnLootToBag).toHaveBeenCalledOnce();
+        finish();
+        await Promise.all([first, duplicate]);
+        await returnEvent(payload);
+        expect(returnLootToBag).toHaveBeenCalledOnce();
+        expect(earnMoney).toHaveBeenCalledExactlyOnceWith(20);
+        expect((scene as unknown as { run: { endRun: () => void } }).run.endRun).toHaveBeenCalledOnce();
+        expect((scene as unknown as { changeScene: () => void }).changeScene).toHaveBeenCalledOnce();
+    });
+
+    it('an old pending return cannot pay money or finish a replacement tutorial visit', async () => {
+        const { scene } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        let seed = 42;
+        let finish!: () => void;
+        const returnLootToBag = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+        const earnMoney = vi.fn();
+        Object.assign(scene, { saveService: { returnLootToBag, earnMoney } });
+        Object.assign((scene as unknown as { run: object }).run, { runSeed: () => seed });
+        Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
+            inventory: () => [], runMoney: () => 20, endReason: () => 'defeat',
+        });
+        const returning = call(scene, 'returnToHub');
+        await Promise.resolve();
+        call(scene, 'clearTutorialCoach');
+        seed = 43;
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        finish();
+        await returning;
+        expect(earnMoney).not.toHaveBeenCalled();
+        expect((scene as unknown as { run: { endRun: () => void } }).run.endRun).not.toHaveBeenCalled();
+        expect((scene as unknown as { dungeonTurnStore: { endDungeon: () => void } }).dungeonTurnStore.endDungeon).not.toHaveBeenCalled();
+        expect((scene as unknown as { changeScene: () => void }).changeScene).not.toHaveBeenCalled();
     });
 
     it('arms the cast and persists the found marker before ending with a clear', async () => {
