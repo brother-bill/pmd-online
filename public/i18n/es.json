@@ -450,7 +450,12 @@
         "box": {
             "label": "Diálogo de la historia",
             "advance": "Continuar",
-            "choices": "Elige una respuesta"
+            "choices": "Elige una respuesta",
+            "party-progress": "{{voted}} de {{expected}} han elegido",
+            "party-time": "Quedan {{seconds}} segundos",
+            "party-waiting": "Esperando la decisión del grupo…",
+            "party-start": "Tu grupo está eligiendo una respuesta.",
+            "party-result": "El grupo eligió: {{option}}"
         },
         "casino": {
             "in-air": "{{bet}} Poké a {{side}} — en el aire…",
@@ -7805,6 +7810,7 @@
             "floor": {
                 "reinforcement": "Algo se está moviendo...",
                 "conquered": "¡Victoria! ¡Has conquistado la mazmorra!",
+                "passed": "El guardián te dejó pasar.",
                 "resumed": "Reanudaste la expedición en el piso B{{floor}}.",
                 "joined": "Te uniste a la expedición en el piso B{{floor}}.",
                 "bazaar-lede": "Lámparas, puestos y cinco tenderos que llevan aquí un buen rato…",

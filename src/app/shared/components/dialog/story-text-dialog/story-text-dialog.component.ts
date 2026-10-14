@@ -48,9 +48,16 @@ export interface StoryChoiceOption {
  * finishes typing; the pick lands in the dialog's close result as
  * `{ [id]: optionKey }`. Never branches the plot — later lines read it.
  */
+export interface StoryPartyChoice {
+    progress: () => { deadlineAt: number | null; voted: number; expected: number };
+    result: Promise<string>;
+    choose(option: string): void;
+}
+
 export interface StoryChoice {
     id: string;
     options: StoryChoiceOption[];
+    party?: StoryPartyChoice;
 }
 
 /**
@@ -260,6 +267,7 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                                     type="button"
                                     class="choice-option"
                                     [class.focused]="focusedOption() === i"
+                                    [disabled]="partyPicked()"
                                     (focus)="focusedOption.set(i)"
                                     (click)="pickAt(i); $event.stopPropagation()">
                                     <span class="choice-cursor" aria-hidden="true">{{
@@ -269,6 +277,17 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                                 </button>
                             }
                         </div>
+                        @if (currentChoice()?.party) {
+                            <p class="party-progress">{{ t('story.box.party-progress', partyProgress()) }}</p>
+                            @if (partySeconds() !== null) {
+                                <p class="party-time">{{ t('story.box.party-time', { seconds: partySeconds()! }) }}</p>
+                            }
+                            @if (partyResult()) {
+                                <p class="party-result">{{ partyResult() }}</p>
+                            } @else if (partyPicked()) {
+                                <p>{{ t('story.box.party-waiting') }}</p>
+                            }
+                        }
                     } @else if (!idle()) {
                         <button
                             type="button"
@@ -281,10 +300,19 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                     }
                 </div>
             </div>
+            <p class="party-announcement" aria-live="polite" aria-atomic="true">{{ partyAnnouncement() }}</p>
         </app-pmd-dialog-frame>
     `,
     styles: [
         `
+            .party-announcement {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip-path: inset(50%);
+            }
+
             :host {
                 display: block;
             }
@@ -614,6 +642,14 @@ export class StoryTextDialogComponent {
 
     /** Characters revealed so far by the typewriter (per line). */
     private readonly typed = signal(0);
+    protected readonly partyResult = signal('');
+    protected readonly partyPicked = signal(false);
+    protected readonly partyProgress = signal({ voted: 0, expected: 0 });
+    protected readonly partySeconds = signal<number | null>(null);
+    protected readonly partyAnnouncement = signal('');
+    private partyTimer?: ReturnType<typeof setInterval>;
+    private partyGeneration = 0;
+
     private typeTimer?: ReturnType<typeof setInterval>;
     private static readonly CHAR_MS = 25;
 
@@ -692,6 +728,7 @@ export class StoryTextDialogComponent {
     constructor() {
         inject(DestroyRef).onDestroy(() => {
             this.stopTyping();
+            this.stopPartyChoice();
             // Never strand a caller awaiting a batch: a scene handoff closes
             // every dialog (DialogService.closeAll) and this box goes with it.
             this.settleBatch?.(this.picks);
@@ -777,6 +814,13 @@ export class StoryTextDialogComponent {
         if (!choice || !this.typingDone()) return;
         const option = choice.options[optionIndex];
         if (!option || this.picks[choice.id] !== undefined) return;
+        if (choice.party) {
+            if (this.partyPicked()) return;
+            this.partyPicked.set(true);
+            choice.party.choose(option.key);
+            this.soundFx.play('textSpeak', { volume: UI_SFX_VOLUME.textConfirm });
+            return;
+        }
         this.picks[choice.id] = option.key;
         this.soundFx.play('textSpeak', { volume: UI_SFX_VOLUME.textConfirm });
         this.advanceLine();
@@ -802,6 +846,59 @@ export class StoryTextDialogComponent {
     private showLine(): void {
         this.applyPortrait();
         this.startTyping();
+        this.startPartyChoice();
+    }
+
+    private stopPartyChoice(): void {
+        clearInterval(this.partyTimer);
+        this.partyTimer = undefined;
+        this.partyGeneration++;
+    }
+
+    private startPartyChoice(): void {
+        this.stopPartyChoice();
+        this.partyPicked.set(false);
+        this.partyResult.set('');
+        this.partySeconds.set(null);
+        this.partyAnnouncement.set('');
+        const choice = this.currentChoice();
+        const party = choice?.party;
+        if (!party || !choice) return;
+        const generation = this.partyGeneration;
+        const announced = new Set<number>();
+        const update = (): void => {
+            const progress = party.progress();
+            this.partyProgress.set({ voted: progress.voted, expected: progress.expected });
+            const seconds = progress.deadlineAt === null ? null : Math.max(0, Math.ceil((progress.deadlineAt - Date.now()) / 1000));
+            this.partySeconds.set(seconds);
+            if (seconds !== null && seconds > 0) {
+                for (const threshold of [10, 5]) {
+                    if (seconds <= threshold && !announced.has(threshold)) {
+                        announced.add(threshold);
+                        this.partyAnnouncement.set(this.t('story.box.party-time', { seconds }));
+                    }
+                }
+            }
+        };
+        update();
+        this.partyAnnouncement.set(this.t('story.box.party-start'));
+        if (party.progress().deadlineAt !== null) this.partyTimer = setInterval(update, 1000);
+        void party.result.then(option => {
+            if (generation !== this.partyGeneration) return;
+            this.stopPartyChoice();
+            this.stopTyping();
+            this.typed.set(this.totalChars());
+            this.picks[choice.id] = option;
+            this.partyPicked.set(true);
+            const result = this.t('story.box.party-result', {
+                option: choice.options.find(candidate => candidate.key === option)?.label ?? option,
+            });
+            this.partyResult.set(result);
+            this.partyAnnouncement.set(result);
+            this.advanceLine();
+        }, () => {
+            if (generation === this.partyGeneration) this.stopPartyChoice();
+        });
     }
 
     private newBatch(): Promise<StoryTextResult> {

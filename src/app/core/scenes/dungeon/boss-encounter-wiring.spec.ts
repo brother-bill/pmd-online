@@ -2,22 +2,27 @@ import { describe, expect, it, vi } from 'vitest';
 import { DungeonScene } from './dungeon.scene';
 import type { BossEncounterContext } from './boss-cutscene';
 import { bossEncounter, GUARDIAN_TEMPLATE } from '../../../shared/config/boss-encounters.config';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { setGameplayRng, resetGameplayRng } from '../../../shared/lib/dungeon/rng';
+import { of } from 'rxjs';
 
 const proto = DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
 function invoke<T>(scene: object, method: string, ...args: unknown[]): T {
     return proto[method].call(scene, ...args) as T;
 }
 
-function harness({ cleared = false, firstMet = false, raid = false, pit = false } = {}) {
+function harness({ firstClear = true, raid = false, pit = false } = {}) {
     return Object.assign(Object.create(DungeonScene.prototype) as object, {
         run: {
             dungeon: () => ({ id: 'western-cave' }),
+            hostFirstClear: vi.fn(() => firstClear),
+            runSeed: () => 42,
             isRaid: () => raid,
             isPit: () => pit,
         },
-        progress: { whenLoaded: vi.fn(async () => undefined), isCleared: vi.fn(() => cleared) },
+        progress: { whenLoaded: vi.fn(async () => undefined), isCleared: vi.fn(() => false) },
         saveService: {
-            getStoryFlag: vi.fn(async () => firstMet),
+            getStoryFlag: vi.fn(async () => false),
             setStoryFlag: vi.fn(async () => undefined),
         },
         crashReports: { reportRejection: vi.fn(() => vi.fn()) },
@@ -27,34 +32,29 @@ function harness({ cleared = false, firstMet = false, raid = false, pit = false 
 
 describe('boss encounter scene wiring', () => {
     it.each([
-        [false, false, 'first'],
-        [true, false, 'revisit'],
-        [false, true, 'revisit'],
-        [true, true, 'revisit'],
-    ] as const)('reads clear=%s and firstMet=%s at entry as %s', async (cleared, firstMet, expected) => {
-        const scene = harness({ cleared, firstMet });
+        [true, 'first'],
+        [false, 'revisit'],
+    ] as const)('uses the party first-clear flag %s as %s without personal save reads', async (firstClear, expected) => {
+        const scene = harness({ firstClear });
         expect(await invoke(scene, 'decideBossVisit')).toBe(expected);
-        expect(scene.progress.isCleared).toHaveBeenCalledWith('western-cave');
-        expect(scene.saveService.getStoryFlag).toHaveBeenCalledWith('bossFirstMet.western-cave');
-        if (cleared && !firstMet) {
-            expect(scene.saveService.setStoryFlag).toHaveBeenCalledWith('bossFirstMet.western-cave');
-        } else {
-            expect(scene.saveService.setStoryFlag).not.toHaveBeenCalled();
-        }
+        expect(scene.progress.whenLoaded).not.toHaveBeenCalled();
+        expect(scene.progress.isCleared).not.toHaveBeenCalled();
+        expect(scene.saveService.getStoryFlag).not.toHaveBeenCalled();
+        expect(scene.saveService.setStoryFlag).not.toHaveBeenCalled();
     });
 
     it('uses the latched entry visit for both halves even when the clear record changes', async () => {
         const scene = harness();
         scene.bossVisit = invoke(scene, 'decideBossVisit');
         await scene.bossVisit;
-        scene.progress.isCleared.mockReturnValue(true);
+        scene.run.hostFirstClear.mockReturnValue(false);
         const ctx = { dungeonId: 'western-cave' } as BossEncounterContext;
         for (let half = 0; half < 2; half++) {
             expect(await invoke(scene, 'bossEncounterFor', ctx)).toEqual({
                 visit: 'first', script: bossEncounter('western-cave').first,
             });
         }
-        expect(scene.progress.isCleared).toHaveBeenCalledTimes(1);
+        expect(scene.run.hostFirstClear).toHaveBeenCalledTimes(1);
     });
 
     it.each([{ raid: true }, { pit: true }])('forces the template for %j without reading or writing story progress', async mode => {
@@ -101,12 +101,87 @@ describe('boss encounter scene wiring', () => {
         }
     });
 
-    it('preserves a known clear when the flag read fails and reports the failure', async () => {
-        const scene = harness({ cleared: true });
-        const failure = new Error('save unavailable');
-        scene.saveService.getStoryFlag.mockRejectedValue(failure);
-        expect(await invoke(scene, 'decideBossVisit')).toBe('revisit');
-        expect(scene.crashReports.reportRejection).toHaveBeenCalledWith('dungeon/boss-visit');
-        expect(scene.crashReports.reportRejection.mock.results[0].value).toHaveBeenCalledWith(failure);
+    it.each([{ firstClear: false }, { raid: true }, { pit: true }])('rejects a no-fight pass outside the first story encounter: %j', async mode => {
+        const scene = harness(mode);
+        scene.bossVisit = invoke(scene, 'decideBossVisit');
+        await expect(invoke<Promise<void>>(scene, 'passBossWithoutFight')).rejects.toThrow('Only a first story encounter');
+    });
+
+    it('grants a scripted gift once per encounter and commits the same clear state as a fight', async () => {
+        const scene = Object.assign(harness(), {
+            bossVisit: Promise.resolve('first'),
+            bossEncounterState: { outcome: null as string | null },
+            turnEngine: { stop: vi.fn() },
+            grants: { grant: vi.fn(async (_grant: { id: string; itemId: string; qty: number; source: string }) => undefined) },
+            recordBossStoryBeat: vi.fn(async () => undefined),
+            dungeonTurnStore: { addMessage: vi.fn(), setEndReason: vi.fn() },
+        });
+        await invoke(scene, 'passBossWithoutFight', { gift: { itemId: 'oran-berry', qty: 2 } });
+        expect(scene.grants.grant).toHaveBeenCalledWith({
+            id: 'encounter:western-cave:42', itemId: 'oran-berry', qty: 2, source: 'boss',
+        });
+        expect(scene.bossEncounterState.outcome).toBe('pass');
+        await invoke(scene, 'commitBossPass');
+        expect(scene.recordBossStoryBeat).toHaveBeenCalledTimes(1);
+        expect(scene.saveService.setStoryFlag).toHaveBeenCalledWith('bossFirstMet.western-cave');
+        expect(scene.turnEngine.stop).toHaveBeenCalledTimes(1);
+        expect(scene.turnEngine.stop.mock.invocationCallOrder[0]).toBeLessThan(scene.dungeonTurnStore.setEndReason.mock.invocationCallOrder[0]);
+        expect(scene.dungeonTurnStore.addMessage).toHaveBeenCalledWith('dungeon.log.floor.passed');
+        expect(scene.dungeonTurnStore.setEndReason).toHaveBeenCalledWith('clear');
+    });
+
+    it.each([
+        [false, false],
+        [true, false],
+        [false, true],
+    ] as const)('settles passedWithoutFight=%s and revisit=%s with normal progression and missions', async (passed, revisit) => {
+        const def = getDungeonById('tiny-woods')!;
+        const rng = vi.fn(() => 0.5);
+        const scene = Object.assign(harness(), {
+            bossPassedWithoutFight: passed,
+            progress: { isCleared: () => revisit },
+            maybeRecruitBoss: vi.fn(async () => undefined),
+            run: {
+                dungeon: () => def, runSeed: () => 42, dl: () => 5,
+                sparring: () => false, dojoBout: () => null,
+                isRaid: () => false, isPit: () => false, endRun: vi.fn(),
+            },
+            persistLeader: vi.fn(async () => undefined),
+            collectPartySummary: () => [],
+            dungeonTurnStore: {
+                endReason: () => 'clear', inventory: () => [], floorNumber: () => 3,
+                shopTheftValue: () => 0, runMoney: () => 0,
+            },
+            progression: { recordClear: vi.fn() },
+            grants: { grant: vi.fn(async (_grant: { id: string; itemId: string; qty: number; source: string }) => undefined) },
+            crafting: { load: vi.fn(async () => new Set<string>()), learn: vi.fn(async () => []) },
+            activeMissions: [{ doc: { id: 'mission', status: 'accepted' }, mission: { id: 'mission', type: 'find-item' } }],
+            foundMissionItems: new Set(['mission']), missionClientSprites: new Map(),
+            saveService: {
+                earnMoney: vi.fn(), awardRp: vi.fn(),
+                getMissions: vi.fn(async () => []), completeMission: vi.fn(async () => undefined),
+                returnLootToBag: vi.fn(async () => ({ toBag: [], toStorage: [], owed: [] })),
+            },
+            db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn() },
+            cleanupTurnSystem: vi.fn(), changeScene: vi.fn(),
+            dialogService: { open: vi.fn(() => ({ closed: of(undefined) })) },
+        });
+        setGameplayRng(rng);
+        try {
+            await invoke(scene, 'returnToHub');
+            const grants = scene.grants.grant.mock.calls.flat();
+            expect(grants.some(grant => grant.id === 'boss:tiny-woods:42')).toBe(!passed);
+            expect(rng).toHaveBeenCalledTimes(passed ? 0 : 1);
+            expect(grants.some(grant => grant.id === 'clear:tiny-woods')).toBe(!revisit);
+            expect(scene.maybeRecruitBoss).toHaveBeenCalledTimes(revisit ? 1 : 0);
+            expect(scene.progression.recordClear).toHaveBeenCalledWith(def, { dungeonId: def.id, floor: 3, seed: '42' });
+            expect(scene.saveService.earnMoney).toHaveBeenCalledWith(expect.any(Number));
+            expect(scene.saveService.awardRp).toHaveBeenCalledTimes(revisit ? 0 : 1);
+            expect(scene.saveService.completeMission).toHaveBeenCalledWith('mission', { found: true });
+            expect(scene.run.endRun).toHaveBeenCalled();
+            expect(scene.changeScene).toHaveBeenCalled();
+        } finally {
+            resetGameplayRng();
+        }
     });
 });

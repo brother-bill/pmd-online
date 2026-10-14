@@ -224,8 +224,8 @@ import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../../../shar
 import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-animation';
 import { itemThrowPath } from '../../../shared/lib/dungeon/turn-system/item-throw-path';
 import { bossCutsceneCast } from './boss-cutscene';
-import type { BossCutsceneContext, BossEncounterContext, CutsceneActor } from './boss-cutscene';
-import { bossEncounterScript, bossFirstMetFlag, bossVisitFor } from '../../../shared/config/boss-encounters.config';
+import type { BossCutsceneContext, BossEncounterContext, BossEncounterState, BossPartyChoice, BossPassOptions, CutsceneActor } from './boss-cutscene';
+import { bossEncounterScript, bossFirstMetFlag } from '../../../shared/config/boss-encounters.config';
 import type { BossEncounterScript, BossVisit } from '../../../shared/config/boss-encounters.config';
 import { GraypatchRoom, chooseGraypatchRoom } from './graypatch-room';
 import {
@@ -246,6 +246,7 @@ import { CraftingService } from '../../services/crafting/crafting.service';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { haulFor, haulGrantId } from '../../../shared/lib/crafting/material-haul';
 import { SyncService } from '../../services/sync/sync.service';
+import { PartyVoteService } from '../../services/party/party-vote.service';
 import { PartySessionService } from '../../services/party/party-session.service';
 import type { StairsVotePayload } from '../../services/party/party-session.service';
 import { FloorSyncService } from '../../services/party/floor-sync.service';
@@ -547,6 +548,7 @@ export class DungeonScene extends BaseScene {
     private readonly syncService = inject(SyncService);
     private readonly session = inject(PartySessionService);
     private readonly floorSync = inject(FloorSyncService);
+    private readonly partyVote = inject(PartyVoteService);
     private readonly db = inject(DatabaseService);
     private readonly crashReports = inject(CrashReportService);
     private readonly reloadPage = inject(PAGE_RELOAD);
@@ -862,10 +864,17 @@ export class DungeonScene extends BaseScene {
     private bossStoryBeat: Promise<DueStoryBeat | null> | null = null;
     /**
      * First visit or revisit (boss-encounters.config.ts), decided once at
-     * run start from the save — never from `bossIntroDone`, which is per
+     * run start from the party flag — never from `bossIntroDone`, which is per
      * boss-floor visit. Never rejects.
      */
     private bossVisit: Promise<BossVisit> = Promise.resolve('revisit');
+    private bossPassedWithoutFight = false;
+    private bossEncounterState: BossEncounterState | null = null;
+
+    /** Read-only debug snapshot; callers cannot mutate the live encounter. */
+    bossEncounter(): BossEncounterState | null {
+        return this.bossEncounterState ? { ...this.bossEncounterState } : null;
+    }
     /** Live boss HP/positions captured across a mid-fight floor rebuild. */
     private bossCarry: { id: string; position: GridPosition; hp: number }[] | null = null;
     /**
@@ -969,6 +978,8 @@ export class DungeonScene extends BaseScene {
         this.firstClearCap = await this.resolveFirstClearCap();
         // Not awaited: only the boss floor needs the answer.
         this.bossVisit = this.decideBossVisit();
+        this.bossPassedWithoutFight = false;
+        this.bossEncounterState = null;
 
         // The saved leader decides which sprite/species the player runs as
         try {
@@ -4062,6 +4073,8 @@ export class DungeonScene extends BaseScene {
             this.bossIntroDone = true;
         }
 
+        if (this.bossPassedWithoutFight) return;
+
         // Resumed runs re-apply saved party HP/PP over the fresh spawn (doc 09 §1)
         this.applySavedVitals();
 
@@ -5413,16 +5426,18 @@ export class DungeonScene extends BaseScene {
             // the whole value of the ledger is that the row exists
             // before the scene changes under it.
             if (!this.run.isPit()) {
-                const bossDrop = bossDropItem(this.run.dl(), gameplayRng());
-                results.bossDrop = bossDrop;
-                // Repeatable, so the run seed is what makes it once-per-run
-                // rather than once-ever (the boss stands on the last floor).
-                await this.grants.grant({
-                    id: `boss:${def.id}:${this.run.runSeed()}`,
-                    itemId: bossDrop.itemId,
-                    qty: bossDrop.qty,
-                    source: 'boss',
-                });
+                if (!this.bossPassedWithoutFight) {
+                    const bossDrop = bossDropItem(this.run.dl(), gameplayRng());
+                    results.bossDrop = bossDrop;
+                    // Repeatable, so the run seed is what makes it once-per-run
+                    // rather than once-ever (the boss stands on the last floor).
+                    await this.grants.grant({
+                        id: `boss:${def.id}:${this.run.runSeed()}`,
+                        itemId: bossDrop.itemId,
+                        qty: bossDrop.qty,
+                        source: 'boss',
+                    });
+                }
                 // The biome haul (doc 53 §2.1): crafting materials themed
                 // on where the run went. Its own stream off the run seed,
                 // never `gameplayRng`, so it cannot move the boss drop above
@@ -5464,7 +5479,7 @@ export class DungeonScene extends BaseScene {
             }
             if (isRaid) {
                 await this.maybeClaimRaidReward(def);
-            } else if (revisit) {
+            } else if (revisit && !this.bossPassedWithoutFight) {
                 await this.maybeRecruitBoss(def);
             }
         } else if (endReason === 'defeat') {
@@ -8447,6 +8462,8 @@ export class DungeonScene extends BaseScene {
      * divergence even for enemies that never move.
      */
     private seedFloorSyncEnemies(): void {
+        // A cinematic has not decided whether this floor will fight yet.
+        if (this.bossPassedWithoutFight || (this.bossArena && !this.bossIntroDone && this.enemies.length === 0)) return;
         if (!this.session.isActive()) return;
         this.floorSync.seedFloorEnemies(
             this.enemies
@@ -10081,29 +10098,9 @@ export class DungeonScene extends BaseScene {
         });
     }
 
-    /**
-     * Whether this run meets its guardian for the first time. A raid or the
-     * pit is never a story guardian, so it is always a revisit (and gets the
-     * template). A clear from before the `bossFirstMet` flag existed gets
-     * the flag here, so the record says what the save already proves.
-     */
-    private async decideBossVisit(): Promise<BossVisit> {
-        const def = this.run.dungeon();
-        if (!def || !this.isStoryGuardianRun()) return 'revisit';
-        let cleared = false;
-        try {
-            await this.progress.whenLoaded();
-            cleared = this.progress.isCleared(def.id);
-            const flag = bossFirstMetFlag(def.id);
-            const firstMet = await this.saveService.getStoryFlag(flag);
-            if (cleared && !firstMet) await this.saveService.setStoryFlag(flag);
-            return bossVisitFor({ cleared, firstMet });
-        } catch (error) {
-            // An unreadable record never strands a player in a scene: fall
-            // back to whatever the clear list said.
-            this.crashReports.reportRejection('dungeon/boss-visit')(error);
-            return bossVisitFor({ cleared, firstMet: false });
-        }
+    /** Every client uses the any-member first-clear flag carried at run start. */
+    private decideBossVisit(): Promise<BossVisit> {
+        return Promise.resolve(this.isStoryGuardianRun() && this.run.hostFirstClear() ? 'first' : 'revisit');
     }
 
     /**
@@ -10722,6 +10719,10 @@ export class DungeonScene extends BaseScene {
             playerDexNo: this.leaderEntry?.dexNo ?? (parseInt(this.currentPokemonId, 10) || 1),
             boss: { species: def.boss.species, dexNo: def.boss.dexNo },
             dungeonId: def.id,
+            firstVisit: (await this.bossVisit) === 'first',
+            partyChoice: choice => this.bossPartyChoice(choice),
+            spawn: (species, pos) => this.spawnCutsceneActor(species, pos),
+            passWithoutFight: options => this.passBossWithoutFight(options),
             script: await this.buildDungeonStoryScript(),
             // StorySayService, not a dialog per batch: consecutive beats
             // reuse the box that is already open, so the panel and the
@@ -11282,6 +11283,10 @@ export class DungeonScene extends BaseScene {
         }
 
         const gridFrom = { ...ctx.player.currentGridPosition };
+        this.bossEncounterState ??= {
+            dungeonId: ctx.dungeonId, firstVisit: ctx.firstVisit,
+            step: null, openChoice: false, outcome: null,
+        };
         this.session.updateLocalStatus({ inCutscene: 1 });
         this.cutsceneActive = true;
         this.bossIntroActive = true;
@@ -11311,6 +11316,13 @@ export class DungeonScene extends BaseScene {
                 this.settleBossFormation();
             }
 
+            if (this.bossPassedWithoutFight) {
+                await ctx.director.fadeFromWhite(700);
+                await this.closeBossScene();
+                await this.commitBossPass();
+                return;
+            }
+            if (this.bossEncounterState) this.bossEncounterState.outcome = 'fight';
             // Screen is white: only the registry's combatants survive.
             this.enemies = await this.spawnBosses();
             this.turnEngine.setEnemies(this.enemies);
@@ -11329,6 +11341,77 @@ export class DungeonScene extends BaseScene {
             this.bossIntroActive = false;
             this.refreshLeaderSwitchLock();
         }
+    }
+
+    /**
+     * FloorSync owns election eligibility. Do not substitute presence here:
+     * a cold joiner or a snapshot requester can be present but benched.
+     * The public candidate query is a separately leased FloorSync change.
+     */
+    private bossVoteVoters(): readonly string[] {
+        if (!this.session.isActive()) return [this.session.selfId];
+        const membership = this.floorSync as FloorSyncService & {
+            floorHostCandidates?: (floor: number) => readonly string[];
+        };
+        if (!membership.floorHostCandidates) {
+            throw new Error('Boss party choices require FloorSync.floorHostCandidates');
+        }
+        return membership.floorHostCandidates(this.dungeonTurnStore.floorNumber());
+    }
+
+    private async bossPartyChoice(choice: BossPartyChoice): Promise<string> {
+        // Validate membership before opening a box or starting a vote.
+        this.bossVoteVoters();
+        const dungeonId = this.run.dungeon()!.id;
+        const voteId = `boss:${this.run.runSeed()}:${dungeonId}:${choice.step}`;
+        const script = await this.buildDungeonStoryScript();
+        const line = script.choice(voteId, choice.promptKey, choice.optionKeys, choice.speaker);
+        let choose!: (option: string | null) => void;
+        const ballot = new Promise<string | null>(resolve => { choose = resolve; });
+        const result = this.partyVote.run({
+            voteId, options: choice.optionKeys, tieBreak: choice.tieBreak,
+            seed: this.run.runSeed(), voters: () => this.bossVoteVoters(),
+            hostId: () => this.floorSync.currentHostId() ?? this.session.selfId,
+            choose: ballot,
+        }).then(verdict => verdict.option);
+        if (this.bossEncounterState) {
+            this.bossEncounterState.step = choice.step;
+            this.bossEncounterState.openChoice = true;
+        }
+        if (line.choice) line.choice.party = {
+            progress: () => this.partyVote.progress(), result, choose,
+        };
+        try {
+            const [, option] = await Promise.all([
+                this.storySay.say([line], { disableClose: true, ...STORY_DIALOG_BACKDROP }),
+                result,
+            ]);
+            return option;
+        } finally {
+            choose(null);
+            if (this.bossEncounterState) this.bossEncounterState.openChoice = false;
+        }
+    }
+
+    /** Script selects the outcome; only the scene commits it after staging closes. */
+    private async passBossWithoutFight(options: BossPassOptions = {}): Promise<void> {
+        if (!this.isStoryGuardianRun() || (await this.bossVisit) !== 'first') {
+            throw new Error('Only a first story encounter may pass without fighting');
+        }
+        if (options.gift) await this.grants.grant({
+            id: `encounter:${this.run.dungeon()!.id}:${this.run.runSeed()}`,
+            ...options.gift, source: 'boss',
+        });
+        this.bossPassedWithoutFight = true;
+        if (this.bossEncounterState) this.bossEncounterState.outcome = 'pass';
+    }
+
+    private async commitBossPass(): Promise<void> {
+        await this.recordBossStoryBeat();
+        await this.saveService.setStoryFlag(bossFirstMetFlag(this.run.dungeon()!.id));
+        this.turnEngine?.stop();
+        this.dungeonTurnStore.addMessage('dungeon.log.floor.passed');
+        this.dungeonTurnStore.setEndReason('clear');
     }
 
     private bossReadersActive(): boolean {
