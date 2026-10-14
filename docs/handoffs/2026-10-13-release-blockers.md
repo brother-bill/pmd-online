@@ -33,8 +33,12 @@ The three recovery snapshots contain only already-retained app gitlinks.
   copy and hash verification at `pokemon-assets/archive/pmd-restaurant-source-20261013`.
   Remove the four obsolete café3d captures (228,744 bytes). Keep all lighting
   and home-editor evidence. Published sheets and pipeline sidecars stay.
-- Keep credited PMDO art and the Audino clarification draft; written
-  permission has not been granted. No external contact from this worker.
+- Keep credited PMDO-original graphics under the specific noncommercial
+  reuse terms clarified in [Audino's 2026-10-14 reply](https://github.com/audinowho/PMDODump/issues/560#issuecomment-6160797871).
+  See `../asset-attribution.md` for the separate Audino, SpriteCollab and
+  SilverDeoxys563 terms and the remaining third-party/per-file boundaries.
+  This supersedes the pending-clarification status; no contact from this
+  reconciliation task.
 - Keep the tested repository-relative stamp helper for the operator's
   external pipeline and live CDN writes. Prepare one coordinated history
   scrub after source changes land; see `../reference/history-scrub/README.md`.
@@ -196,7 +200,15 @@ same size). A follow-up job would:
 Removing the old `.ttf` from the tree leaves it in history, so its path goes
 into the item 5 rewrite.
 
-## 3. PMDO world art: what is known
+## 3. PMDO world art: what was known on 2026-10-13
+
+The following preflight scan and recommendation are retained as dated
+research, not the current permission status. [Audino replied on 2026-10-14](https://github.com/audinowho/PMDODump/issues/560#issuecomment-6160797871),
+confirming credited noncommercial graphics reuse without individual
+recontact and distinguishing his CC-BY-NC maps/setpieces, SpriteCollab's
+credited CC-BY-NC custom sprites/portraits, and SilverDeoxys563's prior
+credited-use permission. The current distinctions and unresolved per-file
+and third-party rights are recorded in `../asset-attribution.md`.
 
 **Upstream, at the commits the CDN stamp pins:**
 

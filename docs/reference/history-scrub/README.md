@@ -80,7 +80,18 @@ Verify a fresh recursive checkout at the repaired superproject pointer before
 unfreezing publication. Keep private backups and maps throughout recovery.
 
 GitHub's read-only PR refs and cached diffs may retain removed material.
-Operator submits the coordinated GitHub Support cleanup request with old/new
-commit IDs and affected paths/PRs, then verifies Support's response and cached
-views. A force update alone does not purge those refs. No visibility change
-is part of this worker's task. Do not delete recovery snapshot refs here.
+Operator prepares the coordinated GitHub Support cleanup request with
+old/new commit IDs and affected paths/PRs. Sending it requires the owner's
+explicit approval of the exact destination and text; the earlier history-scrub
+approval does not authorize external account messages. After an approved
+request is sent, verify Support's response and cached views. A force update
+alone does not purge those refs. No visibility change is part of this worker's task. Do not delete recovery snapshot refs here.
+
+## External communication safeguard — 2026-10-14
+
+The owner requires approval of the exact destination and text before any
+public comment, issue, review, email/social message, licence outreach or
+GitHub Support contact from the owner's account. Read-only research and
+authorized development PR creation/editing remain allowed. Audino's reply
+is recorded in `../../asset-attribution.md`; no public acknowledgement or
+new outreach is authorized by this runbook.
