@@ -852,6 +852,7 @@ export class PartySessionService {
     /** Reusable co-op voting; ballots are broadcast for host handover. */
     onVoteMessage?: (message: PartyVoteMessage, fromPeerId: string) => void;
     onVotePeerLeave?: (peerId: string) => void;
+    onVoteSessionLeave?: () => void;
     private sendVoteAction?: (message: PartyVoteMessage) => void;
 
     sendVote(message: PartyVoteMessage): void { this.sendVoteAction?.(message); }
@@ -1579,6 +1580,7 @@ export class PartySessionService {
         forgetParty();
         const room = this.room;
         this.room = null;
+        this.onVoteSessionLeave?.();
         if (room) this.eventLog.system('party', 'leave');
         this.roomEpoch += 1;
         this.stopTurnWatch?.();

@@ -378,7 +378,14 @@ export class DungeonRunService {
      * teammate's broadcast, a resumed quicksave) always wins, then a pin,
      * then a fresh roll. The pin is consumed either way.
      */
+    private _runInstanceId = '';
+
+    /** Allocated by the starter; shared by every follower independently of terrain seed. */
+    runInstanceId(): string { return this._runInstanceId; }
+    setRunInstanceId(id: string): void { this._runInstanceId = id; }
+
     private seedForNewRun(runSeed?: number): number {
+        this._runInstanceId = crypto.randomUUID();
         const pinned = this._pinnedSeed;
         this._pinnedSeed = null;
         return runSeed ?? pinned ?? freshSeed();
@@ -559,7 +566,7 @@ export class DungeonRunService {
         const def = this._dungeon();
         if (!def) return null;
         const dungeonId = this.isPit() ? PIT_ID : this.isRaid() ? RAID_ID : def.id;
-        const payload: RunStartPayload = { dungeonId, runSeed: this._runSeed() };
+        const payload: RunStartPayload = { dungeonId, runSeed: this._runSeed(), runId: this.runInstanceId() };
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
         if (floor > 1) payload.floor = floor;
         const weekKey = this._raidWeekKey();

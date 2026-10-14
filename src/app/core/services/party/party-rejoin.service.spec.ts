@@ -414,7 +414,7 @@ describe('PartyRejoinService', () => {
             session.onWhereRequest?.(FRIEND);
             expect(session.answers[0].payload).toEqual({
                 location: 'dungeon',
-                run: { dungeonId: 'tiny-woods', runSeed: 4242, floor: 4 },
+                run: { dungeonId: 'tiny-woods', runSeed: 4242, floor: 4, runId: run.runInstanceId() },
             });
         });
 

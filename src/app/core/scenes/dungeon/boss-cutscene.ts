@@ -27,6 +27,27 @@ export interface CutsceneActor {
     destroy(): void;
 }
 
+export interface BossPartyChoice {
+    step: string;
+    promptKey: string;
+    optionKeys: string[];
+    /** An option key or seeded, as in PartyVoteService. */
+    tieBreak: string;
+    speaker?: StorySpeakerInfo;
+}
+
+export interface BossPassOptions {
+    gift?: { itemId: string; qty: number };
+}
+
+export interface BossEncounterState {
+    dungeonId: string;
+    firstVisit: boolean;
+    step: string | null;
+    openChoice: boolean;
+    outcome: 'fight' | 'pass' | null;
+}
+
 /** Everything the boss cutscene needs from the dungeon scene. */
 export interface BossCutsceneContext {
     director: CutsceneDirector;
@@ -39,6 +60,12 @@ export interface BossCutsceneContext {
     boss: { species: string; dexNo: number };
     /** Registry id of the dungeon — story beats key off it (doc 15). */
     dungeonId: string;
+    /** The run-start any-member first-clear rule, excluding raids and the pit. */
+    firstVisit: boolean;
+    partyChoice(choice: BossPartyChoice): Promise<string>;
+    /** Stage a cameo without adding a combat entity. */
+    spawn(species: string, pos: GridPosition): Promise<CutsceneActor | null>;
+    passWithoutFight(options?: BossPassOptions): Promise<void>;
     /** Keyed line pipeline (doc 14 §3); falls back to the leader-as-cast. */
     script: StoryScript;
     /** Show dialogue boxes; resolves the choices made (doc 14 §4). */
