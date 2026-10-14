@@ -1479,6 +1479,8 @@
         },
         "act1": {
             "tutorial": {
+                "rank-up": "Congratulations! Your team is now {{rank}} Rank!",
+                "rank-reward": "Tier reward: {{money}} Poké! Bag expanded to {{slots}} slots.",
                 "plea": {
                     "parent-arrival": "Please, somebody help! My child went into Tiny Woods!",
                     "parent-search": "I called and called, but there was no answer. I couldn't find the path they took.",

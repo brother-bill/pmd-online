@@ -594,6 +594,8 @@
         },
         "act1": {
             "tutorial": {
+                "rank-up": "¡Enhorabuena! ¡Vuestro equipo ha alcanzado el rango {{rank}}!",
+                "rank-reward": "¡Recompensa de rango: {{money}} Poké! La bolsa tiene ahora {{slots}} espacios.",
                 "plea": {
                     "parent-arrival": "¡Por favor, que alguien me ayude! ¡Mi peque se ha metido en el Bosque Diminuto!",
                     "parent-search": "Llamé una y otra vez, pero nadie respondió. No encontré el camino que había tomado.",
