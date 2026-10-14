@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -59,7 +60,7 @@ async function boot(seed?: Omit<PmdProgress, 'id' | 'updatedAt'>) {
 
     // The real service without its constructor, which would open Dexie.
     const database = Object.create(DatabaseService.prototype) as DatabaseService;
-    Object.assign(database, { database: db, ready: Promise.resolve() });
+    Object.assign(database, { database: db, ready: Promise.resolve(), saveEpoch: signal(0), saveOperations: Promise.resolve() });
     TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: database }] });
     const progress = TestBed.inject(ProgressService);
     await progress.whenLoaded();

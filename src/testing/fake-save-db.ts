@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 /**
  * An in-memory stand-in for the RxDB collections SaveService writes — enough
  * of `DatabaseService` for the Trade Post withdrawal door (bag, storage,
@@ -5,6 +6,8 @@
  * Provide `makeDb().service` as `DatabaseService`; `collections` is the raw
  * rows, for a spec that wants to look underneath the service.
  */
+
+import { DatabaseService } from '../app/core/services/database/database.service';
 
 interface FakeDoc {
     toJSON(): Record<string, unknown>;
@@ -72,7 +75,10 @@ export function makeDb() {
     };
     return {
         collections,
-        service: {
+        service: Object.assign(Object.create(DatabaseService.prototype) as DatabaseService, {
+            // Exercise the production save/replacement queue with its actual initial state.
+            saveOperations: Promise.resolve(),
+            saveEpoch: signal(0),
             collections: async () => collections,
             listRunStates: async () => [],
             getProgress: async () => ({
@@ -81,6 +87,6 @@ export function makeDb() {
                 clearedIds: [],
                 updatedAt: '2026-09-10T00:00:00.000Z',
             }),
-        },
+        }),
     };
 }
