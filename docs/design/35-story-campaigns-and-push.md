@@ -404,3 +404,33 @@ shipping claim.
 Every one of them is inside `story`, which is a freeform object in the RxDB
 profile schema and a passthrough object in the save contract. Adding another row
 to this table costs nothing.
+
+### Home arrival and cold starts (2026-10-13)
+
+The tutorial reward handoff calls `HomeDeedsService.grantTutorialPlot()` and
+transitions to `Scenes.Plot` (with HubWorld registered for district exits and
+party follow). This grants the tier-0 starter tent and stamps `square.plot`,
+opening the west road using its existing gate. PlotScene stages the recorded
+partner's welcome after the map fades in: the partner walks to the map's east
+exit, points toward town, and the pair agree to explore the world and recover
+the hero's memories. Successful dialogue records `home.arrival`.
+
+Until the tutorial handoff lands, Persian's existing `square.plot` grant also
+transitions to the plot. Old saves without a grant retain Persian's scene and
+the closed west-road line. A save with an existing home is never downgraded by
+a resumed tutorial grant. The welcome waits for a cast and an owned plot.
+
+After `home.arrival`, Play cold-starts on the plot. Dungeon returns retain their
+existing destinations. A beat may declare `spawn: 'plaza'` to request a cold
+start at HubWorld's **spawnDefault**, overriding map arrival anchors. The menu
+previews the director's next bare `hub-enter` without persisting its counters,
+marking a beat, or dismissing a summon; only if that selected beat requests the
+plaza does it override home. Alakazam's sighting, the bell, the Charter and the
+legacy plot grant declare this option. Played or gated beats cannot override.
+
+Plot arrival raises no `hub-enter` moment. Unflagged beats and pushed summons
+retain their patience, deferrals and rest until the player walks east into the
+square. That entry runs the existing hub flow and story moment; Guild Grounds
+continues to raise its own district entry. `spawn` chooses a cold-start location,
+not a beat's home or its delivery rules: station/district summons still use
+their existing scene handlers and are never marked by choosing a spawn.

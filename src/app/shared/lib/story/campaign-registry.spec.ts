@@ -45,6 +45,7 @@ describe('campaign registry (doc 35 §6)', () => {
 
     it('finds the campaign and def that own a beat id', () => {
         expect(campaignOfBeat('act1.guild-induction')?.id).toBe('act1');
+        expect(storyBeat('home.arrival')?.required).toBe(false);
         expect(campaignOfBeat('square.pond')?.id).toBe('square');
         expect(storyBeat('act1.guild-induction')?.patience).toBe(1);
         expect(storyBeat('nope.nothing')).toBeUndefined();
@@ -137,6 +138,7 @@ describe('Act 1 on the registry (doc 35 §4)', () => {
      */
     const SHIPPED_ACT1_BEATS = [
         'act1.awakening',
+        'home.arrival',
         'act1.bidoof',
         'act1.alakazam-sighting',
         'act1.guild-induction',
