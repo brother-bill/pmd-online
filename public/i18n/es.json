@@ -774,6 +774,72 @@
                     }
                 }
             },
+            "mew": {
+                "intro": {
+                    "1": "¡Un examen! Tres preguntas. Después hay mucho menos que barrer.",
+                    "2": "Mi primo serio de la cueva prefiere el otro tipo de examen. A mí me gustan las opciones."
+                },
+                "offer": {
+                    "prompt": "¿Preguntas o combate? Que todos opinen.",
+                    "quiz": "Hacer el examen",
+                    "fight": "Combatir"
+                },
+                "right": "¡Correcto! Ese recuerdo sigue contigo.",
+                "wrong": "¡Incorrecto! Ese recuerdo se ha ido de paseo.",
+                "pass": "Tres de tres. Podéis pasar. Guardad esto para un día en que recordar cueste más.",
+                "gift": "Has recibido una Semilla Revivir.",
+                "taunt": "Vaya. Hora del examen práctico.",
+                "questions": {
+                    "awakening": {
+                        "prompt": "¿Dónde despertaste al empezar tu viaje?",
+                        "a": "En una cueva",
+                        "b": "En una playa",
+                        "c": "En un árbol"
+                    },
+                    "savings": {
+                        "prompt": "¿Cómo llamó Bidoof al tesoro tras vuestro primer combate?",
+                        "a": "El dinero del alquiler",
+                        "b": "El dinero del almuerzo",
+                        "c": "Los ahorros de toda su vida"
+                    },
+                    "woods": {
+                        "prompt": "¿En qué bosque fue tu primer combate contra un guardián?",
+                        "a": "Bosque Chico",
+                        "b": "Reliquia Perdida",
+                        "c": "Cueva Occidental"
+                    },
+                    "memory": {
+                        "prompt": "Al despertar en la playa, ¿qué recordabas de ti?",
+                        "a": "Todos tus cumpleaños",
+                        "b": "Nada",
+                        "c": "La dirección de tu casa"
+                    },
+                    "fire": {
+                        "prompt": "¿Qué tipo es supereficaz contra Planta?",
+                        "a": "Agua",
+                        "b": "Tierra",
+                        "c": "Fuego"
+                    },
+                    "water": {
+                        "prompt": "¿Qué tipo es supereficaz contra Fuego?",
+                        "a": "Agua",
+                        "b": "Planta",
+                        "c": "Hielo"
+                    },
+                    "electric": {
+                        "prompt": "¿Qué tipo es inmune a los ataques Eléctricos?",
+                        "a": "Volador",
+                        "b": "Tierra",
+                        "c": "Agua"
+                    },
+                    "ghost": {
+                        "prompt": "¿Qué tipo es inmune a los ataques Normales?",
+                        "a": "Roca",
+                        "b": "Acero",
+                        "c": "Fantasma"
+                    }
+                }
+            },
             "mewtwo": {
                 "intro": {
                     "1": "Alto. Ya estás bastante cerca.",
