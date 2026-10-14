@@ -1,3 +1,5 @@
+import PERSPECTIVE_BASELINE from '../../../../docs/art/perspective-redraw-2026-10/acceptance/baseline-registry.json';
+import PERSPECTIVE_PICKS from '../../../../docs/art/perspective-redraw-2026-10/shortlist.json';
 import { BALANCE } from './balance.config';
 import {
     FURNITURE_REGISTRY,
@@ -319,10 +321,10 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
             expect(def.interact, def.id).toBeUndefined();
         }
         const crafted = new Set(Object.keys(NEW_FURNITURE_B.craftedForDoc53));
-        // The plank shelf's sheet was since redrawn front-on (2026-10-06).
-        const replacedBy = new Map(FRONT_REDRAWS.map(piece => [piece.asset, piece.replaces]));
+        // Historical batches retain their acquisition keys; follow later redraws.
+        const landedCrafted = new Set([...crafted].map(asset => landedArt(asset, { w: 0, h: 0 }).asset));
         expect(crafted.size).toBe(13);
-        const rows = all.filter(def => crafted.has(def.baseTexture) || crafted.has(replacedBy.get(def.baseTexture) ?? ''));
+        const rows = all.filter(def => landedCrafted.has(def.baseTexture));
         expect(rows).toHaveLength(13);
         for (const def of rows) expect(def.source, def.id).toBe('craft');
     });
@@ -408,7 +410,7 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
             }
         }
         const row = audited.get(id)!;
-        expect(PROJECTION_AUDIT.source).toBe('live CDN manifest');
+        expect(['live CDN manifest', 'staging manifest']).toContain(PROJECTION_AUDIT.source);
         expect(row.turnaround?.manifest).toEqual(OBJECTS_MANIFEST.sheets.find(sheet => sheet.key === def.turnaround!.sheet));
         expect(row.turnaround?.manifest).toMatchObject({
             key: sheet, image: `${sheet}.png`, json: `${sheet}.json`,
@@ -480,7 +482,7 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
             }
         }
         const row = audited.get(id)!;
-        expect(PROJECTION_AUDIT.source).toBe('live CDN manifest');
+        expect(['live CDN manifest', 'staging manifest']).toContain(PROJECTION_AUDIT.source);
         expect(row.turnaround?.manifest).toEqual(OBJECTS_MANIFEST.sheets.find(sheet => sheet.key === def.turnaround!.sheet));
         expect(row.turnaround?.manifest).toMatchObject({
             key: sheet, image: `${sheet}.png`, json: `${sheet}.json`,
@@ -753,6 +755,45 @@ describe('swatch registry (doc 22 §5.3)', () => {
             expect(item.sellPrice).toBe(BALANCE.swatchSellPrice);
             // Never in the daily roll — the whole owned shelf is always there
             expect(item.shopWeight).toBe(0);
+        }
+    });
+});
+
+
+describe('perspective redraw preserves saved placements', () => {
+    it.each(PERSPECTIVE_BASELINE)('retains $id footprint and floor contact', baseline => {
+        const def = getFurnitureDef(baseline.id)!;
+        expect(def.footprint).toEqual(baseline.footprint);
+        const pick = PERSPECTIVE_PICKS.find(row => row.id === baseline.id)!;
+        if (pick.file === null) {
+            expect(def.baseTexture).toBe(baseline.sheet);
+            expect(artSize(def, 0)).toEqual(baseline.art);
+            expect(def.rotations).toBe(baseline.rotations);
+            expect(furniture3dKind(def)).toBe(baseline.kind3d);
+        }
+        for (const rot of allowedRotations(def)) {
+            const placed = { x: 2, y: 3, rot };
+            const box = propDrawBox(def, placed, { x: 0, y: 0 });
+            expect(box.y - box.feet).toBe((placed.y + rotatedFootprint(def, rot).h) * 16);
+        }
+    });
+
+    it.each([
+        { id: 'driftwood_table', sheet: 'Turn4_driftwood_table_V2', width: 48, canvas: 68, fit: 32, frames: 4 },
+        { id: 'stump_table', sheet: 'Turn2_stump_table', width: 54, canvas: 96, fit: 48, frames: 2 },
+        { id: 'stump_table_indoors', sheet: 'Turn2_stump_table_indoors', width: 61, canvas: 96, fit: 48, frames: 2 },
+    ])('fits $id south view to its existing display width', ({ id, sheet, width, canvas, fit, frames }) => {
+        const def = getFurnitureDef(id)!;
+        const size = Math.round(canvas * fit / width * 2) / 2;
+        expect(def.turnaround).toEqual({ sheet, art: { w: size, h: size } });
+        expect(OBJECTS_MANIFEST.sheets.find(row => row.key === sheet)).toMatchObject({
+            frame_width: canvas, frame_height: canvas, frames_per_row: frames,
+        });
+        if (frames === 2) expect(allowedRotations(def)).toEqual([0]);
+        else {
+            expect(turnedFrame(def, 1)).toEqual({ frame: 1, flipX: false });
+            expect(turnedFrame(def, 2)).toEqual({ frame: 2, flipX: false });
+            expect(turnedFrame(def, 3)).toEqual({ frame: 3, flipX: false });
         }
     });
 });

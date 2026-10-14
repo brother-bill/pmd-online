@@ -980,6 +980,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Stick_White.None',
     }),
     prop('stump_table', 'Stump_Table.None', {
+        turnaround: { sheet: 'Turn2_stump_table', art: { w: 85.5, h: 85.5 } },
         footprint: { w: 3, h: 3 },
         layer: 'object',
         rotations: 1,
@@ -993,6 +994,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Rock_Brown.None',
     }),
     prop('stump_table_indoors', 'Stump_Table_Indoors.None', {
+        turnaround: { sheet: 'Turn2_stump_table_indoors', art: { w: 75.5, h: 75.5 } },
         footprint: { w: 3, h: 3 },
         layer: 'object',
         rotations: 1,
@@ -1004,9 +1006,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xa9793f,
         itemTexture: 'Rock_Brown.None',
     }),
-    prop('logs_small', 'Logs_Small.Flip', {
+    prop('logs_small', 'Logs_Small_Front.None', {
+        art: { w: 16, h: 16 },
         footprint: { w: 1, h: 1 },
-        feet: 1.5,
         layer: 'object',
         rotations: 2,
         outdoors: true,
@@ -1509,10 +1511,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x3d7f3d,
         itemTexture: 'Seed_DarkBlue.None',
     }),
-    prop('crate', 'Crate_Wood.None', {
+    prop('crate', 'Crate_Wood_Front.None', {
+        boxTop: 5.5,
+        art: { w: 16, h: 16 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         outdoors: true,
         category: 'storage',
         size: 'small',
@@ -1643,7 +1647,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x92794f,
         itemTexture: 'Stick_White.None',
     }),
-    prop('mailbox', 'Mailbox_Wood.None', {
+    prop('mailbox', 'Mailbox_Wood_Front.None', {
         art: { w: 16, h: 20 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -1829,9 +1833,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Orb_Green.None',
     }),
     prop('driftwood_table', 'Table_Driftwood_Deep.None', {
-        // S opaque box: x=10..57, y=27..66 on a 68px canvas.
+        // Selected S opaque box: x=10..57, y=28..67 on a 68px canvas.
         // Fit its 48px visible width to 32 display px, rounded to half px.
-        turnaround: { sheet: 'Turn8_driftwood_table', art: { w: 45.5, h: 45.5 }, feet: 0.5 },
+        turnaround: { sheet: 'Turn4_driftwood_table_V2', art: { w: 45.5, h: 45.5 } },
         art: { w: 32, h: 34 },
         footprint: { w: 2, h: 2 },
         boxTop: 24.5,
@@ -2320,7 +2324,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xf0c0d0,
         itemTexture: 'Gummi_Gold.None',
     }),
-    prop('cafe_coffee_machine', 'Cafe_Coffee_Machine.None', {
+    prop('cafe_coffee_machine', 'Cafe_Coffee_Machine_Front.None', {
         art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'surface',
@@ -2384,7 +2388,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xb07a40,
         itemTexture: 'Orb_Yellow.None',
     }),
-    prop('cottage_birdhouse', 'Cottage_Birdhouse.None', {
+    prop('cottage_birdhouse', 'Cottage_Birdhouse_Front.None', {
         art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -2646,11 +2650,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x6f4a2a,
         itemTexture: 'Disc_Blue.None',
     }),
-    prop('extra_crates', 'Extra_Crates.None', {
+    prop('extra_crates', 'Extra_Crates_Front.None', {
+        boxTop: 10,
         art: { w: 16, h: 16 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
-        rotations: 2,
+        rotations: 4,
         outdoors: true,
         category: 'storage',
         size: 'small',
@@ -2673,11 +2678,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x8a5a34,
         itemTexture: 'Stick_White.None',
     }),
-    prop('extra_dresser_small', 'Extra_Dresser_Small.None', {
+    prop('extra_dresser_small', 'Extra_Dresser_Small_Front.None', {
+        boxTop: 6,
         art: { w: 16, h: 18 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         surfaceSlots: 1,
         interact: 'chest',
         category: 'storage',
@@ -2687,11 +2693,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x9a6a3f,
         itemTexture: 'Rock_Brown.None',
     }),
-    prop('extra_fireplace_small', 'Extra_Fireplace_Small.None', {
+    prop('extra_fireplace_small', 'Extra_Fireplace_Small_Front.None', {
+        boxTop: 8,
         art: { w: 16, h: 18 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         category: 'tables',
         size: 'medium',
         source: 'wares',
@@ -2759,7 +2766,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xd8b64a,
         itemTexture: 'Gummi_Gold.None',
     }),
-    prop('extra_rug_rolled', 'Extra_Rug_Rolled.None', {
+    prop('extra_rug_rolled', 'Extra_Rug_Rolled_Front.None', {
         art: { w: 16, h: 16 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -2898,7 +2905,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Bow_Silver.None',
     }),
     // Garden
-    prop('garden_beehive', 'Garden_Beehive.None', {
+    prop('garden_beehive', 'Garden_Beehive_Front.None', {
         art: { w: 16, h: 20 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -3253,7 +3260,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x9a6a3f,
         itemTexture: 'Disc_Blue.None',
     }),
-    prop('tech_speaker', 'Tech_Speaker.None', {
+    prop('tech_speaker', 'Tech_Speaker_Front.None', {
         art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -3611,11 +3618,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Disc_Blue.None',
     }),
     // Bath
-    prop('bath_sink', 'Bath_Sink.None', {
+    prop('bath_sink', 'Bath_Sink_Front.None', {
+        boxTop: 10.5,
         art: { w: 16, h: 20 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         category: 'storage',
         size: 'medium',
         source: 'wares',
@@ -3675,11 +3683,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x5a5a62,
         itemTexture: 'Stone_Black.None',
     }),
-    prop('kitchen_microwave', 'Kitchen_Microwave.None', {
+    prop('kitchen_microwave', 'Kitchen_Microwave_Front.None', {
+        boxTop: 12,
         art: { w: 16, h: 20 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         category: 'storage',
         size: 'medium',
         source: 'wares',
@@ -3896,11 +3905,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xa9793f,
         itemTexture: 'Mat_Plank.None',
     }),
-    prop('plank_table', 'Crafted_Plank_Table.None', {
+    prop('plank_table', 'Crafted_Plank_Table_Front.None', {
+        boxTop: 15.5,
         art: { w: 32, h: 26 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         surfaceSlots: 2,
         outdoors: true,
         category: 'tables',

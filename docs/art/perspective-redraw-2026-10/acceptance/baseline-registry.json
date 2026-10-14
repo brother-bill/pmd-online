@@ -1,0 +1,310 @@
+[
+  {
+    "id": "stump_table",
+    "sheet": "Stump_Table.None",
+    "footprint": {
+      "w": 3,
+      "h": 3
+    },
+    "rotations": 1,
+    "art": {
+      "w": 48,
+      "h": 48
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "stump_table_indoors",
+    "sheet": "Stump_Table_Indoors.None",
+    "footprint": {
+      "w": 3,
+      "h": 3
+    },
+    "rotations": 1,
+    "art": {
+      "w": 48,
+      "h": 48
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "logs_small",
+    "sheet": "Logs_Small.Flip",
+    "footprint": {
+      "w": 1,
+      "h": 1
+    },
+    "rotations": 2,
+    "art": {
+      "w": 16,
+      "h": 16
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "crate",
+    "sheet": "Crate_Wood.None",
+    "footprint": {
+      "w": 1,
+      "h": 1
+    },
+    "rotations": 1,
+    "art": {
+      "w": 16,
+      "h": 16
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "mailbox",
+    "sheet": "Mailbox_Wood.None",
+    "footprint": {
+      "w": 1,
+      "h": 1
+    },
+    "rotations": 2,
+    "art": {
+      "w": 16,
+      "h": 20
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "trophy_shelf",
+    "sheet": "Shelf_Trophy.None",
+    "footprint": {
+      "w": 2,
+      "h": 1
+    },
+    "rotations": 2,
+    "art": {
+      "w": 32,
+      "h": 20
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "aquarium",
+    "sheet": "Aquarium.None",
+    "footprint": {
+      "w": 2,
+      "h": 1
+    },
+    "rotations": 2,
+    "art": {
+      "w": 32,
+      "h": 28
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "driftwood_table",
+    "sheet": "Table_Driftwood_Deep.None",
+    "footprint": {
+      "w": 2,
+      "h": 2
+    },
+    "rotations": 4,
+    "art": {
+      "w": 32,
+      "h": 34
+    },
+    "kind3d": "turnaround"
+  },
+  {
+    "id": "desk_study",
+    "sheet": "Desk_Study.None",
+    "footprint": {
+      "w": 2,
+      "h": 1
+    },
+    "rotations": 1,
+    "art": {
+      "w": 32,
+      "h": 24
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "dining_table",
+    "sheet": "Dining_Table_Front.None",
+    "footprint": {
+      "w": 2,
+      "h": 1
+    },
+    "rotations": 1,
+    "art": {
+      "w": 32,
+      "h": 19
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "cafe_coffee_machine",
+    "sheet": "Cafe_Coffee_Machine.None",
+    "footprint": {
+      "w": 1,
+      "h": 1
+    },
+    "rotations": 1,
+    "art": {
+      "w": 16,
+      "h": 24
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "cottage_birdhouse",
+    "sheet": "Cottage_Birdhouse.None",
+    "footprint": {
+      "w": 1,
+      "h": 1
+    },
+    "rotations": 1,
+    "art": {
+      "w": 16,
+      "h": 24
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "extra_crates",
+    "sheet": "Extra_Crates.None",
+    "footprint": {
+      "w": 1,
+      "h": 1
+    },
+    "rotations": 2,
+    "art": {
+      "w": 16,
+      "h": 16
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "extra_dresser_small",
+    "sheet": "Extra_Dresser_Small.None",
+    "footprint": {
+      "w": 1,
+      "h": 1
+    },
+    "rotations": 1,
+    "art": {
+      "w": 16,
+      "h": 18
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "extra_fireplace_small",
+    "sheet": "Extra_Fireplace_Small.None",
+    "footprint": {
+      "w": 1,
+      "h": 1
+    },
+    "rotations": 1,
+    "art": {
+      "w": 16,
+      "h": 18
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "extra_rug_rolled",
+    "sheet": "Extra_Rug_Rolled.None",
+    "footprint": {
+      "w": 1,
+      "h": 1
+    },
+    "rotations": 2,
+    "art": {
+      "w": 16,
+      "h": 16
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "garden_beehive",
+    "sheet": "Garden_Beehive.None",
+    "footprint": {
+      "w": 1,
+      "h": 1
+    },
+    "rotations": 1,
+    "art": {
+      "w": 16,
+      "h": 20
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "tech_speaker",
+    "sheet": "Tech_Speaker.None",
+    "footprint": {
+      "w": 1,
+      "h": 1
+    },
+    "rotations": 2,
+    "art": {
+      "w": 16,
+      "h": 24
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "winter_present",
+    "sheet": "Winter_Present.None",
+    "footprint": {
+      "w": 1,
+      "h": 1
+    },
+    "rotations": 1,
+    "art": {
+      "w": 16,
+      "h": 18
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "bath_sink",
+    "sheet": "Bath_Sink.None",
+    "footprint": {
+      "w": 1,
+      "h": 1
+    },
+    "rotations": 1,
+    "art": {
+      "w": 16,
+      "h": 20
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "kitchen_microwave",
+    "sheet": "Kitchen_Microwave.None",
+    "footprint": {
+      "w": 1,
+      "h": 1
+    },
+    "rotations": 1,
+    "art": {
+      "w": 16,
+      "h": 20
+    },
+    "kind3d": "card"
+  },
+  {
+    "id": "plank_table",
+    "sheet": "Crafted_Plank_Table.None",
+    "footprint": {
+      "w": 2,
+      "h": 1
+    },
+    "rotations": 1,
+    "art": {
+      "w": 32,
+      "h": 26
+    },
+    "kind3d": "card"
+  }
+]
