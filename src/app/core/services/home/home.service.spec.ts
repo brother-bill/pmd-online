@@ -20,6 +20,7 @@ import { SaveService } from '../save/save.service';
 class FakeAuth {
     accountVersion = 0;
     token: string | null = null;
+    isSignedIn(): boolean { return this.token !== null; }
     async getValidAccessToken(): Promise<string | null> {
         return this.token;
     }
@@ -477,5 +478,104 @@ describe('HomeService (doc 22 §6.2)', () => {
 
     it('hides the Friends tab until doc 19 §4\'s routes exist', () => {
         expect(service.friendsAvailable).toBe(false);
+    });
+});
+
+
+function heldHomeResponse() {
+    let resolve!: (value: Response) => void;
+    const promise = new Promise<Response>(done => { resolve = done; });
+    return { promise, resolve };
+}
+
+const SESSION_TOKENS = {
+    accessToken: `x.${btoa(JSON.stringify({ exp: 4102444800 }))}.y`, refreshToken: 'fixture-refresh',
+};
+function realSessionHome(signedIn = true) {
+    localStorage.clear();
+    if (signedIn) localStorage.setItem('pmd-auth-tokens', JSON.stringify(SESSION_TOKENS));
+    const currentUser = heldHomeResponse(), home = heldHomeResponse(), refresh = heldHomeResponse();
+    const fetchSpy = vi.fn((input: string) => {
+        if (input.endsWith('/auth/current-user')) return currentUser.promise;
+        if (input.endsWith('/auth/refresh')) return refresh.promise;
+        if (input.includes('/pmd/homes')) return home.promise;
+        throw new Error(`Unexpected fixture request: ${input}`);
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    TestBed.configureTestingModule({ providers: [HomeService, PmdAuthService,
+        { provide: SaveService, useValue: new FakeSave() },
+        { provide: HomeResidentsService, useValue: new FakeResidents() },
+    ] });
+    const service = TestBed.inject(HomeService), auth = TestBed.inject(PmdAuthService);
+    const waitForHome = () => vi.waitFor(() => expect(fetchSpy.mock.calls.some(([url]) => url.includes('/pmd/homes'))).toBe(true));
+    return { service, auth, currentUser, home, refresh, fetchSpy, waitForHome };
+}
+
+describe('HomeService actual authenticated-session retirement', () => {
+    afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
+
+    it('declines a held PUT success and leaves publication throttle unchanged after background401', async () => {
+        const h = realSessionHome(); const version = h.auth.accountVersion;
+        const before = Reflect.get(h.service, 'lastPublishAt');
+        const publishing = h.service.publishNow(); await h.waitForHome();
+        h.currentUser.resolve(jsonResponse({}, false, 401)); await h.auth.sessionReady;
+        expect(h.auth.isSignedIn()).toBe(false);
+        expect(h.auth.accountVersion).toBe(version);
+        h.home.resolve(jsonResponse({}));
+        expect(await publishing).toBe(false);
+        expect(Reflect.get(h.service, 'lastPublishAt')).toBe(before);
+    });
+
+    it('declines a held DELETE success after actual background session loss', async () => {
+        const h = realSessionHome(); const removing = h.service.goPrivate(); await h.waitForHome();
+        h.currentUser.resolve(jsonResponse({}, false, 401)); await h.auth.sessionReady;
+        expect(h.auth.isSignedIn()).toBe(false);
+        h.home.resolve(jsonResponse({}));
+        expect(await removing).toBe(false);
+    });
+
+    it.each(['response', 'json'] as const)('drops a friends-home result held at %s after actual background401', async boundary => {
+        const h = realSessionHome(); const visiting = h.service.fetchVisitHome('42'); await h.waitForHome();
+        const body = { owner, layout: { ...MODEL_HOMES[0].snapshot, visibility: 'friends' } };
+        let release!: (value: typeof body) => void;
+        const json = vi.fn(() => new Promise<typeof body>(done => { release = done; }));
+        if (boundary === 'json') {
+            h.home.resolve({ ok: true, status: 200, json } as unknown as Response);
+            await vi.waitFor(() => expect(json).toHaveBeenCalledOnce());
+        }
+        h.currentUser.resolve(jsonResponse({}, false, 401)); await h.auth.sessionReady;
+        expect(h.auth.isSignedIn()).toBe(false);
+        if (boundary === 'json') release(body);
+        else h.home.resolve(jsonResponse(body));
+        expect(await visiting).toBeNull();
+    });
+
+    it('retains same-account validation and a successful ordinary token refresh', async () => {
+        const h = realSessionHome(); const version = h.auth.accountVersion;
+        h.currentUser.resolve(jsonResponse({ id: 7, email: 'fixture@example.com' })); await h.auth.sessionReady;
+        const publishing = h.service.publishNow(); await h.waitForHome();
+        const clock = vi.spyOn(Date, 'now').mockReturnValue((4102444800 - 10) * 1000);
+        try {
+            const renewed = { ...SESSION_TOKENS, accessToken: `x.${btoa(JSON.stringify({ exp: 4202444800 }))}.y` };
+            h.refresh.resolve(jsonResponse(renewed));
+            expect(await h.auth.getValidAccessToken()).toBe(renewed.accessToken);
+            expect(h.auth.accountVersion).toBe(version); expect(h.auth.isSignedIn()).toBe(true);
+            h.home.resolve(jsonResponse({})); expect(await publishing).toBe(true);
+        } finally { clock.mockRestore(); }
+    });
+
+    it('accepts stable anonymous public visits', async () => {
+        const h = realSessionHome(false); const visiting = h.service.fetchVisitHome('42'); await h.waitForHome();
+        h.home.resolve(jsonResponse({ owner, layout: MODEL_HOMES[0].snapshot }));
+        expect((await visiting)?.owner).toEqual(owner);
+        expect(h.auth.isSignedIn()).toBe(false);
+    });
+
+    it('keeps the public directory independent of authenticated session loss', async () => {
+        const h = realSessionHome(); const directory = h.service.directory(); await h.waitForHome();
+        h.currentUser.resolve(jsonResponse({}, false, 401)); await h.auth.sessionReady;
+        h.home.resolve(jsonResponse({ items: [{ owner, tier: 1, updatedAt: '2026-10-14T00:00:00Z' }], nextCursor: null, hasMore: false }));
+        const result = await directory;
+        expect(result.source).toBe('server'); expect(result.entries.some(entry => entry.owner?.userId === 42)).toBe(true);
     });
 });
