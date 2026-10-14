@@ -1826,7 +1826,7 @@
                 "refused_release": "El Registro del Gremio rechazó una liberación pendiente (HTTP {{status}}), así que se ha retirado de la cola. Tus Pokémon locales no han cambiado."
             },
             "title": "Equipo y Registro del Gremio",
-            "tabs_label": "Secciones del mostrador del equipo",
+            "tabs_label": "Filtro de registro",
             "tab": {
                 "team": "Equipo",
                 "register": "Registro"
@@ -1898,7 +1898,7 @@
                 "species": "Especie",
                 "type": "Tipo",
                 "seal": "Sello",
-                "seal_any": "Cualquiera",
+                "seal_any": "Todos",
                 "seal_registered": "Registrados",
                 "seal_unregistered": "Sin registrar",
                 "origin": "Origen",
@@ -4120,11 +4120,15 @@
             "deposit-all": "Guardar todo ×{{count}}",
             "deposit-all-aria": "Guardar los {{count}} {{item}}",
             "filter": {
+                "empty": "{{kind}}: no hay objetos que coincidan.",
                 "label": "Mostrar",
                 "all": "Todo",
                 "dungeon": "Objetos de mazmorra",
                 "held": "Objetos equipables",
-                "base": "Base y jardín"
+                "base": "Base y jardín",
+                "home_all": "Todo del hogar",
+                "crafting": "Materiales y herramientas de artesanía",
+                "furniture": "Muebles del hogar y jardín"
             },
             "withdraw": "Retirar",
             "withdraw-one": "Retirar un {{item}}",

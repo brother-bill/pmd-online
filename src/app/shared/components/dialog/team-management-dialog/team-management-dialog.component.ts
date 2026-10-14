@@ -95,8 +95,8 @@ interface MemberDetails {
     footer: string;
 }
 
-/** Which desk the player is at. */
-type TeamTab = 'team' | 'register';
+/** Registration subset of the storage shelf; the party stays visible. */
+type TeamTab = 'any' | 'registered' | 'unregistered';
 
 /**
  * One cell of the box: a party slot (filled or open) or a resting Pokémon.
@@ -129,13 +129,8 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
 /**
  * Team management (doc 08 §5) and the Guild Register (doc 28 §6).
  *
- * Two tabs over ONE paged roster query:
- * - Team — the party and the box, the shelf you edit.
- * - Register — the same box sorted registered-first; the detail pane names
- *   each Pokémon's origin and the date the guild sealed it.
- *
- * Both share the cap meter, the filters, the page controls, and Set free,
- * because they are the same thousand Pokémon seen from two angles. The box
+ * One paged roster query with visible registration filters. Sorting stays
+ * independent; provenance and guild actions are available in every view. The box
  * is paged (`RosterQueryStore`) rather than virtual-scrolled: a page is a
  * PLACE you can be told to go to, announce, and come back to (doc 28 §7).
  *
@@ -266,7 +261,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                         }
                     </p>
                     }
-                    <!-- Cap meter (doc 28 §4): the number, always, on both tabs -->
+                    <!-- Cap meter (doc 28 §4): the number, always, under every registration filter -->
                     <p class="cap-meter" [class.full]="capFull()">
                         <span aria-hidden="true">{{ capMeter() }}</span>
                         <span class="sr-only">{{ capMeterAria() }}</span>
@@ -291,7 +286,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     </button>
                     }
                     <p class="hint">{{ tabHint() }}</p>
-                    @if (tab() === 'register' && !signedIn()) {
+                    @if (tab() !== 'any' && !signedIn()) {
                     <p class="guest-note" role="note">{{ t('story.register.guest') }}</p>
                     }
                 </div>
@@ -399,18 +394,6 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     </select>
                 </label>
                 <label class="filter">
-                    <span class="filter-label">{{ t('story.register.filter.seal') }}</span>
-                    <select class="filter-input" (change)="onRegisteredFilter($event)">
-                        @for (option of sealOptions; track option) {
-                        <option
-                            [value]="option"
-                            [selected]="store.filters().registered === option">
-                            {{ sealOptionLabel(option) }}
-                        </option>
-                        }
-                    </select>
-                </label>
-                <label class="filter">
                     <span class="filter-label">{{ t('story.register.filter.origin') }}</span>
                     <select class="filter-input" (change)="onOriginFilter($event)">
                         <option value="any" [selected]="store.filters().origin === 'any'">
@@ -489,7 +472,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             <!-- REBUILT per tab: the loop plus the test destroys the old
                  block and creates a new one. ngGrid owns its own active cell
                  and exposes no way to move it, so a grid that survived the
-                 switch would keep its roving tabindex on a cell the re-sort
+                 switch would keep its roving tabindex on a cell the filter
                  moved (storage and residents make the identical move). -->
             @for (key of tabKeys; track key) { @if (tab() === key) {
             <div class="box-area" [class.portrait]="nearDetail()">
@@ -1272,8 +1255,8 @@ export class TeamManagementDialogComponent {
     protected readonly nearDetail = inject(PmdPointerMediaService).portraitDetail;
 
     protected readonly maxLevel = MAX_LEVEL;
-    /** The tabs, for the loop that rebuilds the box per tab. */
-    protected readonly tabKeys = ['team', 'register'] as const;
+    /** Registration filters, also used to rebuild the grid on a change. */
+    protected readonly tabKeys = ['any', 'registered', 'unregistered'] as const;
 
     /** Labels resolved once: the strip prints strings, not keys. */
     protected readonly tabs: readonly PmdTab<TeamTab>[] = this.tabKeys.map(key => ({
@@ -1282,7 +1265,6 @@ export class TeamManagementDialogComponent {
     }));
     protected readonly types = filterableTypes();
     protected readonly origins = ['quiz', 'partner', 'wild', 'boss', 'raid', 'brobot', 'unfiled'] as const;
-    protected readonly sealOptions = ['any', 'registered', 'unregistered'] as const;
     protected readonly sortOptions: readonly RosterSort[] = [
         'registered-first',
         'recruited-desc',
@@ -1335,7 +1317,7 @@ export class TeamManagementDialogComponent {
 
     /** species → portrait URL; a missing one degrades to a "?" placeholder */
     protected readonly portraitUrls = signal(new Map<string, string>());
-    protected readonly tab = signal<TeamTab>('team');
+    protected readonly tab = computed(() => this.store.filters().registered);
     protected readonly notice = signal('');
     /**
      * What the register is actually doing, in that order of usefulness.
@@ -1650,16 +1632,12 @@ export class TeamManagementDialogComponent {
      * prefix in a template would be scanned as a key that cannot exist.
      */
     protected tabLabel(tab: TeamTab): string {
-        return this.t(`story.register.tab.${tab}`);
+        return this.t(`story.register.filter.seal_${tab}`);
     }
 
     protected tabHint(): string {
         if (this.selectMode()) return this.t('story.register.free.select_hint');
-        return this.t(`story.register.hint.${this.tab()}`);
-    }
-
-    protected sealOptionLabel(option: (typeof this.sealOptions)[number]): string {
-        return this.t(`story.register.filter.seal_${option}`);
+        return this.t(`story.register.hint.${this.tab() === 'any' ? 'team' : 'register'}`);
     }
 
     protected originLabel(origin: (typeof this.origins)[number]): string {
@@ -1733,13 +1711,6 @@ export class TeamManagementDialogComponent {
         this.announceResults();
     }
 
-    protected async onRegisteredFilter(event: Event): Promise<void> {
-        await this.store.patchFilters({
-            registered: this.inputValue(event) as 'any' | 'registered' | 'unregistered',
-        });
-        this.announceResults();
-    }
-
     protected async onOriginFilter(event: Event): Promise<void> {
         await this.store.patchFilters({
             origin: this.inputValue(event) as (typeof this.origins)[number] | 'any',
@@ -1787,12 +1758,11 @@ export class TeamManagementDialogComponent {
 
     // ─── tabs ───
 
-    protected async selectTab(tab: TeamTab): Promise<void> {
-        if (this.tab() === tab) return;
-        this.tab.set(tab);
-        // The Register desk leads with the sealed Pokémon (doc 28 §6); the
-        // team desk leads with whoever joined most recently.
-        await this.store.setSort(tab === 'register' ? 'registered-first' : 'recruited-desc');
+    /** Legacy desk callers map to the same visible filter without changing sort. */
+    protected async selectTab(tab: TeamTab | 'team' | 'register'): Promise<void> {
+        const registered = tab === 'team' ? 'any' : tab === 'register' ? 'registered' : tab;
+        if (this.tab() === registered) return;
+        await this.store.patchFilters({ registered });
         this.announceResults();
     }
 

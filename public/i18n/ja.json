@@ -1826,7 +1826,7 @@
                 "refused_release": "ギルド登録簿が保留中のはなす手続きを拒否したため（HTTP {{status}}）、待ち行列から取り下げました。ローカルのポケモンに変更はありません。"
             },
             "title": "チームと ギルド登録簿",
-            "tabs_label": "チームカウンターの メニュー",
+            "tabs_label": "登録で 絞り込む",
             "tab": {
                 "team": "チーム",
                 "register": "登録簿"
@@ -4120,11 +4120,15 @@
             "deposit-all": "ぜんぶ あずける ×{{count}}",
             "deposit-all-aria": "{{item}}を {{count}}こ あずける",
             "filter": {
+                "empty": "{{kind}}：あてはまる 道具は ありません。",
                 "label": "表示",
                 "all": "すべて",
                 "dungeon": "ダンジョンのどうぐ",
                 "held": "もちもの",
-                "base": "ベースとにわ"
+                "base": "ベースとにわ",
+                "home_all": "家のもの すべて",
+                "crafting": "素材と 道具",
+                "furniture": "家具と にわ"
             },
             "withdraw": "ひきだす",
             "withdraw-one": "{{item}}を 1つ ひきだす",

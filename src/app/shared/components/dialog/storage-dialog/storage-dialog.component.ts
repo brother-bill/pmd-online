@@ -30,7 +30,7 @@ import type {
     PmdHoverDetailAction,
 } from '../../hover-detail/pmd-hover-detail.directive';
 import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.service';
-import { ITEM_CONFIGS, ItemCategory } from '../../../types/dungeon-item-types';
+import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
 import { rowSlotsUsed, slotsForQty } from '../../../lib/items/item-stacking';
 import { hasItemIcon } from '../../../lib/items/item-icon';
@@ -43,8 +43,9 @@ import {
 } from '../../../lib/items/storage-quantity';
 import { BALANCE } from '../../../config/balance.config';
 import {
-    BASE_CATEGORIES,
-    STORAGE_POOLS,
+    matchesStorageKind,
+    storagePoolsForKind,
+    type StorageKind,
     planPoolDeposit,
     storagePoolFor,
     storageRoomFor,
@@ -54,50 +55,10 @@ import {
 } from '../../../lib/items/storage-pools';
 
 /**
- * The kinds the filter splits on. `base` is home furniture and garden stock
- * (doc 22 §5.1) — things that never go into a dungeon and are stored under
- * different rules; `held` is what a team member can wear; `dungeon` is
- * everything you actually carry down. Deliberately coarser than
- * `ItemCategoryId`: the question a player is asking here is "hide the
- * furniture", not "show me only orbs".
- */
-type StorageKind = 'all' | 'dungeon' | 'held' | 'base';
-
-/**
  * The dialog's tabs: the two lists it moves items between, and the
  * travelling Pokémon (doc 46 §3), which are not items and get their own pane.
  */
 type StorageSide = 'bag' | 'vault' | 'travel';
-
-const HELD_CATEGORIES = new Set<ItemCategory>([
-    ItemCategory.Held,
-    ItemCategory.Band,
-    ItemCategory.Scarf,
-]);
-
-/**
- * "Base & garden" is `BASE_CATEGORIES`, the home storage limit's own set
- * (doc 57), so the filter that shows a row and the limit that counts it can
- * never disagree.
- */
-function kindOf(itemId: string): Exclude<StorageKind, 'all'> {
-    const category = ITEM_CONFIGS[itemId]?.category;
-    if (category && BASE_CATEGORIES.has(category)) return 'base';
-    if (category && HELD_CATEGORIES.has(category)) return 'held';
-    return 'dungeon';
-}
-
-/**
- * Which storage limits the vault header counts under each filter: the home
- * limit is exactly "Base & garden", every other kind is Kangaskhan's, and
- * "Everything" is both.
- */
-const POOLS_BY_KIND: Readonly<Record<StorageKind, readonly StoragePool[]>> = {
-    all: STORAGE_POOLS,
-    dungeon: ['kangaskhan'],
-    held: ['kangaskhan'],
-    base: ['home'],
-};
 
 /**
  * Which door onto storage this is (doc 58 §3.2). `kangaskhan` is the town
@@ -262,8 +223,8 @@ interface StorageCell {
  *
  * The same dialog, opened with `{ scope: 'home' }` from a chest at home. It
  * is a second door onto the same `pmdStorage` rows, not a container of its
- * own: Base & garden only (the filter has nothing else to offer, so it is
- * not drawn), the home limit's counter only, no travelling-Pokémon tab, and
+ * own: All home, Crafting and Furniture & garden subsets, the home limit's
+ * counter only, no travelling-Pokémon tab, and
  * a bag side that lists and deposits only home-pool items. Whatever else the
  * bag holds gets one line saying it goes to Kangaskhan.
  */
@@ -289,9 +250,8 @@ interface StorageCell {
         <app-pmd-dialog-frame [label]="title" size="full" scroll="none">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
 
-            <!-- Tabs and the filter share ONE header row. Stacked, the
-                 filter cost a whole row of icons at the desktop pane zoom of
-                 3 — measured 12x3 before it and 12x2 after. -->
+            <!-- Tabs stay in chrome; the full-width filter lives in the
+                 body so the chrome height cap cannot clip it. -->
             <div class="head-row" pmdDialogHeader>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
@@ -300,19 +260,10 @@ interface StorageCell {
                 [selected]="side()"
                 (selectedChange)="selectSide($event)"
                 [ariaLabel]="t('story.storage.lists')" />
+            </div>
 
-            <!-- What the vault holds is two different kinds of thing, and
-                 the owner's report is that they crowd each other out:
-                 "the storage has way too many duplicate item pictures for
-                 items like furniture, bookshelf … we need a filter dropdown
-                 so we can separate out the furniture from the items you can
-                 use in a dungeon" (2026-09-20). Base furniture and garden
-                 stock follow different rules from dungeon consumables, so
-                 the filter is a KIND filter, not a category picker. A native
-                 <select>: DialogService declines the arrows to it by tag, so
-                 it keeps its own keyboard behaviour on every platform. It
-                 filters items, so the Pokémon tab does not show it, and
-                 the home chest, which shows one kind, has nothing to pick. -->
+            <!-- Native select supports keyboard, pad and touch; home subsets
+                 filter the same home-pool rows, never Kangaskhan's rows. -->
             @if (side() !== 'travel' && kinds.length > 1) {
             <label class="filter">
                 <span class="filter-label">{{ t('story.storage.filter.label') }}</span>
@@ -326,7 +277,6 @@ interface StorageCell {
                 </select>
             </label>
             }
-            </div>
 
             <!-- One panel at a time, and REBUILT per side: the loop plus the
                  test is what destroys the old block and creates a new one,
@@ -363,8 +313,8 @@ interface StorageCell {
                 <p class="elsewhere" role="note">{{ t('story.storage.home.awayNote') }}</p>
                 }
                 } @else {
-                <!-- Only the limits the filter is showing: home storage is
-                     exactly "Base & garden", the other kinds are Kangaskhan's,
+                <!-- Only the limits the filter is showing: crafting can
+                     use both pools, furniture uses home storage,
                      and "Everything" counts both. -->
                 <h3 class="section">
                     {{ t('story.storage.vault') }}
@@ -608,6 +558,7 @@ interface StorageCell {
 
             .head-row {
                 display: flex;
+                flex-wrap: wrap;
                 align-items: center;
                 gap: 8px;
                 margin-bottom: 6px;
@@ -631,7 +582,8 @@ interface StorageCell {
             .filter {
                 display: flex;
                 align-items: center;
-                flex: 0 1 auto;
+                flex: 0 0 auto;
+                margin-bottom: 6px;
                 min-width: 0;
                 gap: 6px;
                 font-size: calc(11px * var(--ui-font-scale, 1));
@@ -639,7 +591,9 @@ interface StorageCell {
             }
 
             .filter-input {
-                flex: 0 1 auto;
+                flex: 1 1 auto;
+                max-width: 100%;
+                min-height: 24px;
                 min-width: 0;
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.25);
@@ -1082,7 +1036,7 @@ export class StorageDialogComponent {
      * the filter splits by KIND and not by the ten registry categories.
      */
     protected readonly kinds: readonly StorageKind[] =
-        this.scope === 'home' ? ['base'] : ['all', 'dungeon', 'held', 'base'];
+        this.scope === 'home' ? ['base', 'crafting', 'furniture'] : ['all', 'dungeon', 'held', 'crafting', 'furniture'];
     protected readonly kind = signal<StorageKind>(this.kinds[0]);
 
     protected t(key: string, params?: Record<string, string | number>): string {
@@ -1103,7 +1057,11 @@ export class StorageDialogComponent {
             case 'held':
                 return this.t('story.storage.filter.held');
             case 'base':
-                return this.t('story.storage.filter.base');
+                return this.t('story.storage.filter.home_all');
+            case 'crafting':
+                return this.t('story.storage.filter.crafting');
+            case 'furniture':
+                return this.t('story.storage.filter.furniture');
             default:
                 return this.t('story.storage.filter.all');
         }
@@ -1116,7 +1074,10 @@ export class StorageDialogComponent {
         // The cursor indexes the FILTERED list, so a narrower list must not
         // leave it pointing at something that is no longer there.
         this.cursor.set(0);
+        this.grid()?.pointTo(0);
         this.panelCell.set(null);
+        this.pickQty.set(1);
+        this.notice.set('');
     }
 
     /** Labels resolved once: the strip prints strings, not keys. */
@@ -1261,7 +1222,7 @@ export class StorageDialogComponent {
                 ? this.bag().map(row => ({ ...row, locked: false }))
                 : this.vaultCells();
         const kind = this.kind();
-        return kind === 'all' ? all : all.filter(cell => kindOf(cell.itemId) === kind);
+        return all.filter(cell => this.accepts(cell.itemId) && matchesStorageKind(cell.itemId, kind));
     });
 
     /** The bag's slots in use against its cap, the `capacity.bag` numbers. */
@@ -1273,7 +1234,8 @@ export class StorageDialogComponent {
     /** The vault header's counters: the limits the filter shows, in counter order. */
     protected readonly storageCounters = computed<StorageCounter[]>(() => {
         const usage = this.usage();
-        return POOLS_BY_KIND[this.kind()].map(pool => {
+        const pools = this.scope === 'home' ? ['home'] as const : storagePoolsForKind(this.kind());
+        return pools.map(pool => {
             const { used, cap, locked } = usage[pool];
             const params = { used, max: cap };
             return {
@@ -1354,6 +1316,9 @@ export class StorageDialogComponent {
     }
 
     protected emptyMessage(): string {
+        if (this.kind() !== 'all' && this.kind() !== 'base') {
+            return this.t('story.storage.filter.empty', { kind: this.kindLabel(this.kind()) });
+        }
         return this.t(this.side() === 'bag' ? this.voice.bagEmpty : this.voice.vaultEmpty);
     }
 

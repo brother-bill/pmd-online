@@ -2711,7 +2711,7 @@
                 "refused_release": "The Guild Register refused a pending release (HTTP {{status}}), so it has been taken off the queue. Your local Pokémon are unchanged."
             },
             "title": "Team & Guild Register",
-            "tabs_label": "Team desk sections",
+            "tabs_label": "Registration filter",
             "tab": {
                 "team": "Team",
                 "register": "Register"
@@ -2783,7 +2783,7 @@
                 "species": "Species",
                 "type": "Type",
                 "seal": "Seal",
-                "seal_any": "Any",
+                "seal_any": "All",
                 "seal_registered": "Registered",
                 "seal_unregistered": "Unregistered",
                 "origin": "Origin",
@@ -5005,11 +5005,15 @@
             "deposit-all": "Deposit all ×{{count}}",
             "deposit-all-aria": "Deposit all {{count}} {{item}}",
             "filter": {
+                "empty": "{{kind}}: no matching items.",
                 "label": "Show",
                 "all": "Everything",
                 "dungeon": "Dungeon items",
                 "held": "Held items",
-                "base": "Base & garden"
+                "base": "Base & garden",
+                "home_all": "All home",
+                "crafting": "Crafting materials & tools",
+                "furniture": "Home furniture & garden"
             },
             "withdraw": "Withdraw",
             "withdraw-one": "Withdraw one {{item}}",
