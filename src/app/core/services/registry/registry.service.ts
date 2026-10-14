@@ -1,5 +1,9 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import {
+    AttestationResponseSchema,
+    PMD_REGISTRY_PUBLIC_KEY,
+    type AttestationCheck,
+    type AttestationPayload,
     MintResponseSchema,
     ReleaseResponseSchema,
     type PrizeSource,
@@ -18,13 +22,7 @@ import {
     pruneRunReports,
     queuesDiffer,
 } from '../../../shared/lib/registry/registry-queue';
-import {
-    REGISTRY_PUBLIC_KEY_SPKI_B64,
-    importAttestationKey,
-    isAttestationFresh,
-    isAttestationPayload,
-    verifyAttestation,
-} from '../../../shared/lib/registry/attestation';
+import { verifyAttestation } from '../../../shared/lib/registry/attestation';
 import type {
     PendingPrize,
     QueuedRegistration,
@@ -33,6 +31,12 @@ import type {
     SignedAttestation,
 } from '../../../shared/lib/registry/registry-types';
 import type { PmdRosterEntry, RosterOrigin } from '../database/database.service';
+
+/** Published contract key; injectable so regressions use ephemeral keys only. */
+export const REGISTRY_ATTESTATION_PUBLIC_KEY = new InjectionToken<string>(
+    'REGISTRY_ATTESTATION_PUBLIC_KEY',
+    { providedIn: 'root', factory: () => PMD_REGISTRY_PUBLIC_KEY },
+);
 
 /**
  * The prize rule a held prize from before `PendingPrize.prizeSource` existed
@@ -87,7 +91,7 @@ interface WriteResult<T> {
 const RETRYABLE_CLIENT_STATUSES: ReadonlySet<number> = new Set([401, 403, 408, 425, 429]);
 
 /**
- * Reads a registry WRITE makes stale — the attestation counts sealed Pokémon,
+ * Reads a registry WRITE makes stale — the attestation lists sealed Pokémon,
  * so a mint or a release changes it. Nothing else in the shared read cache
  * (the Post's listings, the player's alias) is affected, and dropping those
  * too meant re-fetching them out of the same budget the write had just spent.
@@ -155,7 +159,12 @@ export class RegistryService {
         });
     }
 
-    private verifyKey: Promise<CryptoKey | null> | null = null;
+    private readonly attestationPublicKey = inject(REGISTRY_ATTESTATION_PUBLIC_KEY);
+    private readonly _attestationPayload = signal<AttestationPayload | null>(null);
+    /** Only the payload returned by canonical signature verification. */
+    readonly attestationPayload = this._attestationPayload.asReadonly();
+    private readonly _attestationRejection = signal<Extract<AttestationCheck, { ok: false }>['reason'] | null>(null);
+    readonly attestationRejection = this._attestationRejection.asReadonly();
     private syncInFlight: Promise<void> | null = null;
     private attestationInFlight: Promise<SignedAttestation | null> | null = null;
 
@@ -754,6 +763,7 @@ export class RegistryService {
             .catch(() => {
                 // An unavailable local save must not reject into the hub either.
                 this._attestation.set(null);
+                this._attestationPayload.set(null);
                 return null;
             })
             .finally(() => { this.attestationInFlight = null; });
@@ -773,40 +783,48 @@ export class RegistryService {
         // against the read budget on every single visit.
         if (Date.now() < this.nextAttestationFetchAt) {
             this._attestation.set(null);
+            this._attestationPayload.set(null);
             return null;
         }
-        const res = await this.read<SignedAttestation>('/pmd/registry/attestation');
-        if (!res || !(await this.verifyPeerAttestation(res.payload, res.sig))) {
+        const res = await this.read<unknown>('/pmd/registry/attestation');
+        const verified = await this.checkAttestation(res);
+        if (!verified) {
             this.nextAttestationFetchAt = Date.now() + REGISTRY.attestationRetryMs;
             this._attestation.set(null);
+            this._attestationPayload.set(null);
             return null;
         }
         this.nextAttestationFetchAt = 0;
-        await this.save.updateTownRecords({ attestation: res });
-        this._attestation.set(res);
-        return res;
+        await this.save.updateTownRecords({ attestation: verified });
+        this._attestation.set(verified);
+        return verified;
     }
 
     /** The cached attestation if it is still fresh AND still verifies. */
     private async cachedAttestation(): Promise<SignedAttestation | null> {
         const stored = (await this.save.getTownRecords()).attestation;
-        if (!stored || !isAttestationPayload(stored.payload)) return null;
-        if (!isAttestationFresh(stored.payload)) return null;
-        return (await this.verifyPeerAttestation(stored.payload, stored.sig)) ? stored : null;
+        return stored ? this.checkAttestation(stored) : null;
+    }
+
+    private async checkAttestation(response: unknown): Promise<SignedAttestation | null> {
+        const result = await verifyAttestation(response, this.attestationPublicKey);
+        this._attestationRejection.set(result.ok ? null : result.reason);
+        this._attestationPayload.set(result.ok ? result.payload : null);
+        return result.ok ? AttestationResponseSchema.parse(response) : null;
     }
 
     /**
-     * Verify an attestation a PEER handed us (T5b's lobby is the caller).
-     *
-     * MP-1: a pass gates a match and nothing else — it never writes a roster
-     * entry, an item or an unlock into this save.
+     * Verify peer bytes and return ONLY the signed, schema-parsed roster.
+     * No local registered flag, username or unsigned fields are proof.
+     * MP-1: this check never writes a roster entry, item or unlock.
      */
+    checkPeerAttestation(payload: unknown, sig: string): Promise<AttestationCheck> {
+        return verifyAttestation({ payload, sig }, this.attestationPublicKey);
+    }
+
+    /** Compatibility predicate for match callers; use checkPeerAttestation for the roster. */
     async verifyPeerAttestation(payload: unknown, sig: string): Promise<boolean> {
-        if (!isAttestationPayload(payload)) return false;
-        const subtle = globalThis.crypto?.subtle;
-        if (!subtle) return false;
-        this.verifyKey ??= importAttestationKey(REGISTRY_PUBLIC_KEY_SPKI_B64, subtle);
-        return verifyAttestation({ payload, sig }, await this.verifyKey, subtle);
+        return (await this.checkPeerAttestation(payload, sig)).ok;
     }
 
     /** Presence flag (doc 28 §2): 1 = this player's leader wears the seal. */

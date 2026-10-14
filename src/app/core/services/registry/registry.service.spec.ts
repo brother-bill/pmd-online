@@ -1,6 +1,6 @@
-import type { RegisteredPokemon } from '@singularity/pmd-contracts';
+import { attestationBytes, toBase64, type AttestationPayload, type RegisteredPokemon } from '@singularity/pmd-contracts';
 import { TestBed } from '@angular/core/testing';
-import { RegistryService } from './registry.service';
+import { RegistryService, REGISTRY_ATTESTATION_PUBLIC_KEY } from './registry.service';
 import { MarketService } from '../market/market.service';
 import { SaveService } from '../save/save.service';
 import { DatabaseService } from '../database/database.service';
@@ -129,7 +129,7 @@ function fakeRegister() {
     };
 }
 
-function setup(roster: PmdRosterEntry[], opts: { signedIn?: boolean } = {}) {
+function setup(roster: PmdRosterEntry[], opts: { signedIn?: boolean; attestationKey?: string } = {}) {
     const collections = {
         pmdRoster: new FakeCollection<PmdRosterEntry & Record<string, unknown>>(
             'id',
@@ -145,6 +145,7 @@ function setup(roster: PmdRosterEntry[], opts: { signedIn?: boolean } = {}) {
     };
     TestBed.configureTestingModule({
         providers: [
+            { provide: REGISTRY_ATTESTATION_PUBLIC_KEY, useValue: opts.attestationKey ?? '' },
             {
                 provide: DatabaseService,
                 useValue: { collections: async () => collections, listRunStates: async () => [] },
@@ -687,6 +688,69 @@ describe('RegistryService — attestation (doc 28 §7)', () => {
             ),
         ).toBe(false);
         expect(await registry.verifyPeerAttestation({ nonsense: true }, 'x')).toBe(false);
+    });
+
+    it('reports the missing published key explicitly', async () => {
+        const { registry } = setup([]);
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
+        await registry.refreshAttestation();
+        expect(registry.attestationRejection()).toBe('no-key');
+        expect(registry.attestationPayload()).toBeNull();
+    });
+
+    it('caches exact Ed25519 bytes, returns the signed roster, and survives outage without progression writes', async () => {
+        const pair = await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
+        const attestationKey = toBase64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
+        const body: AttestationPayload = {
+            user: 42, teamName: 'Server Team', rankTier: 2,
+            issuedAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 60_000).toISOString(),
+            pokemon: [{ id: 'server-id', species: 'Eevee', dexNo: 133, shiny: true,
+                mirrorHash: 'hash', level: 50, moves: ['Tackle'] }],
+        };
+        const sign = async (value: AttestationPayload) => {
+            const bytes = attestationBytes(value);
+            return { payload: toBase64(bytes), sig: toBase64(new Uint8Array(
+                await crypto.subtle.sign('Ed25519', pair.privateKey, bytes),
+            )) };
+        };
+        const response = await sign(body);
+        const fetchMock = vi.fn(async () => new Response(JSON.stringify(response)));
+        vi.stubGlobal('fetch', fetchMock);
+        const { registry, save, collections } = setup([entry({ registered: true })], { attestationKey });
+        const beforeRoster = structuredClone(collections.pmdRoster.rows);
+        const beforeProfile = structuredClone(collections.pmdProfile.rows);
+        // Old object caches are save-compatible but cannot prove any roster.
+        await save.updateTownRecords({ attestation: {
+            payload: { playerId: '42', registeredCount: 999 }, sig: 'old',
+        } as unknown as typeof response });
+        expect(await registry.refreshAttestation()).toEqual(response);
+        expect(registry.attestationPayload()).toEqual(body);
+        expect((await save.getTownRecords()).attestation).toEqual(response);
+        expect(await registry.checkPeerAttestation(response.payload, response.sig)).toEqual({ ok: true, payload: body });
+        expect(await registry.verifyPeerAttestation({ ...body, registeredCount: 999 }, response.sig)).toBe(false);
+        fetchMock.mockRejectedValue(new TypeError('offline'));
+        TestBed.inject(PmdReadService).invalidate();
+        expect(await registry.refreshAttestation()).toEqual(response);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        // A forged expired payload must fail signature checking before expiry.
+        const expired = { ...body, expiresAt: new Date(Date.now() - 1).toISOString() };
+        expect(await registry.checkPeerAttestation(toBase64(attestationBytes(expired)), response.sig))
+            .toEqual({ ok: false, reason: 'bad-signature' });
+        await save.updateTownRecords({ attestation: await sign(expired) });
+        expect(await registry.refreshAttestation()).toBeNull();
+        expect(registry.attestationRejection()).toBe('malformed');
+        expect(registry.hasAttestation()).toBe(false);
+        expect(registry.attestationPayload()).toBeNull();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        TestBed.inject(PmdReadService).invalidate();
+        await registry.refreshAttestation();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(collections.pmdRoster.rows).toEqual(beforeRoster);
+        expect(collections.pmdProfile.rows).toEqual(beforeProfile);
+        expect(collections.pmdBag.rows).toEqual([]);
+        expect(collections.pmdStorage.rows).toEqual([]);
+        expect(collections.pmdMissions.rows).toEqual([]);
     });
 
     it('shares attestation reads and respects the Post cooldown on hub re-entry', async () => {
