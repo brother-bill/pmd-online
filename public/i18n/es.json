@@ -557,6 +557,57 @@
             }
         },
         "act1": {
+            "tutorial": {
+                "plea": {
+                    "parent-arrival": "¡Por favor, que alguien me ayude! ¡Mi peque se ha metido en el Bosque Diminuto!",
+                    "parent-search": "Llamé una y otra vez, pero nadie respondió. No encontré el camino que había tomado.",
+                    "parent-worry": "Solo quería recoger unas flores. Ya tendría que haber vuelto a casa.",
+                    "parent-request": "¿Podéis traer a mi peque a casa? Esperaré aquí mismo.",
+                    "partner-ready": "El Bosque Diminuto está justo al otro lado de la entrada. Podemos buscar juntos.",
+                    "partner-reassure": "Iremos paso a paso. Quédate cerca de mí.",
+                    "choice": "¿Ir al Bosque Diminuto?",
+                    "choice-opt": {
+                        "go": "Vamos.",
+                        "later": "Un poco más tarde."
+                    }
+                },
+                "floor-entry": {
+                    "partner": "Ya estamos en el Bosque Diminuto. Busquemos a ese peque y volvamos todos a casa."
+                },
+                "tips": {
+                    "turns": "Nos movemos y luchamos por casillas: cada paso y cada movimiento es un turno. Piensa qué hacer antes de actuar.",
+                    "levels": "Los combates nos dan experiencia, y con suficiente subimos de nivel. También aumentan nuestras estadísticas, así que nos hacemos más fuertes.",
+                    "belly": "Caminar vacía la barriga, y con la barriga vacía pierdes salud. Come una Manzana antes de que pase.",
+                    "oran": "Una Baya Aranja recupera salud. Úsala si estás herido, antes de que el siguiente golpe te pille desprevenido.",
+                    "reviver": "Una Semilla Revivir puede levantarte si te debilitas. Guarda una en la bolsa por si un turno se complica.",
+                    "coop": "Cuando jugamos con otros, solo quienes están al alcance de un combate esperan los turnos de los demás. El resto puede caminar libremente.",
+                    "journal": "El Diario explica cómo reclutar compañeros y detalles más avanzados, como el CI. Podemos consultarlo cuando necesitemos un recordatorio.",
+                    "enemy-near": "Hay un enemigo cerca. Quédate conmigo y fíjate en qué casilla pisas."
+                },
+                "room": {
+                    "child-found": "¡Ah, hola! ¿Habéis venido a ayudarme a terminar?",
+                    "partner-question": "¿Terminar qué? Te están esperando en casa.",
+                    "child-task": "Estaba colocando estas hojas en círculo. Creo que las estaba contando.",
+                    "child-memory": "Pero no recuerdo haber empezado. ¿Era por la mañana cuando vine?",
+                    "hero": "Intentas recordar tu propia mañana. No te viene nada a la memoria.",
+                    "child-home": "Ahora quiero ir a casa. ¿Puedo dejar el círculo así?",
+                    "partner-home": "Claro que sí. Ven, volveremos contigo."
+                },
+                "return": {
+                    "placeholder": "¡Habéis traído a mi peque sano y salvo, gracias!",
+                    "parent-reunion": "¡Aquí estás! Déjame mirarte bien.",
+                    "child-apology": "Perdón por tardar tanto. No me di cuenta de que pasaba el tiempo.",
+                    "parent-relief": "Estás en casa, eso es lo que importa. Gracias a los dos por encontrar a mi peque.",
+                    "child-thanks": "Gracias por venir a buscarme. La próxima vez diré adónde voy.",
+                    "parent-thanks": "No olvidaré lo que habéis hecho hoy. Cuidaos vosotros también, por favor."
+                },
+                "retry": {
+                    "parent": "Me alegra que hayáis vuelto, pero mi peque sigue en el Bosque Diminuto. Por favor, volved a intentarlo cuando estéis listos."
+                },
+                "party-deferral": {
+                    "parent": "Ven a buscarme cuando estés por tu cuenta. Estaré esperando aquí."
+                }
+            },
             "awakening": {
                 "anthony": "Oye. ¿Te llamas Anthony?",
                 "anthony-opt": {

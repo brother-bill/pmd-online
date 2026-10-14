@@ -1,0 +1,64 @@
+/** Dialogue keys for the Tiny Woods tutorial rescue, grouped by scene and speaker. */
+export const TUTORIAL_LINES = {
+    plea: {
+        parentArrival: 'story.act1.tutorial.plea.parent-arrival',
+        parentSearch: 'story.act1.tutorial.plea.parent-search',
+        parentWorry: 'story.act1.tutorial.plea.parent-worry',
+        parentRequest: 'story.act1.tutorial.plea.parent-request',
+        partnerReady: 'story.act1.tutorial.plea.partner-ready',
+        partnerReassure: 'story.act1.tutorial.plea.partner-reassure',
+        choice: 'story.act1.tutorial.plea.choice',
+        choiceOptions: {
+            go: 'story.act1.tutorial.plea.choice-opt.go',
+            later: 'story.act1.tutorial.plea.choice-opt.later',
+        },
+    },
+    floorEntry: {
+        partner: 'story.act1.tutorial.floor-entry.partner',
+    },
+    room: {
+        childFound: 'story.act1.tutorial.room.child-found',
+        partnerQuestion: 'story.act1.tutorial.room.partner-question',
+        childTask: 'story.act1.tutorial.room.child-task',
+        childMemory: 'story.act1.tutorial.room.child-memory',
+        hero: 'story.act1.tutorial.room.hero',
+        childHome: 'story.act1.tutorial.room.child-home',
+        partnerHome: 'story.act1.tutorial.room.partner-home',
+    },
+    return: {
+        placeholder: 'story.act1.tutorial.return.placeholder',
+        parentReunion: 'story.act1.tutorial.return.parent-reunion',
+        childApology: 'story.act1.tutorial.return.child-apology',
+        parentRelief: 'story.act1.tutorial.return.parent-relief',
+        childThanks: 'story.act1.tutorial.return.child-thanks',
+        parentThanks: 'story.act1.tutorial.return.parent-thanks',
+    },
+    retry: {
+        parent: 'story.act1.tutorial.retry.parent',
+    },
+    partyDeferral: {
+        parent: 'story.act1.tutorial.party-deferral.parent',
+    },
+} as const;
+
+export type TutorialTipId =
+    | 'turns'
+    | 'levels'
+    | 'belly'
+    | 'oran'
+    | 'reviver'
+    | 'coop'
+    | 'journal'
+    | 'enemy-near';
+
+/** The coach emits these ids; each maps to one partner line. */
+export const TUTORIAL_TIPS: Record<TutorialTipId, string> = {
+    turns: 'story.act1.tutorial.tips.turns',
+    levels: 'story.act1.tutorial.tips.levels',
+    belly: 'story.act1.tutorial.tips.belly',
+    oran: 'story.act1.tutorial.tips.oran',
+    reviver: 'story.act1.tutorial.tips.reviver',
+    coop: 'story.act1.tutorial.tips.coop',
+    journal: 'story.act1.tutorial.tips.journal',
+    'enemy-near': 'story.act1.tutorial.tips.enemy-near',
+};
