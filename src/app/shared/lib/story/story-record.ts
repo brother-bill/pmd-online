@@ -7,16 +7,17 @@
  * schema version, a contracts change or an api-time redeploy.
  *
  * THE RULE THAT MAKES THIS SAFE (doc 35 §8): the campaign layer adds
- * SCHEDULING state, never TRUTH state. Whether a beat has happened is, and
- * stays, `beats['spine.<id>'] === true`. Nothing here can re-show a beat a
- * player has seen, because "seen" is not stored here at all.
+ * SCHEDULING state; beat truth stays in `beats['spine.<id>'] === true`.
+ * The explicit v3 legacy migration is the exception: it grandfathers the
+ * new optional tutorial for players who had already seen the awakening.
+ * No migration removes progress or re-shows a beat a player has seen.
  */
 import type { GateSnapshot } from '../progression/gate';
 import type { StoryCampaign } from './campaign';
 import { isCampaignComplete, isCampaignStarted } from './campaign';
 
-/** Bumped when the record's SHAPE changes, not when content is added. */
-export const STORY_RECORD_VERSION = 2;
+/** Bumped for shape changes or explicit legacy-save migrations. */
+export const STORY_RECORD_VERSION = 3;
 
 /** Per-campaign scheduling state. Every field is optional and defaults sanely. */
 export interface StoryCampaignState {
@@ -99,16 +100,9 @@ export function storyRecordVersion(raw: unknown): number {
 }
 
 /**
- * v1 → v2, on READ (doc 35 §8.1). Pure, idempotent and lossless:
- *
- *  - It spreads whatever it was handed, so fields this client has never heard
- *    of survive a round-trip through it (doc 35 §8.3).
- *  - A record already at or ABOVE this version is returned untouched — an
- *    older client must never migrate a newer record down.
- *  - It back-fills NOTHING about which beats have played. It does not need
- *    to: the beats are already in `beats`, and that is the only place the
- *    director looks. A save mid-Act-1 therefore needs no migration at all to
- *    keep its progress, which is the property that makes this safe.
+ * v1 → v2 adds scheduling; v2 → v3 grandfathers the tutorial on READ.
+ * Pure, idempotent and lossless: unknown fields survive, and a current or
+ * newer record never receives the legacy tutorial completion.
  *
  * `campaigns` and `stamp` are separated so that the stamping pass (which
  * needs a registry and a snapshot) is optional — a migration must be able to
@@ -117,6 +111,7 @@ export function storyRecordVersion(raw: unknown): number {
 export function migrateStoryRecord<T extends object>(raw: T | null | undefined): T & StoryRecordV2 {
     const source = (raw ?? {}) as Record<string, unknown>;
     const version = storyRecordVersion(source);
+    if (version > STORY_RECORD_VERSION) return source as T & StoryRecordV2;
     const base = {
         ...source,
         beats: asRecord<boolean>(source['beats']),
@@ -130,6 +125,9 @@ export function migrateStoryRecord<T extends object>(raw: T | null | undefined):
         base.v = version;
         base.campaigns = campaignsRecordOf(source);
         return base;
+    }
+    if (version < 3 && base.beats['spine.act1.awakening'] === true) {
+        base.beats['spine.act1.tutorial'] = true;
     }
     base.v = STORY_RECORD_VERSION;
     base.campaigns = campaignsRecordOf(source);

@@ -1,6 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from './save.service';
+import { PendingGrantStore } from '../grant/pending-grant.store';
+import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
+import { tiersCrossed } from '../../../shared/lib/dungeon/progression';
 import { DatabaseService } from '../database/database.service';
 import { StoryStateService } from '../story/story-state.service';
 import { FakeCollection } from '../database/database.testing';
@@ -151,6 +154,7 @@ function setup(seed: Partial<PmdProfile> | null = {}) {
         save: TestBed.inject(SaveService),
         story: TestBed.inject(StoryStateService),
         profiles,
+        collections,
         stored: () => profiles.rows[0] as unknown as PmdProfile | undefined,
     };
 }
@@ -348,5 +352,67 @@ describe('pmdProfile — two writers, one document', () => {
 
         expect(stored()!.money).toBe(150);
         expect(stored()!.teamName).toBe('Rescue Team!');
+    });
+});
+
+describe('story reward atomic receipt', () => {
+    const flag = 'tutorial-reward-paid';
+    it('a failed commit leaves no partial money/RP/latch and retry pays everything', async () => {
+        const { save, story, profiles, stored } = setup({ money: 7, rankPoints: 90 });
+        vi.spyOn(profiles, 'upsert').mockRejectedValueOnce(new Error('interrupted write'));
+        await expect(save.claimStoryReward(flag, 100, 20)).rejects.toThrow('interrupted write');
+        expect(stored()).toMatchObject({ money: 7, rankPoints: 90, storyFlags: {} });
+        vi.spyOn(TestBed.inject(PendingGrantStore), 'enqueue').mockResolvedValue('queued');
+        const crossed = tiersCrossed(90, 110);
+        await expect(save.claimStoryReward(flag, 100, 20)).resolves.toEqual({ claimed: true, crossed });
+        expect(stored()!.money).toBe(107 + crossed.reduce((sum, tier) => sum + tier.rewardMoney, 0));
+        expect(stored()!.rankPoints).toBe(110);
+        expect(stored()!.storyFlags[flag]).toBe(true);
+        await story.markBeat('act1.tutorial');
+        expect(await story.hasBeat('act1.tutorial')).toBe(true);
+        expect(stored()!.storyFlags[flag]).toBe(true);
+    });
+    it('concurrent claims and another payout preserve money/RP exactly once', async () => {
+        const { save, profiles, stored } = setup({ money: 7, rankPoints: 90 });
+        vi.spyOn(TestBed.inject(PendingGrantStore), 'enqueue').mockResolvedValue('queued');
+        const audit = vi.spyOn(TestBed.inject(UnlockLedgerStore), 'record').mockResolvedValue(undefined);
+        const result = await Promise.all([save.claimStoryReward(flag, 100, 20), save.claimStoryReward(flag, 100, 20), save.earnMoney(9)]);
+        expect(result.slice(0, 2).filter(value => typeof value === 'object' && value.claimed)).toHaveLength(1);
+        const crossed = tiersCrossed(90, 110);
+        expect(stored()!.money).toBe(116 + crossed.reduce((sum, tier) => sum + tier.rewardMoney, 0));
+        expect(stored()!.rankPoints).toBe(110);
+        expect(profiles.conflicts).toBe(0);
+        expect(audit).toHaveBeenCalledTimes(crossed.length);
+    });
+    it('a real rank-prize storage failure leaves the rescue retryable until a durable enqueue exists', async () => {
+        const { save, stored, collections } = setup({ rankPoints: 90 });
+        vi.spyOn(collections.pmdPendingGrants, 'insert').mockRejectedValueOnce(new Error('disk unavailable'));
+        await expect(save.claimStoryReward(flag, 100, 20)).rejects.toThrow('disk unavailable');
+        const paidMoney = stored()!.money;
+        await expect(save.claimStoryReward(flag, 100, 20)).resolves.toEqual({ claimed: false, crossed: [] });
+        expect(stored()!.money).toBe(paidMoney);
+        expect(stored()!.rankPoints).toBe(110);
+        const grants = await TestBed.inject(PendingGrantStore).queued();
+        const expected = tiersCrossed(90, 110).flatMap(tier => tier.rewardItems.map(item => `rank:${tier.tier}:${item.itemId}`));
+        expect(grants.map(item => item.id)).toEqual(expected);
+    });
+    it('reloaded paid receipt repairs rank prizes after enqueue interruption without paying or auditing again', async () => {
+        const { save, stored } = setup({ money: 7, rankPoints: 90 });
+        vi.spyOn(TestBed.inject(PendingGrantStore), 'enqueue').mockRejectedValueOnce(new Error('interrupted enqueue'));
+        await expect(save.claimStoryReward(flag, 100, 20)).rejects.toThrow('interrupted enqueue');
+        const paid = structuredClone(stored()!);
+        expect(paid.storyFlags[flag]).toBe(true);
+        TestBed.resetTestingModule();
+        // A later RP docking must not erase the original crossed-tier receipt.
+        const resumed = setup({ ...paid, rankPoints: 0 });
+        const enqueue = vi.spyOn(TestBed.inject(PendingGrantStore), 'enqueue').mockResolvedValue('queued');
+        const audit = vi.spyOn(TestBed.inject(UnlockLedgerStore), 'record').mockResolvedValue(undefined);
+        await expect(resumed.save.claimStoryReward(flag, 100, 20)).resolves.toEqual({ claimed: false, crossed: [] });
+        expect(resumed.stored()!.money).toBe(paid.money);
+        expect(resumed.stored()!.rankPoints).toBe(0);
+        expect(audit).not.toHaveBeenCalled();
+        for (const tier of tiersCrossed(90, 110)) for (const item of tier.rewardItems) {
+            expect(enqueue).toHaveBeenCalledWith({ id: `rank:${tier.tier}:${item.itemId}`, ...item, source: 'rank' });
+        }
     });
 });

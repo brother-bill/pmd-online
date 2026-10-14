@@ -36,15 +36,26 @@ describe('story record migration (doc 35 §8)', () => {
         expect(storyRecordVersion({ v: 2 })).toBe(2);
     });
 
-    it('migrates a mid-Act-1 save WITHOUT touching a single beat', () => {
+    it('grandfathers the tutorial without changing existing progress', () => {
         const migrated = migrateStoryRecord(V1_MID_ACT1);
         expect(migrated.v).toBe(STORY_RECORD_VERSION);
-        // The whole safety argument in one assertion: truth state is
-        // untouched, so a player mid-Act-1 can neither lose progress nor be
-        // re-shown a beat they have seen.
-        expect(migrated.beats).toEqual(V1_MID_ACT1.beats);
+        expect(migrated.beats).toEqual({ ...V1_MID_ACT1.beats, 'spine.act1.tutorial': true });
+        expect(V1_MID_ACT1.beats).not.toHaveProperty('spine.act1.tutorial');
         expect(migrated.choices).toEqual(V1_MID_ACT1.choices);
         expect(migrated.campaigns).toEqual(emptyCampaignsRecord());
+    });
+
+    it('migrates v2 only when awakening was already done', () => {
+        expect(migrateStoryRecord({ ...V1_MID_ACT1, v: 2 }).beats['spine.act1.tutorial']).toBe(true);
+        expect(migrateStoryRecord({ v: 2, beats: {} }).beats).toEqual({});
+        expect(migrateStoryRecord({ v: 2, beats: { 'spine.act1.awakening': false } }).beats)
+            .not.toHaveProperty('spine.act1.tutorial');
+    });
+
+    it('leaves the tutorial due for a new save after its first awakening write', () => {
+        const fresh = migrateStoryRecord(undefined);
+        fresh.beats['spine.act1.awakening'] = true;
+        expect(migrateStoryRecord(fresh).beats).not.toHaveProperty('spine.act1.tutorial');
     });
 
     it('is idempotent', () => {
@@ -87,6 +98,7 @@ describe('story record migration (doc 35 §8)', () => {
             somethingNew: true,
         };
         const migrated = migrateStoryRecord(future);
+        expect(migrated).toEqual(future);
         expect(migrated.v).toBe(STORY_RECORD_VERSION + 5);
         expect(migrated.campaigns.byId['act1'].waiting?.['act1.lugia']).toBe(4);
         expect((migrated as unknown as { somethingNew: boolean }).somethingNew).toBe(true);
