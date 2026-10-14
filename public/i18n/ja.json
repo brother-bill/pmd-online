@@ -1,4 +1,18 @@
 {
+    "accountMethods": {
+        "title": "ログイン方法",
+        "linkGoogle": "Googleを連携",
+        "linkTwitch": "Twitchを連携",
+        "unlink": "{{provider}}の連携を解除",
+        "confirmTitle": "{{provider}}の連携を解除しますか？",
+        "confirmBody": "{{provider}}ではログインできなくなります。他のログイン方法の連携は維持されます。",
+        "lastIdentity": "アカウントにアクセスするため、ログイン方法を少なくとも1つ残してください。",
+        "pokemonAway": "Twitchの連携を解除する前に、旅するポケモンをすべてbrobotに戻してください。PMDにいるポケモンが帰るにはこの連携が必要です。",
+        "unlinked": "{{provider}}の連携を解除しました。",
+        "unavailable": "変更はありません。サービスに接続できませんでした。後でもう一度お試しください。",
+        "unknown": "今はログイン方法を確認できません。接続後にもう一度お試しください。",
+        "signedOut": "ログイン方法を管理するにはログインしてください。"
+    },
     "authSignIn": {
         "label": "アカウントとクラウドセーブ",
         "title": "アカウント",
