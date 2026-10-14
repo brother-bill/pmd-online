@@ -285,6 +285,8 @@ describe('Settings private sign-in methods', () => {
     const settle = async (): Promise<void> => {
         TestBed.tick();
         await TestBed.inject(ApplicationRef).whenStable();
+        TestBed.tick();
+        await TestBed.inject(ApplicationRef).whenStable();
     };
     const unlinkButtons = (): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>('.identity-list button')];
     const linkButton = (provider: string): HTMLButtonElement | undefined => [...document.querySelectorAll<HTMLButtonElement>('app-audio-settings-dialog button')]
@@ -293,6 +295,8 @@ describe('Settings private sign-in methods', () => {
     beforeEach(async () => {
         events = new Subject();
         configureSettings(vi.fn(), events);
+        // CDK's focus trap checks actual box dimensions; jsdom has no layout.
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
         account = { isSignedIn: signal(true), user: signal({ id: 7, email: 'private@example.com' }),
             identities: signal<readonly AuthIdentity[] | null>([google, twitch]), twitchLink: signal(null),
             googleLinkAvailable: signal(true), twitchAvailable: signal(true), loadAuthProviders: vi.fn(async () => undefined),
@@ -424,6 +428,14 @@ describe('Settings private sign-in methods', () => {
         expect(document.activeElement?.id).toBe('signin-methods-title');
         expect(document.querySelector('app-audio-settings-dialog .chat-hint[role=status]')?.textContent).toContain('Twitch unlinked.');
         expect(unlinkButtons()[0].disabled).toBe(true);
+    });
+
+    it('does not schedule focus or unlink after Settings closes during confirmation', async () => {
+        unlinkButtons()[1].click();
+        await settle();
+        dialogs.closeAll();
+        await settle();
+        expect(account.unlinkProvider).not.toHaveBeenCalled();
     });
 
     it('does not unlink a different account after replacement while confirmation is open', async () => {

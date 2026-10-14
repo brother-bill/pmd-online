@@ -374,7 +374,7 @@ describe('PmdAuthService private sign-in methods', () => {
         http.expectOne('/api/auth/providers').flush({ google: true, twitch: true, browserBearerSignin: true });
         await loading;
         const linking = auth.linkGoogle();
-        const request = await vi.waitFor(() => http.expectOne('/api/auth/google/link'));
+        const request = await vi.waitFor(() => http.expectOne(request => request.url === '/api/auth/google/link'));
         auth.signOut();
         request.flush({ url: 'https://accounts.google.com/o/oauth2/v2/auth?state=proof' });
         await linking;

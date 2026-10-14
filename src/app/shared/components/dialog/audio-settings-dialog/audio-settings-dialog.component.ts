@@ -1,5 +1,5 @@
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
@@ -456,6 +456,7 @@ export class AudioSettingsDialogComponent {
     private readonly injector = inject(Injector);
     private readonly dialogs = inject(DialogService);
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly destroyRef = inject(DestroyRef);
     protected readonly unlinking = signal(false);
     protected readonly accountBusy = computed(() => this.linking() || this.unlinking());
 
@@ -486,8 +487,9 @@ export class AudioSettingsDialogComponent {
                 confirmLabel: this.providerText('accountMethods.unlink', provider),
                 cancelLabel: this.t('authSignIn.cancel'), defaultTo: 'cancel',
             });
-            if (!confirmed || identities !== this.auth.identities()) return;
+            if (this.destroyRef.destroyed || !confirmed || identities !== this.auth.identities()) return;
             const result = await this.auth.unlinkProvider(provider);
+            if (this.destroyRef.destroyed) return;
             switch (result) {
                 case 'unlinked': this.linkNotice.set(this.providerText('accountMethods.unlinked', provider)); break;
                 case 'last_identity': this.linkNotice.set(this.t('accountMethods.lastIdentity')); break;
@@ -498,7 +500,7 @@ export class AudioSettingsDialogComponent {
         } finally {
             this.unlinking.set(false);
             // CDK restores the trigger on cancel/refusal; successful unlink removes it.
-            afterNextRender(() => {
+            if (!this.destroyRef.destroyed) afterNextRender(() => {
                 if (!trigger.isConnected) this.element.nativeElement.querySelector<HTMLElement>('#signin-methods-title')?.focus();
             }, { injector: this.injector });
         }
