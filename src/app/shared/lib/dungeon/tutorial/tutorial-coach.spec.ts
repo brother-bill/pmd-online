@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import { TUTORIAL_TIPS } from '../../../config/tutorial-lines';
+import type { TutorialTipId } from '../../../config/tutorial-lines';
+import { TutorialCoach } from './tutorial-coach';
+import type { TutorialSnapshot } from './tutorial-coach';
+
+function snapshot(overrides: Partial<TutorialSnapshot> = {}): TutorialSnapshot {
+    return {
+        turn: 0, leaderLevel: 5, enemiesNear: 0, belly: 100, bellyMax: 100,
+        hpRatio: 1, floor: 1, onStairsRoom: false, ...overrides,
+    };
+}
+
+function permutations<T>(values: readonly T[]): T[][] {
+    if (!values.length) return [[]];
+    return values.flatMap((value, index) =>
+        permutations(values.filter((_, other) => other !== index)).map(rest => [value, ...rest]),
+    );
+}
+
+describe('TutorialCoach', () => {
+    it('queues simultaneous candidates in fixed priority and keeps every candidate across floors', () => {
+        const coach = new TutorialCoach();
+        coach.pickedUp('reviver_seed');
+        coach.pickedUp('oran_berry');
+        coach.pickedUp('apple_red');
+        coach.observe(snapshot({ enemiesNear: 1 }));
+        coach.observe(snapshot({ enemiesNear: 0, leaderLevel: 6, onStairsRoom: true }));
+        const expected: TutorialTipId[] = ['turns', 'enemy-near', 'levels', 'belly', 'oran', 'reviver', 'coop', 'journal'];
+        for (let turn = 0; turn < expected.length; turn++) {
+            coach.observe(snapshot({ turn, leaderLevel: 6, floor: turn + 1 }));
+            expect(coach.next()).toBe(expected[turn]);
+            expect(coach.next()).toBeNull();
+            coach.pickedUp('apple_red');
+            coach.observe(snapshot({ turn, leaderLevel: 6, floor: turn + 1 }));
+            expect(coach.next()).toBeNull();
+        }
+        expect(coach.firedTips()).toEqual(expected);
+        coach.observe(snapshot({ turn: 8, enemiesNear: 2, leaderLevel: 7, onStairsRoom: true }));
+        coach.pickedUp('oran_berry');
+        coach.pickedUp('reviver_seed');
+        expect(coach.next()).toBeNull();
+    });
+
+    it('waits for an observation, ignores unrelated pickups and does not spend empty turns', () => {
+        const coach = new TutorialCoach();
+        coach.pickedUp('money');
+        expect(coach.next()).toBeNull();
+        coach.observe(snapshot());
+        expect(coach.next()).toBe('turns');
+        coach.observe(snapshot({ turn: 1, belly: 0, hpRatio: 0.1 }));
+        expect(coach.next()).toBeNull();
+        coach.pickedUp('apple_red');
+        expect(coach.next()).toBe('belly');
+        expect(coach.next()).toBeNull();
+    });
+
+    it('detects a level increase from the initial observation rather than a hardcoded starter level', () => {
+        const coach = new TutorialCoach();
+        coach.observe(snapshot({ leaderLevel: 20 }));
+        expect(coach.next()).toBe('turns');
+        coach.observe(snapshot({ turn: 1, leaderLevel: 20 }));
+        expect(coach.next()).toBeNull();
+        coach.observe(snapshot({ turn: 2, leaderLevel: 21 }));
+        expect(coach.next()).toBe('levels');
+    });
+
+    it('offers coop on the first turn after a fight clears, including a same-turn clear', () => {
+        for (const clearTurn of [1, 2]) {
+            const coach = new TutorialCoach();
+            coach.observe(snapshot());
+            coach.next();
+            coach.observe(snapshot({ turn: 1, enemiesNear: 1 }));
+            expect(coach.next()).toBe('enemy-near');
+            coach.observe(snapshot({ turn: clearTurn }));
+            if (clearTurn === 1) expect(coach.next()).toBeNull();
+            coach.observe(snapshot({ turn: 2 }));
+            expect(coach.next()).toBe('coop');
+        }
+    });
+
+    it('fires every tip exactly once for every pickup, fight, level and stairs ordering, deterministically', () => {
+        const events = ['apple_red', 'oran_berry', 'reviver_seed', 'fight', 'clear', 'level', 'stairs'] as const;
+        for (const order of permutations(events)) {
+            if (order.indexOf('fight') > order.indexOf('clear')) continue;
+            const replay = (): readonly TutorialTipId[] => {
+                const coach = new TutorialCoach();
+                const state = snapshot();
+                coach.observe(state);
+                expect(coach.next()).toBe('turns');
+                for (const event of order) {
+                    state.turn++;
+                    switch (event) {
+                        case 'fight': state.enemiesNear = 2; break;
+                        case 'clear': state.enemiesNear = 0; break;
+                        case 'level': state.leaderLevel++; break;
+                        case 'stairs': state.onStairsRoom = true; break;
+                        default: coach.pickedUp(event); coach.pickedUp(event);
+                    }
+                    coach.observe(state);
+                    coach.next();
+                    expect(coach.next()).toBeNull();
+                }
+                for (let extra = 0; extra < 8; extra++) {
+                    state.turn++;
+                    coach.observe(state);
+                    coach.next();
+                    expect(coach.next()).toBeNull();
+                }
+                const fired = coach.firedTips();
+                expect([...fired].sort()).toEqual(Object.keys(TUTORIAL_TIPS).sort());
+                expect(new Set(fired).size).toBe(fired.length);
+                for (const tip of fired) expect(TUTORIAL_TIPS[tip]).toMatch(/^story\.act1\.tutorial\.tips\./);
+                return fired;
+            };
+            expect(replay()).toEqual(replay());
+        }
+    });
+
+    it('returns a detached fired record and keeps runs independent', () => {
+        const coach = new TutorialCoach();
+        coach.observe(snapshot());
+        coach.next();
+        const record = coach.firedTips();
+        coach.observe(snapshot({ turn: 1, onStairsRoom: true }));
+        expect(coach.next()).toBe('journal');
+        expect(record).toEqual(['turns']);
+        const other = new TutorialCoach();
+        other.observe(snapshot());
+        expect(other.next()).toBe('turns');
+    });
+});
