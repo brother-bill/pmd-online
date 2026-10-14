@@ -3,12 +3,15 @@ import { HUB_ENTRY_BEATS, enterRoad, waitForFloor } from '../helpers/boot';
 import { takeTurn } from '../helpers/dungeon-turn';
 import { nextFrame, walkIntoExit } from '../helpers/walk';
 import { TUTORIAL_REWARD } from '../../src/app/shared/config/tutorial.config';
+import { getItemDef } from '../../src/app/shared/config/item-registry';
 import type { Page } from '@playwright/test';
 
 async function readStory(page: Page): Promise<void> {
     const box = page.locator('app-story-text-dialog');
     for (let line = 0; line < 100 && await box.isVisible(); line++) {
-        await page.keyboard.press('Enter');
+        const advance = box.getByRole('button', { name: 'Continue', exact: true });
+        await expect(advance).toHaveClass(/ready/);
+        await advance.click();
         await nextFrame(page);
     }
     await expect(box).toBeHidden();
@@ -58,13 +61,12 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
     const dialog = page.locator('app-story-text-dialog');
     await expect(dialog).toBeVisible();
     const go = page.getByRole('button', { name: "Let's go.", exact: true });
-    await expect(async () => {
-        if (!(await go.isVisible())) {
-            await page.keyboard.press('Enter');
-            await nextFrame(page);
-        }
-        await expect(go).toBeVisible();
-    }).toPass();
+    for (let line = 0; line < 6; line++) {
+        const advance = dialog.getByRole('button', { name: 'Continue', exact: true });
+        await expect(advance).toHaveClass(/ready/);
+        await advance.click();
+    }
+    await expect(go).toBeVisible();
     await go.click();
     await waitForFloor(page, false);
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.plan?.items.length)).toBe(3);
@@ -102,10 +104,33 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
     await takeTurn(page, () => page.keyboard.press('ArrowRight'));
     await takeTurn(page, () => page.keyboard.press('ArrowRight'));
     await expect(dialog).toBeVisible();
-    await readStory(page);
+    // Stop at the room's last line so this reader cannot consume the hub thanks.
+    for (let line = 0; line < 7; line++) {
+        const advance = dialog.getByRole('button', { name: 'Continue', exact: true });
+        await expect(advance).toHaveClass(/ready/);
+        await advance.click();
+    }
     await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene');
     await expect(dialog).toBeVisible();
-    await readStory(page);
+    // Both staged thankers speak before any of the five paid rewards.
+    for (let line = 0; line < 5; line++) {
+        expect(await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'])).not.toBe(true);
+        const advance = dialog.getByRole('button', { name: 'Continue', exact: true });
+        await expect(advance).toHaveClass(/ready/);
+        await advance.click();
+    }
+    const handouts = [
+        `${TUTORIAL_REWARD.money} Poké`, `${TUTORIAL_REWARD.rp} rank points`,
+        ...TUTORIAL_REWARD.materials.map(material => `${getItemDef(material.itemId)!.name} x${material.qty}`),
+    ];
+    for (const reward of handouts) {
+        await expect(dialog).toContainText(reward);
+        expect(await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'])).not.toBe(true);
+        const accept = dialog.getByRole('button', { name: 'Continue', exact: true });
+        await expect(accept).toHaveClass(/ready/);
+        await accept.click();
+    }
+    await expect(dialog).toBeHidden();
     await expect.poll(() => page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'])).toBe(true);
     const result = await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;
