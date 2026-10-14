@@ -130,26 +130,32 @@ for (const side of ['Moltres', 'Zapdos'] as const) {
         await enterBossFloor(page, 'mt-blaze', 2962);
         const box = page.locator('app-story-text-dialog');
         const option = box.getByRole('button', { name: new RegExp(`${side}$`) });
-        // A press finishes typing or advances one line. The box's own state
-        // acknowledges it; there is no clock-based pause between inputs.
-        for (let presses = 0; presses < 24 && !(await option.isVisible()); presses++) {
-            const before = await box.textContent();
-            await page.keyboard.press('Enter');
+        // Wait for the current line to finish, then use its own Continue
+        // button. Enter belongs to the focused reply once choices appear and
+        // can select Moltres between a visibility check and the next keypress.
+        const advance = box.getByRole('button', { name: 'Continue', exact: true });
+        for (let lines = 0; lines < 24; lines++) {
             await expect.poll(async () =>
-                await option.isVisible() || (await box.textContent()) !== before,
+                await option.isVisible() || await advance.evaluateAll(buttons =>
+                    buttons.some(button => button.classList.contains('ready')),
+                ),
             ).toBeTruthy();
+            if (await option.isVisible()) break;
+            await advance.click();
         }
         await expect(option).toBeVisible();
         await option.click();
         await expect.poll(async () => page.evaluate(async () =>
             (window as any).__pmdTestApi.getStoryRecord(),
         )).toMatchObject({ choices: { 'spine.mt-blaze-quarrel': side.toLowerCase() } });
-        for (let presses = 0; presses < 16 && await box.isVisible(); presses++) {
-            const before = await box.textContent();
-            await page.keyboard.press('Enter');
+        for (let lines = 0; lines < 16 && await box.isVisible(); lines++) {
             await expect.poll(async () =>
-                !(await box.isVisible()) || (await box.textContent()) !== before,
+                !(await box.isVisible()) || await advance.evaluateAll(buttons =>
+                    buttons.some(button => button.classList.contains('ready')),
+                ),
             ).toBeTruthy();
+            if (!(await box.isVisible())) break;
+            await advance.click();
         }
         await expect(box).toBeHidden();
         await page.waitForFunction(() => {
