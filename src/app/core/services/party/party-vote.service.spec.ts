@@ -3,7 +3,7 @@ import { createEnvironmentInjector, EnvironmentInjector, runInInjectionContext }
 import type { joinRoom } from 'trystero';
 import type { Mock } from 'vitest';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
-import { PartyVoteService, PartyVoteCancelledError } from './party-vote.service';
+import { PartyVoteService, PartyVoteCancelledError, PartyVoteUnsupportedError } from './party-vote.service';
 import { SaveService } from '../save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { VoteResult } from '../../../shared/lib/multiplayer/party-vote';
@@ -119,6 +119,41 @@ describe('PartyVoteService broadcast mesh', () => {
             await sessions[i].leaveParty();
         } };
     }
+    function legacyPresence(bus: ReturnType<typeof partyBus>, peer: number): void {
+        const raw = { ...sessions[peer].localPresence() };
+        delete raw.partyVoteVersion;
+        for (const room of bus.rooms) if (room.peerId !== sessions[peer].selfId) {
+            room.actions.get('presence')?.onMessage?.(raw, { peerId: sessions[peer].selfId });
+        }
+    }
+    it('refuses an old host or mixed unsupported voter before opening a timed vote', async () => {
+        const { bus, run } = await mesh(3);
+        expect(sessions.every(session => session.supportsPartyVotes())).toBe(true);
+        legacyPresence(bus, 0);
+        expect(sessions[1].supportsPartyVotes()).toBe(false);
+        await expect(run(1, new Promise(() => {}))).rejects.toBeInstanceOf(PartyVoteUnsupportedError);
+        legacyPresence(bus, 2);
+        await expect(run(0, new Promise(() => {}))).rejects.toBeInstanceOf(PartyVoteUnsupportedError);
+    });
+    it('cancels an active choice on capability loss, then allows a real vote after that peer departs', async () => {
+        const { bus, run, leave } = await mesh(3);
+        const first = run(0, new Promise(() => {}));
+        const second = run(1, new Promise(() => {}));
+        const rejected = Promise.all([
+            expect(first).rejects.toBeInstanceOf(PartyVoteUnsupportedError),
+            expect(second).rejects.toBeInstanceOf(PartyVoteUnsupportedError),
+        ]);
+        legacyPresence(bus, 2);
+        await vi.advanceTimersByTimeAsync(BALANCE.partyVoteRetryMs);
+        await rejected;
+        await leave(2);
+        expect(sessions[0].supportsPartyVotes()).toBe(true);
+        const a = run(0, Promise.resolve('fight'), 'after-departure');
+        const b = run(1, Promise.resolve('fight'), 'after-departure');
+        expect(await a).toMatchObject({ option: 'fight', reason: 'all-in' });
+        expect(await b).toEqual(await a);
+    });
+
     it('resolves seven choices plus one AFK abstention at the deadline', async () => {
         const { services, run } = await mesh();
         const interval = vi.spyOn(globalThis, 'setInterval');

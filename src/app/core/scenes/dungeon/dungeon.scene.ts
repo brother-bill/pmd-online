@@ -226,7 +226,7 @@ import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-ani
 import { itemThrowPath } from '../../../shared/lib/dungeon/turn-system/item-throw-path';
 import { bossCutsceneCast } from './boss-cutscene';
 import type { BossCutsceneContext, BossEncounterContext, BossEncounterState, BossPartyChoice, BossPassOptions, CutsceneActor } from './boss-cutscene';
-import { bossEncounterScript, bossFirstMetFlag, bossVisitFor } from '../../../shared/config/boss-encounters.config';
+import { bossEncounterScript, bossFirstMetFlag, bossVisitFor, GUARDIAN_TEMPLATE } from '../../../shared/config/boss-encounters.config';
 import type { BossEncounterScript, BossVisit } from '../../../shared/config/boss-encounters.config';
 import { GraypatchRoom, chooseGraypatchRoom } from './graypatch-room';
 import {
@@ -247,7 +247,7 @@ import { CraftingService } from '../../services/crafting/crafting.service';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { haulFor, haulGrantId } from '../../../shared/lib/crafting/material-haul';
 import { SyncService } from '../../services/sync/sync.service';
-import { PartyVoteService, PartyVoteCancelledError } from '../../services/party/party-vote.service';
+import { PartyVoteService, PartyVoteCancelledError, PartyVoteUnsupportedError } from '../../services/party/party-vote.service';
 import { PartySessionService } from '../../services/party/party-session.service';
 import type { StairsVotePayload } from '../../services/party/party-session.service';
 import { FloorSyncService } from '../../services/party/floor-sync.service';
@@ -10134,13 +10134,18 @@ export class DungeonScene extends BaseScene {
     }
 
     /** The encounter this boss floor plays (boss-encounters.config.ts). */
+    private supportsBossPartyChoices(): boolean {
+        return !this.session.isActive() ||
+            (this.run.partyVotesEnabled() && this.session.supportsPartyVotes());
+    }
+
     private async bossEncounterFor(
         ctx: BossEncounterContext,
     ): Promise<{ script: BossEncounterScript; visit: BossVisit }> {
         const visit = await this.bossVisit;
-        const storyGuardian = this.isStoryGuardianRun();
+        const storyGuardian = this.isStoryGuardianRun() && this.supportsBossPartyChoices();
         return {
-            script: bossEncounterScript(ctx.dungeonId, visit, { storyGuardian }),
+            script: bossEncounterScript(ctx.dungeonId, visit, { storyGuardian, storyState: this.storyState }),
             visit,
         };
     }
@@ -10775,11 +10780,14 @@ export class DungeonScene extends BaseScene {
             // StorySayService, not a dialog per batch: consecutive beats
             // reuse the box that is already open, so the panel and the
             // speaker's portrait never blink out between two sentences.
-            say: lines => {
+            say: async lines => {
+                if (!isActive()) throw new PartyVoteCancelledError();
                 // The boss scene frames around the box: measure it once it
                 // has settled, in case it is taller than assumed.
                 this.measureBossSceneBoxSoon();
-                return this.storySay.say(lines, { disableClose: true, ...STORY_DIALOG_BACKDROP });
+                const result = await this.storySay.say(lines, { disableClose: true, ...STORY_DIALOG_BACKDROP });
+                if (!isActive()) throw new PartyVoteCancelledError();
+                return result;
             },
             spawnLoneBoss: async pos => {
                 if (!isActive()) return null;
@@ -11358,7 +11366,20 @@ export class DungeonScene extends BaseScene {
             ]);
             try {
                 const { script } = await this.bossEncounterFor(ctx);
-                await script.intro(ctx);
+                try {
+                    await script.intro(ctx);
+                    if (script !== GUARDIAN_TEMPLATE && !this.supportsBossPartyChoices()) throw new PartyVoteUnsupportedError();
+                } catch (error) {
+                    if (!(error instanceof PartyVoteUnsupportedError) || ctx.isActive?.() === false) throw error;
+                    // A newly connected legacy peer plays the original combat encounter.
+                    // Discard presentation and partial votes; no ballot outcome is invented.
+                    this.storySay.close();
+                    this.cutsceneStage?.destroyAll();
+                    this.bossStandIns = [];
+                    this.bossPassedWithoutFight = false;
+                    this.run.setPartyVotesEnabled(false);
+                    await GUARDIAN_TEMPLATE.intro(ctx);
+                }
             } finally {
                 // Own the whole presentation cast, including a stand-in whose
                 // asset load finished late and an actor left by a failed beat.
@@ -11408,6 +11429,7 @@ export class DungeonScene extends BaseScene {
     }
 
     private async bossPartyChoice(choice: BossPartyChoice): Promise<string> {
+        if (!this.supportsBossPartyChoices()) throw new PartyVoteUnsupportedError();
         this.bossVoteVoters();
         const dungeonId = this.run.dungeon()!.id;
         const runId = this.run.runInstanceId();
@@ -11467,6 +11489,7 @@ export class DungeonScene extends BaseScene {
     /** Script selects the outcome; only the scene commits it after staging closes. */
     private async passBossWithoutFight(options: BossPassOptions = {}, isActive = () => true): Promise<void> {
         if (!isActive()) throw new PartyVoteCancelledError();
+        if (!this.supportsBossPartyChoices()) throw new PartyVoteUnsupportedError();
         if (!this.isStoryGuardianRun() || (await this.bossVisit) !== 'first') {
             throw new Error('Only a first story encounter may pass without fighting');
         }
@@ -11872,6 +11895,7 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        if (this.cutsceneActive) this.storySay.close();
         this.session.updateLocalStatus({ inCutscene: 0 });
         this.cutsceneActive = false;
         this.bossIntroActive = false;

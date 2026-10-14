@@ -89,16 +89,11 @@ export class StorySayService {
             return this.sayOneShot(lines, config);
         }
         const live = this.reusable(config) ? this.box : null;
-        let picks: StoryTextResult;
-        if (live) {
-            picks = await live.play(lines);
-        } else {
-            const box = this.reopen(config, lines);
-            // The fresh box already holds this batch (it came in through
-            // DIALOG_DATA), so it is waited on rather than told again.
-            picks = box ? await box.batch() : {};
-        }
-        this.scheduleClose();
+        const box = live ?? this.reopen(config, lines);
+        const owner = this.ref;
+        // A new visit can replace this box while an old batch is settling.
+        const picks = box ? await (live ? live.play(lines) : box.batch()) : {};
+        if (this.ref === owner) this.scheduleClose();
         return picks;
     }
 

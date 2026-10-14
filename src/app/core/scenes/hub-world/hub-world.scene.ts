@@ -2660,6 +2660,7 @@ export class HubWorldScene extends DistrictScene {
         this.run.setHostFirstClear(payload.hostFirstClear === true);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
+        this.run.setPartyVotesEnabled(!!payload.runId && payload.partyVoteVersion === 1);
         if (inProgress) this.run.setJoiningInProgress();
         void this.changeScene();
         return null;
