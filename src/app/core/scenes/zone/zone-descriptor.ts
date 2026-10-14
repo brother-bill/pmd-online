@@ -27,6 +27,7 @@ export function zoneDescriptor(
     overrides: Partial<Omit<DistrictDescriptor, 'zoom'>> = {},
 ): DistrictDescriptor {
     return {
+        lighting: {},
         key: Scenes.Zone,
         cacheKey: `zone-${row.slug}`,
         mapJson: `maps/zone-${row.slug}.json`,

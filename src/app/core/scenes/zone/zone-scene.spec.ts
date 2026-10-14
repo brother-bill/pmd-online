@@ -29,6 +29,14 @@ describe('zone scene descriptor', () => {
         expect(locationKeyFor('zone')).toBe('story.party.location.zone');
     });
 
+    it('enables the shared outdoor cycle and respects home lighting overrides', () => {
+        expect(zoneDescriptor(row).lighting).toEqual({});
+        const lighting = { alwaysDaytime: true };
+        expect(zoneDescriptor(row, { lighting }).lighting).toBe(lighting);
+        expect(zoneDescriptor(row, { lighting: undefined }).lighting).toBeUndefined();
+        expect(zoneDescriptor(row).ambience).toBeUndefined();
+    });
+
     it('pins zoom 4 for ordinary and home zones', () => {
         expect(ZONE_ZOOM).toBe(4);
         expect(zoneDescriptor(row).zoom).toBe(4);
