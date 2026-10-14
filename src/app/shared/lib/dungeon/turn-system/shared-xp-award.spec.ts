@@ -1,3 +1,4 @@
+import { TUTORIAL_FLOOR } from '../../../config/tutorial.config';
 import { vi } from 'vitest';
 
 // EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
@@ -373,5 +374,41 @@ describe('two clients, one enemy (owner scenario 2026-09-21)', () => {
         await deaf.apply(kill);
         await deaf.adopt(authoritative);
         expect(deaf.xp() - xpForLevel(LEADER_LEVEL)).toBe(expectedGain(LEADER_LEVEL, true));
+    });
+});
+
+
+describe('authored tutorial EXP without combat inflation', () => {
+    it('pays the two level-5 defeats through real level-up flow using the authored yield level', async () => {
+        const { engine, playerAdapter, store } = makeEngine();
+        playerAdapter.stats = createEntityStats('Pikachu', BALANCE.starterLevel);
+        playerAdapter.stats.xp = xpForLevel(BALANCE.starterLevel);
+        engine.setExperienceYieldLevel(BALANCE.tutorialExperienceLevel);
+        let expected = playerAdapter.stats.xp;
+        for (const def of TUTORIAL_FLOOR.enemies) {
+            const defeated = { ...makeQuarry(), speciesName: def.species,
+                stats: createEntityStats(def.species, def.level) };
+            const beforeLevel = playerAdapter.stats.level;
+            expected += xpYield(bstOf(def.species), BALANCE.tutorialExperienceLevel, beforeLevel);
+            await awardLocally(engine, playerAdapter, defeated);
+            expect(xpOf(playerAdapter)).toBe(expected);
+            expect(defeated.stats.level).toBe(BALANCE.starterLevel);
+        }
+        expect(playerAdapter.stats.level).toBeGreaterThanOrEqual(BALANCE.starterLevel + 1);
+        expect(store.addMessage).toHaveBeenCalledWith('dungeon.log.exp.level-up', expect.any(Object));
+    });
+
+    it('clears the authored reward override and honors the no-XP mode', async () => {
+        const { engine, playerAdapter } = makeEngine();
+        engine.setExperienceYieldLevel(BALANCE.tutorialExperienceLevel);
+        engine.setExperienceYieldLevel(undefined);
+        const before = xpOf(playerAdapter);
+        await awardLocally(engine, playerAdapter, makeQuarry());
+        expect(xpOf(playerAdapter)).toBe(before + expectedGain(LEADER_LEVEL, true));
+        engine.setXpDisabled(true);
+        engine.setExperienceYieldLevel(BALANCE.tutorialExperienceLevel);
+        const stopped = xpOf(playerAdapter);
+        await awardLocally(engine, playerAdapter, makeQuarry());
+        expect(xpOf(playerAdapter)).toBe(stopped);
     });
 });
