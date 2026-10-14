@@ -54,3 +54,16 @@ describe('tutorial rescue dialogue', () => {
         }
     });
 });
+
+
+describe('tutorial rank dialogue inventory provenance', () => {
+    it('lists the two real rank rows already consumed by the canonical payout scene', () => {
+        const source = readFileSync(join(nodeProcess?.cwd() ?? '', 'src/app/core/scenes/hub-world/hub-world.scene.ts'), 'utf8');
+        // The canonical scene already pays/announces these exact rows; no new dialogue is invented.
+        for (const [field, key] of Object.entries(TUTORIAL_LINES.rank)) {
+            expect(source.includes(`script.t('${key}'`) || source.includes(`script.t(TUTORIAL_LINES.rank.${field},`),
+                `real payout dialogue consumer for ${key}`).toBe(true);
+            expect(leafValues(TUTORIAL_LINES)).toContain(key);
+        }
+    });
+});
