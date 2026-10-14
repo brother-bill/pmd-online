@@ -17,7 +17,7 @@ describe('Rescue Team zone registry', () => {
     it('pins the staged manifest and the bytes of every painting', () => {
         const staging = 'docs/reference/zone-paintings/staging/';
         const staged: unknown = JSON.parse(readFileSync(`${staging}feature/zone/manifest.json`, 'utf8'));
-        expect((staged as { zones: unknown[] }).zones.slice(0, 69)).toEqual(MANIFEST.zones.slice(0, 69));
+        expect((staged as { zones: unknown[] }).zones).toEqual(MANIFEST.zones.slice(0, 69));
         for (const zone of MANIFEST.zones.slice(0, 69)) {
             const bytes = readFileSync(`${staging}${zone.image}`);
             expect(createHash('sha256').update(bytes).digest('hex')).toBe(zone.sha256);
@@ -32,6 +32,7 @@ describe('Rescue Team zone registry', () => {
     it('matches the real pipeline manifest row for row', () => {
         const manifest = CANONICAL;
         expect(manifest).not.toBeNull();
+        expect(parseZoneManifest(MANIFEST)).toEqual(manifest);
         expect(ZONE_REGISTRY).toBe(GENERATED_REGISTRY);
         expect(ZONE_REGISTRY.map(({ slug, name, group, kind }) => ({ slug, name, group, kind }))).toEqual(
             manifest!.zones.map(({ slug, name, group, kind }) => ({ slug, name, group, kind })),
