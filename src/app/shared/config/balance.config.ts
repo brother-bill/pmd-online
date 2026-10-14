@@ -112,6 +112,8 @@ const PARTY_MAX_PLAYERS = 8;
  * changing a value must never require another code edit.
  */
 export const BALANCE = {
+    /** Native zone paintings use an integer camera zoom, including homes. */
+    zoneZoom: 4,
     /** Outdoor lighting: local civil minutes; no simulated gameplay clock. */
     lighting: {
         derivedBudgetBytes: 32 * 1024 * 1024,

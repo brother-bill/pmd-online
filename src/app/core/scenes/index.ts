@@ -12,3 +12,4 @@ export * from './district/guild-grounds.scene';
 export * from './district/landing.scene';
 export * from './club/club.scene';
 export * from './preloader/preloader.scene';
+export * from './zone/zone.scene';
