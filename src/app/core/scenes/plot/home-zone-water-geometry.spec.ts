@@ -9,11 +9,12 @@ import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
 import { mapReach, STATION_RADIUS, type ObstacleFixture } from '../../../../testing/station-reach';
 import { rosterBodies, type SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getHouse } from '../../../shared/config/house-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { HOUSES, getHouse } from '../../../shared/config/house-registry';
 import { CELL_PX } from '../../../shared/lib/home/furniture-draw';
-import { exteriorSize } from '../../../shared/lib/home/placement';
+import { EXTERIOR_ID, exteriorSize, validatePlacement, type PlacedItem, type RoomLayout } from '../../../shared/lib/home/placement';
 import { readDistrictMap, type MapPoint } from '../district/district-map';
-import { blockedYardCells, yardOrigin } from './base-ground';
+import { blockedYardCells, houseArtBox, houseSolidBox, yardOrigin } from './base-ground';
 
 // These maps deliberately need no TerrainId registration. Integration owns the
 // picker/ambience; this guard reads the authored layers and their emitted copies.
@@ -78,6 +79,25 @@ describe.each(ZONES)('$slug home water geometry', zone => {
         }
     });
 
+    it('fits every shipped structure on dry ground including its doorway row', () => {
+        for (const house of HOUSES.filter(candidate => !candidate.awaitingArt)) {
+            const art = houseArtBox(door, house);
+            expect(art.x, house.id).toBeGreaterThanOrEqual(0);
+            expect(art.y, house.id).toBeGreaterThanOrEqual(0);
+            expect(art.x + art.w, house.id).toBeLessThanOrEqual(map.widthPx);
+            expect(art.y + art.h, house.id).toBeLessThanOrEqual(map.heightPx);
+            const solid = houseSolidBox(door, house);
+            const ground = { ...solid, h: solid.h + CELL_PX };
+            for (const collider of fixture.colliders) {
+                if (collider.kind !== 'rect') throw new Error('Expected native mask rectangles');
+                const overlap = ground.x < collider.x + collider.w &&
+                    ground.x + ground.w > collider.x && ground.y < collider.y + collider.h &&
+                    ground.y + ground.h > collider.y;
+                expect(overlap, `${house.id} ground against ${JSON.stringify(collider)}`).toBe(false);
+            }
+        }
+    });
+
     describe.each(rosterBodies(FRAMES as SpriteFrameSizes))('$label walker', body => {
         const reach = mapReach(fixture, spawn, body.box);
 
@@ -120,16 +140,24 @@ describe.each(ZONES)('$slug home water geometry', zone => {
                 size, origin, door, house, colliders: fixture.colliders,
                 mapWidthPx: map.widthPx, mapHeightPx: map.heightPx,
             });
-            let usable = 0;
+            const flower = getFurnitureDef('flowers_town_3')!;
+            const room: RoomLayout = { id: EXTERIOR_ID, ...size, placed: [] };
             for (let y = 0; y < size.h; y++) {
                 for (let x = 0; x < size.w; x++) {
                     if (!blocked.has(`${x},${y}`) && reach.standable({
                         x: origin.x + (x + 0.5) * CELL_PX - body.box.dx,
                         y: origin.y + (y + 0.5) * CELL_PX - body.box.dy,
-                    })) usable++;
+                    })) {
+                        const candidate: PlacedItem = {
+                            instanceId: `flower-${x}-${y}`, furnitureId: flower.id,
+                            layer: flower.layer, x, y, rot: 0,
+                        };
+                        if (validatePlacement({ room, tier: 1, placedInBucket: room.placed.length,
+                            blockedGround: blocked }, candidate).ok) room.placed.push(candidate);
+                    }
                 }
             }
-            expect(usable).toBeGreaterThanOrEqual(BALANCE.homeExteriorSlotsByTier[1]);
+            expect(room.placed.length).toBeGreaterThanOrEqual(BALANCE.homeExteriorSlotsByTier[1]);
         });
     });
 });

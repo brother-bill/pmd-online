@@ -703,7 +703,7 @@
           "type": "",
           "x": 272,
           "y": 272,
-          "width": 136,
+          "width": 112,
           "height": 8,
           "rotation": 0,
           "visible": true
@@ -725,24 +725,13 @@
           "type": "",
           "x": 304,
           "y": 280,
-          "width": 96,
+          "width": 80,
           "height": 8,
           "rotation": 0,
           "visible": true
         },
         {
           "id": 140,
-          "name": "",
-          "type": "",
-          "x": 424,
-          "y": 280,
-          "width": 40,
-          "height": 24,
-          "rotation": 0,
-          "visible": true
-        },
-        {
-          "id": 141,
           "name": "",
           "type": "",
           "x": 128,
@@ -753,18 +742,18 @@
           "visible": true
         },
         {
-          "id": 142,
+          "id": 141,
           "name": "",
           "type": "",
           "x": 328,
           "y": 288,
-          "width": 64,
+          "width": 56,
           "height": 8,
           "rotation": 0,
           "visible": true
         },
         {
-          "id": 143,
+          "id": 142,
           "name": "",
           "type": "",
           "x": 168,
@@ -775,7 +764,7 @@
           "visible": true
         },
         {
-          "id": 144,
+          "id": 143,
           "name": "",
           "type": "",
           "x": 288,
@@ -802,14 +791,14 @@
         {
           "id": 72,
           "name": "house",
-          "x": 240,
+          "x": 424,
           "y": 312,
           "point": true
         },
         {
           "id": 73,
           "name": "sign",
-          "x": 400,
+          "x": 272,
           "y": 312,
           "point": true
         },
@@ -838,6 +827,6 @@
       ]
     }
   ],
-  "nextobjectid": 145,
+  "nextobjectid": 144,
   "nextlayerid": 5
 }
