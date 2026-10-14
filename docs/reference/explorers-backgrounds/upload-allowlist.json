@@ -2995,8 +2995,8 @@
   },
   {
     "key": "feature/zone/manifest.json",
-    "bytes": 411605,
-    "sha256": "e715cbc726d05306ea1bc3c31b54c736257fc5a5ef54954a86c45cb1eb907aa5",
+    "bytes": 420936,
+    "sha256": "a91b2b2ef29c3d3752aeb2fb5400d0995f1ad5dced055e6a9f2e8b38f67d1dc5",
     "operation": "review-replacement"
   }
 ]

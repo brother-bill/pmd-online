@@ -216,6 +216,7 @@ export class PmdHoverDetailDirective {
      */
     readonly hoverDetailDisabled = input(false);
 
+    private readonly destroyRef = inject(DestroyRef);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly documentRef = inject(DOCUMENT);
     private readonly environment = inject(EnvironmentInjector);
@@ -358,7 +359,7 @@ export class PmdHoverDetailDirective {
             else this.enterActions(cell);
         });
 
-        inject(DestroyRef).onDestroy(() => {
+        this.destroyRef.onDestroy(() => {
             pad.unsubscribe();
             const left = (padHolders.get(this.gamepad) ?? 1) - 1;
             padHolders.set(this.gamepad, left);
@@ -534,9 +535,12 @@ export class PmdHoverDetailDirective {
         }
         void Promise.resolve(result)
             .catch(report)
-            .then(() =>
-                afterNextRender(() => this.afterAction(hadFocus, at), { injector: this.injector }),
-            );
+            .then(() => {
+                // An awaited action may close with its owning dialog. Registering
+                // another render callback on that destroyed view throws NG0911.
+                if (this.destroyRef.destroyed) return;
+                afterNextRender(() => this.afterAction(hadFocus, at), { injector: this.injector });
+            });
     }
 
     private afterAction(hadFocus: boolean, at: number): void {
