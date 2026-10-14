@@ -1,0 +1,8 @@
+export { WaterRenderer, ZoneAmbienceBudget } from './water-renderer';
+export type { WaterRendererOptions } from './water-renderer';
+export { rasterWaterRegions, iterateWaterRegions, pointInWaterPolygon } from './water-regions';
+export type { RasterWaterRegion } from './water-regions';
+export { bakeWaterFrame, flowWaterPhase, normalizedWaterDirection, waterFrameIndex, waterCycleSeconds, wrapWater } from './water-frame';
+// Colour detection is available to authoring callers; runtime regions use polygons.
+export { extractWaterMask, rgbToHsl } from '../../district-water-mask';
+export type { PixelBuffer } from '../../district-water-mask';
