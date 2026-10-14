@@ -193,3 +193,81 @@ an emitter or mutable renderer collection through diagnostics.
    registry generation, shared wire-contract edit, migration or OpenAPI step is
    required. Renderer tests should cover visit invalidation, suspension during
    loading, allocation failure, copied diagnostics and repeated destruction.
+
+## Colour-mask proposal/export tool
+
+The optional authoring helper is pure (`district/ambience/authoring/water-proposal.ts`):
+`proposeWater(slug, PixelBuffer, options)` accepts native RGBA pixels from an
+already-loaded painting or CORS canvas. It reuses `extractWaterMask`'s HSL
+threshold, four-neighbour connectivity, minimum component area and erosion.
+Pixel edges become open polygons with holes; bounding rectangles never become
+water. Ring order and generated `water-1`, `water-2`, … ids are deterministic for
+identical input/options. Assign meaningful stable ids before shipping.
+
+This is a proposal/export tool, never production detection. It writes neither
+files nor CDN data. The test API dynamically imports it only when
+`isDevMode() || environment.debugHooks`; a production admin grant does not enable
+it. The optimized e2e build needs no `?debug`. Preview uses one removable graphics
+object, no atlases or particles; canvas readbacks are released immediately.
+It adds no runtime water/biome budget or gameplay RNG stream.
+
+1. Open the native zone art in an image editor and inspect its dimensions. Enter
+   the corresponding playable zone with `await __pmdTestApi.enterZone(slug)`.
+   The API reads the active zone's original loaded painting through a canvas,
+   before lighting, camera zoom, CSS magnification or DPR. If CORS permission is
+   missing or pixels cannot be read, it returns an issue and no proposal.
+2. Tune the colour window in the console. The values below are an illustrative
+   starting window, not an automatic water classification:
+
+   ```js
+   const options = {
+     mask: {
+       hue: [180, 210], minSaturation: 0.8,
+       minLightness: 0.3, maxLightness: 0.7,
+       minRegionPx: 16, erode: 1
+     },
+     simplifyPx: 0.5
+   };
+   const result = await __pmdTestApi.proposeZoneWater(options, true);
+   console.log(result);
+   ```
+
+   Hue endpoints are inclusive degrees (0–360); saturation/lightness are 0–1.
+   Minimum component size is measured after integer erosion passes. Erosion
+   removes the border too, matching the shared mask helper. Start with erosion
+   zero when tracing reaches that run off the painting. There is no hue wrap;
+   use separate passes for a window straddling 0°. Repeat the call to replace
+   the preview. `await __pmdTestApi.clearZoneWaterPreview()` explicitly removes
+   it; shutdown, restart, destruction and stale import completion also clean up.
+3. Inspect `selectedPixels`, `componentCount`, `issues` and every outline/hole.
+   Preview outlines are cyan and holes gold. Blue roofs, sky, statues or props
+   sharing the selected palette can survive: discard those components manually.
+   A minimum size rejects specks, not large non-water objects. White waterfall
+   pixels have low saturation, so cyan selection misses them; dark water may
+   fall below the lightness floor. Trace those reaches by hand or run another
+   window and reconcile its results. Do not broaden a window blindly until it
+   labels the whole scene water.
+4. Trim polygons in native painting coordinates. Zero tolerance removes only
+   collinear vertices; positive `simplifyPx` removes positive-turn corners inward
+   (expanding protected holes), bounding displacement using the original edge
+   vertices, so repeated removals cannot accumulate drift. The contract parser
+   guards simplicity and containment. If simplified topology is invalid, the
+   exact ring is tried; if neither fits the contract, that region is omitted
+   with an issue. Touching holes/pinched boundaries need manual tracing. Split
+   complex reaches or reduce detail deliberately; never export unresolved
+   issues as a claim that every selected component was included.
+5. Proposals default to `kind: "still"`. Classify flowing reaches with a nonzero
+   direction vector and native-pixel speed; classify falls with explicit height
+   and a hand-authored foot-band polygon. Keep the foot band inside the reach
+   and away from every hole. Assign shore foam and spray deliberately. The colour
+   helper cannot infer direction, speed, height, foot bands or white fall edges.
+6. Copy/export `JSON.stringify(result.proposal, null, 2)` from the console (browser
+   DevTools `copy(...)` can copy it), edit the authored data, and save it manually
+   as `public/zone-ambience/<slug>.json`. Validate the entire edited object with
+   `parseZoneAmbienceSpec(data, slug, { width, height })` using the actual native
+   art dimensions. A null parse means fix the asset before shipping; strict
+   unknown-field, polygon, hole and total-vertex limits apply to the full file.
+7. Compare native and zoomed views at day and night, overlap/shore/foot-band
+   boundaries, and with reduced motion both enabled and changed during a visit.
+   Inspect the combined water/biome resource diagnostics, and change zones while
+   work is pending. Clear the debug preview before judging rendered ambience.
