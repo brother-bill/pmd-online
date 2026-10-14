@@ -765,7 +765,7 @@
         },
         {
             "slug": "eos-d01p11a-png-878",
-            "name": "D01P11A",
+            "name": "Beach",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d01p11a-png-878/frame0.png",
@@ -775,8 +775,12 @@
             "source": "D01P11A",
             "sourceGame": "explorers",
             "sourceId": "D01P11A",
-            "placeId": "eos-d01p11a",
-            "tags": [],
+            "placeId": "eos-beach",
+            "tags": [
+                "beach",
+                "day",
+                "intro-candidate"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D01P11A.png",
@@ -784,11 +788,12 @@
                     "sha256": "faeaaecf226b484a2c733c73193e78d5a31c66781430e4ad4e568710063b5119",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.beach"
         },
         {
             "slug": "eos-d01p11b-png-878",
-            "name": "D01P11B",
+            "name": "Beach",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d01p11b-png-878/frame0.png",
@@ -798,8 +803,12 @@
             "source": "D01P11B",
             "sourceGame": "explorers",
             "sourceId": "D01P11B",
-            "placeId": "eos-d01p11b",
-            "tags": [],
+            "placeId": "eos-beach",
+            "tags": [
+                "beach",
+                "evening",
+                "intro-candidate"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D01P11B.png",
@@ -807,11 +816,12 @@
                     "sha256": "035199d35b786ce6510db175e4b9a1cf74b6222b8b32e879c4591f73543d3be7",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.beach"
         },
         {
             "slug": "eos-d01p41a-png-878",
-            "name": "D01P41A",
+            "name": "Beach Cave Pit",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d01p41a-png-878/frame0.png",
@@ -821,8 +831,11 @@
             "source": "D01P41A",
             "sourceGame": "explorers",
             "sourceId": "D01P41A",
-            "placeId": "eos-d01p41a",
-            "tags": [],
+            "placeId": "eos-beach-cave-pit",
+            "tags": [
+                "cave",
+                "arena"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D01P41A.png",
@@ -830,11 +843,12 @@
                     "sha256": "1ea1bce22e018dafe7b13f815f56bf43e9f685048f30c6c541ad0a5b3e118a1b",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.beach-cave-pit"
         },
         {
             "slug": "eos-d02p11a-png-878",
-            "name": "D02P11A",
+            "name": "Drenched Bluff entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d02p11a-png-878/frame0.png",
@@ -844,7 +858,7 @@
             "source": "D02P11A",
             "sourceGame": "explorers",
             "sourceId": "D02P11A",
-            "placeId": "eos-d02p11a",
+            "placeId": "eos-drenched-bluff-entrance",
             "tags": [],
             "sourceAliases": [
                 {
@@ -853,11 +867,12 @@
                     "sha256": "85fc894a0fa21b5f687d7336d6da71bf08e86f8355a74db109c7fc2fdfdd86bf",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.drenched-bluff-entrance"
         },
         {
             "slug": "eos-d02p31a-png-878",
-            "name": "D02P31A",
+            "name": "Drenched Bluff depths",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d02p31a-png-878/frame0.png",
@@ -867,7 +882,7 @@
             "source": "D02P31A",
             "sourceGame": "explorers",
             "sourceId": "D02P31A",
-            "placeId": "eos-d02p31a",
+            "placeId": "eos-drenched-bluff-depths",
             "tags": [],
             "sourceAliases": [
                 {
@@ -876,11 +891,12 @@
                     "sha256": "7fe65589bf6c4f308371299ec44a5896f7d642e69afb8726eae115d1ed8c90ed",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.drenched-bluff-depths"
         },
         {
             "slug": "eos-d03p11a-png-878",
-            "name": "D03P11A",
+            "name": "Mt. Bristle entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d03p11a-png-878/frame0.png",
@@ -890,8 +906,10 @@
             "source": "D03P11A",
             "sourceGame": "explorers",
             "sourceId": "D03P11A",
-            "placeId": "eos-d03p11a",
-            "tags": [],
+            "placeId": "eos-mt-bristle-entrance",
+            "tags": [
+                "mountain"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D03P11A.png",
@@ -899,7 +917,8 @@
                     "sha256": "8d40b652768964ff20fad0545720492ff4108edbf117e4d7d7583574a64ce622",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.mt-bristle-entrance"
         },
         {
             "slug": "eos-d03p41a-png-878",
@@ -926,7 +945,7 @@
         },
         {
             "slug": "eos-d04p12a-png-878",
-            "name": "D04P12A",
+            "name": "Waterfall Cave entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d04p12a-png-878/frame0.png",
@@ -936,8 +955,10 @@
             "source": "D04P12A",
             "sourceGame": "explorers",
             "sourceId": "D04P12A",
-            "placeId": "eos-d04p12a",
-            "tags": [],
+            "placeId": "eos-waterfall-cave-entrance",
+            "tags": [
+                "cave"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D04P12A.png",
@@ -945,11 +966,12 @@
                     "sha256": "c641e3470108bd0478f7c19598d5554dd8fc77053ca637766534691a03e7a711",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.waterfall-cave-entrance"
         },
         {
             "slug": "eos-d04p31a-png-878",
-            "name": "D04P31A",
+            "name": "Waterfall Cave depths",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d04p31a-png-878/frame0.png",
@@ -959,8 +981,10 @@
             "source": "D04P31A",
             "sourceGame": "explorers",
             "sourceId": "D04P31A",
-            "placeId": "eos-d04p31a",
-            "tags": [],
+            "placeId": "eos-waterfall-cave-depths",
+            "tags": [
+                "cave"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D04P31A.png",
@@ -968,7 +992,8 @@
                     "sha256": "7fb9a83c6b1dc920422eef1a9db59e269feb3d923fe2652309ca86576be498be",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.waterfall-cave-depths"
         },
         {
             "slug": "eos-d05p31a-png-878",
@@ -1001,7 +1026,7 @@
         },
         {
             "slug": "eos-d06p11a-png-878",
-            "name": "D06P11A",
+            "name": "Craggy Coast entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d06p11a-png-878/frame0.png",
@@ -1011,7 +1036,7 @@
             "source": "D06P11A",
             "sourceGame": "explorers",
             "sourceId": "D06P11A",
-            "placeId": "eos-d06p11a",
+            "placeId": "eos-craggy-coast-entrance",
             "tags": [],
             "sourceAliases": [
                 {
@@ -1020,11 +1045,12 @@
                     "sha256": "0694e595f9bf8ecad5c3844987915579aa25ace2dd2caff396d9c4a6c9a03745",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.craggy-coast-entrance"
         },
         {
             "slug": "eos-d07p11a-png-878",
-            "name": "D07P11A",
+            "name": "Mt. Horn entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d07p11a-png-878/frame0.png",
@@ -1034,8 +1060,10 @@
             "source": "D07P11A",
             "sourceGame": "explorers",
             "sourceId": "D07P11A",
-            "placeId": "eos-d07p11a",
-            "tags": [],
+            "placeId": "eos-mt-horn-entrance",
+            "tags": [
+                "mountain"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D07P11A.png",
@@ -1050,11 +1078,12 @@
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/",
                     "pageUrl": "https://projectpokemon.org/home/gallery/image/81087-d07p11agif/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.mt-horn-entrance"
         },
         {
             "slug": "eos-d09p11a-png-878",
-            "name": "D09P11A",
+            "name": "Steam Cave entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d09p11a-png-878/frame0.png",
@@ -1064,8 +1093,10 @@
             "source": "D09P11A",
             "sourceGame": "explorers",
             "sourceId": "D09P11A",
-            "placeId": "eos-d09p11a",
-            "tags": [],
+            "placeId": "eos-steam-cave-entrance",
+            "tags": [
+                "cave"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D09P11A.png",
@@ -1080,7 +1111,8 @@
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/",
                     "pageUrl": "https://projectpokemon.org/home/gallery/image/81089-d09p11agif/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.steam-cave-entrance"
         },
         {
             "slug": "eos-d10p41a-png-878",
@@ -1114,7 +1146,7 @@
         },
         {
             "slug": "eos-d11p11a-png-878",
-            "name": "D11P11A",
+            "name": "Amp Plains entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d11p11a-png-878/frame0.png",
@@ -1124,8 +1156,10 @@
             "source": "D11P11A",
             "sourceGame": "explorers",
             "sourceId": "D11P11A",
-            "placeId": "eos-d11p11a",
-            "tags": [],
+            "placeId": "eos-amp-plains-entrance",
+            "tags": [
+                "plains"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D11P11A.png",
@@ -1140,7 +1174,8 @@
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/",
                     "pageUrl": "https://projectpokemon.org/home/gallery/image/81091-d11p11agif/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.amp-plains-entrance"
         },
         {
             "slug": "eos-d12p41a-png-878",
@@ -1173,7 +1208,7 @@
         },
         {
             "slug": "eos-d13p11a-png-878",
-            "name": "D13P11A",
+            "name": "Northern Desert entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d13p11a-png-878/frame0.png",
@@ -1183,8 +1218,10 @@
             "source": "D13P11A",
             "sourceGame": "explorers",
             "sourceId": "D13P11A",
-            "placeId": "eos-d13p11a",
-            "tags": [],
+            "placeId": "eos-northern-desert-entrance",
+            "tags": [
+                "desert"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D13P11A.png",
@@ -1199,11 +1236,12 @@
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/",
                     "pageUrl": "https://projectpokemon.org/home/gallery/image/81092-d13p11agif/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.northern-desert-entrance"
         },
         {
             "slug": "eos-d14p11a-png-878",
-            "name": "D14P11A",
+            "name": "Quicksand pits",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d14p11a-png-878/frame0.png",
@@ -1213,8 +1251,10 @@
             "source": "D14P11A",
             "sourceGame": "explorers",
             "sourceId": "D14P11A",
-            "placeId": "eos-d14p11a",
-            "tags": [],
+            "placeId": "eos-quicksand-pits",
+            "tags": [
+                "desert"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D14P11A.png",
@@ -1222,7 +1262,8 @@
                     "sha256": "3d0e0eb8de2a56bd6ddfe07d5a59cf6680ef584527e5afb1578056e9c9a1d02b",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.quicksand-pits"
         },
         {
             "slug": "eos-d14p12a-png-878",
@@ -1272,7 +1313,7 @@
         },
         {
             "slug": "eos-d16p11a-png-878",
-            "name": "D16P11A",
+            "name": "Crystal Cave entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d16p11a-png-878/frame0.png",
@@ -1282,8 +1323,10 @@
             "source": "D16P11A",
             "sourceGame": "explorers",
             "sourceId": "D16P11A",
-            "placeId": "eos-d16p11a",
-            "tags": [],
+            "placeId": "eos-crystal-cave-entrance",
+            "tags": [
+                "cave"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D16P11A.png",
@@ -1291,11 +1334,12 @@
                     "sha256": "1f00c707cd91d05239e7859954142faac8de1c220468f0c30ba1a162b04d19a3",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.crystal-cave-entrance"
         },
         {
             "slug": "eos-d16p31a-png-878",
-            "name": "D16P31A",
+            "name": "Crystal Cave depths",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d16p31a-png-878/frame0.png",
@@ -1305,8 +1349,10 @@
             "source": "D16P31A",
             "sourceGame": "explorers",
             "sourceId": "D16P31A",
-            "placeId": "eos-d16p31a",
-            "tags": [],
+            "placeId": "eos-crystal-cave-depths",
+            "tags": [
+                "cave"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D16P31A.png",
@@ -1314,11 +1360,12 @@
                     "sha256": "1f87f0256f66d2d559bdcde39f03cd2cd8fb980467e28fbaee1d9fee08cc590f",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.crystal-cave-depths"
         },
         {
             "slug": "eos-d17p11a-png-878",
-            "name": "D17P11A",
+            "name": "Crystal Crossing",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d17p11a-png-878/frame0.png",
@@ -1328,8 +1375,10 @@
             "source": "D17P11A",
             "sourceGame": "explorers",
             "sourceId": "D17P11A",
-            "placeId": "eos-d17p11a",
-            "tags": [],
+            "placeId": "eos-crystal-crossing",
+            "tags": [
+                "cave"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D17P11A.png",
@@ -1337,11 +1386,12 @@
                     "sha256": "e7049b491398e11665e48952aaa4030fe8dfc5d651a212cb44471ed518c0cdec",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.crystal-crossing"
         },
         {
             "slug": "eos-d17p31a-png-878",
-            "name": "D17P31A",
+            "name": "Crystal Lake",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d17p31a-png-878/frame0.png",
@@ -1351,8 +1401,10 @@
             "source": "D17P31A",
             "sourceGame": "explorers",
             "sourceId": "D17P31A",
-            "placeId": "eos-d17p31a",
-            "tags": [],
+            "placeId": "eos-crystal-lake",
+            "tags": [
+                "lake"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D17P31A.png",
@@ -1360,7 +1412,8 @@
                     "sha256": "2c573c5628e886f8c4978aff5a5630d104478bcb30c0e79644e32e738812df8f",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.crystal-lake"
         },
         {
             "slug": "eos-d17p32a-png-878",
@@ -1456,7 +1509,7 @@
         },
         {
             "slug": "eos-d18p11a-png-878",
-            "name": "D18P11A",
+            "name": "Chasm Cave entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d18p11a-png-878/frame0.png",
@@ -1466,8 +1519,10 @@
             "source": "D18P11A",
             "sourceGame": "explorers",
             "sourceId": "D18P11A",
-            "placeId": "eos-d18p11a",
-            "tags": [],
+            "placeId": "eos-chasm-cave-entrance",
+            "tags": [
+                "cave"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D18P11A.png",
@@ -1481,11 +1536,12 @@
                     "sha256": "2484c2b16e38adea48830905986ddb11020067f42143b57a6b41e791d8c8a8ed",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.chasm-cave-entrance"
         },
         {
             "slug": "eos-d19p11a-png-878",
-            "name": "D19P11A",
+            "name": "Dark Hill entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d19p11a-png-878/frame0.png",
@@ -1495,7 +1551,7 @@
             "source": "D19P11A",
             "sourceGame": "explorers",
             "sourceId": "D19P11A",
-            "placeId": "eos-d19p11a",
+            "placeId": "eos-dark-hill-entrance",
             "tags": [],
             "sourceAliases": [
                 {
@@ -1510,11 +1566,12 @@
                     "sha256": "04e9b940e4c97e4340799dbcc30af7dcd52be75f8dc038d77b0ded04ce6cf85b",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.dark-hill-entrance"
         },
         {
             "slug": "eos-d20p11a-png-878",
-            "name": "D20P11A",
+            "name": "Sealed Ruin entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d20p11a-png-878/frame0.png",
@@ -1524,8 +1581,10 @@
             "source": "D20P11A",
             "sourceGame": "explorers",
             "sourceId": "D20P11A",
-            "placeId": "eos-d20p11a",
-            "tags": [],
+            "placeId": "eos-sealed-ruin-entrance",
+            "tags": [
+                "ruins"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D20P11A.png",
@@ -1539,7 +1598,8 @@
                     "sha256": "29610fafb289c32a80d129f5d1645f87d2d6c8e1627bbacf11a6934c0807c346",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.sealed-ruin-entrance"
         },
         {
             "slug": "eos-d21p41a-png-878",
@@ -1572,7 +1632,7 @@
         },
         {
             "slug": "eos-d22p11a-png-878",
-            "name": "D22P11A",
+            "name": "Dusk Forest entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d22p11a-png-878/frame0.png",
@@ -1582,8 +1642,10 @@
             "source": "D22P11A",
             "sourceGame": "explorers",
             "sourceId": "D22P11A",
-            "placeId": "eos-d22p11a",
-            "tags": [],
+            "placeId": "eos-dusk-forest-entrance",
+            "tags": [
+                "forest"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D22P11A.png",
@@ -1597,11 +1659,12 @@
                     "sha256": "b57d794f32523b056d5f540c4dde267a1838423e174593bc8d4654a67adf71c0",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.dusk-forest-entrance"
         },
         {
             "slug": "eos-d23p11a-png-878",
-            "name": "D23P11A",
+            "name": "Deep Dusk Forest entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d23p11a-png-878/frame0.png",
@@ -1611,8 +1674,10 @@
             "source": "D23P11A",
             "sourceGame": "explorers",
             "sourceId": "D23P11A",
-            "placeId": "eos-d23p11a",
-            "tags": [],
+            "placeId": "eos-deep-dusk-forest-entrance",
+            "tags": [
+                "forest"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D23P11A.png",
@@ -1626,11 +1691,12 @@
                     "sha256": "62b523e3d027f3e2c51f8a7cd031aad095973853f5d10bbbf28bb07c4820ce40",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.deep-dusk-forest-entrance"
         },
         {
             "slug": "eos-d24p11a-png-878",
-            "name": "D24P11A",
+            "name": "Treeshroud Forest entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d24p11a-png-878/frame0.png",
@@ -1640,8 +1706,10 @@
             "source": "D24P11A",
             "sourceGame": "explorers",
             "sourceId": "D24P11A",
-            "placeId": "eos-d24p11a",
-            "tags": [],
+            "placeId": "eos-treeshroud-forest-entrance",
+            "tags": [
+                "forest"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D24P11A.png",
@@ -1655,7 +1723,8 @@
                     "sha256": "c81a5147fba3312286fa040cfe320b9ad63e6d0537ea56d52065cfba654e05ef",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.treeshroud-forest-entrance"
         },
         {
             "slug": "eos-d24p31a-png-878",
@@ -1786,7 +1855,7 @@
         },
         {
             "slug": "eos-d27p11a-png-878",
-            "name": "D27P11A",
+            "name": "Hidden Land entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d27p11a-png-878/frame0.png",
@@ -1796,7 +1865,7 @@
             "source": "D27P11A",
             "sourceGame": "explorers",
             "sourceId": "D27P11A",
-            "placeId": "eos-d27p11a",
+            "placeId": "eos-hidden-land-entrance",
             "tags": [],
             "sourceAliases": [
                 {
@@ -1805,11 +1874,12 @@
                     "sha256": "4fd1623fd55e854ded894434fde661b5c53d2b2ebd68fa6fb17859db2c39ffe3",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.hidden-land-entrance"
         },
         {
             "slug": "eos-d28p31a-png-878",
-            "name": "D28P31A",
+            "name": "Old Ruins",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d28p31a-png-878/frame0.png",
@@ -1819,8 +1889,10 @@
             "source": "D28P31A",
             "sourceGame": "explorers",
             "sourceId": "D28P31A",
-            "placeId": "eos-d28p31a",
-            "tags": [],
+            "placeId": "eos-old-ruins",
+            "tags": [
+                "ruins"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D28P31A.png",
@@ -1834,7 +1906,8 @@
                     "sha256": "9d21a8a24103da6a493c21a26fabd0a4b7dcbfd359bf8c7dc8f0665fa7144b5c",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.old-ruins"
         },
         {
             "slug": "eos-d28p32a-png-878",
@@ -1985,7 +2058,7 @@
         },
         {
             "slug": "eos-d29p11a-png-878",
-            "name": "D29P11A",
+            "name": "Temporal Tower base",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d29p11a-png-878/frame0.png",
@@ -1995,7 +2068,7 @@
             "source": "D29P11A",
             "sourceGame": "explorers",
             "sourceId": "D29P11A",
-            "placeId": "eos-d29p11a",
+            "placeId": "eos-temporal-tower-base",
             "tags": [],
             "sourceAliases": [
                 {
@@ -2004,11 +2077,12 @@
                     "sha256": "528bc898f0db12f28a911c6c278a9b7460671f584f3c02e3d51eb66f47eeff57",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.temporal-tower-base"
         },
         {
             "slug": "eos-d30p32a-png-878",
-            "name": "D30P32A",
+            "name": "Temporal Tower",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d30p32a-png-878/frame0.png",
@@ -2018,7 +2092,7 @@
             "source": "D30P32A",
             "sourceGame": "explorers",
             "sourceId": "D30P32A",
-            "placeId": "eos-d30p32a",
+            "placeId": "eos-temporal-tower",
             "tags": [],
             "sourceAliases": [
                 {
@@ -2027,7 +2101,8 @@
                     "sha256": "aeb10e1c8b64ec999ca74ac9869255af1a17df4165471e837e6c02a7446467ee",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.temporal-tower"
         },
         {
             "slug": "eos-d30p33a-png-878",
@@ -2123,7 +2198,7 @@
         },
         {
             "slug": "eos-d31p11a-png-878",
-            "name": "D31P11A",
+            "name": "Mystifying Forest entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d31p11a-png-878/frame0.png",
@@ -2133,8 +2208,10 @@
             "source": "D31P11A",
             "sourceGame": "explorers",
             "sourceId": "D31P11A",
-            "placeId": "eos-d31p11a",
-            "tags": [],
+            "placeId": "eos-mystifying-forest-entrance",
+            "tags": [
+                "forest"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D31P11A.png",
@@ -2142,7 +2219,8 @@
                     "sha256": "9f45d140aebe5559d9d1ea8d5891825d4450e7a550ba30d6be97af1af9e3e941",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.mystifying-forest-entrance"
         },
         {
             "slug": "eos-d31p31a-png-878",
@@ -2192,7 +2270,7 @@
         },
         {
             "slug": "eos-d32p14a-png-878",
-            "name": "D32P14A",
+            "name": "Concealed Ruins",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d32p14a-png-878/frame0.png",
@@ -2202,8 +2280,10 @@
             "source": "D32P14A",
             "sourceGame": "explorers",
             "sourceId": "D32P14A",
-            "placeId": "eos-d32p14a",
-            "tags": [],
+            "placeId": "eos-concealed-ruins",
+            "tags": [
+                "ruins"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D32P14A.png",
@@ -2211,7 +2291,8 @@
                     "sha256": "62b830311367045173ac0deac4542ae77b26b1ed46cf43a6ffe08b230dfe59c4",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.concealed-ruins"
         },
         {
             "slug": "eos-d32p44a-png-878",
@@ -2238,7 +2319,7 @@
         },
         {
             "slug": "eos-d36p11a-png-878",
-            "name": "D36P11A",
+            "name": "Mt. Travail entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d36p11a-png-878/frame0.png",
@@ -2248,8 +2329,10 @@
             "source": "D36P11A",
             "sourceGame": "explorers",
             "sourceId": "D36P11A",
-            "placeId": "eos-d36p11a",
-            "tags": [],
+            "placeId": "eos-mt-travail-entrance",
+            "tags": [
+                "mountain"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D36P11A.png",
@@ -2257,7 +2340,8 @@
                     "sha256": "2759668225dd4dc1f0d71f824c2ad1cbb75620b38f5809e7b671b731c0a6da5b",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.mt-travail-entrance"
         },
         {
             "slug": "eos-d36p41a-png-878",
@@ -2284,7 +2368,7 @@
         },
         {
             "slug": "eos-d40p11a-png-878",
-            "name": "D40P11A",
+            "name": "Dark Crater entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d40p11a-png-878/frame0.png",
@@ -2294,7 +2378,7 @@
             "source": "D40P11A",
             "sourceGame": "explorers",
             "sourceId": "D40P11A",
-            "placeId": "eos-d40p11a",
+            "placeId": "eos-dark-crater-entrance",
             "tags": [],
             "sourceAliases": [
                 {
@@ -2303,11 +2387,12 @@
                     "sha256": "b2b68ea8917e5285e91c4cc84b4cbbe47c38f4bad5e399dab48ecbd26b177630",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.dark-crater-entrance"
         },
         {
             "slug": "eos-d41p41a-png-878",
-            "name": "D41P41A",
+            "name": "Dark Crater Pit",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d41p41a-png-878/frame0.png",
@@ -2317,8 +2402,10 @@
             "source": "D41P41A",
             "sourceGame": "explorers",
             "sourceId": "D41P41A",
-            "placeId": "eos-d41p41a",
-            "tags": [],
+            "placeId": "eos-dark-crater-pit",
+            "tags": [
+                "arena"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D41P41A.png",
@@ -2326,11 +2413,12 @@
                     "sha256": "3e4cc9b113789a1c63b21ba70b8f1a7e6095475b61c81c5b5e95557806a2e691",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.dark-crater-pit"
         },
         {
             "slug": "eos-d42p31a-png-878",
-            "name": "D42P31A",
+            "name": "Star Cave depths",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d42p31a-png-878/frame0.png",
@@ -2340,8 +2428,10 @@
             "source": "D42P31A",
             "sourceGame": "explorers",
             "sourceId": "D42P31A",
-            "placeId": "eos-d42p31a",
-            "tags": [],
+            "placeId": "eos-star-cave-depths",
+            "tags": [
+                "cave"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D42P31A.png",
@@ -2349,7 +2439,8 @@
                     "sha256": "e0c7de04785c20833b4fb719cb33f3f106cc34643cc021891d351621b3e57e11",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.star-cave-depths"
         },
         {
             "slug": "eos-d42p41a-png-878",
@@ -2422,7 +2513,7 @@
         },
         {
             "slug": "eos-d44p31a-png-878",
-            "name": "D44P31A",
+            "name": "Eastern Cave treasure chamber",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d44p31a-png-878/frame0.png",
@@ -2432,8 +2523,10 @@
             "source": "D44P31A",
             "sourceGame": "explorers",
             "sourceId": "D44P31A",
-            "placeId": "eos-d44p31a",
-            "tags": [],
+            "placeId": "eos-eastern-cave-treasure",
+            "tags": [
+                "cave"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D44P31A.png",
@@ -2441,7 +2534,8 @@
                     "sha256": "e7d2d51fc98fa559833fad3ece3d8ea0f792823dae5c7eb50e57526724a484d4",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.eastern-cave-treasure"
         },
         {
             "slug": "eos-d45p31a-png-878",
@@ -2491,7 +2585,7 @@
         },
         {
             "slug": "eos-d46p11a-png-878",
-            "name": "D46P11A",
+            "name": "Barren Valley entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d46p11a-png-878/frame0.png",
@@ -2501,7 +2595,7 @@
             "source": "D46P11A",
             "sourceGame": "explorers",
             "sourceId": "D46P11A",
-            "placeId": "eos-d46p11a",
+            "placeId": "eos-barren-valley-entrance",
             "tags": [],
             "sourceAliases": [
                 {
@@ -2510,7 +2604,8 @@
                     "sha256": "ffe9f241b97774097fb2cb23783521c471f3f2fea6215ac427e3bac60747cb92",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.barren-valley-entrance"
         },
         {
             "slug": "eos-d46p31a-png-878",
@@ -2543,7 +2638,7 @@
         },
         {
             "slug": "eos-d47p11a-png-878",
-            "name": "D47P11A",
+            "name": "Dark Wasteland entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d47p11a-png-878/frame0.png",
@@ -2553,8 +2648,10 @@
             "source": "D47P11A",
             "sourceGame": "explorers",
             "sourceId": "D47P11A",
-            "placeId": "eos-d47p11a",
-            "tags": [],
+            "placeId": "eos-dark-wasteland-entrance",
+            "tags": [
+                "badlands"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D47P11A.png",
@@ -2562,11 +2659,12 @@
                     "sha256": "8df12dcc4e9dbffdb41e76b3fbc83aac68ea3e887e7478fbf639185205242222",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.dark-wasteland-entrance"
         },
         {
             "slug": "eos-d48p11a-png-878",
-            "name": "D48P11A",
+            "name": "Future Temporal Tower entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d48p11a-png-878/frame0.png",
@@ -2576,7 +2674,7 @@
             "source": "D48P11A",
             "sourceGame": "explorers",
             "sourceId": "D48P11A",
-            "placeId": "eos-d48p11a",
+            "placeId": "eos-future-temporal-tower",
             "tags": [],
             "sourceAliases": [
                 {
@@ -2585,7 +2683,8 @@
                     "sha256": "3c303d28eb58fd6d77f88953723870ea1f822bc28c6ea7817a47aedc18fa3994",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.future-temporal-tower"
         },
         {
             "slug": "eos-d49p41a-png-878",
@@ -2612,7 +2711,7 @@
         },
         {
             "slug": "eos-d50p11a-png-878",
-            "name": "D50P11A",
+            "name": "Spacial Cliffs entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d50p11a-png-878/frame0.png",
@@ -2622,7 +2721,7 @@
             "source": "D50P11A",
             "sourceGame": "explorers",
             "sourceId": "D50P11A",
-            "placeId": "eos-d50p11a",
+            "placeId": "eos-spacial-cliffs-entrance",
             "tags": [],
             "sourceAliases": [
                 {
@@ -2631,11 +2730,12 @@
                     "sha256": "41f1021aae78f317d9711e805f836096a0c1194bfdaf788428fd04d51c56f388",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.spacial-cliffs-entrance"
         },
         {
             "slug": "eos-d51p11a-png-878",
-            "name": "D51P11A",
+            "name": "Dark Ice Mountain entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d51p11a-png-878/frame0.png",
@@ -2645,8 +2745,11 @@
             "source": "D51P11A",
             "sourceGame": "explorers",
             "sourceId": "D51P11A",
-            "placeId": "eos-d51p11a",
-            "tags": [],
+            "placeId": "eos-dark-ice-mountain-entrance",
+            "tags": [
+                "ice",
+                "mountain"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D51P11A.png",
@@ -2654,7 +2757,8 @@
                     "sha256": "4fb7418a34d44d2e1d1cf72949fb68184a3a13b1894103d2e06a93b3e5882c29",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.dark-ice-mountain-entrance"
         },
         {
             "slug": "eos-d51p41a-png-878",
@@ -2773,7 +2877,7 @@
         },
         {
             "slug": "eos-d53p11a-png-878",
-            "name": "D53P11A",
+            "name": "Vast Ice Mountain entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d53p11a-png-878/frame0.png",
@@ -2783,8 +2887,11 @@
             "source": "D53P11A",
             "sourceGame": "explorers",
             "sourceId": "D53P11A",
-            "placeId": "eos-d53p11a",
-            "tags": [],
+            "placeId": "eos-vast-ice-mountain-entrance",
+            "tags": [
+                "ice",
+                "mountain"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D53P11A.png",
@@ -2792,7 +2899,8 @@
                     "sha256": "2ff40845b2cfc2f3fafcae0084ce3f7f2daf7c420d8313c6711aea7c4a473065",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.vast-ice-mountain-entrance"
         },
         {
             "slug": "eos-d53p11b-png-878",
@@ -2871,7 +2979,7 @@
         },
         {
             "slug": "eos-d54p11a-png-878",
-            "name": "D54P11A",
+            "name": "Southern Jungle entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d54p11a-png-878/frame0.png",
@@ -2881,8 +2989,10 @@
             "source": "D54P11A",
             "sourceGame": "explorers",
             "sourceId": "D54P11A",
-            "placeId": "eos-d54p11a",
-            "tags": [],
+            "placeId": "eos-southern-jungle-entrance",
+            "tags": [
+                "forest"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D54P11A.png",
@@ -2890,7 +3000,8 @@
                     "sha256": "c072590a2c07853be0185eab60e6f9f0023ce707548b3e4038f7993f28dc1e77",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.southern-jungle-entrance"
         },
         {
             "slug": "eos-d54p31a-png-878",
@@ -2940,7 +3051,7 @@
         },
         {
             "slug": "eos-d55p11a-png-878",
-            "name": "D55P11A",
+            "name": "Boulder Quarry entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d55p11a-png-878/frame0.png",
@@ -2950,7 +3061,7 @@
             "source": "D55P11A",
             "sourceGame": "explorers",
             "sourceId": "D55P11A",
-            "placeId": "eos-d55p11a",
+            "placeId": "eos-boulder-quarry-entrance",
             "tags": [],
             "sourceAliases": [
                 {
@@ -2959,7 +3070,8 @@
                     "sha256": "590ceaf94f79addb3947a4477c8413985668a1977a263ac7fbe61420f4c37f37",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.boulder-quarry-entrance"
         },
         {
             "slug": "eos-d55p41a-png-878",
@@ -3009,7 +3121,7 @@
         },
         {
             "slug": "eos-d56p12a-png-878",
-            "name": "D56P12A",
+            "name": "Limestone Cavern entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d56p12a-png-878/frame0.png",
@@ -3019,8 +3131,10 @@
             "source": "D56P12A",
             "sourceGame": "explorers",
             "sourceId": "D56P12A",
-            "placeId": "eos-d56p12a",
-            "tags": [],
+            "placeId": "eos-limestone-cavern-entrance",
+            "tags": [
+                "cave"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D56P12A.png",
@@ -3028,7 +3142,8 @@
                     "sha256": "03a96b20606efc38eeb2a936b5ee68b6806405cc6f570cbfc57d69924dcc06a8",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.limestone-cavern-entrance"
         },
         {
             "slug": "eos-d56p41a-png-878",
@@ -3124,7 +3239,7 @@
         },
         {
             "slug": "eos-d57p44a-png-878",
-            "name": "D57P44A",
+            "name": "Spring Cave Pit",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d57p44a-png-878/frame0.png",
@@ -3134,8 +3249,11 @@
             "source": "D57P44A",
             "sourceGame": "explorers",
             "sourceId": "D57P44A",
-            "placeId": "eos-d57p44a",
-            "tags": [],
+            "placeId": "eos-spring-cave-pit",
+            "tags": [
+                "cave",
+                "arena"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D57P44A.png",
@@ -3143,11 +3261,12 @@
                     "sha256": "b18ef653c3bcd8fa56004e3034f03c6bf5ca0181a31838678a7c52416c402c6f",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.spring-cave-pit"
         },
         {
             "slug": "eos-d73p11a-png-878",
-            "name": "D73P11A",
+            "name": "Shaymin Village",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d73p11a-png-878/frame0.png",
@@ -3157,7 +3276,7 @@
             "source": "D73P11A",
             "sourceGame": "explorers",
             "sourceId": "D73P11A",
-            "placeId": "eos-d73p11a",
+            "placeId": "eos-shaymin-village",
             "tags": [],
             "sourceAliases": [
                 {
@@ -3166,7 +3285,8 @@
                     "sha256": "7dfa9f35cbed17d3238e06f9b17b462a615da63e4088dad9635a9f41c8942fb8",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.shaymin-village"
         },
         {
             "slug": "eos-d73p28a-png-878",
@@ -3193,7 +3313,7 @@
         },
         {
             "slug": "eos-d73p31a-png-878",
-            "name": "D73P31A",
+            "name": "Sky Peak summit",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d73p31a-png-878/frame0.png",
@@ -3203,8 +3323,10 @@
             "source": "D73P31A",
             "sourceGame": "explorers",
             "sourceId": "D73P31A",
-            "placeId": "eos-d73p31a",
-            "tags": [],
+            "placeId": "eos-sky-peak-summit",
+            "tags": [
+                "mountain"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D73P31A.png",
@@ -3212,7 +3334,8 @@
                     "sha256": "8ca9ca37f4e5fe18de43f8b914aada2ca42270409f51319526f61b032c0f37d8",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.sky-peak-summit"
         },
         {
             "slug": "eos-d73p41a-png-878",
@@ -3239,7 +3362,7 @@
         },
         {
             "slug": "eos-d79p11a-png-878",
-            "name": "D79P11A",
+            "name": "Crevice Cave entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d79p11a-png-878/frame0.png",
@@ -3249,8 +3372,10 @@
             "source": "D79P11A",
             "sourceGame": "explorers",
             "sourceId": "D79P11A",
-            "placeId": "eos-d79p11a",
-            "tags": [],
+            "placeId": "eos-crevice-cave-entrance",
+            "tags": [
+                "cave"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/D79P11A.png",
@@ -3258,11 +3383,12 @@
                     "sha256": "13602d87924f4a9db26f26cb0ba2313171d9221c322fe3b38b6f00f2c2ec68ec",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.crevice-cave-entrance"
         },
         {
             "slug": "eos-g01p01a-png-878",
-            "name": "G01P01A",
+            "name": "Wigglytuff’s Guild exterior",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p01a-png-878/frame0.png",
@@ -3272,8 +3398,12 @@
             "source": "G01P01A",
             "sourceGame": "explorers",
             "sourceId": "G01P01A",
-            "placeId": "eos-g01p01a",
-            "tags": [],
+            "placeId": "eos-guild-exterior",
+            "tags": [
+                "camp",
+                "day",
+                "intro-candidate"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/G01P01A.png",
@@ -3287,7 +3417,8 @@
                     "sha256": "9ff9001a7ed4fb9272bd5c38b9abfb4f45b6525c318130a43a0b05db5e0fbf84",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.guild-exterior"
         },
         {
             "slug": "eos-g01p01a2-png-878",
@@ -3320,7 +3451,7 @@
         },
         {
             "slug": "eos-g01p01b-png-878",
-            "name": "G01P01B",
+            "name": "Wigglytuff’s Guild exterior",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p01b-png-878/frame0.png",
@@ -3330,8 +3461,12 @@
             "source": "G01P01B",
             "sourceGame": "explorers",
             "sourceId": "G01P01B",
-            "placeId": "eos-g01p01b",
-            "tags": [],
+            "placeId": "eos-guild-exterior",
+            "tags": [
+                "camp",
+                "evening",
+                "intro-candidate"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/G01P01B.png",
@@ -3339,7 +3474,8 @@
                     "sha256": "7bb352ac7510c42af89100bfa5ab4deb00f379a586bf97854b4582dd00eb66d1",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.guild-exterior"
         },
         {
             "slug": "eos-g01p01b2-png-878",
@@ -3366,7 +3502,7 @@
         },
         {
             "slug": "eos-g01p01c-png-878",
-            "name": "G01P01C",
+            "name": "Wigglytuff’s Guild exterior",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p01c-png-878/frame0.png",
@@ -3376,8 +3512,12 @@
             "source": "G01P01C",
             "sourceGame": "explorers",
             "sourceId": "G01P01C",
-            "placeId": "eos-g01p01c",
-            "tags": [],
+            "placeId": "eos-guild-exterior",
+            "tags": [
+                "camp",
+                "night",
+                "intro-candidate"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/G01P01C.png",
@@ -3385,7 +3525,8 @@
                     "sha256": "528481a0afd9b2e33909725e924d6b7bdfb1e8a51abe554d0298ccb0a21d00d3",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.guild-exterior"
         },
         {
             "slug": "eos-g01p01c2-png-878",
@@ -3412,7 +3553,7 @@
         },
         {
             "slug": "eos-g01p02a-png-878",
-            "name": "G01P02A",
+            "name": "Guild entry level",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p02a-png-878/frame0.png",
@@ -3422,7 +3563,7 @@
             "source": "G01P02A",
             "sourceGame": "explorers",
             "sourceId": "G01P02A",
-            "placeId": "eos-g01p02a",
+            "placeId": "eos-guild-entry",
             "tags": [],
             "sourceAliases": [
                 {
@@ -3431,11 +3572,12 @@
                     "sha256": "2bd9bf5a11a2ef3a861e4ba8f48468f20d06ba177a765ccd370d4ca9f1e387b9",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.guild-entry"
         },
         {
             "slug": "eos-g01p03a-png-878",
-            "name": "G01P03A",
+            "name": "Guild middle level",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p03a-png-878/frame0.png",
@@ -3445,7 +3587,7 @@
             "source": "G01P03A",
             "sourceGame": "explorers",
             "sourceId": "G01P03A",
-            "placeId": "eos-g01p03a",
+            "placeId": "eos-guild-middle",
             "tags": [],
             "sourceAliases": [
                 {
@@ -3454,11 +3596,12 @@
                     "sha256": "03ab32896b7e336daf981ef9a7f611ab23f73985db0542e7f60e136c100458d4",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.guild-middle"
         },
         {
             "slug": "eos-g01p04a-png-878",
-            "name": "G01P04A",
+            "name": "Guild lowest level",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p04a-png-878/frame0.png",
@@ -3468,7 +3611,7 @@
             "source": "G01P04A",
             "sourceGame": "explorers",
             "sourceId": "G01P04A",
-            "placeId": "eos-g01p04a",
+            "placeId": "eos-guild-lower",
             "tags": [],
             "sourceAliases": [
                 {
@@ -3477,7 +3620,8 @@
                     "sha256": "f71eb23102f6bd300aa82d1e3b19e3b334266394eb6e23d7d27e17775ba82b08",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.guild-lower"
         },
         {
             "slug": "eos-g01p04a2-png-878",
@@ -3504,7 +3648,7 @@
         },
         {
             "slug": "eos-g01p04c-png-878",
-            "name": "G01P04C",
+            "name": "Guild lowest level",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p04c-png-878/frame0.png",
@@ -3514,7 +3658,7 @@
             "source": "G01P04C",
             "sourceGame": "explorers",
             "sourceId": "G01P04C",
-            "placeId": "eos-g01p04c",
+            "placeId": "eos-guild-lower",
             "tags": [],
             "sourceAliases": [
                 {
@@ -3523,7 +3667,8 @@
                     "sha256": "83bbdb25313019a438c24e2a321986f96dce15523bd86af09b7abf0437c65d52",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.guild-lower"
         },
         {
             "slug": "eos-g01p04c2-png-878",
@@ -3550,7 +3695,7 @@
         },
         {
             "slug": "eos-g01p05a-png-878",
-            "name": "G01P05A",
+            "name": "Wigglytuff’s room",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p05a-png-878/frame0.png",
@@ -3560,7 +3705,7 @@
             "source": "G01P05A",
             "sourceGame": "explorers",
             "sourceId": "G01P05A",
-            "placeId": "eos-g01p05a",
+            "placeId": "eos-wigglytuff-room",
             "tags": [],
             "sourceAliases": [
                 {
@@ -3569,11 +3714,12 @@
                     "sha256": "0261aaeea7765855985db9df9f6774d73c842f18dfeb76677e92a489f3ddd8c9",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.wigglytuff-room"
         },
         {
             "slug": "eos-g01p05c-png-878",
-            "name": "G01P05C",
+            "name": "Wigglytuff’s room",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p05c-png-878/frame0.png",
@@ -3583,7 +3729,7 @@
             "source": "G01P05C",
             "sourceGame": "explorers",
             "sourceId": "G01P05C",
-            "placeId": "eos-g01p05c",
+            "placeId": "eos-wigglytuff-room",
             "tags": [],
             "sourceAliases": [
                 {
@@ -3592,11 +3738,12 @@
                     "sha256": "ac8c83c1ab268a701680dce6972bb25683f6523c1d0f00b770a78851a826cd33",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.wigglytuff-room"
         },
         {
             "slug": "eos-g01p06a-png-878",
-            "name": "G01P06A",
+            "name": "Guild dining room",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p06a-png-878/frame0.png",
@@ -3606,7 +3753,7 @@
             "source": "G01P06A",
             "sourceGame": "explorers",
             "sourceId": "G01P06A",
-            "placeId": "eos-g01p06a",
+            "placeId": "eos-guild-dining",
             "tags": [],
             "sourceAliases": [
                 {
@@ -3615,11 +3762,12 @@
                     "sha256": "4c0ede942e574698401b0eb2877ce18995e93e20683d403256fca6cf237ae4cc",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.guild-dining"
         },
         {
             "slug": "eos-g01p06b-png-878",
-            "name": "G01P06B",
+            "name": "Guild dining room",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p06b-png-878/frame0.png",
@@ -3629,7 +3777,7 @@
             "source": "G01P06B",
             "sourceGame": "explorers",
             "sourceId": "G01P06B",
-            "placeId": "eos-g01p06b",
+            "placeId": "eos-guild-dining",
             "tags": [],
             "sourceAliases": [
                 {
@@ -3638,11 +3786,12 @@
                     "sha256": "f5d68eb3bd208b2b57fbaadd325f263e01e20922757b816e2323d7ea8b28e4b5",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.guild-dining"
         },
         {
             "slug": "eos-g01p07a-png-878",
-            "name": "G01P07A",
+            "name": "Team room",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p07a-png-878/frame0.png",
@@ -3652,8 +3801,10 @@
             "source": "G01P07A",
             "sourceGame": "explorers",
             "sourceId": "G01P07A",
-            "placeId": "eos-g01p07a",
-            "tags": [],
+            "placeId": "eos-team-room",
+            "tags": [
+                "day"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/G01P07A.png",
@@ -3661,11 +3812,12 @@
                     "sha256": "1f5a0f952d1dc193be85f01920626c725b0be010353f9879911e0fb2f799399c",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.team-room"
         },
         {
             "slug": "eos-g01p07c-png-878",
-            "name": "G01P07C",
+            "name": "Team room",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p07c-png-878/frame0.png",
@@ -3675,8 +3827,10 @@
             "source": "G01P07C",
             "sourceGame": "explorers",
             "sourceId": "G01P07C",
-            "placeId": "eos-g01p07c",
-            "tags": [],
+            "placeId": "eos-team-room",
+            "tags": [
+                "night"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/G01P07C.png",
@@ -3684,7 +3838,8 @@
                     "sha256": "7670b40bb35edcbaaf44756b2239e3c373378832f9d966d7306ca39915ce5d6c",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.team-room"
         },
         {
             "slug": "eos-g01p08a-png-878",
@@ -3757,7 +3912,7 @@
         },
         {
             "slug": "eos-g01p10a-png-878",
-            "name": "G01P10A",
+            "name": "Bidoof’s shared room",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p10a-png-878/frame0.png",
@@ -3767,8 +3922,10 @@
             "source": "G01P10A",
             "sourceGame": "explorers",
             "sourceId": "G01P10A",
-            "placeId": "eos-g01p10a",
-            "tags": [],
+            "placeId": "eos-bidoof-room",
+            "tags": [
+                "day"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/G01P10A.png",
@@ -3776,11 +3933,12 @@
                     "sha256": "443cdddec21b22bd1ad3a7092f42ec5cff1ec5e3c88fb9f07a4fbc8d730ab476",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.bidoof-room"
         },
         {
             "slug": "eos-g01p10c-png-878",
-            "name": "G01P10C",
+            "name": "Bidoof’s shared room",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p10c-png-878/frame0.png",
@@ -3790,8 +3948,10 @@
             "source": "G01P10C",
             "sourceGame": "explorers",
             "sourceId": "G01P10C",
-            "placeId": "eos-g01p10c",
-            "tags": [],
+            "placeId": "eos-bidoof-room",
+            "tags": [
+                "night"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/G01P10C.png",
@@ -3799,7 +3959,8 @@
                     "sha256": "5cc4e15f404c7014aca4741115a0c68de17823fe5eb9468c69b1b401533c317e",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.bidoof-room"
         },
         {
             "slug": "eos-h01p99a-png-878",
@@ -3941,7 +4102,7 @@
         },
         {
             "slug": "eos-p01p01a-png-878",
-            "name": "P01P01A",
+            "name": "Crossroads",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p01p01a-png-878/frame0.png",
@@ -3951,7 +4112,7 @@
             "source": "P01P01A",
             "sourceGame": "explorers",
             "sourceId": "P01P01A",
-            "placeId": "eos-p01p01a",
+            "placeId": "eos-crossroads",
             "tags": [],
             "sourceAliases": [
                 {
@@ -3960,11 +4121,12 @@
                     "sha256": "9933f38ff2254cb5082c71f3929e13698f1223704a657fb5737c0d0c9aaf9062",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.crossroads"
         },
         {
             "slug": "eos-p01p02a-png-878",
-            "name": "P01P02A",
+            "name": "Beach",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p01p02a-png-878/frame0.png",
@@ -3974,8 +4136,12 @@
             "source": "P01P02A",
             "sourceGame": "explorers",
             "sourceId": "P01P02A",
-            "placeId": "eos-p01p02a",
-            "tags": [],
+            "placeId": "eos-beach",
+            "tags": [
+                "beach",
+                "day",
+                "intro-candidate"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/P01P02A.png",
@@ -3983,7 +4149,8 @@
                     "sha256": "7dc8549a1a9b48c4b1492c1adb4f6f3f96a9eab64d96976a75ec9ce654398720",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.beach"
         },
         {
             "slug": "eos-p01p03a-png-878",
@@ -4033,7 +4200,7 @@
         },
         {
             "slug": "eos-p02p01a-png-878",
-            "name": "P02P01A",
+            "name": "Hot Spring",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p02p01a-png-878/frame0.png",
@@ -4043,7 +4210,7 @@
             "source": "P02P01A",
             "sourceGame": "explorers",
             "sourceId": "P02P01A",
-            "placeId": "eos-p02p01a",
+            "placeId": "eos-hot-spring",
             "tags": [],
             "sourceAliases": [
                 {
@@ -4052,11 +4219,12 @@
                     "sha256": "7e23f82208d3133398bbf3249e7276b9bc57d1d557d5299767d5e72042c4a6db",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.hot-spring"
         },
         {
             "slug": "eos-p03p01a-png-878",
-            "name": "P03P01A",
+            "name": "Groudon statue",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p03p01a-png-878/frame0.png",
@@ -4066,7 +4234,7 @@
             "source": "P03P01A",
             "sourceGame": "explorers",
             "sourceId": "P03P01A",
-            "placeId": "eos-p03p01a",
+            "placeId": "eos-groudon-statue",
             "tags": [],
             "sourceAliases": [
                 {
@@ -4081,11 +4249,12 @@
                     "sha256": "ee4dc8062edf6481d6d856be283523fc30dec3605584bf0f7e9f13ce52d6fdcb",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.groudon-statue"
         },
         {
             "slug": "eos-p04p01c-png-878",
-            "name": "P04P01C",
+            "name": "Fogbound Lake",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p04p01c-png-878/frame0.png",
@@ -4095,8 +4264,10 @@
             "source": "P04P01C",
             "sourceGame": "explorers",
             "sourceId": "P04P01C",
-            "placeId": "eos-p04p01c",
-            "tags": [],
+            "placeId": "eos-fogbound-lake",
+            "tags": [
+                "lake"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/P04P01C.png",
@@ -4104,7 +4275,8 @@
                     "sha256": "9c03360b703f0eb925adfd8f316f3a864906077ca2d64a6ac20b66327606f47f",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.fogbound-lake"
         },
         {
             "slug": "eos-p05p01a-png-878",
@@ -4131,7 +4303,7 @@
         },
         {
             "slug": "eos-p05p02a-png-878",
-            "name": "P05P02A",
+            "name": "Future prison cell",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p05p02a-png-878/frame0.png",
@@ -4141,7 +4313,7 @@
             "source": "P05P02A",
             "sourceGame": "explorers",
             "sourceId": "P05P02A",
-            "placeId": "eos-p05p02a",
+            "placeId": "eos-future-prison-cell",
             "tags": [],
             "sourceAliases": [
                 {
@@ -4150,7 +4322,8 @@
                     "sha256": "b27606011ed4b48f5fe84ef65ffa15a4b482957a8c1cf9796de89a0896d42b39",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.future-prison-cell"
         },
         {
             "slug": "eos-p05p02a2-png-878",
@@ -4177,7 +4350,7 @@
         },
         {
             "slug": "eos-p05p03a-png-878",
-            "name": "P05P03A",
+            "name": "Future stockade",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p05p03a-png-878/frame0.png",
@@ -4187,7 +4360,7 @@
             "source": "P05P03A",
             "sourceGame": "explorers",
             "sourceId": "P05P03A",
-            "placeId": "eos-p05p03a",
+            "placeId": "eos-future-stockade",
             "tags": [],
             "sourceAliases": [
                 {
@@ -4196,7 +4369,8 @@
                     "sha256": "97eeb7b818ece267b2bcfbdea1ee41640c8928aba779745d44092240c217eea3",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.future-stockade"
         },
         {
             "slug": "eos-p05p04a-png-878",
@@ -4292,7 +4466,7 @@
         },
         {
             "slug": "eos-p09p01a-png-878",
-            "name": "P09P01A",
+            "name": "Passage of Time",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p09p01a-png-878/frame0.png",
@@ -4302,7 +4476,7 @@
             "source": "P09P01A",
             "sourceGame": "explorers",
             "sourceId": "P09P01A",
-            "placeId": "eos-p09p01a",
+            "placeId": "eos-passage-of-time",
             "tags": [],
             "sourceAliases": [
                 {
@@ -4311,7 +4485,8 @@
                     "sha256": "cc596b0cbf9639e2d0b3cece313878ce24ee1c7b2ce97a6f999e29044a400fcb",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.passage-of-time"
         },
         {
             "slug": "eos-p10p01a-png-878",
@@ -4384,7 +4559,7 @@
         },
         {
             "slug": "eos-p12p02a-png-878",
-            "name": "P12P02A",
+            "name": "Rainbow Stoneship landing",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p12p02a-png-878/frame0.png",
@@ -4394,7 +4569,7 @@
             "source": "P12P02A",
             "sourceGame": "explorers",
             "sourceId": "P12P02A",
-            "placeId": "eos-p12p02a",
+            "placeId": "eos-rainbow-stoneship-landing",
             "tags": [],
             "sourceAliases": [
                 {
@@ -4403,7 +4578,8 @@
                     "sha256": "5f44b88b436aabb81c32cac23b0fb2a6449fe472366e0d456a4a5b27bfe79ce2",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.rainbow-stoneship-landing"
         },
         {
             "slug": "eos-p13p01a-png-878",
@@ -4430,7 +4606,7 @@
         },
         {
             "slug": "eos-p14p01a-png-878",
-            "name": "P14P01A",
+            "name": "Luminous Spring",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p14p01a-png-878/frame0.png",
@@ -4440,8 +4616,10 @@
             "source": "P14P01A",
             "sourceGame": "explorers",
             "sourceId": "P14P01A",
-            "placeId": "eos-p14p01a",
-            "tags": [],
+            "placeId": "eos-luminous-spring",
+            "tags": [
+                "pond"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/P14P01A.png",
@@ -4449,7 +4627,8 @@
                     "sha256": "9fbf94fe91db8d84fa80e4c252259aa01ee483247382f16d68e65f6ce5e7e8f5",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.luminous-spring"
         },
         {
             "slug": "eos-p14p01a2-png-878",
@@ -4476,7 +4655,7 @@
         },
         {
             "slug": "eos-p15p01a-png-878",
-            "name": "P15P01A",
+            "name": "Bidoof’s home",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p15p01a-png-878/frame0.png",
@@ -4486,7 +4665,7 @@
             "source": "P15P01A",
             "sourceGame": "explorers",
             "sourceId": "P15P01A",
-            "placeId": "eos-p15p01a",
+            "placeId": "eos-bidoof-home",
             "tags": [],
             "sourceAliases": [
                 {
@@ -4495,11 +4674,12 @@
                     "sha256": "9d519761ca2f62088fe53c2471732c9873dbb898e24908d2c9ff913a75801784",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.bidoof-home"
         },
         {
             "slug": "eos-p16p01a-png-878",
-            "name": "P16P01A",
+            "name": "Igglybuff’s prairie",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p16p01a-png-878/frame0.png",
@@ -4509,8 +4689,10 @@
             "source": "P16P01A",
             "sourceGame": "explorers",
             "sourceId": "P16P01A",
-            "placeId": "eos-p16p01a",
-            "tags": [],
+            "placeId": "eos-igglybuff-prairie",
+            "tags": [
+                "plains"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/P16P01A.png",
@@ -4518,11 +4700,12 @@
                     "sha256": "19d5709d9d0a6ddfef6eb29e5c7c32d316117ecaf7b8729378887da7c53eee0e",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.igglybuff-prairie"
         },
         {
             "slug": "eos-p17p01a-png-878",
-            "name": "P17P01A",
+            "name": "Igglybuff’s home exterior",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p17p01a-png-878/frame0.png",
@@ -4532,7 +4715,7 @@
             "source": "P17P01A",
             "sourceGame": "explorers",
             "sourceId": "P17P01A",
-            "placeId": "eos-p17p01a",
+            "placeId": "eos-igglybuff-home-exterior",
             "tags": [],
             "sourceAliases": [
                 {
@@ -4541,11 +4724,12 @@
                     "sha256": "87999f2caf12b16eef3d8aa4f9e0b2d32c36dda2311f94b5fe2ea65ab1be1858",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.igglybuff-home-exterior"
         },
         {
             "slug": "eos-p17p02a-png-878",
-            "name": "P17P02A",
+            "name": "Igglybuff’s home",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p17p02a-png-878/frame0.png",
@@ -4555,7 +4739,7 @@
             "source": "P17P02A",
             "sourceGame": "explorers",
             "sourceId": "P17P02A",
-            "placeId": "eos-p17p02a",
+            "placeId": "eos-igglybuff-home",
             "tags": [],
             "sourceAliases": [
                 {
@@ -4564,11 +4748,12 @@
                     "sha256": "e77e4df10902b0b052c2ff4b7417f160c744e6ba78354e773aba20d285f9a489",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.igglybuff-home"
         },
         {
             "slug": "eos-p17p02c-png-878",
-            "name": "P17P02C",
+            "name": "Igglybuff’s home",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p17p02c-png-878/frame0.png",
@@ -4578,7 +4763,7 @@
             "source": "P17P02C",
             "sourceGame": "explorers",
             "sourceId": "P17P02C",
-            "placeId": "eos-p17p02c",
+            "placeId": "eos-igglybuff-home",
             "tags": [],
             "sourceAliases": [
                 {
@@ -4587,7 +4772,8 @@
                     "sha256": "9a0c8a9f4d47125959dace54bfe76f2d99a60e00bd90f81dfd5a51499d185f8d",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.igglybuff-home"
         },
         {
             "slug": "eos-p18p01a-png-878",
@@ -4614,7 +4800,7 @@
         },
         {
             "slug": "eos-p19p01a-png-878",
-            "name": "P19P01A",
+            "name": "Armaldo’s cave entrance",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p19p01a-png-878/frame0.png",
@@ -4624,8 +4810,10 @@
             "source": "P19P01A",
             "sourceGame": "explorers",
             "sourceId": "P19P01A",
-            "placeId": "eos-p19p01a",
-            "tags": [],
+            "placeId": "eos-armaldo-cave-entrance",
+            "tags": [
+                "cave"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/P19P01A.png",
@@ -4633,11 +4821,12 @@
                     "sha256": "fb5fa60f7b00537ca0146062f5dabb3714c108c6a4975c484b5ba4875c3dcc22",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.armaldo-cave-entrance"
         },
         {
             "slug": "eos-p19p02a-png-878",
-            "name": "P19P02A",
+            "name": "Armaldo’s cave",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p19p02a-png-878/frame0.png",
@@ -4647,8 +4836,10 @@
             "source": "P19P02A",
             "sourceGame": "explorers",
             "sourceId": "P19P02A",
-            "placeId": "eos-p19p02a",
-            "tags": [],
+            "placeId": "eos-armaldo-cave",
+            "tags": [
+                "cave"
+            ],
             "sourceAliases": [
                 {
                     "filename": "878-map-backgrounds/P19P02A.png",
@@ -4656,7 +4847,8 @@
                     "sha256": "5cee954d0470af71330c9425ce8088e8b9575fd9ec6bfb4f98fdfbb2dc46acf0",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.armaldo-cave"
         },
         {
             "slug": "eos-p20p01a-png-878",
@@ -5742,7 +5934,7 @@
         },
         {
             "slug": "eos-t00p02-png-878",
-            "name": "T00P02",
+            "name": "Treasure Town",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/t00p02-png-878/frame0.png",
@@ -5752,7 +5944,7 @@
             "source": "T00P02",
             "sourceGame": "explorers",
             "sourceId": "T00P02",
-            "placeId": "eos-t00p02",
+            "placeId": "eos-treasure-town",
             "tags": [],
             "sourceAliases": [
                 {
@@ -5767,11 +5959,12 @@
                     "sha256": "2f6a13e0d38c91e65c5b633cb8adc18bb5d4b89763e08c6c28c7bac5ee21e867",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.treasure-town"
         },
         {
             "slug": "eos-t00p03-png-878",
-            "name": "T00P03",
+            "name": "Treasure Town",
             "group": "878-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/t00p03-png-878/frame0.png",
@@ -5781,7 +5974,7 @@
             "source": "T00P03",
             "sourceGame": "explorers",
             "sourceId": "T00P03",
-            "placeId": "eos-t00p03",
+            "placeId": "eos-treasure-town",
             "tags": [],
             "sourceAliases": [
                 {
@@ -5796,7 +5989,8 @@
                     "sha256": "776cadf3b9336f34775271dc63d39a0fce6f6648f9109172fdb6ad5cfb3f5d80",
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.treasure-town"
         },
         {
             "slug": "eos-v00p01-png-878",
@@ -8447,7 +8641,7 @@
         },
         {
             "slug": "eos-d02p31a-apng-879",
-            "name": "D02P31A",
+            "name": "Drenched Bluff depths",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d02p31a-apng-879/frame0.png",
@@ -8457,7 +8651,7 @@
             "source": "D02P31A",
             "sourceGame": "explorers",
             "sourceId": "D02P31A",
-            "placeId": "eos-d02p31a",
+            "placeId": "eos-drenched-bluff-depths",
             "tags": [],
             "sourceAliases": [
                 {
@@ -8514,11 +8708,12 @@
                     166.66666666666666,
                     166.66666666666666
                 ]
-            }
+            },
+            "nameKey": "zone.eos.drenched-bluff-depths"
         },
         {
             "slug": "eos-d04p11a-apng-879",
-            "name": "D04P11A",
+            "name": "Waterfall",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d04p11a-apng-879/frame0.png",
@@ -8528,7 +8723,7 @@
             "source": "D04P11A",
             "sourceGame": "explorers",
             "sourceId": "D04P11A",
-            "placeId": "eos-d04p11a",
+            "placeId": "eos-waterfall",
             "tags": [],
             "sourceAliases": [
                 {
@@ -8573,11 +8768,12 @@
                     100,
                     100
                 ]
-            }
+            },
+            "nameKey": "zone.eos.waterfall"
         },
         {
             "slug": "eos-d06p11a-apng-879",
-            "name": "D06P11A",
+            "name": "Craggy Coast entrance",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d06p11a-apng-879/frame0.png",
@@ -8587,7 +8783,7 @@
             "source": "D06P11A",
             "sourceGame": "explorers",
             "sourceId": "D06P11A",
-            "placeId": "eos-d06p11a",
+            "placeId": "eos-craggy-coast-entrance",
             "tags": [],
             "sourceAliases": [
                 {
@@ -8674,7 +8870,8 @@
                     166.66666666666666,
                     166.66666666666666
                 ]
-            }
+            },
+            "nameKey": "zone.eos.craggy-coast-entrance"
         },
         {
             "slug": "eos-d14p12a-apng-879",
@@ -8743,7 +8940,7 @@
         },
         {
             "slug": "eos-d27p11a-apng-879",
-            "name": "D27P11A",
+            "name": "Hidden Land entrance",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d27p11a-apng-879/frame0.png",
@@ -8753,7 +8950,7 @@
             "source": "D27P11A",
             "sourceGame": "explorers",
             "sourceId": "D27P11A",
-            "placeId": "eos-d27p11a",
+            "placeId": "eos-hidden-land-entrance",
             "tags": [],
             "sourceAliases": [
                 {
@@ -8804,11 +9001,12 @@
                     166.66666666666666,
                     166.66666666666666
                 ]
-            }
+            },
+            "nameKey": "zone.eos.hidden-land-entrance"
         },
         {
             "slug": "eos-d44p31a-apng-879",
-            "name": "D44P31A",
+            "name": "Eastern Cave treasure chamber",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d44p31a-apng-879/frame0.png",
@@ -8818,8 +9016,10 @@
             "source": "D44P31A",
             "sourceGame": "explorers",
             "sourceId": "D44P31A",
-            "placeId": "eos-d44p31a",
-            "tags": [],
+            "placeId": "eos-eastern-cave-treasure",
+            "tags": [
+                "cave"
+            ],
             "sourceAliases": [
                 {
                     "filename": "879-animated-map-backgrounds/D44P31A.png",
@@ -8869,7 +9069,8 @@
                     100,
                     100
                 ]
-            }
+            },
+            "nameKey": "zone.eos.eastern-cave-treasure"
         },
         {
             "slug": "eos-d73p28a-apng-879",
@@ -8938,7 +9139,7 @@
         },
         {
             "slug": "eos-d73p31a-apng-879",
-            "name": "D73P31A",
+            "name": "Sky Peak summit",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/d73p31a-apng-879/frame0.png",
@@ -8948,8 +9149,10 @@
             "source": "D73P31A",
             "sourceGame": "explorers",
             "sourceId": "D73P31A",
-            "placeId": "eos-d73p31a",
-            "tags": [],
+            "placeId": "eos-sky-peak-summit",
+            "tags": [
+                "mountain"
+            ],
             "sourceAliases": [
                 {
                     "filename": "879-animated-map-backgrounds/D73P31A.png",
@@ -8999,11 +9202,12 @@
                     200,
                     200
                 ]
-            }
+            },
+            "nameKey": "zone.eos.sky-peak-summit"
         },
         {
             "slug": "eos-g01p01a-apng-879",
-            "name": "G01P01A",
+            "name": "Wigglytuff’s Guild exterior",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p01a-apng-879/frame0.png",
@@ -9013,8 +9217,12 @@
             "source": "G01P01A",
             "sourceGame": "explorers",
             "sourceId": "G01P01A",
-            "placeId": "eos-g01p01a",
-            "tags": [],
+            "placeId": "eos-guild-exterior",
+            "tags": [
+                "camp",
+                "day",
+                "intro-candidate"
+            ],
             "sourceAliases": [
                 {
                     "filename": "879-animated-map-backgrounds/G01P01A.png",
@@ -9064,11 +9272,12 @@
                     166.66666666666666,
                     166.66666666666666
                 ]
-            }
+            },
+            "nameKey": "zone.eos.guild-exterior"
         },
         {
             "slug": "eos-g01p01b-apng-879",
-            "name": "G01P01B",
+            "name": "Wigglytuff’s Guild exterior",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p01b-apng-879/frame0.png",
@@ -9078,8 +9287,12 @@
             "source": "G01P01B",
             "sourceGame": "explorers",
             "sourceId": "G01P01B",
-            "placeId": "eos-g01p01b",
-            "tags": [],
+            "placeId": "eos-guild-exterior",
+            "tags": [
+                "camp",
+                "evening",
+                "intro-candidate"
+            ],
             "sourceAliases": [
                 {
                     "filename": "879-animated-map-backgrounds/G01P01B.png",
@@ -9129,11 +9342,12 @@
                     166.66666666666666,
                     166.66666666666666
                 ]
-            }
+            },
+            "nameKey": "zone.eos.guild-exterior"
         },
         {
             "slug": "eos-g01p01c-apng-879",
-            "name": "G01P01C",
+            "name": "Wigglytuff’s Guild exterior",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p01c-apng-879/frame0.png",
@@ -9143,8 +9357,12 @@
             "source": "G01P01C",
             "sourceGame": "explorers",
             "sourceId": "G01P01C",
-            "placeId": "eos-g01p01c",
-            "tags": [],
+            "placeId": "eos-guild-exterior",
+            "tags": [
+                "camp",
+                "night",
+                "intro-candidate"
+            ],
             "sourceAliases": [
                 {
                     "filename": "879-animated-map-backgrounds/G01P01C.png",
@@ -9194,11 +9412,12 @@
                     166.66666666666666,
                     166.66666666666666
                 ]
-            }
+            },
+            "nameKey": "zone.eos.guild-exterior"
         },
         {
             "slug": "eos-g01p05c-apng-879",
-            "name": "G01P05C",
+            "name": "Wigglytuff’s room",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p05c-apng-879/frame0.png",
@@ -9208,7 +9427,7 @@
             "source": "G01P05C",
             "sourceGame": "explorers",
             "sourceId": "G01P05C",
-            "placeId": "eos-g01p05c",
+            "placeId": "eos-wigglytuff-room",
             "tags": [],
             "sourceAliases": [
                 {
@@ -9259,11 +9478,12 @@
                     100,
                     100
                 ]
-            }
+            },
+            "nameKey": "zone.eos.wigglytuff-room"
         },
         {
             "slug": "eos-g01p06a-apng-879",
-            "name": "G01P06A",
+            "name": "Guild dining room",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p06a-apng-879/frame0.png",
@@ -9273,7 +9493,7 @@
             "source": "G01P06A",
             "sourceGame": "explorers",
             "sourceId": "G01P06A",
-            "placeId": "eos-g01p06a",
+            "placeId": "eos-guild-dining",
             "tags": [],
             "sourceAliases": [
                 {
@@ -9324,11 +9544,12 @@
                     100,
                     100
                 ]
-            }
+            },
+            "nameKey": "zone.eos.guild-dining"
         },
         {
             "slug": "eos-g01p06b-apng-879",
-            "name": "G01P06B",
+            "name": "Guild dining room",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p06b-apng-879/frame0.png",
@@ -9338,7 +9559,7 @@
             "source": "G01P06B",
             "sourceGame": "explorers",
             "sourceId": "G01P06B",
-            "placeId": "eos-g01p06b",
+            "placeId": "eos-guild-dining",
             "tags": [],
             "sourceAliases": [
                 {
@@ -9389,11 +9610,12 @@
                     100,
                     100
                 ]
-            }
+            },
+            "nameKey": "zone.eos.guild-dining"
         },
         {
             "slug": "eos-g01p10a-apng-879",
-            "name": "G01P10A",
+            "name": "Bidoof’s shared room",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p10a-apng-879/frame0.png",
@@ -9403,8 +9625,10 @@
             "source": "G01P10A",
             "sourceGame": "explorers",
             "sourceId": "G01P10A",
-            "placeId": "eos-g01p10a",
-            "tags": [],
+            "placeId": "eos-bidoof-room",
+            "tags": [
+                "day"
+            ],
             "sourceAliases": [
                 {
                     "filename": "879-animated-map-backgrounds/G01P10A.png",
@@ -9454,11 +9678,12 @@
                     100,
                     100
                 ]
-            }
+            },
+            "nameKey": "zone.eos.bidoof-room"
         },
         {
             "slug": "eos-g01p10c-apng-879",
-            "name": "G01P10C",
+            "name": "Bidoof’s shared room",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/g01p10c-apng-879/frame0.png",
@@ -9468,8 +9693,10 @@
             "source": "G01P10C",
             "sourceGame": "explorers",
             "sourceId": "G01P10C",
-            "placeId": "eos-g01p10c",
-            "tags": [],
+            "placeId": "eos-bidoof-room",
+            "tags": [
+                "night"
+            ],
             "sourceAliases": [
                 {
                     "filename": "879-animated-map-backgrounds/G01P10C.png",
@@ -9519,11 +9746,12 @@
                     100,
                     100
                 ]
-            }
+            },
+            "nameKey": "zone.eos.bidoof-room"
         },
         {
             "slug": "eos-p01p01a-apng-879",
-            "name": "P01P01A",
+            "name": "Crossroads",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p01p01a-apng-879/frame0.png",
@@ -9533,7 +9761,7 @@
             "source": "P01P01A",
             "sourceGame": "explorers",
             "sourceId": "P01P01A",
-            "placeId": "eos-p01p01a",
+            "placeId": "eos-crossroads",
             "tags": [],
             "sourceAliases": [
                 {
@@ -9584,11 +9812,12 @@
                     166.66666666666666,
                     166.66666666666666
                 ]
-            }
+            },
+            "nameKey": "zone.eos.crossroads"
         },
         {
             "slug": "eos-p01p02a-apng-879",
-            "name": "P01P02A",
+            "name": "Beach",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p01p02a-apng-879/frame0.png",
@@ -9598,8 +9827,12 @@
             "source": "P01P02A",
             "sourceGame": "explorers",
             "sourceId": "P01P02A",
-            "placeId": "eos-p01p02a",
-            "tags": [],
+            "placeId": "eos-beach",
+            "tags": [
+                "beach",
+                "day",
+                "intro-candidate"
+            ],
             "sourceAliases": [
                 {
                     "filename": "879-animated-map-backgrounds/P01P02A.png",
@@ -9649,7 +9882,8 @@
                     166.66666666666666,
                     166.66666666666666
                 ]
-            }
+            },
+            "nameKey": "zone.eos.beach"
         },
         {
             "slug": "eos-p01p03a-apng-879",
@@ -9718,7 +9952,7 @@
         },
         {
             "slug": "eos-p04p01c-apng-879",
-            "name": "P04P01C",
+            "name": "Fogbound Lake",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p04p01c-apng-879/frame0.png",
@@ -9728,8 +9962,10 @@
             "source": "P04P01C",
             "sourceGame": "explorers",
             "sourceId": "P04P01C",
-            "placeId": "eos-p04p01c",
-            "tags": [],
+            "placeId": "eos-fogbound-lake",
+            "tags": [
+                "lake"
+            ],
             "sourceAliases": [
                 {
                     "filename": "879-animated-map-backgrounds/P04P01C.png",
@@ -9773,7 +10009,8 @@
                     166.66666666666666,
                     166.66666666666666
                 ]
-            }
+            },
+            "nameKey": "zone.eos.fogbound-lake"
         },
         {
             "slug": "eos-p10p01a-apng-879",
@@ -9949,7 +10186,7 @@
         },
         {
             "slug": "eos-p14p01a-apng-879",
-            "name": "P14P01A",
+            "name": "Luminous Spring",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p14p01a-apng-879/frame0.png",
@@ -9959,8 +10196,10 @@
             "source": "P14P01A",
             "sourceGame": "explorers",
             "sourceId": "P14P01A",
-            "placeId": "eos-p14p01a",
-            "tags": [],
+            "placeId": "eos-luminous-spring",
+            "tags": [
+                "pond"
+            ],
             "sourceAliases": [
                 {
                     "filename": "879-animated-map-backgrounds/P14P01A.png",
@@ -10004,11 +10243,12 @@
                     166.66666666666666,
                     166.66666666666666
                 ]
-            }
+            },
+            "nameKey": "zone.eos.luminous-spring"
         },
         {
             "slug": "eos-p17p02a-apng-879",
-            "name": "P17P02A",
+            "name": "Igglybuff’s home",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p17p02a-apng-879/frame0.png",
@@ -10018,7 +10258,7 @@
             "source": "P17P02A",
             "sourceGame": "explorers",
             "sourceId": "P17P02A",
-            "placeId": "eos-p17p02a",
+            "placeId": "eos-igglybuff-home",
             "tags": [],
             "sourceAliases": [
                 {
@@ -10069,11 +10309,12 @@
                     166.66666666666666,
                     166.66666666666666
                 ]
-            }
+            },
+            "nameKey": "zone.eos.igglybuff-home"
         },
         {
             "slug": "eos-p17p02c-apng-879",
-            "name": "P17P02C",
+            "name": "Igglybuff’s home",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/p17p02c-apng-879/frame0.png",
@@ -10083,7 +10324,7 @@
             "source": "P17P02C",
             "sourceGame": "explorers",
             "sourceId": "P17P02C",
-            "placeId": "eos-p17p02c",
+            "placeId": "eos-igglybuff-home",
             "tags": [],
             "sourceAliases": [
                 {
@@ -10134,7 +10375,8 @@
                     166.66666666666666,
                     166.66666666666666
                 ]
-            }
+            },
+            "nameKey": "zone.eos.igglybuff-home"
         },
         {
             "slug": "eos-s13p08a-apng-879",
@@ -10292,7 +10534,7 @@
         },
         {
             "slug": "eos-t01p03a-apng-879",
-            "name": "T01P03A",
+            "name": "Marowak Dojo",
             "group": "879-animated-map-backgrounds",
             "kind": "map-background",
             "image": "feature/zone/eos/t01p03a-apng-879/frame0.png",
@@ -10302,7 +10544,7 @@
             "source": "T01P03A",
             "sourceGame": "explorers",
             "sourceId": "T01P03A",
-            "placeId": "eos-t01p03a",
+            "placeId": "eos-marowak-dojo",
             "tags": [],
             "sourceAliases": [
                 {
@@ -10353,7 +10595,8 @@
                     133.33333333333334,
                     133.33333333333334
                 ]
-            }
+            },
+            "nameKey": "zone.eos.marowak-dojo"
         },
         {
             "slug": "eos-t01p04a-apng-879",
@@ -11335,7 +11578,7 @@
         },
         {
             "slug": "eos-d05p11a-gif-908",
-            "name": "D05P11A",
+            "name": "Apple Woods entrance",
             "group": "908-animated-map-backgrounds-gif",
             "kind": "map-background",
             "image": "feature/zone/eos/d05p11a-gif-908/frame0.png",
@@ -11345,8 +11588,10 @@
             "source": "D05P11A",
             "sourceGame": "explorers",
             "sourceId": "D05P11A",
-            "placeId": "eos-d05p11a",
-            "tags": [],
+            "placeId": "eos-apple-woods-entrance",
+            "tags": [
+                "forest"
+            ],
             "sourceAliases": [
                 {
                     "filename": "908-animated-map-backgrounds-gif/D05P11A.gif",
@@ -11355,11 +11600,12 @@
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/",
                     "pageUrl": "https://projectpokemon.org/home/gallery/image/81085-d05p11agif/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.apple-woods-entrance"
         },
         {
             "slug": "eos-d06p11a-gif-908",
-            "name": "D06P11A",
+            "name": "Craggy Coast entrance",
             "group": "908-animated-map-backgrounds-gif",
             "kind": "map-background",
             "image": "feature/zone/eos/d06p11a-gif-908/frame0.png",
@@ -11369,7 +11615,7 @@
             "source": "D06P11A",
             "sourceGame": "explorers",
             "sourceId": "D06P11A",
-            "placeId": "eos-d06p11a",
+            "placeId": "eos-craggy-coast-entrance",
             "tags": [],
             "sourceAliases": [
                 {
@@ -11438,11 +11684,12 @@
                     160,
                     160
                 ]
-            }
+            },
+            "nameKey": "zone.eos.craggy-coast-entrance"
         },
         {
             "slug": "eos-d08p11a-gif-908",
-            "name": "D08P11A",
+            "name": "Expedition base camp",
             "group": "908-animated-map-backgrounds-gif",
             "kind": "map-background",
             "image": "feature/zone/eos/d08p11a-gif-908/frame0.png",
@@ -11452,8 +11699,10 @@
             "source": "D08P11A",
             "sourceGame": "explorers",
             "sourceId": "D08P11A",
-            "placeId": "eos-d08p11a",
-            "tags": [],
+            "placeId": "eos-expedition-base-camp",
+            "tags": [
+                "camp"
+            ],
             "sourceAliases": [
                 {
                     "filename": "908-animated-map-backgrounds-gif/D08P11A.gif",
@@ -11462,11 +11711,12 @@
                     "albumUrl": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/",
                     "pageUrl": "https://projectpokemon.org/home/gallery/image/81088-d08p11agif/"
                 }
-            ]
+            ],
+            "nameKey": "zone.eos.expedition-base-camp"
         },
         {
             "slug": "eos-d14p11a-gif-908",
-            "name": "D14P11A",
+            "name": "Quicksand pits",
             "group": "908-animated-map-backgrounds-gif",
             "kind": "map-background",
             "image": "feature/zone/eos/d14p11a-gif-908/frame0.png",
@@ -11476,8 +11726,10 @@
             "source": "D14P11A",
             "sourceGame": "explorers",
             "sourceId": "D14P11A",
-            "placeId": "eos-d14p11a",
-            "tags": [],
+            "placeId": "eos-quicksand-pits",
+            "tags": [
+                "desert"
+            ],
             "sourceAliases": [
                 {
                     "filename": "908-animated-map-backgrounds-gif/D14P11A.gif",
@@ -11539,7 +11791,8 @@
                     60,
                     60
                 ]
-            }
+            },
+            "nameKey": "zone.eos.quicksand-pits"
         },
         {
             "slug": "eos-d14p12a-gif-908",
@@ -11608,7 +11861,7 @@
         },
         {
             "slug": "eos-d17p11a-gif-908",
-            "name": "D17P11A",
+            "name": "Crystal Crossing",
             "group": "908-animated-map-backgrounds-gif",
             "kind": "map-background",
             "image": "feature/zone/eos/d17p11a-gif-908/frame0.png",
@@ -11618,8 +11871,10 @@
             "source": "D17P11A",
             "sourceGame": "explorers",
             "sourceId": "D17P11A",
-            "placeId": "eos-d17p11a",
-            "tags": [],
+            "placeId": "eos-crystal-crossing",
+            "tags": [
+                "cave"
+            ],
             "sourceAliases": [
                 {
                     "filename": "908-animated-map-backgrounds-gif/D17P11A.gif",
@@ -11830,7 +12085,8 @@
                     60,
                     60
                 ]
-            }
+            },
+            "nameKey": "zone.eos.crystal-crossing"
         },
         {
             "slug": "eos-d17p33a-gif-908",
@@ -12294,7 +12550,7 @@
         },
         {
             "slug": "eos-d27p11a-gif-908",
-            "name": "D27P11A",
+            "name": "Hidden Land entrance",
             "group": "908-animated-map-backgrounds-gif",
             "kind": "map-background",
             "image": "feature/zone/eos/d27p11a-gif-908/frame0.png",
@@ -12304,7 +12560,7 @@
             "source": "D27P11A",
             "sourceGame": "explorers",
             "sourceId": "D27P11A",
-            "placeId": "eos-d27p11a",
+            "placeId": "eos-hidden-land-entrance",
             "tags": [],
             "sourceAliases": [
                 {
@@ -12354,11 +12610,12 @@
                     160,
                     160
                 ]
-            }
+            },
+            "nameKey": "zone.eos.hidden-land-entrance"
         },
         {
             "slug": "eos-d29p11a-gif-908",
-            "name": "D29P11A",
+            "name": "Temporal Tower base",
             "group": "908-animated-map-backgrounds-gif",
             "kind": "map-background",
             "image": "feature/zone/eos/d29p11a-gif-908/frame0.png",
@@ -12368,7 +12625,7 @@
             "source": "D29P11A",
             "sourceGame": "explorers",
             "sourceId": "D29P11A",
-            "placeId": "eos-d29p11a",
+            "placeId": "eos-temporal-tower-base",
             "tags": [],
             "sourceAliases": [
                 {
@@ -12677,7 +12934,8 @@
                     60,
                     60
                 ]
-            }
+            },
+            "nameKey": "zone.eos.temporal-tower-base"
         },
         {
             "slug": "eos-t00p01-gif-908",
