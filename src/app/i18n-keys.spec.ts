@@ -1,13 +1,14 @@
 import { MEW_QUESTIONS } from './core/scenes/dungeon/mew-encounter';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { MARKET_ERROR_CODES } from '@singularity/pmd-contracts';
+import { FRIEND_ERROR_CODES, MARKET_ERROR_CODES } from '@singularity/pmd-contracts';
 import { QUIZ_CONFIG } from './core/scenes/personality-quiz/game-config';
 import { KITCHEN_KEYS } from './core/scenes/restaurant/input/kitchen-bindings';
 import type { StationTag } from './core/scenes/restaurant/stations/station-tags';
 import { COACH_STEPS } from './core/scenes/restaurant/tutorial/tutorial-coach';
 import type { RosterOrigin } from './core/services/database/database.service';
 import type { LastRunOutcome } from './core/services/dungeon-run/dungeon-run.service';
+import type { FriendsOutcomeCode } from './core/services/friends/friends.service';
 import type { DeedRefusal } from './core/services/home/home-deeds.service';
 import {
     RESIDENT_LINES,
@@ -196,6 +197,11 @@ function members<U extends string | number>() {
     ): Values => list;
 }
 
+const FRIENDS_OUTCOMES = members<FriendsOutcomeCode>()([
+    ...FRIEND_ERROR_CODES,
+    'success', 'signed-out', 'offline', 'invalid-response', 'unavailable',
+]);
+
 /** Every value of every hole, in order. */
 interface Enumerated {
     readonly holes: readonly Values[];
@@ -292,6 +298,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.emote.*': one(EMOTE_REGISTRY.map(emote => emote.id)),
     'story.emote.kind.*': one(members<EmoteKind>()(['anim', 'portrait', 'emoji'])),
     'story.market.refusal.*': one(MARKET_ERROR_CODES),
+    'story.friends.outcome.*': one(FRIENDS_OUTCOMES),
     'story.rhythm.grade.*': one(members<RhythmGrade>()(['s', 'a', 'b', 'c', 'd'])),
     'story.rhythm.lane.*': one(RHYTHM_LANES),
     'story.rhythm.ui.judge.*': one(members<RhythmJudgement>()(['perfect', 'great', 'good', 'miss'])),
@@ -609,6 +616,18 @@ describe('Mt. Blaze quarrel option labels', () => {
         const pack = readPack(lang);
         for (const key of ['story.act1.moltres.side-opt.moltres', 'story.act1.moltres.side-opt.zapdos']) {
             expect(resolve(key, pack)).toEqual(expect.any(String));
+        }
+    });
+});
+
+// Friend notices include canonical server refusals and local session/transport outcomes.
+describe('Friends outcome notices', () => {
+    it.each(['en', 'es', 'ja'])('has every outcome translated in %s', lang => {
+        const pack = readPack(lang);
+        for (const code of FRIENDS_OUTCOMES) {
+            const line = resolve(`story.friends.outcome.${code}`, pack);
+            expect(line, `${lang}: ${code}`).toEqual(expect.any(String));
+            expect((line as string).trim(), `${lang}: ${code}`).not.toBe('');
         }
     });
 });
