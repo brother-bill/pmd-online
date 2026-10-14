@@ -237,8 +237,13 @@ describe('durable frozen collapse settlement', () => {
         const h = await harness();
         const collections = await h.db.collections();
         const original = await collections.pmdRunState.findOne(h.frozen.id).exec();
-        const old = original!.toJSON() as PmdRunState;
+        // RxDB dev mode freezes its document snapshot. Form the older wire
+        // row from a copy, without mutating the current document's UUID.
+        const documentSnapshot = original!.toJSON();
+        const old = { ...documentSnapshot } as PmdRunState;
         delete old.collapseSettlementId;
+        expect(documentSnapshot.collapseSettlementId).toBe(h.frozen.collapseSettlementId);
+        expect(original!.toJSON().collapseSettlementId).toBe(h.frozen.collapseSettlementId);
         await original!.remove();
         await collections.pmdRunState.insert(old);
         expect(await h.save.settleFrozenCollapse(old, () => true)).toBe(true);
