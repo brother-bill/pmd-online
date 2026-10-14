@@ -313,7 +313,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.dojo.rules.hazards-*': one(members<DojoHazards>()(['none', 'traps', 'terrain', 'both'])),
 
     // ── Guild Register ──
-    'story.register.tab.*': one(['team', 'register']),
     'story.register.hint.*': one(['team', 'register']),
     'story.register.filter.seal_*': one(['any', 'registered', 'unregistered']),
     'story.register.origin.*': one(

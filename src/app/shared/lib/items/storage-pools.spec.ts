@@ -1,3 +1,4 @@
+import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
 import { BALANCE } from '../../config/balance.config';
 import { ITEM_REGISTRY } from '../../config/item-registry';
 import {
@@ -5,6 +6,8 @@ import {
     copiesFreeing,
     countsByStack,
     homeStorageCap,
+    matchesStorageKind,
+    storagePoolsForKind,
     planPoolDeposit,
     poolUsage,
     storageCost,
@@ -279,5 +282,52 @@ describe('storage pools (doc 57)', () => {
             const once = balanceStorage(rows, caps);
             expect(balanceStorage(once, caps)).toEqual(once);
         });
+    });
+});
+
+
+describe('storage UI views keep the capacity pools intact', () => {
+    it('uses real categories for dungeon, held, material, tool, furniture and garden rows', () => {
+        for (const [id, kind, pool] of [
+            ['oran_berry', 'dungeon', 'kangaskhan'],
+            ['power_band', 'held', 'kangaskhan'],
+            ['wood', 'crafting', 'home'],
+            ['chisel', 'crafting', 'home'],
+            ['stump_chair', 'furniture', 'home'],
+            ['garden_sunflower', 'furniture', 'home'],
+            ['watering_can', 'furniture', 'home'],
+        ] as const) {
+            expect(ITEM_REGISTRY[id], id).toBeDefined();
+            expect(matchesStorageKind(id, kind), id).toBe(true);
+            expect(matchesStorageKind(id, 'all'), id).toBe(true);
+            expect(matchesStorageKind(id, 'base'), id).toBe(pool === 'home');
+            expect(storagePoolFor(id), id).toBe(pool);
+        }
+        expect(matchesStorageKind('wood', 'dungeon')).toBe(false);
+        expect(matchesStorageKind('chisel', 'furniture')).toBe(false);
+        expect(matchesStorageKind('stump_chair', 'crafting')).toBe(false);
+        expect(matchesStorageKind('power_band', 'dungeon')).toBe(false);
+    });
+
+    it('makes every recipe input and required tool discoverable', () => {
+        for (const recipe of CRAFT_RECIPES) {
+            for (const id of [...recipe.inputs.map(input => input.itemId), ...(recipe.tools ?? [])]) {
+                expect(matchesStorageKind(id, 'crafting'), `${recipe.id}: ${id}`).toBe(true);
+            }
+        }
+    });
+
+    it('includes cross-category recipe inputs without moving or duplicating stored copies', () => {
+        expect(matchesStorageKind('reviver_seed', 'crafting')).toBe(true);
+        expect(matchesStorageKind('reviver_seed', 'dungeon')).toBe(true);
+        expect(matchesStorageKind('reviver_seed', 'base')).toBe(false);
+        expect(matchesStorageKind('watering_can', 'crafting')).toBe(true);
+        const rows = [{ itemId: 'reviver_seed', qty: 2 }, { itemId: 'wood', qty: 12 }];
+        expect(storageUsage(rows, { kangaskhan: 200, home: 500 })).toEqual({
+            kangaskhan: { used: 2, cap: 200, locked: 0 },
+            home: { used: 1, cap: 500, locked: 0 },
+        });
+        expect(storagePoolsForKind('crafting')).toEqual(['kangaskhan', 'home']);
+        expect(storagePoolsForKind('furniture')).toEqual(['home']);
     });
 });

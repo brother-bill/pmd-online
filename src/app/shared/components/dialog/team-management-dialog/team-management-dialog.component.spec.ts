@@ -14,6 +14,7 @@ import { RegistryService } from '../../../../core/services/registry/registry.ser
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import type { RosterQueryStore } from '../../../lib/roster/roster-query.store';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { applyRosterQuery } from '../../../lib/roster/roster-query';
 import { BALANCE } from '../../../config/balance.config';
@@ -259,7 +260,7 @@ describe('team & guild register — the party as the first cells of one box of i
                         release,
                     },
                 },
-                { provide: PmdAuthService, useValue: { signedIn: () => false } },
+                { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
                 { provide: PartySessionService, useValue: session },
                 {
                     provide: PortraitLoaderService,
@@ -274,6 +275,53 @@ describe('team & guild register — the party as the first cells of one box of i
         tick();
         await settle();
         dialog = ref.componentInstance as unknown as DialogInternals;
+    });
+
+    it('filters registration visibly, resets pagination and keeps sorting and party actions', async () => {
+        const component = dialog as unknown as {
+            store: RosterQueryStore;
+            selectTab(tab: 'team' | 'register'): Promise<void>;
+            clearFilters(): Promise<void>;
+        };
+        await windowOf(COLS);
+        await component.store.setSort('species-asc');
+        await component.store.nextPage();
+        await settle();
+        const tabs = () => [...pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        expect(tabs().map(tab => tab.textContent!.trim())).toEqual(['All', 'Registered', 'Unregistered']);
+        tabs()[0].focus();
+        tabs()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+        await settle();
+        expect(component.store.filters().registered).toBe('registered');
+        expect(component.store.sort()).toBe('species-asc');
+        expect(component.store.page()).toBe(0);
+        expect(component.store.rows().map(row => row.id)).toEqual(['mon-0003']);
+        expect(partyCells()).toHaveLength(PARTY_CELLS);
+        expect(pane().querySelector('.guest-note')).not.toBeNull();
+        const selected = pane().querySelector('[role="tab"][aria-selected="true"]')!;
+        expect(pane().querySelector('[role="tabpanel"]')!.getAttribute('aria-labelledby')).toBe(selected.id);
+        await chooseFromMenu(boxCells()[PARTY_CELLS], 'Info');
+        expect(pane().textContent).toContain('Registered');
+        pane().querySelector<HTMLButtonElement>('.back')!.click();
+        await settle();
+        await selectMode();
+        await pressCell(boxCells()[PARTY_CELLS]);
+        tabs()[2].click();
+        await settle();
+        expect(pane().querySelector('.free')!.textContent).toContain('(1)');
+        expect(component.store.rows().every(row => !row.registered)).toBe(true);
+        expect(component.store.filters().registered).toBe('unregistered');
+        await component.selectTab('team');
+        await settle();
+        expect(component.store.filters().registered).toBe('any');
+        await component.selectTab('register');
+        await settle();
+        expect(tabs()[1].getAttribute('aria-selected')).toBe('true');
+        expect(boxCells()[PARTY_CELLS].getAttribute('aria-pressed')).toBe('true');
+        await component.clearFilters();
+        await settle();
+        expect(tabs()[0].getAttribute('aria-selected')).toBe('true');
+        expect(component.store.sort()).toBe('species-asc');
     });
 
     afterEach(() => {
