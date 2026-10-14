@@ -1,0 +1,103 @@
+import type { GameObjects, Scene } from 'phaser';
+import { EventEmitter } from 'node:events';
+import { BossArenaBackdrop, bossArenaRoom } from './boss-arena-backdrop';
+import { buildBossArena } from './boss-arena-builder';
+import { ZONE_REGISTRY } from '../../../config/zone-registry';
+
+function harness(cached = true) {
+    const loader = Object.assign(new EventEmitter(), {
+        image: vi.fn(), spritesheet: vi.fn(), isLoading: () => false, start: vi.fn(),
+    });
+    const sprite = {
+        width: 536, height: 480,
+        setOrigin: vi.fn().mockReturnThis(), setDepth: vi.fn().mockReturnThis(),
+        setScale: vi.fn().mockReturnThis(), setPosition: vi.fn().mockReturnThis(),
+        setCrop: vi.fn().mockReturnThis(), destroy: vi.fn(), play: vi.fn(),
+        anims: { create: vi.fn() },
+    };
+    const tile = (x: number, y: number) => ({ x, y, visible: true, scene: {}, setVisible: vi.fn() });
+    const floor = tile(96, 72);
+    const wall = tile(72, 72);
+    const animated = tile(120, 72);
+    const roots = [{ list: [floor, wall, animated] }] as unknown as GameObjects.GameObject[];
+    const scene = {
+        textures: { exists: () => cached }, load: loader,
+        add: { sprite: vi.fn(() => sprite) },
+    } as unknown as Scene;
+    return { scene, loader, sprite, floor, wall, animated, roots, backdrop: new BossArenaBackdrop(scene) };
+}
+
+const arena = buildBossArena();
+const url = (key: string) => `https://example.test/${key}`;
+
+describe('boss arena backdrop', () => {
+    it('keeps the grid and framing geometry, covering only the room at integer scale', async () => {
+        expect(arena.tiles).toHaveLength(21);
+        expect(arena.tiles[0]).toHaveLength(17);
+        expect(bossArenaRoom(arena)).toEqual({ x: 96, y: 72, width: 312, height: 264 });
+        const h = harness();
+        await h.backdrop.show('mt-blaze', arena, h.roots, url, false);
+        expect(h.sprite.setDepth).toHaveBeenCalledWith(-1);
+        expect(h.sprite.setScale).toHaveBeenCalledWith(1);
+        expect(h.sprite.setPosition).toHaveBeenCalledWith(-16, -36);
+        expect(h.sprite.setCrop).toHaveBeenCalledWith(112, 108, 312, 264);
+        expect(h.floor.setVisible).toHaveBeenCalledWith(false);
+        expect(h.animated.setVisible).toHaveBeenCalledWith(false);
+        expect(h.wall.setVisible).not.toHaveBeenCalled();
+        h.backdrop.destroy();
+        expect(h.sprite.destroy).toHaveBeenCalledOnce();
+        expect(h.floor.setVisible).toHaveBeenLastCalledWith(true);
+    });
+
+    it('leaves tiles alone for an unmapped dungeon or a failed art request', async () => {
+        const h = harness(false);
+        await h.backdrop.show('tiny-woods', arena, h.roots, url, false);
+        expect(h.loader.image).not.toHaveBeenCalled();
+        const pending = h.backdrop.show('mt-blaze', arena, h.roots, url, false);
+        h.loader.emit('loaderror', { key: 'other-file' });
+        expect(h.loader.listenerCount('loaderror')).toBe(1);
+        h.loader.emit('loaderror', { key: 'boss-arena:feature/zone/mt-blaze.png' });
+        await pending;
+        expect(h.scene.add.sprite).not.toHaveBeenCalled();
+        expect(h.floor.setVisible).not.toHaveBeenCalled();
+        expect(h.loader.listenerCount('loaderror')).toBe(0);
+    });
+
+    it('hides tiles only after success and cancels pending work on floor teardown', async () => {
+        const h = harness(false);
+        const pending = h.backdrop.show('mt-blaze', arena, h.roots, url, false);
+        expect(h.floor.setVisible).not.toHaveBeenCalled();
+        h.loader.emit('filecomplete-image-boss-arena:feature/zone/mt-blaze.png');
+        await pending;
+        expect(h.floor.setVisible).toHaveBeenCalledWith(false);
+        const next = harness(false);
+        const canceled = next.backdrop.show('mt-blaze', arena, next.roots, url, false);
+        next.backdrop.destroy();
+        await canceled;
+        next.loader.emit('filecomplete-image-boss-arena:feature/zone/mt-blaze.png');
+        expect(next.scene.add.sprite).not.toHaveBeenCalled();
+        expect(next.loader.eventNames()).toEqual([]);
+    });
+
+    it.each([false, true])('uses sheet frames, with reduced motion %s', async reducedMotion => {
+        const zone = ZONE_REGISTRY.find(row => row.slug === 'mt-blaze')!;
+        const frames = { sheet: 'feature/zone/test-sheet.png', frameW: 536, frameH: 480, count: 3, fps: 8 };
+        vi.spyOn(ZONE_REGISTRY, 'find').mockReturnValue({ ...zone, frames });
+        try {
+            const h = harness(false);
+            const pending = h.backdrop.show('mt-blaze', arena, h.roots, url, reducedMotion);
+            expect(h.loader.spritesheet).toHaveBeenCalledWith(
+                'boss-arena:feature/zone/test-sheet.png', url(frames.sheet),
+                { frameWidth: 536, frameHeight: 480, endFrame: 2 },
+            );
+            h.loader.emit('filecomplete-spritesheet-boss-arena:feature/zone/test-sheet.png');
+            await pending;
+            expect(h.sprite.play).toHaveBeenCalledTimes(reducedMotion ? 0 : 1);
+            if (!reducedMotion) expect(h.sprite.anims.create).toHaveBeenCalledWith(expect.objectContaining({
+                frameRate: 8, repeat: -1, frames: [0, 1, 2].map(frame => ({ key: 'boss-arena:feature/zone/test-sheet.png', frame })),
+            }));
+        } finally {
+            vi.restoreAllMocks();
+        }
+    });
+});
