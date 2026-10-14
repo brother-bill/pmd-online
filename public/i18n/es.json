@@ -2931,6 +2931,14 @@
                     "kept": "Sudowoodo: «Te quedas, entonces. Muy sensato. Yo tampoco me muevo nunca».",
                     "moved": "Sudowoodo: «¡Mudado! Cuidado con el escalón: ahora es {{ground}}»."
                 },
+                "groups": {
+                    "camps": "Campamentos",
+                    "zones": "Zonas de hogar"
+                },
+                "safari": {
+                    "name": "Safari",
+                    "blurb": "Hierba abierta bajo grandes acacias, con rocas claras y un cielo amplio."
+                },
                 "forest": {
                     "name": "Claro del bosque",
                     "blurb": "Un claro iluminado por antorchas y cercado de coníferas. Resguardado, tranquilo y todo césped: el terreno más amplio de la lista."

@@ -13,6 +13,7 @@ import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.compon
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { HomeTerrainService } from '../../../../core/services/home/home-terrain.service';
 import { SaveService } from '../../../../core/services/save/save.service';
+import { isHomeZone } from '../../../config/terrain-registry';
 import type { TerrainId } from '../../../config/terrain-registry';
 
 /**
@@ -61,6 +62,7 @@ export interface TerrainPickerData {
 interface TerrainRow {
     id: TerrainId;
     name: string;
+    group: string;
     blurb: string;
     /** The pond note; a non-breaking space on a camp that has water. */
     water: string;
@@ -104,6 +106,7 @@ interface TerrainRow {
                             (pointerenter)="list.pointTo(slot.index)"
                             (focus)="list.pointTo(slot.index)"
                             (click)="pick(row)">
+                            <span class="card-group">{{ row.group }}</span>
                             <span class="card-name">
                                 {{ row.name }}
                                 @if (row.current) {
@@ -191,6 +194,7 @@ interface TerrainRow {
                 color: var(--pmd-gold);
             }
 
+            .card-group,
             .card-blurb,
             .card-water {
                 font-size: calc(10px * var(--ui-font-scale, 1));
@@ -242,6 +246,9 @@ export class TerrainPickerDialogComponent {
         return this.terrains.options().map(terrain => ({
             id: terrain.id,
             name: this.t(terrain.nameKey),
+            group: isHomeZone(terrain.id)
+                ? this.t('story.home.terrain.groups.zones')
+                : this.t('story.home.terrain.groups.camps'),
             blurb: this.t(terrain.blurbKey),
             water: terrain.water
                 ? BLANK_LINE

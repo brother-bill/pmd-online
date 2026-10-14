@@ -650,7 +650,7 @@ export class PlotScene extends DistrictScene {
         for (const required of ['door', 'sign'] as const) {
             if (this.anchors[required]) continue;
             console.warn(
-                `[Plot] ${this.terrain.id}: maps/${this.terrain.id}.json has no ` +
+                `[Plot] ${this.terrain.id}: ${this.terrain.descriptor.mapJson} has no ` +
                     `'${required === 'door' ? 'house' : required}' point — the base has no ` +
                     `${required}. Re-author it and re-run emit:map-obstacles.`,
             );
