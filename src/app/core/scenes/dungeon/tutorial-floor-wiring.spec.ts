@@ -61,6 +61,7 @@ function fixture() {
         dialogService: { open: vi.fn(() => ({ closed: of(undefined), close: vi.fn() })), hasOpenDialogs: () => false },
         chat: { inputCaptured: () => false },
         setGraypatch: vi.fn(),
+        session: { updateLocalStatus: vi.fn() },
         db: { saveRunState: vi.fn() },
         cleanupTurnSystem: vi.fn(), changeScene: vi.fn(),
         floorEntry: { begin: vi.fn(), clear: vi.fn(), card: () => null },
