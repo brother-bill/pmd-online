@@ -1,3 +1,4 @@
+import { playArticunoIntro, playArticunoOutro } from '../../core/scenes/dungeon/articuno-encounter';
 import { BIDOOF_SAVINGS_CHOICE_ID, playBossIntro, playBossOutro } from '../../core/scenes/dungeon/boss-cutscene';
 import type { BossEncounterContext } from '../../core/scenes/dungeon/boss-cutscene';
 import { playLugiaIntro, playLugiaOutro } from '../../core/scenes/dungeon/lugia-cutscene';
@@ -77,7 +78,7 @@ const DEFAULT_ENCOUNTER: BossEncounter = { first: GUARDIAN_TEMPLATE, revisit: GU
  */
 export const BOSS_ENCOUNTERS: Readonly<Record<string, BossEncounter>> = {
     'tiny-woods': { first: BIDOOF_FIRST, revisit: GUARDIAN_TEMPLATE },
-    'frosty-forest': DEFAULT_ENCOUNTER,
+    'frosty-forest': { first: { intro: playArticunoIntro, outro: playArticunoOutro }, revisit: GUARDIAN_TEMPLATE },
     'mt-thunder': DEFAULT_ENCOUNTER,
     'mt-blaze': DEFAULT_ENCOUNTER,
     'western-cave': { first: MEWTWO_FIRST, revisit: GUARDIAN_TEMPLATE },
