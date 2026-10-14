@@ -6144,7 +6144,8 @@
             "rename": "Cambiar el nombre del equipo",
             "team_log": "Diario del equipo",
             "level": "Nv. {{level}}",
-            "team_hint": "Elige a un miembro del equipo para ver su estado. Cambia quién va en tu grupo con Chansey."
+            "team_hint": "Elige a un miembro del equipo para ver su estado. Cambia quién va en tu grupo con Chansey.",
+            "journal": "Diario"
         },
         "zosma": {
             "menu": "Zosma",
@@ -6604,6 +6605,15 @@
                 "invalid-response": "El servicio de amigos devolvió una respuesta inesperada. Inténtalo de nuevo.",
                 "unavailable": "Los amigos no están disponibles ahora. Inténtalo de nuevo."
             }
+        },
+        "journal": {
+            "title": "Diario",
+            "close": "Cerrar diario",
+            "edition": "El manual está en inglés. Las reglas de turnos cooperativos se muestran en tu idioma. Contiene detalles de la historia.",
+            "coop_title": "Turnos cooperativos",
+            "coop_danger": "Una ronda espera solo a quienes estén a {{range}} casillas o menos de un enemigo en el estado compartido del piso, o hayan gastado una acción. Los demás caminan libremente. Atacar te involucra incluso desde más lejos.",
+            "coop_clock": "Cada jugador al que se espera tiene su propio reloj de {{seconds}} segundos, desde que la ronda empieza a esperarlo. Al agotarse, el anfitrión hace pasar sus acciones restantes; no lo expulsa del grupo. El reloj funciona solo si hay al menos dos jugadores presentes en el piso.",
+            "coop_readers": "Quienes leen una escena están exentos del reloj. Dejar abierta una escena no hace que pierdas tu lugar en el grupo."
         }
     },
     "species": {

@@ -65,3 +65,12 @@ footer { border-top: 1px solid #69778b; padding-top: 1rem; }
     .note, section, footer { border-color: CanvasText; }
     :focus { outline-color: Highlight; }
 }
+
+
+// The Journal's declared child region owns all vertical scrolling.
+:host(.journal-embedded) {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    nav { position: static; max-height: none; overflow: visible; }
+}

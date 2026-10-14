@@ -1,0 +1,41 @@
+import { ApplicationRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { firstValueFrom, Subject } from 'rxjs';
+import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { JournalDialogComponent } from './journal-dialog.component';
+import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
+
+describe('Journal modal input and focus', () => {
+    it('pins an ordinary focusable close and pad B releases the dialog and restores focus', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        TestBed.configureTestingModule({ providers: [
+            { provide: TranslationService, useValue: keyEchoTranslation() },
+            { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad } },
+            { provide: LibSoundFxService, useValue: { play: vi.fn() } },
+        ] });
+        const origin = document.createElement('button'); document.body.append(origin); origin.focus();
+        const restoreFocus = vi.spyOn(origin, 'focus');
+        const dialogs = TestBed.inject(DialogService);
+        const ref = dialogs.open(JournalDialogComponent, { data: { section: 'multiplayer' }, autoFocus: '[data-journal-close]' }, { scaled: false });
+        const closed = firstValueFrom(ref.closed);
+        TestBed.inject(ApplicationRef).tick();
+        try {
+            await vi.waitFor(() => expect(document.querySelector('app-journal-dialog [data-journal-close]')).not.toBeNull());
+            const button = document.querySelector<HTMLButtonElement>('app-journal-dialog [data-journal-close]')!;
+            expect(button.closest('[pmdDialogFooter]')).not.toBeNull();
+            expect(button.disabled).toBe(false);
+            const region = document.querySelector('app-journal-dialog .journal-scroll')!;
+            expect(region.hasAttribute('data-pmd-scroll-region')).toBe(true);
+            expect(region.querySelector('app-wiki')?.getAttribute('lang')).toBe('en');
+            expect(region.querySelector('app-wiki-discussion')).toBeNull();
+            button.focus();
+            pad.next({ type: 'down', action: 'pmdDialogCancel' });
+            await closed;
+            expect(dialogs.hasOpenDialogs()).toBe(false);
+            await vi.waitFor(() => expect(document.activeElement).toBe(origin));
+            expect(restoreFocus).toHaveBeenCalledTimes(1);
+        } finally { ref.close(); origin.remove(); }
+    }, 30_000);
+});

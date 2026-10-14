@@ -426,7 +426,7 @@ describe('player wiki, the 2026-10-13 refresh', () => {
         const label: Record<string, string> = {
             bag: 'story.hub_menu.bag', moves: 'story.hub_menu.moves', team: 'story.hub_menu.team',
             coop: 'story.party.status.open', zosma: 'story.zosma.menu', logs: 'story.hub_menu.logs',
-            settings: 'story.hub_menu.settings',
+            journal: 'story.hub_menu.journal', settings: 'story.hub_menu.settings',
         };
         expect(rows, 'MAIN_ROWS moved — re-read the menu section').toBeDefined();
         expect(HUB_MENU_ROWS).toEqual(rows!.map(row => enText(label[row])));
@@ -512,5 +512,18 @@ describe('player wiki, the 2026-10-13 refresh', () => {
         expect(WIKI_SECTIONS[0].id).toBe('questions');
         expect(section('questions').topics.length).toBeGreaterThanOrEqual(10);
         for (const topic of section('questions').topics) expect(topic.title).toMatch(/\?$/);
+    });
+});
+
+
+describe('Journal co-op rules', () => {
+    it('documents actual danger-scoped rounds and per-player timeout without inventing server authority', () => {
+        const multiplayer = WIKI_SECTIONS.find(section => section.id === 'multiplayer')!;
+        const rules = multiplayer.topics.find(topic => topic.title === 'Co-op turns')!;
+        expect(rules.paragraphs?.join(' ')).toContain('within 5 tiles');
+        expect(rules.paragraphs?.join(' ')).toContain(`${BALANCE.coopTurnTimeoutMs / 1000}-second clock`);
+        expect(rules.paragraphs?.join(' ')).toContain('Cutscene readers are exempt');
+        expect(rules.paragraphs?.join(' ')).toContain('at least two players');
+        expect(multiplayer.sources).toContain('docs/design/10-multiplayer.md');
     });
 });

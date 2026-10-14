@@ -5,6 +5,7 @@ import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HubMenuComponent } from './hub-menu.component';
 import { SaveService } from '../../../../core/services/save/save.service';
+import { JournalService } from '../../../../core/services/journal/journal.service';
 import { HubMenuService } from '../../../../core/services/hub-menu/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -41,6 +42,7 @@ const MAIN_LABELS = [
     'story.hub_menu.team',
     'story.party.status.open',
     'story.hub_menu.logs',
+    'story.hub_menu.journal',
     'story.hub_menu.settings',
 ];
 
@@ -59,6 +61,7 @@ function harness(options: {
     hubMenu?: Partial<HubMenuService>;
     hasOpenDialogs?: () => boolean;
     openDialog?: (component: unknown) => void;
+    openJournal?: () => Promise<void>;
     /** Only read with a world configured (the Zosma row). */
     worldState?: () => WorldSessionState;
     /** The saved bag rows; one Oran Berry when absent. */
@@ -78,6 +81,7 @@ function harness(options: {
             getBag: async () => options.bag ?? [{ itemId: 'oran-berry', qty: 1 }],
             getParty: async () => PARTY,
         } },
+        { provide: JournalService, useValue: { openJournal: options.openJournal ?? vi.fn(async () => undefined) } },
         { provide: HubMenuService, useValue: {
             setOpen: vi.fn(), sceneAllows: () => true, ...options.hubMenu,
         } },
@@ -441,13 +445,13 @@ function mainLabels(root: HTMLElement): string[] {
 }
 
 /**
- * Seven rows at most (doc 08 / doc 28 §1): Bag, Moves, Team, Co-op, [Zosma],
- * Logs, Settings. The Register, the Status row, the Team Name row, the two
+ * Eight rows at most (doc 08 / doc 28 §1): Bag, Moves, Team, Co-op, [Zosma],
+ * Logs, Journal, Settings. The Register, the Status row, the Team Name row, the two
  * log rows, Options and Controls are gone from the main page — folded into
  * the Team and Logs pages and the settings dialog, or left to Chansey.
  */
 describe('hub menu — the main page', () => {
-    it('lists Bag, Moves, Team, Co-op, Logs and Settings, in that order', async () => {
+    it('lists Bag, Moves, Team, Co-op, Logs, Journal and Settings, in that order', async () => {
         const openDialog = vi.fn();
         const fixture = harness({ scene: sceneStream(Scenes.HubWorld), openDialog });
         const root = fixture.nativeElement as HTMLElement;
@@ -625,9 +629,9 @@ describe('hub menu — Logs page', () => {
             key('ArrowDown');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(LastRunLogDialogComponent);
-            // Pad: START, up two from Bag (the main page wraps past
-            // Settings), A, down, A.
+            // Pad: START, up three from Bag (past Settings and Journal), A, down, A.
             pad.next({ type: 'down', action: 'hubMenuToggle' });
+            pad.next({ type: 'down', action: 'hubMenuUp' });
             pad.next({ type: 'down', action: 'hubMenuUp' });
             pad.next({ type: 'down', action: 'hubMenuUp' });
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
@@ -670,7 +674,7 @@ describe('hub menu — Settings', () => {
         try {
             fixture.detectChanges();
             key('Tab');
-            for (let i = 0; i < 5; i++) key('ArrowDown');
+            for (let i = 0; i < 6; i++) key('ArrowDown');
             expect(row()?.classList).toContain('selected');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(AudioSettingsDialogComponent);
@@ -943,5 +947,23 @@ describe('hub menu — Zosma', () => {
             fixture.destroy();
             TestBed.resetTestingModule();
         }
+    });
+});
+
+
+describe('hub menu — Journal', () => {
+    it('opens the handbook through the same pointer, keyboard and pad row', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const openJournal = vi.fn(async () => undefined);
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openJournal });
+        const root: HTMLElement = fixture.nativeElement;
+        fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' })); fixture.detectChanges();
+        const journal = [...root.querySelectorAll<HTMLButtonElement>('button')]
+            .find(button => button.textContent?.trim() === 'story.hub_menu.journal');
+        expect(journal).toBeDefined();
+        journal!.click(); fixture.detectChanges();
+        expect(openJournal).toHaveBeenCalledTimes(1);
+        expect(root.querySelector('.ground-menu')).toBeNull();
+        fixture.destroy();
     });
 });

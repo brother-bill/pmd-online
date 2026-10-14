@@ -7029,7 +7029,8 @@
             "rename": "Rename team",
             "team_log": "Team Log",
             "level": "Lv {{level}}",
-            "team_hint": "Choose a team member to see their Status. Change who's in your party at Chansey's."
+            "team_hint": "Choose a team member to see their Status. Change who's in your party at Chansey's.",
+            "journal": "Journal"
         },
         "zosma": {
             "menu": "Zosma",
@@ -7489,6 +7490,15 @@
                 "invalid-response": "The friends service returned an unexpected response. Please try again.",
                 "unavailable": "Friends are unavailable right now. Please try again."
             }
+        },
+        "journal": {
+            "title": "Journal",
+            "close": "Close Journal",
+            "edition": "The handbook is in English. Co-op turns below are translated into your chosen language. Contains progression spoilers.",
+            "coop_title": "Co-op turns",
+            "coop_danger": "A round waits only on players within {{range}} tiles of an enemy in the shared floor state, or who have already spent an action. Everyone else walks freely. Attacking engages you even from farther away.",
+            "coop_clock": "Each waited-on player has their own {{seconds}}-second clock, starting when the round begins waiting on them. On expiry, the host waits out their remaining actions; it does not kick them from the party. The clock runs only with at least two players standing on the floor.",
+            "coop_readers": "Cutscene readers are exempt from the clock. Leaving a cinematic open is not a reason to lose your place in the party."
         }
     },
     "species": {
