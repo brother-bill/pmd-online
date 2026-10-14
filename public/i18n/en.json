@@ -1564,6 +1564,10 @@
                 },
                 "party-deferral": {
                     "parent": "Come find me when you're on your own. I'll be waiting here."
+                },
+                "journal-choice": {
+                    "keep-going": "Keep going",
+                    "read": "Read Journal"
                 }
             },
             "awakening": {

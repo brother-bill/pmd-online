@@ -679,6 +679,10 @@
                 },
                 "party-deferral": {
                     "parent": "Ven a buscarme cuando estés por tu cuenta. Estaré esperando aquí."
+                },
+                "journal-choice": {
+                    "keep-going": "Seguir adelante",
+                    "read": "Leer el Diario"
                 }
             },
             "awakening": {

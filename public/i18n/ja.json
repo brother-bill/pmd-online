@@ -679,6 +679,10 @@
                 },
                 "party-deferral": {
                     "parent": "一人のときに、また会いに来てね。 ここで待っているから。"
+                },
+                "journal-choice": {
+                    "keep-going": "このまま進む",
+                    "read": "日誌を読む"
                 }
             },
             "awakening": {

@@ -20,7 +20,7 @@ async function advanceReadyLine(page: Page): Promise<void> {
         nodes.length === 0 || nodes[0].getAttribute('data-text') !== previous, before)).toBe(true);
 }
 
-async function readStory(page: Page): Promise<void> {
+async function readStory(page: Page, journalRead: { value: boolean }): Promise<void> {
     const box = page.locator('app-story-text-dialog');
     for (let line = 0; line < 100; line++) {
         // A turn can queue a coach line before its asynchronous script opens
@@ -39,7 +39,29 @@ async function readStory(page: Page): Promise<void> {
             await expect(box).toBeHidden();
             return;
         }
-        await advanceReadyLine(page);
+        const read = box.getByRole('button', { name: 'Read Journal', exact: true });
+        const advance = box.getByRole('button', { name: 'Continue', exact: true });
+        await expect.poll(async () => await read.isVisible() ||
+            await advance.evaluateAll(nodes => nodes.some(node => node.classList.contains('ready')))).toBe(true);
+        if (await read.isVisible()) {
+            await expect(box.getByRole('button', { name: 'Keep going', exact: true })).toBeVisible();
+            if (journalRead.value) {
+                await box.getByRole('button', { name: 'Keep going', exact: true }).click();
+            } else {
+                const originalUrl = page.url();
+                await read.click();
+                await expect(box).toBeHidden();
+                const journal = page.locator('app-journal-dialog');
+                await expect(journal).toBeVisible();
+                await expect(journal.locator('#recruitment')).toBeInViewport();
+                await expect(journal.getByRole('heading', { name: 'Recruitment & IQ', exact: true })).toBeVisible();
+                expect(page.url()).toBe(originalUrl);
+                expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('DungeonScene');
+                await journal.getByRole('button', { name: 'Close Journal', exact: true }).click();
+                await expect(journal).toBeHidden();
+                journalRead.value = true;
+            }
+        } else await advanceReadyLine(page);
     }
     await expect(box).toBeHidden();
 }
@@ -78,6 +100,7 @@ async function towardStairs(page: Page): Promise<string | null> {
 test('the solo plea rescues the child and pays the tutorial reward on return', async ({ game }) => {
     await game.skipWithoutAssets();
     const page = game.page;
+    const journalRead = { value: false };
     // Reset has no Partner, so the plea stays due until we return with one.
     await game.reset({ beats: [...HUB_ENTRY_BEATS.filter(beat => String(beat) !== 'act1.tutorial'), 'home.arrival'] });
     await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));
@@ -99,13 +122,14 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
     await waitForFloor(page, false);
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.plan?.items.length)).toBe(3);
     await expect(dialog).toBeVisible();
-    await readStory(page);
+    await readStory(page, journalRead);
     // Wildlife is already covered by the tutorial floor specs; this browser
     // path checks the input, room transition, dialogue and durable rewards.
     await page.evaluate(() => (window as any).__pmdTestApi.clearEnemies());
+    let journalPromptTurns = 0;
     for (let turn = 0; turn < 200; turn++) {
         if (await page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.floor === 2)) break;
-        await readStory(page);
+        await readStory(page, journalRead);
         const key = await towardStairs(page);
         expect(key).toBeTruthy();
         const lastStep = await page.evaluate(() => {
@@ -114,6 +138,15 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
             const stairs = api.stairs().find((tile: { hidden: boolean }) => !tile.hidden);
             return Math.abs(pos.x - stairs.x) + Math.abs(pos.y - stairs.y) === 1;
         });
+        if (lastStep && !journalRead.value) {
+            // The real coach owns one speaking slot per completed turn.
+            // Spend a bounded real attack in place before leaving its room,
+            // so earlier pickup hints cannot hide the Journal acceptance.
+            expect(journalPromptTurns).toBeLessThan(8);
+            await takeTurn(page, () => page.keyboard.press('Space'));
+            journalPromptTurns++;
+            continue;
+        }
         if (lastStep) {
             // The floor rebuild resets its counter; wait for the next floor
             // rather than asking takeTurn to observe the outgoing counter.
@@ -121,11 +154,12 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
             break;
         }
         await takeTurn(page, async () => {
-            await readStory(page);
+            await readStory(page, journalRead);
             await page.keyboard.press(key!);
         });
         await nextFrame(page);
     }
+    expect(journalRead.value, 'the actual tutorial hint opened its recruitment chapter').toBe(true);
     await page.waitForFunction(() => (window as any).__pmdTestApi.tutorialState()?.floor === 2);
     await waitForFloor(page);
     // The authored room puts the approach two tiles right of the spawn.

@@ -38,6 +38,7 @@ import { DungeonStateManager } from '../../../shared/lib/dungeon/dungeon-state';
 import { dungeonPropDepth, enableDungeonYSort } from '../../../shared/lib/dungeon/dungeon-depth';
 import { DialogService } from '../../services/dialog/dialog.service';
 import { StorySayService } from '../../services/dialog/story-say.service';
+import { JournalService } from '../../services/journal/journal.service';
 import { DialogDungeonGeneratorComponent } from '../../../shared/components/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
 import { DialogPokemonSelectorComponent } from '../../../shared/components/dialog/pokemon-selector-dialog/pokemon-selector-dialog.component';
 import { inject, signal } from '@angular/core';
@@ -381,7 +382,7 @@ import { iqMoneyMultiplier } from '../../../shared/lib/dungeon/turn-system/iq-sk
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import type { StoryTextData } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryTextData, StoryTextResult } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { MoveReplaceDialogComponent } from '../../../shared/components/dialog/move-replace-dialog/move-replace-dialog.component';
 import type { MoveReplaceData } from '../../../shared/components/dialog/move-replace-dialog/move-replace-dialog.component';
 import { ItemSwapDialogComponent } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';
@@ -496,6 +497,7 @@ export class DungeonScene extends BaseScene {
     private readonly assetService = inject(AssetService);
     private readonly dialogService = inject(DialogService);
     private readonly storySay = inject(StorySayService);
+    private readonly journal = inject(JournalService);
     private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly dungeonLoader = inject(DungeonLoaderService);
 
@@ -6057,25 +6059,39 @@ export class DungeonScene extends BaseScene {
         if (!tip) return;
         const controller = this.tutorialCoachAbort;
         if (!controller || controller.signal.aborted) return;
+        const seed = this.run.runSeed();
+        const ownsTip = () => !controller.signal.aborted && this.tutorialCoach === coach &&
+            this.tutorialCoachAbort === controller && this.run.runSeed() === seed;
+        const live = () => ownsTip() && this.run.isActive() && this.run.isTutorial();
         this.tutorialSpeaking = true;
         let close: (() => void) | undefined;
         try {
             const script = await this.buildDungeonStoryScript();
-            if (controller.signal.aborted || this.tutorialCoach !== coach ||
-                !this.run.isActive() || !this.run.isTutorial?.()) return;
-            const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
-                data: { lines: [script.partner(TUTORIAL_TIPS[tip])] },
+            if (!live()) return;
+            const line = script.partner(TUTORIAL_TIPS[tip]);
+            if (tip === 'journal') line.choice = {
+                id: 'tutorial-journal',
+                options: [
+                    { key: 'keep-going', label: String(this.trans.instant('story.act1.tutorial.journal-choice.keep-going')) },
+                    { key: 'read', label: String(this.trans.instant('story.act1.tutorial.journal-choice.read')) },
+                ],
+            };
+            const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData, StoryTextResult>(StoryTextDialogComponent, {
+                data: { lines: [line] },
                 disableClose: true,
                 ...STORY_DIALOG_BACKDROP,
             });
             close = () => ref.close();
             controller.signal.addEventListener('abort', close, { once: true });
-            await firstValueFrom(ref.closed, { defaultValue: undefined });
+            const result = await firstValueFrom(ref.closed, { defaultValue: undefined });
+            if (!live()) return;
+            if (tip === 'journal' && result?.['tutorial-journal'] === 'read') {
+                await this.journal.openJournal('recruitment');
+                if (!live()) return;
+            }
         } finally {
             if (close) controller.signal.removeEventListener('abort', close);
-            if (this.tutorialCoach === coach && this.tutorialCoachAbort === controller) {
-                this.tutorialSpeaking = false;
-            }
+            if (ownsTip()) this.tutorialSpeaking = false;
         }
     }
 
