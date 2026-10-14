@@ -771,7 +771,7 @@ describe('perspective redraw preserves saved placements', () => {
             expect(def.rotations).toBe(baseline.rotations);
             expect(furniture3dKind(def)).toBe(baseline.kind3d);
         }
-        for (const rot of allowedRotations(def)) {
+        for (const rot of ([0, 1, 2, 3] as const).filter(value => allowedRotations(def).includes(value))) {
             const placed = { x: 2, y: 3, rot };
             const box = propDrawBox(def, placed, { x: 0, y: 0 });
             expect(box.y - box.feet).toBe((placed.y + rotatedFootprint(def, rot).h) * 16);
