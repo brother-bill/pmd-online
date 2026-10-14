@@ -1,20 +1,42 @@
-/**
- * The app's reduced-motion opt-out, in one place.
- *
- * Four scenes had grown their own copy of the same three-line `matchMedia`
- * expression (hub ×2, dungeon, plot) and every new animated surface was
- * about to grow a fifth. The media query is the FALLBACK, not the setting:
- * G7 adds an in-game toggle, and when it does this is the one function that
- * has to learn about it — which is the whole point of it being a function.
- *
- * Guarded on both `window` and `matchMedia` because callers run under jsdom
- * and inside Phaser scenes built in specs, where neither is guaranteed.
- * Unknown means "animate": a missing API must not silently freeze the game.
- */
-export function prefersReducedMotion(): boolean {
+/** The player's explicit choice; undefined keeps following the OS. */
+let reducedMotionOverride: boolean | undefined;
+const listeners = new Set<() => void>();
+const MEDIA_QUERY = '(prefers-reduced-motion: reduce)';
+
+/** Set a session preference, or clear it to return to the OS default. */
+export function setReducedMotionOverride(value: boolean | undefined): void {
+    if (reducedMotionOverride === value) return;
+    reducedMotionOverride = value;
+    for (const listener of listeners) listener();
+}
+
+/** The OS answer, used to default an untouched in-game setting. */
+export function systemPrefersReducedMotion(): boolean {
     return (
         typeof window !== 'undefined' &&
         typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        window.matchMedia(MEDIA_QUERY).matches
     );
+}
+
+/**
+ * The app's reduced-motion preference, shared by Angular UI and Phaser.
+ * An explicit in-game choice wins in either direction. Without one, follow
+ * the OS; a missing browser API defaults to allowing animation.
+ */
+export function prefersReducedMotion(): boolean {
+    return reducedMotionOverride ?? systemPrefersReducedMotion();
+}
+
+/** Watch both preference sources; the caller owns the returned cleanup. */
+export function onReducedMotionChange(listener: () => void): () => void {
+    const media = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia(MEDIA_QUERY)
+        : undefined;
+    listeners.add(listener);
+    media?.addEventListener('change', listener);
+    return () => {
+        listeners.delete(listener);
+        media?.removeEventListener('change', listener);
+    };
 }

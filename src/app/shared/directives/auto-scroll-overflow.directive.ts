@@ -10,6 +10,7 @@ import {
     signal,
     untracked,
 } from '@angular/core';
+import { onReducedMotionChange, prefersReducedMotion } from '../lib/motion/reduced-motion';
 import { AUTO_SCROLL } from '../config/auto-scroll.config';
 
 /** Which way the host's text runs out of room. */
@@ -165,14 +166,8 @@ export class AutoScrollOverflowDirective {
     private expected = 0;
     private manualTimer: ReturnType<typeof setTimeout> | undefined;
 
-    private readonly motion =
-        typeof matchMedia === 'undefined'
-            ? null
-            : matchMedia('(prefers-reduced-motion: reduce)');
-
     constructor() {
-        const onMotionChange = () => this.remeasure();
-        this.motion?.addEventListener('change', onMotionChange);
+        const stopWatchingMotion = onReducedMotionChange(() => this.remeasure());
 
         // A box changes size when the pane zoom does (ResizeObserver) and
         // changes CONTENT without changing size when its row is rebound to a
@@ -209,7 +204,7 @@ export class AutoScrollOverflowDirective {
         });
 
         inject(DestroyRef).onDestroy(() => {
-            this.motion?.removeEventListener('change', onMotionChange);
+            stopWatchingMotion();
             resize?.disconnect();
             mutate?.disconnect();
             clearTimeout(this.manualTimer);
@@ -228,7 +223,7 @@ export class AutoScrollOverflowDirective {
         this.overflowing.set(overflows);
         this.updateEdges();
 
-        if (!overflows || this.motion?.matches) {
+        if (!overflows || prefersReducedMotion()) {
             this.setPhase('idle');
             this.stop();
             return;
