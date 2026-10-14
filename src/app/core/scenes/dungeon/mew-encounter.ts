@@ -1,7 +1,7 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { mixSeed } from '../../../shared/lib/dungeon/rng';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
-import type { BossEncounterContext } from './boss-cutscene';
+import type { BossEncounterContext, CutsceneActor } from './boss-cutscene';
 
 /** No oath questions: ACT1_CAMPAIGN summons induction, but does not gate dungeon 6 on it. */
 export const MEW_QUESTIONS = [
@@ -34,6 +34,8 @@ export const MEW_GIFT = { itemId: 'reviver_seed', qty: 1 } as const;
 
 /** First visit only. Every branch decision belongs to the runtime's party ballot. */
 export async function playMewIntro(ctx: BossEncounterContext): Promise<void> {
+    const active = () => ctx.isActive?.() !== false;
+    if (!active()) return;
     // Runtime wiring owns this value; never substitute a local/default seed.
     if (!('runSeed' in ctx) || typeof ctx.runSeed !== 'number') {
         throw new Error('Mew encounter requires the shared runSeed');
@@ -42,23 +44,31 @@ export async function playMewIntro(ctx: BossEncounterContext): Promise<void> {
     const { director, music, player, script } = ctx;
     const speaker = { ...ctx.boss, name: ctx.boss.species };
     const mew = script.as(speaker);
+    const wasLocked = player.turnLocked;
+    let lone: CutsceneActor | null = null;
     player.turnLocked = true;
-    music.play(BOSS_CUTSCENE_BGM.depths, { fadeInMs: 400, crossfadeMs: 300 });
-    await Promise.all([
-        ctx.walkAlliesTo(ctx.walkInTarget),
-        player.cinematicWalkTo(ctx.walkInTarget.x, ctx.walkInTarget.y, 72),
-    ]);
-    await director.fadeToWhite(500);
-    const lone = await ctx.spawnLoneBoss(ctx.bossTile);
-    await director.fadeFromWhite(500);
-    player.face('up');
     try {
+        music.play(BOSS_CUTSCENE_BGM.depths, { fadeInMs: 400, crossfadeMs: 300 });
+        await Promise.all([
+            ctx.walkAlliesTo(ctx.walkInTarget),
+            player.cinematicWalkTo(ctx.walkInTarget.x, ctx.walkInTarget.y, 72),
+        ]);
+        if (!active()) return;
+        await director.fadeToWhite(500);
+        if (!active()) return;
+        lone = await ctx.spawnLoneBoss(ctx.bossTile);
+        if (!active()) return;
+        await director.fadeFromWhite(500);
+        if (!active()) return;
+        player.face('up');
         await ctx.say([mew('story.act1.mew.intro.1'), mew('story.act1.mew.intro.2')]);
+        if (!active()) return;
         const offer = await ctx.partyChoice({
             step: 'offer', promptKey: 'story.act1.mew.offer.prompt',
             optionKeys: ['story.act1.mew.offer.quiz', 'story.act1.mew.offer.fight'],
             tieBreak: 'story.act1.mew.offer.fight', speaker,
         });
+        if (!active()) return;
         if (offer === 'story.act1.mew.offer.quiz') {
             let passed = true;
             for (const [index, question] of questions.entries()) {
@@ -69,24 +79,35 @@ export async function playMewIntro(ctx: BossEncounterContext): Promise<void> {
                     // A tie always selects an incorrect option, even if the right answer tied.
                     tieBreak: key(question.optionKeys.find(option => option !== question.correctKey)!), speaker,
                 });
+                if (!active()) return;
                 const right = answer === key(question.correctKey);
                 await ctx.say([mew(right ? 'story.act1.mew.right' : 'story.act1.mew.wrong')]);
+                if (!active()) return;
                 if (!right) { passed = false; break; }
             }
             if (passed) {
                 await ctx.say([mew('story.act1.mew.pass'), script.narrator('story.act1.mew.gift')]);
+                if (!active()) return;
                 await director.fadeToWhite(450);
+                if (!active()) return;
                 await ctx.passWithoutFight({ gift: MEW_GIFT });
+                if (!active()) return;
                 await music.stop(600);
                 return;
             }
             await ctx.say([mew('story.act1.mew.taunt')]);
+            if (!active()) return;
         }
         music.play(BOSS_CUTSCENE_BGM.fight, { fadeInMs: 200 });
         await director.stripeWipe(650);
+        if (!active()) return;
         await director.fadeToWhite(450);
+        if (!active()) return;
         director.clearStripes();
     } finally {
+        // Dispose our actor even when its load resolved after this visit ended.
         lone?.destroy();
+        // The runtime may already have locked a later visit using this actor.
+        if (active()) player.turnLocked = wasLocked;
     }
 }

@@ -89,3 +89,70 @@ describe('Mew first-visit party quiz', () => {
         expect(h.partyChoice).not.toHaveBeenCalled();
     });
 });
+
+
+describe('Mew visit cancellation', () => {
+    it.each(['walk', 'white', 'spawn', 'from-white', 'say', 'choice', 'stripe', 'pass'] as const)(
+        'does not continue a %s awaited before shutdown', async phase => {
+            const h = harness(phase === 'stripe' ? 'fight' : 'quiz');
+            let active = true;
+            h.ctx.isActive = () => active;
+            let resolve!: () => void;
+            const pending = new Promise<void>(done => { resolve = done; });
+            const entered = vi.fn();
+            let enter!: () => void;
+            const entering = new Promise<void>(done => { enter = done; });
+            const hold = async () => { entered(); enter(); await pending; };
+            if (phase === 'walk') h.ctx.walkAlliesTo = vi.fn(hold);
+            if (phase === 'white') h.ctx.director.fadeToWhite = vi.fn(hold);
+            if (phase === 'from-white') h.ctx.director.fadeFromWhite = vi.fn(hold);
+            if (phase === 'spawn') {
+                const spawn = h.ctx.spawnLoneBoss;
+                h.ctx.spawnLoneBoss = async pos => { await hold(); return spawn(pos); };
+            }
+            if (phase === 'say') h.ctx.say = vi.fn(async () => { await hold(); return {}; });
+            if (phase === 'choice') {
+                const choice = h.ctx.partyChoice;
+                h.ctx.partyChoice = async ballot => { const result = choice(ballot); await hold(); return result; };
+            }
+            if (phase === 'stripe') h.ctx.director.stripeWipe = vi.fn(hold);
+            if (phase === 'pass') {
+                const pass = h.ctx.passWithoutFight;
+                h.ctx.passWithoutFight = async options => { await pass(options); await hold(); };
+            }
+            const playing = playMewIntro(h.ctx);
+            // The actual awaited stage acknowledges entry; no clocks or gameplay RNG.
+            await entering;
+            expect(entered).toHaveBeenCalledOnce();
+            active = false;
+            h.ctx.player.turnLocked = true; // a later visit's lock must survive old cleanup
+            resolve();
+            await playing;
+            expect(h.ctx.player.turnLocked).toBe(true);
+            expect(h.passWithoutFight).toHaveBeenCalledTimes(phase === 'pass' ? 1 : 0);
+            expect(h.ctx.music.stop).not.toHaveBeenCalled();
+            if (!['choice', 'stripe', 'pass'].includes(phase)) expect(h.partyChoice).not.toHaveBeenCalled();
+            if (!['say', 'choice', 'stripe', 'pass'].includes(phase)) expect(h.ctx.say).not.toHaveBeenCalled();
+            expect(h.destroy).toHaveBeenCalledTimes(['spawn', 'from-white', 'say', 'choice', 'stripe', 'pass'].includes(phase) ? 1 : 0);
+        },
+    );
+
+    it('skips every effect when invoked for an already-ended visit', async () => {
+        const h = harness();
+        h.ctx.isActive = () => false;
+        await playMewIntro(h.ctx);
+        expect(h.ctx.player.turnLocked).toBe(false);
+        expect(h.ctx.music.play).not.toHaveBeenCalled();
+        expect(h.ctx.spawnLoneBoss).not.toHaveBeenCalled();
+        expect(h.ctx.say).not.toHaveBeenCalled();
+    });
+
+    it('restores the same visit input lock and disposes its actor if dialogue fails', async () => {
+        const h = harness();
+        h.ctx.isActive = () => true;
+        h.ctx.say = vi.fn(async () => { throw new Error('dialogue failed'); });
+        await expect(playMewIntro(h.ctx)).rejects.toThrow('dialogue failed');
+        expect(h.ctx.player.turnLocked).toBe(false);
+        expect(h.destroy).toHaveBeenCalledOnce();
+    });
+});
