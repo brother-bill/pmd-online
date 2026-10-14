@@ -6,6 +6,7 @@ import EN from '../../public/i18n/en.json';
 const COPY = EN.story.act1.wrongness1;
 interface RecordSnapshot { beats: Record<string, boolean>; choices: Record<string, string> }
 interface BoardApi {
+    recruitPartner(species: string): Promise<unknown>;
     clearDungeonsThrough(count: number): Promise<void>;
     markStoryBeat(beat: string): Promise<void>;
     setStoryFlag(flag: string, value: boolean): Promise<void>;
@@ -18,6 +19,7 @@ async function arrangeRoad(page: Page): Promise<void> {
     // schedule unrelated entry scenes. Leave both wrongness beats untouched.
     await page.evaluate(async () => {
         const api = (window as unknown as { __pmdTestApi: BoardApi }).__pmdTestApi;
+        await api.recruitPartner('Pikachu');
         for (const beat of ['act1.alakazam-sighting', 'act1.guild-induction', 'act1.vignette-bell']) {
             await api.markStoryBeat(beat);
         }

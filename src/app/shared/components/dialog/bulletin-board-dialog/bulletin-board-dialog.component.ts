@@ -175,11 +175,13 @@ interface BoardRow {
                 @if (wrongnessNote(); as note) {
                 <div class="wrongness-note" role="note">
                     <span class="pin" aria-hidden="true">📌</span>
-                    <span class="note-body">{{ note }}</span>
-                    @if (wrongnessCancellationReady()) {
-                        <button type="button" class="pmd-button" [disabled]="wrongnessReadRequested()"
-                            (click)="readWrongness()">{{ wrongnessTalkLabel }}</button>
-                    }
+                    <div class="note-body wrongness-body">
+                        <span>{{ note }}</span>
+                        @if (wrongnessCancellationReady()) {
+                            <button type="button" class="pmd-button wrongness-talk" [disabled]="wrongnessReadRequested()"
+                                (click)="readWrongness()">{{ wrongnessTalkLabel }}</button>
+                        }
+                    </div>
                 </div>
                 }
                 <!-- Generic notices (doc 13 §7 / doc 14 P1 #5): pinned text,
@@ -342,6 +344,35 @@ interface BoardRow {
                 font-size: 12px;
                 line-height: 1.45;
                 white-space: pre-line;
+            }
+
+            .wrongness-body {
+                display: flex;
+                flex: 1;
+                min-width: 0;
+                flex-direction: column;
+                gap: 8px;
+            }
+            .wrongness-note .wrongness-talk {
+                align-self: flex-start;
+                max-width: 100%;
+                min-height: 44px;
+                padding: 8px 12px;
+                color: #4a3b22;
+                background: #ead9b3;
+                border: 2px solid #6b5734;
+                font: inherit;
+                font-weight: 600;
+                line-height: 1.3;
+                white-space: normal;
+            }
+            .wrongness-note .wrongness-talk:focus-visible {
+                outline: 3px solid #4a3b22;
+                outline-offset: 2px;
+            }
+            .wrongness-note .wrongness-talk:disabled {
+                color: #4a3b22;
+                opacity: 0.7;
             }
 
             .missions {
