@@ -1,3 +1,4 @@
+import * as groundRenderer from '../district/district-ground-surfaces-renderer';
 import { describe, beforeEach, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 // Real Phaser cannot be imported under jsdom (`phaser.mock.ts`), and
@@ -792,5 +793,26 @@ describe('the yard is outdoors, never the room (owner playtest 2026-10-07)', () 
         const { added } = build(room(), { textures: [ATLAS_TEXTURE], frames: ATLAS_FRAMES, yardGround: () => ART });
         expect(added.some(a => a.args[0] === PAINTING || a.args[0] === HOUSE_TEXTURE)).toBe(false);
         expect(atDepth(added, INTERIOR_DEPTHS.wallSkin).length).toBeGreaterThan(0);
+    });
+});
+
+
+describe('actual yard builder required-support failure', () => {
+    it.each([false, true])('cleans every owned allocation when timber readiness is %s', ready => {
+        const timber = vi.spyOn(groundRenderer, 'groundTimberReady').mockReturnValue(ready);
+        const f = fakeScene([groundRenderer.GROUND_TIMBER_TEXTURE]);
+        let count = 0;
+        const image = vi.spyOn(f.scene.add, 'image').mockImplementation(() => {
+            if (++count === 2) throw new Error('partial support allocation');
+            return f.make('image', 0, 0, []) as unknown as Phaser.GameObjects.Image;
+        });
+        const supports = [0, 24].map(x => ({ at: { x, y: 0, w: 24, h: 24 }, source: { x: 0, y: 0, w: 24, h: 24 } }));
+        expect(() => buildInteriorSet({ scene: f.scene, room: room({ id: EXTERIOR_ID }), style: HOME_STYLES.house,
+            originX: 0, originY: 0, debug: false, text: () => { throw new Error('unexpected text'); }, nameOf: def => def.label,
+            atlasKey: key => key, yardGround: () => ({ ground: null, house: null, supports }),
+        })).toThrow(ready ? 'partial support allocation' : 'Required yard timber is unavailable');
+        expect(f.added.every(object => object.destroyed)).toBe(true);
+        if (!ready) expect(f.added).toHaveLength(0);
+        image.mockRestore(); timber.mockRestore();
     });
 });

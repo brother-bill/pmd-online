@@ -1,3 +1,6 @@
+import { GROUND_TIMBER } from './district-ground-surfaces';
+import { loadGroundSurfaceTimber } from './district-ground-surfaces-renderer';
+import { readGroundSurfaces } from './district-ground-surfaces';
 import { DistrictAmbience, readAmbiencePixels } from './ambience/district-ambience';
 import type { DistrictAmbienceOptions } from './ambience/district-ambience';
 import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
@@ -460,7 +463,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.queueDistrictAssets(descriptor);
             if (this.load.list.size > 0) await visit.start();
             visit.check();
+            const entry = this.cache.tilemap.get(districtCacheKey(descriptor)) as { data?: TiledMapJson } | undefined;
+            if (entry?.data) await this.ensureGroundSurfaceAssets(entry.data);
+            visit.check();
         } finally { visit.close(); }
+    }
+
+    /** Map authoring is read only after its JSON arrives. No invisible fallback supports. */
+    private async ensureGroundSurfaceAssets(json: TiledMapJson): Promise<void> {
+        await loadGroundSurfaceTimber(this, readGroundSurfaces(json), () => this.assetService.getAssetUrl(GROUND_TIMBER.image));
     }
 
     /** Extra art this map needs. */
@@ -602,6 +613,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 console.error(`[District] ${this.descriptor.key}: map JSON missing from the cache`);
                 return;
             }
+            await this.ensureGroundSurfaceAssets(json);
+            if (!alive()) return;
             lighting = DistrictLighting.create(this, this.descriptor, this.lightingClock);
             this.districtLighting = lighting;
             const from = (data as { from?: string } | undefined)?.from;
