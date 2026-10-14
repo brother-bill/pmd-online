@@ -1,3 +1,4 @@
+import SAFARI from '../../../../../public/maps/zone-safari.json';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FOREST from '../../../../../public/maps/forest.json';
 import CLIFF from '../../../../../public/maps/cliff.json';
@@ -7,7 +8,7 @@ import CANYON from '../../../../../public/maps/canyon.json';
 import SPRING from '../../../../../public/maps/spring.json';
 import GARDEN from '../../../../../public/maps/garden.json';
 import { HOUSES, houseForTier } from '../../../shared/config/house-registry';
-import { TERRAINS, terrainFor } from '../../../shared/config/terrain-registry';
+import { TERRAINS, isHomeZone, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { lightingCache } from '../../../shared/lib/lighting/lighting-textures';
 import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
@@ -25,11 +26,12 @@ import { newYorkTime } from '../../../../testing/civil-time';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
 
-const maps = { forest: FOREST, cliff: CLIFF, cavestop: CAVESTOP, snow: SNOW, canyon: CANYON, spring: SPRING, garden: GARDEN };
+const maps = { safari: SAFARI, forest: FOREST, cliff: CLIFF, cavestop: CAVESTOP, snow: SNOW, canyon: CANYON, spring: SPRING, garden: GARDEN };
 // Exercise the scene's real lifecycle methods without constructing its Angular services.
 const methods = PlotScene.prototype as unknown as {
     resolveDescriptor(): Promise<DistrictDescriptor>;
     viewTerrain(): ReturnType<typeof terrainFor>;
+    restageForTerrain(caller: 'visit' | 'watcher'): boolean;
     viewStructure(): ReturnType<typeof houseForTier>;
     createStructure(): Promise<void>;
     createSignpost(): void;
@@ -75,8 +77,8 @@ describe('plot lighting profiles', () => {
             expect(profile.buildingShadows).toEqual([]);
             expect(profile.alwaysDaytime).not.toBe(true);
             const descriptor = litPlotDescriptor(terrain);
-            expect(descriptor.mapJson).toBe(`maps/${terrain.id}.json`);
-            expect(descriptor.image).toBe(`feature/district/${terrain.id}.png`);
+            expect(descriptor.mapJson).toBe(`maps/${isHomeZone(terrain.id) ? 'zone-' : ''}${terrain.id}.json`);
+            expect(descriptor.image).toBe(`feature/${isHomeZone(terrain.id) ? 'zone' : 'district'}/${terrain.id}.png`);
             expect(descriptor.imageAbove).toBe(map.aboveImage);
             expect(descriptor.lighting).toBe(profile);
         }
@@ -98,9 +100,22 @@ describe('plot lighting profiles', () => {
             expect(descriptor.cacheKey).toBe(terrain.descriptor.cacheKey);
             keys.add(districtCacheKey(descriptor));
         }
-        expect(keys.size).toBe(7);
+        expect(keys.size).toBe(TERRAINS.length);
         visiting = undefined;
         expect((await methods.resolveDescriptor.call(subject)).lighting).toBe(PLOT_LIGHTING.forest);
+    });
+
+    it('restarts a visitor onto the host home zone exactly once', () => {
+        const restart = vi.fn();
+        const subject = {
+            terrain: terrainFor('forest'), viewTerrain: () => terrainFor('safari'),
+            restaging: false, visitBusy: false, arrivedFrom: 'hub',
+            destroyGhosts: vi.fn(), scene: { restart },
+        };
+        expect(methods.restageForTerrain.call(subject, 'visit')).toBe(true);
+        expect(restart).toHaveBeenCalledExactlyOnceWith({ from: 'hub' });
+        expect(methods.restageForTerrain.call(subject, 'watcher')).toBe(true);
+        expect(restart).toHaveBeenCalledOnce();
     });
 
     it('uses the selected tier/host house and bounds every structure-local seed', () => {

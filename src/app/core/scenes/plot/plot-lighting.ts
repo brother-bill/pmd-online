@@ -17,6 +17,7 @@ interface TerrainLighting extends LightingProfile {
  * All seven use the shared local-clock cycle, including cavestop.
  */
 export const PLOT_LIGHTING: Readonly<Record<TerrainId, TerrainLighting>> = {
+    safari: { width: 480, height: 336, openings: [], pools: [], buildingShadows: [] }, // Acacias and dry grassland.
     forest: { width: 504, height: 552, openings: [], pools: [], buildingShadows: [] }, // Trees and clearing.
     cliff: { width: 792, height: 528, openings: [], pools: [], buildingShadows: [] }, // Fences and escarpment.
     cavestop: { width: 456, height: 456, openings: [], pools: [], buildingShadows: [] }, // Rock and grass.
