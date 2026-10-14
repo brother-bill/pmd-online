@@ -1969,16 +1969,18 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const dungeonId = id(raw['dungeonId']);
     const runSeed = num(raw['runSeed']);
     const runId = optional(raw['runId'], v => id(v));
+    const partyVoteVersion = optional(raw['partyVoteVersion'], v => int(v, 0, 255));
     const floor = optional(raw['floor'], v => int(v, 1, Number.MAX_SAFE_INTEGER));
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
     const missions = optional(raw['missions'], missionList);
     const plan = optional(raw['missionPlan'], missionPlan);
     const hostFirstClear = optional(raw['hostFirstClear'], flag);
     if (dungeonId === null || runSeed === null) return null;
-    if (bad(runId) || bad(floor) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
+    if (partyVoteVersion !== undefined) payload.partyVoteVersion = partyVoteVersion;
     if (floor !== undefined) payload.floor = floor;
     if (missions !== undefined) payload.missions = missions;
     if (plan !== undefined) payload.missionPlan = plan;
@@ -2375,6 +2377,7 @@ const bit = (value: unknown): number | null => int(value, 0, 1);
 const PRESENCE_OPTIONAL: {
     [K in OptionalPresenceKey]: (raw: unknown) => NonNullable<PresenceBody[K]> | null;
 } = {
+    partyVoteVersion: v => int(v, 0, 255),
     // Unknown catalogue ids are the RECEIVER's call (`parseAccessoryIds`
     // filters them, so a newer peer's hat still leaves the peer visible);
     // only the type and a length bound are checked here.

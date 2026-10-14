@@ -42,6 +42,7 @@ describe('startPartyRun — one first-clear cap per run', () => {
     ): PartyRunStartDeps {
         return {
             session: {
+                supportsPartyVotes: () => true,
                 collectMissionOffers: async (_dungeonId: string, mine: Mission[]) => ({
                     offers: [{ peerId: 'me', missions: mine }],
                     membersCleared: true,
@@ -62,6 +63,19 @@ describe('startPartyRun — one first-clear cap per run', () => {
             chooseStory: async () => undefined,
         };
     }
+
+    it('freezes unsupported-party compatibility and preserves it for late rejoiners', async () => {
+        const unsupported = deps(true, {});
+        unsupported.session.supportsPartyVotes = () => false;
+        await startPartyRun(unsupported, DEF.id);
+        expect(run.partyVotesEnabled()).toBe(false);
+        expect(sent[0].extras.partyVoteVersion).toBeUndefined();
+        expect(run.describeForParty(1)?.partyVoteVersion).toBeUndefined();
+        await startPartyRun(deps(true, {}), DEF.id);
+        expect(run.partyVotesEnabled()).toBe(true);
+        expect(sent[1].extras.partyVoteVersion).toBe(1);
+        expect(run.describeForParty(1)?.partyVoteVersion).toBe(1);
+    });
 
     it('a veteran starter with an uncleared member caps everyone, the starter included', async () => {
         await startPartyRun(deps(true, { membersCleared: false }), DEF.id);

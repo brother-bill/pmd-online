@@ -236,7 +236,7 @@ import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-ani
 import { itemThrowPath } from '../../../shared/lib/dungeon/turn-system/item-throw-path';
 import { bossCutsceneCast } from './boss-cutscene';
 import type { BossCutsceneContext, BossEncounterContext, BossEncounterState, BossPartyChoice, BossPassOptions, CutsceneActor } from './boss-cutscene';
-import { bossEncounterScript, bossFirstMetFlag, bossVisitFor } from '../../../shared/config/boss-encounters.config';
+import { bossEncounterScript, bossFirstMetFlag, bossVisitFor, GUARDIAN_TEMPLATE } from '../../../shared/config/boss-encounters.config';
 import type { BossEncounterScript, BossVisit } from '../../../shared/config/boss-encounters.config';
 import { GraypatchRoom, chooseGraypatchRoom } from './graypatch-room';
 import {
@@ -257,7 +257,7 @@ import { CraftingService } from '../../services/crafting/crafting.service';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { haulFor, haulGrantId } from '../../../shared/lib/crafting/material-haul';
 import { SyncService } from '../../services/sync/sync.service';
-import { PartyVoteService, PartyVoteCancelledError } from '../../services/party/party-vote.service';
+import { PartyVoteService, PartyVoteCancelledError, PartyVoteUnsupportedError } from '../../services/party/party-vote.service';
 import { PartySessionService } from '../../services/party/party-session.service';
 import type { StairsVotePayload } from '../../services/party/party-session.service';
 import { FloorSyncService } from '../../services/party/floor-sync.service';
@@ -10278,13 +10278,18 @@ export class DungeonScene extends BaseScene {
     }
 
     /** The encounter this boss floor plays (boss-encounters.config.ts). */
+    private supportsBossPartyChoices(): boolean {
+        return !this.session.isActive() ||
+            (this.run.partyVotesEnabled() && this.session.supportsPartyVotes());
+    }
+
     private async bossEncounterFor(
         ctx: BossEncounterContext,
     ): Promise<{ script: BossEncounterScript; visit: BossVisit }> {
         const visit = await this.bossVisit;
-        const storyGuardian = this.isStoryGuardianRun();
+        const storyGuardian = this.isStoryGuardianRun() && this.supportsBossPartyChoices();
         return {
-            script: bossEncounterScript(ctx.dungeonId, visit, { storyGuardian }),
+            script: bossEncounterScript(ctx.dungeonId, visit, { storyGuardian, storyState: this.storyState }),
             visit,
         };
     }
@@ -10617,7 +10622,13 @@ export class DungeonScene extends BaseScene {
     ): Promise<EnemyEntity[]> {
         const def = this.run.dungeon();
         const arena = this.bossArena;
-        if (!def || !arena || !this.entityGrid) return [];
+        const grid = this.entityGrid;
+        const engine = this.turnEngine;
+        const player = this.player;
+        const runId = this.run.runInstanceId();
+        const active = () => this.scene.isActive() && this.entityGrid === grid &&
+            this.turnEngine === engine && this.bossArena === arena && this.player === player && this.run.runInstanceId() === runId;
+        if (!def || !arena || !grid || !active()) return [];
 
         const level = this.run.bossLevel();
         const isSwarm = (def.boss.count ?? 1) > 1;
@@ -10628,7 +10639,7 @@ export class DungeonScene extends BaseScene {
         // desync in a kill-mirrored fight). `run-entrants.ts` says why the
         // dungeon-presence set is the one every client agrees on.
         const extraMembers =
-            this.entityGrid.getAllAllies().length +
+            grid.getAllAllies().length +
             (this.session.isActive() ? entrantPeers(this.session.peers()).length : 0);
         const isRaid = this.run.isRaid();
         const hpMultiplier = bossHpMultiplier({ extraMembers, isSwarm, isRaid });
@@ -10643,7 +10654,12 @@ export class DungeonScene extends BaseScene {
             ? await getDefaultMoveset(def.boss.species, level)
             : await getBossMoveset(def.boss.species, level, 9, bossBpCap);
 
+        if (!active()) return [];
         const bosses: EnemyEntity[] = [];
+        const discard = () => {
+            for (const boss of bosses) { grid.remove(boss); boss.destroy(); }
+            return [];
+        };
         for (let i = 0; i < arena.bossSpawns.length; i++) {
             // Rebuild path: a boss missing from the carry was already defeated
             const carried = carry?.find(c => c.id === `boss-${i}`);
@@ -10671,6 +10687,7 @@ export class DungeonScene extends BaseScene {
                 def.boss.species,
                 { shiny: bossShiny, animations: animationsForMoves(moves) },
             );
+            if (!active()) return discard();
             if (!manager) continue;
 
             const stats = createEntityStats(def.boss.species, level);
@@ -10692,7 +10709,8 @@ export class DungeonScene extends BaseScene {
             boss.isRaidBoss = isRaid;
             boss.isShiny = bossShiny;
             boss.direction = 'down';
-            this.entityGrid.add(boss);
+            if (!active()) { boss.destroy(); return discard(); }
+            grid.add(boss);
             bosses.push(boss);
         }
         return bosses;
@@ -10919,11 +10937,14 @@ export class DungeonScene extends BaseScene {
             // StorySayService, not a dialog per batch: consecutive beats
             // reuse the box that is already open, so the panel and the
             // speaker's portrait never blink out between two sentences.
-            say: lines => {
+            say: async lines => {
+                if (!isActive()) throw new PartyVoteCancelledError();
                 // The boss scene frames around the box: measure it once it
                 // has settled, in case it is taller than assumed.
                 this.measureBossSceneBoxSoon();
-                return this.storySay.say(lines, { disableClose: true, ...STORY_DIALOG_BACKDROP });
+                const result = await this.storySay.say(lines, { disableClose: true, ...STORY_DIALOG_BACKDROP });
+                if (!isActive()) throw new PartyVoteCancelledError();
+                return result;
             },
             spawnLoneBoss: async pos => {
                 if (!isActive()) return null;
@@ -11466,14 +11487,27 @@ export class DungeonScene extends BaseScene {
         enemyPool: PokemonConfig[],
         spawnOptions?: SpawnOptions,
     ): Promise<void> {
+        const engine = this.turnEngine;
+        const grid = this.entityGrid;
+        const player = this.player;
+        const runId = this.run.runInstanceId();
+        const visitActive = () => this.scene.isActive() && this.turnEngine === engine &&
+            this.entityGrid === grid && this.player === player && this.run.runInstanceId() === runId;
         const ctx = await this.buildBossCutsceneCtx();
-        if (ctx?.isActive?.() === false) return;
-        if (!ctx || !this.turnEngine) {
+        const active = () => visitActive() && ctx?.isActive?.() !== false;
+        if (!active()) return;
+        const discard = (bosses: EnemyEntity[]) => {
+            for (const boss of bosses) { grid?.remove(boss); boss.destroy(); }
+        };
+        if (!ctx || !engine) {
             // Missing pieces (shouldn't happen) — fall back to the classic intro
-            this.enemies = await this.spawnBosses();
-            this.turnEngine?.setEnemies(this.enemies);
+            const bosses = await this.spawnBosses();
+            if (!active()) { discard(bosses); return; }
+            this.enemies = bosses;
+            engine?.setEnemies(bosses);
             this.seedFloorSyncEnemies();
             await this.showBossIntro();
+            if (!active()) return;
             return;
         }
 
@@ -11493,7 +11527,7 @@ export class DungeonScene extends BaseScene {
                 ctx.boss.dexNo,
                 ctx.script.cast.partner.dexNo,
             ]);
-            if (ctx.isActive?.() === false) return;
+            if (!active()) return;
             // Frame the room the party is about to walk up into: the tiles it
             // is walking TO, and the boss's.
             this.openBossScene(ctx, [
@@ -11502,11 +11536,25 @@ export class DungeonScene extends BaseScene {
             ]);
             try {
                 const { script } = await this.bossEncounterFor(ctx);
-                await script.intro(ctx);
+                if (!active()) return;
+                try {
+                    await script.intro(ctx);
+                    if (script !== GUARDIAN_TEMPLATE && !this.supportsBossPartyChoices()) throw new PartyVoteUnsupportedError();
+                } catch (error) {
+                    if (!(error instanceof PartyVoteUnsupportedError) || !active()) throw error;
+                    // A newly connected legacy peer plays the original combat encounter.
+                    // Discard presentation and partial votes; no ballot outcome is invented.
+                    this.storySay.close();
+                    this.cutsceneStage?.destroyAll();
+                    this.bossStandIns = [];
+                    this.bossPassedWithoutFight = false;
+                    this.run.setPartyVotesEnabled(false);
+                    await GUARDIAN_TEMPLATE.intro(ctx);
+                }
             } finally {
                 // Own the whole presentation cast, including a stand-in whose
                 // asset load finished late and an actor left by a failed beat.
-                if (ctx.isActive?.() !== false) {
+                if (active()) {
                     this.cutsceneStage?.destroyAll();
                     this.bossStandIns = [];
                     this.resyncPlayerGrid(gridFrom);
@@ -11514,29 +11562,33 @@ export class DungeonScene extends BaseScene {
                 }
             }
 
-            if (ctx.isActive?.() === false) return;
+            if (!active()) return;
             if (this.bossPassedWithoutFight) {
                 await ctx.director.fadeFromWhite(700);
-                if (ctx.isActive?.() === false) return;
+                if (!active()) return;
                 await this.closeBossScene();
-                if (ctx.isActive?.() === false) return;
-                await this.commitBossPass(() => ctx.isActive?.() !== false);
+                if (!active()) return;
+                await this.commitBossPass(() => active());
                 return;
             }
             if (this.bossEncounterState) this.bossEncounterState.outcome = 'fight';
             // Screen is white: only the registry's combatants survive.
-            this.enemies = await this.spawnBosses();
-            this.turnEngine.setEnemies(this.enemies);
+            const bosses = await this.spawnBosses();
+            if (!active()) { discard(bosses); return; }
+            this.enemies = bosses;
+            engine.setEnemies(bosses);
             this.seedFloorSyncEnemies();
             this.armBossScript(enemyPool, spawnOptions);
             await ctx.director.fadeFromWhite(700);
+            if (!active()) return;
             this.session.updateLocalStatus({ inCutscene: 0 });
             // The white clears on the framed arena, real bosses in place;
             // then the camera eases home to the leader before input opens.
             // A teammate still reading holds the fight either way.
             await Promise.all([this.closeBossScene(), this.waitForBossReaders()]);
+            if (!active()) return;
         } finally {
-            if (ctx.isActive?.() !== false) {
+            if (active()) {
                 void this.closeBossScene(true);
                 this.session.updateLocalStatus({ inCutscene: 0 });
                 this.cutsceneActive = false;
@@ -11552,6 +11604,7 @@ export class DungeonScene extends BaseScene {
     }
 
     private async bossPartyChoice(choice: BossPartyChoice): Promise<string> {
+        if (!this.supportsBossPartyChoices()) throw new PartyVoteUnsupportedError();
         this.bossVoteVoters();
         const dungeonId = this.run.dungeon()!.id;
         const runId = this.run.runInstanceId();
@@ -11611,6 +11664,7 @@ export class DungeonScene extends BaseScene {
     /** Script selects the outcome; only the scene commits it after staging closes. */
     private async passBossWithoutFight(options: BossPassOptions = {}, isActive = () => true): Promise<void> {
         if (!isActive()) throw new PartyVoteCancelledError();
+        if (!this.supportsBossPartyChoices()) throw new PartyVoteUnsupportedError();
         if (!this.isStoryGuardianRun() || (await this.bossVisit) !== 'first') {
             throw new Error('Only a first story encounter may pass without fighting');
         }
@@ -12017,6 +12071,7 @@ export class DungeonScene extends BaseScene {
 
     protected override onShutdown(): void {
         this.clearTutorialCoach();
+        if (this.cutsceneActive) this.storySay.close();
         this.session.updateLocalStatus({ inCutscene: 0 });
         this.cutsceneActive = false;
         this.bossIntroActive = false;

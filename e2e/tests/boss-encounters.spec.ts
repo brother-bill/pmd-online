@@ -56,7 +56,7 @@ const CORRECT_OPTIONS: Readonly<Record<string, number>> = {
     fire: 2, water: 0, electric: 1, ghost: 2,
 };
 
-// The runtime exposes the active seeded question for real-input quiz probes.
+// The active prompt follows the runtime's seeded question draw.
 interface EncounterProbe {
     step: string | null;
     openChoice: boolean;

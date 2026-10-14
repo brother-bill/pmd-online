@@ -1159,6 +1159,14 @@ describe('parse gate — presence', () => {
         expect(parsePresence(town)).toEqual(town);
     });
 
+    it('reads the advertised vote protocol without assuming an older peer supports it', () => {
+        expect(parsePresence({ ...minimal, partyVoteVersion: 1 })?.partyVoteVersion).toBe(1);
+        expect(parsePresence(minimal)?.partyVoteVersion).toBeUndefined();
+        for (const value of [-1, 256, 1.5, '1', null]) expect(parsePresence({ ...minimal, partyVoteVersion: value })).toBeNull();
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 42, runId: 'shared-run', partyVoteVersion: 1 })?.partyVoteVersion).toBe(1);
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 42 })?.partyVoteVersion).toBeUndefined();
+    });
+
     it('lets an older peer leave out every optional field', () => {
         expect(parsePresence(minimal)).toEqual(minimal);
     });
