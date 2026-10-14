@@ -1,3 +1,4 @@
+import type { ZonePresenceFields } from './protocol';
 import { MAX_VOTE_OPTIONS } from './party-vote';
 import type { PartyVoteMessage } from './party-vote';
 import { RHYTHM_HIT_CODES, RHYTHM_LIMITS, RHYTHM_VERSION } from './rhythm-protocol';
@@ -2333,7 +2334,7 @@ export function parseStairsVote(raw: unknown): StairsVotePayload | null {
 // ─── presence ───
 
 /** What a peer says about itself; the transport supplies `peerId` and we `lastSeen`. */
-export type PresenceBody = Omit<PeerPresence, 'peerId' | 'lastSeen'>;
+export type PresenceBody = Omit<PeerPresence, 'peerId' | 'lastSeen'> & ZonePresenceFields;
 
 type OptionalPresenceKey = {
     [K in keyof PresenceBody]-?: undefined extends PresenceBody[K] ? K : never;
@@ -2378,6 +2379,7 @@ const PRESENCE_OPTIONAL: {
     accessories: v => text(v, MAX_PRESENCE_LIST_CHARS),
     rankTier: v => int(v, 1, RANK_TIERS.length),
     location: v => oneOf(v, PRESENCE_LOCATIONS),
+    zoneId: v => text(v, MAX_PRESENCE_TEXT),
     homeOwner: v => text(v, MAX_PRESENCE_TEXT),
     homeRoom: v => text(v, MAX_PRESENCE_TEXT),
     dir: v => oneOf(v, DIR_ORDER),
@@ -2429,7 +2431,7 @@ export function parsePresence(raw: unknown): PresenceBody | null {
         const parse: (raw: unknown) => unknown = PRESENCE_OPTIONAL[key];
         const value = optional(raw[key], parse);
         if (bad(value)) return null;
-        if (value !== undefined) (out as Record<string, unknown>)[key] = value;
+        if (value !== undefined) Object.assign(out, { [key]: value });
     }
     return out;
 }
