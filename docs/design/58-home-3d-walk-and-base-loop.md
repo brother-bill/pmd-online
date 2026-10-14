@@ -197,6 +197,11 @@ Each sees the other in their own renderer, because ghosts come from
 snapshot room `viewRoom()` already draws, and MP-1's refusals come from the
 same `dispatch`.
 
+Friend plots ([doc 22 §6.4](22-home-building.md#64-friend-plots--ticket-2018-design),
+ticket #2018) render read-only in the 3D view, including for a deed holder
+with "May decorate"; own-plot editing during live or async visits uses the
+2D editor.
+
 ### 1.7 Phone budget
 
 These are the targets the walk tickets measure against. The lake's
