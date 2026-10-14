@@ -7470,6 +7470,25 @@
                     "2": "You did not read the last page. You are almost entirely sure you did not read the last page."
                 }
             }
+        },
+        "friends": {
+            "outcome": {
+                "player-gone": "That player is no longer available.",
+                "self-request": "You cannot send yourself a friend request.",
+                "already-friends": "You are already friends.",
+                "request-pending": "A friend request is already pending.",
+                "request-gone": "That friend request is no longer available.",
+                "not-request-recipient": "Only the recipient can answer this friend request.",
+                "friend-limit": "The friend list is full.",
+                "pending-outgoing-limit": "Too many outgoing friend requests are pending.",
+                "not-friends": "This player is not on your friend list.",
+                "rate-limited": "Please wait before trying again.",
+                "success": "Your friend list has been updated.",
+                "signed-out": "Sign in to manage friends.",
+                "offline": "Could not reach the friends service. Please try again.",
+                "invalid-response": "The friends service returned an unexpected response. Please try again.",
+                "unavailable": "Friends are unavailable right now. Please try again."
+            }
         }
     },
     "species": {
