@@ -67,6 +67,20 @@ test.describe.configure({ mode: 'serial' });
 // NOTE: page.evaluate callbacks serialize into the browser — everything they
 // use is defined inside them, never in Node scope.
 
+/** Prove the local replacement loaded before measuring any text layout. */
+async function expectUiFontLoaded(page: Page): Promise<void> {
+    const font = await page.evaluate(async () => {
+        const faces = await document.fonts.load('32px "Pokemon-MD"', '¿Poké? ¡Sí! ×3');
+        return {
+            loaded: faces.some(face => face.family.replace(/["']/g, '') === 'Pokemon-MD' && face.status === 'loaded'),
+            fetched: performance.getEntriesByType('resource').some(entry =>
+                new URL(entry.name).pathname === '/fonts/PixelOperator.ttf',
+            ),
+        };
+    });
+    expect(font).toEqual({ loaded: true, fetched: true });
+}
+
 /** The layout facts both probes read, in real CSS px. */
 const READ_LAYOUT = () => {
     const rect = (selector: string) => {
@@ -251,6 +265,7 @@ test.describe('desktop, 2560x1440', () => {
         await game.skipWithoutAssets();
         const { page } = game;
         await page.setViewportSize(VIEWPORT);
+        await expectUiFontLoaded(page);
 
         const layout = await settledLayout(page, VIEWPORT);
         // Uncapped: the canvas fills a 16:9 viewport edge to edge.
@@ -482,6 +497,7 @@ test.describe('portrait phone, 390x844', () => {
         // render once i18n has loaded.
         await expect(page.locator('lib-game-menu')).toBeVisible({ timeout: 30_000 });
         await expect(page.getByRole('option', { name: /^play$/i })).toBeVisible({ timeout: 30_000 });
+        await expectUiFontLoaded(page);
 
         const layout = await settledLayout(page, VIEWPORT);
         expectModelHonoured(layout);
