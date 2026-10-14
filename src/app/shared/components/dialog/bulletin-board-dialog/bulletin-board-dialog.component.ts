@@ -178,7 +178,7 @@ interface BoardRow {
                     <span class="note-body">{{ note }}</span>
                     @if (wrongnessCancellationReady()) {
                         <button type="button" class="pmd-button" [disabled]="wrongnessReadRequested()"
-                            (click)="readWrongness()">{{ t('story.act1.wrongness1.talk') }}</button>
+                            (click)="readWrongness()">{{ wrongnessTalkLabel }}</button>
                     }
                 </div>
                 }
@@ -839,6 +839,8 @@ export class BulletinBoardDialogComponent {
     protected readonly wrongnessReadRequested = signal(false);
     private readonly sceneService = inject(SceneService);
     private readonly environmentInjector = inject(EnvironmentInjector);
+
+    protected readonly wrongnessTalkLabel = String(this.trans.instant('story.act1.wrongness1.talk'));
 
     /** Standing Trade Post notice (doc 24 §5) — keyed, unlike the legacy rows. */
     protected readonly postNotice = String(
