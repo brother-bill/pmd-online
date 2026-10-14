@@ -25,6 +25,13 @@ function withFrames(value: unknown): unknown {
 }
 
 describe('bounded zone atlases', () => {
+    it('accepts an explicit intro-candidate catalogue tag but rejects unregistered use tags', () => {
+        const m = manifest();
+        m.zones[0].tags = ['intro-candidate'];
+        expect(parseZoneManifest(m)?.zones[0].tags).toEqual(['intro-candidate']);
+        expect(parseZoneManifest({ ...m, zones: [{ ...m.zones[0], tags: ['playable'] }] })).toBeNull();
+    });
+
     it('round-trips exact variable source delays and native page coordinates', () => {
         expect(parseZoneManifest(manifest())?.zones[0].frames).toEqual(frames);
     });
