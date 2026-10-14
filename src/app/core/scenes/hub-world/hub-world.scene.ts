@@ -136,6 +136,9 @@ import {
     CHARTER_DEX_NOS,
 } from './charter-cutscene';
 import { playTutorialPlea, tutorialPleaAnimations } from './tutorial-plea-cutscene';
+import { playTutorialThanks, tutorialThanksAnimations } from './tutorial-thanks-cutscene';
+import { getItemDef } from '../../../shared/config/item-registry';
+import { REWARD_SCENE_SOUNDS } from '../../services/story/reward-scene.service';
 import { tutorialCast, TUTORIAL_REWARD } from '../../../shared/config/tutorial.config';
 import { TUTORIAL_LINES } from '../../../shared/config/tutorial-lines';
 import { rankBadgeView } from '../../../shared/config/rank.config';
@@ -2096,7 +2099,7 @@ export class HubWorldScene extends DistrictScene {
                     const found = await this.save.getStoryFlag('tutorial-child-found');
                     if (!alive()) return null;
                     if (found) {
-                        if (!(await this.settleTutorialReturn(script, alive))) return null;
+                        if (!(await this.settleTutorialReturn(script, alive)) || !alive()) return null;
                         await this.recordStoryBeat(due, beat);
                         return beat;
                     }
@@ -2259,8 +2262,6 @@ export class HubWorldScene extends DistrictScene {
     }
 
     private async settleTutorialReturn(script: StoryScript, alive: () => boolean): Promise<boolean> {
-        const parent = tutorialCast().parent;
-        await this.sayStory([script.as({ ...parent, name: this.storyState.speciesName(parent.species) })(TUTORIAL_LINES.return.placeholder)]);
         for (const material of TUTORIAL_REWARD.materials) {
             if (!alive()) return false;
             await this.grants.grant({
@@ -2279,7 +2280,45 @@ export class HubWorldScene extends DistrictScene {
         }
         if (!alive()) return false;
         await this.grants.drain({ interactive: true });
-        return alive();
+        if (!alive()) return false;
+        return await this.playTutorialThanks(script, alive);
+    }
+
+    private async playTutorialThanks(script: StoryScript, alive: () => boolean): Promise<boolean> {
+        const playerSprite = this.player.sprite;
+        const { parent, child } = tutorialCast();
+        const completed = await this.runStoryScene(
+            script,
+            [parent.dexNo, child.dexNo],
+            async () => {
+                if (!alive()) return false;
+                const stage = this.sceneStage!;
+                const director = this.sceneDirector!;
+                const ownsStage = () => alive() && this.sceneStage === stage &&
+                    this.sceneDirector === director && this.player.sprite === playerSprite;
+                const finished = await playTutorialThanks({
+                    script,
+                    staging: { stage, director, playerSprite },
+                    say: lines => this.sayStory(lines),
+                    hold: work => this.storySay.hold(work),
+                    speaker: species => ({
+                        species, dexNo: parent.dexNo, name: this.storyState.speciesName(species),
+                    }),
+                    itemName: itemId => getItemDef(itemId)?.name ?? itemId,
+                    reducedMotion: this.ambienceSettings.reduceMotion(),
+                    chime: last => {
+                        const sound = last ? REWARD_SCENE_SOUNDS.jingle : REWARD_SCENE_SOUNDS.ding;
+                        void this.battleSfx.playAsset(sound.key, sound.path, { volume: sound.volume });
+                    },
+                }, ownsStage);
+                // Reduced motion can finish within the same microtask as the
+                // last confirm. Close our box before recording the beat.
+                if (finished && ownsStage()) this.storySay.close();
+                return finished && ownsStage();
+            },
+            tutorialThanksAnimations(),
+        );
+        return completed === true && alive();
     }
 
     /**
