@@ -162,4 +162,19 @@ describe('run-state quicksave (doc 05 §4)', () => {
         expect(thawed!.rescueJobId).toBeNull();
         expect(await db.listRunStates()).toHaveLength(1);
     });
+    it('gives each offline same-seed freeze a fresh persistent identity', async () => {
+        const h = harness();
+        let db = await h.boot();
+        const input = { dungeonId: 'tiny-woods', runSeed: 42, floorNumber: 1, belly: 50,
+            inventory: [], status: 'awaiting-rescue' as const };
+        await db.saveRunState(input);
+        const first = (await db.getRunState())!;
+        expect(first.collapseSettlementId).toMatch(/^[0-9a-f-]{36}$/);
+        db = await h.reload();
+        expect((await db.getRunState())?.collapseSettlementId).toBe(first.collapseSettlementId);
+        await db.clearRunState();
+        await db.saveRunState(input);
+        expect((await db.getRunState())?.collapseSettlementId).not.toBe(first.collapseSettlementId);
+    });
+
 });

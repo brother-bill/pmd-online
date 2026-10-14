@@ -1,3 +1,4 @@
+import { DatabaseService } from './database.service';
 /**
  * In-memory stand-in for the RxDB collections SaveService talks to.
  *
@@ -78,6 +79,7 @@ export interface FakeDoc<T> {
     toJSON(): T;
     remove(): Promise<void>;
     incrementalPatch(patch: Partial<T>): Promise<void>;
+    incrementalModify(modify: (current: T) => T): Promise<FakeDoc<T> & T>;
 }
 
 export class FakeCollection<T extends Row> {
@@ -103,6 +105,12 @@ export class FakeCollection<T extends Row> {
             get: (_target, prop: string) => {
                 if (prop === 'toJSON') return () => ({ ...row });
                 if (prop === 'remove') return remove;
+                if (prop === 'incrementalModify') {
+                    return async (modify: (current: T) => T) => {
+                        Object.assign(row, modify({ ...row }));
+                        return this.wrap(row);
+                    };
+                }
                 if (prop === 'incrementalPatch') {
                     return async (patch: Partial<T>) => Object.assign(row, patch);
                 }
@@ -156,6 +164,7 @@ export class FakeCollection<T extends Row> {
 export function fakeDatabaseService(seed: {
     roster?: Row[];
     profile?: Row[];
+    runStates?: Row[];
     bag?: Row[];
     storage?: Row[];
     missions?: Row[];
@@ -171,6 +180,7 @@ export function fakeDatabaseService(seed: {
     const collections = {
         pmdRoster: new FakeCollection('id', seed.roster ?? []),
         pmdProfile: new FakeCollection('id', seed.profile ?? []),
+        pmdRunState: new FakeCollection('id', seed.runStates ?? []),
         pmdBag: new FakeCollection('itemId', seed.bag ?? []),
         pmdStorage: new FakeCollection('itemId', seed.storage ?? []),
         pmdMissions: new FakeCollection('id', seed.missions ?? []),
@@ -188,9 +198,12 @@ export function fakeDatabaseService(seed: {
             return collections;
         },
         // The shape SaveService injects
-        service: {
+        service: Object.assign(Object.create(DatabaseService.prototype) as DatabaseService, {
+            // Object.create skips constructor field initializers: use the real
+            // barrier with the same fresh queue/generation state as production.
+            ...Object.fromEntries([['saveOperations', Promise.resolve()], ['saveEpoch', 0]]),
             collections: async () => collections,
-            listRunStates: async () => [],
+            listRunStates: async () => collections.pmdRunState.rows,
             // The save opened (this double always does) and was never
             // thrown away by the recovery screen.
             openFailure: () => null,
@@ -207,6 +220,6 @@ export function fakeDatabaseService(seed: {
                 arrivedRegionIds: [],
                 ...(seed.progress ?? {}),
             }),
-        },
+        }),
     };
 }

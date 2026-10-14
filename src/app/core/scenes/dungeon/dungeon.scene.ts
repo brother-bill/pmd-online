@@ -380,12 +380,6 @@ import type { SpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/s
 import { iqMoneyMultiplier } from '../../../shared/lib/dungeon/turn-system/iq-skills';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import { RescueRewardDialogComponent } from '../../../shared/components/dialog/rescue-reward-dialog/rescue-reward-dialog.component';
-import type {
-    RescueRewardData,
-    RescueRewardOption,
-    RescueRewardResult,
-} from '../../../shared/components/dialog/rescue-reward-dialog/rescue-reward-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import type { StoryTextData } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { MoveReplaceDialogComponent } from '../../../shared/components/dialog/move-replace-dialog/move-replace-dialog.component';
@@ -904,6 +898,8 @@ export class DungeonScene extends BaseScene {
     private activeMissions: RunMission<PmdMissionDoc>[] = [];
     /** Shared (non-owned) missions we've seen completed this run. */
     private sharedMissionsDone = new Set<string>();
+    private rescueVisit = {};
+    private pendingRescueCompletions = new Map<string, Promise<void>>();
     /** Find-item evidence carried by this run; a final collapse clears it. */
     private foundMissionItems = new Set<string>();
     /** Last quest recipient applied per mission (snapshot/replay dedupe). */
@@ -1087,7 +1083,10 @@ export class DungeonScene extends BaseScene {
         await this.dungeonLoader.load(this, this.currentMapName);
     }
 
-    override onInit() {}
+    override onInit() {
+        this.rescueVisit = {};
+        this.pendingRescueCompletions = new Map();
+    }
 
     override async onCreate() {
         // Pokémon and standing props sort by their feet (dungeon-depth.ts).
@@ -5411,6 +5410,12 @@ export class DungeonScene extends BaseScene {
             await this.finishDojoBout(dojoBout);
             return;
         }
+        const rescueVisit = this.rescueVisit;
+        const rescueSeed = this.run.runSeed();
+        while (this.pendingRescueCompletions?.size) {
+            await Promise.all(this.pendingRescueCompletions.values());
+            if (this.rescueVisit !== rescueVisit || this.run.runSeed() !== rescueSeed) return;
+        }
         void this.persistLeader().catch(
             this.crashReports.reportRejection('dungeon/persist-leader'),
         );
@@ -5580,6 +5585,11 @@ export class DungeonScene extends BaseScene {
                     await this.saveService.completeMission(mission.id, { found: true });
                 }
             }
+        }
+        // Shared callbacks can arrive while ordinary clear loot is being settled.
+        while (this.pendingRescueCompletions?.size) {
+            await Promise.all(this.pendingRescueCompletions.values());
+            if (this.rescueVisit !== rescueVisit || this.run.runSeed() !== rescueSeed) return;
         }
         // Mission credits: whatever this run's carried missions finished
         const carriedIds = new Set(
@@ -9309,13 +9319,6 @@ export class DungeonScene extends BaseScene {
         });
         if (!wantsRescue) return false;
 
-        // Optional thank-you (2026-07-21): offer ONE item from the frozen
-        // run's satchel or from storage as an extra rescuer reward. Nothing
-        // is deducted until the post succeeds. Only on the board path — a
-        // code carries no item, and setting one aside for a rescuer the
-        // server has never heard of would just strand it.
-        const offer = online ? await this.pickRescueReward() : null;
-
         const job = online
             ? await this.rescue.post({
                   dungeonId: def.id,
@@ -9324,26 +9327,14 @@ export class DungeonScene extends BaseScene {
                   seed: String(this.run.runSeed() >>> 0),
                   teamName: (await this.saveService.getProfile()).teamName,
                   leaderSpecies: this.leaderEntry?.species ?? 'Unknown',
-                  rewardItemId: offer?.itemKey,
               })
             : null;
         if (!job) {
             return this.freezeWithRescueCode(def, floor, online);
         }
 
-        // Deduct the offered item now that the job exists: a satchel offer
-        // leaves the frozen inventory snapshot, a storage offer is consumed
-        // directly. Refund lands via settleCollapse if no rescue comes.
-        let inventory = this.dungeonTurnStore
-            .inventory()
+        const inventory = this.dungeonTurnStore.inventory()
             .map(i => ({ itemKey: i.itemKey, count: i.count }));
-        if (offer?.source === 'run') {
-            inventory = inventory
-                .map(i => (i.itemKey === offer.itemKey ? { ...i, count: i.count - 1 } : i))
-                .filter(i => i.count > 0);
-        } else if (offer?.source === 'storage') {
-            await this.saveService.consumeFromStorage(offer.itemKey, 1);
-        }
 
         // Freeze the run: loot intact, no penalty, continue offered on rescue
         await this.db.saveRunState({
@@ -9360,7 +9351,7 @@ export class DungeonScene extends BaseScene {
             restedBellyBonus: this.run.restedBellyBonus(),
             status: 'awaiting-rescue',
             rescueJobId: job.id,
-            rescueRewardItem: offer?.itemKey ?? null,
+            rescueRewardItem: null,
         });
         return true;
     }
@@ -9451,37 +9442,6 @@ export class DungeonScene extends BaseScene {
         );
         await firstValueFrom(ref.closed);
         return true;
-    }
-
-    /** SOS thank-you picker: run satchel + storage items, or null to skip. */
-    private async pickRescueReward(): Promise<RescueRewardResult> {
-        const runItems: RescueRewardOption[] = this.dungeonTurnStore
-            .inventory()
-            // A stuck pile can't be given away either (doc 30 §1.4)
-            .filter(i => i.count > 0 && !i.sticky)
-            .map(i => ({
-                itemKey: i.itemKey,
-                name: getItemDef(i.itemKey)?.name ?? i.itemKey,
-                count: i.count,
-                source: 'run' as const,
-            }));
-        const storageItems: RescueRewardOption[] = (await this.saveService.getStorage())
-            .filter(s => s.qty > 0)
-            .map(s => ({
-                itemKey: s.itemId,
-                name: getItemDef(s.itemId)?.name ?? s.itemId,
-                count: s.qty,
-                source: 'storage' as const,
-            }));
-        const options = [...runItems, ...storageItems];
-        if (options.length === 0) return null; // nothing to offer — skip the ask
-        const ref = this.dialogService.open<
-            RescueRewardDialogComponent,
-            RescueRewardData,
-            RescueRewardResult
-        >(RescueRewardDialogComponent, { data: { options } });
-        const picked = await firstValueFrom(ref.closed);
-        return picked ?? null;
     }
 
     /** Team collapse penalty (doc 03 §4); item loss lands with the doc 06 bag.
@@ -9827,6 +9787,38 @@ export class DungeonScene extends BaseScene {
         this.publishMissionObjectives();
     }
 
+    private async acknowledgeRescue(missionId: string, jobId: number): Promise<void> {
+        const entry = this.activeMissions.find(candidate => candidate.mission.id === missionId);
+        const visit = this.rescueVisit;
+        const seed = this.run.runSeed();
+        const live = () => this.rescueVisit === visit && this.run.runSeed() === seed &&
+            !!entry && this.activeMissions.includes(entry) && this.ownsMission(missionId);
+        const result = await this.rescue.complete(jobId);
+        if (!live() || !entry) return;
+        if (result.kind !== 'success') {
+            this.dungeonTurnStore.addMessage(result.kind === 'refused'
+                ? (result.code === 'rescue-withdrawn' ? 'dungeon.log.rescue.rescue-withdrawn' : 'dungeon.log.rescue.claim-expired') : 'dungeon.log.rescue.unavailable');
+            if (result.kind === 'refused') {
+                await this.saveService.abandonMission(missionId);
+                if (!live()) return;
+                this.activeMissions = this.activeMissions.filter(candidate => candidate !== entry);
+                this.publishMissionObjectives();
+            }
+            return;
+        }
+        const completed = await this.saveService.completeMission(missionId, { reached: true });
+        if (!live()) return;
+        if (!completed) {
+            const saved = (await this.saveService.getMissions()).find(doc => doc.id === missionId);
+            if (!live() || saved?.status !== 'completed') return;
+        }
+        this.markMissionObjectiveDone(missionId);
+        this.dungeonTurnStore.addMessage('dungeon.log.mission.complete');
+        this.dungeonTurnStore.addMessage('dungeon.log.mission.rescue-complete');
+        const at = this.player?.currentGridPosition;
+        if (at) emitColumn('rescue-arrival', { at });
+    }
+
     /** Apply one ordered completion to the physical floor and owner ledger. */
     private settleMissionCompletion(missionId: string): void {
         const entry = this.activeMissions.find(candidate => candidate.mission.id === missionId);
@@ -9844,6 +9836,16 @@ export class DungeonScene extends BaseScene {
         this.missionClientSprites.delete(missionId);
 
         const owned = this.ownsMission(missionId);
+        const jobId = rescueJobIdFrom(missionId);
+        if (owned && jobId !== null) {
+            const pending = (this.pendingRescueCompletions ??= new Map());
+            if (pending.has(missionId)) return;
+            const completion = this.acknowledgeRescue(missionId, jobId)
+                .catch(this.crashReports.reportRejection('dungeon/rescue-completion'))
+                .finally(() => { if (pending.get(missionId) === completion) pending.delete(missionId); });
+            pending.set(missionId, completion);
+            return;
+        }
         if (owned) {
             this.dungeonTurnStore.addMessage('dungeon.log.mission.complete');
             void this.saveService.completeMission(
@@ -9861,7 +9863,6 @@ export class DungeonScene extends BaseScene {
             this.dungeonTurnStore.addMessage('dungeon.log.mission.rescue-complete');
             const at = this.player?.currentGridPosition;
             if (at) emitColumn('rescue-arrival', { at });
-            if (rescueJobId !== null) void this.rescue.complete(rescueJobId);
             if (rescueCode) this.mintAokCode(rescueCode);
         }
     }
@@ -12186,6 +12187,7 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.rescueVisit = {};
         this.clearTutorialCoach();
         if (this.cutsceneActive) this.storySay.close();
         this.session.updateLocalStatus({ inCutscene: 0 });

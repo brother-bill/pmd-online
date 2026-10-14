@@ -64,10 +64,18 @@ class FakeCollection {
 }
 
 class FakeDatabaseService {
+    // Use the real ownership primitive, initialized exactly like the service.
+    private saveEpoch = 0;
+    private saveOperations: Promise<unknown> = Promise.resolve();
+    get saveGeneration(): number { return this.saveEpoch; }
+    readonly withSaveMutation = DatabaseService.prototype.withSaveMutation;
+    readonly replaceSave = DatabaseService.prototype.replaceSave;
+    readonly clearRunState = DatabaseService.prototype.clearRunState;
     readonly ready = Promise.resolve();
 
     readonly store: Record<string, FakeCollection> = {
         pmdProfile: new FakeCollection('id'),
+        pmdRunState: new FakeCollection('id'),
         pmdRoster: new FakeCollection('id'),
         pmdBag: new FakeCollection('itemId'),
         pmdStorage: new FakeCollection('itemId'),
@@ -147,6 +155,18 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
             partnerRosterId: 'bulbasaur-2',
         });
     }
+
+    it('retains empty pending-credit receipts and monetary flags through canonical export/import', async () => {
+        await seedStoriedProfile();
+        await save.setStoryFlag('collapse.penalty.frozen-a', true);
+        await db.store['pmdStorage'].insert({ itemId: 'oran_berry', qty: 0, lockedQty: 0, collapseReceipts: { 'frozen-a': true } });
+        const pushed = await sync.buildSaveBlob();
+        const wire = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(pushed)));
+        expect(wire.storage[0].collapseReceipts).toEqual({ 'frozen-a': true });
+        await save.importBlob(wire);
+        expect(await save.getStorage()).toEqual([{ itemId: 'oran_berry', qty: 0, lockedQty: 0, collapseReceipts: { 'frozen-a': true } }]);
+        expect(await save.getStoryFlag('collapse.penalty.frozen-a')).toBe(true);
+    });
 
     it('stamps the v2 schema version on the blob', async () => {
         await seedStoriedProfile();
