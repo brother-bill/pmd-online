@@ -1,3 +1,6 @@
+import { VOTE_ACTIONS } from '../../../shared/lib/multiplayer/party-vote';
+import type { PartyVoteMessage } from '../../../shared/lib/multiplayer/party-vote';
+import { parsePartyVoteMessage } from '../../../shared/lib/multiplayer/parse';
 import { RHYTHM_ACTIONS } from '../../../shared/lib/multiplayer/rhythm-protocol';
 import type { RhythmMessage } from '../../../shared/lib/multiplayer/rhythm-protocol';
 import { decodeRhythmFromWorld, encodeRhythmForWorld } from '../../../shared/lib/multiplayer/rhythm-world-codec';
@@ -846,6 +849,13 @@ export class PartySessionService {
     /** Requester applies the host's authoritative snapshot — after checking
      *  `fromPeerId` really is the host (a snapshot replaces everything). */
     onSnapshot?: (state: FloorSimState, fromPeerId: string) => void;
+    /** Reusable co-op voting; ballots are broadcast for host handover. */
+    onVoteMessage?: (message: PartyVoteMessage, fromPeerId: string) => void;
+    onVotePeerLeave?: (peerId: string) => void;
+    private sendVoteAction?: (message: PartyVoteMessage) => void;
+
+    sendVote(message: PartyVoteMessage): void { this.sendVoteAction?.(message); }
+
     /** A party member stepped on stairs — the 30s wait window opened (doc 10 §3). */
     onStairsVote?: (payload: StairsVotePayload, fromPeerId: string) => void;
     /** A party member reached the stairs during the window. */
@@ -1236,6 +1246,16 @@ export class PartySessionService {
         // Unknown/retired dismissals are ignored, never applied to gameplay.
         cutsceneSignals.onMessage = () => undefined;
 
+        // Reusable party votes: every ballot is broadcast for host handover.
+        const vote = makeAction(VOTE_ACTIONS.message);
+        this.sendVoteAction = message => {
+            if (isCurrentRoom()) void vote.send(message as never);
+        };
+        vote.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const message = parsePartyVoteMessage(payload);
+            if (message) this.onVoteMessage?.(message, context.peerId);
+        };
         // Stair vote (doc 10 §3): stepping stairs opens a wait-for-party window
         const stairsVote = makeAction<StairsVotePayload>('stairsVote');
         const stairsReady = makeAction<StairsVotePayload>('stairsRdy');
@@ -1501,6 +1521,7 @@ export class PartySessionService {
             }
             next.delete(peerId);
             this._peers.set(next);
+            this.onVotePeerLeave?.(peerId);
             this.pendingRtt.delete(peerId);
             this.lastRttReply.delete(peerId);
             this.rttSamples.delete(peerId);
@@ -1584,6 +1605,7 @@ export class PartySessionService {
         this.sendMissionPlanResponseAction = undefined;
         for (const collector of this.missionPlanCollectors.values()) collector.finish();
         this.missionPlanCollectors.clear();
+        this.sendVoteAction = undefined;
         this.sendStairsVoteAction = undefined;
         this.sendStairsReadyAction = undefined;
         this.sendFloorHistoryRequestAction = undefined;
