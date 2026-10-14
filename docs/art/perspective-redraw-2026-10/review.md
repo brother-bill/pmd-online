@@ -60,3 +60,49 @@ this branch inherits from #845 and #848 (62 in the full run and six relay
 cases after restoring the scratch checkout's dependency link). Candidate
 images are review artifacts; actual 3D acceptance captures and wiring follow
 selection.
+
+
+## Stage-camera acceptance and wiring — 2026-10-14
+
+**17 pieces accepted; five held.** The original 18 geometry picks were placed
+in the real tier-2 house and inspected at Stage (pitch 1.0 rad), Plan
+(0.6 rad), and each yaw stop (0 and ±0.35 rad): 108 before captures and
+108 candidate captures. The before artifact was the verified #845/#848
+build at c56e0f11; the registry, stage renderer, camera and draw inputs are
+identical between that revision and the d9dfa0c93 implementation base.
+One isolated e2e build supplied the candidates. Browser routes fulfilled
+only staged object PNGs/atlases and their merged manifest; no CDN write
+occurred during acceptance.
+
+The stage review rejected `winter_present` despite its geometry pass.
+The measured cut was 17.5 px in 18 px art, leaving only 0.5 px of front;
+it flattened the bow and gift into a floor tile. Its six rejected renders
+are in [acceptance/rejected](acceptance/rejected). The original live gift
+remains, alongside dining_table, desk_study, aquarium and trophy_shelf.
+Its registry row was restored after review, so its final source uses the
+before capture rather than the rejected candidate. No second build was run
+for that restoration. No more art was generated: the original 110/250 ledger
+is unchanged.
+
+The other 17 show continuous box fronts without exposed back-panel wings,
+front-on cards, and fitted turnaround bases at all stops. Accepted box cuts
+are checked against exact candidate pixels in the box-cut fixture. Three
+turnarounds preserve existing footprints: Driftwood keeps its 2D front and
+box cut and uses S/E/N/W for turned views; both stumps keep one rotation and
+use frame 0 in 3D. Furniture IDs, sets, interaction verbs and saved placement
+footprints remain unchanged. Seven fronts become four-way boxes; seven
+remain cards, and three use turnaround strips.
+
+[Before/after comparison sheets](acceptance/comparison-01.png) continue in
+[part 2](acceptance/comparison-02.png) and [part 3](acceptance/comparison-03.png).
+The winter candidate is labelled rejected. The accepted raw captures are in
+[acceptance/after](acceptance/after); baseline captures are in
+[acceptance/before](acceptance/before).
+
+[publication.json](acceptance/publication.json) records the original live
+manifest SHA, merged staging SHA, new entries and all staged file hashes.
+Publish only these 17 new PNGs and 17 atlas JSON files, followed by the
+merged objects manifest. Re-fetch and compare the baseline SHA before
+publishing: merge concurrent entries if it changed. Existing CDN keys stay
+available for rollback. Publication and final deployment verification remain
+operator work; this branch does not claim the new keys are already live.

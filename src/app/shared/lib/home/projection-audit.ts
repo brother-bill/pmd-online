@@ -838,23 +838,14 @@ export const BOX_CUT_REJECTED: Readonly<Record<string, string>> = {
     kitchen_stove_small: 'the cut is the foot of the stovepipe: the top strip is the pipe alone, and the hob stands in the front',
     kitchen_fridge: 'drawn front-on with no top face; the cut is the line above its feet, so the whole fridge would lie flat',
     // No cut found.
-    stump_table: 'round: a ring-marked top over flared roots, and no line runs across it',
-    stump_table_indoors: 'round: a ring-marked top over flared roots, and no line runs across it',
     block_blank: 'the pale top meets the grey front in a shade step, with no outline between them',
     block_guild: 'the pale top meets the grey front in a shade step, with no outline between them',
     block_vault: 'the pale top meets the grey front in a shade step, with no outline between them',
     storage_box: 'drawn front-on, a tall ornate case with no top face and no line across it',
-    crate: 'drawn corner-on: two side faces under a diamond top, and no front edge',
-    extra_crates: 'two crates stacked and turned: no front edge runs across the pair',
     winter_present: 'drawn corner-on: two side faces under the bow, and no front edge',
     trophy_shelf: 'the trophies and the rosette stand over the board front and break its line',
     dining_table: 'the table runner hangs over the front edge and breaks its line',
     market_stall: 'an awning on posts over an open counter: no line runs across, and a box would close the stall',
-    extra_dresser_small: "the top's front edge is drawn in a dark olive, not the outline ink",
-    extra_fireplace_small: "the vase on the mantel breaks the mantel's front edge",
-    kitchen_microwave: 'a microwave on a cabinet: two boxes, and no line runs across both',
-    bath_sink: 'the rim line under the basin is broken by two lighter pixels',
-    plank_table: "the top's front edge has a 7 px gap where the planks part",
 };
 
 // ─── the report ───

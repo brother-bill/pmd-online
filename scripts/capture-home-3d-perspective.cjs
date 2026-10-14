@@ -5,7 +5,7 @@
  * every standing furniture row, places it alone in the room, opens the 3D
  * editor and screenshots it at the stage camera's two pitches: Stage (1.0
  * rad, the walk mode's only pitch and the editor's default) and Plan (0.6
- * rad). Surface items stand on a `table`. Decals are not captured: a rug or
+ * rad), at centre and both yaw stops. Surface items stand on a `table`. Decals are not captured: a rug or
  * a wall piece is flat in both projections.
  *
  * Writes one crop per piece and pitch, then one contact sheet per 24
@@ -15,6 +15,9 @@
  *   pnpm exec ng build --configuration e2e --output-path /tmp/pmd-e2e
  *   (cd /tmp/pmd-e2e/browser && python3 -m http.server 4374 --bind 127.0.0.1 &)
  *   node scripts/capture-home-3d-perspective.cjs http://127.0.0.1:4374 <outDir> [id,id,...]
+ *
+ * PMD_FURNITURE_STAGE=<objects dir> intercepts staged objects and the manifest
+ * before publication; unstaged assets keep their live URLs.
  *
  * The e2e configuration because the production build has no
  * `__pmdTestApi`. Boots through `@singularity/pmd-capture`'s automation
@@ -29,6 +32,7 @@ const { chromium } = require(
 const auto = require(path.resolve(__dirname, '../../../libs/pmd-capture/dist/automation/index.js'));
 const BASE = process.argv[2];
 const OUT = process.argv[3];
+const STAGED = process.env.PMD_FURNITURE_STAGE;
 const ONLY = process.argv[4] ? new Set(process.argv[4].split(',')) : null;
 const AUDIT = require(path.resolve(__dirname, '../docs/art/furniture-projection-audit.json'));
 const CDN = 'https://assets.tahatime.com/objects/';
@@ -38,7 +42,7 @@ const PER_SHEET = 24;
 
 const standing = AUDIT.rows.filter(r => r.layer === 'object' || r.layer === 'surface');
 /** Resumable: a piece whose two crops are already in OUT is not shot again. */
-const shot = id => ['stage', 'plan'].every(tag => fs.existsSync(path.join(OUT, `${id}-${tag}.png`)));
+const shot = id => ['stage', 'plan', 'stage-left', 'stage-right', 'plan-left', 'plan-right'].every(tag => fs.existsSync(path.join(OUT, `${id}-${tag}.png`)));
 const rows = standing.filter(r => (!ONLY || ONLY.has(r.id)) && !shot(r.id));
 
 async function settle(page, ms) {
@@ -73,6 +77,11 @@ async function clipFor(page, row) {
     fs.mkdirSync(OUT, { recursive: true });
     const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
     const page = await browser.newPage({ baseURL: BASE, viewport: { width: 1600, height: 900 }, deviceScaleFactor: 2 });
+    if (STAGED) await page.route('https://assets.tahatime.com/objects/**', async route => {
+        const file = path.join(STAGED, new URL(route.request().url()).pathname.split('/').pop());
+        if (fs.existsSync(file)) await route.fulfill({ path: file, contentType: file.endsWith('.png') ? 'image/png' : 'application/json' });
+        else await route.continue();
+    });
     // Reduced motion snaps the camera from stop to stop (doc 56 §4).
     await page.emulateMedia({ reducedMotion: 'reduce' });
     page.on('pageerror', e => console.log('pageerror', e.message));
@@ -119,11 +128,21 @@ async function clipFor(page, row) {
         if (verdict === 'placed') {
             for (const [tag, button] of [['stage', 'Stage view'], ['plan', 'Plan view']]) {
                 await camera(page, button);
-                await settle(page, 900);
+                await settle(page, 350);
                 const clip = await clipFor(page, surface ? { ...row, footprint: { w: 2, h: 2 }, art: { w: 32, h: 48 } } : row);
                 const file = `${row.id}-${tag}.png`;
                 if (clip) await page.screenshot({ path: path.join(OUT, file), clip });
                 result.shots.push(clip ? file : null);
+                for (const [side, look, reset] of [['left', 'Look left', 'Look right'], ['right', 'Look right', 'Look left']]) {
+                    await camera(page, look);
+                    await settle(page, 350);
+                    const yawClip = await clipFor(page, surface ? { ...row, footprint: { w: 2, h: 2 }, art: { w: 32, h: 48 } } : row);
+                    const yawFile = `${row.id}-${tag}-${side}.png`;
+                    if (yawClip) await page.screenshot({ path: path.join(OUT, yawFile), clip: yawClip });
+                    result.shots.push(yawClip ? yawFile : null);
+                    await camera(page, reset);
+                    await settle(page, 150);
+                }
             }
             await camera(page, 'Stage view');
         }
@@ -152,7 +171,7 @@ async function clipFor(page, row) {
         const chunk = captured.slice(s * PER_SHEET, (s + 1) * PER_SHEET).map(r => {
             const row = standing.find(x => x.id === r.id);
             const b64 = f => (f ? 'data:image/png;base64,' + fs.readFileSync(path.join(OUT, f)).toString('base64') : '');
-            return { id: r.id, kind: r.kind3d, art: `${row.art.w}x${row.art.h} on ${row.footprint.w}x${row.footprint.h}`, sheet: CDN + row.sheet + '.png', stage: b64(r.shots[0]), plan: b64(r.shots[1]) };
+            return { id: r.id, kind: r.kind3d, art: `${row.art.w}x${row.art.h} on ${row.footprint.w}x${row.footprint.h}`, sheet: STAGED && fs.existsSync(path.join(STAGED, row.sheet + '.png')) ? 'data:image/png;base64,' + fs.readFileSync(path.join(STAGED, row.sheet + '.png')).toString('base64') : CDN + row.sheet + '.png', stage: b64(r.shots[0]), plan: b64(r.shots[1]) };
         });
         const html = `<html><body style="margin:0;background:#1b1b24;color:#eee;font:13px sans-serif">
 <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:6px;padding:6px">${chunk.map(c => `
