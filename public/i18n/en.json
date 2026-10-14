@@ -1646,6 +1646,72 @@
                     }
                 }
             },
+            "mew": {
+                "intro": {
+                    "1": "An exam! Three questions. Much less sweeping up afterward.",
+                    "2": "My serious cousin in the cave prefers the other kind of examination. I like choices."
+                },
+                "offer": {
+                    "prompt": "Quiz or fight? Let everyone have a say.",
+                    "quiz": "Take the quiz",
+                    "fight": "Fight"
+                },
+                "right": "Right! You kept that one.",
+                "wrong": "Wrong! That memory has wandered off.",
+                "pass": "Three out of three. You may pass. Keep this for a day when remembering is harder.",
+                "gift": "Received one Reviver Seed.",
+                "taunt": "Oh dear. Time for the practical exam.",
+                "questions": {
+                    "awakening": {
+                        "prompt": "Where did you wake up at the start of your journey?",
+                        "a": "In a cave",
+                        "b": "On a beach",
+                        "c": "In a tree"
+                    },
+                    "savings": {
+                        "prompt": "What did Bidoof call the treasure after your first battle?",
+                        "a": "Rent money",
+                        "b": "Lunch money",
+                        "c": "Life savings"
+                    },
+                    "woods": {
+                        "prompt": "Which woods held your first guardian battle?",
+                        "a": "Tiny Woods",
+                        "b": "Buried Relic",
+                        "c": "Western Cave"
+                    },
+                    "memory": {
+                        "prompt": "When you woke on the beach, what could you remember about yourself?",
+                        "a": "Every birthday",
+                        "b": "Nothing",
+                        "c": "Your home address"
+                    },
+                    "fire": {
+                        "prompt": "Which type hits Grass super effectively?",
+                        "a": "Water",
+                        "b": "Ground",
+                        "c": "Fire"
+                    },
+                    "water": {
+                        "prompt": "Which type hits Fire super effectively?",
+                        "a": "Water",
+                        "b": "Grass",
+                        "c": "Ice"
+                    },
+                    "electric": {
+                        "prompt": "Which type ignores Electric attacks?",
+                        "a": "Flying",
+                        "b": "Ground",
+                        "c": "Water"
+                    },
+                    "ghost": {
+                        "prompt": "Which type ignores Normal attacks?",
+                        "a": "Rock",
+                        "b": "Steel",
+                        "c": "Ghost"
+                    }
+                }
+            },
             "mewtwo": {
                 "intro": {
                     "1": "Stop. That is close enough.",

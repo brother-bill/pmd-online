@@ -1,0 +1,91 @@
+import { describe, expect, it, vi } from 'vitest';
+import { StoryScript } from '../../../shared/lib/story/story-script';
+import { setGameplayRng } from '../../../shared/lib/dungeon/rng';
+import { bossEncounter, GUARDIAN_TEMPLATE } from '../../../shared/config/boss-encounters.config';
+import type { BossEncounterContext, BossPartyChoice } from './boss-cutscene';
+import { drawMewQuestions, MEW_GIFT, MEW_QUESTIONS, mewQuestionKey, playMewIntro } from './mew-encounter';
+
+function harness(mode: 'fight' | 'quiz' | 'tie' = 'quiz', wrongAt = 0) {
+    const speaker = { species: 'Riolu', dexNo: 447, name: 'Riolu' };
+    const lines: string[] = [];
+    const questions = drawMewQuestions(42);
+    const destroy = vi.fn();
+    const stripeWipe = vi.fn(async () => undefined);
+    const passWithoutFight = vi.fn(async () => undefined);
+    const partyChoice = vi.fn(async (choice: BossPartyChoice) => {
+        if (mode === 'tie' || choice.step === `q${wrongAt}`) return choice.tieBreak;
+        if (choice.step === 'offer') return `story.act1.mew.offer.${mode}`;
+        const question = questions[Number(choice.step.slice(1)) - 1];
+        return mewQuestionKey(`${question.id}.${question.correctKey}`);
+    });
+    const ctx = {
+        runSeed: 42,
+        director: { stripeWipe, fadeToWhite: vi.fn(), fadeFromWhite: vi.fn(), clearStripes: vi.fn() },
+        music: { play: vi.fn(), stop: vi.fn() },
+        player: { turnLocked: false, cinematicWalkTo: vi.fn(), face: vi.fn() },
+        script: new StoryScript({ instant: (key: string) => key }, { hero: speaker, partner: speaker }),
+        boss: { species: 'Mew', dexNo: 151 },
+        walkInTarget: { x: 1, y: 2 }, bossTile: { x: 1, y: 1 },
+        walkAlliesTo: vi.fn(), spawnLoneBoss: vi.fn(async () => ({ destroy })),
+        say: vi.fn(async (batch: { text: string }[]) => { lines.push(...batch.map(line => line.text)); return {}; }),
+        partyChoice, passWithoutFight,
+    } as unknown as BossEncounterContext;
+    return { ctx, lines, destroy, stripeWipe, passWithoutFight, partyChoice };
+}
+
+describe('Mew first-visit party quiz', () => {
+    it('registers only the Buried Relic first visit', () => {
+        expect(bossEncounter('buried-relic').first.intro).toBe(playMewIntro);
+        expect(bossEncounter('buried-relic').revisit).toBe(GUARDIAN_TEMPLATE);
+    });
+    it.each(['fight', 'tie'] as const)('offer %s starts the normal fight', async mode => {
+        const h = harness(mode);
+        await playMewIntro(h.ctx);
+        expect(h.partyChoice).toHaveBeenCalledTimes(1);
+        expect(h.partyChoice.mock.calls[0][0].tieBreak).toBe('story.act1.mew.offer.fight');
+        expect(h.stripeWipe).toHaveBeenCalledOnce();
+        expect(h.passWithoutFight).not.toHaveBeenCalled();
+        expect(h.destroy).toHaveBeenCalledOnce();
+    });
+    it.each([1, 2, 3])('wrong answer or tie at q%s reveals failure and starts the fight immediately', async wrongAt => {
+        const h = harness('quiz', wrongAt);
+        await playMewIntro(h.ctx);
+        expect(h.partyChoice).toHaveBeenCalledTimes(wrongAt + 1);
+        const ballots = h.partyChoice.mock.calls.slice(1).map(([choice]) => choice);
+        for (const [index, ballot] of ballots.entries()) {
+            const question = drawMewQuestions(42)[index];
+            expect(ballot.tieBreak).not.toBe(mewQuestionKey(`${question.id}.${question.correctKey}`));
+            expect(ballot.optionKeys).toContain(ballot.tieBreak);
+        }
+        expect(h.lines.slice(-2)).toEqual(['story.act1.mew.wrong', 'story.act1.mew.taunt']);
+        expect(h.stripeWipe).toHaveBeenCalledOnce();
+        expect(h.passWithoutFight).not.toHaveBeenCalled();
+    });
+    it('passes with one Reviver Seed only after all three correct answers', async () => {
+        const h = harness();
+        await playMewIntro(h.ctx);
+        expect(h.partyChoice.mock.calls.map(([choice]) => choice.step)).toEqual(['offer', 'q1', 'q2', 'q3']);
+        expect(h.lines.filter(key => key === 'story.act1.mew.right')).toHaveLength(3);
+        expect(h.passWithoutFight).toHaveBeenCalledExactlyOnceWith({ gift: MEW_GIFT });
+        expect(h.stripeWipe).not.toHaveBeenCalled();
+        expect(h.destroy).toHaveBeenCalledOnce();
+    });
+    it('draws distinct questions reproducibly without touching gameplay RNG', () => {
+        const gameplay = vi.fn(() => 0.5);
+        setGameplayRng(gameplay);
+        for (const seed of [0, 42, -1, 123456]) {
+            const drawn = drawMewQuestions(seed);
+            expect(drawn).toEqual(drawMewQuestions(seed));
+            expect(new Set(drawn.map(q => q.id)).size).toBe(3);
+            expect(drawn.every(q => MEW_QUESTIONS.includes(q))).toBe(true);
+        }
+        expect(drawMewQuestions(0)).not.toEqual(drawMewQuestions(42));
+        expect(gameplay).not.toHaveBeenCalled();
+    });
+    it('requires the authoritative run seed instead of inventing one', async () => {
+        const h = harness();
+        delete (h.ctx as BossEncounterContext & { runSeed?: number }).runSeed;
+        await expect(playMewIntro(h.ctx)).rejects.toThrow('shared runSeed');
+        expect(h.partyChoice).not.toHaveBeenCalled();
+    });
+});

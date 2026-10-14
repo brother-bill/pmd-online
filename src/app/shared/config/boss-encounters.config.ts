@@ -2,6 +2,7 @@ import { BIDOOF_SAVINGS_CHOICE_ID, playBossIntro, playBossOutro } from '../../co
 import type { BossEncounterContext } from '../../core/scenes/dungeon/boss-cutscene';
 import { playLugiaIntro, playLugiaOutro } from '../../core/scenes/dungeon/lugia-cutscene';
 import { playMewtwoIntro, playMewtwoOutro } from '../../core/scenes/dungeon/mewtwo-cutscene';
+import { playMewIntro } from '../../core/scenes/dungeon/mew-encounter';
 import type { StoryTextResult } from '../components/dialog/story-text-dialog/story-text-dialog.component';
 
 /**
@@ -81,7 +82,7 @@ export const BOSS_ENCOUNTERS: Readonly<Record<string, BossEncounter>> = {
     'mt-thunder': DEFAULT_ENCOUNTER,
     'mt-blaze': DEFAULT_ENCOUNTER,
     'western-cave': { first: MEWTWO_FIRST, revisit: GUARDIAN_TEMPLATE },
-    'buried-relic': DEFAULT_ENCOUNTER,
+    'buried-relic': { first: { intro: playMewIntro, outro: ctx => playBossOutro(ctx) }, revisit: GUARDIAN_TEMPLATE },
     'lightning-field': DEFAULT_ENCOUNTER,
     'deep-dark-crater': DEFAULT_ENCOUNTER,
     'northwind-field': DEFAULT_ENCOUNTER,
