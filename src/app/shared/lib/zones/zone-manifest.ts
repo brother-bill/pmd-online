@@ -1,3 +1,6 @@
+import { ZONE_SOURCES, ZONE_TAGS } from './zone-contract';
+import type { ZoneSource, ZoneTag, ZoneFrames } from './zone-contract';
+
 /**
  * `feature/zone/manifest.json` — the 69 Red/Blue Rescue Team zone paintings
  * (58 friend areas, 11 boss arenas), the friend-areas epic's art.
@@ -40,6 +43,13 @@ export interface ZoneManifestEntry {
     reuses?: string;
     /** Set when the capture is a second copy of another zone: that zone's slug. */
     duplicate_of?: string;
+    /** Optional source-independent metadata; source remains the original capture id. */
+    sourceGame?: ZoneSource;
+    sourceId?: string;
+    placeId?: string;
+    tags?: readonly ZoneTag[];
+    frames?: ZoneFrames;
+    nameKey?: string;
 }
 
 export interface ZoneManifest {
@@ -58,20 +68,39 @@ const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 
 
 const isSize = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const isSlug = (v: unknown): v is string => isText(v) && v.length <= 32 && SLUG.test(v);
+const isImageKey = (v: unknown): v is string =>
+    isText(v) && /^feature\/(?:zone|district)\/[a-z0-9]+(?:-[a-z0-9]+)*\.png$/.test(v);
+
+function isFrames(v: unknown): v is ZoneFrames {
+    return isRecord(v) && isImageKey(v['sheet']) && isSize(v['frameW']) &&
+        isSize(v['frameH']) && isSize(v['count']) && typeof v['fps'] === 'number' &&
+        Number.isFinite(v['fps']) && v['fps'] > 0;
+}
+
 function isZoneEntry(v: unknown): v is ZoneManifestEntry {
     if (!isRecord(v)) return false;
     return (
-        isText(v['slug']) &&
+        isSlug(v['slug']) &&
         isText(v['name']) &&
         isText(v['group']) &&
         (ZONE_KINDS as readonly unknown[]).includes(v['kind']) &&
-        isText(v['image']) &&
+        isImageKey(v['image']) &&
         isSize(v['width']) &&
         isSize(v['height']) &&
-        isText(v['sha256']) &&
+        isText(v['sha256']) && /^[a-f0-9]{64}$/.test(v['sha256']) &&
         (v['source'] === null || isText(v['source'])) &&
-        (v['reuses'] === undefined || isText(v['reuses'])) &&
-        (v['duplicate_of'] === undefined || isText(v['duplicate_of']))
+        (v['reuses'] === undefined || isImageKey(v['reuses'])) &&
+        (v['duplicate_of'] === undefined || isSlug(v['duplicate_of'])) &&
+        (v['sourceGame'] === undefined || ZONE_SOURCES.includes(v['sourceGame'] as ZoneSource)) &&
+        (v['sourceId'] === undefined || isText(v['sourceId'])) &&
+        (v['placeId'] === undefined || isSlug(v['placeId'])) &&
+        (v['nameKey'] === undefined || typeof v['nameKey'] === 'string') &&
+        (v['tags'] === undefined || (Array.isArray(v['tags']) &&
+            v['tags'].every(tag => ZONE_TAGS.includes(tag as ZoneTag)) &&
+            new Set(v['tags']).size === v['tags'].length)) &&
+        (v['frames'] === undefined || isFrames(v['frames']))
     );
 }
 
@@ -81,7 +110,8 @@ function isZoneEntry(v: unknown): v is ZoneManifestEntry {
  * partly malformed — a bad row means the wrong file came back.
  */
 export function parseZoneManifest(value: unknown): ZoneManifest | null {
-    if (!isRecord(value) || value['category'] !== 'zone') return null;
+    if (!isRecord(value) || value['category'] !== 'zone' ||
+        !isText(value['version']) || !isText(value['source'])) return null;
     const zones = value['zones'];
     if (!Array.isArray(zones) || !zones.every(isZoneEntry)) return null;
     if (value['count'] !== zones.length) return null;
@@ -89,5 +119,5 @@ export function parseZoneManifest(value: unknown): ZoneManifest | null {
     return value as unknown as ZoneManifest;
 }
 
-/** What `ZONE_REGISTRY` carries per zone — the identity, not the file. */
-export type ZoneRegistryEntry = Readonly<Pick<ZoneManifestEntry, 'slug' | 'name' | 'group' | 'kind'>>;
+/** Compatibility export; the source-independent contract is authoritative. */
+export type { ZoneRegistryEntry } from './zone-contract';

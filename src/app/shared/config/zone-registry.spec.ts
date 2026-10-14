@@ -24,8 +24,9 @@ describe('Rescue Team zone registry', () => {
     it('matches the real pipeline manifest row for row', () => {
         const manifest = parseZoneManifest(MANIFEST);
         expect(manifest).not.toBeNull();
+        expect(ZONE_REGISTRY).toBe(GENERATED_REGISTRY);
         expect(ZONE_REGISTRY.map(({ slug, name, group, kind }) => ({ slug, name, group, kind }))).toEqual(
-            GENERATED_REGISTRY,
+            manifest!.zones.map(({ slug, name, group, kind }) => ({ slug, name, group, kind })),
         );
         expect(ZONE_REGISTRY.map(({ slug, sourceId, image }) => ({ slug, sourceId, image }))).toEqual(
             manifest!.zones.map(({ slug, source, image }) => ({ slug, sourceId: source, image })),
