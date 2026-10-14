@@ -4,6 +4,12 @@ import { getDungeonById, type DungeonDef } from './dungeon-registry';
 /** Separate from Tiny Woods' clears, missions and parked saves. */
 export const TUTORIAL_DUNGEON_ID = 'tiny-woods-tutorial';
 
+/** Optional handbook choice labels, shared by the scene and exhaustive dialogue inventory. */
+export const TUTORIAL_JOURNAL_CHOICE_KEYS = {
+    'keep-going': 'story.act1.tutorial.journal-choice.keep-going',
+    read: 'story.act1.tutorial.journal-choice.read',
+} as const;
+
 /** Tiny Woods' look, without a registry entry or its progression identity. */
 export function tutorialDungeonDef(): DungeonDef {
     return {

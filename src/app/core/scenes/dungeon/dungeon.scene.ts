@@ -2,7 +2,7 @@ import { buildMemoryRoom, type MemoryRoom } from '../../../shared/lib/dungeon/tu
 import { TutorialMemoryRoom } from './tutorial-memory-room';
 import { BossArenaBackdrop } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
 import type { Tile } from '../../../shared/lib/dungeon-mystery';
-import { TUTORIAL_FLOOR, tutorialCast } from '../../../shared/config/tutorial.config';
+import { TUTORIAL_FLOOR, TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../shared/config/tutorial.config';
 import { TUTORIAL_TIPS } from '../../../shared/config/tutorial-lines';
 import {
     planTutorialFloor,
@@ -6072,8 +6072,8 @@ export class DungeonScene extends BaseScene {
             if (tip === 'journal') line.choice = {
                 id: 'tutorial-journal',
                 options: [
-                    { key: 'keep-going', label: String(this.trans.instant('story.act1.tutorial.journal-choice.keep-going')) },
-                    { key: 'read', label: String(this.trans.instant('story.act1.tutorial.journal-choice.read')) },
+                    { key: 'keep-going', label: String(this.trans.instant(TUTORIAL_JOURNAL_CHOICE_KEYS['keep-going'])) },
+                    { key: 'read', label: String(this.trans.instant(TUTORIAL_JOURNAL_CHOICE_KEYS.read)) },
                 ],
             };
             const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData, StoryTextResult>(StoryTextDialogComponent, {
