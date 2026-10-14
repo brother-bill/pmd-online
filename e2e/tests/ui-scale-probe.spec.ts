@@ -516,7 +516,9 @@ test.describe('portrait phone, 390x844', () => {
                 return r ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null;
             };
             return {
-                menu: rect('.menu-overlay-menu'),
+                // The scroll viewport is the painted menu bounds; its child
+                // keeps the full list height even when later rows are clipped.
+                menu: rect('.menu-region'),
                 description: rect('.menu-overlay-description'),
                 version: rect('[data-testid="build-version"]'),
             };
@@ -550,24 +552,30 @@ test.describe('portrait phone, 390x844', () => {
         expectOnScreen('the description panel', description, VIEWPORT);
         expectOnScreen('the build-version plate', version, VIEWPORT);
 
-        // Every option inside the (scrollable) region's own box, and a real
-        // tap target — SC 2.5.8's 24 CSS px.
-        expect(await page.getByRole('option').count()).toBeGreaterThanOrEqual(4);
-        const problems = await page.evaluate(() => {
-            const bounds = document.querySelector('.menu-region')?.getBoundingClientRect();
-            if (!bounds) return ['.menu-region missing'];
-            return [...document.querySelectorAll('[role="option"]')].flatMap(el => {
+        // Scroll rows retain full touch targets. Arrow navigation must bring
+        // every option entirely inside the painted viewport, including the
+        // last one; an offscreen row must never paint over the description.
+        const options = page.getByRole('option');
+        const optionCount = await options.count();
+        expect(optionCount).toBeGreaterThanOrEqual(4);
+        await options.first().focus();
+        for (let index = 0; index < optionCount; index++) {
+            const option = options.nth(index);
+            await expect(option).toBeFocused();
+            await expect.poll(() => option.evaluate(el => {
+                const bounds = el.closest('.menu-region')!.getBoundingClientRect();
                 const r = el.getBoundingClientRect();
-                const label = (el.textContent ?? '').trim();
-                return [
-                    ...(r.top < bounds.top - 1 || r.bottom > bounds.bottom + 1
-                        ? [`"${label}" is scrolled out of the options panel`]
-                        : []),
-                    ...(r.height < 24 ? [`"${label}" is ${r.height.toFixed(1)}px tall`] : []),
-                ];
-            });
-        });
-        expect(problems, problems.join('; ')).toEqual([]);
+                const atCenter = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+                return {
+                    tallEnough: r.height >= 24,
+                    inside: r.top >= bounds.top - 1 && r.bottom <= bounds.bottom + 1,
+                    hittable: atCenter !== null && el.contains(atCenter),
+                };
+            })).toEqual({ tallEnough: true, inside: true, hittable: true });
+            if (index + 1 < optionCount) await page.keyboard.press('ArrowDown');
+        }
+        await page.keyboard.press('Home');
+        await expect(options.first()).toBeFocused();
 
         // A fixed-width dialog x the pane zoom used to run 572px into a
         // 390px screen. The frame's viewport cap keeps all of it on screen.
