@@ -29,7 +29,7 @@ import {
     getStoryQuest,
 } from '../../../config/story-quests';
 import { availableNotices, noticeSeenFlag } from '../../../config/board-notices';
-import { BALANCE, BOARD } from '../../../config/balance.config';
+import { BOARD } from '../../../config/balance.config';
 import type { StoryQuestDef } from '../../../config/story-quests';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { DatabaseService } from '../../../../core/services/database/database.service';
@@ -527,6 +527,8 @@ export class BulletinBoardDialogComponent {
 
     private async withdrawSos(job: RescueJob): Promise<void> {
         if (!this.ownsSos(job) || this.cancelling.has(job.id)) return;
+        const account = this.auth.accountVersion;
+        const ownsVisit = () => !this.closed() && this.auth.accountVersion === account;
         this.cancelling.add(job.id);
         try {
             const confirmed = await this.dialogService.confirm({
@@ -536,32 +538,22 @@ export class BulletinBoardDialogComponent {
                 cancelLabel: String(this.trans.instant('story.rescue.keep-waiting')),
                 defaultTo: 'cancel',
             });
-            if (!confirmed || this.closed()) return;
+            if (!confirmed || !ownsVisit()) return;
             const result = await this.rescueService.cancel(job.id);
-            if (this.closed()) return;
+            if (!ownsVisit()) return;
             if (!result || (result.status !== 'cancelled' && result.status !== 'expired')) {
                 this.notice.set(String(this.trans.instant('story.rescue.unavailable')));
                 return;
             }
             await this.loadRescues();
-            if (this.closed()) return;
+            if (!ownsVisit()) return;
             const state = (await this.db.listRunStates()).find(state =>
                 state.status === 'awaiting-rescue' && state.rescueJobId === job.id);
-            if (this.closed()) return;
+            if (!ownsVisit()) return;
             if (state) {
-                // Same collapse settlement as the expedition board; never invent a run for a cross-device SOS.
-                await this.save.mutateProfile(current => {
-                    const lost = Math.floor(current.money * BALANCE.collapseMoneyLossPct);
-                    return { patch: { money: current.money - lost }, result: lost };
-                });
-                for (const item of state.inventory) {
-                    const qty = Math.floor(item.count * (1 - BALANCE.collapseItemLossPct));
-                    if (qty > 0) await this.save.bankToStorage(item.itemKey, qty);
-                }
-                if (state.rescueRewardItem) await this.save.bankToStorage(state.rescueRewardItem, 1);
-                await this.db.clearRunState(state.dungeonId);
-                const states = await this.db.listRunStates();
-                if (!this.closed()) this.runStates.set(states);
+                // The Hub owns all collapse writes. Its serialized review keeps
+                // simultaneous withdrawal/review callers from refunding twice.
+                this.reviewExpeditions();
             }
         } finally {
             this.cancelling.delete(job.id);

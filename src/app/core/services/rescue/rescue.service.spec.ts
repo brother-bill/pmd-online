@@ -67,6 +67,67 @@ describe('rescue transport boundary', () => {
     afterEach(() => vi.unstubAllGlobals());
     const response = (body: unknown, ok = true) => ({ ok, json: async () => body });
 
+    it('bounds a shared auth-token wait without starting a late rescue request', async () => {
+        vi.useFakeTimers();
+        let release!: (token: string) => void;
+        token.mockImplementationOnce(() => new Promise<string>(resolve => { release = resolve; }));
+        let settled: unknown;
+        const completion = service.complete(42).then(result => { settled = result; return result; });
+        try {
+            await vi.advanceTimersByTimeAsync(5999);
+            expect(settled).toBeUndefined();
+            await vi.advanceTimersByTimeAsync(1);
+            expect(settled).toEqual({ kind: 'unavailable' });
+            expect(request).not.toHaveBeenCalled();
+        } finally {
+            release('late-shared-token'); await completion; vi.useRealTimers();
+        }
+        await Promise.resolve();
+        expect(request).not.toHaveBeenCalled();
+        expect(settled).toEqual({ kind: 'unavailable' });
+    });
+
+    it.each(['fetch', 'body'])('aborts a stalled completion %s and returns unavailable within six seconds', async stage => {
+        vi.useFakeTimers();
+        let release!: () => void;
+        let signal: AbortSignal | undefined;
+        let settled: unknown;
+        request.mockImplementation(async (_url: string, init: RequestInit) => {
+            signal = init.signal ?? undefined;
+            const stall = () => new Promise<unknown>((resolve, reject) => {
+                release = () => resolve(job({ status: 'rescued' }));
+                signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+            });
+            if (stage === 'fetch') await stall();
+            return { ok: true, json: stage === 'body' ? stall : async () => job({ status: 'rescued' }) };
+        });
+        const completion = service.complete(42).then(result => { settled = result; return result; });
+        try {
+            await vi.advanceTimersByTimeAsync(5999);
+            expect(settled).toBeUndefined();
+            await vi.advanceTimersByTimeAsync(1);
+            expect(settled).toEqual({ kind: 'unavailable' });
+            expect(signal?.aborted).toBe(true);
+        } finally {
+            release(); await completion; vi.useRealTimers();
+        }
+        expect(settled).toEqual({ kind: 'unavailable' });
+    });
+
+    it('does not accept a late completion response for a replacement session', async () => {
+        let account = 1;
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [{ provide: PmdAuthService,
+            useValue: { getValidAccessToken: token, get accountVersion() { return account; } } }] });
+        service = TestBed.inject(RescueService);
+        let release!: (body: unknown) => void;
+        request.mockResolvedValue({ ok: true, json: () => new Promise(resolve => { release = resolve; }) });
+        const completion = service.complete(42);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        account++; release(job({ status: 'rescued' }));
+        expect(await completion).toEqual({ kind: 'unavailable' });
+    });
+
     it('posts a whitelisted body without a stale attached reward', async () => {
         request.mockResolvedValue(response(job()));
         const staleCaller = { ...job(), rewardItemId: 'joy_seed' };

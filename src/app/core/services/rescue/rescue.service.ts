@@ -11,6 +11,9 @@ export type RescueCompletionResult =
     | { kind: 'refused'; code: 'rescue-withdrawn' | 'claim-expired' }
     | { kind: 'unavailable' };
 
+/** A completion must not hold ordinary run loot behind a stalled API. */
+const RESCUE_COMPLETION_TIMEOUT_MS = 6_000;
+
 export const RESCUE_MISSION_PREFIX = 'player-rescue-';
 export const RESCUE_REWARD_RP = 30;
 
@@ -153,14 +156,34 @@ export class RescueService {
 
     /** Mark a claimed job rescued — called when the marker is touched in-dungeon. */
     async complete(jobId: number): Promise<RescueCompletionResult> {
+        const account = this.auth.accountVersion;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), RESCUE_COMPLETION_TIMEOUT_MS);
         try {
-            const token = await this.auth.getValidAccessToken();
-            if (!token) return { kind: 'unavailable' };
+            // Auth owns a shared refresh; only our wait is cancelled. The
+            // late token can settle this already-rejected promise but cannot
+            // resume an aborted rescue request or issue a subsequent fetch.
+            const token = await new Promise<string | null>((resolve, reject) => {
+                const abort = () => {
+                    controller.signal.removeEventListener('abort', abort);
+                    reject(controller.signal.reason);
+                };
+                controller.signal.addEventListener('abort', abort, { once: true });
+                this.auth.getValidAccessToken().then(value => {
+                    controller.signal.removeEventListener('abort', abort);
+                    resolve(value);
+                }, error => {
+                    controller.signal.removeEventListener('abort', abort);
+                    reject(error);
+                });
+            });
+            if (!token || controller.signal.aborted || this.auth.accountVersion !== account) return { kind: 'unavailable' };
             const response = await fetch(this.apiUrl(`/pmd/rescues/${jobId}/complete`), {
-                method: 'POST',
+                method: 'POST', signal: controller.signal,
                 headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             });
             const body: unknown = await response.json();
+            if (controller.signal.aborted || this.auth.accountVersion !== account) return { kind: 'unavailable' };
             if (response.ok) {
                 const job = RescueJobSchema.safeParse(body).data;
                 return job?.status === 'rescued' ? { kind: 'success', job } : { kind: 'unavailable' };
@@ -176,6 +199,8 @@ export class RescueService {
             return { kind: 'unavailable' };
         } catch {
             return { kind: 'unavailable' };
+        } finally {
+            clearTimeout(timeout);
         }
     }
 

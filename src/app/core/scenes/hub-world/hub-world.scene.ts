@@ -154,6 +154,7 @@ import { DatabaseService } from '../../services/database/database.service';
 import type { PmdRosterEntry, PmdRunState } from '../../services/database/database.service';
 import type { RescueJob } from '../../services/rescue/rescue.service';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../services/rescue/rescue.service';
+import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { RescueCodeService } from '../../services/rescue/rescue-code.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { townPeerLabelMark } from '../district/town-peers';
@@ -256,6 +257,8 @@ export class HubWorldScene extends DistrictScene {
      * after an await compares this and bails if the square has moved on.
      */
     private hubVisitId = 0;
+    private readonly auth = inject(PmdAuthService);
+    private frozenRunReview?: Promise<void>;
     /**
      * Who each townsfolk was stood up as this visit, by row id: a line set
      * re-picked mid-visit may change only the lines, never this.
@@ -2375,13 +2378,27 @@ export class HubWorldScene extends DistrictScene {
      * switch modes and come back. "Later" keeps them all parked. The board
      * reopens after an abandon until the player resumes or dismisses.
      */
-    private async resolveFrozenRun(): Promise<void> {
+    private resolveFrozenRun(): Promise<void> {
+        if (this.frozenRunReview) return this.frozenRunReview;
+        const review = this.reviewFrozenRuns().finally(() => {
+            if (this.frozenRunReview === review) this.frozenRunReview = undefined;
+        });
+        this.frozenRunReview = review;
+        return review;
+    }
+
+    private async reviewFrozenRuns(): Promise<void> {
+        const visit = this.hubVisitId;
+        const account = this.auth.accountVersion;
+        const alive = () => this.hubVisitId === visit && this.auth.accountVersion === account && this.scene.isActive();
         await this.awaitRejoinFollow();
-        if (this.run.isActive() || !this.scene.isActive()) return;
+        if (this.run.isActive() || !alive()) return;
         for (;;) {
             const states = await this.db.listRunStates();
+            if (!alive()) return;
             const rows: ExpeditionRow[] = [];
             const mine = states.some(state => state.status === 'awaiting-rescue') ? await this.rescue.listMine() : [];
+            if (!alive()) return;
             for (const state of states) {
                 if (state.dungeonId !== PIT_ID && !getDungeonById(state.dungeonId)) {
                     await this.db.clearRunState(state.dungeonId);
@@ -2389,6 +2406,7 @@ export class HubWorldScene extends DistrictScene {
                 }
                 if (state.status === 'awaiting-rescue') {
                     const rescueStatus = await this.resolveRescueStatus(state, mine);
+                    if (!alive()) return;
                     if (rescueStatus === 'expired') continue; // penalty applied
                     const job = mine.find(job => job.id === state.rescueJobId);
                     rows.push({ state, rescueStatus, mayWithdraw: job?.postedByMe !== false,
@@ -2405,7 +2423,7 @@ export class HubWorldScene extends DistrictScene {
                 ExpeditionBoardResult
             >(ExpeditionBoardDialogComponent, { data: { rows }, disableClose: true });
             const result = await firstValueFrom(ref.closed);
-            if (!result) return; // Later — everything stays parked
+            if (!alive() || !result) return; // Later — everything stays parked
 
             if (result.action === 'resume') {
                 if (result.state.dungeonId === PIT_ID) {
@@ -2419,6 +2437,7 @@ export class HubWorldScene extends DistrictScene {
             if (result.state.status === 'awaiting-rescue') {
                 // The live expedition dialog awaits confirmed withdrawal before closing.
                 await this.settleCollapse(result.state);
+                if (!alive()) return;
                 continue;
             }
             // Abandon: voluntary retreat — the run's locked loot banks to
@@ -2453,27 +2472,33 @@ export class HubWorldScene extends DistrictScene {
     }
 
     /** The collapse lands (doc 05 §4 rule 5): money cut, partial loot, run cleared. */
-    private async settleCollapse(state: PmdRunState): Promise<void> {
-        // The cut is taken from the balance inside the lock: a quicksave or a
-        // mission payout landing between the read and the write would either
-        // be erased or have the penalty applied to the wrong balance.
-        await this.save.mutateProfile(current => {
-            const lost = Math.floor(current.money * BALANCE.collapseMoneyLossPct);
+    private async settleCollapse(state: PmdRunState): Promise<boolean> {
+        const visit = this.hubVisitId;
+        const account = this.auth.accountVersion;
+        const alive = () => this.hubVisitId === visit && this.auth.accountVersion === account && this.scene.isActive();
+        const current = () => this.db.listRunStates().then(states => states.some(row =>
+            row.id === state.id && row.runSeed === state.runSeed && row.rescueJobId === state.rescueJobId));
+        if (!(await current()) || !alive()) return false;
+        // The cut remains inside the profile lock; an old review may not write
+        // into a replacement visit/account or clear its newly frozen run.
+        await this.save.mutateProfile(profile => {
+            if (!alive()) return { patch: {}, result: 0 };
+            const lost = Math.floor(profile.money * BALANCE.collapseMoneyLossPct);
             return lost > 0
-                ? { patch: { money: current.money - lost }, result: lost }
+                ? { patch: { money: profile.money - lost }, result: lost }
                 : { patch: {}, result: 0 };
         });
-        await this.bankLootToStorage(state.inventory, 1 - BALANCE.collapseItemLossPct);
-        // The SOS thank-you was set aside at post time — no rescue came, so
-        // it returns in full (not subject to the collapse loss cut). The
-        // 'rescued' resume path never gets here, so a paid-out reward can't
-        // double-refund.
-        if (state.rescueRewardItem) {
-            await this.save.bankToStorage(state.rescueRewardItem, 1);
+        if (!alive()) return false;
+        for (const item of state.inventory) {
+            const qty = Math.floor(item.count * (1 - BALANCE.collapseItemLossPct));
+            if (qty > 0) await this.save.bankToStorage(item.itemKey, qty);
+            if (!alive()) return false;
         }
-        // state.money (run-locked findings) is deliberately NOT credited:
-        // carried money is what a collapse takes
+        // Old posting-time gifts still return in full, outside the loss cut.
+        if (state.rescueRewardItem) await this.save.bankToStorage(state.rescueRewardItem, 1);
+        if (!alive() || !(await current()) || !alive()) return false;
         await this.db.clearRunState(state.dungeonId);
+        return alive();
     }
 
     /**
@@ -2520,7 +2545,7 @@ export class HubWorldScene extends DistrictScene {
             return 'waiting'; // offline — ask the server again next visit
         }
         // Expired (or deleted): the collapse lands now (§4 rule 5)
-        await this.settleCollapse(state);
+        if (!(await this.settleCollapse(state))) return 'waiting';
         await this.dialogService.confirm({
             title: 'No rescue came…',
             body: 'The SOS expired. Your team was carried home — the collapse penalty applies.',

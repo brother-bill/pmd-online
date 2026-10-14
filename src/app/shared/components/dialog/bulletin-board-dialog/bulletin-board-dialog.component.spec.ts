@@ -1,5 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
+import { HubWorldScene } from '../../../../core/scenes/hub-world/hub-world.scene';
+import { AppEvents, EventBus } from '../../../events';
+import { BALANCE } from '../../../config/balance.config';
 import type { RescueJob } from '../../../../core/services/rescue/rescue.service';
 import { rescueJobToMission } from '../../../../core/services/rescue/rescue.service';
 import { DialogRef } from '@angular/cdk/dialog';
@@ -340,13 +343,20 @@ describe('BulletinBoardDialogComponent', () => {
         expect(h.clearRunState).not.toHaveBeenCalled();
     });
 
-    it('settles a matching frozen run once after withdrawal, refunds its legacy item and keeps focus on the row', async () => {
+    it('routes withdrawn frozen loot through one Hub review despite concurrent callers', async () => {
         const jobs = [rescueJob({ postedByMe: true })];
         const states = [{ id: 'run', status: 'awaiting-rescue', rescueJobId: 42, dungeonId: 'tiny-woods',
             inventory: [{ itemKey: 'oran_berry', count: 4 }], rescueRewardItem: 'joy_seed' }];
         const h = rescueProviders(jobs, states);
-        const mutateProfile = vi.fn(async (mutate: (profile: { money: number }) => { patch: { money: number } }) => mutate({ money: 200 }));
-        const bankToStorage = vi.fn();
+        let releaseMoney!: () => void;
+        let releaseStorage!: () => void;
+        const moneyGate = new Promise<void>(resolve => { releaseMoney = resolve; });
+        const storageGate = new Promise<void>(resolve => { releaseStorage = resolve; });
+        let money = 200;
+        const mutateProfile = vi.fn(async (mutate: (profile: { money: number }) => { patch: { money?: number } }) => {
+            await moneyGate; money = mutate({ money }).patch.money ?? money;
+        });
+        const bankToStorage = vi.fn(async () => storageGate);
         TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE,
             getMissions: async () => [], mutateProfile, bankToStorage } });
         h.cancel.mockImplementation(async () => {
@@ -355,20 +365,62 @@ describe('BulletinBoardDialogComponent', () => {
         });
         h.clearRunState.mockImplementation(() => { states.splice(0); });
         const el = await render();
+        const hub = Object.assign(Object.create(HubWorldScene.prototype), {
+            hubVisitId: 1, auth: TestBed.inject(PmdAuthService), scene: { isActive: () => true },
+            run: { isActive: () => false }, awaitRejoinFollow: async () => {},
+            db: TestBed.inject(DatabaseService), save: TestBed.inject(SaveService),
+            rescue: TestBed.inject(RescueService), dialogService: { confirm: async () => true },
+        }) as HubWorldScene;
+        const review = () => HubWorldScene.prototype['resolveFrozenRun'].call(hub);
+        const eventReviews: Promise<void>[] = [];
+        const emit = vi.spyOn(EventBus, 'emit').mockImplementation(event => {
+            if (event === AppEvents.OPEN_EXPEDITION_REVIEW) eventReviews.push(review());
+            return true;
+        });
         clickTab(el, 'Rescues');
-        const button = [...el.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === 'story.rescue.withdraw')!;
-        button.focus();
-        button.click();
-        await fixture.whenStable();
-        fixture.detectChanges();
+        const withdrawing = fixture.componentInstance['withdrawSos'](jobs[0]);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const concurrent = review();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        try {
+            expect(mutateProfile).toHaveBeenCalledTimes(1);
+            expect(h.clearRunState).not.toHaveBeenCalled();
+            expect(emit).toHaveBeenCalledWith(AppEvents.OPEN_EXPEDITION_REVIEW, {});
+            releaseMoney();
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(bankToStorage).toHaveBeenCalledTimes(1);
+            expect(h.clearRunState).not.toHaveBeenCalled();
+        } finally {
+            releaseMoney(); releaseStorage();
+            await Promise.all([withdrawing, concurrent, ...eventReviews]);
+            emit.mockRestore();
+        }
+        expect(money).toBe(200 * (1 - BALANCE.collapseMoneyLossPct));
+        expect(bankToStorage.mock.calls).toEqual([['oran_berry', 2], ['joy_seed', 1]]);
         expect(h.clearRunState).toHaveBeenCalledExactlyOnceWith('tiny-woods');
-        expect(mutateProfile).toHaveBeenCalledTimes(1);
-        expect(bankToStorage).toHaveBeenCalledWith('oran_berry', 2);
-        expect(bankToStorage).toHaveBeenCalledWith('joy_seed', 1);
-        expect(document.activeElement).toBe(button);
-        button.click();
-        await fixture.whenStable();
-        expect(mutateProfile).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['closed', 'account'] as const)('does not dispatch late withdrawal settlement after %s replacement', async change => {
+        const jobs = [rescueJob({ postedByMe: true })];
+        const states = [{ id: 'run', status: 'awaiting-rescue', rescueJobId: 42 }];
+        const h = rescueProviders(jobs, states);
+        let release!: (job: RescueJob) => void;
+        h.cancel.mockImplementation(() => new Promise<RescueJob>(resolve => { release = resolve; }));
+        let account = 1;
+        TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true, get accountVersion() { return account; } } });
+        await render();
+        const emit = vi.spyOn(EventBus, 'emit');
+        try {
+            const withdrawal = fixture.componentInstance['withdrawSos'](jobs[0]);
+            await new Promise(resolve => setTimeout(resolve, 0));
+            if (change === 'closed') h.closed.next();
+            else account++;
+            release(rescueJob({ status: 'cancelled' }));
+            await withdrawal;
+            expect(emit).not.toHaveBeenCalledWith(AppEvents.OPEN_EXPEDITION_REVIEW, {});
+            expect(h.clearRunState).not.toHaveBeenCalled();
+            expect(states).toHaveLength(1);
+        } finally { emit.mockRestore(); }
     });
 
     it.each(['rescue-withdrawn', 'claim-expired'])('revalidates an old eager completed rescue before any reward writes: %s', async code => {

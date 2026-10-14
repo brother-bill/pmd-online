@@ -3,6 +3,8 @@ import type { ExpeditionResultsData } from '../../../shared/components/dialog/ex
 import { TestBed } from '@angular/core/testing';
 import { DungeonScene } from './dungeon.scene';
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
+import { PmdAuthService } from '../../services/auth/pmd-auth.service';
+import { RescueService } from '../../services/rescue/rescue.service';
 import { rescueJobToMission } from '../../services/rescue/rescue.service';
 import type { RescueCompletionResult } from '../../services/rescue/rescue.service';
 
@@ -141,6 +143,50 @@ describe('real rescue marker acknowledgment boundary', () => {
         expect(returnLootToBag).toHaveBeenCalledExactlyOnceWith([{ itemId: 'oran_berry', qty: 2, stickyQty: 0 }], 'run:123');
         expect(earnMoney).toHaveBeenCalledWith(55);
         expect(awardRp).not.toHaveBeenCalled();
+    });
+
+    it('banks ordinary run loot after the real completion request times out', async () => {
+        TestBed.overrideProvider(PmdAuthService, { useValue: { getValidAccessToken: async () => 'fixture-token', accountVersion: 1 } });
+        const h = setup();
+        h.store.resumeRunState(1, 80, [{ itemKey: 'oran_berry', count: 2 }], 0, 55);
+        h.store.setEndReason('escape');
+        const returnLootToBag = vi.fn(async () => ({ toBag: [{ itemId: 'oran_berry', qty: 2 }], toStorage: [], owed: [] }));
+        const earnMoney = vi.fn();
+        const open = vi.fn(() => ({ closed: of(undefined) }));
+        Object.assign(h.scene, {
+            rescue: TestBed.inject(RescueService),
+            run: { runSeed: () => 123, isActive: () => true, isTutorial: () => false, sparring: () => false, dojoBout: () => null,
+                dungeon: () => null, isPit: () => false, isRaid: () => false, endRun: vi.fn() },
+            persistLeader: async () => {}, collectPartySummary: () => [],
+            saveService: { completeMission: h.completeMission, abandonMission: h.abandonMission,
+                getMissions: async () => [h.entry.doc], returnLootToBag, earnMoney, awardRp: vi.fn() },
+            db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn() },
+            cleanupTurnSystem: vi.fn(), changeScene: vi.fn(), dialogService: { open },
+        });
+        let signal: AbortSignal | null | undefined;
+        vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+            signal = init.signal;
+            signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+        })));
+        vi.useFakeTimers();
+        try {
+            invoke(h.scene, 'settleMissionCompletion', mission.id);
+            let returned = false;
+            const returning = (invoke(h.scene, 'returnToHub') as Promise<void>).then(() => { returned = true; });
+            await vi.advanceTimersByTimeAsync(5999);
+            expect(returnLootToBag).not.toHaveBeenCalled();
+            expect(returned).toBe(false);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(returned).toBe(true);
+            await returning;
+            expect(signal?.aborted).toBe(true);
+            expect(returnLootToBag).toHaveBeenCalledExactlyOnceWith([{ itemId: 'oran_berry', qty: 2, stickyQty: 0 }], 'run:123');
+            expect(earnMoney).toHaveBeenCalledWith(55);
+            expect(h.completeMission).not.toHaveBeenCalled();
+            expect(h.entry.doc.status).toBe('accepted');
+            const results = (open.mock.calls[0] as unknown as [unknown, { data: ExpeditionResultsData }])[1].data;
+            expect(results.rescuesCompleted).toBe(0);
+        } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
     });
 
     it('keeps the offline code rescue path immediately completed without a server', () => {
