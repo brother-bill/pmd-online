@@ -1442,6 +1442,57 @@
             }
         },
         "act1": {
+            "tutorial": {
+                "plea": {
+                    "parent-arrival": "Please, somebody help! My child went into Tiny Woods!",
+                    "parent-search": "I called and called, but there was no answer. I couldn't find the path they took.",
+                    "parent-worry": "They only meant to gather a few flowers. They should have been home by now.",
+                    "parent-request": "Will you bring my child home? I'll wait right here.",
+                    "partner-ready": "Tiny Woods is just beyond the gate. We can look together.",
+                    "partner-reassure": "We'll take it one step at a time. Stay close to me.",
+                    "choice": "Head into Tiny Woods?",
+                    "choice-opt": {
+                        "go": "Let's go.",
+                        "later": "A little later."
+                    }
+                },
+                "floor-entry": {
+                    "partner": "Here we are, Tiny Woods. Let's find that child and get everyone home."
+                },
+                "tips": {
+                    "turns": "We move and fight on tiles: every step and every move is one turn. Take a moment to choose before you act.",
+                    "levels": "Battles earn us XP, and enough XP raises our level. Our stats grow too, so we get stronger as we go.",
+                    "belly": "Walking empties your Belly, and an empty Belly costs you health. Eat an Apple before that happens.",
+                    "oran": "An Oran Berry restores health. Use one when you're hurt, before the next hit catches you out.",
+                    "reviver": "A Reviver Seed can get you back on your feet if you faint. Keep one in your bag for a rough turn.",
+                    "coop": "When we play with others, only players within range of a fight wait on each other's turns. Everyone else can walk freely.",
+                    "journal": "The Journal explains recruiting teammates and deeper things like IQ. We can read it whenever we need a reminder.",
+                    "enemy-near": "There's an enemy nearby. Stay close and watch which tile you step onto."
+                },
+                "room": {
+                    "child-found": "Oh, hello! Did you come to help me finish?",
+                    "partner-question": "Finish what? Your parent is waiting for you.",
+                    "child-task": "I've been putting these leaves in a circle. I think I was counting them.",
+                    "child-memory": "But I don't remember starting. Was it morning when I came here?",
+                    "hero": "You try to remember your own morning. Nothing comes back.",
+                    "child-home": "I want to go home now. Can I leave the circle like this?",
+                    "partner-home": "Of course you can. Come on, we'll walk back with you."
+                },
+                "return": {
+                    "placeholder": "You brought my child back safely, thank you!",
+                    "parent-reunion": "There you are! Let me have a good look at you.",
+                    "child-apology": "I'm sorry I stayed so long. I didn't notice the time passing.",
+                    "parent-relief": "You're home, that's what matters. Thank you both for finding my child.",
+                    "child-thanks": "Thank you for coming for me. Next time I'll tell someone where I'm going.",
+                    "parent-thanks": "I won't forget what you did today. Please take care of yourselves too."
+                },
+                "retry": {
+                    "parent": "I'm glad you made it back, but my child is still in Tiny Woods. Please try again when you're ready."
+                },
+                "party-deferral": {
+                    "parent": "Come find me when you're on your own. I'll be waiting here."
+                }
+            },
             "awakening": {
                 "anthony": "Hey. Is your name Anthony?",
                 "anthony-opt": {
@@ -2956,6 +3007,13 @@
             }
         },
         "home": {
+            "arrival": {
+                "1": "Make yourself at home! It’s a tent. Luxury is a state of mind.",
+                "2": "Town’s down this road, to the right. Try not to conquer it before breakfast.",
+                "3": "Then we take on the world! Mysteries of the universe, your missing memories—the lot.",
+                "4": "The entire universe? Fine. But if my memories are hiding under the bed, we check there first.",
+                "5": "Deal. You, me, and absolutely no sensible limits."
+            },
             "closed": {
                 "1": "A grass-grown road runs west out of the square. It ends at a dwelling plot the town has stopped mentioning, and it stays shut until Persian hands over the deed — which he does once the guild has taken your team in. Come back after the induction."
             },

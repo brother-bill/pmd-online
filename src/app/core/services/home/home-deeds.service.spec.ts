@@ -291,3 +291,21 @@ describe('HomeDeedsService (doc 22 §1.1)', () => {
         }
     });
 });
+
+describe('tutorial plot handoff', () => {
+    it('grants a starter tent and opens the legacy road gate', async () => {
+        const { deeds, save, markBeat, markDirty } = setup(s => (s.home = { id: 'main' }));
+        await deeds.grantTutorialPlot();
+        expect(save.home).toMatchObject({ tier: 0, visibility: 'private' });
+        expect(markBeat).toHaveBeenCalledWith('square.plot');
+        expect(markDirty).toHaveBeenCalledOnce();
+    });
+
+    it('does not downgrade an existing house when the handoff is resumed', async () => {
+        const { deeds, save, markBeat } = setup(s => (s.home = { id: 'main', tier: 2, visibility: 'public' }));
+        await deeds.grantTutorialPlot();
+        expect(save.home).toMatchObject({ tier: 2, visibility: 'public' });
+        expect(save.homeWrites).toBe(0);
+        expect(markBeat).toHaveBeenCalledWith('square.plot');
+    });
+});

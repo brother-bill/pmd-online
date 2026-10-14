@@ -1240,3 +1240,26 @@ describe('parse gate — presence', () => {
         expect(parsed && 'lastSeen' in parsed).toBe(false);
     });
 });
+
+describe('parsePartyVoteMessage', () => {
+    it('accepts arrivals, choices and host results', async () => {
+        const { parsePartyVoteMessage } = await import('./parse');
+        for (const option of [null, 'fight']) {
+            const ballot = { kind: 'ballot', voteId: 'boss-1', option };
+            expect(parsePartyVoteMessage(ballot)).toEqual(ballot);
+        }
+        const message = { kind: 'result', result: { voteId: 'boss-1', option: 'fight', tally: { fight: 8 }, reason: 'timeout' } };
+        expect(parsePartyVoteMessage(message)).toEqual(message);
+    });
+    it('rejects malformed payloads and oversized tallies', async () => {
+        const { parsePartyVoteMessage } = await import('./parse');
+        for (const raw of [null, {}, { kind: 'ballot', voteId: '', option: null },
+            { kind: 'ballot', voteId: 'x', option: 3 },
+            { kind: 'ballot', voteId: 'x', option: 'a'.repeat(129) },
+            ...[{}, { a: -1 }, { a: 1.5 }, { a: 9 }, { b: 1 },
+                Object.fromEntries(Array.from({ length: 65 }, (_, i) => [String(i), 0]))]
+                .map(tally => ({ kind: 'result', result: { voteId: 'x', option: 'a', tally, reason: 'timeout' } })),
+            { kind: 'result', result: { voteId: 'x', option: 'a', tally: { a: 1 }, reason: 'fake' } },
+        ]) expect(parsePartyVoteMessage(raw)).toBeNull();
+    });
+});

@@ -274,6 +274,15 @@ export class DungeonStateManager {
             : 1;
     }
 
+    /** Remove generated loot before an authored floor places its exact recipe. */
+    clearFloorItems(): void {
+        for (const [key, state] of this.tileStates) {
+            if (!state.hasItem) continue;
+            delete state.hasItem;
+            this.changes.add(key);
+        }
+    }
+
     /** Guarantee an item on a tile (doc 05 find-item, doc 06 §3.1 bag swap). */
     setItemAt(x: number, y: number, itemKey: string, count = 1, missionId?: string): void {
         const key = `${x},${y}`;

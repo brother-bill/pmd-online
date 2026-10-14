@@ -1,0 +1,27 @@
+// Pixel Operator's taller normal line box needs room in the version plate.
+// Repeated class raises specificity above Angular's scoped component rule.
+app-main-menu-overlay .menu-overlay.menu-overlay {
+    padding-bottom: 34px;
+}
+app-main-menu-overlay .build-version.build-version {
+    line-height: 0.9288888889;
+}
+
+// A narrow 16:9 canvas has only ~563 design px for question + four answers.
+// Use 18px authored text here; the magnification floor still applies and the
+// menu's existing 24 CSS px minimum target and scroll valve stay in effect.
+@media (max-width: 600px) {
+    .menu-overlay.dock-above.dock-above {
+        --lib-game-menu-font-size: calc(18px * var(--ui-font-scale, 1));
+    }
+    .menu-overlay.dock-above.dock-above .menu-overlay-description {
+        font-size: calc(18px * var(--ui-font-scale, 1));
+    }
+}
+
+// These three component rules also used the retired face's 0.625 line box.
+app-pmd-cursor-rail .counter.counter,
+app-rhythm-overlay .title.title,
+app-party-rejoin-banner .banner.banner {
+    line-height: 0.9288888889;
+}

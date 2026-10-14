@@ -1,3 +1,5 @@
+import { MAX_VOTE_OPTIONS } from './party-vote';
+import type { PartyVoteMessage } from './party-vote';
 import { RHYTHM_HIT_CODES, RHYTHM_LIMITS, RHYTHM_VERSION } from './rhythm-protocol';
 import type { RhythmAuthority, RhythmMessage, RhythmRunIdentity } from './rhythm-protocol';
 import { isBase64Url, TRADE_ANSWERS, TRADE_LIMITS, TRADE_VERSION } from './trade-protocol';
@@ -2621,4 +2623,28 @@ export function parseTradeMessage(raw: unknown): TradeMessage | null {
         default:
             return null;
     }
+}
+
+/** One reusable party channel; sender identity comes only from the transport. */
+export function parsePartyVoteMessage(raw: unknown): PartyVoteMessage | null {
+    if (!isRecord(raw)) return null;
+    const text = (value: unknown): value is string =>
+        typeof value === 'string' && value.length > 0 && value.length <= 128;
+    if (raw['kind'] === 'ballot') {
+        if (!text(raw['voteId']) || (raw['option'] !== null && !text(raw['option']))) return null;
+        return { kind: 'ballot', voteId: raw['voteId'], option: raw['option'] };
+    }
+    if (raw['kind'] !== 'result' || !isRecord(raw['result'])) return null;
+    const result = raw['result'];
+    if (!text(result['voteId']) || !text(result['option']) || !isRecord(result['tally'])) return null;
+    const entries = Object.entries(result['tally']);
+    if (!entries.length || entries.length > MAX_VOTE_OPTIONS ||
+        entries.some(([key, count]) => !text(key) || int(count, 0, BALANCE.partyMaxPlayers) === null) ||
+        !Object.prototype.hasOwnProperty.call(result['tally'], result['option'])) return null;
+    const reason = result['reason'];
+    if (reason !== 'all-in' && reason !== 'left' && reason !== 'timeout') return null;
+    return { kind: 'result', result: {
+        voteId: result['voteId'], option: result['option'],
+        tally: Object.fromEntries(entries) as Record<string, number>, reason,
+    } };
 }

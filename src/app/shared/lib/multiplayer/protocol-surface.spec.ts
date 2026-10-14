@@ -245,3 +245,11 @@ describe('multiplayer surface (pinned protocol growth)', () => {
         expect(parse.slice(parse.indexOf('const PRESENCE_OPTIONAL'))).toMatch(/\n\s+wid: /);
     });
 });
+
+describe('reusable party vote wire', () => {
+    it('pins one broadcast action within the transport name limit', async () => {
+        const { VOTE_ACTIONS } = await import('./party-vote');
+        expect(VOTE_ACTIONS).toEqual({ message: 'pVote' });
+        expect(new TextEncoder().encode(VOTE_ACTIONS.message).length).toBeLessThanOrEqual(12);
+    });
+});

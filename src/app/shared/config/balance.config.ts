@@ -397,6 +397,10 @@ export const BALANCE = {
      * to the party. `partyPresenceStaleMs` is three of these missed.
      */
     partyPresenceIntervalMs: 3_000,
+    /** Co-op voting deadline from the first arrival; solo choices have no deadline. */
+    partyVoteTimeoutMs: 20_000,
+    /** Ballot retries and host/deadline polling, until the host result arrives. */
+    partyVoteRetryMs: 250,
     /**
      * TURN credentials for the party room (doc 52 §2.4,
      * `TurnCredentialsService`). A join waits at most
@@ -575,6 +579,14 @@ export const BALANCE = {
      * never pulls the party below the level a new save starts at.
      */
     starterLevel: 5,
+
+    /** Tutorial: two authored defeats must earn the starter's first level-up. */
+    tutorialEnemyLevel: 29,
+    tutorialRewardMoney: 300,
+    tutorialRewardRp: 20,
+    tutorialRewardWood: 6,
+    tutorialRewardTwigs: 4,
+    tutorialRewardPlantFiber: 8,
     /**
      * The lowest recommended level at which a dungeon caps a first-time
      * party (doc 02 §3.1, owner 2026-10-06 from player feedback: a cap on

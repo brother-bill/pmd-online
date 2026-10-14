@@ -424,111 +424,23 @@ function round2(value: number): number {
 }
 
 /**
- * The UI font's own line box, as a unitless `line-height`, stated once so
- * the browser never re-derives it.
- *
- * ## Why a line box has to be stated at all in screen space
- *
- * `line-height: normal` is not a ratio the browser keeps in floating point.
- * Blink resolves it from the font's metrics **rounded to whole device
- * pixels at the used font size**:
- *
- * ```
- * normal = round(ascent x usedPx) + round(descent x usedPx)
- * ```
- *
- * In DESIGN space that is harmless: a child of `.overlay-wrapper` authors a
- * constant font size (`13px x --ui-font-scale` = 39px at every viewport) and
- * `transform: scale()` multiplies the finished layout geometrically, so the
- * rounding happens once and lands identically at 720p and at 4K.
- *
- * In SCREEN space it is the bug. `zoom` multiplies the *used* font size, so
- * an 18px heading is laid out at 36px at 720p, 54px at 1080p, 72px at 1440p
- * and 108px at 4K — four different roundings:
- *
- * | used px | round(.5625 x s) | round(.0625 x s) | normal | 0.625 x s |
- * |---------|------------------|------------------|--------|-----------|
- * | 36      | 20               | 2                | 22     | 22.5      |
- * | 54      | 30               | 3                | 33     | 33.75     |
- * | 72      | 41 (40.5 up)     | 5 (4.5 up)       | **46** | 45        |
- * | 108     | 61               | 7                | **68** | 67.5      |
- *
- * 22 : 33 : 46 : 68 against viewport widths 1280 : 1920 : 2560 : 3840 is a
- * 4.5% spread — a dialog heading that does not track the viewport the way
- * every length around it does, which is what
- * the (since demoted) `proportional-rendering` e2e probe caught. A unitless line-height
- * is computed as `font-size x number` in layout units instead (1/64 px), so
- * it stays proportional to whatever the zoom is.
- *
- * ## Why 0.625 specifically
- *
- * It is not a taste value and not a magic number — it is
- * `PKMN-Mystery-Dungeon.ttf`'s declared line box: `hhea.ascender` 576 +
- * `-hhea.descender` 64 + `lineGap` 0, over `head.unitsPerEm` 1024. (OS/2
- * `usWinAscent`/`usWinDescent` agree; `fsSelection` bit 7 USE_TYPO_METRICS
- * is clear, so the win metrics are the ones Blink takes.) So where the text
- * is the game font, this renders what `normal` was already rendering minus
- * the rounding — +0.75 device px on the 1080p dialog title.
- *
- * `ui-scale.config.spec.ts` pins this to the shipped `.ttf`'s metrics and to
- * the `h2.title` declaration in styles.scss, so swapping the font without
- * revisiting the number goes red.
- *
- * ## Why this is on the heading idiom and NOT on `.pmd-dialog-pane`
- *
- * The mechanism above is the *scheme's*: every text box in a zoomed pane has
- * it, not just the heading. One declaration on `.pmd-dialog-pane` would
- * inherit down and make all of them proportional — but it would also be an
- * app-wide restyle, which was measured rather than guessed (open all 13
- * station dialogs, diff every element's height with the ratio against
- * `normal`):
- *
- * - Lines that are purely game-font text barely move: the shop title 33 ->
- *   33.75, a shop row 69 -> 68.63, a `.pmd-button` 45 -> 44.63.
- * - Lines containing a glyph **Pokemon-MD does not have** collapse, because
- *   today their box is sized by the taller fallback face that renders that
- *   glyph and 0.625 is not its ratio: the shop's money row (`💰 0 Poké`)
- *   46 -> 24.4, an item name (`Heal Seed ×3`) 35 -> 22.75, the pond's ticket
- *   line (`🎟 0 tickets`) 33 -> 20.6, a Team Log feature state (`··· Forgotten`)
- *   35 -> 18.8, the pond's tab strip 69 -> 50.6.
- *
- * That second group is ~20 dialogs moving by 12-18 device px per line. It is
- * also a latent problem of its own — those layouts are currently sized by
- * *which characters happen to be missing from the game font* — but resizing
- * them is a design decision, not a scaling bug fix, so it is deliberately
- * left alone. `h2.title` is the bounded, checkable slice: one idiom, and
- * the headings whose text is NOT all game font get `UI_FALLBACK_LINE_HEIGHT`
- * instead, from one rule (below).
+ * Pixel Operator's own line box: hhea ascent 1300, descent -300, gap 72,
+ * unitsPerEm 1600. OS/2 typo metrics agree and USE_TYPO_METRICS is set.
+ * Explicit unitless line-height keeps pane headings proportional through
+ * zoom instead of rounding each normal ascent/descent to device pixels.
+ * Design-space normal boxes are laid out once, then transformed.
+ * CSS size-adjust preserves the former cap height (8 pixels versus 9).
+ * The shipped font and styles.scss declarations are pinned by the layout spec.
  */
-export const UI_FONT_LINE_HEIGHT = 0.625;
+export const UI_FONT_FACE_SCALE = 8 / 9;
+export const UI_FONT_LINE_HEIGHT = 1.045 * UI_FONT_FACE_SCALE;
 
 /**
- * The dialog heading's line box when its text is set in a FALLBACK face.
- *
- * Pokemon-MD carries 80 codepoints. A title with a glyph outside them
- * (kana, an accent, an inverted question mark, an ampersand, an emoji) is
- * drawn by a fallback face whose box is roughly twice as tall, and that
- * glyph sizes the line; `UI_FONT_LINE_HEIGHT` on it halves the heading
- * (measured 63 -> 33.75 device px at 1080p). 1.2 lands within ~2 device px
- * of what `line-height: normal` produced for those headings, and unlike
- * `normal` it stays proportional through the pane zoom.
- *
- * ONE rule in styles.scss applies it, next to the 0.625 one, and it is keyed
- * two ways:
- *
- * - by document language, for every pack but English (`:lang(es)`,
- *   `:lang(ja)`): a translated title is drawn in the fallback face whenever
- *   it has one glyph the game font lacks, which in es and ja is nearly all
- *   of them. `<html lang>` follows the active pack (`provideDocumentLanguage`).
- * - by the `fallback-face` class, for the few ENGLISH titles that carry such
- *   a glyph ("Team & Guild Register", the Luminous Spring's sparkle, the
- *   Wardrobe's em dash). The class goes on the heading, next to the text
- *   that needs it.
- *
- * English titles in the game font keep `UI_FONT_LINE_HEIGHT` exactly. Before
- * this, each es/ja translation pass pasted its own copy of the override into
- * the dialog it touched (fifteen by 2026-09-28); `ui-scale.config.spec.ts`
- * now fails on a copy, and on a title the rule does not reach.
+ * Fallback heading box for kana, emoji and symbols Pixel Operator lacks.
+ * Spanish Latin text is covered now; retain the language override for es/ja
+ * because translated headings can contain emoji too. Existing fallback-face
+ * annotations remain conservative when a formerly missing glyph is covered.
+ * One global styles.scss rule owns the override, never per-dialog copies.
  */
 export const UI_FALLBACK_LINE_HEIGHT = 1.2;
 

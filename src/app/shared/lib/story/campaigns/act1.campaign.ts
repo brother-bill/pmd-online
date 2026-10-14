@@ -42,6 +42,14 @@ export const ACT1_CAMPAIGN = defineCampaign({
             dismissible: false,
         },
         {
+            // The welcome is scene-owned, never a town summons; legacy completion stays valid.
+            id: 'home.arrival',
+            requires: { kind: 'beat', beat: 'square.plot' },
+            home: { kind: 'district', id: Scenes.Plot },
+            pushAt: [],
+            required: false,
+        },
+        {
             // A1-2. The boss fight IS the beat — nothing to dismiss.
             id: 'act1.bidoof',
             home: { kind: 'boss', dungeonId: 'tiny-woods' },
@@ -52,6 +60,7 @@ export const ACT1_CAMPAIGN = defineCampaign({
         {
             // A1-3. Hub entry once Tiny Woods has fallen.
             id: 'act1.alakazam-sighting',
+            spawn: 'plaza',
             requires: { kind: 'cleared', dungeonId: 'tiny-woods' },
             home: { kind: 'hub' },
             patience: 0,
@@ -79,6 +88,7 @@ export const ACT1_CAMPAIGN = defineCampaign({
         },
         {
             id: 'act1.vignette-bell',
+            spawn: 'plaza',
             requires: { kind: 'cleared', dungeonId: 'mt-blaze' },
             home: { kind: 'hub' },
             patience: 0,

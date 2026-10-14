@@ -1,3 +1,5 @@
+import { PlotScene } from '../plot/plot.scene';
+import { HomeArrivalService } from '../../services/home/home-arrival.service';
 import { UserService } from '../../services/user/user.service';
 import { inject } from '@angular/core';
 import { BaseScene } from '../index';
@@ -32,6 +34,7 @@ export class MainMenuScene extends BaseScene {
     private readonly dialogService = inject(DialogService);
     private readonly music = inject(MusicService);
     private readonly storyState = inject(StoryStateService);
+    private readonly homeArrival = inject(HomeArrivalService);
 
     constructor() {
         super(Scenes.MainMenu);
@@ -142,10 +145,14 @@ export class MainMenuScene extends BaseScene {
                 Scenes.BeachIntro,
                 BeachIntroScene,
             );
+        } else if (await this.homeArrival.coldStartAtHome()) {
+            // District exits and party follow handoffs expect the square registered.
+            await this.addInjectableSceneIfNotExists(Scenes.HubWorld, HubWorldScene);
+            nextSceneKey = await this.addInjectableSceneIfNotExists(Scenes.Plot, PlotScene);
         } else {
             nextSceneKey = await this.addInjectableSceneIfNotExists(Scenes.HubWorld, HubWorldScene);
         }
 
-        this.transitionToKey(nextSceneKey);
+        this.transitionToKey(nextSceneKey, nextSceneKey === Scenes.HubWorld ? { from: 'plaza' } : {});
     }
 }
