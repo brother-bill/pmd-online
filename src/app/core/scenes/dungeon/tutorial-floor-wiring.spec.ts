@@ -1,3 +1,5 @@
+import { TutorialMemoryRoom } from './tutorial-memory-room';
+import { buildMemoryRoom } from '../../../shared/lib/dungeon/tutorial/memory-room';
 import { of, Subject } from 'rxjs';
 import { AppEvents } from '../../../shared/events';
 import { SimpleDungeonRenderer } from '../../../shared/lib/dungeon/dungeon-renderer/simple-dungeon-renderer';
@@ -9,7 +11,7 @@ import { EnemySpawner } from '../../../shared/lib/dungeon/turn-system/enemy-spaw
 import type { EnemyEntity } from '../../../shared/lib/dungeon/turn-system/enemy-entity';
 import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { TUTORIAL_FLOOR } from '../../../shared/config/tutorial.config';
+import { TUTORIAL_FLOOR, tutorialCast } from '../../../shared/config/tutorial.config';
 import { TUTORIAL_TIPS } from '../../../shared/config/tutorial-lines';
 import type { TutorialFloorPlan } from '../../../shared/lib/dungeon/tutorial/tutorial-floor';
 
@@ -41,6 +43,7 @@ function fixture() {
             endRun: vi.fn(),
         },
         dungeonLoader: { load: async () => true, atlasKey: () => 'test', unloadAllExcept: vi.fn(), unload: vi.fn() },
+        tutorialChildFound: false,
         dungeonState: state,
         logger: { info: vi.fn() },
         last: (values: unknown[]) => values.at(-1),
@@ -60,6 +63,7 @@ function fixture() {
         buildDungeonStoryScript: async () => ({ partner: (key: string) => ({ key }) }),
         dialogService: { open: vi.fn(() => ({ closed: of(undefined), close: vi.fn() })), hasOpenDialogs: () => false },
         chat: { inputCaptured: () => false },
+        storySay: { close: vi.fn() },
         setGraypatch: vi.fn(),
         session: { updateLocalStatus: vi.fn() },
         db: { saveRunState: vi.fn() },
@@ -147,18 +151,242 @@ describe('DungeonScene scripted tutorial floor', () => {
         ]);
     });
 
-    it('ends the tutorial at its stairs without a clear or a parked save', async () => {
+    it('advances tutorial stairs through the ordinary rebuild instead of the boss or exit', async () => {
         const { scene } = fixture();
+        const advance = vi.spyOn(scene as unknown as { advanceFloor(): Promise<void> }, 'advanceFloor').mockResolvedValue();
         await call(scene, 'performFloorAdvance');
-        const owned = scene as unknown as {
-            run: { endRun: () => void }; cleanupTurnSystem: () => void;
-            changeScene: () => void; db: { saveRunState: () => void };
-        };
-        expect(owned.run.endRun).toHaveBeenCalledOnce();
-        expect(owned.cleanupTurnSystem).toHaveBeenCalledOnce();
-        expect(owned.changeScene).toHaveBeenCalledOnce();
-        expect(owned.db.saveRunState).not.toHaveBeenCalled();
+        expect(advance).toHaveBeenCalledOnce();
+        expect((scene as unknown as { run: { endRun: () => void } }).run.endRun).not.toHaveBeenCalled();
     });
+
+    it('rebuilds into floor 2 and arms its room through the existing advance path', async () => {
+        const { scene } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        let floor = 1;
+        const initTurnSystem = vi.fn().mockResolvedValue(undefined);
+        Object.assign(scene, {
+            currentMapName: 'DeepDuskForest1', fadeToBlack: async () => undefined,
+            persistLeader: async () => undefined, crashReports: { reportRejection: () => vi.fn() },
+            floorSync: { hostCarryEscorts: vi.fn() }, captureCarryOver: vi.fn(),
+            spawnLeader: vi.fn(), followLeader: vi.fn(), resolveMpSpawn: (x: number, y: number) => ({ x, y }),
+            cutsceneStage: { ensureLoaded: async () => undefined, spawn: async () => null },
+            initTurnSystem, playArrivalColumns: vi.fn(),
+        });
+        Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
+            floorNumber: () => floor, advanceFloor: () => floor++, resetForNewFloor: vi.fn(),
+        });
+        Object.assign((scene as unknown as { run: object }).run, { dojoBout: () => null });
+        await call(scene, 'performFloorAdvance');
+        expect(floor).toBe(2);
+        expect(scene.tutorialState().floor).toBe(2);
+        const layout = buildMemoryRoom(42);
+        expect(initTurnSystem).toHaveBeenCalledWith(layout.spawn.x, layout.spawn.y, false);
+        expect((scene as unknown as { tutorialMemoryRoom: unknown }).tutorialMemoryRoom).toBeInstanceOf(TutorialMemoryRoom);
+    });
+
+    it('builds floor 2 as the empty memory room, with no generated enemies or stairs', async () => {
+        const { scene, state } = fixture();
+        const generation = vi.spyOn(DungeonGenerator, 'generateReachableFloor');
+        const spawn = vi.spyOn(EnemySpawner, 'spawnEnemies');
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 2);
+        expect((scene as unknown as { secretRoom: unknown }).secretRoom).toEqual(buildMemoryRoom(42));
+        expect(scene.tutorialState()).toMatchObject({ floor: 2, childFound: false, plan: null });
+        expect(state.getStairLocations()).toEqual([]);
+        expect(state.getItemLocations()).toEqual([]);
+        expect(generation).not.toHaveBeenCalled();
+        expect(spawn).not.toHaveBeenCalled();
+    });
+
+    it.each(['clear', 'defeat'] as const)('returns the full bag quietly on tutorial %s without expedition writes', async reason => {
+        const { scene } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        const returnLootToBag = vi.fn().mockResolvedValue({});
+        const earnMoney = vi.fn().mockResolvedValue(undefined);
+        const recordClear = vi.fn();
+        const clearRunState = vi.fn();
+        Object.assign(scene, {
+            saveService: { returnLootToBag, earnMoney },
+            progression: { recordClear },
+            db: { clearRunState },
+        });
+        Object.assign((scene as unknown as { run: object }).run, { runSeed: () => 42 });
+        Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
+            inventory: () => [{ itemKey: 'oran_berry', count: 3, sticky: false }],
+            runMoney: () => 20, endReason: () => reason,
+        });
+        await call(scene, 'returnToHub');
+        expect(returnLootToBag).toHaveBeenCalledWith([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }], 'tutorial:42');
+        expect(earnMoney).toHaveBeenCalledWith(20);
+        expect(recordClear).not.toHaveBeenCalled();
+        expect(clearRunState).not.toHaveBeenCalled();
+        expect((scene as unknown as { dialogService: { open: () => void } }).dialogService.open).not.toHaveBeenCalled();
+    });
+
+    it('persists tutorial-earned levels, EXP and learned moves before a quiet faint return', async () => {
+        const { scene } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        const writes: string[] = [];
+        const updateRosterEntry = vi.fn(async () => { writes.push('roster'); });
+        const returnLootToBag = vi.fn(async () => { writes.push('bag'); });
+        Object.assign(scene, {
+            leaderEntry: { id: 'hero' },
+            playerAdapter: { id: 'hero', stats: { level: 6, xp: 33 }, moves: ['Tackle', 'Growl'] },
+            saveService: { updateRosterEntry, returnLootToBag },
+        });
+        Object.assign((scene as unknown as { turnEngine: object }).turnEngine, {
+            getPpSnapshot: () => undefined, getMoveLinks: () => undefined,
+        });
+        Object.assign((scene as unknown as { run: object }).run, { runSeed: () => 42 });
+        Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
+            inventory: () => [], runMoney: () => 0, endReason: () => 'defeat',
+        });
+        await call(scene, 'returnToHub');
+        expect(updateRosterEntry).toHaveBeenCalledExactlyOnceWith('hero', {
+            level: 6, xp: 33, moves: ['Tackle', 'Growl'],
+        });
+        expect(writes).toEqual(['roster', 'bag']);
+        expect((scene as unknown as { changeScene: () => void }).changeScene).toHaveBeenCalledOnce();
+    });
+
+    it('joins duplicate real return events while the additive bag write is pending', async () => {
+        const { scene, handlers, setActive } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        let finish!: () => void;
+        const returnLootToBag = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+        const earnMoney = vi.fn().mockResolvedValue(undefined);
+        Object.assign(scene, { saveService: { returnLootToBag, earnMoney } });
+        Object.assign((scene as unknown as { run: object }).run, { runSeed: () => 42 });
+        Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
+            inventory: () => [{ itemKey: 'oran_berry', count: 3 }], runMoney: () => 20, endReason: () => 'defeat',
+        });
+        let tutorial = true;
+        const endRun = vi.fn(() => { tutorial = false; setActive(false); });
+        Object.assign((scene as unknown as { run: object }).run, { isTutorial: () => tutorial, endRun });
+        call(scene, 'setupEventHandlers');
+        const returnEvent = handlers.get(AppEvents.RETURN_TO_HUB)![0];
+        const payload = { x: 0, y: 0, itemKey: '', count: 0 };
+        const first = returnEvent(payload);
+        const duplicate = returnEvent(payload);
+        await Promise.resolve();
+        expect(returnLootToBag).toHaveBeenCalledOnce();
+        finish();
+        await Promise.all([first, duplicate]);
+        await returnEvent(payload);
+        expect(returnLootToBag).toHaveBeenCalledOnce();
+        expect(earnMoney).toHaveBeenCalledExactlyOnceWith(20);
+        expect((scene as unknown as { run: { endRun: () => void } }).run.endRun).toHaveBeenCalledOnce();
+        expect((scene as unknown as { changeScene: () => void }).changeScene).toHaveBeenCalledOnce();
+    });
+
+    it('an old pending return cannot pay money or finish a replacement tutorial visit', async () => {
+        const { scene } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        let seed = 42;
+        let finish!: () => void;
+        const returnLootToBag = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+        const earnMoney = vi.fn();
+        Object.assign(scene, { saveService: { returnLootToBag, earnMoney } });
+        Object.assign((scene as unknown as { run: object }).run, { runSeed: () => seed });
+        Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
+            inventory: () => [], runMoney: () => 20, endReason: () => 'defeat',
+        });
+        const returning = call(scene, 'returnToHub');
+        await Promise.resolve();
+        call(scene, 'clearTutorialCoach');
+        seed = 43;
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        finish();
+        await returning;
+        expect(earnMoney).not.toHaveBeenCalled();
+        expect((scene as unknown as { run: { endRun: () => void } }).run.endRun).not.toHaveBeenCalled();
+        expect((scene as unknown as { dungeonTurnStore: { endDungeon: () => void } }).dungeonTurnStore.endDungeon).not.toHaveBeenCalled();
+        expect((scene as unknown as { changeScene: () => void }).changeScene).not.toHaveBeenCalled();
+    });
+
+    it('arms the cast and persists the found marker before ending with a clear', async () => {
+        const { scene } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 2);
+        const script = { partner: vi.fn(), hero: vi.fn(), as: vi.fn() };
+        const stage = { ensureLoaded: vi.fn().mockResolvedValue(undefined), spawn: vi.fn().mockResolvedValue(null) };
+        let saved!: () => void;
+        const setStoryFlag = vi.fn(() => new Promise<void>(resolve => { saved = resolve; }));
+        const end = vi.spyOn(scene as unknown as { returnToHub(): Promise<void> }, 'returnToHub').mockResolvedValue();
+        const setEndReason = vi.fn();
+        Object.assign(scene, { cutsceneStage: stage, buildDungeonStoryScript: async () => script, saveService: { setStoryFlag } });
+        Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, { setEndReason });
+        let deps!: ConstructorParameters<typeof TutorialMemoryRoom>[0];
+        vi.spyOn(TutorialMemoryRoom.prototype, 'start').mockImplementation(function(this: TutorialMemoryRoom) {
+            deps = (this as unknown as { deps: typeof deps }).deps;
+            return Promise.resolve();
+        });
+        await call(scene, 'armTutorialMemoryRoom');
+        expect(deps.child).toEqual(tutorialCast().child);
+        const found = deps.onFound();
+        expect(setStoryFlag).toHaveBeenCalledWith('tutorial-child-found');
+        expect(end).not.toHaveBeenCalled();
+        saved();
+        await found;
+        expect(setEndReason).toHaveBeenCalledWith('clear');
+        expect(scene.tutorialState().childFound).toBe(true);
+        expect(end).toHaveBeenCalledOnce();
+    });
+
+    it('polls the child approach once and holds input until the room resolves', async () => {
+        const { scene } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 2);
+        const layout = buildMemoryRoom(42);
+        let finish!: () => void;
+        const update = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+        Object.assign(scene, { tutorialMemoryRoom: { update }, player: { currentGridPosition: layout.approachAt } });
+        const presenting = call(scene, 'pollTutorialMemoryRoom');
+        expect(call(scene, 'isDungeonInputCaptured')).toBe(true);
+        await call(scene, 'pollTutorialMemoryRoom');
+        expect(update).toHaveBeenCalledOnce();
+        finish();
+        await presenting;
+        expect(call(scene, 'isDungeonInputCaptured')).toBe(false);
+    });
+
+    it('does not arm a room after its visit ends during script loading', async () => {
+        const { scene } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 2);
+        let resolve!: (script: unknown) => void;
+        Object.assign(scene, { buildDungeonStoryScript: () => new Promise(done => { resolve = done; }) });
+        const start = vi.spyOn(TutorialMemoryRoom.prototype, 'start');
+        const arming = call(scene, 'armTutorialMemoryRoom');
+        call(scene, 'clearTutorialCoach');
+        resolve({});
+        await arming;
+        expect(start).not.toHaveBeenCalled();
+    });
+
+    it('destroys the room and closes its dialog without marking a child found on shutdown', async () => {
+        const { scene } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 2);
+        const closed = new Subject<undefined>();
+        const close = vi.fn(() => { closed.next(undefined); closed.complete(); });
+        const setStoryFlag = vi.fn();
+        Object.assign(scene, {
+            cutsceneStage: { ensureLoaded: async () => undefined, spawn: async () => null, remove: vi.fn(), destroyAll: vi.fn() },
+            buildDungeonStoryScript: async () => ({ partner: (key: string) => ({ key }), hero: (key: string) => ({ key }), as: () => (key: string) => ({ key }) }),
+            saveService: { setStoryFlag },
+            dungeonRenderer: { destroy: vi.fn() },
+            player: { currentGridPosition: buildMemoryRoom(42).approachAt, destroy: vi.fn() },
+        });
+        (scene as unknown as { dialogService: { open: ReturnType<typeof vi.fn> } }).dialogService.open.mockReturnValue({ closed, close });
+        await call(scene, 'armTutorialMemoryRoom');
+        const presenting = call(scene, 'pollTutorialMemoryRoom');
+        // update awaits the already loaded child before opening its owned dialog.
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(close).not.toHaveBeenCalled();
+        call(scene, 'onShutdown');
+        await presenting;
+        expect(close).toHaveBeenCalledOnce();
+        expect(setStoryFlag).not.toHaveBeenCalled();
+        expect(scene.tutorialState().childFound).toBe(false);
+    });
+
 });
 
 
