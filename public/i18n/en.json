@@ -4213,6 +4213,7 @@
             "mute": "Mute {{name}} in chat",
             "hp": "{{hp}} of {{max}} HP",
             "location": {
+                "zone": "Friend Area",
                 "hub": "Square",
                 "plot": "West Road",
                 "north": "Guild Grounds",
