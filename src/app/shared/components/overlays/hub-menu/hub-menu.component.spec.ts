@@ -964,6 +964,19 @@ describe('hub menu — Journal', () => {
         journal!.click(); fixture.detectChanges();
         expect(openJournal).toHaveBeenCalledTimes(1);
         expect(root.querySelector('.ground-menu')).toBeNull();
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        key('Tab'); key('ArrowUp'); key('ArrowUp'); key('Enter');
+        expect(openJournal).toHaveBeenCalledTimes(2);
+        pad.next({ type: 'down', action: 'hubMenuToggle' });
+        pad.next({ type: 'down', action: 'hubMenuUp' });
+        pad.next({ type: 'down', action: 'hubMenuUp' });
+        pad.next({ type: 'down', action: 'hubMenuConfirm' });
+        fixture.detectChanges();
+        expect(openJournal).toHaveBeenCalledTimes(3);
+        expect(root.querySelector('.ground-menu')).toBeNull();
         fixture.destroy();
     });
 });
