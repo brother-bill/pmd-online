@@ -1,4 +1,14 @@
 import { BossArenaBackdrop } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
+import type { Tile } from '../../../shared/lib/dungeon-mystery';
+import { TUTORIAL_FLOOR } from '../../../shared/config/tutorial.config';
+import { TUTORIAL_TIPS } from '../../../shared/config/tutorial-lines';
+import {
+    planTutorialFloor,
+    tutorialFloorProperties,
+    type TutorialFloorPlan,
+} from '../../../shared/lib/dungeon/tutorial/tutorial-floor';
+import { TutorialCoach } from '../../../shared/lib/dungeon/tutorial/tutorial-coach';
+import { DANGER_RANGE_TILES } from '../../../shared/lib/multiplayer/floor-state';
 import { partyStrikeSeed } from '../../../shared/lib/dungeon/turn-system/party-strike-resolver';
 import { combatSheetOf } from '../../../shared/lib/dungeon/turn-system/combat-sheet';
 import { applyCombatSheet } from '../../../shared/lib/dungeon/turn-system/remote-peer-entity';
@@ -1313,6 +1323,7 @@ export class DungeonScene extends BaseScene {
             }
             // No-op unless an ambush is live, and O(enemies) when it is
             this.pollMonsterHouseCleared();
+            void this.pollTutorialCoach().catch(this.crashReports.reportRejection('dungeon/tutorial-coach'));
         });
 
         // Weather overlay (doc 17). Built once per scene visit — floor
@@ -2869,12 +2880,7 @@ export class DungeonScene extends BaseScene {
         // the player must not walk or attack underneath it.
         // Ground menu OR any open DOM dialog OR a focused chat input owns
         // input (doc 10 input worlds): typing never walks the player
-        this.player.isUiCaptured = () =>
-            this.floorEntry.card() !== null ||
-            this.dungeonTurnStore.groundMenuOpen() ||
-            this.dungeonTurnStore.moveWheelOpen() ||
-            this.dialogService.hasOpenDialogs() ||
-            this.chat.inputCaptured();
+        this.player.isUiCaptured = () => this.isDungeonInputCaptured();
         // PMD's run: hold Sprint (Shift / B / pad Ⓑ, remappable in Controls).
         this.player.sprintHeld = pad => this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, pad);
 
@@ -3183,6 +3189,8 @@ export class DungeonScene extends BaseScene {
                     ? 'dungeon.log.floor.bazaar-lede'
                     : 'dungeon.log.floor.quiet-room',
             );
+        } else if (this.run.isTutorial?.()) {
+            this.enemies = await this.spawnTutorialEnemies(tiles);
         } else if (this.enemyCarry) {
             // Same floor, rebuilt mid-run: restore, never re-roll (a fresh
             // spawnEnemies would put every enemy back at full HP on its
@@ -3239,7 +3247,7 @@ export class DungeonScene extends BaseScene {
         // Set AFTER the spawn branch on purpose: setSpawnerContext restarts
         // the clock, so a carried count has to land on the far side of it.
         this.turnEngine.setFloorTurnLimit(
-            bossFloor || this.dojoArena
+            bossFloor || this.dojoArena || this.run.isTutorial?.()
                 ? 0
                 : this.run.isPit()
                   ? BALANCE.pitFloorTurnLimit
@@ -3348,7 +3356,7 @@ export class DungeonScene extends BaseScene {
         // the dojo it would also be a category error: the cast are sparring
         // partners who live in town, not wild pokemon to be collected.
         this.turnEngine.onWildRecruit =
-            this.run.isPit() || this.run.isDojo()
+            this.run.isPit() || this.run.isDojo() || this.run.isTutorial?.()
                 ? undefined
                 : async recruit => {
             // Roster cap (doc 28 §4): asked BEFORE the offer, so a full
@@ -3417,7 +3425,7 @@ export class DungeonScene extends BaseScene {
         // room is lit whole anyway, so this is belt and braces — but it is
         // also what stops a one-room floor from mounting a mask at all.)
         this.dungeonTurnStore.setFloorDarkness(
-            bossFloor || this.dojoArena || this.secretRoom
+            bossFloor || this.dojoArena || this.secretRoom || this.run.isTutorial?.()
                 ? 'none'
                 : darknessForFloor(this.run.dungeon(), this.dungeonTurnStore.floorNumber()),
         );
@@ -3450,7 +3458,7 @@ export class DungeonScene extends BaseScene {
         // A dojo bout is excluded wholesale: no missions (there is no
         // dungeon to complete one in) and no weather (the mat is indoors,
         // and a sandstorm would break the symmetry the arena promises).
-        if (runActive && !bossFloor && !this.dojoArena) {
+        if (runActive && !bossFloor && !this.dojoArena && !this.run.isTutorial?.()) {
             if (!this.run.isPit() && !this.run.isRaid()) {
                 if (freshEntry) {
                     await this.loadActiveMissions();
@@ -3475,7 +3483,7 @@ export class DungeonScene extends BaseScene {
         // roster state, so a refresh forfeits the run (by design). No dojo
         // quicksave for the same reason and one more — a bout that could be
         // parked would let a losing fighter walk out and come back fresh.
-        if (runActive && !this.run.isPit() && !this.run.isDojo()) {
+        if (runActive && !this.run.isPit() && !this.run.isDojo() && !this.run.isTutorial?.()) {
             void this.quicksaveRun().catch(
                 this.crashReports.reportRejection('dungeon/quicksave'),
             );
@@ -4378,6 +4386,10 @@ export class DungeonScene extends BaseScene {
 
     /** Floor 5's stairs lead to the fixed boss arena (doc 03 §1). */
     private async performFloorAdvance(): Promise<void> {
+        if (this.run.isTutorial?.()) {
+            this.leaveDebugRun();
+            return;
+        }
         void this.battleSfx.play('DUN_Stairs_Down');
         // The hidden staircase does not advance the expedition — it steps
         // sideways into the secret room and comes back out onto the floor
@@ -4778,6 +4790,7 @@ export class DungeonScene extends BaseScene {
         // Dungeon mechanic events
         this.onBus(AppEvents.ITEM_PICKED_UP, data => {
             this.itemManager?.removeItem(data.x, data.y);
+            this.tutorialCoach?.pickedUp(data.itemKey);
         });
 
         // Held-item equips persist to the roster docs (doc 06 §3.5), so
@@ -4996,6 +5009,10 @@ export class DungeonScene extends BaseScene {
         // the next floor build on resume restores everything.
         this.onBus(AppEvents.SUSPEND_RUN, async () => {
             if (!this.run.isActive()) return;
+            if (this.run.isTutorial?.()) {
+                this.leaveDebugRun();
+                return;
+            }
             // You cannot Rest mid-bout: parking a dojo fight would write run
             // state (forbidden) and would let a losing fighter walk out and
             // come back at full HP, which is the one thing a belt must mean
@@ -5359,6 +5376,10 @@ export class DungeonScene extends BaseScene {
      * every write and await here is in the order the save depends on.
      */
     private async returnToHub(): Promise<void> {
+        if (this.run.isTutorial?.()) {
+            this.leaveDebugRun();
+            return;
+        }
         if (this.run.sparring()) {
             this.leaveSparArena();
             return;
@@ -5501,7 +5522,7 @@ export class DungeonScene extends BaseScene {
             // to, and its def is not in the registry — nothing on the
             // other side could name the mat, let alone rebuild it.
             runFrozen =
-                def && !this.run.isPit() && !this.run.isRaid() && !this.run.isDojo()
+                def && !this.run.isPit() && !this.run.isRaid() && !this.run.isDojo() && !this.run.isTutorial?.()
                     ? await this.maybePostRescue(def)
                     : false;
             results.outcome = runFrozen ? 'sos' : 'collapse';
@@ -5832,11 +5853,125 @@ export class DungeonScene extends BaseScene {
         await this.initTurnSystem(startX, startY, !midRun);
     }
 
-    /** Build or rebuild a dungeon using a given tileset */
+    private isDungeonInputCaptured(): boolean {
+        return this.floorEntry.card() !== null ||
+            this.dungeonTurnStore.groundMenuOpen() ||
+            this.dungeonTurnStore.moveWheelOpen() ||
+            this.tutorialSpeaking ||
+            this.dialogService.hasOpenDialogs() ||
+            this.chat.inputCaptured();
+    }
+
+    /** Authored floor and coach belong to this scene visit, never a worker singleton. */
+    private tutorialPlan: TutorialFloorPlan | null = null;
+    private tutorialCoach: TutorialCoach | null = null;
+    private tutorialObservedTurn: number | null = null;
+    private tutorialSpeaking = false;
+    private tutorialCoachAbort?: AbortController;
+
+    /** End only this visit's coach/dialog; an old continuation cannot unlock a new visit. */
+    private clearTutorialCoach(): void {
+        this.tutorialCoachAbort?.abort();
+        this.tutorialCoachAbort = undefined;
+        this.tutorialCoach = null;
+        this.tutorialPlan = null;
+        this.tutorialSpeaking = false;
+        this.tutorialObservedTurn = null;
+    }
+
+    tutorialState() {
+        return { plan: this.tutorialPlan, firedTips: this.tutorialCoach?.firedTips() ?? [] };
+    }
+
+    private applyTutorialFloor(tiles: Tile[][], spawn: GridPosition, seed: number): void {
+        this.clearTutorialCoach();
+        this.tutorialCoachAbort = new AbortController();
+        const stairs = this.dungeonState.getStairLocations()[0];
+        this.tutorialPlan = planTutorialFloor(tiles, spawn, stairs, seed, TUTORIAL_FLOOR);
+        this.tutorialCoach = new TutorialCoach();
+        this.tutorialObservedTurn = null;
+        this.tutorialSpeaking = false;
+        // PIGO can leave a guaranteed item even at density zero. Retire
+        // generated loot before publishing the authored recipe to the renderer.
+        this.dungeonState.clearFloorItems();
+        for (const { pos, itemId } of this.tutorialPlan.items) {
+            this.dungeonState.setItemAt(pos.x, pos.y, itemId);
+        }
+    }
+
+    private async spawnTutorialEnemies(tiles: Tile[][]): Promise<EnemyEntity[]> {
+        this.turnEngine!.setExperienceYieldLevel(BALANCE.tutorialExperienceLevel);
+        if (this.enemyCarry) {
+            const carried = await EnemySpawner.respawnCarried(this, this.entityGrid!, this.pokemonLoader, this.enemyCarry);
+            this.enemyCarry = null;
+            return carried;
+        }
+        const enemies: EnemyEntity[] = [];
+        for (const { pos, species, level } of this.tutorialPlan?.enemies ?? []) {
+            const enemy = await EnemySpawner.spawnEnemyNear(
+                this, tiles, this.entityGrid!, this.pokemonLoader,
+                [{ id: getPMDSpriteInfo(species).spriteId, name: species }],
+                pos, 0, enemies.length, { levelMin: level, levelMax: level },
+            );
+            if (enemy) {
+                this.entityGrid!.add(enemy);
+                enemies.push(enemy);
+            }
+        }
+        return enemies;
+    }
+
+    private async pollTutorialCoach(): Promise<void> {
+        const coach = this.tutorialCoach;
+        const player = this.playerAdapter;
+        if (!this.run.isTutorial?.() || !this.run.isActive() || !coach || !player || this.tutorialSpeaking ||
+            this.dungeonTurnStore.phase() !== 'player') return;
+        const turn = this.dungeonTurnStore.turnNumber();
+        if (turn === this.tutorialObservedTurn) return;
+        this.tutorialObservedTurn = turn;
+        const stairs = this.dungeonState.getStairLocations()[0];
+        coach.observe({
+            turn, leaderLevel: player.stats.level,
+            enemiesNear: this.enemies.filter(enemy => enemy.stats.hp > 0 &&
+                chebyshev(enemy.position, player.position) <= DANGER_RANGE_TILES).length,
+            belly: this.dungeonTurnStore.belly(), bellyMax: this.dungeonTurnStore.maxBelly(),
+            hpRatio: player.stats.hp / player.stats.maxHp,
+            floor: this.dungeonTurnStore.floorNumber(),
+            onStairsRoom: !!stairs && this.roomIndexAt(player.position) === this.roomIndexAt(stairs),
+        });
+        const tip = coach.next();
+        if (!tip) return;
+        const controller = this.tutorialCoachAbort;
+        if (!controller || controller.signal.aborted) return;
+        this.tutorialSpeaking = true;
+        let close: (() => void) | undefined;
+        try {
+            const script = await this.buildDungeonStoryScript();
+            if (controller.signal.aborted || this.tutorialCoach !== coach ||
+                !this.run.isActive() || !this.run.isTutorial?.()) return;
+            const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
+                data: { lines: [script.partner(TUTORIAL_TIPS[tip])] },
+                disableClose: true,
+                ...STORY_DIALOG_BACKDROP,
+            });
+            close = () => ref.close();
+            controller.signal.addEventListener('abort', close, { once: true });
+            await firstValueFrom(ref.closed, { defaultValue: undefined });
+        } finally {
+            if (close) controller.signal.removeEventListener('abort', close);
+            if (this.tutorialCoach === coach && this.tutorialCoachAbort === controller) {
+                this.tutorialSpeaking = false;
+            }
+        }
+    }
+
+    /** Build or rebuild a dungeon using a given tileset. */
     private async buildDungeon(mapName: string, floorNumber = 1) {
         // What the floor card announces — the store is still on the PREVIOUS
         // floor at this point (advanceFloor moves it after the rebuild).
         this.builtFloorNumber = floorNumber;
+        this.clearTutorialCoach();
+        const tutorial = this.run.isTutorial?.() && floorNumber === 1;
         // Ensure tileset is loaded
         const loaded = await this.dungeonLoader.load(this, mapName);
         if (!loaded) throw new Error(`Tileset not found: ${mapName}`);
@@ -5900,14 +6035,15 @@ export class DungeonScene extends BaseScene {
         // Never on a floor whose stairs already lead somewhere special — the
         // boss run-in is the floor's own event.
         const hiddenStairs =
-            seeded &&
+            seeded && !tutorial &&
             !this.run.stairsLeadToBoss(floorNumber) &&
             floorHasHiddenStairs(floorSeed);
         const generated = DungeonGenerator.generateReachableFloor({
             storeAllSteps: false,
             seed: floorSeed,
             hiddenStairs,
-            ...(seeded ? { floorProperties: floorGenerationProps(this.run.dl()) } : {}),
+            ...(tutorial ? { floorProperties: tutorialFloorProperties() } :
+                seeded ? { floorProperties: floorGenerationProps(this.run.dl()) } : {}),
         });
         if (generated.attempts > 1 || generated.carved) {
             this.logger.info(
@@ -5948,12 +6084,19 @@ export class DungeonScene extends BaseScene {
         // room all along — this is where the floor finally reads the flag.
         // Before the item manager renders, so the wares are drawn with the
         // rest of the floor's items rather than in a second pass.
-        this.stockKecleonShop(floorNumber);
+        if (tutorial) {
+            this.activeMissions = [];
+            this.applyTutorialFloor(lastStep.dungeon_data.list_tiles, {
+                x: hiddenAt.player_spawn_x, y: hiddenAt.player_spawn_y,
+            }, floorSeed!);
+        } else {
+            this.stockKecleonShop(floorNumber);
+        }
 
         // The sealed staircase (doc 30 §1.3.3), after the stall for the same
         // reason: it needs to know which tiles the carpet and the floor's
         // items have already taken.
-        this.placeSealedStairs(floorNumber);
+        if (!tutorial) this.placeSealedStairs(floorNumber);
 
         if (this.itemManager) {
             await this.itemManager.ensureItemTexturesLoaded();
@@ -8950,6 +9093,7 @@ export class DungeonScene extends BaseScene {
 
     /** Snapshot the run at a floor boundary (doc 05 §4 quicksave). */
     private async quicksaveRun(): Promise<void> {
+        if (this.run.isTutorial?.()) return;
         const def = this.run.dungeon();
         if (!def) return;
         const isPit = this.run.isPit();
@@ -10306,7 +10450,7 @@ export class DungeonScene extends BaseScene {
     }
 
     private beginFloorEntry(floor: number): void {
-        if (this.run.isDojo()) return;
+        if (this.run.isDojo() || this.run.isTutorial?.()) return;
         this.floorEntry.begin(
             this.run.dungeon()?.displayName ?? this.currentMapName,
             floor,
@@ -10333,7 +10477,7 @@ export class DungeonScene extends BaseScene {
         // would make walking into a dungeon the odd one out.
         this.playArrivalColumns();
         // A dojo bout is one mat, not a depth — nothing to announce.
-        if (this.dojoArena || this.run.dojoBout()) return;
+        if (this.dojoArena || this.run.dojoBout() || this.run.isTutorial?.()) return;
         EventBus.emit(AppEvents.FLOOR_CARD, {
             dungeonName: this.run.dungeon()?.displayName ?? this.currentMapName,
             floor: this.builtFloorNumber,
@@ -10896,7 +11040,7 @@ export class DungeonScene extends BaseScene {
             !this.run.isActive() ||
             this.run.isPit() ||
             this.run.isRaid() ||
-            this.run.isDojo()
+            this.run.isDojo() || this.run.isTutorial?.()
         ) {
             return;
         }
@@ -11827,6 +11971,7 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.clearTutorialCoach();
         this.bossChoiceAbort?.abort();
         this.bossChoiceAbort = undefined;
         this.unregisterUnstuck?.();
