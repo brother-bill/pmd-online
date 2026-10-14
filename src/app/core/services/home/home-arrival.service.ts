@@ -14,6 +14,8 @@ export class HomeArrivalService {
     private readonly story = inject(StoryStateService);
 
     async coldStartAtHome(): Promise<boolean> {
+        // A persisted welcome does not manufacture a plot in an imported or repaired save.
+        if ((await this.save.getHome()).tier === undefined) return false;
         await this.progress.whenLoaded();
         const snapshot = buildGateSnapshot({
             profile: await this.save.getProfile(),
