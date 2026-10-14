@@ -1549,6 +1549,8 @@ export class TestApiService {
                 if (!isDevMode() && !environment.debugHooks) return false;
                 const { ZONE_REGISTRY } = await import('../../../shared/config/zone-registry');
                 if (!ZONE_REGISTRY.some(row => row.slug === slug)) return false;
+                const { zoneMapAvailable } = await import('../../scenes/zone/zone-content');
+                if (!await zoneMapAvailable(slug)) return false;
                 const scene = this.scenes.getCurrentScene() as BaseScene | undefined;
                 if (!scene?.transitionTo) return false;
                 const { ZoneScene } = await import('../../scenes/zone/zone.scene');

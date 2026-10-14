@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parsePresence } from '../../../shared/lib/multiplayer/parse';
 import { peersInZone } from './zone-presence';
+import { PartySessionService } from '../../services/party/party-session.service';
 
 const wire = {
     name: 'Team', species: 'Pikachu', badge: '', floor: 0,
@@ -13,6 +14,21 @@ describe('zone presence', () => {
         expect(parsePresence({ ...wire, zoneId: undefined })).not.toBeNull();
         expect(parsePresence({ ...wire, zoneId: 3 })).toBeNull();
         expect(parsePresence({ ...wire, zoneId: 'x'.repeat(129) })).toBeNull();
+    });
+
+    it('publishes zone identity and clears it on departure without changing the room', () => {
+        const sceneStatus = {
+            localStatus: { ...wire, accessories: '', zoneId: '' },
+            localPresenceRevision: { update: vi.fn() },
+            broadcastPresence: vi.fn(), syncWorldRoom: vi.fn(),
+        };
+        PartySessionService.prototype.updateLocalStatus.call(sceneStatus as unknown as PartySessionService,
+            { location: 'zone', zoneId: 'fixture-zone' });
+        expect(sceneStatus.localStatus.zoneId).toBe('fixture-zone');
+        PartySessionService.prototype.updateLocalStatus.call(sceneStatus as unknown as PartySessionService,
+            { location: 'hub' });
+        expect(sceneStatus.localStatus.zoneId).toBe('');
+        expect(sceneStatus.broadcastPresence).toHaveBeenCalledTimes(2);
     });
 
     it('renders only peers that explicitly stand in this zone', () => {

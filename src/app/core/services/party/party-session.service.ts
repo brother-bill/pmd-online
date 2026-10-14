@@ -237,6 +237,8 @@ export interface PeerPresence {
     /** Rank tier 1..10; absent on older peers (see `badge`). */
     rankTier?: number;
     location?: PresenceLocation;
+    /** Party-only painting identity; absent on older peers and outside zones. */
+    zoneId?: string;
     /**
      * Which plot this peer is standing on (doc 22 §6.1) — the OWNER's peer
      * id, so a player at home reports their own `selfId` and a visitor
@@ -369,6 +371,7 @@ interface PresencePayload {
     rankTier: number;
     accessories: string;
     location: PresenceLocation;
+    zoneId: string;
     /** Whose plot this peer is on ('' = none) — see PeerPresence.homeOwner. */
     homeOwner: string;
     homeRoom: string;
@@ -645,6 +648,7 @@ export class PartySessionService {
         badge: RANK_TIERS[0].badge.glyph,
         rankTier: RANK_TIERS[0].tier,
         location: 'hub',
+        zoneId: '',
         homeOwner: '',
         homeRoom: '',
         floor: 0,
@@ -2122,6 +2126,7 @@ export class PartySessionService {
                 PresencePayload,
                 | 'accessories'
                 | 'location'
+                | 'zoneId'
                 | 'homeOwner'
                 | 'homeRoom'
                 | 'floor'
@@ -2153,6 +2158,7 @@ export class PartySessionService {
             if (value !== undefined) next[key] = value;
         }
         next.accessories = parseAccessoryIds(next.accessories).join(',');
+        if (next.location !== 'zone') next.zoneId = '';
         // Leaving a run: the dungeon's last HP beat (possibly 0 after a
         // faint) and its statuses do not follow us into town, where the
         // leader is whole again — the same numbers the identity carries.

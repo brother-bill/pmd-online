@@ -119,6 +119,7 @@ describe('scene registry — where the Tab menu lives', () => {
             Scenes.Restaurant,
             Scenes.Plot,
             Scenes.HomeRoom,
+            Scenes.Zone,
         ];
         for (const key of townSide) expect(sceneHasHubMenu(key), key).toBe(true);
         const declared = SCENE_REGISTRY.filter(entry => entry.hubMenu).map(e => e.key);
@@ -175,6 +176,7 @@ describe('scene registry — where Escape opens the Tab menu', () => {
         const opens: readonly Scenes[] = [
             Scenes.HubWorld,
             Scenes.HomeRoom,
+            Scenes.Zone,
             Scenes.Plot,
             Scenes.DistrictNorth,
             Scenes.DistrictSouth,
