@@ -1,0 +1,195 @@
+# 61 — Zone ambience implementation contract
+
+Zone ambience augments the native painting with masked water animation and sparse
+biome particles. It is cosmetic, local and service-free. It changes no collision,
+movement, save data or multiplayer state. The app-local API is
+`src/app/shared/lib/zones/zone-ambience-contract.ts`; all shared defaults and
+resource caps live in `BALANCE.zoneAmbience`. This is implementation guidance.
+
+## Sidecar schema (version 1)
+
+Store authored JSON at `public/zone-ambience/<slug>.json`, served locally as
+`zone-ambience/<slug>.json`. The file's `slug` must equal the selected zone's
+registry slug. Neither the registry nor the zone manifest carries ambience data.
+Version changes require a new parser branch; unknown versions fail closed.
+
+```json
+{
+  "version": 1,
+  "slug": "example-lake",
+  "painting": { "width": 320, "height": 240 },
+  "water": [
+    {
+      "id": "lake",
+      "kind": "still",
+      "outline": [{"x":20,"y":100},{"x":300,"y":100},{"x":300,"y":230},{"x":20,"y":230}],
+      "holes": [[{"x":140,"y":130},{"x":170,"y":130},{"x":170,"y":160},{"x":140,"y":160}]],
+      "shoreFoam": true
+    },
+    {
+      "id": "inlet",
+      "kind": "flowing",
+      "outline": [{"x":20,"y":80},{"x":60,"y":80},{"x":60,"y":130},{"x":20,"y":130}],
+      "direction": {"x":0,"y":1},
+      "speed": 8
+    },
+    {
+      "id": "waterfall",
+      "kind": "falling",
+      "outline": [{"x":20,"y":30},{"x":60,"y":30},{"x":60,"y":100},{"x":20,"y":100}],
+      "height": 70,
+      "footBand": [{"x":20,"y":90},{"x":60,"y":90},{"x":60,"y":100},{"x":20,"y":100}],
+      "spray": true
+    }
+  ],
+  "biome": "forest"
+}
+```
+
+`painting` contains positive integer native image dimensions. `water` is required,
+but may be empty for a biome-only sidecar. Each region has a unique, stable,
+lowercase kebab-case `id`, a `kind`, a simple polygon `outline`, optional polygon
+`holes`, and optional boolean `shoreFoam` (absent means off). Rings are open arrays
+of `{x,y}`: do not repeat the first vertex. Either winding and fractional
+coordinates are supported. Every ring has at least three vertices, nonzero area,
+no duplicate adjacent vertices, no doubled-back edges and no self-intersections.
+
+- `still` needs no additional data.
+- `flowing` requires a finite nonzero `direction` vector and a finite positive
+  `speed` in native pixels/second. Normalize the vector in the renderer: vector
+  magnitude must not multiply authored speed. Divide components by their largest
+  absolute component before computing the norm, so any finite nonzero vector
+  remains normalizable without overflow or underflow.
+- `falling` requires finite positive `height` in native pixels and a `footBand`
+  polygon. Motion is always downward (+y); there is no falling direction field.
+  The foot band is authored at the foot of the fall, wholly inside its water mask
+  (outline boundaries permitted). Optional boolean `spray` defaults off.
+  Height describes the fall's visual travel, not collision or an inferred image
+  feature; it does not have to equal the outline's bounding-box height.
+
+Holes are strictly inside the outline, mutually disjoint and non-nested. They
+protect islands, banks and foreground objects. A foot band cannot cross, touch or
+enclose a hole. The parser checks entire edges against concave outlines, not just
+vertex containment. All polygon vertices must lie in `[0,width] × [0,height]`;
+the right/bottom boundary is allowed but contains no sample beyond the image.
+
+`biome` may be `forest`, `ice`, `desert`, `swamp`, `volcano`, `cave`, `plains`,
+`beach`, or `false`. Absence asks the biome implementation to infer from existing
+zone tags; `false` disables biome effects without disabling water. An override
+selects the matching `BALANCE.zoneAmbience.biome` preset. Inference uses the first
+matching tag in this fixed order: volcano, ice, swamp, forest, desert, beach,
+cave, plains; no match means no particles. Defaults map those to embers, snow,
+fireflies, leaves, dust, none, none, none respectively. Neither rates nor particle
+counts are authored in JSON.
+
+## Parsing and coordinates
+
+Use `parseZoneAmbienceSpec(unknown, expectedSlug, actualImageDimensions)` before
+mounting anything. The optional image argument allows early validation before
+image loading; mounting still requires validation against the loaded image's
+native dimensions. A mismatch rejects the entire sidecar. All coordinates refer
+to the original painting/world pixel plane, before camera zoom, CSS transforms,
+UI magnification or device pixel ratio. Position ambience at the painting's world
+origin; never multiply geometry or speed by `zoneZoom`.
+
+The v1 unknown-fields policy is strict rejection at every object level, including
+points and discriminated region fields. Unknown kinds, versions, non-finite
+numbers, invalid geometry and duplicate ids also reject the entire file. The
+parser returns a fresh copy or `null`; it never returns partial success. The
+current bounds are 32 regions, 64 vertices per polygon, eight holes per region,
+and 512 total vertices including holes and foot bands. Painting dimensions are
+capped at 4096 per axis and 4,194,304 pixels. The source of truth for limits is
+`BALANCE.zoneAmbience.limits`, not these recorded values.
+
+A missing file, failed request, malformed JSON, `null` parse result or mismatched
+image leaves the original painting intact. Loading and parsing belong in the
+consumer, not this pure contract. Do not hide, replace or partially animate the
+painting during loading. Sidecar URLs use validated registry slugs; no user path
+is accepted.
+
+## Masks, precedence and rendering
+
+`orderZoneWaterRegions` returns a new stable ordering: still first, then flowing,
+then falling. Higher precedence owns an overlapping water pixel; equal kinds
+use authored array order, with the later region winning. Build each region mask
+as outline minus holes, then subtract higher-priority masks from lower-priority
+masks before compositing. A hole excludes its own region; it does not erase
+another region. Authors should repeat an object-protection hole in every region
+covering that object. Foam, foot bands and spray must respect the effective mask
+and protected holes. Foam is drawn inward from both exterior and hole shores;
+never paint a bright contour over dry ground.
+
+Water should use bounded, reusable frame atlases or masked texture overlays with
+native-pixel sampling, subtle phase variation and lighting-composed tint. Keep
+the underlying painting visible. Still water uses slow ripples; flowing water
+advects phase along the normalized vector at authored speed; falls advect
+vertically with a separate foot-band highlight and optional spray. Particle
+emitters are bounded pools. Biomes use sparse presets rather than screen-filling
+weather. The two implementations consume the existing balance section without
+requiring another edit there: rates, wavelengths, amplitudes, opacities, frames,
+shore width, spray/biome counts, lifetimes, size, velocity and gravity are already
+centralized. Authored speed, flow vector, height and geometry remain region data.
+
+Caps apply to the combined visit, not independently to every region or renderer:
+at most eight textures, 128 particles and 32 MiB retained derived resources;
+atlas dimensions/pixels are bounded separately. Charge retained CPU and GPU
+copies at `retainedBytesPerPixel` and sum every atlas frame's storage. A whole
+painting fitting the cap does not imply a multi-frame atlas fits it. Release
+scratch canvases/readbacks after baking. If allocations would exceed a cap,
+leave the native painting visible and record a diagnostic; never allocate first
+and check afterward. No mandatory shader, render backend or Phaser object type
+is part of the JSON schema.
+
+## Shared renderer lifecycle
+
+Water and biome factories receive `ZoneAmbienceDependencies`, plus their own
+Phaser scene/resources outside the data shape. Dependencies are getters/callbacks:
+
+- `isVisitValid()` fences asynchronous sidecar loads, atlas construction and
+  mounting. Check after every await and before every mutation. A stale visit
+  releases its resources and resolves readiness false.
+- `reducedMotion()` reads the effective current preference, including game
+  settings. Read during updates and resume; do not capture only its initial value.
+- `lightingFrame()` reads the current composed outdoor lighting frame.
+- Optional `registerLighting(target)` returns an existing lighting registration;
+  destroy that registration with its associated object. Without registration,
+  compose tint from the getter. Do not double-apply lighting or grade a previous
+  frame's already-graded tint.
+
+Both implement `ZoneAmbienceRenderer`: `ready` resolves a boolean without
+rejecting, `update(deltaMs)`, `suspend()`, `resume()`, `destroy()`, and
+`diagnostics()`. Readiness means resources have mounted for the current visit;
+failure, destruction before mounting or stale work resolves false. Suspension
+may occur during loading: a suspended renderer must not start animation when
+loading completes. Already-resolved readiness remains settled after destruction.
+
+Ignore negative/non-finite deltas; clamp positive deltas to
+`BALANCE.zoneAmbience.maxDeltaMs`. Suspended renderers do no phase/particle work.
+Resume only if the visit remains valid, without accumulating suspended elapsed
+time. Reduced motion uses frame zero/static water accents and suppresses spray
+and moving biome particles; switching it on removes existing moving particles.
+Lighting may continue updating static accents. `destroy()` is idempotent,
+cancels pending work, releases all owned objects/listeners/resources and lighting
+registrations, and makes subsequent update/suspend/resume calls harmless.
+Diagnostics returns a fresh snapshot and copied issues array, covering lifecycle
+state, mounted region/particle/texture counts and retained bytes. Never expose
+an emitter or mutable renderer collection through diagnostics.
+
+## Downstream authoring workflow
+
+1. Select the existing zone slug and inspect its native painting dimensions.
+   Work in those pixels in an image/polygon editor, regardless of in-game zoom.
+2. Trace visible water into simple polygons. Assign stable region ids, protect
+   islands/foreground art with holes, and add directional flow only where the
+   painting supports it. Trace the waterfall foot band explicitly; choose foam
+   and spray sparingly. Split complex polygons rather than exceeding the limits.
+3. Save the versioned sidecar under the slug path. Run the shared parser with
+   the image dimensions in the authoring validator. Treat any error as rejection
+   of the whole asset; fix it rather than dropping a bad region.
+4. Preview native-scale and zoomed rendering, overlaps, holes, lighting changes,
+   live reduced-motion changes and resource diagnostics. Test rapid zone changes
+   and leaving during load; no object from the previous visit may mount later.
+5. Ship sidecars and consumer wiring in their respective leased lanes. No zone
+   registry generation, shared wire-contract edit, migration or OpenAPI step is
+   required. Renderer tests should cover visit invalidation, suspension during
+   loading, allocation failure, copied diagnostics and repeated destruction.
