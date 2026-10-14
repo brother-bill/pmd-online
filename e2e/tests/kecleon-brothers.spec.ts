@@ -49,9 +49,12 @@ const ROAD_Y = 300;
  * Where the register is approached from: the counter Chansey stands behind is
  * a collider whose bottom edge is y 288 once W1 traced the square's hitboxes
  * off the painting, so the walkable ground in front of her starts there — 28px
- * from the anchor, well inside the radius.
+ * from the anchor, well inside the radius. Finish the horizontal road leg
+ * first: a diagonal from its western corner reaches the
+ * counter’s side before it can cross to the frontage. Then lean north until
+ * the real counter wall stops the walker.
  */
-const REGISTER_FRONT = { x: 773, y: 288 };
+const REGISTER_ROAD = { x: 773, y: ROAD_Y };
 
 /** The square's live station points and the prompt it resolved this frame. */
 function hubStations(page: Page): Promise<{
@@ -192,12 +195,16 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         // Down onto the road that runs along the square's south side, east
         // along it, then up to the counter. Legs rather than one call so a
         // failure names the stretch that broke.
-        const at = await walkRoute(page, [
+        await walkRoute(page, [
             { point: { x: 300, y: ROAD_Y }, label: 'down to the south road', tolerance: 24 },
             { point: { x: 520, y: ROAD_Y }, label: 'east past the crossroads', tolerance: 32 },
             { point: { x: 740, y: ROAD_Y }, label: 'east to the register', tolerance: 32 },
-            { point: REGISTER_FRONT, label: 'up to Chansey’s counter', tolerance: 24 },
+            { point: REGISTER_ROAD, label: 'south of Chansey’s counter', tolerance: 16 },
         ]);
+        const at = await leanInto(page, 'ArrowUp', 'Chansey’s counter front wall');
+        expect(at.x, 'the walker reached the counter frontage').toBeGreaterThan(744 + 8);
+        expect(at.x, 'the walker stayed in front of the counter').toBeLessThan(800 - 8);
+        expect(at.y, 'the walker stopped on the counter’s south edge').toBe(288);
         expect(Math.hypot(at.x - team!.x, at.y - team!.y)).toBeLessThan(STATION_RADIUS);
         await expect
             .poll(async () => (await hubStations(page)).prompt, { timeout: 20_000 })
