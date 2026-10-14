@@ -18,7 +18,8 @@ import type { RoomLayout } from '../../../shared/lib/home/placement';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
-import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
+import { HomeDirectoryPageSchema, VisitHomeResponseSchema } from '@singularity/pmd-contracts';
+import type { PlayerCard, HomeDirectoryEntry as CanonicalHomeDirectoryEntry } from '@singularity/pmd-contracts';
 
 /**
  * Async home visiting — the account layer (design doc 22 §6.2, T2c).
@@ -44,6 +45,8 @@ export interface HomeDirectoryEntry {
      */
     key: string;
     kind: 'account' | 'model';
+    /** Validated account metadata; authored neighbours have no account. */
+    owner?: Readonly<PlayerCard>;
     teamName: string;
     leaderSpecies: string;
     /** Rank badge glyph — never the only carrier of meaning (WCAG 1.4.1). */
@@ -62,13 +65,17 @@ export interface HomeDirectoryPage {
     /** Next page token, or null at the end. Model rows are never paged. */
     cursor: string | null;
     source: 'server' | 'local';
+    hasMore?: boolean;
+}
+
+export interface HomeVisitResult {
+    snapshot: HomeSnapshot;
+    owner: Readonly<PlayerCard>;
 }
 
 /**
- * Friend-scoped browsing needs `pmd_friend` and the doc 19 §4 friend-code
- * routes, which do not exist yet. The Friends tab is DATA-driven off this
- * flag, so the day those routes land the tab appears by flipping it — and
- * until then it is hidden rather than shown broken.
+ * Friends-tab activation belongs to the final UI integration. Accepted
+ * friends come from FriendsService, never from the public home directory.
  */
 export const HOME_FRIENDS_AVAILABLE = false;
 
@@ -217,10 +224,11 @@ export class HomeService {
      * quiet false. A private home is simply never uploaded (doc 22 §6.2).
      */
     async publishNow(): Promise<boolean> {
+        const accountVersion = this.auth.accountVersion;
         const token = await this.auth.getValidAccessToken();
-        if (!token) return false;
+        if (!token || accountVersion !== this.auth.accountVersion) return false;
         const snapshot = await this.buildMine();
-        if (!snapshot || snapshot.visibility === 'private') return false;
+        if (!snapshot || snapshot.visibility === 'private' || accountVersion !== this.auth.accountVersion) return false;
         try {
             const res = await fetch(this.apiUrl('/pmd/homes/mine'), {
                 method: 'PUT',
@@ -233,6 +241,7 @@ export class HomeService {
                     visibility: snapshot.visibility,
                 }),
             });
+            if (accountVersion !== this.auth.accountVersion) return false;
             if (res.ok) this.lastPublishAt = Date.now();
             return res.ok;
         } catch {
@@ -243,14 +252,15 @@ export class HomeService {
 
     /** `DELETE /pmd/homes/mine` — take the copy down. Best-effort. */
     async goPrivate(): Promise<boolean> {
+        const accountVersion = this.auth.accountVersion;
         const token = await this.auth.getValidAccessToken();
-        if (!token) return false;
+        if (!token || accountVersion !== this.auth.accountVersion) return false;
         try {
             const res = await fetch(this.apiUrl('/pmd/homes/mine'), {
                 method: 'DELETE',
                 headers: { Authorization: `Bearer ${token}` },
             });
-            return res.ok;
+            return accountVersion === this.auth.accountVersion && res.ok;
         } catch {
             return false;
         }
@@ -271,6 +281,7 @@ export class HomeService {
         const offline: HomeDirectoryPage = {
             entries: models,
             cursor: null,
+            hasMore: false,
             source: 'local',
         };
         try {
@@ -279,25 +290,17 @@ export class HomeService {
             });
             if (cursor) params.set('cursor', cursor);
             const res = await fetch(this.apiUrl(`/pmd/homes?${params}`), {
-                headers: await this.optionalAuthHeaders(),
+                headers: {},
             });
             if (!res.ok) {
                 this.lastDirectory.set(offline);
                 return offline;
             }
-            const body = (await res.json()) as {
-                homes?: unknown[];
-                nextCursor?: string | null;
-            };
-            const entries = [
-                ...(Array.isArray(body.homes) ? body.homes : [])
-                    .map(row => toDirectoryEntry(row))
-                    .filter((row): row is HomeDirectoryEntry => row !== null),
-                ...models,
-            ];
+            const body = HomeDirectoryPageSchema.parse(await res.json());
             const page: HomeDirectoryPage = {
-                entries,
-                cursor: typeof body.nextCursor === 'string' ? body.nextCursor : null,
+                entries: [...body.items.map(toDirectoryEntry), ...models],
+                cursor: body.nextCursor,
+                hasMore: body.hasMore,
                 source: 'server',
             };
             this.lastDirectory.set(page);
@@ -315,46 +318,47 @@ export class HomeService {
      * payload that does not survive sanitising.
      */
     async fetchHome(userId: string): Promise<HomeSnapshot | null> {
+        return (await this.fetchVisitHome(userId))?.snapshot ?? null;
+    }
+
+    /** Keep account identity outside the sanitised, render-only layout. */
+    async fetchVisitHome(userId: string): Promise<HomeVisitResult | null> {
+        const accountVersion = this.auth.accountVersion;
         try {
+            const token = await this.auth.getValidAccessToken().catch(() => null);
+            if (accountVersion !== this.auth.accountVersion) return null;
             const res = await fetch(
                 this.apiUrl(`/pmd/homes/${encodeURIComponent(userId)}`),
-                { headers: await this.optionalAuthHeaders() },
+                { headers: token ? { Authorization: `Bearer ${token}` } : {} },
             );
-            if (!res.ok) return null;
-            const body = (await res.json()) as { layout?: unknown };
-            return sanitizeHomeSnapshot(body?.layout ?? body);
+            if (!res.ok || accountVersion !== this.auth.accountVersion) return null;
+            const body = await res.json() as { owner?: unknown; layout?: unknown };
+            if (accountVersion !== this.auth.accountVersion) return null;
+            // Parse the canonical owner separately: the layout must retain its
+            // client-authored room dimensions until the snapshot sanitiser reads it.
+            const owner = VisitHomeResponseSchema.shape.owner.safeParse(body?.owner);
+            const snapshot = sanitizeHomeSnapshot(body?.layout);
+            if (!owner.success || String(owner.data.userId) !== userId || !snapshot) return null;
+            return { snapshot, owner: Object.freeze(owner.data) };
         } catch {
             return null;
         }
     }
-
-    /**
-     * A token when we have one, nothing when we do not. The reads are
-     * `@Public()`, so a guest gets the public rows and a signed-in caller
-     * additionally gets the friends-only ones — same request either way.
-     */
-    private async optionalAuthHeaders(): Promise<Record<string, string>> {
-        const token = await this.auth.getValidAccessToken().catch(() => null);
-        return token ? { Authorization: `Bearer ${token}` } : {};
-    }
 }
 
-/** One server row → a card, or null if it is not shaped like one. */
-function toDirectoryEntry(row: unknown): HomeDirectoryEntry | null {
-    if (typeof row !== 'object' || row === null) return null;
-    const raw = row as Record<string, unknown>;
-    const userId = typeof raw['userId'] === 'string' ? raw['userId'] : '';
-    if (!userId) return null;
+/** One validated canonical server row → the current directory render fields. */
+function toDirectoryEntry(row: CanonicalHomeDirectoryEntry): HomeDirectoryEntry {
+    const owner = Object.freeze(row.owner);
     return {
-        key: `async:${userId}`,
+        key: `async:${owner.userId}`,
         kind: 'account',
-        teamName: typeof raw['teamName'] === 'string' ? raw['teamName'] : DEFAULT_TEAM_NAME,
-        leaderSpecies:
-            typeof raw['leaderSpecies'] === 'string' ? raw['leaderSpecies'] : 'Unknown',
-        badge: typeof raw['badge'] === 'string' ? raw['badge'] : RANK_TIERS[0].badge.glyph,
-        rankTier: typeof raw['rankTier'] === 'number' ? raw['rankTier'] : 0,
-        tier: typeof raw['tier'] === 'number' ? raw['tier'] : 0,
-        updatedAt: typeof raw['updatedAt'] === 'string' ? raw['updatedAt'] : '',
+        owner,
+        teamName: owner.teamName || owner.alias,
+        leaderSpecies: owner.leaderSpecies ?? owner.aliasAvatar,
+        badge: (RANK_TIERS.find(rank => rank.tier === owner.rankTier) ?? RANK_TIERS[0]).badge.glyph,
+        rankTier: owner.rankTier,
+        tier: row.tier,
+        updatedAt: row.updatedAt,
     };
 }
 

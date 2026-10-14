@@ -16,6 +16,7 @@ import { SaveService } from '../save/save.service';
  */
 
 class FakeAuth {
+    accountVersion = 0;
     token: string | null = null;
     async getValidAccessToken(): Promise<string | null> {
         return this.token;
@@ -64,6 +65,8 @@ class FakeResidents {
         return this.entries as never;
     }
 }
+
+const owner = { userId: 42, teamName: 'Real Team', alias: 'Brave Charizard #42', aliasAvatar: 'Charizard', leaderSpecies: 'Totodile', rankTier: 3 };
 
 /** A fetch that is not there — the airplane-mode case. */
 const offlineFetch = () => Promise.reject(new TypeError('Failed to fetch'));
@@ -154,17 +157,15 @@ describe('HomeService (doc 22 §6.2)', () => {
         it('carries the model homes even when the server answers', async () => {
             fetchSpy.mockResolvedValue(
                 jsonResponse({
-                    homes: [
+                    items: [
                         {
-                            userId: 'u1',
-                            teamName: 'Real Team',
-                            leaderSpecies: 'Totodile',
-                            badge: '🥇',
+                            owner,
                             tier: 3,
                             updatedAt: '2026-09-08T00:00:00.000Z',
                         },
                     ],
                     nextCursor: 'c2',
+                    hasMore: true,
                 }),
             );
 
@@ -172,8 +173,12 @@ describe('HomeService (doc 22 §6.2)', () => {
 
             expect(page.source).toBe('server');
             expect(page.cursor).toBe('c2');
+            expect(page.hasMore).toBe(true);
             expect(page.entries[0]).toMatchObject({
-                key: 'async:u1',
+                key: 'async:42',
+                owner,
+                leaderSpecies: 'Totodile',
+                rankTier: 3,
                 kind: 'account',
                 teamName: 'Real Team',
             });
@@ -184,33 +189,44 @@ describe('HomeService (doc 22 §6.2)', () => {
             );
         });
 
-        it('drops server rows that are not shaped like a card', async () => {
+        it('rejects a page with malformed canonical cards', async () => {
             fetchSpy.mockResolvedValue(
-                jsonResponse({ homes: [null, 42, {}, { userId: 'ok' }] }),
+                jsonResponse({ items: [null, 42, {}, { userId: 'ok' }], nextCursor: null, hasMore: false }),
             );
             const page = await service.directory();
-            expect(page.entries.filter(e => e.kind === 'account')).toHaveLength(1);
+            expect(page.entries.filter(e => e.kind === 'account')).toHaveLength(0);
+            expect(page.source).toBe('local');
+        });
+
+        it('uses the alias and avatar when the owner has no synced team or leader', async () => {
+            const unsynced = { ...owner, teamName: '', leaderSpecies: null };
+            fetchSpy.mockResolvedValue(jsonResponse({ items: [{ owner: unsynced, tier: 1, updatedAt: '' }], nextCursor: null, hasMore: false }));
+            const page = await service.directory();
+            expect(page.entries[0]).toMatchObject({ teamName: owner.alias, leaderSpecies: owner.aliasAvatar, owner: unsynced });
+            expect(page.entries.filter(entry => entry.kind === 'model').every(entry => entry.owner === undefined)).toBe(true);
         });
 
         it('does not repeat the model homes on later pages', async () => {
-            fetchSpy.mockResolvedValue(jsonResponse({ homes: [], nextCursor: null }));
+            fetchSpy.mockResolvedValue(jsonResponse({ items: [], nextCursor: null, hasMore: false }));
             const page = await service.directory('c2');
             expect(page.entries).toHaveLength(0);
+            expect(page.source).toBe('server');
+            expect(fetchSpy.mock.calls[0][0]).toContain('cursor=c2');
         });
 
         it('browses as a guest, with no Authorization header', async () => {
-            fetchSpy.mockResolvedValue(jsonResponse({ homes: [] }));
+            fetchSpy.mockResolvedValue(jsonResponse({ items: [], nextCursor: null, hasMore: false }));
             await service.directory();
             const init = fetchSpy.mock.calls[0][1] as RequestInit;
             expect((init.headers as Record<string, string>)['Authorization']).toBeUndefined();
         });
 
-        it('sends the token when there is one (friends-only rows)', async () => {
+        it('keeps the public directory public-only even when signed in', async () => {
             auth.token = 'abc';
-            fetchSpy.mockResolvedValue(jsonResponse({ homes: [] }));
+            fetchSpy.mockResolvedValue(jsonResponse({ items: [], nextCursor: null, hasMore: false }));
             await service.directory();
             const init = fetchSpy.mock.calls[0][1] as RequestInit;
-            expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer abc');
+            expect((init.headers as Record<string, string>)['Authorization']).toBeUndefined();
         });
     });
 
@@ -228,6 +244,7 @@ describe('HomeService (doc 22 §6.2)', () => {
         it('sanitises what the server sends', async () => {
             fetchSpy.mockResolvedValue(
                 jsonResponse({
+                    owner,
                     layout: {
                         tier: 1,
                         rooms: [
@@ -246,9 +263,58 @@ describe('HomeService (doc 22 §6.2)', () => {
                 }),
             );
 
-            const home = await service.fetchHome('u1');
+            const result = await service.fetchVisitHome('42');
+            expect(result!.owner).toEqual(owner);
+            expect(Object.isFrozen(result!.owner)).toBe(true);
+            const home = result!.snapshot;
             expect(home!.teamName).toBe('Server Team');
             expect(home!.rooms[0].placed.map(p => p.furnitureId)).toEqual(['chest']);
+        });
+
+        it('fetches friends-only homes with a bearer and keeps 404 unavailable', async () => {
+            auth.token = 'friend-token';
+            fetchSpy.mockResolvedValue(jsonResponse({}, false, 404));
+            expect(await service.fetchVisitHome(String(owner.userId))).toBeNull();
+            expect(fetchSpy.mock.calls[0][0]).toContain('/pmd/homes/42');
+            expect(fetchSpy.mock.calls[0][1].headers).toEqual({ Authorization: 'Bearer friend-token' });
+        });
+
+        it('does not send an old token after account replacement during token lookup', async () => {
+            vi.spyOn(auth, 'getValidAccessToken').mockImplementation(async () => {
+                auth.accountVersion++;
+                return 'old-token';
+            });
+            expect(await service.fetchVisitHome('42')).toBeNull();
+            expect(fetchSpy).not.toHaveBeenCalled();
+        });
+
+        it('rejects a result after account replacement during the response', async () => {
+            fetchSpy.mockImplementation(async () => {
+                auth.accountVersion++;
+                return jsonResponse({ owner, layout: MODEL_HOMES[0].snapshot });
+            });
+            expect(await service.fetchVisitHome('42')).toBeNull();
+        });
+
+        it('allows guests to visit public homes without credentials', async () => {
+            fetchSpy.mockResolvedValue(jsonResponse({ owner, layout: MODEL_HOMES[0].snapshot }));
+            expect((await service.fetchVisitHome('42'))!.owner).toEqual(owner);
+            expect(fetchSpy.mock.calls[0][1].headers).toEqual({});
+        });
+
+        it('rejects an invalid or mismatched owner instead of trusting layout metadata', async () => {
+            for (const invalid of [{ ...owner, userId: '42' }, { ...owner, userId: 43 }, undefined]) {
+                fetchSpy.mockResolvedValue(jsonResponse({ owner: invalid, layout: MODEL_HOMES[0].snapshot }));
+                expect(await service.fetchVisitHome('42')).toBeNull();
+            }
+        });
+
+        it('rejects a late body from the previous account', async () => {
+            fetchSpy.mockResolvedValue({ ok: true, json: async () => {
+                auth.accountVersion++;
+                return { owner, layout: MODEL_HOMES[0].snapshot };
+            } } as Response);
+            expect(await service.fetchVisitHome('42')).toBeNull();
         });
 
         it('url-encodes the id', async () => {
@@ -344,6 +410,16 @@ describe('HomeService (doc 22 §6.2)', () => {
             } finally {
                 vi.useRealTimers();
             }
+        });
+
+        it('does not publish a layout under a replaced account token', async () => {
+            auth.token = 'old-token';
+            vi.spyOn(service, 'buildMine').mockImplementation(async () => {
+                auth.accountVersion++;
+                return MODEL_HOMES[0].snapshot;
+            });
+            expect(await service.publishNow()).toBe(false);
+            expect(fetchSpy).not.toHaveBeenCalled();
         });
 
         it('going private saves locally and asks the server to forget', async () => {
