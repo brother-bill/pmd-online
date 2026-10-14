@@ -101,7 +101,7 @@ describe('the boss-encounter table', () => {
     });
 
     it('plays the template on the first visit wherever the table names no scene', () => {
-        const bespoke = new Set(['tiny-woods', 'western-cave', 'surrounded-sea']);
+        const bespoke = new Set(['tiny-woods', 'frosty-forest', 'western-cave', 'buried-relic', 'surrounded-sea']);
         for (const def of DUNGEON_REGISTRY.filter(d => !bespoke.has(d.id))) {
             expect(bossEncounter(def.id).first, def.id).toBe(GUARDIAN_TEMPLATE);
         }
@@ -129,7 +129,7 @@ describe('first or revisit', () => {
     });
 
     it('forces the template for a raid or the pit, whose id is borrowed', () => {
-        for (const id of ['tiny-woods', 'western-cave', 'surrounded-sea', 'sky-tower']) {
+        for (const id of ['tiny-woods', 'western-cave', 'buried-relic', 'surrounded-sea', 'sky-tower']) {
             for (const visit of ['first', 'revisit'] as const) {
                 expect(bossEncounterScript(id, visit, { storyGuardian: false })).toBe(GUARDIAN_TEMPLATE);
             }
@@ -173,7 +173,7 @@ describe("Bidoof's first battle is the template", () => {
     });
 
     it('is the only guardian whose template outro carries the choice', async () => {
-        const lines = await linesOf(bossEncounter('frosty-forest').first.outro, 'frosty-forest');
+        const lines = await linesOf(bossEncounter('mt-thunder').first.outro, 'mt-thunder');
         expect(lines).not.toContain(BIDOOF_SAVINGS_CHOICE_ID);
         expect(lines).toContain('story.guardian.chest.4');
     });

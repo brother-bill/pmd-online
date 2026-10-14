@@ -1630,6 +1630,19 @@
                     "2": "…Day nineteen, by the way. I keep count. …No reason. Let's go home."
                 }
             },
+            "articuno": {
+                "braced": "Easy. I think this is where we fight.",
+                "decline": "Please do not. I have just swept the path, and I would like it to stay swept.",
+                "grudge": "Zapdos leaves scorch marks. Moltres calls those scorch marks an improvement.",
+                "ask": "Then which way do we go?",
+                "route": {
+                    "both": "Visit Mt. Thunder and Mt. Blaze. Once you have cleared both, the Sealed Coast is open to you.",
+                    "thunder": "Mt. Blaze is behind you. Clear Mt. Thunder, and the Sealed Coast is open to you.",
+                    "blaze": "Mt. Thunder is behind you. Clear Mt. Blaze, and the Sealed Coast is open to you.",
+                    "coast": "You have cleared both mountains. The Sealed Coast is open to you."
+                },
+                "follow": "Come along. I will show you the path out. Walk behind me, please."
+            },
             "bidoof": {
                 "savings": "Take Bidoof's life savings?",
                 "savings-opt": {
@@ -1643,6 +1656,72 @@
                     "refuse": {
                         "1": "You REFUSE? Then I shall INVEST it!",
                         "2": "You will not regret this, business associate. The returns will be LEGENDARY."
+                    }
+                }
+            },
+            "mew": {
+                "intro": {
+                    "1": "An exam! Three questions. Much less sweeping up afterward.",
+                    "2": "My serious cousin in the cave prefers the other kind of examination. I like choices."
+                },
+                "offer": {
+                    "prompt": "Quiz or fight? Let everyone have a say.",
+                    "quiz": "Take the quiz",
+                    "fight": "Fight"
+                },
+                "right": "Right! You kept that one.",
+                "wrong": "Wrong! That memory has wandered off.",
+                "pass": "Three out of three. You may pass. Keep this for a day when remembering is harder.",
+                "gift": "Received one Reviver Seed.",
+                "taunt": "Oh dear. Time for the practical exam.",
+                "questions": {
+                    "awakening": {
+                        "prompt": "Where did you wake up at the start of your journey?",
+                        "a": "In a cave",
+                        "b": "On a beach",
+                        "c": "In a tree"
+                    },
+                    "savings": {
+                        "prompt": "What did Bidoof call the treasure after your first battle?",
+                        "a": "Rent money",
+                        "b": "Lunch money",
+                        "c": "Life savings"
+                    },
+                    "woods": {
+                        "prompt": "Which woods held your first guardian battle?",
+                        "a": "Tiny Woods",
+                        "b": "Buried Relic",
+                        "c": "Western Cave"
+                    },
+                    "memory": {
+                        "prompt": "When you woke on the beach, what could you remember about yourself?",
+                        "a": "Every birthday",
+                        "b": "Nothing",
+                        "c": "Your home address"
+                    },
+                    "fire": {
+                        "prompt": "Which type hits Grass super effectively?",
+                        "a": "Water",
+                        "b": "Ground",
+                        "c": "Fire"
+                    },
+                    "water": {
+                        "prompt": "Which type hits Fire super effectively?",
+                        "a": "Water",
+                        "b": "Grass",
+                        "c": "Ice"
+                    },
+                    "electric": {
+                        "prompt": "Which type ignores Electric attacks?",
+                        "a": "Flying",
+                        "b": "Ground",
+                        "c": "Water"
+                    },
+                    "ghost": {
+                        "prompt": "Which type ignores Normal attacks?",
+                        "a": "Rock",
+                        "b": "Steel",
+                        "c": "Ghost"
                     }
                 }
             },
@@ -1702,6 +1781,33 @@
             "wrongness1": {
                 "post": "ESCORT WANTED — Looking for a team to walk me home, down the old road past the Relic. I know the way. I'd just rather not walk it alone these days. — D.",
                 "cancel": "CANCELLED — Never mind. The road isn't anywhere anymore. Sorry for the trouble. — D."
+            },
+            "moltres": {
+                "intro": {
+                    "1": "I am the legendary of this region. It is MY mountain!",
+                    "2": "A mountain is a pile of rocks. I am Zapdos. People look UP when I arrive.",
+                    "3": "Two legendary birds. One very small argument.",
+                    "4": "You there! Settle this. Which of us is the real legendary?"
+                },
+                "side": "Whose side are you on?",
+                "side-opt": {
+                    "moltres": "Moltres",
+                    "zapdos": "Zapdos"
+                },
+                "departure": {
+                    "1": "Keep your mountain. I have a whole sky to be elsewhere in!"
+                },
+                "challenge": {
+                    "moltres": "Excellent judgment! Now I shall defeat you, to prove it to the doubters.",
+                    "zapdos": "ZAPDOS?! On MY mountain?! Get ready. I am changing your mind!"
+                },
+                "outro": {
+                    "moltres": "You won. Clearly, a legendary judge needs legendary strength. Your verdict stands.",
+                    "zapdos": "You won. That proves you are strong. It proves NOTHING about Zapdos."
+                },
+                "reward": {
+                    "1": "Moltres leaves something glittering on the warm stone… (1,000 Poké)"
+                }
             }
         },
         "guardian": {
