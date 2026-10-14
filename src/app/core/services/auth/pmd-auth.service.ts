@@ -1,4 +1,12 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { DestroyRef, Injectable, Injector, computed, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { AUTH_CONFIG, AuthService } from '@singularity/ngx-auth';
+import { AuthService as GeneratedAuthService, Configuration } from '@singularity/contracts/angular';
+import type { AuthFlowResult, AuthProviderName, PendingLink } from '@singularity/contracts';
+// The shared redirect hook is not yet part of ngx-auth's public barrel.
+// Keep the cross-origin adaptation here, separate from PMD's bearer session.
+import { AUTH_BROWSER_REDIRECT } from '../../../../../../../libs/ngx-auth/src/lib/auth-redirect.token';
 import { environment } from '../../../../environments/environment';
 
 /**
@@ -89,6 +97,89 @@ function twitchLinkOf(
 
 @Injectable({ providedIn: 'root' })
 export class PmdAuthService {
+    private readonly injector = inject(Injector);
+    private readonly destroyRef = inject(DestroyRef);
+    private browserAuth: AuthService | null = null;
+    readonly twitchAvailable = signal(false);
+    readonly flowResult = signal<AuthFlowResult | null>(null);
+    readonly pendingLink = signal<PendingLink | null>(null);
+    readonly flowBusy = signal(false);
+
+    /** Only the OAuth flow cookie is used here; gameplay keeps its bearer tokens. */
+    private oauth(): AuthService {
+        if (this.browserAuth) return this.browserAuth;
+        const child = Injector.create({
+            parent: this.injector,
+            providers: [
+                AuthService,
+                { provide: AUTH_CONFIG, useValue: { apiBaseUrl: environment.apiBaseUrl, tokenMode: 'bearer' } },
+                { provide: GeneratedAuthService, useFactory: () => new GeneratedAuthService(
+                    this.injector.get(HttpClient), environment.apiBaseUrl,
+                    new Configuration({ basePath: environment.apiBaseUrl, withCredentials: true }),
+                ) },
+                { provide: AUTH_BROWSER_REDIRECT, useValue: (path: string) => {
+                    window.location.assign(this.apiUrl(path.replace(/^\/api/, '')));
+                } },
+            ],
+        });
+        this.destroyRef.onDestroy(() => child.destroy());
+        // Do not call initAuth: ngx-auth must not restore or refresh PMD's session.
+        this.browserAuth = child.get(AuthService);
+        return this.browserAuth;
+    }
+
+    async loadAuthProviders(): Promise<void> {
+        try {
+            const providers = await firstValueFrom(this.oauth().getAuthProviders());
+            this.twitchAvailable.set(providers.twitch === true);
+        } catch {
+            this.twitchAvailable.set(false);
+        }
+    }
+
+    signInWithTwitch(): void {
+        if (this.twitchAvailable()) this.oauth().signInWithTwitch();
+    }
+
+    continuePendingLink(provider: AuthProviderName): void {
+        if (!this.pendingLink()?.existingProviders.includes(provider)) return;
+        if (provider === 'google') this.oauth().signInWithGoogle();
+        else this.oauth().signInWithTwitch();
+    }
+
+    async cancelPendingLink(): Promise<boolean> {
+        this.flowBusy.set(true);
+        try {
+            await firstValueFrom(this.oauth().cancelPendingLink());
+            this.pendingLink.set(null);
+            this.flowResult.set(null);
+            return true;
+        } catch {
+            this.flowResult.set('provider_unavailable');
+            return false;
+        } finally {
+            this.flowBusy.set(false);
+        }
+    }
+
+    async handleAuthFlowResult(result: AuthFlowResult): Promise<void> {
+        this.flowResult.set(result);
+        this.pendingLink.set(null);
+        if (result !== 'link_required') return;
+        this.flowBusy.set(true);
+        try {
+            const pending = await firstValueFrom(this.oauth().getPendingLink());
+            this.pendingLink.set(pending);
+            if (!pending) this.flowResult.set('link_mismatch');
+        } catch {
+            this.flowResult.set('provider_unavailable');
+        } finally {
+            this.flowBusy.set(false);
+        }
+        // Redirect success does not contain a TokenPair. Never turn a query
+        // parameter or a cookie session into a PMD bearer session.
+    }
+
     private tokens: StoredTokens | null = null;
     private gsiReady: Promise<boolean> | null = null;
     private refreshInFlight: Promise<string | null> | null = null;
@@ -196,6 +287,7 @@ export class PmdAuthService {
             size: 'large',
             shape: 'pill',
             text: 'signin_with',
+            width: 300,
         });
         return true;
     }
