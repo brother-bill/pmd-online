@@ -1194,3 +1194,173 @@ The remaining operator inputs are exact and still block art-only follow-ups:
   `restaurant-facade.ts` keeps its runtime-drawn facade and geometry.
 - Publish the restaurant SFX named by doc 45 §5.4: chop, sizzle, boil bubble,
   pour, plate clink, wash, order bell, customer-happy and customer-cross.
+
+---
+
+## 13. Pokémon Square, native density
+
+_2026-10-14 — operator work order, not published art. One paired painting;
+production and upload happen in `~/pokemon-assets`, integration follows in a
+separate change. Behaviour (decided): use the brief's default **1.5× world
+size**, so walking distances grow by 1.5×. No current-footprint variant._
+
+### 13a. Sources and the density measurement
+
+Measured the actual CDN responses on 2026-10-14, decoding PNGs to 8-bit RGBA:
+
+| Source | Canvas | Visible RGB colours | SHA-256 of downloaded PNG |
+| --- | --- | --- | --- |
+| [Current square](https://assets.tahatime.com/feature/hub-world/5327.png) | 944×704 | 157 | `aeff325562facf1aaed4df63962ac07fca3bb4a17a9e70653cb5098d4a69f0cb` |
+| [North style reference](https://assets.tahatime.com/feature/district/north-v3.png) | 912×696 | 151 | `13af34a687e11b9055c7aa5ad2b114ca1c4f267f27bc96ff6443893facb3627d` |
+
+Both are fully opaque. The square's RGB channels are all multiples of 8.
+Of its 166,144 non-overlapping 2×2 blocks starting at (0,0), **60,291
+(36.2884%)** have four identical RGBA pixels; north has 75,651 / 158,688
+(47.6728%). At square origins (1,0), (0,1), (1,1), the corresponding counts
+are 63,583 / 165,792, 58,286 / 165,672 and 58,254 / 165,321. Ignore incomplete
+edge blocks. This is observed block uniformity, not a reconstruction of the
+original artist's process. A simple 2× nearest-neighbour enlargement would
+have 100% uniform blocks at its aligned origin; these bytes contradict that
+hypothesis. The 59×44 **16 px placement grid** does not establish 8 px art.
+Do not claim an original art pixel covers eight screen pixels.
+
+Ticket A has landed in the current source: `square-stations.ts` and
+`public/maps/square.json` draw one 944×704 image at zoom 3, replacing the
+16 px quads and zoom 4. Its comment records the same 157-colour result and
+absence of doubled structure. This work order improves detail through a
+**new redraw** at final resolution; changing dimensions alone adds no art.
+The PMDO 24 px family and north's foliage, sand, fences, roof shading and
+outlines are the style target, not evidence that every district pixel or
+map cell has the same origin or density.
+
+### 13b. Geometry contract — enlarge layout, redraw pixels
+
+Author both layers at **1416×1056**, a 59×44 layout at **24 px / cell**.
+Origin stays top-left (0,0). Every current coordinate, width and height is
+multiplied by exactly 1.5: no crop, padding, recentering, moving a counter,
+widening a lane or adding buildings. Retain the entire river's bends, both
+banks, every fence/hedge gap, tree footprint and counter recess. Use a scaled
+source as a locked **guide only**; replace its pixels with final-size art.
+For half-pixel guide positions retain the exact vector coordinate in the
+geometry record; rasterise boundaries consistently to the nearest pixel
+(half upward), within 0.5 px. Do not round points before scaling.
+
+The following anchors make the overlay review concrete. Rectangles are
+`(x,y,w,h)`, points `(x,y)`; road rectangles are current trigger geometry,
+river bounds are measured colour-mask bounds, not new collision polygons.
+The east mouth is the contiguous sand/stone road band read at source column
+943; its edge lies at x 944. It is a painted departure, not a fourth district
+trigger in `SQUARE_ROADS`.
+
+| Landmark | Current coordinate | Target coordinate |
+| --- | --- | --- |
+| West fence-gap road trigger | (0,292,12,44) | (0,438,18,66) |
+| West return spawn | (20,306) | (30,459) |
+| North road trigger | (472,0,68,16) | (708,0,102,24) |
+| North return spawn | (506,96) | (759,144) |
+| South road trigger | (504,688,40,16) | (756,1032,60,24) |
+| South return spawn | (524,656) | (786,984) |
+| East painted road mouth at right edge (sand band, end-exclusive) | x 944, y [301,331) | x 1416, y [451.5,496.5) |
+| East departure station | (881,318) | (1321.5,477) |
+| Upper river lit-surface bounds | (46,0,107,300) | (69,0,160.5,450) |
+| Lower river lit-surface bounds | (134,360,139,344) | (201,540,208.5,516) |
+| Bridge + downstream shadow crop | (107,296,84,65) | (160.5,444,126,97.5) |
+| Teal party-house doorway | (388,250) | (582,375) |
+| Storage-house doorway | (325,488) | (487.5,732) |
+| Red appraisal-dome doorway | (652,440) | (978,660) |
+| Green bank-house doorway | (652,232) | (978,348) |
+| South-east orange-house doorway | (748,465) | (1122,697.5) |
+| North-east orange-house doorway | (805,250) | (1207.5,375) |
+| Kecleon open-counter anchor | (293,240) | (439.5,360) |
+| Kecleon brothers' clear strip, x interval | 280–305 | 420–457.5 |
+| Kecleon keeper anchors | (280,237), (304,237) | (420,355.5), (456,355.5) |
+| Party counter / keeper anchor | (388,264) | (582,396) |
+| Storage counter / keeper anchor | (324,484) | (486,726) |
+| Bank counter / keeper anchor | (653,259) | (979.5,388.5) |
+| Team Register counter / keeper anchor | (773,260) | (1159.5,390) |
+| Appraisal counter top edge, x interval | 626–680 at y 480 | 939–1020 at y 720 |
+| Appraisal carpet rectangle | (633,456,40,24) | (949.5,684,60,36) |
+| Appraisal keeper anchor | (653,476) | (979.5,714) |
+
+The river bounds come from four-connected regions (≥64 pixels) with hue
+175–215°, saturation ≥0.55, lightness 0.35–0.95, **before erosion**: upper
+7,442 pixels, lower 8,887. Keep those cyan reaches separate across the bridge;
+retain the dark bank and bridge-shadow bands. Trace the full shoreline, not
+just these bounding boxes. Source geometry is `public/maps/square.json`,
+`SQUARE_ROADS` / `SQUARE_STATIONS` / `SQUARE_RIVER` in `square-stations.ts`,
+and all six building footprint polygons, doors and 23 opening seeds in
+`square-lighting.ts`. Copy these into the operator's geometry guide and scale
+every point, including landmarks not sampled in the table. Do not bake NPCs,
+station props, labels, lighting pools or runtime water shimmer into the art.
+
+### 13c. Layer split and acceptance
+
+Deliver `feature/hub-world/square-v2.png` (**below**) and
+`feature/hub-world/square-v2-above.png` (**above**), same full canvas, same
+origin, no trimmed exports. The `feature/district/snow.png` /
+`snow-above.png` pair is the full-canvas layer precedent, not the palette
+reference. Below is opaque: ground, water, bridge deck/rails/shadow, fences,
+counters, building walls/doors/windows and tree trunks. Above has transparent
+empty space and contains tree crowns and roofs/eaves that must occlude a
+walker. Paint the hidden ground/walls underneath; do not leave cut-out holes
+or a duplicate crown/roof on below. Keep counter fronts and the traversable
+bridge below the player; neither belongs in the overhead layer. Export a
+flattened review composite as evidence, not as a third CDN deliverable.
+
+Acceptance before upload:
+
+- Both PNGs are exactly 1416×1056. Below alpha is 255 everywhere; above alpha
+  is only 0 or 255 (no softened edges). All guide landmarks and silhouette
+  boundaries match the ×1.5 overlay within 0.5 native px; record the rounding
+  for half-pixel points. Compare each road, all six buildings, each counter
+  recess, the bridge and the entire shoreline, not just the canvas size.
+- Use a documented shared palette of **at most 256 visible RGB colours across
+  both layers**, excluding fully transparent pixels. Record per-layer and
+  union counts alongside the north reference's 151; do not apply the ≤32
+  single-object limit from §2 to this whole map.
+- No bilinear/bicubic smoothing, antialiasing or retained enlarged guide
+  pixels. Building contour strokes are **one native pixel wide** away from
+  corners and joins, with new one-pixel roof, foliage and ground detail.
+  Inspect all six building contours at 1:1 and integer enlargement with
+  nearest-neighbour display. Record close-ups of roof, crown and counter
+  detail against the scaled guide; reject a merely resampled source even if
+  its size, palette and alpha pass. Recompute 2×2 block counts as a diagnostic,
+  not proof of new detail (flat ground legitimately has uniform blocks).
+- Composite above on below at (0,0): no doubled outlines, halos or displaced
+  roof edges. Review with a player-sized marker behind each crown/eave and
+  in front of every counter, plus a crossing of the bridge. Compare beside
+  north at the same zoom 3 without stretching either painting. Geometry and
+  native-pixel review must both pass; generated resemblance alone is not enough.
+
+### 13d. Operator steps — `~/pokemon-assets` (same order as §9a)
+
+1. Download and retain the two source PNGs linked in §13a; verify their hashes.
+   If either changed, remeasure and update this order before drawing. Keep the
+   snow pair as layer examples. Save source bytes, geometry guide, palette,
+   prompts/tool/model/version/settings, output originals and edit history in
+   the batch record. No tool has been selected or run by this PR.
+2. Create a 1416×1056 layered working file. Lock the ×1.5 layout guide, draw
+   in the PMDO 24 px family using north as style reference, then separate
+   below/above as §13c specifies. Any generation or pixel cleanup must keep
+   the geometry guide fixed. Export at final size with no post-export resize.
+3. Stage the pair at `pipeline/staging/feature/hub-world/square-v2.png` and
+   `square-v2-above.png`. Run the acceptance above; retain the composite,
+   landmark overlay, colour/alpha counts, close-ups and final SHA-256 hashes.
+   Do not ingest these map paintings as `objects/` sheets.
+4. Run `pipeline/bin/serve-staging.sh` and review the staged art beside north.
+   The existing game still requests `5327.png`; an assets-base URL override
+   alone will not select v2. A local preview must explicitly composite the
+   new pair with player markers; app integration is subsequent work.
+5. Use the operator pipeline's supported manual `feature/` publication route
+   (`docs/asset-pipeline.md` identifies it as hand-managed). Review a diff and
+   dry run restricted to these two exact keys before publishing; do not sync
+   unrelated staged feature art. The `objects` ingest/upload commands in §9a
+   are examples for object sheets, not commands to run for this pair.
+   Follow §9a's same-byte-length replacement/purge warning if replacing an
+   existing key. Download both published keys and verify hashes and dimensions.
+6. Complete the planned provenance row in `docs/asset-attribution.md` with
+   actual production evidence. Retain the original square's source credit;
+   a redraw does not erase it. Record actual author/editor/tool and reuse
+   terms only when established. Publish first; downstream work then changes
+   the square's images, 24 px map geometry, stations, lighting and water data
+   together and adds runtime attribution records. This PR does none of those.
