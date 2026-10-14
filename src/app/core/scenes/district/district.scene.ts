@@ -1,3 +1,6 @@
+import { DistrictAmbience, readAmbiencePixels } from './ambience/district-ambience';
+import type { DistrictAmbienceOptions } from './ambience/district-ambience';
+import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
 import type { DistrictWorldArt } from './district-descriptor';
 import { DistrictLighting, DistrictLightingVisit } from './district-lighting';
 import { TownLightingService } from '../../services/town-lighting/town-lighting.service';
@@ -399,6 +402,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     private queueDistrictAssets(descriptor: DistrictDescriptor): void {
         const key = districtCacheKey(descriptor);
+        if (descriptor.ambience?.biome) this.poiSheets.preloadManifests(this, ['bg']);
         if (!this.cache.tilemap.exists(key)) {
             this.load.tilemapTiledJSON(
                 key,
@@ -467,6 +471,46 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private readonly lightingClock = inject(TownLightingService);
     private readonly lightingVisit = new DistrictLightingVisit();
     private districtLighting?: DistrictLighting;
+    protected readonly ambienceSettings = inject(UiSettingsService);
+    private districtAmbience?: DistrictAmbience;
+
+    /** Initialise the settings bridge, then retain its untouched OS fallback. */
+    protected effectiveReducedMotion = (): boolean => {
+        this.ambienceSettings.reduceMotion();
+        return prefersReducedMotion();
+    };
+
+    protected preloadAmbienceSheets(): void { this.poiSheets.preloadManifests(this, ['bg']); }
+
+    /** Copied snapshots and readiness for existing scene-based browser probes. */
+    ambienceDiagnostics() { return this.districtAmbience?.diagnostics(); }
+    ambienceReady(): Promise<boolean> { return this.districtAmbience?.ready ?? Promise.resolve(true); }
+
+    protected clearDistrictAmbience(): void {
+        this.districtAmbience?.destroy();
+        this.districtAmbience = undefined;
+    }
+
+    protected mountDistrictAmbience(options: DistrictAmbienceOptions): void {
+        this.clearDistrictAmbience();
+        const painting = this.worldArt.below;
+        const image = this.descriptor.image;
+        if (!painting || !image) return;
+        const current = this.lightingVisit.current();
+        const alive = () => current() && this.scene.isActive();
+        this.poiSheets.initFromCache(this, ['bg']);
+        this.districtAmbience = new DistrictAmbience(this, options, {
+            isVisitValid: alive, reducedMotion: this.effectiveReducedMotion,
+            lightingFrame: () => this.outdoorLightingFrame(),
+            registerLighting: this.districtLighting ? target => this.registerLightingArt(target)! : undefined,
+        }, {
+            paintingKey: belowTextureKey(this.descriptor),
+            painting: { width: painting.frame.realWidth, height: painting.frame.realHeight },
+            pixels: signal => readAmbiencePixels(this.assetService.getAssetUrl(image), alive, signal),
+            sheets: this.poiSheets,
+            alwaysDaytime: () => this.ambienceSettings.alwaysDaytime() || this.descriptor.lighting?.alwaysDaytime === true,
+        });
+    }
 
     /** World art only: text, readable signs and overhead UI are deliberately excluded. */
     protected registerLightingArt(target: LightingTarget): LightingRegistration | undefined {
@@ -500,11 +544,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
     /** The town's light right now, for a scene that only borrows its mood (a room). */
     protected outdoorLightingFrame(): LightingFrame {
-        return lightingAtTime(this.lightingClock.now(), this.lightingClock.profile({}));
+        return lightingAtTime(this.lightingClock.now(), this.lightingClock.profile(this.descriptor.lighting ?? {}));
     }
 
     override async onCreate(data?: object): Promise<void> {
         const currentVisit = this.lightingVisit.begin();
+        this.clearDistrictAmbience();
         const alive = () => currentVisit() && this.scene.isActive();
         this.districtLighting?.destroy();
         this.districtLighting = undefined;
@@ -567,6 +612,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             });
             this.adoptMap(mounted);
             lighting?.mount(mounted.art);
+            if (this.descriptor.ambience) this.mountDistrictAmbience(this.descriptor.ambience);
             installDistrictPhysics(this);
 
             const leader = await this.save.getLeader();
@@ -675,6 +721,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             if (!(error instanceof SceneLoadCancelled)) throw error;
         } finally {
             if (!revealed) {
+                if (currentVisit()) this.clearDistrictAmbience();
                 lighting?.destroy();
                 if (this.districtLighting === lighting) this.districtLighting = undefined;
             }
@@ -2156,6 +2203,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     protected override onShutdown(): void {
         this.lightingVisit.cancel();
+        this.districtAmbience?.destroy();
+        this.districtAmbience = undefined;
         this.districtLighting?.destroy();
         this.districtLighting = undefined;
         this.releaseRunStart?.();
