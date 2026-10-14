@@ -37,7 +37,7 @@ export async function playTutorialPlea(ctx: TutorialPleaContext): Promise<StoryT
         if (!actor) retired = true;
         if (!ctx.isActive()) return {};
         if (actor) {
-            void bounded(ctx.director.panTo(ctx.destination, 600));
+            void bounded(ctx.director.panTo(ctx.destination, 600)).catch(() => undefined);
             await bounded(actor.walkTo(ctx.destination, BALANCE.dungeonWalkSpeedPxPerSec * BALANCE.dungeonRunSpeedMultiplier));
             if (!ctx.isActive()) return {};
             actor.face('down');

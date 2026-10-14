@@ -445,6 +445,16 @@ describe('tutorial plea async ownership', () => {
             expect(ctx.say).toHaveBeenCalledTimes(2);
         } finally { vi.useRealTimers(); }
     });
+    it('a rejected camera pan does not interrupt the plea or escape as an unhandled rejection', async () => {
+        const actor = { walkTo: vi.fn(async () => undefined), face: vi.fn() };
+        const { ctx, playing } = context(Promise.resolve(actor));
+        ctx.director.panTo.mockRejectedValueOnce(new Error('camera unavailable'));
+        await expect(playing()).resolves.toEqual({ 'tutorial-plea': 'later' });
+        expect(ctx.director.panTo).toHaveBeenCalledOnce();
+        expect(actor.walkTo).toHaveBeenCalledOnce();
+        expect(ctx.say).toHaveBeenCalledTimes(2);
+        expect(ctx.stage.destroyAll).toHaveBeenCalledOnce();
+    });
     it('a rejected loader still plays the keyed plea', async () => {
         const { ctx, playing } = context(Promise.reject(new Error('unavailable')));
         await expect(playing()).resolves.toEqual({ 'tutorial-plea': 'later' });
