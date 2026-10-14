@@ -1,0 +1,4 @@
+regex:// "[a-z]+" — update this hash AND the doc comment when rotating==>// Rotating the password changes this digest; never write the password here.
+regex:/\*\* SHA-256 of the current password \("[a-z]+"\)\. \*/==>/** SHA-256 of the current password. */
+regex:/home/(?!someone/|gallery/)[a-z][a-z0-9_-]*/pokemon-assets==>~/pokemon-assets
+regex:-home-(?!someone-)[a-z][a-z0-9_-]*-singularity/memory/==>-home-<owner>-singularity/memory/
