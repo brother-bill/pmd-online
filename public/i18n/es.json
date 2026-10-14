@@ -745,6 +745,19 @@
                     "2": "…Día diecinueve, por cierto. Llevo la cuenta. …Por nada. Vamos a casa."
                 }
             },
+            "articuno": {
+                "braced": "Con calma. Creo que aquí nos toca luchar.",
+                "decline": "Por favor, no. Acabo de barrer el camino y quiero que siga limpio.",
+                "grudge": "Zapdos deja marcas de quemaduras. Moltres dice que esas marcas son una mejora.",
+                "ask": "Entonces, ¿por dónde vamos?",
+                "route": {
+                    "both": "Visitad el Monte Trueno y el Monte Ígneo. Cuando hayáis completado ambos, podréis entrar en la Costa Sellada.",
+                    "thunder": "Ya habéis completado el Monte Ígneo. Completad el Monte Trueno y podréis entrar en la Costa Sellada.",
+                    "blaze": "Ya habéis completado el Monte Trueno. Completad el Monte Ígneo y podréis entrar en la Costa Sellada.",
+                    "coast": "Habéis completado ambas montañas. Ya podéis entrar en la Costa Sellada."
+                },
+                "follow": "Venid. Os mostraré la salida. Caminad detrás de mí, por favor."
+            },
             "bidoof": {
                 "savings": "¿Aceptar los ahorros de toda la vida de Bidoof?",
                 "savings-opt": {
@@ -3381,6 +3394,7 @@
             "mute": "Silenciar a {{name}} en el chat",
             "hp": "{{hp}} de {{max}} PS",
             "location": {
+                "zone": "Área de amigos",
                 "hub": "Plaza",
                 "plot": "Camino del Oeste",
                 "north": "Recinto del Gremio",

@@ -98,6 +98,7 @@ export interface SceneRegistryEntry {
 export type PresenceLocation =
     | 'hub'
     | 'dungeon'
+    | 'zone'
     | 'plot'
     | 'north'
     | 'south'
@@ -133,6 +134,14 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         world: true,
         presence: 'plot',
         locationKey: 'story.party.location.plot',
+        hubMenu: true,
+        escOpensMenu: true,
+    },
+    {
+        key: Scenes.Zone,
+        world: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
         hubMenu: true,
         escOpensMenu: true,
     },

@@ -1,3 +1,4 @@
+import type { ProgressService } from '../../services/progress/progress.service';
 import type { DungeonPlayer } from '../../../shared/lib/dungeon/dungeon-player/dungeon-player';
 import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import type { MusicService } from '../../services/music/music.service';
@@ -45,6 +46,7 @@ export interface BossEncounterState {
     firstVisit: boolean;
     step: string | null;
     openChoice: boolean;
+    promptKey: string | null;
     outcome: 'fight' | 'pass' | null;
 }
 
@@ -89,6 +91,11 @@ export interface BossCutsceneContext {
  */
 export interface BossEncounterContext extends BossCutsceneContext {
     scene: Phaser.Scene;
+    /** Terrain/questions share the starter's seed; votes share the separate run identity. */
+    runSeed?: number;
+    runId?: string;
+    progress?: Pick<ProgressService, 'whenLoaded' | 'isCleared'>;
+    setEncounterStep?: (step: string) => void;
     /** False after shutdown or a different visit reuses the scene instance. */
     isActive?: () => boolean;
     /** Hold/release the gray-sea treatment across intro → fight → outro. */

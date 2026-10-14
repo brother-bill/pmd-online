@@ -1630,6 +1630,19 @@
                     "2": "…Day nineteen, by the way. I keep count. …No reason. Let's go home."
                 }
             },
+            "articuno": {
+                "braced": "Easy. I think this is where we fight.",
+                "decline": "Please do not. I have just swept the path, and I would like it to stay swept.",
+                "grudge": "Zapdos leaves scorch marks. Moltres calls those scorch marks an improvement.",
+                "ask": "Then which way do we go?",
+                "route": {
+                    "both": "Visit Mt. Thunder and Mt. Blaze. Once you have cleared both, the Sealed Coast is open to you.",
+                    "thunder": "Mt. Blaze is behind you. Clear Mt. Thunder, and the Sealed Coast is open to you.",
+                    "blaze": "Mt. Thunder is behind you. Clear Mt. Blaze, and the Sealed Coast is open to you.",
+                    "coast": "You have cleared both mountains. The Sealed Coast is open to you."
+                },
+                "follow": "Come along. I will show you the path out. Walk behind me, please."
+            },
             "bidoof": {
                 "savings": "Take Bidoof's life savings?",
                 "savings-opt": {
@@ -4266,6 +4279,7 @@
             "mute": "Mute {{name}} in chat",
             "hp": "{{hp}} of {{max}} HP",
             "location": {
+                "zone": "Friend Area",
                 "hub": "Square",
                 "plot": "West Road",
                 "north": "Guild Grounds",

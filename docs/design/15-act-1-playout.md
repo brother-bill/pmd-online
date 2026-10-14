@@ -46,7 +46,7 @@ looking. Doc 35 §4 is the table of exactly which, and by how much._
 
 _Status column updated 2026-07-12 (Sprint A implementation pass)._
 
-The four boss-floor scenes below (A1-2, A1-7, A1-7b, A1-9) are rows of the
+The five boss-floor scenes below (A1-2, A1-7, A1-7b, A1-9, A1-10) are rows of the
 boss-encounter table, `BOSS_ENCOUNTERS` in
 `shared/config/boss-encounters.config.ts` (doc 03 §1): each dungeon
 has a `first` and a `revisit` scene. Every guardian's revisit is the shared
@@ -63,9 +63,10 @@ first, so a new first-visit scene is a one-row change.
 | A1-5 | `first-graypatch` | dungeon 3, floor 3 (injected room) | E | ✅ built (`graypatch-room.ts`: room-transition state machine over the generated layout — music cut + desat overlay in-room, 2s silence hole + one Partner line on exit; unit-tested) |
 | A1-6 | `vignette-bell` | evening hill, after dungeon 4 | E | ✅ built (bell prop = glyph placeholder; 'hill' Tiled anchor overridable) |
 | A1-7 | `mewtwo` | dungeon 5 boss floor | H | ✅ built (`mewtwo-cutscene.ts`: full Testing-mood replacement — no longer splices into the guardian comedy template). First visit only; revisits play the template |
-| A1-7b | `mew` | dungeon 6, Buried Relic boss floor | S | `mew-encounter.ts`: first-visit quiz-or-fight party vote; three distinct seeded questions, ties fail, one Reviver Seed for a perfect quiz. Revisits use the guardian template. Runtime run-seed wiring pending |
+| A1-7b | `mew` | dungeon 6, Buried Relic boss floor | S | `mew-encounter.ts`: first-visit quiz-or-fight party vote; three distinct seeded questions, ties fail, one Reviver Seed for a perfect quiz. Revisits use the guardian template. Runtime run seed and prompt reporting wired; browser release verification pending |
 | A1-8 | `wrongness-canceled-escort` | bulletin board, after dungeon 6 unlock | A | ✅ built (pinned paper note on the daily board: request → next open cancellation (writes `spine.act1.wrongness-1`) → gone; e2e-verified) |
 | A1-9 | `lugia` | dungeon 10 boss floor | S | ✅ built (`lugia-cutscene.ts`; whole-arena tint fallback for the graypatch). First visit only; revisits play the template |
+| A1-10 | `articuno` | dungeon 2, Frosty Forest boss floor | H | Calm guide (`articuno-encounter.ts`): first visit passes without a fight or gift; names this player's unfinished Thunder/Blaze routes, then leads the party out. Revisits and raids play the template. Personal progress and step reporting wired; browser release verification pending |
 
 Coded Q arcs (Whismur 1–2, Magnemite outlaw + Torchic escort 3–4, roaming
 beasts 7–9) run unchanged on the quest runtime; their only Sprint A work is

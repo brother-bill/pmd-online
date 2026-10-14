@@ -112,6 +112,8 @@ const PARTY_MAX_PLAYERS = 8;
  * changing a value must never require another code edit.
  */
 export const BALANCE = {
+    /** Native zone paintings use an integer camera zoom, including homes. */
+    zoneZoom: 4,
     /** Outdoor lighting: local civil minutes; no simulated gameplay clock. */
     lighting: {
         derivedBudgetBytes: 32 * 1024 * 1024,
@@ -580,8 +582,10 @@ export const BALANCE = {
      */
     starterLevel: 5,
 
-    /** Tutorial: two authored defeats must earn the starter's first level-up. */
-    tutorialEnemyLevel: 29,
+    /** Tutorial combat matches the starter; reward tuning never inflates its stats. */
+    tutorialEnemyLevel: 5,
+    /** Authored tutorial EXP yield; independent of enemy combat level/stats/moves. */
+    tutorialExperienceLevel: 29,
     tutorialRewardMoney: 300,
     tutorialRewardRp: 20,
     tutorialRewardWood: 6,
