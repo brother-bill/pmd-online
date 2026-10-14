@@ -2,6 +2,7 @@ import type { RaidWeek } from '@singularity/pmd-contracts';
 import { getDungeonById } from './dungeon-registry';
 import { PIT_ID, PIT_NAME } from './pit-config';
 import { RAID_ID } from './raid-config';
+import { TUTORIAL_DUNGEON_ID, tutorialDungeonDef } from './tutorial.config';
 
 /**
  * Display name for any id a run-state doc or SOS can carry. The pit and the
@@ -11,6 +12,7 @@ import { RAID_ID } from './raid-config';
  * shape as raidDungeonDef's displayName.
  */
 export function runDisplayName(dungeonId: string, week: RaidWeek): string {
+    if (dungeonId === TUTORIAL_DUNGEON_ID) return tutorialDungeonDef().displayName;
     if (dungeonId === PIT_ID) return PIT_NAME;
     if (dungeonId === RAID_ID) return `${week.boss} Raid`;
     return getDungeonById(dungeonId)?.displayName ?? dungeonId;
