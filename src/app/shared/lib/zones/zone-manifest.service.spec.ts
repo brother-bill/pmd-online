@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { AssetService } from '../../../core/services/asset.service';
 import { ZONE_MANIFEST_PATH, parseZoneManifest, type ZoneManifest } from './zone-manifest';
+import { registryEntryFor } from './zone-contract';
 import { ZoneManifestService } from './zone-manifest.service';
 
 /**
@@ -123,5 +124,51 @@ describe('parseZoneManifest', () => {
         expect(parseZoneManifest({ ...m, zones: [m.zones[0], m.zones[0], m.zones[2]] })).toBeNull();
         expect(parseZoneManifest({ ...m, zones: [{ ...m.zones[0], kind: 'dungeon' }, m.zones[1], m.zones[2]] })).toBeNull();
         expect(parseZoneManifest({ ...m, zones: [{ ...m.zones[0], width: 0 }, m.zones[1], m.zones[2]] })).toBeNull();
+    });
+});
+
+
+describe('source-independent zone metadata', () => {
+    const metadata = {
+        sourceGame: 'explorers', sourceId: 'D01P11A', placeId: 'beach',
+        tags: ['beach', 'night'], nameKey: 'zone.beach-night',
+        frames: { sheet: 'feature/zone/beach-night-sheet.png', frameW: 256, frameH: 192, count: 4, fps: 8 },
+    } as const;
+
+    it('preserves and converts valid metadata without changing legacy capture identity', () => {
+        const m = manifest();
+        m.zones[0] = { ...m.zones[0], ...metadata };
+        const parsed = parseZoneManifest(m)!;
+        expect(parsed.zones[0]).toEqual(m.zones[0]);
+        expect(registryEntryFor(parsed.zones[0])).toMatchObject({
+            source: 'explorers', sourceId: 'D01P11A', placeId: 'beach',
+            tags: ['beach', 'night'], nameKey: 'zone.beach-night', frames: metadata.frames,
+        });
+        expect(parsed.zones[0].source).toBe('abc1234');
+    });
+
+    it('keeps reused district keys and explicitly unknown source ids in legacy rows', () => {
+        const parsed = parseZoneManifest(manifest())!;
+        expect(registryEntryFor(parsed.zones[1]).image).toBe('feature/district/forest.png');
+        expect(registryEntryFor(parsed.zones[2]).sourceId).toBeNull();
+    });
+
+    it.each([
+        { sourceGame: 'unknown' }, { sourceId: '' }, { placeId: '../beach' },
+        { tags: ['unknown'] }, { tags: ['beach', 'beach'] }, { tags: 'beach' },
+        { nameKey: 5 }, { frames: null },
+        { frames: { ...metadata.frames, sheet: 'https://other.test/strip.png' } },
+        { frames: { ...metadata.frames, sheet: 'feature/zone/../strip.png' } },
+        { frames: { ...metadata.frames, frameW: 0 } },
+        { frames: { ...metadata.frames, frameH: 1.5 } },
+        { frames: { ...metadata.frames, count: -1 } },
+        { frames: { ...metadata.frames, fps: Infinity } },
+        { frames: { ...metadata.frames, fps: 0 } },
+        { image: 'feature/zone/../strip.png' }, { slug: 'x'.repeat(33) },
+        { sha256: 'invalid' },
+    ])('rejects invalid metadata for the whole manifest: %j', bad => {
+        const m = manifest();
+        const raw = { ...m, zones: [{ ...m.zones[0], ...bad }, ...m.zones.slice(1)] };
+        expect(parseZoneManifest(raw)).toBeNull();
     });
 });

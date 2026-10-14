@@ -112,3 +112,25 @@ python3 -m unittest discover -s docs/reference/zone-paintings/pipeline -p 'test_
 The registry contains identity fields only. Runtime image keys come from the
 typed `ZoneManifestService`, including any future district/zone reuse keys.
 The count remains 69 paintings (58 friend areas and 11 boss arenas).
+
+
+## Source-independent registry
+
+`shared/lib/zones/zone-contract.ts` is the canonical row contract. The generator
+creates the single table in `shared/config/zone-registry.generated.ts`;
+`zone-registry.ts` exposes that same table with optional metadata visible, and
+the manifest's legacy type export is a compatibility alias.
+
+The original manifest `source` field remains the capture id. Optional
+`sourceGame` (`rescue-team` or `explorers`), `sourceId`, `placeId`, `tags`,
+`frames` and `nameKey` add source-independent metadata without changing existing
+painting bytes, catalogue fields, hashes or CDN keys. The runtime parser checks
+these fields before consumers see them. Missing metadata is lifted from the
+Rescue Team catalogue; a missing recorded source id stays null. A row is
+presentable only with a nonblank translated `nameKey`.
+
+Reproduce the current table without writing files:
+
+```sh
+pnpm run generate:zone-registry src/testing/fixtures/zone-manifest.json --check
+```
