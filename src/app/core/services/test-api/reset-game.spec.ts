@@ -11,6 +11,7 @@ import { FullViewHost } from '../full-view/full-view-host';
 import { TestApiService } from './test-api.service';
 import { BaseScene } from '../../scenes/base/base.scene';
 import { HubWorldScene } from '../../scenes/hub-world/hub-world.scene';
+import { DistrictLightingVisit } from '../../scenes/district/district-lighting';
 import { Scenes } from '../../../shared/enums/scenes';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
 
@@ -44,6 +45,7 @@ function setup() {
     const scene = hub as unknown as Record<string, unknown>;
     Object.assign(scene, {
         scene: { key: Scenes.HubWorld, isActive: () => true },
+        lightingVisit: new DistrictLightingVisit(),
         events: new Phaser.Events.EventEmitter(),
         game: { loop, headlessStep: vi.fn() },
         player: { inputLocked: false },
