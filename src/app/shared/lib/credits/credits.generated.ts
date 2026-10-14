@@ -763,21 +763,21 @@ export const CREDITS: CreditsData = {
                                     "label": "Licence or terms",
                                     "value": [
                                         {
-                                            "text": "PMDODump's tooling is MIT (\"Copyright (c) Audino 2021\"). Neither "
+                                            "text": "PMDODump's tooling is MIT (\"Copyright (c) Audino 2021\"). "
                                         },
                                         {
-                                            "text": "DumpAsset",
-                                            "href": "https://github.com/audinowho/DumpAsset"
+                                            "text": "DumpAsset's Licenses/LICENSE",
+                                            "href": "https://github.com/audinowho/DumpAsset/blob/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Licenses/LICENSE"
                                         },
                                         {
-                                            "text": " nor "
+                                            "text": " gives \"permission … to copy, redistribute, or modify\" PMDO's contents, and adds that \"Some assets in the game are from other sources\". "
                                         },
                                         {
                                             "text": "RawAsset",
                                             "href": "https://github.com/PMDCollab/RawAsset"
                                         },
                                         {
-                                            "text": " has a licence file, so no reuse licence has been granted for the art itself. Its "
+                                            "text": ", where these categories come from, has no licence file. No per-file record says which of its images are PMDO's own and which are the games' rips, so no reuse licence is established for the art itself. DumpAsset's "
                                         },
                                         {
                                             "text": "credits",
@@ -1059,7 +1059,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "PKMN Mystery Dungeon font (public/fonts/PKMN-Mystery-Dungeon.ttf, in this repository)"
+                                    "text": "Pixel Operator font (public/fonts/PixelOperator.ttf)"
                                 }
                             ],
                             "fields": [
@@ -1067,7 +1067,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Author",
                                     "value": [
                                         {
-                                            "text": "David Fens, 2013, built with FontStruct"
+                                            "text": "Jayvee Enaguas (HarvettFox96), 2009–2018; version 2018.10.04-1"
                                         }
                                     ]
                                 },
@@ -1075,7 +1075,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Licence or terms",
                                     "value": [
                                         {
-                                            "text": "FontStruct Non-Commercial License, as the font's own metadata states"
+                                            "text": "CC0 1.0 Universal; full text in public/fonts/LICENSE.txt"
                                         }
                                     ]
                                 },
@@ -1083,8 +1083,8 @@ export const CREDITS: CreditsData = {
                                     "label": "Source",
                                     "value": [
                                         {
-                                            "text": "https://fontstruct.com/fontstructions/show/877600",
-                                            "href": "https://fontstruct.com/fontstructions/show/877600"
+                                            "text": "https://www.dafont.com/pixel-operator.font",
+                                            "href": "https://www.dafont.com/pixel-operator.font"
                                         }
                                     ]
                                 }
