@@ -15,6 +15,8 @@ describe('Journal modal input and focus', () => {
             { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
         ] });
+        const previousInverse = document.documentElement.style.getPropertyValue('--ui-dialog-zoom-inv');
+        document.documentElement.style.setProperty('--ui-dialog-zoom-inv', '0.333333');
         const origin = document.createElement('button'); document.body.append(origin); origin.focus();
         const restoreFocus = vi.spyOn(origin, 'focus');
         const dialogs = TestBed.inject(DialogService);
@@ -26,6 +28,9 @@ describe('Journal modal input and focus', () => {
             const button = document.querySelector<HTMLButtonElement>('app-journal-dialog [data-journal-close]')!;
             expect(button.closest('[pmdDialogFooter]')).not.toBeNull();
             expect(button.disabled).toBe(false);
+            const journal = document.querySelector<HTMLElement>('app-journal-dialog')!;
+            expect(getComputedStyle(journal).getPropertyValue('--ui-dialog-zoom-inv').trim()).toBe('1');
+            expect(document.documentElement.style.getPropertyValue('--ui-dialog-zoom-inv')).toBe('0.333333');
             const region = document.querySelector('app-journal-dialog .journal-scroll')!;
             expect(region.hasAttribute('data-pmd-scroll-region')).toBe(true);
             expect(region.querySelector('app-wiki')?.getAttribute('lang')).toBe('en');
@@ -36,6 +41,10 @@ describe('Journal modal input and focus', () => {
             expect(dialogs.hasOpenDialogs()).toBe(false);
             await vi.waitFor(() => expect(document.activeElement).toBe(origin));
             expect(restoreFocus).toHaveBeenCalledTimes(1);
-        } finally { ref.close(); origin.remove(); }
+        } finally {
+            ref.close(); origin.remove();
+            if (previousInverse) document.documentElement.style.setProperty('--ui-dialog-zoom-inv', previousInverse);
+            else document.documentElement.style.removeProperty('--ui-dialog-zoom-inv');
+        }
     }, 30_000);
 });
