@@ -161,6 +161,7 @@ describe('HubWorldScene hub-enter moment — the square beats', () => {
         expect(charter.director.playedIds()).toEqual(['square.charter', 'square.plot']);
         expect(charter.stubs.grantPlot).toHaveBeenCalledTimes(1);
         expect(charter.stubs.openPlotRoad).toHaveBeenCalledTimes(1);
+        expect(charter.scene.transitionTo).toHaveBeenCalledWith(Scenes.Plot, expect.any(Function));
     });
 
     it('leaves a pushed beat unplayed: the induction still waits at the desk', async () => {
@@ -271,5 +272,26 @@ describe('HubWorldScene station moment — the Guildmaster desk', () => {
 
         expect(director.moments).toEqual([]);
         expect(said).toEqual([]);
+    });
+});
+
+describe('tutorial home grant compatibility', () => {
+    it('plays a pending plaza beat on the next entry from home', async () => {
+        const { scene, director, bodies } = makeScene({
+            held: ['act1.awakening', 'square.plot', 'home.arrival'],
+            cleared: ['tiny-woods'],
+        });
+        expect(await enterSquare(scene)).toBe('act1.alakazam-sighting');
+        expect(bodies).toEqual(['playTeamAlakazam']);
+        expect(director.playedIds()).toEqual(['act1.alakazam-sighting']);
+    });
+
+    it('does not replay Persian for a save whose tutorial already granted the plot', async () => {
+        const { scene, bodies, stubs } = makeScene({ held: [
+            'act1.awakening', 'act1.guild-induction', 'square.charter', 'square.plot', 'home.arrival',
+        ] });
+        await enterSquare(scene);
+        expect(bodies).not.toContain('playPlotGrant');
+        expect(stubs.grantPlot).not.toHaveBeenCalled();
     });
 });
