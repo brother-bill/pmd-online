@@ -1,92 +1,221 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
-import { signal } from '@angular/core';
-import { AuthService } from '@singularity/ngx-auth';
-import { ApiAvailabilityService } from '@singularity/ngx-ui';
+import { webcrypto } from 'node:crypto';
 import { PmdAuthService } from './pmd-auth.service';
+import { createBrowserPkce } from './browser-pkce';
+import { AUTH_BROWSER_REDIRECT } from '../../../../../../../libs/ngx-auth/src/lib/auth-redirect.token';
 
-const pending = {
-    provider: 'twitch', displayName: 'Private name', emailHint: 'b•••@gmail.com',
-    existingProviders: ['google'], expiresAt: '2099-01-01T00:00:00Z',
-};
+const pending = { provider: 'twitch', displayName: 'Private name', emailHint: 'b•••@gmail.com',
+    existingProviders: ['google'], expiresAt: '2099-01-01T00:00:00Z' };
+const tokens = { accessToken: `new.${btoa(JSON.stringify({ exp: 4102444800 }))}.jwt`, refreshToken: 'new-refresh' };
+const response = (body: unknown, status = 200) => ({ ok: status === 200, status, json: async () => body }) as Response;
+const current = () => response({ id: 7, email: 'owner@example.com', name: 'Never retained' });
 
-describe('PMD OAuth adapter', () => {
+describe('PMD browser-to-bearer auth', () => {
     let auth: PmdAuthService;
     let http: HttpTestingController;
+    let redirect: ReturnType<typeof vi.fn>;
     beforeEach(() => {
+        localStorage.clear(); sessionStorage.clear();
+        vi.stubGlobal('crypto', webcrypto);
+        vi.stubGlobal('fetch', vi.fn(async () => current()));
         TestBed.resetTestingModule();
-        TestBed.configureTestingModule({
-            providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
-                { provide: ApiAvailabilityService, useValue: { state: signal('available') } }],
-        });
+        redirect = vi.fn();
+        TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+            { provide: AUTH_BROWSER_REDIRECT, useValue: redirect }] });
         auth = TestBed.inject(PmdAuthService);
         http = TestBed.inject(HttpTestingController);
     });
-    afterEach(() => {
-        http.verify();
-        vi.restoreAllMocks();
+    afterEach(() => { http.verify(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+    const providers = async (body: object) => {
+        const load = auth.loadAuthProviders(); http.expectOne('/api/auth/providers').flush(body); await load;
+    };
+
+    it('keeps linking-only and absent readiness disabled, even with Twitch credentials', async () => {
+        for (const body of [{ google: true, twitch: true }, { google: true, twitch: true, browserBearerSignin: false },
+            { google: true, twitch: false, browserBearerSignin: true }]) {
+            await providers(body); expect(auth.twitchAvailable()).toBe(false);
+            await auth.signInWithTwitch(); expect(redirect).not.toHaveBeenCalled();
+        }
+        await providers({ google: true, twitch: true, browserBearerSignin: true });
+        expect(auth.twitchAvailable()).toBe(true);
     });
 
-    it('hides Twitch until the server explicitly enables it', async () => {
-        expect(auth.twitchAvailable()).toBe(false);
-        const loaded = auth.loadAuthProviders();
-        http.expectOne(request => request.url.endsWith('/auth/providers')).flush({ google: true, twitch: true });
-        await loaded;
-        expect(auth.twitchAvailable()).toBe(true);
-        const start = vi.spyOn(AuthService.prototype, 'signInWithTwitch').mockImplementation(() => undefined);
-        auth.signInWithTwitch();
-        expect(start).toHaveBeenCalledOnce();
-        expect(auth.isSignedIn()).toBe(false);
+    it('starts only same-origin bearer flow with real per-tab S256 proof and no secret in the URL', async () => {
+        await providers({ google: true, twitch: true, browserBearerSignin: true });
+        await auth.signInWithTwitch();
+        const url = new URL(redirect.mock.calls[0][0], window.location.origin);
+        const verifier = sessionStorage.getItem('pmd-browser-auth-verifier')!;
+        expect(verifier).toMatch(/^[A-Za-z0-9._~-]{43,128}$/);
+        const digest = await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+        const challenge = Buffer.from(digest).toString('base64url');
+        expect(url.origin).toBe(window.location.origin); expect(url.pathname).toBe('/api/auth/twitch');
+        expect(url.searchParams.get('responseMode')).toBe('bearer');
+        expect(url.searchParams.get('codeChallengeMethod')).toBe('S256');
+        expect(url.searchParams.get('codeChallenge')).toBe(challenge);
+        expect(url.href).not.toContain(verifier); expect(localStorage.length).toBe(0);
+        const first = verifier; await auth.signInWithTwitch();
+        expect(sessionStorage.getItem('pmd-browser-auth-verifier')).not.toBe(first);
+    });
+
+    it('redeems once with credentials and installs only returned TokenPair before announcing success', async () => {
+        await createBrowserPkce();
+        const verifier = sessionStorage.getItem('pmd-browser-auth-verifier');
+        const signed = vi.fn(); auth.onSignedIn = signed;
+        const first = auth.handleAuthFlowResult('signed_in', 'opaque-code');
+        const duplicate = auth.handleAuthFlowResult('signed_in', 'opaque-code');
+        const req = http.expectOne('/api/auth/browser/complete');
+        expect(req.request.body).toEqual({ code: 'opaque-code', codeVerifier: verifier });
+        expect(req.request.withCredentials).toBe(true);
+        expect(req.request.headers.get('Origin')).toBe(window.location.origin);
+        expect(sessionStorage.length).toBe(0); expect(auth.isSignedIn()).toBe(false);
+        expect(auth.flowResult()).toBeNull();
+        req.flush(tokens); await Promise.all([first, duplicate]);
+        await auth.handleAuthFlowResult('signed_in', 'opaque-code');
+        expect(auth.isSignedIn()).toBe(true); expect(auth.flowResult()).toBe('signed_in');
+        expect(auth.user()).toEqual({ id: 7, email: 'owner@example.com' });
+        expect(JSON.parse(localStorage.getItem('pmd-auth-tokens')!)).toEqual(tokens);
+        expect(signed).toHaveBeenCalledOnce();
+    });
+
+    it('fails closed if per-tab storage is unavailable', async () => {
+        auth.twitchAvailable.set(true);
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('Unavailable', 'SecurityError'); });
+        await auth.signInWithTwitch();
+        expect(redirect).not.toHaveBeenCalled(); expect(auth.flowResult()).toBe('provider_unavailable');
+    });
+
+    it('does not resurrect a session signed out during redemption', async () => {
+        await createBrowserPkce();
+        const completed = auth.handleAuthFlowResult('signed_in', 'late-code');
+        const request = http.expectOne('/api/auth/browser/complete');
+        auth.signOut(); request.flush(tokens); await completed;
+        expect(auth.isSignedIn()).toBe(false); expect(localStorage.getItem('pmd-auth-tokens')).toBeNull();
+    });
+
+    it('does not authenticate forged/missing-proof callbacks or raw success parameters', async () => {
+        await auth.handleAuthFlowResult('signed_in');
+        expect(auth.flowResult()).toBe('provider_unavailable');
+        await auth.handleAuthFlowResult('signed_in', 'forged-code');
+        expect(auth.isSignedIn()).toBe(false); http.expectNone('/api/auth/browser/complete');
         expect(localStorage.getItem('pmd-auth-tokens')).toBeNull();
     });
 
-    it('keeps Twitch hidden on outage and does not start the flow', async () => {
-        const loaded = auth.loadAuthProviders();
-        http.expectOne(request => request.url.endsWith('/auth/providers')).flush({}, { status: 503, statusText: 'Unavailable' });
-        await loaded;
-        const start = vi.spyOn(AuthService.prototype, 'signInWithTwitch');
-        auth.signInWithTwitch();
-        expect(start).not.toHaveBeenCalled();
+    it.each([401, 503])('keeps an established session on failed completion %s', async status => {
+        localStorage.setItem('pmd-auth-tokens', JSON.stringify(tokens));
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+            { provide: AUTH_BROWSER_REDIRECT, useValue: redirect }] });
+        auth = TestBed.inject(PmdAuthService); http = TestBed.inject(HttpTestingController);
+        await auth.sessionReady; await createBrowserPkce();
+        const completed = auth.handleAuthFlowResult('linked', 'unusable-code');
+        http.expectOne('/api/auth/browser/complete').flush({}, { status, statusText: 'Failure' });
+        await completed;
+        expect(auth.isSignedIn()).toBe(true); expect(auth.flowResult()).toBe('provider_unavailable');
+        expect(JSON.parse(localStorage.getItem('pmd-auth-tokens')!)).toEqual(tokens);
     });
 
-    it('uses the pending flow cookie and only continues with an existing provider', async () => {
-        const loaded = auth.handleAuthFlowResult('link_required');
-        const request = http.expectOne(request => request.url.endsWith('/auth/link/pending'));
+    it('prevents a deferred restored profile rejection from deleting newly redeemed tokens', async () => {
+        let release!: (response: Response) => void;
+        const old = { ...tokens, accessToken: tokens.accessToken.replace('new.', 'old.') };
+        localStorage.setItem('pmd-auth-tokens', JSON.stringify(old));
+        const fetchMock = vi.fn().mockImplementationOnce(() => new Promise<Response>(r => { release = r; }))
+            .mockImplementation(async () => current());
+        vi.stubGlobal('fetch', fetchMock);
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+            { provide: AUTH_BROWSER_REDIRECT, useValue: redirect }] });
+        auth = TestBed.inject(PmdAuthService); http = TestBed.inject(HttpTestingController);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+        await createBrowserPkce();
+        const completed = auth.handleAuthFlowResult('signed_in', 'fresh-code');
+        http.expectOne('/api/auth/browser/complete').flush(tokens); await completed;
+        release(response({}, 401)); await auth.sessionReady;
+        expect(auth.isSignedIn()).toBe(true); expect(auth.user()?.id).toBe(7);
+        expect(JSON.parse(localStorage.getItem('pmd-auth-tokens')!)).toEqual(tokens);
+    });
+
+    it('prevents a deferred old refresh rejection from deleting newly redeemed tokens', async () => {
+        let release!: (response: Response) => void;
+        const old = { accessToken: `old.${btoa(JSON.stringify({ exp: 1 }))}.jwt`, refreshToken: 'old-refresh' };
+        localStorage.setItem('pmd-auth-tokens', JSON.stringify(old));
+        const fetchMock = vi.fn().mockImplementationOnce(() => new Promise<Response>(r => { release = r; }))
+            .mockImplementation(async () => current());
+        vi.stubGlobal('fetch', fetchMock);
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+            { provide: AUTH_BROWSER_REDIRECT, useValue: redirect }] });
+        auth = TestBed.inject(PmdAuthService); http = TestBed.inject(HttpTestingController);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+        expect(fetchMock.mock.calls[0][0]).toBe('/api/auth/refresh');
+        await createBrowserPkce();
+        const completed = auth.handleAuthFlowResult('signed_in', 'replacement-code');
+        http.expectOne('/api/auth/browser/complete').flush(tokens); await completed;
+        release(response({}, 401)); await auth.sessionReady;
+        expect(auth.isSignedIn()).toBe(true); expect(auth.user()?.id).toBe(7);
+        expect(JSON.parse(localStorage.getItem('pmd-auth-tokens')!)).toEqual(tokens);
+    });
+
+    it('uses same-origin pending cookies, bearer Google continuation, and cancellation', async () => {
+        const load = auth.handleAuthFlowResult('link_required');
+        const request = http.expectOne('/api/auth/link/pending');
+        expect(request.request.withCredentials).toBe(true); request.flush(pending); await load;
+        await providers({ google: true, twitch: true, browserBearerSignin: true });
+        await auth.continuePendingLink('twitch'); expect(redirect).not.toHaveBeenCalled();
+        await auth.continuePendingLink('google'); expect(redirect.mock.calls[0][0]).toContain('/api/auth/google?');
+        const cancel = auth.cancelPendingLink();
+        http.expectOne('/api/auth/link/pending').flush(null); expect(await cancel).toBe(true);
+        expect(auth.pendingLink()).toBeNull();
+    });
+
+    it('handles expired pending confirmation without retaining provider metadata', async () => {
+        const load = auth.handleAuthFlowResult('link_required');
+        http.expectOne('/api/auth/link/pending').flush({}, { status: 404, statusText: 'Not Found' }); await load;
+        expect(auth.flowResult()).toBe('link_mismatch'); expect(auth.pendingLink()).toBeNull();
+    });
+
+    it('opts GIS into confirmation outcomes while preserving bearer account privacy', async () => {
+        await providers({ google: true, twitch: true, browserBearerSignin: true });
+        const mock = vi.fn().mockResolvedValueOnce(response({ ...tokens, authResult: 'linked' })).mockResolvedValueOnce(current());
+        vi.stubGlobal('fetch', mock);
+        await (auth as unknown as { exchangeCredential(idToken: string): Promise<void> }).exchangeCredential('google-id-token');
+        expect(mock.mock.calls[0]).toEqual(['/api/auth/google/id-token', expect.objectContaining({
+            credentials: 'include', body: JSON.stringify({ idToken: 'google-id-token', includeAuthResult: true }),
+        })]);
+        expect(auth.flowResult()).toBe('linked'); expect(auth.isSignedIn()).toBe(true);
+        expect(JSON.parse(localStorage.getItem('pmd-auth-tokens')!)).toEqual(tokens);
+        expect(auth.user()).toEqual({ id: 7, email: 'owner@example.com' });
+    });
+
+    it('preserves the old GIS request shape when bearer confirmation readiness is absent', async () => {
+        const mock = vi.fn().mockResolvedValueOnce(response(tokens)).mockResolvedValueOnce(current());
+        vi.stubGlobal('fetch', mock);
+        await (auth as unknown as { exchangeCredential(idToken: string): Promise<void> }).exchangeCredential('legacy-credential');
+        expect(mock.mock.calls[0][1].body).toBe(JSON.stringify({ idToken: 'legacy-credential' }));
+        expect(auth.isSignedIn()).toBe(true);
+    });
+
+    it('hands a refused GIS email collision to the credentialed pending-confirmation flow', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => response({ code: 'link_required', message: 'Confirm existing sign-in' }, 409)));
+        const signIn = (auth as unknown as { exchangeCredential(idToken: string): Promise<void> }).exchangeCredential('credential');
+        const request = await vi.waitFor(() => http.expectOne('/api/auth/link/pending'));
+        expect(request.request.withCredentials).toBe(true); request.flush(pending); await signIn;
+        expect(auth.pendingLink()?.emailHint).toBe(pending.emailHint);
+        expect(auth.isSignedIn()).toBe(false); expect(localStorage.getItem('pmd-auth-tokens')).toBeNull();
+    });
+
+    it('starts authenticated Google linking with generated JSON operation, not cookie-only navigation', async () => {
+        await providers({ google: true, twitch: true, browserBearerSignin: true });
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(tokens)).mockResolvedValueOnce(current()));
+        await (auth as unknown as { exchangeCredential(idToken: string): Promise<void> }).exchangeCredential('credential');
+        const link = auth.linkGoogle();
+        const request = await vi.waitFor(() => http.expectOne(r => r.url === '/api/auth/google/link'));
+        expect(request.request.headers.get('Authorization')).toBe(`Bearer ${tokens.accessToken}`);
+        expect(request.request.headers.get('Accept')).toBe('application/json');
         expect(request.request.withCredentials).toBe(true);
-        request.flush(pending);
-        await loaded;
-        expect(auth.pendingLink()?.emailHint).toBe('b•••@gmail.com');
-        const google = vi.spyOn(AuthService.prototype, 'signInWithGoogle').mockImplementation(() => undefined);
-        const twitch = vi.spyOn(AuthService.prototype, 'signInWithTwitch').mockImplementation(() => undefined);
-        auth.continuePendingLink('twitch');
-        expect(twitch).not.toHaveBeenCalled();
-        auth.continuePendingLink('google');
-        expect(google).toHaveBeenCalledOnce();
-        const cancelled = auth.cancelPendingLink();
-        const cancel = http.expectOne(request => request.url.endsWith('/auth/link/pending'));
-        expect(cancel.request.method).toBe('DELETE');
-        cancel.flush(null);
-        expect(await cancelled).toBe(true);
-        expect(auth.pendingLink()).toBeNull();
+        request.flush({ url: 'https://accounts.google.com/o/oauth2/v2/auth?state=opaque' }); await link;
+        expect(redirect).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/v2/auth?state=opaque');
+        expect(auth.isSignedIn()).toBe(true);
     });
-
-    it('reports an expired link instead of offering a provider', async () => {
-        const loaded = auth.handleAuthFlowResult('link_required');
-        http.expectOne(request => request.url.endsWith('/auth/link/pending')).flush({}, { status: 404, statusText: 'Not Found' });
-        await loaded;
-        expect(auth.flowResult()).toBe('link_mismatch');
-        expect(auth.pendingLink()).toBeNull();
-    });
-
-    it.each(['signed_in', 'linked', 'denied', 'email_unverified', 'link_mismatch',
-        'identity_in_use', 'not_configured', 'provider_unavailable'] as const)(
-        'reports %s without treating the URL as a bearer session', async result => {
-            await auth.handleAuthFlowResult(result);
-            expect(auth.flowResult()).toBe(result);
-            expect(auth.isSignedIn()).toBe(false);
-            expect(localStorage.getItem('pmd-auth-tokens')).toBeNull();
-        },
-    );
 });
