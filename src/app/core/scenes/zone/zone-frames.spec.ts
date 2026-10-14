@@ -10,20 +10,42 @@ import { mountZoneFrames } from './zone-frames';
 const row = ROW as ZoneRegistryEntry;
 
 /** Already-loaded sheet: exercise actual district animation creation and playback. */
-function harness() {
+function harness(cached = true) {
     const sprite = { setOrigin: vi.fn().mockReturnThis(), setDepth: vi.fn().mockReturnThis(), play: vi.fn(), stop: vi.fn().mockReturnThis(), setFrame: vi.fn().mockReturnThis(), destroy: vi.fn() };
     const scene = {
+        scene: { isActive: () => true },
         events: new EventEmitter(),
-        textures: { exists: () => true, get: () => ({ has: (frame: string) => ['0', '1', '2'].includes(frame) }) },
+        load: Object.assign(new EventEmitter(), { spritesheet: vi.fn(), start: vi.fn() }),
+        textures: { exists: () => cached, get: () => ({ has: (frame: string) => ['0', '1', '2'].includes(frame) }) },
         add: { sprite: vi.fn(() => sprite) },
         anims: { exists: () => false, create: vi.fn(), generateFrameNumbers: vi.fn(() => [0, 1, 2]) },
     };
-    return { scene, sprite, mount: (reduced: boolean | (() => boolean)) => mountZoneFrames(
-        scene as unknown as Phaser.Scene, {} as AssetService, row, reduced,
+    return { scene, sprite, finish: () => { cached = true; scene.load.emit('complete'); }, mount: (reduced: boolean | (() => boolean)) => mountZoneFrames(
+        scene as unknown as Phaser.Scene, { getAssetUrl: (path: string) => path } as AssetService, row, reduced,
     ) };
 }
 
 describe('zone painting frames', () => {
+    it('detaches pending native-sheet loading when motion is disabled without shutting down the scene', async () => {
+        setReducedMotionOverride(false);
+        const h = harness(false);
+        const pending = h.mount(prefersReducedMotion);
+        expect(h.scene.load.listenerCount('complete')).toBe(1);
+        setReducedMotionOverride(true);
+        const owner = await pending;
+        try {
+            expect(h.scene.scene.isActive()).toBe(true);
+            expect(h.scene.load.listenerCount('complete')).toBe(0);
+            expect(h.scene.load.listenerCount('loaderror')).toBe(0);
+            h.finish();
+            await Promise.resolve();
+            expect(h.scene.add.sprite).not.toHaveBeenCalled();
+        } finally {
+            owner?.destroy();
+            h.scene.events.emit('shutdown');
+            setReducedMotionOverride(false);
+        }
+    });
     it('plays all sheet frames at the registry fps', async () => {
         const h = harness();
         const layer = await h.mount(false);

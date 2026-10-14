@@ -30,7 +30,7 @@ export async function mountZoneFrames(
                 region: { x: 0, y: 0, w: frames.frameW, h: frames.frameH },
                 texOffset: { dx: 0, dy: 0 }, sheetSize: [frames.frameW, frames.frameH * frames.count],
                 sheet: frames.sheet, frames: frames.count, frameLength: 1 / frames.fps,
-            }, { fps: frames.fps, reducedMotion: false, depth: DISTRICT_DEPTHS.below, isCurrent: current });
+            }, { fps: frames.fps, reducedMotion: false, depth: DISTRICT_DEPTHS.below, signal, isCurrent: current });
             if (!layer) return null;
             let held = false;
             return { ...layer, setReducedMotion: (reduced: boolean) => {
