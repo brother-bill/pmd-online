@@ -5,9 +5,49 @@ import tempfile
 import unittest
 from pathlib import Path
 from PIL import Image
-from import_eos import decode, pack
+from import_eos import decode, pack, retain_classification
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class ClassificationRetention(unittest.TestCase):
+    def row(self):
+        return {'slug': 'eos-beach-png-878', 'sourceGame': 'explorers', 'sourceId': 'BEACH',
+                'source': 'BEACH', 'sourceAliases': [{'filename': '878/BEACH.png', 'sha256': 'b' * 64}],
+                'image': 'feature/zone/eos/beach-png-878/frame0.png', 'sha256': 'a' * 64,
+                'width': 256, 'height': 192, 'frames': {'durationsMs': [60, 130]},
+                'name': 'BEACH', 'placeId': 'eos-beach', 'tags': []}
+
+    def classified(self):
+        return {**self.row(), 'name': 'Beach', 'nameKey': 'zone.eos.beach',
+                'placeId': 'eos-beach-view', 'tags': ['beach', 'intro-candidate']}
+
+    def test_preserves_reviewed_metadata_without_mutating_native_identity_or_aliases(self):
+        row = self.row()
+        before = json.loads(json.dumps(row))
+        approved = self.classified()
+        retain_classification([row], [approved])
+        self.assertEqual({k: v for k, v in row.items() if k not in ('name', 'nameKey', 'placeId', 'tags')},
+                         {k: v for k, v in before.items() if k not in ('name', 'nameKey', 'placeId', 'tags')})
+        self.assertEqual(row['nameKey'], approved['nameKey'])
+        self.assertEqual(row['tags'], ['beach', 'intro-candidate'])
+        row['tags'].append('day')
+        self.assertNotIn('day', approved['tags'])
+
+    def test_refuses_inherited_labels_on_changed_native_art_timing_or_provenance(self):
+        for changed in [{'sha256': 'c' * 64}, {'width': 512}, {'image': 'different.png'},
+                        {'frames': {'durationsMs': [60, 200]}}, {'sourceAliases': []}]:
+            with self.subTest(changed=changed):
+                with self.assertRaisesRegex(ValueError, 'renewed native-source review'):
+                    retain_classification([{**self.row(), **changed}], [self.classified()])
+        with self.assertRaisesRegex(ValueError, 'renewed native-source review'):
+            retain_classification([], [self.classified()])
+
+    def test_untouched_unknown_exports_and_rescue_rows_do_not_create_classifications(self):
+        row = self.row()
+        retain_classification([row], [self.row(), {'slug': 'safari', 'sourceGame': 'rescue-team'}])
+        self.assertNotIn('nameKey', row)
+        self.assertEqual(row['tags'], [])
 
 
 class Conversion(unittest.TestCase):
