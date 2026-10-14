@@ -1,23 +1,50 @@
 import { test, expect } from '../helpers/fixtures';
 import { HUB_ENTRY_BEATS, enterRoad, waitForFloor } from '../helpers/boot';
 import { takeTurn } from '../helpers/dungeon-turn';
-import { nextFrame, walkIntoExit } from '../helpers/walk';
+import { nextFrame, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { TUTORIAL_REWARD } from '../../src/app/shared/config/tutorial.config';
 import { getItemDef } from '../../src/app/shared/config/item-registry';
 import type { Page } from '@playwright/test';
 
+
+/** Wait for a rendered line change, not the previous line's retained ready class. */
+async function advanceReadyLine(page: Page): Promise<void> {
+    const box = page.locator('app-story-text-dialog');
+    const advance = box.getByRole('button', { name: 'Continue', exact: true });
+    await expect(advance).toHaveClass(/ready/);
+    const line = box.locator('.story-line-sizer');
+    const before = await line.getAttribute('data-text');
+    expect(before).not.toBeNull();
+    await advance.press('Enter');
+    await expect.poll(() => line.evaluateAll((nodes, previous) =>
+        nodes.length === 0 || nodes[0].getAttribute('data-text') !== previous, before)).toBe(true);
+}
+
 async function readStory(page: Page): Promise<void> {
     const box = page.locator('app-story-text-dialog');
-    for (let line = 0; line < 100 && await box.isVisible(); line++) {
-        const advance = box.getByRole('button', { name: 'Continue', exact: true });
-        await expect(advance).toHaveClass(/ready/);
-        await advance.click();
+    for (let line = 0; line < 100; line++) {
+        // A turn can queue a coach line before its asynchronous script opens
+        // the dialog. Observe a real rendered frame and its actual input owner.
         await nextFrame(page);
+        await expect.poll(async () => {
+            if (await box.isVisible()) return true;
+            return page.evaluate(() => {
+                const api = (window as any).__pmdTestApi;
+                const player = api.shopCheckoutDiagnostics()?.scene?.player;
+                return !!player && !player.uiCaptured && api.playerPromptReady() &&
+                    api.dungeonState().phase === 'player';
+            });
+        }).toBe(true);
+        if (!(await box.isVisible())) {
+            await expect(box).toBeHidden();
+            return;
+        }
+        await advanceReadyLine(page);
     }
     await expect(box).toBeHidden();
 }
 
-/** Recompute from the live tiles each turn, including the Partner's occupied tile. */
+/** Recompute from live terrain; walking into a stationary Partner swaps places. */
 async function towardStairs(page: Page): Promise<string | null> {
     return page.evaluate(() => {
         const api = (window as any).__pmdTestApi;
@@ -25,7 +52,6 @@ async function towardStairs(page: Page): Promise<string | null> {
         const start = state.player.position;
         const goal = api.stairs().find((stairs: { hidden: boolean }) => !stairs.hidden);
         if (!goal) throw new Error('the tutorial floor has no stairs');
-        const blocked = new Set(state.allies.map((a: { x: number; y: number }) => `${a.x},${a.y}`));
         const seen = new Set([`${start.x},${start.y}`]);
         const queue = [{ ...start, first: '' }];
         const steps = [
@@ -38,7 +64,7 @@ async function towardStairs(page: Page): Promise<string | null> {
             for (const step of steps) {
                 const pos = { x: at.x + step.x, y: at.y + step.y };
                 const id = `${pos.x},${pos.y}`;
-                if (seen.has(id) || blocked.has(id)) continue;
+                if (seen.has(id)) continue;
                 seen.add(id);
                 if (api.tileAt(pos.x, pos.y)?.walkableForLeader) {
                     queue.push({ ...pos, first: at.first || step.key });
@@ -57,14 +83,16 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
     await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));
     const before = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
     await enterRoad(page, 'south', 'DistrictSouthScene');
+    // The scene key precedes the async walker and its keyboard controls.
+    // A key pressed before those controls exist is never held by Phaser.
+    await page.waitForFunction(() => !!(window as any).__pmdTestApi.playerPos());
+    await waitForPlayerControl(page);
     await walkIntoExit(page, 'ArrowUp', 'HubWorldScene');
     const dialog = page.locator('app-story-text-dialog');
     await expect(dialog).toBeVisible();
     const go = page.getByRole('button', { name: "Let's go.", exact: true });
-    for (let line = 0; line < 6; line++) {
-        const advance = dialog.getByRole('button', { name: 'Continue', exact: true });
-        await expect(advance).toHaveClass(/ready/);
-        await advance.click();
+    for (let line = 0; line < 6 && !(await go.isVisible()); line++) {
+        await advanceReadyLine(page);
     }
     await expect(go).toBeVisible();
     await go.click();
@@ -106,18 +134,14 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
     await expect(dialog).toBeVisible();
     // Stop at the room's last line so this reader cannot consume the hub thanks.
     for (let line = 0; line < 7; line++) {
-        const advance = dialog.getByRole('button', { name: 'Continue', exact: true });
-        await expect(advance).toHaveClass(/ready/);
-        await advance.click();
+        await advanceReadyLine(page);
     }
     await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene');
     await expect(dialog).toBeVisible();
     // Both staged thankers speak before any of the five paid rewards.
     for (let line = 0; line < 5; line++) {
         expect(await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'])).not.toBe(true);
-        const advance = dialog.getByRole('button', { name: 'Continue', exact: true });
-        await expect(advance).toHaveClass(/ready/);
-        await advance.click();
+        await advanceReadyLine(page);
     }
     const handouts = [
         `${TUTORIAL_REWARD.money} Poké`, `${TUTORIAL_REWARD.rp} rank points`,
@@ -126,9 +150,7 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
     for (const reward of handouts) {
         await expect(dialog).toContainText(reward);
         expect(await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'])).not.toBe(true);
-        const accept = dialog.getByRole('button', { name: 'Continue', exact: true });
-        await expect(accept).toHaveClass(/ready/);
-        await accept.click();
+        await advanceReadyLine(page);
     }
     await expect(dialog).toBeHidden();
     await expect.poll(() => page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'])).toBe(true);
