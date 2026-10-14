@@ -304,7 +304,7 @@ export const pmdBagMigrations = {
 
 /** Kangaskhan storage inventory (doc 09 §1) — same shape as the bag. */
 export const pmdStorageSchema = {
-    version: 1,
+    version: 2,
     primaryKey: 'itemId',
     type: 'object',
     properties: {
@@ -324,6 +324,8 @@ export const pmdStorageSchema = {
         lockedQty: {
             type: 'number',
         },
+        /** Pending credits survive full withdrawal until settlement completes. */
+        collapseReceipts: { type: 'object', additionalProperties: { type: 'boolean' } },
     },
     required: ['itemId', 'qty'],
 };
@@ -737,7 +739,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 10,
+    version: 11,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -838,6 +840,8 @@ export const pmdRunStateSchema = {
         restedBellyBonus: {
             type: 'number',
         },
+        /** Unique per frozen instance, including repeated offline same-seed runs. */
+        collapseSettlementId: { type: 'string', maxLength: 64 },
         updatedAt: {
             type: 'string',
         },

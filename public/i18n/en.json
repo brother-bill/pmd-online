@@ -1157,6 +1157,27 @@
         }
     },
     "story": {
+        "rescue": {
+            "claimed-by": "Claimed by {{name}}",
+            "claimed": "Claimed",
+            "time-left": "{{time}} left",
+            "time-unavailable": "Claim time unavailable",
+            "revalidate": "0h 0m left — refresh to check the claim",
+            "my-sos": "My SOS",
+            "status-open": "Open",
+            "status-claimed": "Claimed",
+            "status-rescued": "Rescued",
+            "status-expired": "Expired",
+            "status-cancelled": "Cancelled",
+            "withdraw-title": "Withdraw your SOS?",
+            "withdraw-body": "Your SOS will be withdrawn and the collapse penalty applies.",
+            "withdraw-claimed": "{{name}} is on their way. Your SOS will be withdrawn and the collapse penalty applies.",
+            "withdraw": "Withdraw SOS",
+            "keep-waiting": "Keep waiting",
+            "unavailable": "The rescue could not be confirmed. Try again.",
+            "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
+            "claim-expired": "This rescue claim expired. No rescue reward is available."
+        },
         "campaign": {
             "act1": {
                 "name": "Wake Up",
@@ -8077,6 +8098,9 @@
                 "reconnecting": "Your actions haven't reached the host yet — reconnecting…"
             },
             "rescue": {
+                "unavailable": "The rescue could not be confirmed. Try again.",
+                "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
+                "claim-expired": "This rescue claim expired. No rescue reward is available.",
                 "sos-failed": "The SOS couldn't be sent — the collapse stands.",
                 "aok-minted": "Send them the all-clear code — it is waiting on the bulletin board."
             },
