@@ -3007,6 +3007,13 @@
             }
         },
         "home": {
+            "arrival": {
+                "1": "Make yourself at home! It’s a tent. Luxury is a state of mind.",
+                "2": "Town’s down this road, to the right. Try not to conquer it before breakfast.",
+                "3": "Then we take on the world! Mysteries of the universe, your missing memories—the lot.",
+                "4": "The entire universe? Fine. But if my memories are hiding under the bed, we check there first.",
+                "5": "Deal. You, me, and absolutely no sensible limits."
+            },
             "closed": {
                 "1": "A grass-grown road runs west out of the square. It ends at a dwelling plot the town has stopped mentioning, and it stays shut until Persian hands over the deed — which he does once the guild has taken your team in. Come back after the induction."
             },

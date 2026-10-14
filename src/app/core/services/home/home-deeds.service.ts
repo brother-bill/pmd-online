@@ -87,6 +87,13 @@ export class HomeDeedsService {
         return true;
     }
 
+    /** Tutorial reward handoff: grant the tent and open the existing road gate. */
+    async grantTutorialPlot(): Promise<void> {
+        await this.grantPlot();
+        await this.story.markBeat(PLOT_GRANT_BEAT);
+        this.sync.markDirty();
+    }
+
     /**
      * Stamp the campsite (home.config tier 0) — Persian's gift, the moment
      * the `square.plot` scene ends.
@@ -104,6 +111,8 @@ export class HomeDeedsService {
      * and it would be wrong every single time.
      */
     async grantPlot(): Promise<void> {
+        // A resumed tutorial or a legacy beat must never downgrade a bought home.
+        if ((await this.save.getHome()).tier !== undefined) return;
         await this.unlockLedger.record(
             'home-tier',
             '0',

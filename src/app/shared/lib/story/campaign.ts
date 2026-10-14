@@ -59,6 +59,8 @@ export interface StoryBeatDef {
     /** When the beat becomes due. Absent = due as soon as its campaign is. */
     requires?: Gate;
     home: StoryBeatHome;
+    /** Cold start may open in the plaza when this beat is next on hub entry. */
+    spawn?: 'plaza';
     /** Moments this beat may be PUSHED at. Default: hub entry. */
     pushAt?: readonly StoryMomentKind[];
     /**
