@@ -10716,6 +10716,8 @@ export class DungeonScene extends BaseScene {
         const def = this.run.dungeon();
         const arena = this.bossArena;
         const player = this.player;
+        const runId = this.run.runInstanceId();
+        const isActive = () => this.scene.isActive() && this.player === player && this.run.runInstanceId() === runId;
         if (!def || !arena || !player || arena.bossSpawns.length === 0) return null;
 
         const director = new CutsceneDirector(this, {
@@ -10734,10 +10736,25 @@ export class DungeonScene extends BaseScene {
             playerDexNo: this.leaderEntry?.dexNo ?? (parseInt(this.currentPokemonId, 10) || 1),
             boss: { species: def.boss.species, dexNo: def.boss.dexNo },
             dungeonId: def.id,
+            runSeed: this.run.runSeed(),
+            runId,
+            progress: this.progress,
+            isActive,
+            setEncounterStep: step => {
+                if (isActive() && this.bossEncounterState?.dungeonId === def.id) this.bossEncounterState.step = step;
+            },
             firstVisit: (await this.bossVisit) === 'first',
-            partyChoice: choice => this.bossPartyChoice(choice),
-            spawn: (species, pos) => this.spawnCutsceneActor(species, pos),
-            passWithoutFight: options => this.passBossWithoutFight(options),
+            partyChoice: choice => {
+                if (!isActive()) return Promise.reject(new PartyVoteCancelledError());
+                return this.bossPartyChoice(choice);
+            },
+            spawn: async (species, pos) => {
+                if (!isActive()) return null;
+                const actor = await this.spawnCutsceneActor(species, pos);
+                if (!isActive()) { actor?.destroy(); return null; }
+                return actor;
+            },
+            passWithoutFight: options => this.passBossWithoutFight(options, isActive),
             script: await this.buildDungeonStoryScript(),
             // StorySayService, not a dialog per batch: consecutive beats
             // reuse the box that is already open, so the panel and the
@@ -10749,7 +10766,9 @@ export class DungeonScene extends BaseScene {
                 return this.storySay.say(lines, { disableClose: true, ...STORY_DIALOG_BACKDROP });
             },
             spawnLoneBoss: async pos => {
+                if (!isActive()) return null;
                 const lone = await this.spawnCutsceneActor(def.boss.species, pos);
+                if (!isActive()) { lone?.destroy(); return null; }
                 this.bossSceneStaged(lone);
                 return lone;
             },
@@ -11288,6 +11307,7 @@ export class DungeonScene extends BaseScene {
         spawnOptions?: SpawnOptions,
     ): Promise<void> {
         const ctx = await this.buildBossCutsceneCtx();
+        if (ctx?.isActive?.() === false) return;
         if (!ctx || !this.turnEngine) {
             // Missing pieces (shouldn't happen) — fall back to the classic intro
             this.enemies = await this.spawnBosses();
@@ -11300,7 +11320,7 @@ export class DungeonScene extends BaseScene {
         const gridFrom = { ...ctx.player.currentGridPosition };
         this.bossEncounterState ??= {
             dungeonId: ctx.dungeonId, firstVisit: ctx.firstVisit,
-            step: null, openChoice: false, outcome: null,
+            step: null, promptKey: null, openChoice: false, outcome: null,
         };
         this.session.updateLocalStatus({ inCutscene: 1 });
         this.cutsceneActive = true;
@@ -11313,6 +11333,7 @@ export class DungeonScene extends BaseScene {
                 ctx.boss.dexNo,
                 ctx.script.cast.partner.dexNo,
             ]);
+            if (ctx.isActive?.() === false) return;
             // Frame the room the party is about to walk up into: the tiles it
             // is walking TO, and the boss's.
             this.openBossScene(ctx, [
@@ -11325,16 +11346,21 @@ export class DungeonScene extends BaseScene {
             } finally {
                 // Own the whole presentation cast, including a stand-in whose
                 // asset load finished late and an actor left by a failed beat.
-                this.cutsceneStage?.destroyAll();
-                this.bossStandIns = [];
-                this.resyncPlayerGrid(gridFrom);
-                this.settleBossFormation();
+                if (ctx.isActive?.() !== false) {
+                    this.cutsceneStage?.destroyAll();
+                    this.bossStandIns = [];
+                    this.resyncPlayerGrid(gridFrom);
+                    this.settleBossFormation();
+                }
             }
 
+            if (ctx.isActive?.() === false) return;
             if (this.bossPassedWithoutFight) {
                 await ctx.director.fadeFromWhite(700);
+                if (ctx.isActive?.() === false) return;
                 await this.closeBossScene();
-                await this.commitBossPass();
+                if (ctx.isActive?.() === false) return;
+                await this.commitBossPass(() => ctx.isActive?.() !== false);
                 return;
             }
             if (this.bossEncounterState) this.bossEncounterState.outcome = 'fight';
@@ -11350,11 +11376,13 @@ export class DungeonScene extends BaseScene {
             // A teammate still reading holds the fight either way.
             await Promise.all([this.closeBossScene(), this.waitForBossReaders()]);
         } finally {
-            void this.closeBossScene(true);
-            this.session.updateLocalStatus({ inCutscene: 0 });
-            this.cutsceneActive = false;
-            this.bossIntroActive = false;
-            this.refreshLeaderSwitchLock();
+            if (ctx.isActive?.() !== false) {
+                void this.closeBossScene(true);
+                this.session.updateLocalStatus({ inCutscene: 0 });
+                this.cutsceneActive = false;
+                this.bossIntroActive = false;
+                this.refreshLeaderSwitchLock();
+            }
         }
     }
 
@@ -11366,12 +11394,21 @@ export class DungeonScene extends BaseScene {
     private async bossPartyChoice(choice: BossPartyChoice): Promise<string> {
         this.bossVoteVoters();
         const dungeonId = this.run.dungeon()!.id;
+        const runId = this.run.runInstanceId();
+        const player = this.player;
         const script = await this.buildDungeonStoryScript();
-        const baseId = `boss:${this.run.runInstanceId()}:${dungeonId}:${choice.step}`;
+        if (!this.scene.isActive() || this.run.runInstanceId() !== runId || this.player !== player) {
+            throw new PartyVoteCancelledError();
+        }
+        const baseId = `boss:${runId}:${dungeonId}:${choice.step}`;
         let localRetry = false;
         for (;;) {
             const voteId = localRetry ? `${baseId}:solo` : baseId;
             const line = script.choice(voteId, choice.promptKey, choice.optionKeys, choice.speaker);
+            if (line.choice) line.choice.options = line.choice.options.map(option => ({
+                ...option,
+                label: option.key.startsWith('story.') ? script.t(option.key) : option.label,
+            }));
             const controller = new AbortController();
             this.bossChoiceAbort = controller;
             let choose!: (option: string | null) => void;
@@ -11385,6 +11422,7 @@ export class DungeonScene extends BaseScene {
             }).then(verdict => verdict.option);
             if (this.bossEncounterState) {
                 this.bossEncounterState.step = choice.step;
+                this.bossEncounterState.promptKey = choice.promptKey;
                 this.bossEncounterState.openChoice = true;
             }
             if (line.choice) line.choice.party = {
@@ -11411,21 +11449,28 @@ export class DungeonScene extends BaseScene {
     }
 
     /** Script selects the outcome; only the scene commits it after staging closes. */
-    private async passBossWithoutFight(options: BossPassOptions = {}): Promise<void> {
+    private async passBossWithoutFight(options: BossPassOptions = {}, isActive = () => true): Promise<void> {
+        if (!isActive()) throw new PartyVoteCancelledError();
         if (!this.isStoryGuardianRun() || (await this.bossVisit) !== 'first') {
             throw new Error('Only a first story encounter may pass without fighting');
         }
+        if (!isActive()) throw new PartyVoteCancelledError();
         if (options.gift) await this.grants.grant({
             id: `encounter:${this.run.dungeon()!.id}:${this.run.runSeed()}`,
             ...options.gift, source: 'boss',
         });
+        if (!isActive()) throw new PartyVoteCancelledError();
         this.bossPassedWithoutFight = true;
         if (this.bossEncounterState) this.bossEncounterState.outcome = 'pass';
     }
 
-    private async commitBossPass(): Promise<void> {
+    private async commitBossPass(isActive = () => true): Promise<void> {
+        if (!isActive()) return;
+        const dungeonId = this.run.dungeon()!.id;
         await this.recordBossStoryBeat();
-        await this.saveService.setStoryFlag(bossFirstMetFlag(this.run.dungeon()!.id));
+        if (!isActive()) return;
+        await this.saveService.setStoryFlag(bossFirstMetFlag(dungeonId));
+        if (!isActive()) return;
         this.turnEngine?.stop();
         this.dungeonTurnStore.addMessage('dungeon.log.floor.passed');
         this.dungeonTurnStore.setEndReason('clear');
@@ -11811,6 +11856,9 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.session.updateLocalStatus({ inCutscene: 0 });
+        this.cutsceneActive = false;
+        this.bossIntroActive = false;
         this.bossChoiceAbort?.abort();
         this.bossChoiceAbort = undefined;
         this.unregisterUnstuck?.();

@@ -1613,6 +1613,11 @@ export class TestApiService {
             /** Evolve a roster member (species/dexNo swap) — evolution & mega e2e. */
             applyEvolution: (id: string, toSpecies: string, toDexNo: number) =>
                 this.save.applyEvolution(id, toSpecies, toDexNo),
+            /** Personal clear after the save-backed progression signals are loaded. */
+            isDungeonCleared: async (dungeonId: string) => {
+                await this.progress.whenLoaded();
+                return this.progress.isCleared(dungeonId);
+            },
             /** Record a dungeon clear without playing it (story-gate e2e). */
             markCleared: async (dungeonId: string) => {
                 const def = getDungeonById(dungeonId);

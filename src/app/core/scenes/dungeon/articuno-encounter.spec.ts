@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { playArticunoIntro } from './articuno-encounter';
 import type { ArticunoEncounterContext } from './articuno-encounter';
 import { bossEncounterScript, GUARDIAN_TEMPLATE } from '../../../shared/config/boss-encounters.config';
@@ -34,6 +35,8 @@ function harness(cleared: string[] = []) {
     };
     return { ctx, guide, calls, play: () => playArticunoIntro(ctx as unknown as ArticunoEncounterContext) };
 }
+
+afterEach(() => vi.useRealTimers());
 
 describe('Articuno’s first encounter', () => {
     it('stages only a guide and passes without a combat boss, chest, money or gift', async () => {
@@ -96,6 +99,50 @@ describe('Articuno’s first encounter', () => {
         for (const visit of ['first', 'revisit'] as const) {
             expect(bossEncounterScript('frosty-forest', visit, { storyGuardian: false })).toBe(GUARDIAN_TEMPLATE);
         }
+    });
+
+    it('does not clear after the visit ends while personal progress is loading', async () => {
+        const h = harness();
+        let finish!: () => void;
+        let active = true;
+        h.ctx.progress.whenLoaded.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+        const pending = playArticunoIntro({ ...h.ctx, isActive: () => active } as unknown as ArticunoEncounterContext);
+        active = false;
+        finish();
+        await pending;
+        expect(h.ctx.say).not.toHaveBeenCalled();
+        expect(h.ctx.spawnLoneBoss).not.toHaveBeenCalled();
+        expect(h.ctx.passWithoutFight).not.toHaveBeenCalled();
+    });
+
+    it('removes its guide without passing after shutdown during dialogue', async () => {
+        const h = harness();
+        let finish!: () => void;
+        let active = true;
+        h.ctx.say.mockImplementation(() => new Promise<Record<string, string>>(resolve => { finish = () => resolve({}); }));
+        const pending = playArticunoIntro({ ...h.ctx, isActive: () => active } as unknown as ArticunoEncounterContext);
+        for (let i = 0; i < 20 && !finish; i++) await Promise.resolve();
+        expect(h.ctx.say).toHaveBeenCalledOnce();
+        active = false;
+        finish();
+        await pending;
+        expect(h.ctx.passWithoutFight).not.toHaveBeenCalled();
+        expect(h.guide.destroy).toHaveBeenCalledOnce();
+    });
+
+    it('bounds a stalled guide load and destroys a late sprite after the dialogue-only pass', async () => {
+        vi.useFakeTimers();
+        const h = harness();
+        let finish!: (guide: typeof h.guide) => void;
+        h.ctx.spawnLoneBoss.mockImplementation(() => new Promise<typeof h.guide>(resolve => { finish = resolve; }));
+        const pending = h.play();
+        await vi.advanceTimersByTimeAsync(BALANCE.cutsceneBeatDeadlineMs);
+        await pending;
+        expect(h.ctx.say).toHaveBeenCalledOnce();
+        expect(h.ctx.passWithoutFight).toHaveBeenCalledOnce();
+        finish(h.guide);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(h.guide.destroy).toHaveBeenCalledOnce();
     });
 
     it('refuses an unwired personal-progress read rather than guessing the route', async () => {
