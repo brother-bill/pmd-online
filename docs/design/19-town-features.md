@@ -223,6 +223,22 @@ the home directory, parcels and trade offers all accept a friend code
 directly; the friends list just remembers them. Guests have no friends list
 and are told so in one authored line.
 
+**Friend plots (ticket #2018 design).** The friend routes above must support
+listing friends, requesting and accepting mutual friendship, and removing
+it; removal by either side evicts the associated deeds under
+[doc 22 §6.4](22-home-building.md#64-friend-plots--ticket-2018-design).
+The **Friends** tab includes **My deeds**: the player's at most three deeds,
+with the host, slot and decoration permission, plus **Visit**, **Pack up**
+and **Give up deed**. Visit arrives at the player's sign (also reachable
+through the world map's `home` path or a party invite). A private home blocks
+Visit, but Pack up and Give up deed remain available without entering it.
+The server's deeds determine the furniture loan, so deleting a deed returns
+the items; refund the local Poké price only when the host caused eviction.
+This records the friend-plot design without claiming the parked friend UI or
+routes above have shipped. Doc 22 owns slot limits, permissions and the one
+MP-1 exception: deed holders write their own plot through api-time, never
+the host's save.
+
 **Sign-in gating** is the bulletin-board pattern (`signedIn` signal, one
 authored "sign in to …" affordance), never a modal on the critical path. A
 guest reaching the Trade Post can still read the market and post nothing.
@@ -239,7 +255,7 @@ intent → host → event log; "server" means an api-time route with its own row
 |---|---|---|---|---|---|
 | Chat | messages, bubbles | P2P, owner-authoritative per message | none — chat is never saved | — | local mute/block only; §6 |
 | Fishing | cast, bite, reel | local (player-local RNG is correct here — bystanders see a splash) | roster entry, fishing log | local | bucket 2 like recruitment |
-| Home | your layout | local | `pmdHome` doc; server snapshot copy for async visits | local; server mirror is read-only for others | MP-1: visitors render, never write |
+| Home | your layout | local | `pmdHome` doc; server snapshot copy for async visits | local; server mirror is read-only for others | MP-1: visitors render; own friend-plot writes use api-time (doc 22 §6.4), never the host's save |
 | Minigames | the table (board, turn, clock) | P2P, host-arbitrated deterministic reducer | records, yard tickets | local, **capped per day key**, cosmetic only | §5.1 |
 | Dojo (solo) | the maze | local | dojo record, dojo tickets | local | the RPG-reward path |
 | Dojo (sparring) | the match | P2P, host-arbitrated; peer damage owner-authoritative as today | sparring record | local, capped, cosmetic | §5.1 |

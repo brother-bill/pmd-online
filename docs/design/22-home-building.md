@@ -13,8 +13,9 @@ player's homes … the outside area, the home itself, and then the inside with
 decorations … you don't start out with a house immediately."_
 
 **The offline rule binds this document.** The house is your save. Everything
-in §1–§5 and §7 is a local RxDB write with no network on the path; only §6
-(visiting) is networked, and it opens onto an authored offline face.
+in §1–§5 and §7 for your own house is a local RxDB write with no network on
+the path; §6 (visiting and friend plots) is networked, and it opens onto an
+authored offline face.
 
 ---
 
@@ -165,10 +166,12 @@ CDN, under the hand-managed `feature/` prefix the hub map already uses
 (`hub-world.scene.ts:186-188` loads `feature/hub-world/5327.png` and
 `pokemon-square-final.json`). Authored 40×28 tiles (640×448 px) — a road
 entering from the east, **your plot** centre-left, and **three neighbour
-plots** which are the *model homes*: authored layouts that double as the
-tutorial and as the offline face of the directory (doc 19 §7). The neighbours
-are doc 20 cast: the Bidoof gang's "investment property" (a tent and a sign),
-Chansey's (everything filed), and one that is boarded and gray, for later.
+plots** which become **friend-plot slots** (ticket #2018; §6.4). An unsold
+slot keeps its authored model home as a **show home**, with a **"For sale"**
+sign, visible to everyone from the start. These layouts still serve as the
+tutorial and the offline face of the directory (doc 19 §7). Once sold, the
+slot is the friend's lot, with a sign showing their name; it replaces that
+slot's show home.
 
 Ground and edges come from the hub tileset where the picture matches (the
 5327.png sheet is the whole square, so grass/path/fence fragments exist), and
@@ -516,8 +519,10 @@ missing — see §11; `__pmdTestApi.remapInput()` is the only way in today.)
 
 ## §6 Visiting (T2c)
 
-Two flavours, two transports, one rule: **visitors render, they never write**
-(MP-1).
+Two flavours, two transports, one rule: **visitors render, they never write
+the host's save** (MP-1). Ticket #2018 adds exactly one exception to the
+read-only visit: a deed holder may write **their own friend plot through
+api-time** (§6.4), never the host's save.
 
 ### 6.1 Live visits — the party layer
 
@@ -533,7 +538,8 @@ pattern (`party-session.service.ts:258-261`):
   again after any editor commit while a visitor is present.
 - The visitor's `PlotScene` renders the received layout **read-only**:
   furniture as sprites, residents as idle NPCs (§7), the interior enterable.
-  Interactions are door-only: no editor, no pick-up, no chest. Chatter uses
+  Ordinary visitor interactions are door-only: no editor, no pick-up, no chest.
+  A deed holder has only the own-plot permissions in §6.4. Chatter uses
   doc 23 (bubbles work anywhere presence does).
 - Ghost rule: on the plot, ghosts render only for peers whose `homeOwner`
   matches the plot being shown — two teammates visiting two different homes
@@ -541,8 +547,9 @@ pattern (`party-session.service.ts:258-261`):
 - The owner leaving (or the party dropping) fades the visitor back to their
   own plot with one authored line.
 
-Nothing here touches a save. A visitor who has never signed in can visit; a
-guest owner can host.
+The ordinary live visit touches no save and needs no server. A visitor who
+has never signed in can visit; a guest owner can host. Friend deeds and
+own-plot edits require the account layer (§6.4).
 
 ### 6.2 Async visits — the account layer
 
@@ -591,9 +598,54 @@ it to friends by default.
 
 Doc 19 §7's row, made concrete: with no network the Directory tab shows
 "The road is quiet today." and the three model homes (§3.1), which are always
-walkable because they are authored into the map. Live visits need no server
-at all. The editor, the tiers, the deeds and the residents never notice the
-network.
+walkable because they are authored layouts; sold slots use their friend lots
+when the server data is available (§3.1). Ordinary live visits need no server
+at all. Your own house editor, tiers, Persian deeds and residents never
+notice the network; friend deeds and friend-plot editing require api-time.
+
+### 6.4 Friend plots — ticket #2018 design
+
+This is the recorded design, not a claim that the routes or editor have
+shipped. The three neighbour positions in §3.1 are the host's three slots.
+A signed-in friend buys a deed to one slot in that home world:
+
+- **Limits:** 3 slots per home, one deed per friend per world, at most 3
+  deeds per player across worlds, and 40 furniture pieces per plot.
+- **Price:** paid in local Poké as a sink, like Persian's deeds. Giving up a
+  deed voluntarily never refunds the price.
+- **Permission:** "May decorate" starts off; the host grants it. With it,
+  the deed holder can edit their own plot during either a live or an async
+  visit. Revoking it leaves the furniture visible but frozen; the deed
+  holder can still pack up their own items.
+- **Eviction:** the host may evict, and either side unfriending also evicts.
+  The deed row is deleted. Items come back because the furniture loan is
+  derived from the server's deeds, rather than a permanent transfer into
+  the host's save. Refund the price when the host caused the eviction
+  (including the host unfriending); no refund when the deed holder unfriends
+  or gives up the deed. The empty slot returns to its show home.
+- **Privacy:** a private home blocks deed holders from visiting too. The
+  Friends tab's **My deeds** list can still pack up or give up a deed without
+  visiting; decoration permission and visit access do not gate those exits.
+- **Arrival:** take the world map's `home` path, a party invite, or
+  **Friends → My deeds → Visit**. A deed holder arrives at their own sign.
+
+**Authority and live updates.** This is MP-1's one visit exception: a deed
+holder writes their own plot through api-time, never the host's `pmdHome` or
+save snapshot. Commit to the server first, then send a P2P `plotDirty` hint
+to the host. The host re-fetches the server plots and sends `homeSnap` to
+visitors. The hint is only a request to refresh, never authoritative plot
+content or a command to persist a peer's claim. Ordinary visitors remain
+read-only and a deed confers no write access to the host's house.
+
+**Async reads.** Alongside the host layout, async visits read
+`GET /pmd/homes/:userId/plots` (under the API's `/api` prefix), with the
+home's visibility enforced. Edits go through the same server authority as
+live visits. Friend routes and the deed-list entry point belong to
+[doc 19 §4](19-town-features.md#4-identity-sign-in-and-the-two-social-layers).
+Friend plots never use Zosma; `homeSnap` and `plotDirty` are party traffic
+([doc 50 §5.1](50-zosma-world-server.md#51-a-room-is-the-presence-location)).
+The 3D view renders these plots read-only
+([doc 58 §1.6](58-home-3d-walk-and-base-loop.md#16-visitors)).
 
 ---
 
@@ -808,7 +860,7 @@ advantage.
 - [ ] All three input worlds, no drag-only operation
 - [x] Residents from storage-slot roster entries; lines keyed with species variants — shipped (`home-residents.service.ts:63` filters `partySlot === -1`; `lineKey`/`speciesVariantKey` at `:120,128` over `story.home.resident.*`)
 - [x] Live visits (`homeSnap`, targeted, read-only); async visits (`pmd_home_snapshot`, directory, friends visibility, throttled PUT) — client side shipped: `core/services/home/home-visit.store.ts` (live: the visitor's `homeOwner` presence, answered by the owner's targeted `homeSnap` — `party-session.service.ts:1000` makes the action, `sendHomeSnap` at `:1391`; async: `GET /pmd/homes/:userId`; no write path, and the editor refuses while `readOnly()`), `shared/components/dialog/home-visit-dialog/` (directory, friends and model tabs), `plot.scene.ts:2086,2097` `beginVisit`; `home.service.ts` publishes via `PUT /pmd/homes/mine` behind `BALANCE.homePublishThrottleMs` (5 min) and pages `GET /pmd/homes`. `'friends'` is a settable visibility, but the Friends tab stays hidden behind `HOME_FRIENDS_AVAILABLE = false` (`home.service.ts:72`) until the doc 19 §4 friend routes exist. The server side (`pmd_home_snapshot`, the routes and their throttler) is api-time's and is not verified here
-- [ ] Offline face: "the road is quiet" + model homes; nothing in §1–§5, §7 touches the network
+- [ ] Offline face: "the road is quiet" + model homes; own-house features in §1–§5, §7 stay offline; friend deeds use api-time (§6.4)
 - [ ] `home.config.ts` gates on the Charter page; Persian scenes ×5 keyed in en/es/ja; `validate-story-keys` green
 - [ ] Every number in `BALANCE`; placeholder primitives for every catalogue row until art lands
 - [ ] WCAG 2.2 AA list in §10 verified with keyboard, pad and touch
