@@ -101,6 +101,7 @@ export class PmdAuthService {
     private readonly injector = inject(Injector);
     private browserAuth: GeneratedAuthService | null = null;
     private browserBearerSignin = false;
+    private googleBrowserAvailable = false;
     private browserCompletion?: { code: string; promise: Promise<void> };
     readonly twitchAvailable = signal(false);
     readonly flowResult = signal<AuthFlowResult | null>(null);
@@ -118,9 +119,11 @@ export class PmdAuthService {
         try {
             const providers = await firstValueFrom(this.oauth().getAuthProviders());
             this.browserBearerSignin = providers.browserBearerSignin === true;
+            this.googleBrowserAvailable = providers.google === true;
             this.twitchAvailable.set(providers.twitch === true && this.browserBearerSignin);
         } catch {
             this.browserBearerSignin = false;
+            this.googleBrowserAvailable = false;
             this.twitchAvailable.set(false);
         }
     }
@@ -131,7 +134,9 @@ export class PmdAuthService {
 
     async continuePendingLink(provider: AuthProviderName): Promise<void> {
         if (!this.pendingLink()?.existingProviders.includes(provider)) return;
-        if (!this.twitchAvailable()) { this.flowResult.set('not_configured'); return; }
+        if (!this.browserBearerSignin || (provider === 'google' ? !this.googleBrowserAvailable : !this.twitchAvailable())) {
+            this.flowResult.set('not_configured'); return;
+        }
         await this.startBrowserSignin(provider);
     }
 
@@ -209,30 +214,34 @@ export class PmdAuthService {
     private async completeBrowserSignin(result: AuthFlowResult, code: string): Promise<void> {
         this.flowBusy.set(true);
         this.pendingLink.set(null);
-        const version = this.tokenVersion;
+        const intent = ++this.authIntent;
         try {
             const verifier = takeBrowserVerifier();
             if (!verifier) throw new Error('No browser proof');
             const tokens = await firstValueFrom(this.oauth().completeBrowserAuth({ origin: window.location.origin,
                 browserAuthCompleteRequest: { code, codeVerifier: verifier } }, 'body', false, { transferCache: false }));
-            if (this.tokenVersion !== version) return;
-            await this.acceptInteractiveTokens(tokens);
+            if (this.authIntent !== intent) return;
+            await this.acceptInteractiveTokens(tokens, intent);
+            if (this.authIntent !== intent) return;
             this.flowResult.set(this.isSignedIn() ? result : 'provider_unavailable');
         } catch {
-            if (this.tokenVersion === version) this.flowResult.set('provider_unavailable');
+            if (this.authIntent === intent) this.flowResult.set('provider_unavailable');
         } finally { this.flowBusy.set(false); }
     }
 
-    private async acceptInteractiveTokens(tokens: StoredTokens): Promise<void> {
+    private async acceptInteractiveTokens(tokens: StoredTokens, intent: number): Promise<void> {
         if (typeof tokens.accessToken !== 'string' || !tokens.accessToken ||
             typeof tokens.refreshToken !== 'string' || !tokens.refreshToken) throw new Error('Invalid token pair');
         this.storeTokens({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
         this._user.set(null); this._twitchLink.set(null);
         const version = this.tokenVersion;
         await this.fetchCurrentUser();
-        if (this.tokenVersion === version && this._user()) this.onSignedIn?.();
+        if (this.tokenVersion === version && this.authIntent === intent && this._user()) this.onSignedIn?.();
     }
 
+    /** Only an explicit new sign-in or sign-out supersedes interactive authentication. */
+    private authIntent = 0;
+    /** Every token replacement still invalidates stale profile/refresh responses. */
     private tokenVersion = 0;
     private tokens: StoredTokens | null = null;
     private gsiReady: Promise<boolean> | null = null;
@@ -348,25 +357,26 @@ export class PmdAuthService {
 
     /** POST the GIS credential for a bearer TokenPair (doc 09 §3). */
     private async exchangeCredential(idToken: string): Promise<void> {
-        const version = this.tokenVersion;
+        const intent = ++this.authIntent;
         try {
             const res = await fetch('/api/auth/google/id-token', {
                 method: 'POST', credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ idToken, ...(this.browserBearerSignin ? { includeAuthResult: true } : {}) }),
             });
-            if (this.tokenVersion !== version) return;
+            if (this.authIntent !== intent) return;
             if (!res.ok) {
                 if (res.status === 409 || res.status === 403) {
                     const refusal = await res.json() as { code?: unknown };
-                    if (this.tokenVersion !== version) return;
+                    if (this.authIntent !== intent) return;
                     if (refusal.code === 'link_required' || refusal.code === 'email_unverified') await this.handleAuthFlowResult(refusal.code);
                 }
                 return;
             }
             const response = await res.json() as GoogleSignInResponse;
-            if (this.tokenVersion !== version) return;
-            await this.acceptInteractiveTokens(response);
+            if (this.authIntent !== intent) return;
+            await this.acceptInteractiveTokens(response, intent);
+            if (this.authIntent !== intent) return;
             this.pendingLink.set(null);
             if (response.authResult === 'linked' || response.authResult === 'link_mismatch') this.flowResult.set(response.authResult);
         } catch { /* sign-in failed; preserve the established session for retry */ }
@@ -397,8 +407,14 @@ export class PmdAuthService {
     }
 
     signOut(): void {
-        this.tokenVersion++;
+        this.authIntent++;
         clearBrowserVerifier();
+        this.clearSession();
+    }
+
+    /** Rejecting the old account is not a cancellation of a newer sign-in/proof. */
+    private clearSession(): void {
+        this.tokenVersion++;
         this.tokens = null;
         this._session.set(false);
         this._user.set(null);
@@ -424,7 +440,7 @@ export class PmdAuthService {
             });
             if (this.tokenVersion !== version) return this.tokens?.accessToken ?? null;
             if (!res.ok) {
-                if (REFRESH_REJECTED_STATUSES.has(res.status)) this.signOut();
+                if (REFRESH_REJECTED_STATUSES.has(res.status)) this.clearSession();
                 return null;
             }
             const tokens = (await res.json()) as StoredTokens;
@@ -446,7 +462,7 @@ export class PmdAuthService {
             });
             if (this.tokenVersion !== version) return;
             if (!res.ok) {
-                if (res.status === 401) this.signOut();
+                if (res.status === 401) this.clearSession();
                 return;
             }
             // Destructured rather than spread: whatever else the endpoint

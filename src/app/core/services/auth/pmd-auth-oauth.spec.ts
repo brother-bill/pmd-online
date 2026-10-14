@@ -157,6 +157,92 @@ describe('PMD browser-to-bearer auth', () => {
         expect(JSON.parse(localStorage.getItem('pmd-auth-tokens')!)).toEqual(tokens);
     });
 
+    it.each(['browser', 'gis'] as const)('a successful old refresh cannot discard the newer %s sign-in', async mode => {
+        let finishRefresh!: (res: Response) => void;
+        let finishGoogle!: (res: Response) => void;
+        const refresh = new Promise<Response>(r => { finishRefresh = r; });
+        const google = new Promise<Response>(r => { finishGoogle = r; });
+        const old = { accessToken: `old.${btoa(JSON.stringify({ exp: 1 }))}.jwt`, refreshToken: 'old-refresh' };
+        const refreshed = { accessToken: tokens.accessToken.replace('new.', 'old-refreshed.'), refreshToken: 'old-refreshed-token' };
+        localStorage.setItem('pmd-auth-tokens', JSON.stringify(old));
+        const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+            if (url.endsWith('/auth/refresh')) return refresh;
+            if (url.endsWith('/auth/google/id-token')) return google;
+            const authorization = (init?.headers as { Authorization?: string })?.Authorization;
+            return Promise.resolve(response(authorization === `Bearer ${tokens.accessToken}`
+                ? { id: 7, email: 'owner@example.com' } : { id: 3, email: 'old@example.com' }));
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+            { provide: AUTH_BROWSER_REDIRECT, useValue: redirect }] });
+        auth = TestBed.inject(PmdAuthService); http = TestBed.inject(HttpTestingController);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+        await createBrowserPkce();
+        const interactive = mode === 'browser'
+            ? auth.handleAuthFlowResult('signed_in', 'new-account-code')
+            : (auth as unknown as { exchangeCredential(idToken: string): Promise<void> }).exchangeCredential('new-account-credential');
+        const request = mode === 'browser' ? http.expectOne('/api/auth/browser/complete') : null;
+        finishRefresh(response(refreshed)); await auth.sessionReady;
+        expect(auth.user()?.id).toBe(3);
+        if (request) request.flush(tokens); else finishGoogle(response(tokens));
+        await interactive;
+        expect(auth.user()?.id).toBe(7);
+        expect(JSON.parse(localStorage.getItem('pmd-auth-tokens')!)).toEqual(tokens);
+        if (mode === 'browser') expect(auth.flowResult()).toBe('signed_in');
+    });
+
+    it.each(['browser', 'gis'] as const)('the later interactive request wins when %s finishes last', async earlier => {
+        let finishGoogle!: (res: Response) => void;
+        const google = new Promise<Response>(r => { finishGoogle = r; });
+        const laterTokens = { accessToken: tokens.accessToken.replace('new.', 'later.'), refreshToken: 'later-refresh' };
+        vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+            if (url.endsWith('/auth/google/id-token')) return google;
+            const authorization = (init?.headers as { Authorization?: string })?.Authorization;
+            return Promise.resolve(response({ id: authorization === `Bearer ${laterTokens.accessToken}` ? 8 : 7,
+                email: 'owner@example.com' }));
+        }));
+        await createBrowserPkce();
+        const gis = () => (auth as unknown as { exchangeCredential(idToken: string): Promise<void> }).exchangeCredential('credential');
+        const browser = () => auth.handleAuthFlowResult('signed_in', 'ordered-code');
+        const first = earlier === 'browser' ? browser() : gis();
+        const second = earlier === 'browser' ? gis() : browser();
+        const request = http.expectOne('/api/auth/browser/complete');
+        if (earlier === 'browser') finishGoogle(response(laterTokens)); else request.flush(laterTokens);
+        await second;
+        if (earlier === 'browser') request.flush(tokens); else finishGoogle(response(tokens));
+        await first;
+        expect(auth.user()?.id).toBe(8);
+        expect(JSON.parse(localStorage.getItem('pmd-auth-tokens')!)).toEqual(laterTokens);
+    });
+
+    it('keeps a new tab proof when the previous account is rejected before the callback', async () => {
+        let finish!: (res: Response) => void;
+        localStorage.setItem('pmd-auth-tokens', JSON.stringify({ accessToken: 'expired', refreshToken: 'old' }));
+        const refresh = new Promise<Response>(r => { finish = r; });
+        vi.stubGlobal('fetch', vi.fn((url: string) => url.endsWith('/auth/refresh') ? refresh : Promise.resolve(current())));
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+            { provide: AUTH_BROWSER_REDIRECT, useValue: redirect }] });
+        auth = TestBed.inject(PmdAuthService); http = TestBed.inject(HttpTestingController);
+        await createBrowserPkce();
+        finish(response({}, 401)); await auth.sessionReady;
+        expect(sessionStorage.getItem('pmd-browser-auth-verifier')).not.toBeNull();
+        const completed = auth.handleAuthFlowResult('signed_in', 'new-session-code');
+        http.expectOne('/api/auth/browser/complete').flush(tokens); await completed;
+        expect(auth.isSignedIn()).toBe(true); expect(auth.user()?.id).toBe(7);
+    });
+
+    it('continues Google confirmation when its browser backend is ready and Twitch is unavailable', async () => {
+        const load = auth.handleAuthFlowResult('link_required');
+        http.expectOne('/api/auth/link/pending').flush(pending); await load;
+        await providers({ google: true, twitch: false, browserBearerSignin: true });
+        expect(auth.twitchAvailable()).toBe(false);
+        await auth.continuePendingLink('google');
+        expect(redirect.mock.calls[0]?.[0]).toContain('/api/auth/google?');
+        expect(sessionStorage.getItem('pmd-browser-auth-verifier')).toMatch(/^[A-Za-z0-9._~-]{43,128}$/);
+    });
+
     it('uses same-origin pending cookies, bearer Google continuation, and cancellation', async () => {
         const load = auth.handleAuthFlowResult('link_required');
         const request = http.expectOne('/api/auth/link/pending');
