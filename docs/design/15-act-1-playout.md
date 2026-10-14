@@ -62,6 +62,7 @@ first, so a new first-visit scene is a one-row change.
 | A1-4 | `guild-induction` | hub guild station, after A1-3 | E | ✅ built (primitive placeholder interior, labelled on-screen; swap for a Tiled set) |
 | A1-5 | `first-graypatch` | dungeon 3, floor 3 (injected room) | E | ✅ built (`graypatch-room.ts`: room-transition state machine over the generated layout — music cut + desat overlay in-room, 2s silence hole + one Partner line on exit; unit-tested) |
 | A1-6 | `vignette-bell` | evening hill, after dungeon 4 | E | ✅ built (bell prop = glyph placeholder; 'hill' Tiled anchor overridable) |
+| A1-6a | `moltres-quarrel` | dungeon 4 boss floor, first visit only | E | Script + vote + en/es/ja prepared (`moltres-encounter.ts`); story-state binding and table activation pending. Zapdos cameo; `side` vote (`moltres` / `zapdos`, seeded tie), writes `mt-blaze-quarrel` before fighting; both sides fight, outro line differs. Revisits retain the template. |
 | A1-7 | `mewtwo` | dungeon 5 boss floor | H | ✅ built (`mewtwo-cutscene.ts`: full Testing-mood replacement — no longer splices into the guardian comedy template). First visit only; revisits play the template |
 | A1-8 | `wrongness-canceled-escort` | bulletin board, after dungeon 6 unlock | A | ✅ built (pinned paper note on the daily board: request → next open cancellation (writes `spine.act1.wrongness-1`) → gone; e2e-verified) |
 | A1-9 | `lugia` | dungeon 10 boss floor | S | ✅ built (`lugia-cutscene.ts`; whole-arena tint fallback for the graypatch). First visit only; revisits play the template |

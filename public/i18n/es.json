@@ -761,6 +761,33 @@
                     }
                 }
             },
+            "moltres": {
+                "intro": {
+                    "1": "Soy el legendario de esta región. ¡Es MI montaña!",
+                    "2": "Una montaña es un montón de piedras. Soy Zapdos. La gente mira ARRIBA cuando llego.",
+                    "3": "Dos aves legendarias. Una discusión muy pequeña.",
+                    "4": "¡Vosotros! Resolved esto. ¿Quién es el verdadero legendario?"
+                },
+                "side": "¿De qué lado estáis?",
+                "side-opt": {
+                    "moltres": "Moltres",
+                    "zapdos": "Zapdos"
+                },
+                "departure": {
+                    "1": "¡Quédate con tu montaña! ¡Tengo todo un cielo para irme a otra parte!"
+                },
+                "challenge": {
+                    "moltres": "¡Excelente criterio! Ahora os derrotaré para demostrárselo a los incrédulos.",
+                    "zapdos": "¡¿ZAPDOS?! ¡¿En MI montaña?! ¡Preparaos! ¡Os haré cambiar de opinión!"
+                },
+                "outro": {
+                    "moltres": "Habéis ganado. Un juez legendario necesita fuerza legendaria. Vuestro veredicto sigue en pie.",
+                    "zapdos": "Habéis ganado. Eso demuestra vuestra fuerza. No demuestra NADA sobre Zapdos."
+                },
+                "reward": {
+                    "1": "Moltres deja algo brillante sobre la piedra caliente… (1000 Poké)"
+                }
+            },
             "mewtwo": {
                 "intro": {
                     "1": "Alto. Ya estás bastante cerca.",

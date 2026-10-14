@@ -1646,6 +1646,33 @@
                     }
                 }
             },
+            "moltres": {
+                "intro": {
+                    "1": "I am the legendary of this region. It is MY mountain!",
+                    "2": "A mountain is a pile of rocks. I am Zapdos. People look UP when I arrive.",
+                    "3": "Two legendary birds. One very small argument.",
+                    "4": "You there! Settle this. Which of us is the real legendary?"
+                },
+                "side": "Whose side are you on?",
+                "side-opt": {
+                    "moltres": "Moltres",
+                    "zapdos": "Zapdos"
+                },
+                "departure": {
+                    "1": "Keep your mountain. I have a whole sky to be elsewhere in!"
+                },
+                "challenge": {
+                    "moltres": "Excellent judgment! Now I shall defeat you, to prove it to the doubters.",
+                    "zapdos": "ZAPDOS?! On MY mountain?! Get ready. I am changing your mind!"
+                },
+                "outro": {
+                    "moltres": "You won. Clearly, a legendary judge needs legendary strength. Your verdict stands.",
+                    "zapdos": "You won. That proves you are strong. It proves NOTHING about Zapdos."
+                },
+                "reward": {
+                    "1": "Moltres leaves something glittering on the warm stone… (1,000 Poké)"
+                }
+            },
             "mewtwo": {
                 "intro": {
                     "1": "Stop. That is close enough.",
