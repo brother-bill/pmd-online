@@ -5,6 +5,7 @@ import type { Mission } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PIT_NAME } from '../../../shared/config/pit-config';
 import {
+    tutorialSettlement,
     applyCollapseItemLoss,
     clearMoney,
     initialExpeditionResults,
@@ -160,5 +161,15 @@ describe('expedition settlement', () => {
                 missionsCompleted: [],
             });
         });
+    });
+});
+
+describe('tutorial settlement', () => {
+    it.each(['clear', 'defeat'] as const)('returns the intact haul and carried money on %s without bonuses or losses', reason => {
+        const inventory = [{ itemId: 'oran_berry', qty: 3, stickyQty: 1 }, { itemId: 'apple_red', qty: 1, stickyQty: 0 }];
+        expect(tutorialSettlement(inventory, 27, reason)).toEqual({
+            inventory, moneyEarned: 27, moneyLost: 0, lostQty: 0, outcome: reason,
+        });
+        expect(tutorialSettlement(inventory, 0, reason).inventory).not.toBe(inventory);
     });
 });
