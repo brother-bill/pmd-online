@@ -1,3 +1,4 @@
+import { migrateStoryRecord } from '../../../shared/lib/story/story-record';
 import { Injectable, inject } from '@angular/core';
 import { SaveService } from '../save/save.service';
 import { ProgressService } from '../progress/progress.service';
@@ -163,16 +164,19 @@ export class StoryDirectorService {
     private async snapshot(): Promise<GateSnapshot> {
         await this.progress.whenLoaded();
         const profile = await this.save.getProfile();
+        // Use the same read-only legacy migration as StoryState. Otherwise
+        // an old awakening save would be offered the new tutorial again.
+        const story = migrateStoryRecord(profile.story);
         const stripSpine = (key: string) =>
             key.startsWith('spine.') ? key.slice('spine.'.length) : key;
 
         const beats = new Set(
-            Object.entries(profile.story?.beats ?? {})
+            Object.entries(story.beats)
                 .filter(([, done]) => done === true)
                 .map(([key]) => stripSpine(key)),
         );
         const choices = Object.fromEntries(
-            Object.entries(profile.story?.choices ?? {}).map(([key, option]) => [
+            Object.entries(story.choices).map(([key, option]) => [
                 stripSpine(key),
                 option,
             ]),

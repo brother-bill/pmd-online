@@ -22,6 +22,16 @@ class FakeSave {
         return this.home as never;
     }
 
+    async getHomeIfOwned(owned: () => boolean) {
+        return owned() ? this.home as never : null;
+    }
+
+    async updateHomeIfOwned(patch: Record<string, unknown>, owned: () => boolean, canWrite: (home: never) => boolean) {
+        if (!owned()) return null;
+        if (!canWrite(this.home as never)) return this.home as never;
+        return this.updateHome(patch);
+    }
+
     async getProfile() {
         return this.profile as never;
     }
@@ -296,8 +306,8 @@ describe('tutorial plot handoff', () => {
     it('grants a starter tent and opens the legacy road gate', async () => {
         const { deeds, save, markBeat, markDirty } = setup(s => (s.home = { id: 'main' }));
         await deeds.grantTutorialPlot();
-        expect(save.home).toMatchObject({ tier: 0, visibility: 'private' });
-        expect(markBeat).toHaveBeenCalledWith('square.plot');
+        expect(save.home).toMatchObject({ tier: 0, visibility: 'private', terrain: 'energetic-forest' });
+        expect(markBeat).toHaveBeenCalledWith('square.plot', expect.any(Function));
         expect(markDirty).toHaveBeenCalledOnce();
     });
 
@@ -306,6 +316,178 @@ describe('tutorial plot handoff', () => {
         await deeds.grantTutorialPlot();
         expect(save.home).toMatchObject({ tier: 2, visibility: 'public' });
         expect(save.homeWrites).toBe(0);
-        expect(markBeat).toHaveBeenCalledWith('square.plot');
+        expect(markBeat).toHaveBeenCalledWith('square.plot', expect.any(Function));
+    });
+});
+
+
+describe('tutorial native terrain — actual saved home and recorded cast', () => {
+    function realSetup(partner = 'Pikachu', home: Record<string, unknown>[] = []) {
+        const db = fakeDatabaseService({
+            profile: [{ id: 'main', teamName: 'Test', money: 500, bankMoney: 123,
+                rankPoints: 0, storyFlags: {}, heroRosterId: 'hero', partnerRosterId: 'partner' }],
+            roster: [
+                { id: 'hero', species: 'Charmander', dexNo: 4, partySlot: -1, recruitedAt: '2026-01-01' },
+                { id: 'partner', species: partner, dexNo: 25, partySlot: 1, recruitedAt: '2026-01-02' },
+                { id: 'leader', species: 'Treecko', dexNo: 252, partySlot: 0, recruitedAt: '2026-01-03' },
+            ], home,
+        });
+        const markDirty = vi.fn();
+        TestBed.configureTestingModule({ providers: [
+            HomeDeedsService, SaveService, StoryStateService, HomeTerrainService,
+            { provide: HomeService, useValue: { markDirty: vi.fn() } },
+            { provide: DatabaseService, useValue: db.service },
+            { provide: SyncService, useValue: { markDirty } },
+            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+        ] });
+        return { db, markDirty, save: TestBed.inject(SaveService),
+            story: TestBed.inject(StoryStateService), deeds: TestBed.inject(HomeDeedsService) };
+    }
+    it('persists the recorded Partner habitat through grant, replay and persisted document rereads', async () => {
+        const { save, deeds, story, db } = realSetup();
+        await deeds.grantTutorialPlot();
+        expect(await save.getHome()).toMatchObject({ tier: 0, terrain: 'energetic-forest', visibility: 'private' });
+        expect(await story.hasBeat('square.plot')).toBe(true);
+        const writes = vi.spyOn(db.collections.pmdHome, 'upsert');
+        await deeds.grantTutorialPlot();
+        expect(writes).not.toHaveBeenCalled();
+        expect(await save.getProfile()).toMatchObject({ money: 500, bankMoney: 123 });
+        const reloaded = await save.getHome();
+        expect(reloaded.terrain).toBe('energetic-forest');
+        const terrain = TestBed.inject(HomeTerrainService);
+        expect(await terrain.load()).toBe('energetic-forest');
+        expect(terrain.chosen()).toBe(true);
+        expect(terrain.heroTent()).toBe('tent_charmander');
+        // Hero/current leader are different species; neither chooses this terrain.
+        expect((await story.cast())?.original.hero.species).toBe('Charmander');
+        expect((await story.cast())?.current.hero.species).toBe('Treecko');
+    });
+    it.each(['scene', 'account'] as const)('refuses a departed %s while its real Partner cast is preparing', async () => {
+        const { save, deeds, story, markDirty } = realSetup();
+        const cast = await story.cast();
+        let release!: (value: typeof cast) => void;
+        let started!: () => void;
+        const entered = new Promise<void>(resolve => { started = resolve; });
+        vi.spyOn(story, 'cast').mockImplementationOnce(() => { started(); return new Promise(resolve => { release = resolve; }); });
+        let alive = true;
+        const handoff = deeds.grantTutorialPlot(() => alive);
+        await entered; alive = false; release(cast); await handoff;
+        expect((await save.getHome()).tier).toBeUndefined();
+        expect(await story.hasBeat('square.plot')).toBe(false);
+        expect(markDirty).not.toHaveBeenCalled();
+        await deeds.grantTutorialPlot(() => true);
+        expect(await save.getHome()).toMatchObject({ tier: 0, terrain: 'energetic-forest' });
+        expect(await story.hasBeat('square.plot')).toBe(true);
+    });
+    it.each(['home-read', 'ledger-snapshot'] as const)('refuses a departed visit during the inner %s of the actual grant', async boundary => {
+        const { save, deeds, story } = realSetup();
+        let finish!: () => void; let started!: () => void;
+        const pending = new Promise<void>(resolve => { finish = resolve; });
+        const entered = new Promise<void>(resolve => { started = resolve; });
+        if (boundary === 'home-read') {
+            const read = save['readHome'].bind(save); let calls = 0;
+            vi.spyOn(save, 'getHomeIfOwned').mockImplementation(async active => {
+                const home = await read();
+                if (++calls === 2) { started(); await pending; }
+                return active() ? home : null;
+            });
+        } else {
+            const ledger = deeds['unlockLedger'];
+            const snapshot = ledger.snapshot.bind(ledger);
+            vi.spyOn(ledger, 'snapshot').mockImplementation(async (...args) => {
+                const result = await snapshot(...args); started(); await pending; return result;
+            });
+        }
+        let alive = true;
+        const handoff = deeds.grantTutorialPlot(() => alive);
+        await entered; alive = false; finish(); await handoff;
+        expect((await save.getHome()).tier).toBeUndefined();
+        expect(await story.hasBeat('square.plot')).toBe(false);
+    });
+    it('retires a deferred old Partner cast after a real save reset and replacement quiz', async () => {
+        const { save, deeds, story, db, markDirty } = realSetup();
+        const oldCast = await story.cast();
+        let release!: (cast: typeof oldCast) => void;
+        let entered!: () => void;
+        const started = new Promise<void>(resolve => { entered = resolve; });
+        vi.spyOn(story, 'cast').mockImplementationOnce(() => {
+            entered();
+            return new Promise(resolve => { release = resolve; });
+        });
+        const staleGrant = deeds.grantTutorialPlot();
+        await started;
+        const generation = db.service.saveGeneration;
+        await save.resetSave();
+        expect(db.service.saveGeneration).toBe(generation + 1);
+        await save.updateProfile({ heroRosterId: 'new-hero', partnerRosterId: 'new-partner' });
+        await db.collections.pmdRoster.upsert({ id: 'new-hero', species: 'Treecko', dexNo: 252,
+            partySlot: 0, recruitedAt: '2026-02-01' });
+        await db.collections.pmdRoster.upsert({ id: 'new-partner', species: 'Charmander', dexNo: 4,
+            partySlot: 1, recruitedAt: '2026-02-02' });
+        release(oldCast);
+        await staleGrant;
+        expect((await save.getHome()).tier).toBeUndefined();
+        expect((await save.getHome()).terrain).toBeUndefined();
+        expect(await story.hasBeat('square.plot')).toBe(false);
+        expect(db.collections.pmdUnlockLedger.rows).toEqual([]);
+        expect(markDirty).not.toHaveBeenCalled();
+        // The replacement's legitimate grant still works and uses its Partner.
+        await deeds.grantTutorialPlot();
+        expect(await save.getHome()).toMatchObject({ tier: 0, terrain: 'mt-cleft' });
+        expect(await story.hasBeat('square.plot')).toBe(true);
+    });
+
+    it('serializes a replacement behind an admitted home write without marking its road or sync', async () => {
+        const { save, deeds, story, db, markDirty } = realSetup();
+        let release!: () => void;
+        let entered!: () => void;
+        const writing = new Promise<void>(resolve => { entered = resolve; });
+        const held = new Promise<void>(resolve => { release = resolve; });
+        const upsert = db.collections.pmdHome.upsert.bind(db.collections.pmdHome);
+        vi.spyOn(db.collections.pmdHome, 'upsert').mockImplementation(async row => {
+            if (row['tier'] === 0) { entered(); await held; }
+            return upsert(row);
+        });
+        const oldGrant = deeds.grantTutorialPlot();
+        await writing;
+        let resetFinished = false;
+        const reset = save.resetSave().then(() => { resetFinished = true; });
+        // replaceSave invalidates immediately but cannot enter its write phase
+        // while this admitted grant holds the real save-operation barrier.
+        await Promise.resolve();
+        expect(resetFinished).toBe(false);
+        release();
+        await Promise.all([oldGrant, reset]);
+        expect(db.collections.pmdHome.rows).toEqual([]);
+        expect(db.collections.pmdUnlockLedger.rows).toEqual([]);
+        expect(await story.hasBeat('square.plot')).toBe(false);
+        expect(markDirty).not.toHaveBeenCalled();
+    });
+
+    it('keeps an existing paid native or legacy choice and its owned layout', async () => {
+        const placed = { instanceId: 'kept', furnitureId: 'lamp', x: 1, y: 1, rot: 0, layer: 'object' };
+        const { save, deeds } = realSetup('Charmander', [{ id: 'main', tier: 2, terrain: 'spring',
+            visibility: 'public', rooms: [{ id: 'main', w: 12, h: 8, placed: [placed] }] }]);
+        const before = await save.getHome();
+        await deeds.grantTutorialPlot();
+        expect(await save.getHome()).toEqual(before);
+    });
+    it('preserves an explicit terrain choice made before its tier stamp', async () => {
+        const { save, deeds } = realSetup('Charmander', [{ id: 'main', terrain: 'safari' }]);
+        await deeds.grantTutorialPlot();
+        expect(await save.getHome()).toMatchObject({ tier: 0, terrain: 'safari' });
+    });
+    it('leaves a legacy plot repair on its existing ground', async () => {
+        const { save, deeds, story } = realSetup('Charmander', [{ id: 'main', terrain: 'forest' }]);
+        await story.markBeat('square.plot');
+        expect(await deeds.healGrantedPlot()).toBe(true);
+        expect(await save.getHome()).toMatchObject({ tier: 0, terrain: 'forest' });
+    });
+    it('fails before granting or opening the road if a future Partner habitat lacks a native home map', async () => {
+        const { save, deeds, story } = realSetup('Articuno');
+        await expect(deeds.grantTutorialPlot()).rejects.toThrow('legendary-island');
+        expect((await save.getHome()).tier).toBeUndefined();
+        expect((await save.getHome()).terrain).toBeUndefined();
+        expect(await story.hasBeat('square.plot')).toBe(false);
     });
 });

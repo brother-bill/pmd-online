@@ -164,9 +164,9 @@ describe('Act 1 on the registry (doc 35 §4)', () => {
         expect(SQUARE_CAMPAIGN.beats.map(b => b.id)).toEqual(SHIPPED_SQUARE_BEATS);
     });
 
-    it('offers the optional solo tutorial after the home welcome', () => {
+    it('offers the optional solo tutorial immediately after awakening', () => {
         expect(storyBeat('act1.tutorial')).toMatchObject({
-            requires: { kind: 'beat', beat: 'home.arrival' },
+            requires: { kind: 'beat', beat: 'act1.awakening' },
             home: { kind: 'hub' }, patience: 0, priority: 95,
             dismissible: false, required: false,
         });

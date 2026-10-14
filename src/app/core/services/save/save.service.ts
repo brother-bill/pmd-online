@@ -370,6 +370,20 @@ export class SaveService {
         });
     }
 
+    /** Read-only preparation for a captured grant. Normal getHome retains its
+     * migration/backfill behavior; a retired preparation must write nothing. */
+    getHomeIfOwned(isActive: () => boolean): Promise<PmdHome | null> {
+        const generation = this.db.saveGeneration;
+        const account = this.auth.accountVersion;
+        const owned = () => this.db.saveGeneration === generation &&
+            this.auth.accountVersion === account && isActive();
+        return this.queueHomeWrite(async () => {
+            if (!owned()) return null;
+            const home = await this.readHome();
+            return owned() ? home : null;
+        });
+    }
+
     private async readHome(): Promise<PmdHome> {
         const collections = await this.db.collections();
         const existing = await collections.pmdHome.findOne('main').exec();
@@ -387,6 +401,31 @@ export class SaveService {
 
     updateHome(patch: Partial<Omit<PmdHome, 'id'>>): Promise<PmdHome> {
         return this.queueHomeWrite(() => this.writeHome(patch));
+    }
+
+    /** Caller keeps the save replacement barrier; this also owns the home
+     * queue and rechecks the captured visit/account immediately at commit. */
+    updateHomeIfOwned(
+        patch: Partial<Omit<PmdHome, 'id'>>,
+        isActive: () => boolean,
+        canWrite: (current: PmdHome) => boolean = () => true,
+    ): Promise<PmdHome | null> {
+        const generation = this.db.saveGeneration;
+        const account = this.auth.accountVersion;
+        const owned = () => this.db.saveGeneration === generation &&
+            this.auth.accountVersion === account && isActive();
+        return this.queueHomeWrite(async () => {
+            if (!owned()) return null;
+            const collections = await this.db.collections();
+            if (!owned()) return null;
+            const current = await this.readHome();
+            if (!owned()) return null;
+            if (!canWrite(current)) return current;
+            const updated: PmdHome = { ...current, ...patch, id: 'main', updatedAt: new Date().toISOString() };
+            if (!owned()) return null;
+            await collections.pmdHome.upsert(updated);
+            return updated;
+        });
     }
 
     private async writeHome(patch: Partial<Omit<PmdHome, 'id'>>): Promise<PmdHome> {

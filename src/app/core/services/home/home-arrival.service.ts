@@ -3,7 +3,7 @@ import { SaveService } from '../save/save.service';
 import { ProgressService } from '../progress/progress.service';
 import { StoryStateService } from '../story/story-state.service';
 import { buildGateSnapshot } from '../progression/gate-snapshot';
-import { coldStartAtHome } from '../../../shared/lib/story/home-arrival';
+import { coldStartAtHome, HOME_ARRIVAL_BEAT } from '../../../shared/lib/story/home-arrival';
 import { migrateStoryRecord } from '../../../shared/lib/story/story-record';
 import { storyCampaigns } from '../../../shared/lib/story/campaign-registry';
 import '../../../shared/lib/story/campaigns';
@@ -25,6 +25,14 @@ export class HomeArrivalService {
             clearedIds: this.progress.clearedIds(),
             arrivedRegionIds: this.progress.arrivedRegionIds(),
         });
-        return coldStartAtHome(snapshot, await this.story.campaignsRecord(), storyCampaigns());
+        const campaigns = await this.story.campaignsRecord();
+        // A completed, paid rescue may have committed its plot immediately
+        // before closing the game. The real Plot scene still owes its welcome.
+        // Grandfathered tutorial records have no payment receipt and retain
+        // their existing town routing. No preview spends the welcome beat.
+        if (profile.storyFlags?.['tutorial-reward-paid'] === true &&
+            snapshot.beats.has('act1.tutorial') && snapshot.beats.has('square.plot') &&
+            !snapshot.beats.has(HOME_ARRIVAL_BEAT)) return true;
+        return coldStartAtHome(snapshot, campaigns, storyCampaigns());
     }
 }

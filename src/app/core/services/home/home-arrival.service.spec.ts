@@ -6,14 +6,14 @@ import { ProgressService } from '../progress/progress.service';
 import { installBuiltInStoryCampaigns } from '../../../shared/lib/story/campaigns';
 import { emptyCampaignsRecord, migrateStoryRecord } from '../../../shared/lib/story/story-record';
 
-function setup(held: string[], cleared: string[] = [], home: { tier?: number } = { tier: 0 }) {
+function setup(held: string[], cleared: string[] = [], home: { tier?: number } = { tier: 0 }, storyFlags: Record<string, boolean> = {}) {
     installBuiltInStoryCampaigns();
     const beats = new Set(held);
     const record = emptyCampaignsRecord();
     const campaignsRecord = vi.fn(async () => record);
     TestBed.configureTestingModule({ providers: [
         { provide: SaveService, useValue: { getHome: async () => home, getProfile: async () => ({
-            rankPoints: 0, story: { beats: Object.fromEntries(held.map(id => [`spine.${id}`, true])) },
+            rankPoints: 0, storyFlags, story: { v: 3, beats: Object.fromEntries([...held, 'act1.tutorial'].map(id => [`spine.${id}`, true])) },
         }) } },
         { provide: StoryStateService, useValue: {
             hasBeat: async (id: string) => beats.has(id), campaignsRecord,
@@ -74,6 +74,14 @@ describe('HomeArrivalService', () => {
     it('sends a welcomed player with a pending Alakazam scene to the plaza', async () => {
         const { service, record } = setup(['act1.awakening', 'home.arrival', 'square.plot'], ['tiny-woods']);
         expect(await service.coldStartAtHome()).toBe(false);
+        expect(record).toEqual(emptyCampaignsRecord());
+    });
+});
+
+describe('tutorial first-visit seam reload', () => {
+    it('routes a paid tutorial with a granted plot to its still-unspent home welcome', async () => {
+        const { service, record } = setup(['act1.awakening', 'square.plot'], [], { tier: 0 }, { 'tutorial-reward-paid': true });
+        expect(await service.coldStartAtHome()).toBe(true);
         expect(record).toEqual(emptyCampaignsRecord());
     });
 });
