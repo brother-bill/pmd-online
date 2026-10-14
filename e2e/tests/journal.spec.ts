@@ -51,7 +51,7 @@ test('Journal chapters and Close retain the live game route and restore player c
     await expectJournalBounds(journal);
     await journal.screenshot({ path: test.info().outputPath('journal-desktop.png') });
     await journal.locator('nav a[href="/wiki#multiplayer"]').click();
-    await expect(journal.locator('#multiplayer')).toBeVisible();
+    await expect(journal.locator('#multiplayer')).toBeInViewport();
     await expect(journal.getByRole('heading', { name: 'Co-op turns', exact: true })).toBeAttached();
     expect(page.url()).toBe(originalUrl);
     expect(await playerPos(page)).toEqual(position);
