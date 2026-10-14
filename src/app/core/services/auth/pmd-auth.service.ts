@@ -1,7 +1,7 @@
 import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { AuthService as GeneratedAuthService, Configuration } from '@singularity/contracts/angular';
+import { AuthService as GeneratedAuthService, AuthProviderName as GeneratedProvider, Configuration } from '@singularity/contracts/angular';
 import type { AuthIdentity, UserPublic, GoogleSignInResponse } from '@singularity/contracts/angular';
 import { createBrowserPkce, takeBrowserVerifier, clearBrowserVerifier } from './browser-pkce';
 import type { AuthFlowResult, AuthProviderName, PendingLink } from '@singularity/contracts';
@@ -201,7 +201,7 @@ export class PmdAuthService {
             version = this.tokenVersion;
             const sdk = new GeneratedAuthService(this.injector.get(HttpClient), '/api',
                 new Configuration({ basePath: '/api', credentials: { bearerAuth: token } }));
-            const user = await firstValueFrom(sdk.unlinkIdentity({ provider }, 'body', false, { transferCache: false }));
+            const user = await firstValueFrom(sdk.unlinkIdentity({ provider: provider === 'google' ? GeneratedProvider.Google : GeneratedProvider.Twitch }, 'body', false, { transferCache: false }));
             if (version !== this.tokenVersion || intent !== this.authIntent) return 'stale';
             this.applyCurrentUser(user);
             return 'unlinked';

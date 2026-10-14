@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { AuthProviderName as GeneratedProvider } from '@singularity/contracts/angular';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AUTH_BROWSER_REDIRECT } from '../../../../../../../libs/ngx-auth/src/lib/auth-redirect.token';
@@ -239,9 +240,9 @@ describe('PmdAuthService — what "signed in" means', () => {
 });
 
 
-const GOOGLE_IDENTITY = { provider: 'google' as const, displayName: 'Private Google name',
+const GOOGLE_IDENTITY = { provider: GeneratedProvider.Google, displayName: 'Private Google name',
     email: 'owner@example.com', emailVerified: true, linkedAt: '2026-10-14' };
-const TWITCH_IDENTITY = { ...GOOGLE_IDENTITY, provider: 'twitch' as const, displayName: 'Streamer', email: null };
+const TWITCH_IDENTITY = { ...GOOGLE_IDENTITY, provider: GeneratedProvider.Twitch, displayName: 'Streamer', email: null };
 const ACCOUNT = { ...CURRENT_USER, identities: [GOOGLE_IDENTITY, TWITCH_IDENTITY],
     links: { twitch: { login: 'streamer', displayName: 'Streamer' } } };
 
