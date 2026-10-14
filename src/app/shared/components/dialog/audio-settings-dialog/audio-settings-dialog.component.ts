@@ -209,23 +209,25 @@ import {
                                 (click)="linkGoogle()">{{ t('accountMethods.linkGoogle') }}</button>
                         </div>
                     }
-                    <div class="account-row">
-                        <span id="twitch-status" class="account-status">{{ twitchStatus() }}</span>
-                        @if (auth.twitchAvailable() && (!hasProvider('twitch') || auth.twitchLink())) {
-                            <button type="button" class="pmd-button" aria-describedby="twitch-status"
-                                [attr.aria-label]="t('accountMethods.linkTwitch')"
-                                [attr.aria-disabled]="accountBusy() ? 'true' : null" (click)="linkTwitch()">
-                                {{ auth.twitchLink() ? t('transfer.settings.relink') : t('transfer.link.button') }}
-                            </button>
-                        }
-                    </div>
-                    <p class="chat-hint account-hint">{{ t('transfer.settings.hint') }}</p>
                 } @else {
                     <p class="chat-hint account-hint">{{ t('accountMethods.unknown') }}</p>
                 }
             } @else {
                 <p class="chat-hint account-hint">{{ t('accountMethods.signedOut') }}</p>
             }
+            <!-- Existing transfer linking is independent of sign-in readiness/profile loading. -->
+            <h2 class="title controls-title">{{ t('transfer.settings.title') }}</h2>
+            <div class="account-row">
+                <span id="twitch-status" class="account-status">{{ twitchStatus() }}</span>
+                @if (auth.isSignedIn()) {
+                    <button type="button" class="pmd-button" aria-describedby="twitch-status"
+                        [attr.aria-label]="t('accountMethods.linkTwitch')"
+                        [attr.aria-disabled]="accountBusy() ? 'true' : null" (click)="linkTwitch()">
+                        {{ auth.twitchLink() ? t('transfer.settings.relink') : t('transfer.link.button') }}
+                    </button>
+                }
+            </div>
+            <p class="chat-hint account-hint">{{ t('transfer.settings.hint') }}</p>
             <p class="chat-hint account-hint" role="status" aria-live="polite" aria-atomic="true">{{ linkNotice() }}</p>
 
             <h2 class="title controls-title">Controls</h2>
@@ -462,8 +464,18 @@ export class AudioSettingsDialogComponent {
     private readonly dialogs = inject(DialogService);
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
-    protected readonly unlinking = signal(false);
-    protected readonly accountBusy = computed(() => this.linking() || this.unlinking());
+    private readonly accountAction = signal<{ version: number; userId: number | undefined; kind: 'link' | 'unlink' } | null>(null);
+    protected readonly accountBusy = computed(() => {
+        const action = this.accountAction();
+        if (!action) return false;
+        // These reactive projections change on signout or accepted new sign-in.
+        return this.auth.isSignedIn() && this.isCurrentAccount(action);
+    });
+
+    private isCurrentAccount(action: { version: number; userId: number | undefined }): boolean {
+        return !this.destroyRef.destroyed && action.version === this.auth.accountVersion &&
+            (action.userId === undefined || action.userId === this.auth.user()?.id);
+    }
 
     constructor() { void this.auth.loadAuthProviders(); }
 
@@ -483,7 +495,9 @@ export class AudioSettingsDialogComponent {
         const identities = this.auth.identities();
         if (this.accountBusy() || !identities || identities.length <= 1 || !this.hasProvider(provider)) return;
         const trigger = event.currentTarget as HTMLElement;
-        this.unlinking.set(true);
+        const accountVersion = this.auth.accountVersion;
+        const action = { version: accountVersion, userId: this.auth.user()?.id, kind: 'unlink' as const };
+        this.accountAction.set(action);
         this.linkNotice.set('');
         try {
             const confirmed = await this.dialogs.confirm({
@@ -492,9 +506,9 @@ export class AudioSettingsDialogComponent {
                 confirmLabel: this.providerText('accountMethods.unlink', provider),
                 cancelLabel: this.t('authSignIn.cancel'), defaultTo: 'cancel',
             });
-            if (this.destroyRef.destroyed || !confirmed || identities !== this.auth.identities()) return;
+            if (!this.isCurrentAccount(action) || !confirmed || identities !== this.auth.identities()) return;
             const result = await this.auth.unlinkProvider(provider);
-            if (this.destroyRef.destroyed) return;
+            if (!this.isCurrentAccount(action)) return;
             switch (result) {
                 case 'unlinked': this.linkNotice.set(this.providerText('accountMethods.unlinked', provider)); break;
                 case 'last_identity': this.linkNotice.set(this.t('accountMethods.lastIdentity')); break;
@@ -503,9 +517,10 @@ export class AudioSettingsDialogComponent {
                 case 'stale': break;
             }
         } finally {
-            this.unlinking.set(false);
+            const ownsAction = this.accountAction() === action;
+            if (ownsAction) this.accountAction.set(null);
             // CDK restores the trigger on cancel/refusal; successful unlink removes it.
-            if (!this.destroyRef.destroyed) afterNextRender(() => {
+            if (ownsAction && this.isCurrentAccount(action)) afterNextRender(() => {
                 if (!trigger.isConnected) this.element.nativeElement.querySelector<HTMLElement>('#signin-methods-title')?.focus();
             }, { injector: this.injector });
         }
@@ -514,18 +529,20 @@ export class AudioSettingsDialogComponent {
     protected async linkGoogle(): Promise<void> {
         if (this.accountBusy() || !this.auth.user() || !this.auth.identities() ||
             !this.auth.googleLinkAvailable() || this.hasProvider('google')) return;
-        this.linking.set(true);
+        const accountVersion = this.auth.accountVersion;
+        const action = { version: accountVersion, userId: this.auth.user()?.id, kind: 'link' as const };
+        this.accountAction.set(action);
         this.linkNotice.set('');
         try {
             await this.auth.linkGoogle();
+            if (!this.isCurrentAccount(action)) return;
             if (this.auth.flowResult() === 'provider_unavailable') this.linkNotice.set(this.t('accountMethods.unavailable'));
             if (this.auth.flowResult() === 'not_configured') this.linkNotice.set(this.t('authSignIn.notConfigured'));
-        } finally { this.linking.set(false); }
+        } finally { if (this.accountAction() === action) this.accountAction.set(null); }
     }
 
     /** A link start that did not leave the page, and why. */
     protected readonly linkNotice = signal('');
-    protected readonly linking = signal(false);
 
     /**
      * "Twitch: linked as <login>" / "not linked" (doc 46 §4). A method, not a
@@ -550,13 +567,19 @@ export class AudioSettingsDialogComponent {
      * has no business constructing them.
      */
     protected async linkTwitch(): Promise<void> {
-        if (this.accountBusy() || !this.auth.user() || !this.auth.identities() || !this.auth.twitchAvailable()) return;
-        this.linking.set(true);
+        if (this.accountBusy() || !this.auth.isSignedIn()) return;
+        const accountVersion = this.auth.accountVersion;
+        const action = { version: accountVersion, userId: this.auth.user()?.id, kind: 'link' as const };
+        this.accountAction.set(action);
         this.linkNotice.set('');
-        const outcome = await this.injector.get(BrobotTransferService).startTwitchLink();
-        if (outcome !== 'navigating') {
-            this.linking.set(false);
-            this.linkNotice.set(this.t(linkStartKey(outcome)));
+        let navigating = false;
+        try {
+            const outcome = await this.injector.get(BrobotTransferService).startTwitchLink();
+            if (!this.isCurrentAccount(action)) return;
+            navigating = outcome === 'navigating';
+            if (outcome !== 'navigating') this.linkNotice.set(this.t(linkStartKey(outcome)));
+        } finally {
+            if (!navigating && this.accountAction() === action) this.accountAction.set(null);
         }
     }
 

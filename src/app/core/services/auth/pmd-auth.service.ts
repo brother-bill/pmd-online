@@ -108,7 +108,9 @@ export class PmdAuthService {
     private readonly _identities = signal<readonly AuthIdentity[] | null>(null);
     /** Provider profile details belong only in the private Settings list. Null means unknown. */
     readonly identities = this._identities.asReadonly();
-    private unlinking = false;
+    private unlinking?: { intent: number; version: number; userId: number };
+    /** Explicit auth or accepted interactive sessions invalidate UI replies; refresh does not. */
+    get accountVersion(): number { return this.authIntent + this.accountSession(); }
     readonly flowResult = signal<AuthFlowResult | null>(null);
     readonly pendingLink = signal<PendingLink | null>(null);
     readonly flowBusy = signal(false);
@@ -168,8 +170,10 @@ export class PmdAuthService {
     async linkGoogle(): Promise<void> {
         if (!this.googleLinkAvailable()) { this.flowResult.set('not_configured'); return; }
         const intent = this.authIntent;
+        const user = this.user();
+        if (!user) return;
         const token = await this.getValidAccessToken();
-        if (!token || intent !== this.authIntent || !this.user()) return;
+        if (!token || token !== this.tokens?.accessToken || intent !== this.authIntent || user.id !== this.user()?.id) return;
         const version = this.tokenVersion;
         try {
             const sdk = new GeneratedAuthService(this.injector.get(HttpClient), '/api',
@@ -189,14 +193,16 @@ export class PmdAuthService {
     /** Unlink with this game's bearer session, never a second cookie-session user. */
     async unlinkProvider(provider: AuthProviderName): Promise<'unlinked' | 'last_identity' | 'twitch_pokemon_away' | 'unavailable' | 'stale'> {
         const identities = this.identities();
-        if (this.unlinking || !this.user() || !identities?.some(identity => identity.provider === provider)) return 'unavailable';
+        const user = this.user();
+        if ((this.unlinking?.version === this.accountVersion && this.unlinking.userId === user?.id) || !user || !identities?.some(identity => identity.provider === provider)) return 'unavailable';
         if (identities.length <= 1) return 'last_identity';
-        this.unlinking = true;
-        const intent = this.authIntent;
+        const action = { intent: this.authIntent, version: this.accountVersion, userId: user.id };
+        this.unlinking = action;
+        const intent = action.intent;
         let version = this.tokenVersion;
         try {
             const token = await this.getValidAccessToken();
-            if (intent !== this.authIntent) return 'stale';
+            if (intent !== this.authIntent || action.version !== this.accountVersion || action.userId !== this.user()?.id) return 'stale';
             if (!token || token !== this.tokens?.accessToken) return 'unavailable';
             version = this.tokenVersion;
             const sdk = new GeneratedAuthService(this.injector.get(HttpClient), '/api',
@@ -210,7 +216,7 @@ export class PmdAuthService {
             const refusal = error as { status?: number; error?: { code?: unknown } };
             if (refusal.status === 409 && (refusal.error?.code === 'last_identity' || refusal.error?.code === 'twitch_pokemon_away')) return refusal.error.code;
             return 'unavailable';
-        } finally { this.unlinking = false; }
+        } finally { if (this.unlinking === action) this.unlinking = undefined; }
     }
 
     private applyCurrentUser(body: Pick<UserPublic, 'id' | 'email' | 'links' | 'identities'>): void {
@@ -278,6 +284,7 @@ export class PmdAuthService {
     private async acceptInteractiveTokens(tokens: StoredTokens, intent: number): Promise<void> {
         if (typeof tokens.accessToken !== 'string' || !tokens.accessToken ||
             typeof tokens.refreshToken !== 'string' || !tokens.refreshToken) throw new Error('Invalid token pair');
+        this.accountSession.update(version => version + 1);
         this.storeTokens({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
         this._user.set(null); this._twitchLink.set(null); this._identities.set(null);
         const version = this.tokenVersion;
@@ -287,6 +294,7 @@ export class PmdAuthService {
 
     /** Only an explicit new sign-in or sign-out supersedes interactive authentication. */
     private authIntent = 0;
+    private readonly accountSession = signal(0);
     /** Every token replacement still invalidates stale profile/refresh responses. */
     private tokenVersion = 0;
     private tokens: StoredTokens | null = null;

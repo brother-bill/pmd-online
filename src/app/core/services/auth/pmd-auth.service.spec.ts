@@ -345,6 +345,29 @@ describe('PmdAuthService private sign-in methods', () => {
         });
     }
 
+    it('a new account can unlink while an old reply is pending, and that reply cannot unlock the new action', async () => {
+        const old = auth.unlinkProvider('twitch');
+        const oldRequest = await vi.waitFor(() => http.expectOne('/api/auth/identities/twitch'));
+        const next = { ...TOKENS, accessToken: TOKENS.accessToken + '-next' };
+        const newAccount = { ...ACCOUNT, id: 8, email: 'new@example.com' };
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({ ok: true, json: async () => next })
+            .mockResolvedValueOnce({ ok: true, json: async () => newAccount }));
+        await (auth as unknown as { exchangeCredential(token: string): Promise<void> }).exchangeCredential('new-login');
+        const current = auth.unlinkProvider('google');
+        try {
+            const currentRequest = await vi.waitFor(() => http.expectOne('/api/auth/identities/google'));
+            expect(currentRequest.request.headers.get('Authorization')).toBe(`Bearer ${next.accessToken}`);
+            oldRequest.flush({ ...ACCOUNT, identities: [GOOGLE_IDENTITY] });
+            expect(await old).toBe('stale');
+            expect(await auth.unlinkProvider('twitch')).toBe('unavailable');
+            currentRequest.flush({ ...newAccount, identities: [TWITCH_IDENTITY] });
+            expect(await current).toBe('unlinked');
+            expect(auth.user()?.id).toBe(8);
+        } finally {
+            if (!oldRequest.cancelled) { try { oldRequest.flush(ACCOUNT); } catch { /* already flushed */ } }
+            await old;
+        }
+    });
     it('does not issue unlink when signout happens during token resolution', async () => {
         const action = auth.unlinkProvider('twitch');
         auth.signOut();
