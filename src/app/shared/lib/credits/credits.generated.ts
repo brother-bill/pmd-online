@@ -1565,6 +1565,48 @@ export const CREDITS: CreditsData = {
                     ]
                 }
             ]
+        },
+        {
+            "heading": "Explorers of Sky map backgrounds",
+            "blocks": [
+                {
+                    "kind": "text",
+                    "text": [
+                        {
+                            "text": "Native map renders from Pokémon Mystery Dungeon: Explorers of Sky retain the original game and artwork rights of Nintendo, The Pokémon Company, GAME FREAK, Creatures and Chunsoft. Hosting or uploading a render does not establish original art authorship or a redistribution licence."
+                        }
+                    ]
+                },
+                {
+                    "kind": "text",
+                    "text": [
+                        {
+                            "text": "Source host: "
+                        },
+                        {
+                            "text": "Project Pokémon",
+                            "href": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
+                        },
+                        {
+                            "text": ". The "
+                        },
+                        {
+                            "text": "APNG album",
+                            "href": "https://projectpokemon.org/home/gallery/album/879-animated-map-backgrounds/"
+                        },
+                        {
+                            "text": " credits uploader evandixon and ripper MegaMinerd. The "
+                        },
+                        {
+                            "text": "GIF album",
+                            "href": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/"
+                        },
+                        {
+                            "text": " credits uploader Parakoopa and warns that animation speed may differ from the game. No original artist or GIF ripper is inferred. The still album was inaccessible when checked on 2026-10-14; its provenance follows the operator-verified catalogue. Per-source filenames, byte hashes, observed item links, exact composited-frame hashes and export delays are recorded in docs/reference/explorers-backgrounds/. These staged additions are pending operator publication; existing credits remain."
+                        }
+                    ]
+                }
+            ]
         }
     ],
     "spriteArtists": {
@@ -1844,7 +1886,21 @@ export const CREDITS: CreditsData = {
         {
             "role": "ripper",
             "names": [
-                "Mario's fan"
+                "Mario's fan",
+                "MegaMinerd"
+            ]
+        },
+        {
+            "role": "source host",
+            "names": [
+                "Project Pokémon"
+            ]
+        },
+        {
+            "role": "uploader",
+            "names": [
+                "evandixon",
+                "Parakoopa"
             ]
         }
     ]
