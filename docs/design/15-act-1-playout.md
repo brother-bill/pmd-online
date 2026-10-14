@@ -46,7 +46,7 @@ looking. Doc 35 §4 is the table of exactly which, and by how much._
 
 _Status column updated 2026-07-12 (Sprint A implementation pass)._
 
-The five boss-floor scenes below (A1-2, A1-7, A1-7b, A1-9, A1-10) are rows of the
+The six boss-floor scenes below (A1-2, A1-6a, A1-7, A1-7b, A1-9, A1-10) are rows of the
 boss-encounter table, `BOSS_ENCOUNTERS` in
 `shared/config/boss-encounters.config.ts` (doc 03 §1): each dungeon
 has a `first` and a `revisit` scene. Every guardian's revisit is the shared

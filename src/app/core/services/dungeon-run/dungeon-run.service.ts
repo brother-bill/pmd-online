@@ -379,6 +379,9 @@ export class DungeonRunService {
      * then a fresh roll. The pin is consumed either way.
      */
     private _runInstanceId = '';
+    private _partyVotesEnabled = false;
+    partyVotesEnabled(): boolean { return this._partyVotesEnabled; }
+    setPartyVotesEnabled(enabled: boolean): void { this._partyVotesEnabled = enabled; }
 
     /** Allocated by the starter; shared by every follower independently of terrain seed. */
     runInstanceId(): string { return this._runInstanceId; }
@@ -386,6 +389,7 @@ export class DungeonRunService {
 
     private seedForNewRun(runSeed?: number): number {
         this._runInstanceId = crypto.randomUUID();
+        this._partyVotesEnabled = false;
         const pinned = this._pinnedSeed;
         this._pinnedSeed = null;
         return runSeed ?? pinned ?? freshSeed();
@@ -572,6 +576,7 @@ export class DungeonRunService {
         const weekKey = this._raidWeekKey();
         if (weekKey !== null) payload.raidWeekKey = weekKey;
         if (this.hostFirstClear()) payload.hostFirstClear = true;
+        if (this.partyVotesEnabled()) payload.partyVoteVersion = 1;
         return payload;
     }
 

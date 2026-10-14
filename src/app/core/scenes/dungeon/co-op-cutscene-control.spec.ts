@@ -5,8 +5,8 @@ import { DungeonScene } from './dungeon.scene';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import type { BossEncounterContext } from './boss-cutscene';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
-import { bossEncounter } from '../../../shared/config/boss-encounters.config';
-import { PartyVoteService, PartyVoteCancelledError } from '../../services/party/party-vote.service';
+import { bossEncounter, GUARDIAN_TEMPLATE } from '../../../shared/config/boss-encounters.config';
+import { PartyVoteService, PartyVoteCancelledError, PartyVoteUnsupportedError } from '../../services/party/party-vote.service';
 import { PartySessionService } from '../../services/party/party-session.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { PartyVoteMessage } from '../../../shared/lib/multiplayer/party-vote';
@@ -79,7 +79,7 @@ function harness(dungeonId = 'tiny-woods') {
         _cutsceneActive: false,
         bossIntroDone: false,
         bossVisit: Promise.resolve('first'),
-        run: { dungeon: () => definition, runSeed: () => 42, runInstanceId: () => 'shared-run', isRaid: () => false, isPit: () => false },
+        run: { dungeon: () => definition, runSeed: () => 42, runInstanceId: () => 'shared-run', partyVotesEnabled: () => true, setPartyVotesEnabled: vi.fn(), isRaid: () => false, isPit: () => false },
         bossArena: {},
         bossStandIns: [],
         enemies: [] as { id: string }[],
@@ -87,6 +87,7 @@ function harness(dungeonId = 'tiny-woods') {
         events,
         session: {
             isActive: () => peers.length > 0,
+            supportsPartyVotes: () => true,
             peersOnFloor: () => peers,
             updateLocalStatus: (next: { inCutscene: number }) => {
                 status.inCutscene = next.inCutscene;
@@ -291,10 +292,85 @@ describe('local boss cutscenes', () => {
         }
     });
 
+    it.each([false, true])('does not attach a late combat body to a replacement engine (classic fallback=%s)', async classic => {
+        const h = harness();
+        const loading = deferred();
+        const body = { id: 'late-boss', destroy: vi.fn() };
+        const oldGrid = { remove: vi.fn(), getAllAllies: () => [] };
+        const oldEngine = h.scene.turnEngine;
+        const nextEngine = { setEnemies: vi.fn() };
+        const nextEnemies = [{ id: 'new-visit-boss' }];
+        Object.assign(h.scene, {
+            entityGrid: oldGrid,
+            bossEncounterFor: async () => ({ script: { intro: async () => undefined } }),
+            buildBossCutsceneCtx: async () => classic ? null : h.ctx,
+        });
+        h.scene.spawnBosses.mockImplementation(async () => { await loading.promise; return [body]; });
+        const intro = invoke<Promise<void>>(h.scene, 'runBossIntroCinematic', []);
+        await vi.waitFor(() => expect(h.scene.spawnBosses).toHaveBeenCalledOnce());
+        Object.assign(h.scene, { turnEngine: nextEngine, entityGrid: { remove: vi.fn() }, enemies: nextEnemies });
+        loading.resolve();
+        await intro;
+        expect(body.destroy).toHaveBeenCalledOnce();
+        expect(oldGrid.remove).toHaveBeenCalledWith(body);
+        expect(nextEngine.setEnemies).not.toHaveBeenCalled();
+        expect(oldEngine.setEnemies).not.toHaveBeenCalled();
+        expect(h.scene.enemies).toBe(nextEnemies);
+        expect(h.scene.seedFloorSyncEnemies).not.toHaveBeenCalled();
+    });
+
+    it('does not publish the old cutscene status or wait on new readers after a late combat fade', async () => {
+        const h = harness();
+        const fading = deferred();
+        const fade = vi.fn(() => fading.promise);
+        const readers = vi.fn(async () => undefined);
+        Object.assign(h.ctx, { director: { fadeFromWhite: fade } });
+        Object.assign(h.scene, {
+            bossEncounterFor: async () => ({ script: { intro: async () => undefined } }),
+            waitForBossReaders: readers,
+        });
+        const intro = invoke<Promise<void>>(h.scene, 'runBossIntroCinematic', []);
+        await vi.waitFor(() => expect(fade).toHaveBeenCalledOnce());
+        Object.assign(h.scene, { turnEngine: { setEnemies: vi.fn() } });
+        fading.resolve();
+        await intro;
+        expect(readers).not.toHaveBeenCalled();
+        expect(h.status.inCutscene).toBe(1);
+    });
+
+    it('binds the real Mt. Blaze outro to the saved quarrel choice', async () => {
+        const h = harness('mt-blaze');
+        const storyState = { getChoice: vi.fn(async () => 'moltres'), setChoice: vi.fn() };
+        Object.assign(h.scene, { storyState });
+        Object.assign(h.ctx, { awardMoney: vi.fn() });
+        const { script } = await invoke<Promise<{ script: { outro(ctx: BossEncounterContext): Promise<void> } }>>(h.scene, 'bossEncounterFor', h.ctx);
+        await script.outro(h.ctx);
+        expect(storyState.getChoice).toHaveBeenCalledWith('mt-blaze-quarrel');
+        expect(h.ctx.say).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ text: 'story.act1.moltres.outro.moltres' })]));
+    });
+
+    it('restarts the original guardian encounter when a legacy peer arrives during a party choice', async () => {
+        const h = harness();
+        h.peers.push({ inCutscene: 0 });
+        Object.assign(h.scene, {
+            storySay: { close: vi.fn() },
+            run: { ...h.scene.run, setPartyVotesEnabled: vi.fn() },
+        });
+        const intro = vi.spyOn(bossEncounter('tiny-woods').first, 'intro').mockRejectedValue(new PartyVoteUnsupportedError());
+        const fallback = vi.spyOn(GUARDIAN_TEMPLATE, 'intro').mockResolvedValue();
+        try {
+            await invoke(h.scene, 'runBossIntroCinematic', []);
+            expect(fallback).toHaveBeenCalledWith(h.ctx);
+            expect(h.scene.run.setPartyVotesEnabled).toHaveBeenCalledWith(false);
+            expect(h.scene.turnEngine.setEnemies).toHaveBeenCalledWith(h.bosses);
+            expect((h.scene as unknown as { bossPassedWithoutFight: boolean }).bossPassedWithoutFight).toBe(false);
+        } finally { intro.mockRestore(); fallback.mockRestore(); }
+    });
+
     it('frames the guardian above the local hero, regardless of multiplayer combat rank', async () => {
         const h = harness();
         Object.assign(h.scene, {
-            run: { dungeon: () => ({ id: 'tiny-woods', boss: h.ctx.boss }), runInstanceId: () => 'shared-run', runSeed: () => 42 },
+            run: { dungeon: () => ({ id: 'tiny-woods', boss: h.ctx.boss }), runInstanceId: () => 'shared-run', partyVotesEnabled: () => true, runSeed: () => 42 },
             progress: { whenLoaded: vi.fn(), isCleared: vi.fn() },
             bossArena: { playerSpawn: { x: 9, y: 12 }, bossSpawns: [{ x: 9, y: 4 }] },
             leaderEntry: { dexNo: 1 },
@@ -309,7 +385,16 @@ describe('local boss cutscenes', () => {
         Object.assign(h.scene, { bossEncounterState: { dungeonId: 'tiny-woods', step: null } });
         ctx.setEncounterStep?.('articuno.greeting');
         expect((h.scene as unknown as { bossEncounterState: { step: string } }).bossEncounterState.step).toBe('articuno.greeting');
+        const dialog = deferred();
+        const say = vi.fn(() => dialog.promise.then(() => ({})));
+        Object.assign(h.scene, { storySay: { say }, measureBossSceneBoxSoon: vi.fn() });
+        const pending = ctx.say(['current visit']);
+        expect(say).toHaveBeenCalledTimes(1);
         Object.assign(h.scene.run, { runInstanceId: () => 'next-visit' });
+        dialog.resolve();
+        await expect(pending).rejects.toBeInstanceOf(PartyVoteCancelledError);
+        await expect(ctx.say(['old visit'])).rejects.toBeInstanceOf(PartyVoteCancelledError);
+        expect(say).toHaveBeenCalledTimes(1);
         expect(ctx.isActive?.()).toBe(false);
         ctx.setEncounterStep?.('stale-update');
         expect((h.scene as unknown as { bossEncounterState: { step: string } }).bossEncounterState.step).toBe('articuno.greeting');

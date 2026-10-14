@@ -12,6 +12,10 @@ export interface PartyVoteRun extends VoteSpec {
     choose: Promise<string | null>;
     signal?: AbortSignal;
 }
+export class PartyVoteUnsupportedError extends Error {
+    constructor() { super('Party peer does not support voting'); this.name = 'PartyVoteUnsupportedError'; }
+}
+
 export class PartyVoteCancelledError extends Error {
     constructor() { super('Party vote cancelled'); this.name = 'PartyVoteCancelledError'; }
 }
@@ -28,7 +32,7 @@ interface RunningVote {
 @Injectable({ providedIn: 'root' })
 export class PartyVoteService {
     private readonly session = inject(PartySessionService);
-    private readonly cancellations = new Map<string, () => void>();
+    private readonly cancellations = new Map<string, (error?: Error) => void>();
     private readonly votes = new Map<string, RunningVote>();
     private readonly results = new Map<string, VoteResult>();
     private readonly completedHosts = new Map<string, () => string>();
@@ -63,6 +67,7 @@ export class PartyVoteService {
         validateVoteSpec(run);
         // Attach a rejection handler immediately, even for an already cached result.
         const choice = run.choose.then(option => run.options.includes(option ?? '') ? option : null, () => null);
+        if (this.session.isActive() && !this.session.supportsPartyVotes()) throw new PartyVoteUnsupportedError();
         if (run.signal?.aborted) throw new PartyVoteCancelledError();
         const cached = this.results.get(run.voteId);
         if (cached) return cached;
@@ -73,13 +78,15 @@ export class PartyVoteService {
             return new Promise<VoteResult>((finish, reject) => {
                 const cleanup = () => {
                     this.cancellations.delete(run.voteId);
-                    run.signal?.removeEventListener('abort', cancel);
+                    run.signal?.removeEventListener('abort', abort);
                 };
-                const cancel = () => { cleanup(); reject(new PartyVoteCancelledError()); };
+                const cancel = (error: Error = new PartyVoteCancelledError()) => { cleanup(); reject(error); };
+                const abort = () => cancel();
                 this.cancellations.set(run.voteId, cancel);
-                run.signal?.addEventListener('abort', cancel, { once: true });
+                run.signal?.addEventListener('abort', abort, { once: true });
                 void choice.then(option => {
                     if (this.cancellations.get(run.voteId) !== cancel) return;
+                    if (this.session.isActive() && !this.session.supportsPartyVotes()) { cancel(new PartyVoteUnsupportedError()); return; }
                     cleanup();
                     const result = buildVoteResult(run, [option], 'all-in');
                     this.results.set(run.voteId, result);
@@ -92,18 +99,19 @@ export class PartyVoteService {
         return new Promise<VoteResult>((finish, reject) => {
             const cleanup = () => {
                 this.cancellations.delete(run.voteId);
-                run.signal?.removeEventListener('abort', cancel);
+                run.signal?.removeEventListener('abort', abort);
             };
-            const cancel = () => {
+            const cancel = (error: Error = new PartyVoteCancelledError()) => {
                 this.votes.delete(run.voteId);
                 if (vote.timer !== null) clearInterval(vote.timer);
                 cleanup();
-                reject(new PartyVoteCancelledError());
+                reject(error);
             };
             const vote: RunningVote = { run, resolver, finish: result => { cleanup(); finish(result); }, outbox: createOutbox(), timer: null };
             this.votes.set(run.voteId, vote);
+            const abort = () => cancel();
             this.cancellations.set(run.voteId, cancel);
-            run.signal?.addEventListener('abort', cancel, { once: true });
+            run.signal?.addEventListener('abort', abort, { once: true });
             // Establish the expected set before replaying arrivals, so a departure is visible.
             resolver.resolve(run.voters(), Date.now());
             for (const arrival of this.arrivals.get(run.voteId) ?? []) {
@@ -146,6 +154,10 @@ export class PartyVoteService {
     private receive(message: PartyVoteMessage, from: string): void {
         const id = message.kind === 'ballot' ? message.voteId : message.result.voteId;
         const vote = this.votes.get(id);
+        if (vote && !this.session.supportsPartyVotes()) {
+            this.cancellations.get(id)?.(new PartyVoteUnsupportedError());
+            return;
+        }
         if (message.kind === 'result') {
             if (!vote || from !== vote.run.hostId() ||
                 !vote.run.options.includes(message.result.option) ||
@@ -175,6 +187,10 @@ export class PartyVoteService {
 
     private tick(vote: RunningVote): void {
         if (this.votes.get(vote.run.voteId) !== vote) return;
+        if (!this.session.supportsPartyVotes()) {
+            this.cancellations.get(vote.run.voteId)?.(new PartyVoteUnsupportedError());
+            return;
+        }
         const voters = vote.run.voters();
         this._progress.set({ deadlineAt: vote.resolver.deadlineAt,
             voted: voters.filter(voter => vote.resolver.ballots.get(voter) != null).length, expected: voters.length });

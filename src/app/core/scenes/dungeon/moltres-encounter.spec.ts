@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BossEncounterContext, BossPartyChoice } from './boss-cutscene';
 import { moltresEncounter, MOLTRES_QUARREL_CHOICE_ID, MOLTRES_SIDES } from './moltres-encounter';
 import type { MoltresSide } from './moltres-encounter';
@@ -6,6 +6,7 @@ import { StoryScript } from '../../../shared/lib/story/story-script';
 import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { buildVoteResult } from '../../../shared/lib/multiplayer/party-vote';
 import { bossEncounterScript, GUARDIAN_TEMPLATE } from '../../../shared/config/boss-encounters.config';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 
 function harness(side: MoltresSide) {
@@ -44,6 +45,67 @@ function harness(side: MoltresSide) {
 }
 
 describe('the Mt. Blaze quarrel', () => {
+    afterEach(() => vi.useRealTimers());
+    it('continues the actual choice and fight when both presentation loaders stall, and destroys their late actors', async () => {
+        vi.useFakeTimers();
+        const h = harness('moltres');
+        let boss!: (actor: typeof h.boss) => void;
+        let visitor!: (actor: typeof h.cameo) => void;
+        h.ctx.spawnLoneBoss.mockReturnValue(new Promise(resolve => { boss = resolve; }));
+        h.ctx.spawn.mockReturnValue(new Promise(resolve => { visitor = resolve; }));
+        const intro = h.play.intro(h.context);
+        await vi.advanceTimersByTimeAsync(BALANCE.cutsceneBeatDeadlineMs);
+        await intro;
+        expect(h.ctx.partyChoice).toHaveBeenCalledTimes(1);
+        expect(h.story.setChoice).toHaveBeenCalledWith(MOLTRES_QUARREL_CHOICE_ID, 'moltres');
+        boss(h.boss); visitor(h.cameo);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(h.boss.destroy).toHaveBeenCalledTimes(1);
+        expect(h.cameo.destroy).toHaveBeenCalledTimes(1);
+        expect(h.ctx.partyChoice).toHaveBeenCalledTimes(1);
+    });
+    it('keeps the truthful vote and fight when a presentation loader rejects', async () => {
+        const h = harness('zapdos');
+        h.ctx.spawnLoneBoss.mockRejectedValue(new Error('asset unavailable'));
+        h.ctx.spawn.mockRejectedValue(new Error('asset unavailable'));
+        await h.play.intro(h.context);
+        expect(h.story.setChoice).toHaveBeenCalledWith(MOLTRES_QUARREL_CHOICE_ID, 'zapdos');
+        expect(h.ctx.passWithoutFight).not.toHaveBeenCalled();
+    });
+    it('does not open dialogue or record a choice after shutdown during loading', async () => {
+        vi.useFakeTimers();
+        const h = harness('moltres');
+        let active = true;
+        Object.assign(h.ctx, { isActive: () => active });
+        let finish!: (actor: typeof h.boss) => void;
+        h.ctx.spawnLoneBoss.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+        const intro = h.play.intro(h.context);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(h.ctx.spawnLoneBoss).toHaveBeenCalledTimes(1);
+        active = false;
+        finish(h.boss);
+        await intro;
+        expect(h.ctx.say).not.toHaveBeenCalled();
+        expect(h.ctx.partyChoice).not.toHaveBeenCalled();
+        expect(h.story.setChoice).not.toHaveBeenCalled();
+        expect(h.boss.destroy).toHaveBeenCalledTimes(1);
+        expect(h.cameo.destroy).toHaveBeenCalledTimes(1);
+    });
+    it('bounds a stalled outro actor without duplicating the actual reward', async () => {
+        vi.useFakeTimers();
+        const h = harness('moltres');
+        let finish!: (actor: typeof h.boss) => void;
+        h.ctx.spawnLoneBoss.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+        const outro = h.play.outro(h.context);
+        await vi.advanceTimersByTimeAsync(BALANCE.cutsceneBeatDeadlineMs);
+        await outro;
+        expect(h.ctx.awardMoney).toHaveBeenCalledExactlyOnceWith(1000);
+        finish(h.boss);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(h.boss.destroy).toHaveBeenCalledTimes(1);
+        expect(h.ctx.awardMoney).toHaveBeenCalledTimes(1);
+    });
+
     it.each(MOLTRES_SIDES)('records %s before entering the normal fight, with its own challenge and outro', async side => {
         const h = harness(side);
         await h.play.intro(h.context);

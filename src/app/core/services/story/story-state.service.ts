@@ -106,7 +106,7 @@ const LEGACY_FLAGS_BY_SCOPE: Record<string, string[]> = {
  * so act-scoped resets need this map to find them.
  */
 const CHOICES_BY_SCOPE: Record<string, string[]> = {
-    act1: ['awakening-anthony', 'bell-response', 'bidoof-savings'],
+    act1: ['awakening-anthony', 'bell-response', 'bidoof-savings', 'mt-blaze-quarrel'],
 };
 
 /**
