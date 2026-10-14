@@ -184,3 +184,9 @@ Notes:
 - Unused-asset report: `python3 ~/pokemon-assets/pipeline/bin/audit-usage.py`
   (items/icons/bg/particles/tilesets/sound referenced-vs-inventory + broken
   sound reference check).
+
+## Author zone collision at native size
+
+Author collision offline with `pnpm run author:zone-collision <slug> --painting <painting.png> --mask <walkable.png>`. The mask must match the painting’s native dimensions: white is walkable; black or transparent pixels block movement. Positive integer dimensions are supported, including Beau Plains at 480×311; do not pad or resize a painting to an 8px multiple. Collision uses an 8px grid with partial edge cells clipped to the image bounds. For new maps with odd dimensions, the Tiled metadata uses a 1px grid so the runtime reads the exact native width and height.
+
+Alternatively, use `--hsl <hue-min,hue-max,saturation-min,lightness-min,lightness-max>` to seed walkability from painting colours (hue 0–360; saturation/lightness 0–1). The helper writes `public/maps/zone-<slug>.json` with merged obstacle rectangles and empty Stations/Exits layers. Re-runs preserve hand-authored layers, including Stations, Exits and NPCs, along with the existing image and map metadata; painting dimension changes require an explicit coordinate migration. `--image` sets the CDN-relative painting path when creating a map, and `--overlay <path.svg>` exports a self-contained before/after collider review. Review seed-derived collision, trim props and doorway approaches, and author stations/exits by hand before shipping. The native Beau Plains handoff produced 72 rectangles for review; it is an authoring seed, not an approved live map.

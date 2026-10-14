@@ -4,7 +4,7 @@ import {
     UI_SCALE_PREF_STEPS,
     clampUiScalePref,
 } from '../../../shared/config/ui-scale.config';
-import { systemPrefersReducedMotion } from '../../../shared/lib/dungeon/reduced-motion';
+import { setReducedMotionOverride, systemPrefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 
 const STORAGE_KEY = 'pmd:ui-settings';
 const SETTINGS_VERSION = 1;
@@ -82,6 +82,7 @@ export class UiSettingsService {
         } catch {
             /* corrupted storage — keep defaults */
         }
+        setReducedMotionOverride(this.motionChosen ? this._reduceMotion() : undefined);
     }
 
     setScale(value: number): void {
@@ -92,6 +93,7 @@ export class UiSettingsService {
     setReduceMotion(value: boolean): void {
         this._reduceMotion.set(value);
         this.motionChosen = true;
+        setReducedMotionOverride(value);
         this.persist();
     }
 
