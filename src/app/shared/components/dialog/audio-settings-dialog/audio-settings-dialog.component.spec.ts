@@ -359,7 +359,7 @@ describe('Settings private sign-in methods', () => {
         linkButton('Twitch')!.click();
         await settle();
         expect(transfer.startTwitchLink).toHaveBeenCalledOnce();
-        expect(document.querySelector('app-audio-settings-dialog [role=status]:last-of-type')?.textContent).toBe('transfer.link.start.offline');
+        expect(document.querySelector('app-audio-settings-dialog .chat-hint[role=status]')?.textContent).toBe('transfer.link.start.offline');
         account.identities.set([twitch]);
         account.googleLinkAvailable.set(false);
         await settle();
@@ -374,7 +374,11 @@ describe('Settings private sign-in methods', () => {
     it('opens the shared Aria confirmation on keyboard activation and returns focus on cancel', async () => {
         const button = unlinkButtons()[1];
         button.focus();
-        button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+        button.dispatchEvent(enter);
+        // jsdom has no native key-to-button activation; supply the uncancelled default.
+        expect(enter.defaultPrevented).toBe(false);
+        if (!enter.defaultPrevented) button.click();
         await settle();
         const confirm = document.querySelector('app-confirm-dialog')!;
         expect(confirm).not.toBeNull();
