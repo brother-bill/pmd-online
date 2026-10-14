@@ -2,8 +2,14 @@ import { isPresentable, ZONE_REGISTRY, type ZoneFrames, type ZoneRegistryEntry }
 import { ZONE_REGISTRY as GENERATED_REGISTRY } from './zone-registry.generated';
 import MANIFEST from '../../../testing/fixtures/zone-manifest.json';
 import { parseZoneManifest } from '../lib/zones/zone-manifest';
+import { registryEntryFor } from '../lib/zones/zone-contract';
+import { ZONE_ACCESS } from './zone-access.config';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+
+const CANONICAL = parseZoneManifest(JSON.parse(readFileSync(
+    'docs/reference/zone-paintings/staging/feature/zone/manifest.json', 'utf8',
+)));
 
 const rescueRows = ZONE_REGISTRY.filter(row => row.source === 'rescue-team');
 
@@ -11,7 +17,7 @@ describe('Rescue Team zone registry', () => {
     it('pins the staged manifest and the bytes of every painting', () => {
         const staging = 'docs/reference/zone-paintings/staging/';
         const staged: unknown = JSON.parse(readFileSync(`${staging}feature/zone/manifest.json`, 'utf8'));
-        expect((staged as { zones: unknown[] }).zones).toEqual(MANIFEST.zones.slice(0, 69));
+        expect((staged as { zones: unknown[] }).zones.slice(0, 69)).toEqual(MANIFEST.zones.slice(0, 69));
         for (const zone of MANIFEST.zones.slice(0, 69)) {
             const bytes = readFileSync(`${staging}${zone.image}`);
             expect(createHash('sha256').update(bytes).digest('hex')).toBe(zone.sha256);
@@ -24,7 +30,7 @@ describe('Rescue Team zone registry', () => {
     });
 
     it('matches the real pipeline manifest row for row', () => {
-        const manifest = parseZoneManifest(MANIFEST);
+        const manifest = CANONICAL;
         expect(manifest).not.toBeNull();
         expect(ZONE_REGISTRY).toBe(GENERATED_REGISTRY);
         expect(ZONE_REGISTRY.map(({ slug, name, group, kind }) => ({ slug, name, group, kind }))).toEqual(
@@ -115,7 +121,7 @@ describe('source-independent zone contract', () => {
         expect(isPresentable({ ...explorers, nameKey: '' })).toBe(false);
         expect(isPresentable({ ...explorers, nameKey: '   ' })).toBe(false);
         expect(isPresentable({ ...explorers, nameKey: 'zone.beach-night' })).toBe(true);
-        expect(ZONE_REGISTRY.every(row => !isPresentable(row))).toBe(true);
+        expect(rescueRows.every(row => !isPresentable(row))).toBe(true);
     });
 
     it('links the still and glowing seafloor cave to the same place', () => {
@@ -126,7 +132,7 @@ describe('source-independent zone contract', () => {
 
 
 describe('Explorers import', () => {
-    it('adds 383 unique exports with every original source alias and no presentation names', () => {
+    it('retains 383 exports and every source alias while naming only supported places', () => {
         const rows = ZONE_REGISTRY.filter(row => row.source === 'explorers');
         expect(rows).toHaveLength(383);
         expect(rows.filter(row => row.frames)).toHaveLength(57);
@@ -134,11 +140,56 @@ describe('Explorers import', () => {
         expect(new Set(rows.flatMap(row => row.sourceAliases?.map(a => a.filename) ?? [])).size).toBe(420);
         for (const row of rows) {
             expect(row.sourceId).toMatch(/^[A-Z0-9]+$/);
-            expect(row.placeId).toBe(`eos-${row.sourceId!.toLowerCase()}`);
-            expect(row.tags).toEqual([]);
-            expect(row.nameKey).toBeUndefined();
+            if (!isPresentable(row)) {
+                expect(row.placeId).toBe(`eos-${row.sourceId!.toLowerCase()}`);
+                expect(row.tags).toEqual([]);
+                expect(row.nameKey).toBeUndefined();
+            }
             expect(row.kind).toBe('map-background');
         }
+    });
+
+    it('generates canonical metadata without changing frozen import assets or access', () => {
+        expect(CANONICAL).not.toBeNull();
+        expect(ZONE_REGISTRY).toEqual(CANONICAL!.zones.map(registryEntryFor));
+        const artAndProvenance = (row: Record<string, unknown>) => Object.fromEntries(
+            Object.entries(row).filter(([key]) => !['name', 'nameKey', 'placeId', 'tags'].includes(key)),
+        );
+        expect(CANONICAL!.zones.map(row => artAndProvenance({ ...row }))).toEqual(
+            MANIFEST.zones.map(row => artAndProvenance({ ...row })),
+        );
+        expect(CANONICAL!.zones.slice(0, 69)).toEqual(MANIFEST.zones.slice(0, 69));
+        const rows = ZONE_REGISTRY.filter(row => row.source === 'explorers');
+        const named = rows.filter(isPresentable);
+        expect(named).toHaveLength(110);
+        expect(rows.filter(row => !isPresentable(row))).toHaveLength(273);
+        expect(new Set(named.map(row => row.nameKey)).size).toBe(75);
+        for (const lang of ['en', 'es', 'ja']) {
+            const pack = JSON.parse(readFileSync(`public/i18n/${lang}.json`, 'utf8')) as
+                { zone: { eos: Record<string, string> } };
+            expect(Object.keys(pack.zone.eos)).toHaveLength(75);
+            for (const row of named) {
+                expect(row.nameKey).toBe(`zone.eos.${row.placeId.slice(4)}`);
+                expect(pack.zone.eos[row.placeId.slice(4)]?.trim().length).toBeGreaterThan(0);
+            }
+        }
+        for (const row of rows) expect(Object.prototype.hasOwnProperty.call(ZONE_ACCESS, row.slug)).toBe(false);
+        const gates = Object.values(ZONE_ACCESS);
+        expect(gates.filter(gate => gate.kind === 'all')).toHaveLength(60);
+        expect(gates.filter(gate => gate.kind === 'beat')).toHaveLength(9);
+    });
+
+    it('links verified guild lighting and town aliases without suffix guesses', () => {
+        const guild = ZONE_REGISTRY.filter(row => row.placeId === 'eos-guild-exterior');
+        expect(guild).toHaveLength(6);
+        expect(guild.filter(row => row.tags.includes('day'))).toHaveLength(2);
+        expect(guild.filter(row => row.tags.includes('evening'))).toHaveLength(2);
+        expect(guild.filter(row => row.tags.includes('night'))).toHaveLength(2);
+        expect(ZONE_REGISTRY.find(row => row.slug === 'eos-g01p01a2-png-878')?.nameKey).toBeUndefined();
+        expect(ZONE_REGISTRY.filter(row => row.placeId === 'eos-treasure-town').map(row => row.slug))
+            .toEqual(['eos-t00p02-png-878', 'eos-t00p03-png-878']);
+        expect(ZONE_REGISTRY.find(row => row.slug === 'eos-d08p11a-gif-908')?.placeId)
+            .toBe('eos-expedition-base-camp');
     });
 
     it('pins every staged still, atlas page, JSON and manifest to the upload allowlist', () => {
