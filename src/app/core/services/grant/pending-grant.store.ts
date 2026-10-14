@@ -52,13 +52,14 @@ export class PendingGrantStore {
         };
         try {
             await collections.pmdPendingGrants.insert(row);
-        } catch {
+        } catch (error) {
             // Two writers raced the same id — the loser reads the winner's
             // row rather than minting a second grant. (The insert is the
             // atomic bound; this branch is the whole reason it is an
             // insert and not an upsert.)
             const raced = await collections.pmdPendingGrants.findOne(grant.id).exec();
-            return raced?.status === 'settled' ? 'settled' : 'duplicate';
+            if (!raced) throw error;
+            return raced.status === 'settled' ? 'settled' : 'duplicate';
         }
         return 'queued';
     }

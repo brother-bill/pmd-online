@@ -42,6 +42,15 @@ export const ACT1_CAMPAIGN = defineCampaign({
             dismissible: false,
         },
         {
+            id: 'act1.tutorial',
+            requires: { kind: 'beat', beat: 'home.arrival' },
+            home: { kind: 'hub' },
+            patience: 0,
+            priority: 95,
+            dismissible: false,
+            required: false,
+        },
+        {
             // The welcome is scene-owned, never a town summons; legacy completion stays valid.
             id: 'home.arrival',
             requires: { kind: 'beat', beat: 'square.plot' },

@@ -138,6 +138,7 @@ describe('Act 1 on the registry (doc 35 §4)', () => {
      */
     const SHIPPED_ACT1_BEATS = [
         'act1.awakening',
+        'act1.tutorial',
         'home.arrival',
         'act1.bidoof',
         'act1.alakazam-sighting',
@@ -163,9 +164,18 @@ describe('Act 1 on the registry (doc 35 §4)', () => {
         expect(SQUARE_CAMPAIGN.beats.map(b => b.id)).toEqual(SHIPPED_SQUARE_BEATS);
     });
 
+    it('offers the optional solo tutorial after the home welcome', () => {
+        expect(storyBeat('act1.tutorial')).toMatchObject({
+            requires: { kind: 'beat', beat: 'home.arrival' },
+            home: { kind: 'hub' }, patience: 0, priority: 95,
+            dismissible: false, required: false,
+        });
+    });
+
     it('preserves today behaviour: every beat that pushes now has patience 0', () => {
         const pushesToday = [
             'act1.awakening',
+            'act1.tutorial',
             'act1.bidoof',
             'act1.alakazam-sighting',
             'act1.first-graypatch',
@@ -201,10 +211,11 @@ describe('Act 1 on the registry (doc 35 §4)', () => {
         const undismissable = ACT1_CAMPAIGN.beats
             .filter(beat => beat.dismissible === false)
             .map(beat => beat.id);
-        // Boss floors and the injected graypatch room: the player is standing
-        // in them. Everything else can be waved away (doc 35 §3).
+        // Boss floors and graypatch are unavoidable. The opening and tutorial
+        // use their own choices rather than the director's dismiss button.
         expect(undismissable).toEqual([
             'act1.awakening',
+            'act1.tutorial',
             'act1.bidoof',
             'act1.first-graypatch',
             'act1.mewtwo',
