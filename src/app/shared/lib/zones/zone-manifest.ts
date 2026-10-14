@@ -1,9 +1,9 @@
 import { ZONE_SOURCES, ZONE_TAGS } from './zone-contract';
-import type { ZoneSource, ZoneTag, ZoneFrames } from './zone-contract';
+import type { ZoneSource, ZoneTag, ZoneFrames, ZoneSourceAlias, ZonePagedFrames } from './zone-contract';
 
 /**
- * `feature/zone/manifest.json` — the 69 Red/Blue Rescue Team zone paintings
- * (58 friend areas, 11 boss arenas), the friend-areas epic's art.
+ * `feature/zone/manifest.json` — Rescue Team zone paintings and native
+ * Explorers map backgrounds, including bounded, exact-delay animation pages.
  *
  * Written by the zone-painting pipeline
  * (`docs/reference/zone-paintings/pipeline/zone_paintings.py`) next to the
@@ -19,13 +19,13 @@ import type { ZoneSource, ZoneTag, ZoneFrames } from './zone-contract';
 /** The CDN key of the manifest itself, relative to the asset base. */
 export const ZONE_MANIFEST_PATH = 'feature/zone/manifest.json';
 
-export const ZONE_KINDS = ['friend-area', 'boss-arena'] as const;
+export const ZONE_KINDS = ['friend-area', 'boss-arena', 'map-background'] as const;
 export type ZoneKind = (typeof ZONE_KINDS)[number];
 
 export interface ZoneManifestEntry {
     /** Kebab-case id, stable across re-cuts; `ZONE_REGISTRY` is keyed by it. */
     slug: string;
-    /** Display name from the album catalogue (English; not i18n-keyed yet). */
+    /** Catalogue name or source ID; not player-facing until nameKey is assigned. */
     name: string;
     /** The album's region heading: "Plains", "Caves", … */
     group: string;
@@ -37,7 +37,7 @@ export interface ZoneManifestEntry {
     height: number;
     /** sha256 of the file at `image`. */
     sha256: string;
-    /** The imgur id the capture came from; null if the catalogue had none. */
+    /** Original capture id (imgur for Rescue Team, file ID for Explorers); null if unknown. */
     source: string | null;
     /** Set when the capture IS a live district painting: the key it reuses. */
     reuses?: string;
@@ -46,6 +46,7 @@ export interface ZoneManifestEntry {
     /** Optional source-independent metadata; source remains the original capture id. */
     sourceGame?: ZoneSource;
     sourceId?: string;
+    sourceAliases?: readonly ZoneSourceAlias[];
     placeId?: string;
     tags?: readonly ZoneTag[];
     frames?: ZoneFrames;
@@ -70,13 +71,61 @@ const isSize = (v: unknown): v is number => Number.isInteger(v) && (v as number)
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const isSlug = (v: unknown): v is string => isText(v) && v.length <= 32 && SLUG.test(v);
-const isImageKey = (v: unknown): v is string =>
-    isText(v) && /^feature\/(?:zone|district)\/[a-z0-9]+(?:-[a-z0-9]+)*\.png$/.test(v);
+const isAssetKey = (v: unknown, extension: 'png' | 'json'): v is string =>
+    isText(v) && (new RegExp(`^feature/zone/eos/[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*\\.${extension}$`).test(v) ||
+        (extension === 'png' && /^feature\/(?:zone|district)\/[a-z0-9]+(?:-[a-z0-9]+)*\.png$/.test(v)));
+const isImageKey = (v: unknown): v is string => isAssetKey(v, 'png');
+const isHash = (v: unknown): v is string => isText(v) && /^[a-f0-9]{64}$/.test(v);
+const isHttps = (v: unknown): v is string => isText(v) && /^https:\/\/[^\s]+$/.test(v);
+
+function isPage(v: unknown): v is ZonePagedFrames['pages'][number] {
+    return isRecord(v) && isImageKey(v['image']) && isAssetKey(v['atlas'], 'json') &&
+        isSize(v['width']) && isSize(v['height']) && v['width'] <= 4096 && v['height'] <= 4096;
+}
 
 function isFrames(v: unknown): v is ZoneFrames {
-    return isRecord(v) && isImageKey(v['sheet']) && isSize(v['frameW']) &&
-        isSize(v['frameH']) && isSize(v['count']) && typeof v['fps'] === 'number' &&
-        Number.isFinite(v['fps']) && v['fps'] > 0;
+    if (!isRecord(v) || !isSize(v['frameW']) || !isSize(v['frameH']) || !isSize(v['count'])) return false;
+    if (v['pages'] === undefined) {
+        return v['durationsMs'] === undefined && v['locations'] === undefined &&
+            isImageKey(v['sheet']) && typeof v['fps'] === 'number' && Number.isFinite(v['fps']) && v['fps'] > 0;
+    }
+    if (v['sheet'] !== undefined || v['fps'] !== undefined) return false;
+    const frameW = v['frameW'];
+    const frameH = v['frameH'];
+    const pages = v['pages'];
+    const locations = v['locations'];
+    const durations = v['durationsMs'];
+    if (!Array.isArray(pages) || pages.length === 0 || pages.length > v['count'] ||
+        !pages.every(isPage) || !pages.every(p => p.width >= frameW && p.height >= frameH)) return false;
+    if (new Set(pages.map(p => p.image)).size !== pages.length ||
+        new Set(pages.map(p => p.atlas)).size !== pages.length) return false;
+    if (!Array.isArray(durations) || durations.length !== v['count'] || !durations.every(d =>
+        typeof d === 'number' && Number.isFinite(d) && d > 0)) return false;
+    if (!Array.isArray(locations) || locations.length !== v['count']) return false;
+    const occupied = new Set<string>();
+    const usedPages = new Set<number>();
+    for (const loc of locations) {
+        if (!isRecord(loc) || !Number.isInteger(loc['page']) || typeof loc['page'] !== 'number' ||
+            loc['page'] < 0 || loc['page'] >= pages.length ||
+            typeof loc['x'] !== 'number' || !Number.isInteger(loc['x']) || loc['x'] < 0 ||
+            typeof loc['y'] !== 'number' || !Number.isInteger(loc['y']) || loc['y'] < 0) return false;
+        const p = pages[loc['page']];
+        if (loc['x'] % v['frameW'] !== 0 || loc['y'] % v['frameH'] !== 0 ||
+            loc['x'] + v['frameW'] > p.width || loc['y'] + v['frameH'] > p.height) return false;
+        const key = `${loc['page']}:${loc['x']}:${loc['y']}`;
+        if (occupied.has(key)) return false;
+        occupied.add(key);
+        usedPages.add(loc['page']);
+    }
+    return usedPages.size === pages.length;
+}
+
+function isAlias(v: unknown): v is ZoneSourceAlias {
+    return isRecord(v) && isText(v['filename']) &&
+        /^(?:878-map-backgrounds|879-animated-map-backgrounds|908-animated-map-backgrounds-gif)\/[A-Za-z0-9]+\.(?:png|gif)$/.test(v['filename']) &&
+        isText(v['sourceId']) && /^[A-Za-z0-9]+$/.test(v['sourceId']) &&
+        isHash(v['sha256']) && isHttps(v['albumUrl']) &&
+        (v['pageUrl'] === undefined || isHttps(v['pageUrl']));
 }
 
 function isZoneEntry(v: unknown): v is ZoneManifestEntry {
@@ -95,12 +144,16 @@ function isZoneEntry(v: unknown): v is ZoneManifestEntry {
         (v['duplicate_of'] === undefined || isSlug(v['duplicate_of'])) &&
         (v['sourceGame'] === undefined || ZONE_SOURCES.includes(v['sourceGame'] as ZoneSource)) &&
         (v['sourceId'] === undefined || isText(v['sourceId'])) &&
+        (v['sourceAliases'] === undefined || (Array.isArray(v['sourceAliases']) &&
+            v['sourceAliases'].length > 0 && v['sourceAliases'].every(isAlias) &&
+            new Set(v['sourceAliases'].map(a => a.filename)).size === v['sourceAliases'].length)) &&
         (v['placeId'] === undefined || isSlug(v['placeId'])) &&
         (v['nameKey'] === undefined || typeof v['nameKey'] === 'string') &&
         (v['tags'] === undefined || (Array.isArray(v['tags']) &&
             v['tags'].every(tag => ZONE_TAGS.includes(tag as ZoneTag)) &&
             new Set(v['tags']).size === v['tags'].length)) &&
-        (v['frames'] === undefined || isFrames(v['frames']))
+        (v['frames'] === undefined || (isFrames(v['frames']) &&
+            (!('pages' in v['frames']) || (v['frames'].frameW === v['width'] && v['frames'].frameH === v['height']))))
     );
 }
 

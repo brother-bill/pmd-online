@@ -1,3 +1,4 @@
+import type { WaterProposalOptions } from '../../scenes/district/ambience/authoring/water-proposal';
 import type { BaseScene } from '../../scenes/base/base.scene';
 import { Injectable, Injector, effect, inject, isDevMode, untracked } from '@angular/core';
 import { Dialog } from '@angular/cdk/dialog';
@@ -801,6 +802,8 @@ export class TestApiService {
     }
 
     private installHooks(): void {
+        let clearWaterProposal = () => undefined as void;
+
         this.hooksInstalled = true;
         this.shopDiagnosticsInstalled = true;
         this.turnEngine?.enableShopCheckoutDiagnostics?.();
@@ -1565,6 +1568,40 @@ export class TestApiService {
                 const def = getDungeonById(dungeonId);
                 if (!def) return false;
                 this.run.startRun(def, seed);
+                return true;
+            },
+            /** Export data only; never writes a sidecar or detects production water. */
+            proposeZoneWater: async (options: WaterProposalOptions, preview = false) => {
+                if (!isDevMode() && !environment.debugHooks) return null;
+                clearWaterProposal();
+                const scene = this.scenes.getCurrentScene();
+                if (!scene) return null;
+                let cancelled = false;
+                let removePreview = () => undefined as void;
+                const cleanup = () => {
+                    cancelled = true;
+                    removePreview();
+                    removePreview = () => undefined;
+                    if (clearWaterProposal === cleanup) clearWaterProposal = () => undefined;
+                    scene.events.off('shutdown', cleanup);
+                    scene.events.off('destroy', cleanup);
+                };
+                clearWaterProposal = cleanup;
+                scene.events.once('shutdown', cleanup);
+                scene.events.once('destroy', cleanup);
+                const authoring = await import('../../scenes/district/ambience/authoring/painting-proposal');
+                if (cancelled || this.scenes.getCurrentScene() !== scene || !scene.scene.isActive()) {
+                    cleanup();
+                    return null;
+                }
+                const result = authoring.readPaintingProposal(scene, options);
+                if (preview && result.proposal) removePreview = authoring.previewProposal(scene, result);
+                else cleanup();
+                return result;
+            },
+            clearZoneWaterPreview: () => {
+                if (!isDevMode() && !environment.debugHooks) return false;
+                clearWaterProposal();
                 return true;
             },
             /** Enter a registry zone; production admin hooks do not open this gate. */

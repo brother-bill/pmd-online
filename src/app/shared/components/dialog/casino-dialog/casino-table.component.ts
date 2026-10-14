@@ -17,6 +17,7 @@ import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { CasinoService } from '../../../../core/services/casino/casino.service';
 import type { CasinoResult, CasinoSnapshot } from '../../../../core/services/casino/casino.service';
+import { prefersReducedMotion } from '../../../lib/motion/reduced-motion';
 import { BALANCE } from '../../../config/balance.config';
 import { uiDialogHeightCap } from '../../../config/ui-scale.config';
 import {
@@ -861,7 +862,7 @@ export class CasinoTableComponent {
             this.showSaved(round);
             return;
         }
-        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+        const reduced = prefersReducedMotion();
         const duration = reduced ? this.rules.coinFlipReducedMs : this.rules.coinFlipMs;
         this.flight.set({ side: round.side, choice, bet: round.bet, duration, reduced });
         this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
@@ -878,7 +879,7 @@ export class CasinoTableComponent {
     private async deal(round: CasinoRound): Promise<void> {
         if (
             round.game !== 'blackjack' ||
-            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+            prefersReducedMotion()
         ) {
             this.showSaved(round);
             return;

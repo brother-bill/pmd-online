@@ -114,6 +114,40 @@ const PARTY_MAX_PLAYERS = 8;
 export const BALANCE = {
     /** Native zone paintings use an integer camera zoom, including homes. */
     zoneZoom: 4,
+    /** Zone sidecars and both ambience renderers; all lengths are native painting pixels. */
+    zoneAmbience: {
+        limits: {
+            maxRegions: 32, maxVerticesPerPolygon: 64, maxHolesPerRegion: 8,
+            maxTotalVertices: 512, maxPaintingDimension: 4096,
+            maxPaintingPixels: 4 * 1024 * 1024,
+            maxAtlasDimension: 4096, maxAtlasPixels: 4 * 1024 * 1024,
+            maxTextures: 8, resourceBudgetBytes: 32 * 1024 * 1024,
+            retainedBytesPerPixel: 8, maxParticles: 128,
+        },
+        maxDeltaMs: 100,
+        water: {
+            fps: 12, frameCount: 16, opacity: 0.22,
+            still: { phaseRateHz: 0.25, wavelengthPx: 16, amplitudePx: 1 },
+            flowing: { phaseRateHz: 0.5, wavelengthPx: 12, amplitudePx: 1 },
+            falling: { speedPxPerSecond: 48, wavelengthPx: 8, opacity: 0.28 },
+            shoreline: { widthPx: 2, opacity: 0.3, phaseRateHz: 0.4, wavelengthPx: 12 },
+            spray: { count: 16, lifetimeMs: 600, ratePerSecond: 12,
+                speedPxPerSecond: 12, gravityPxPerSecondSquared: 24, sizePx: 1, opacity: 0.25 },
+        },
+        biome: {
+            fps: 12, frameCount: 8, opacity: 0.25, particleCount: 24,
+            lifetimeMs: 4000, ratePerSecond: 6, sizePx: 1,
+            phaseRateHz: 0.2, wavelengthPx: 24,
+            forest: { effect: 'leaves', speedPxPerSecond: 6, directionX: 1, directionY: 1 },
+            ice: { effect: 'snow', speedPxPerSecond: 8, directionX: 0.25, directionY: 1 },
+            desert: { effect: 'dust', speedPxPerSecond: 10, directionX: 1, directionY: 0 },
+            swamp: { effect: 'fireflies', speedPxPerSecond: 3, directionX: 1, directionY: -0.25 },
+            volcano: { effect: 'embers', speedPxPerSecond: 6, directionX: 0.25, directionY: -1 },
+            cave: { effect: 'none', speedPxPerSecond: 0, directionX: 0, directionY: 0 },
+            plains: { effect: 'none', speedPxPerSecond: 0, directionX: 0, directionY: 0 },
+            beach: { effect: 'none', speedPxPerSecond: 0, directionX: 0, directionY: 0 },
+        },
+    },
     /** Outdoor lighting: local civil minutes; no simulated gameplay clock. */
     lighting: {
         derivedBudgetBytes: 32 * 1024 * 1024,

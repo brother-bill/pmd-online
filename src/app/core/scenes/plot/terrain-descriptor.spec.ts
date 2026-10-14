@@ -1,3 +1,5 @@
+import { RT_FRIEND_AREA_BY_SPECIES } from '../../../shared/config/friend-areas.config';
+import SAFARI from '../../../../../public/maps/zone-safari.json';
 import { describe, expect, it } from 'vitest';
 import CANYON from '../../../../../public/maps/canyon.json';
 import CAVESTOP from '../../../../../public/maps/cavestop.json';
@@ -10,6 +12,10 @@ import { readDistrictMap } from '../district/district-map';
 import type { TiledMapJson } from '../district/district-map';
 import { districtCacheKey } from '../district/district-descriptor';
 import {
+    CAMPS,
+    HOME_ZONES,
+    isHomeZone,
+    terrainFor,
     DEFAULT_TERRAIN,
     TERRAINS,
     getTerrain,
@@ -42,6 +48,7 @@ import { HUB_DESCRIPTOR } from '../hub-world/square-stations';
  */
 
 const MAPS: Record<TerrainId, TiledMapJson> = {
+    safari: SAFARI as unknown as TiledMapJson,
     forest: FOREST as unknown as TiledMapJson,
     canyon: CANYON as unknown as TiledMapJson,
     cliff: CLIFF as unknown as TiledMapJson,
@@ -53,7 +60,7 @@ const MAPS: Record<TerrainId, TiledMapJson> = {
 
 describe('the base terrains (doc 33 §2/§3, W5a)', () => {
     it('offers all seven camps the dump gave collision for, and not `peak`', () => {
-        expect(TERRAINS.map(terrain => terrain.id)).toEqual([
+        expect(CAMPS.map(terrain => terrain.id)).toEqual([
             'forest',
             'cliff',
             'cavestop',
@@ -66,6 +73,15 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
         // would have no walls anywhere. It is not in the union, which means
         // it cannot be picked, stored or arrive in a snapshot.
         expect(getTerrain('peak')).toBeUndefined();
+    });
+
+    it('authors a home in an area with the most assigned partners', () => {
+        const counts = new Map<string, number>();
+        for (const area of Object.values(RT_FRIEND_AREA_BY_SPECIES)) {
+            if (!area) continue;
+            counts.set(area, (counts.get(area) ?? 0) + 1);
+        }
+        expect(counts.get(HOME_ZONES[0].id)).toBe(Math.max(...counts.values()));
     });
 
     it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
@@ -131,8 +147,8 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
             // (snow's ice pillars); a descriptor that forgot it would draw
             // the player over them, and one that invented it would 404.
             expect(descriptor.imageAbove).toBe(map.aboveImage);
-            expect(descriptor.mapJson).toBe(`maps/${id}.json`);
-            expect(descriptor.zoom).toBe(3);
+            expect(descriptor.mapJson).toBe(`maps/${isHomeZone(id) ? 'zone-' : ''}${id}.json`);
+            expect(descriptor.zoom).toBe(isHomeZone(id) ? 4 : 3);
             expect(descriptor.presence).toBe('plot');
             expect(descriptor.spawnDefault).toEqual(map.anchors.get('spawn'));
         },
@@ -166,6 +182,9 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
         // naming a camp we do not ship sends us to the default, because the
         // id picks a row out of a table and is never a path or a URL.
         expect(sanitizeTerrainId('snow')).toBe('snow');
+        expect(sanitizeTerrainId('safari')).toBe('safari');
+        expect(terrainFor('safari')).toBe(HOME_ZONES[0]);
+        expect(sanitizeTerrainId('energetic-forest')).toBe(DEFAULT_TERRAIN);
         expect(sanitizeTerrainId('peak')).toBe(DEFAULT_TERRAIN);
         expect(sanitizeTerrainId('../../../etc/passwd')).toBe(DEFAULT_TERRAIN);
         expect(sanitizeTerrainId(undefined)).toBe(DEFAULT_TERRAIN);

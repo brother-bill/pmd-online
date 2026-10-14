@@ -3,6 +3,7 @@ import { EventBus } from '../app/shared/events/event-bus';
 import { resetGameplayRng } from '../app/shared/lib/dungeon/rng';
 import { spriteLoadMeter } from '../app/shared/lib/dungeon/dungeon-player/sprite-load-meter';
 import { setVirtualPadEnabled } from '../app/shared/lib/input/virtual-pad';
+import { setReducedMotionOverride } from '../app/shared/lib/motion/reduced-motion';
 import { resetGateWarnings } from '../app/shared/lib/progression/gate';
 import { clearStoryCampaigns } from '../app/shared/lib/story/campaign-registry';
 import { installBuiltInStoryCampaigns } from '../app/shared/lib/story/campaigns';
@@ -43,6 +44,10 @@ beforeEach(() => {
     // some unknowable number of draws in, which is how "passes here, fails
     // on the runner" happens to a spec that never mentions the RNG.
     resetGameplayRng();
+
+    // One player choice for the whole page. A settings spec must not hand
+    // its explicit choice to the next file's scenes or UI.
+    setReducedMotionOverride(undefined);
 
     // One bus for the whole app, and 40 spec files put listeners on it.
     // A listener left behind runs inside the NEXT file's emit, closed over
