@@ -89,6 +89,8 @@ export interface BossCutsceneContext {
  */
 export interface BossEncounterContext extends BossCutsceneContext {
     scene: Phaser.Scene;
+    /** False after shutdown or a different visit reuses the scene instance. */
+    isActive?: () => boolean;
     /** Hold/release the gray-sea treatment across intro → fight → outro. */
     setGraypatch(on: boolean): void;
     /** Lerp the desaturation out over ms — the heal beat. */
