@@ -201,7 +201,7 @@ import {
                         }
                     </ul>
                     @if (identities.length <= 1) {
-                        <p id="last-identity-reason" class="chat-hint">{{ t('accountMethods.lastIdentity') }}</p>
+                        <p id="last-identity-reason" class="chat-hint account-hint">{{ t('accountMethods.lastIdentity') }}</p>
                     }
                     @if (auth.googleLinkAvailable() && !hasProvider('google')) {
                         <div class="account-row">
@@ -219,14 +219,14 @@ import {
                             </button>
                         }
                     </div>
-                    <p class="chat-hint">{{ t('transfer.settings.hint') }}</p>
+                    <p class="chat-hint account-hint">{{ t('transfer.settings.hint') }}</p>
                 } @else {
-                    <p class="chat-hint">{{ t('accountMethods.unknown') }}</p>
+                    <p class="chat-hint account-hint">{{ t('accountMethods.unknown') }}</p>
                 }
             } @else {
-                <p class="chat-hint">{{ t('accountMethods.signedOut') }}</p>
+                <p class="chat-hint account-hint">{{ t('accountMethods.signedOut') }}</p>
             }
-            <p class="chat-hint" role="status" aria-live="polite" aria-atomic="true">{{ linkNotice() }}</p>
+            <p class="chat-hint account-hint" role="status" aria-live="polite" aria-atomic="true">{{ linkNotice() }}</p>
 
             <h2 class="title controls-title">Controls</h2>
             <ul class="controls" aria-label="Control reference">
@@ -399,6 +399,12 @@ import {
                 gap: 10px;
                 margin-bottom: 12px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
+            }
+
+            .account-row .pmd-button:disabled,
+            .account-row .pmd-button[aria-disabled='true'],
+            .chat-hint.account-hint {
+                opacity: 1;
             }
 
             .identity-list {
