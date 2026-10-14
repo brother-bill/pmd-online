@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { TranslationService } from '@singularity/ngx-utils';
+import { DatabaseService } from '../../services/database/database.service';
+import { fakeDatabaseService } from '../../services/database/database.testing';
+import { SaveService } from '../../services/save/save.service';
+import { ItemGrantService } from '../../services/grant/item-grant.service';
+import { DialogService } from '../../services/dialog/dialog.service';
 import { HubWorldScene } from './hub-world.scene';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
 import { tiersCrossed } from '../../../shared/lib/dungeon/progression';
@@ -383,6 +391,34 @@ describe('tutorial rescue hub flow', () => {
             expect(director.played).not.toHaveBeenCalled();
             await enterSquare(scene);
             expect(scene['save'].claimStoryReward).toHaveBeenCalledTimes(2);
+        } finally { error.mockRestore(); }
+    });
+    it('real material storage failure prevents completion and retry grants every reward exactly once', async () => {
+        const fake = fakeDatabaseService({ profile: [{ id: 'main', teamName: 'Team', money: 7, rankPoints: 0, storyFlags: { 'tutorial-child-found': true }, updatedAt: '' }] });
+        TestBed.configureTestingModule({ providers: [
+            { provide: DatabaseService, useValue: fake.service },
+            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            { provide: DialogService, useValue: { open: () => ({ closed: of(undefined) }) } },
+        ] });
+        const { scene, director } = makeScene({ held: ['act1.awakening', 'home.arrival'] });
+        Object.assign(scene, { save: TestBed.inject(SaveService), grants: TestBed.inject(ItemGrantService) });
+        const claim = vi.spyOn(scene['save'], 'claimStoryReward');
+        vi.spyOn(fake.collections.pmdPendingGrants, 'insert').mockRejectedValueOnce(new Error('disk unavailable'));
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            expect(await enterSquare(scene)).toBeNull();
+            expect(director.played).not.toHaveBeenCalled();
+            expect(claim).not.toHaveBeenCalled();
+            expect(await scene['save'].getProfile()).toMatchObject({ money: 7, rankPoints: 0 });
+            expect(await enterSquare(scene)).toBe('act1.tutorial');
+            expect(await scene['save'].getProfile()).toMatchObject({ money: 7 + TUTORIAL_REWARD.money, rankPoints: TUTORIAL_REWARD.rp });
+            const held = [...await scene['save'].getBag(), ...await scene['save'].getStorage()];
+            for (const reward of TUTORIAL_REWARD.materials) {
+                expect(held.filter(row => row.itemId === reward.itemId).reduce((sum, row) => sum + row.qty, 0)).toBe(reward.qty);
+            }
+            await enterSquare(scene);
+            expect(claim).toHaveBeenCalledOnce();
+            expect(director.playedIds()).toEqual(['act1.tutorial']);
         } finally { error.mockRestore(); }
     });
     it('does not launch or record from an outgoing visit after deferred plea or grant work', async () => {

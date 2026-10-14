@@ -387,7 +387,7 @@ describe('story reward atomic receipt', () => {
     it('a real rank-prize storage failure leaves the rescue retryable until a durable enqueue exists', async () => {
         const { save, stored, collections } = setup({ rankPoints: 90 });
         vi.spyOn(collections.pmdPendingGrants, 'insert').mockRejectedValueOnce(new Error('disk unavailable'));
-        await expect(save.claimStoryReward(flag, 100, 20)).rejects.toThrow('Rank reward was not persisted');
+        await expect(save.claimStoryReward(flag, 100, 20)).rejects.toThrow('disk unavailable');
         const paidMoney = stored()!.money;
         await expect(save.claimStoryReward(flag, 100, 20)).resolves.toEqual({ claimed: false, crossed: [] });
         expect(stored()!.money).toBe(paidMoney);
