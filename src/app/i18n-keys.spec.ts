@@ -603,3 +603,13 @@ describe('story quest lines', () => {
         expect(orphans).toEqual([]);
     });
 });
+
+// StoryScript builds option labels from the party-choice prompt at runtime.
+describe('Mt. Blaze quarrel option labels', () => {
+    it.each(['en', 'es', 'ja'])('has both side labels in %s', lang => {
+        const pack = readPack(lang);
+        for (const key of ['story.act1.moltres.side-opt.moltres', 'story.act1.moltres.side-opt.zapdos']) {
+            expect(resolve(key, pack)).toEqual(expect.any(String));
+        }
+    });
+});

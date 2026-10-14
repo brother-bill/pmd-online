@@ -4,6 +4,8 @@ import type { BossEncounterContext } from '../../core/scenes/dungeon/boss-cutsce
 import { playLugiaIntro, playLugiaOutro } from '../../core/scenes/dungeon/lugia-cutscene';
 import { playMewtwoIntro, playMewtwoOutro } from '../../core/scenes/dungeon/mewtwo-cutscene';
 import { playMewIntro } from '../../core/scenes/dungeon/mew-encounter';
+import { moltresEncounter } from '../../core/scenes/dungeon/moltres-encounter';
+import type { EncounterStory } from '../../core/scenes/dungeon/moltres-encounter';
 import type { StoryTextResult } from '../components/dialog/story-text-dialog/story-text-dialog.component';
 
 /**
@@ -33,6 +35,8 @@ export interface BossEncounterScript {
 export interface BossEncounter {
     first: BossEncounterScript;
     revisit: BossEncounterScript;
+    /** Bind per-client choice persistence when the scene supplies it. */
+    firstWithStory?: (storyState: EncounterStory) => BossEncounterScript;
 }
 
 /**
@@ -81,7 +85,8 @@ export const BOSS_ENCOUNTERS: Readonly<Record<string, BossEncounter>> = {
     'tiny-woods': { first: BIDOOF_FIRST, revisit: GUARDIAN_TEMPLATE },
     'frosty-forest': { first: { intro: playArticunoIntro, outro: playArticunoOutro }, revisit: GUARDIAN_TEMPLATE },
     'mt-thunder': DEFAULT_ENCOUNTER,
-    'mt-blaze': DEFAULT_ENCOUNTER,
+    // Retain the template until DungeonScene supplies its story-state dependency.
+    'mt-blaze': { ...DEFAULT_ENCOUNTER, firstWithStory: moltresEncounter },
     'western-cave': { first: MEWTWO_FIRST, revisit: GUARDIAN_TEMPLATE },
     'buried-relic': { first: { intro: playMewIntro, outro: ctx => playBossOutro(ctx) }, revisit: GUARDIAN_TEMPLATE },
     'lightning-field': DEFAULT_ENCOUNTER,
@@ -103,10 +108,14 @@ export function bossEncounter(dungeonId: string): BossEncounter {
 export function bossEncounterScript(
     dungeonId: string,
     visit: BossVisit,
-    opts: { storyGuardian: boolean },
+    opts: { storyGuardian: boolean; storyState?: EncounterStory },
 ): BossEncounterScript {
     if (!opts.storyGuardian) return GUARDIAN_TEMPLATE;
-    return bossEncounter(dungeonId)[visit];
+    const encounter = bossEncounter(dungeonId);
+    if (visit === 'first' && opts.storyState && encounter.firstWithStory) {
+        return encounter.firstWithStory(opts.storyState);
+    }
+    return encounter[visit];
 }
 
 /**
