@@ -1,4 +1,18 @@
 {
+    "accountMethods": {
+        "title": "Métodos de inicio de sesión",
+        "linkGoogle": "Vincular Google",
+        "linkTwitch": "Vincular Twitch",
+        "unlink": "Desvincular {{provider}}",
+        "confirmTitle": "¿Desvincular {{provider}}?",
+        "confirmBody": "Ya no podrás iniciar sesión con {{provider}}. Los otros métodos de inicio de sesión seguirán vinculados.",
+        "lastIdentity": "Conserva al menos un método de inicio de sesión para acceder a tu cuenta.",
+        "pokemonAway": "Devuelve a brobot todos los Pokémon viajeros antes de desvincular Twitch. Los Pokémon que siguen en PMD necesitan este vínculo para volver a casa.",
+        "unlinked": "{{provider}} desvinculado.",
+        "unavailable": "No ha cambiado nada. No se pudo conectar con el servicio. Inténtalo más tarde.",
+        "unknown": "No se pueden comprobar tus métodos de inicio de sesión ahora. Inténtalo cuando tengas conexión.",
+        "signedOut": "Inicia sesión para gestionar tus métodos de acceso."
+    },
     "authSignIn": {
         "label": "Cuenta y partidas en la nube",
         "title": "Cuenta",

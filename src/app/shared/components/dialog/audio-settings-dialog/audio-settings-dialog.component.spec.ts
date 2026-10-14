@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { readFileSync } from 'node:fs';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -6,6 +8,9 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
+import { AuthProviderName as GeneratedProvider } from '@singularity/contracts/angular';
+import type { AuthIdentity } from '@singularity/contracts/angular';
+import { BrobotTransferService } from '../../../../core/services/transfer/brobot-transfer.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';
@@ -17,6 +22,7 @@ import { CreditsDialogComponent } from '../credits-dialog/credits-dialog.compone
 import { AudioSettingsDialogComponent } from './audio-settings-dialog.component';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {
+    accountMethods: Record<string, string>;
     story: { settings: { interface: Record<string, string> } };
 };
 const strings = en.story.settings.interface;
@@ -28,8 +34,10 @@ function configureSettings(
 ): void {
     TestBed.configureTestingModule({
         providers: [
-            { provide: TranslationService, useValue: { instant: (key: string) =>
-                key.startsWith('story.settings.interface.') ? strings[key.split('.').at(-1)!] : key } },
+            { provide: TranslationService, useValue: { instant: (key: string, params?: { provider?: string }) => {
+                if (key.startsWith('accountMethods.')) return en.accountMethods[key.split('.').at(-1)!]?.replace('{{provider}}', params?.provider ?? '');
+                return key.startsWith('story.settings.interface.') ? strings[key.split('.').at(-1)!] : key;
+            } } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
             { provide: LibGamepadService, useValue: {
                 registerAction, unregisterAction: vi.fn(), buttonEvents: () => events,
@@ -38,7 +46,7 @@ function configureSettings(
                 master: signal(0.5), music: signal(0.5), sfx: signal(0.5),
             } },
             { provide: ChatService, useValue: { chatEnabled: signal(false) } },
-            { provide: PmdAuthService, useValue: { isSignedIn: signal(false) } },
+            { provide: PmdAuthService, useValue: { isSignedIn: signal(false), loadAuthProviders: vi.fn(async () => undefined) } },
             { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
         ],
     });
@@ -253,5 +261,321 @@ describe('Settings Credits', () => {
         pad(LibGamepadButton.A);
         await TestBed.inject(ApplicationRef).whenStable();
         expect(open.mock.calls[0]?.[0]).toBe(CreditsDialogComponent);
+    });
+});
+
+
+describe('Settings private sign-in methods', () => {
+    const google: AuthIdentity = { provider: GeneratedProvider.Google, displayName: 'Private Google name',
+        email: 'private@example.com', emailVerified: true, linkedAt: '2026-10-14' };
+    const twitch: AuthIdentity = { ...google, provider: GeneratedProvider.Twitch, displayName: 'Streamer', email: null };
+    let events: Subject<{ type: string; action: string }>;
+    let dialogs: DialogService;
+    let settings: AudioSettingsDialogComponent;
+    let account: {
+        accountVersion: number;
+        isSignedIn: ReturnType<typeof signal<boolean>>;
+        user: ReturnType<typeof signal<{ id: number; email: string } | null>>;
+        identities: ReturnType<typeof signal<readonly AuthIdentity[] | null>>;
+        twitchLink: ReturnType<typeof signal<null>>;
+        googleLinkAvailable: ReturnType<typeof signal<boolean>>;
+        twitchAvailable: ReturnType<typeof signal<boolean>>;
+        loadAuthProviders: ReturnType<typeof vi.fn>;
+        unlinkProvider: ReturnType<typeof vi.fn>;
+        linkGoogle: ReturnType<typeof vi.fn>;
+        flowResult: ReturnType<typeof signal<null | 'provider_unavailable'>>;
+    };
+    let transfer: { startTwitchLink: ReturnType<typeof vi.fn> };
+    const settle = async (): Promise<void> => {
+        TestBed.tick();
+        await TestBed.inject(ApplicationRef).whenStable();
+        TestBed.tick();
+        await TestBed.inject(ApplicationRef).whenStable();
+    };
+    const unlinkButtons = (): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>('.identity-list button')];
+    const linkButton = (provider: string): HTMLButtonElement | undefined => [...document.querySelectorAll<HTMLButtonElement>('app-audio-settings-dialog button')]
+        .find(button => button.textContent?.trim() === `Link ${provider}` || button.getAttribute('aria-label') === `Link ${provider}`);
+
+    beforeEach(async () => {
+        events = new Subject();
+        configureSettings(vi.fn(), events);
+        // CDK's focus trap checks actual box dimensions; jsdom has no layout.
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+        account = { accountVersion: 0, isSignedIn: signal(true), user: signal({ id: 7, email: 'private@example.com' }),
+            identities: signal<readonly AuthIdentity[] | null>([google, twitch]), twitchLink: signal(null),
+            googleLinkAvailable: signal(true), twitchAvailable: signal(true), loadAuthProviders: vi.fn(async () => undefined),
+            unlinkProvider: vi.fn(async () => 'unlinked'), linkGoogle: vi.fn(async () => undefined), flowResult: signal(null) };
+        transfer = { startTwitchLink: vi.fn(async () => 'offline') };
+        TestBed.overrideProvider(PmdAuthService, { useValue: account });
+        TestBed.overrideProvider(BrobotTransferService, { useValue: transfer });
+        dialogs = TestBed.inject(DialogService);
+        settings = dialogs.open(AudioSettingsDialogComponent).componentInstance!;
+        await settle();
+    });
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('lists private provider details with list semantics and provider-named native buttons', () => {
+        const list = document.querySelector('.identity-list')!;
+        expect(list.tagName).toBe('UL');
+        expect(list.getAttribute('aria-labelledby')).toBe('signin-methods-title');
+        expect(list.querySelectorAll('li')).toHaveLength(2);
+        expect(list.textContent).toContain('Private Google name');
+        expect(list.textContent).toContain('private@example.com');
+        expect(unlinkButtons().map(button => button.textContent?.trim())).toEqual(['Unlink Google', 'Unlink Twitch']);
+        expect(unlinkButtons().every(button => button.type === 'button' && button.tabIndex === 0)).toBe(true);
+        expect(linkButton('Google')).toBeUndefined();
+        expect(linkButton('Twitch')).toBeDefined();
+    });
+
+    it('disables the last identity with a visible and associated reason', async () => {
+        account.identities.set([google]);
+        await settle();
+        const button = unlinkButtons()[0];
+        expect(button.disabled).toBe(true);
+        expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toContain(en.accountMethods['lastIdentity']);
+        button.click();
+        expect(document.querySelector('app-confirm-dialog')).toBeNull();
+        expect(account.unlinkProvider).not.toHaveBeenCalled();
+    });
+
+    it('hides identity actions for unknown identities and all links when signed out', async () => {
+        account.identities.set(null);
+        await settle();
+        expect(unlinkButtons()).toHaveLength(0);
+        expect(linkButton('Google')).toBeUndefined();
+        expect(linkButton('Twitch')).toBeDefined();
+        expect(document.body.textContent).toContain(en.accountMethods['unknown']);
+        account.isSignedIn.set(false);
+        await settle();
+        expect(document.body.textContent).toContain(en.accountMethods['signedOut']);
+    });
+
+    it('keeps the legacy transfer link during absent/false bearer readiness and an unresolved restored profile', async () => {
+        account.twitchAvailable.set(false);
+        account.googleLinkAvailable.set(false);
+        account.identities.set(null);
+        account.user.set(null);
+        await settle();
+        expect(linkButton('Google')).toBeUndefined();
+        expect(unlinkButtons()).toHaveLength(0);
+        const legacy = linkButton('Twitch');
+        expect(legacy).toBeDefined();
+        legacy!.click();
+        await settle();
+        expect(transfer.startTwitchLink).toHaveBeenCalledOnce();
+        expect(document.querySelector('app-audio-settings-dialog .chat-hint[role=status]')?.textContent).toBe('transfer.link.start.offline');
+    });
+    it('gates Google identity linking and retains transfer linking when Twitch sign-in is disabled', async () => {
+        account.identities.set([google]);
+        account.twitchAvailable.set(false);
+        await settle();
+        expect(linkButton('Twitch')).toBeDefined();
+        linkButton('Twitch')!.click();
+        await settle();
+        expect(transfer.startTwitchLink).toHaveBeenCalledOnce();
+        expect(document.querySelector('app-audio-settings-dialog .chat-hint[role=status]')?.textContent).toBe('transfer.link.start.offline');
+        account.identities.set([twitch]);
+        account.googleLinkAvailable.set(false);
+        await settle();
+        expect(linkButton('Google')).toBeUndefined();
+        account.googleLinkAvailable.set(true);
+        await settle();
+        linkButton('Google')!.click();
+        await settle();
+        expect(account.linkGoogle).toHaveBeenCalledOnce();
+    });
+
+    it('opens the shared Aria confirmation on keyboard activation and returns focus on cancel', async () => {
+        const button = unlinkButtons()[1];
+        button.focus();
+        const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+        button.dispatchEvent(enter);
+        // jsdom has no native key-to-button activation; supply the uncancelled default.
+        expect(enter.defaultPrevented).toBe(false);
+        if (!enter.defaultPrevented) button.click();
+        await settle();
+        const confirm = document.querySelector('app-confirm-dialog')!;
+        expect(confirm).not.toBeNull();
+        expect(confirm.closest('[role=alertdialog]')).not.toBeNull();
+        const cancel = confirm.querySelectorAll<HTMLButtonElement>('button')[1];
+        expect(document.activeElement).toBe(cancel);
+        cancel.click();
+        await settle();
+        expect(document.activeElement).toBe(button);
+        expect(account.unlinkProvider).not.toHaveBeenCalled();
+        expect(button.matches('.pmd-dialog-pane :focus:not(cdk-dialog-container, .cdk-visually-hidden)')).toBe(true);
+    });
+
+    for (const [result, key] of [['twitch_pokemon_away', 'pokemonAway'], ['last_identity', 'lastIdentity'], ['unavailable', 'unavailable']]) {
+        it(`announces ${result} without changing the list, restores focus and permits repeated actions`, async () => {
+            account.unlinkProvider.mockResolvedValue(result);
+            for (let attempt = 0; attempt < 2; attempt++) {
+                const button = unlinkButtons()[1];
+                button.focus();
+                button.click();
+                button.click();
+                await settle();
+                expect(document.querySelectorAll('app-confirm-dialog')).toHaveLength(1);
+                document.querySelector<HTMLButtonElement>('app-confirm-dialog button')!.click();
+                await settle();
+                expect(document.activeElement).toBe(button);
+                expect(unlinkButtons()).toHaveLength(2);
+                const status = document.querySelector('app-audio-settings-dialog .chat-hint[role=status]')!;
+                expect(status.getAttribute('aria-live')).toBe('polite');
+                expect(status.textContent).toContain(en.accountMethods[key]);
+            }
+            expect(account.unlinkProvider).toHaveBeenCalledTimes(2);
+        });
+    }
+
+    it('announces success and moves focus to the section when unlink removes the trigger', async () => {
+        account.unlinkProvider.mockImplementation(async () => { account.identities.set([google]); return 'unlinked'; });
+        const button = unlinkButtons()[1];
+        button.focus(); button.click();
+        await settle();
+        document.querySelector<HTMLButtonElement>('app-confirm-dialog button')!.click();
+        await settle();
+        expect(document.activeElement?.id).toBe('signin-methods-title');
+        expect(document.querySelector('app-audio-settings-dialog .chat-hint[role=status]')?.textContent).toContain('Twitch unlinked.');
+        expect(unlinkButtons()[0].disabled).toBe(true);
+    });
+
+    it.each(['account', 'action'] as const)('a queued focus callback cannot steal focus after a newer %s', async replacement => {
+        vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+        account.unlinkProvider.mockImplementation(async () => { account.identities.set([google]); return 'unlinked'; });
+        const trigger = unlinkButtons()[1];
+        await settings['unlink']('twitch', { currentTarget: trigger } as unknown as Event);
+        const heading = document.querySelector<HTMLElement>('#signin-methods-title')!;
+        const focus = vi.spyOn(heading, 'focus');
+        const nextFocus = document.createElement('button');
+        document.body.append(nextFocus);
+        nextFocus.focus();
+        let release!: () => void;
+        let next: Promise<void> | undefined;
+        try {
+            if (replacement === 'account') {
+                account.accountVersion++;
+                account.user.set({ id: 8, email: 'new@example.com' });
+            } else {
+                transfer.startTwitchLink.mockImplementation(() => new Promise(resolve => { release = () => resolve('offline'); }));
+                next = settings['linkTwitch']();
+            }
+            await settle();
+            expect(trigger.isConnected).toBe(false);
+            expect(focus).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(nextFocus);
+        } finally {
+            if (next) { release(); await next; }
+            nextFocus.remove();
+        }
+    });
+    it('does not schedule focus or unlink after Settings closes during confirmation', async () => {
+        unlinkButtons()[1].click();
+        await settle();
+        dialogs.closeAll();
+        await settle();
+        expect(account.unlinkProvider).not.toHaveBeenCalled();
+    });
+
+    it.each([7, 8])('real accepted session %s keeps unlink controls usable while old unlink waits, with owned late cleanup', async userId => {
+        dialogs.closeAll();
+        TestBed.resetTestingModule();
+        configureSettings(vi.fn(), events);
+        TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+        TestBed.overrideProvider(PmdAuthService, { useFactory: () => new PmdAuthService() });
+        const oldTokens = { accessToken: `x.${btoa(JSON.stringify({ exp: 4102444800 }))}.y`, refreshToken: 'old-refresh' };
+        const oldAccount = { id: 7, email: 'old@example.com', identities: [google, twitch] };
+        localStorage.setItem('pmd-auth-tokens', JSON.stringify(oldTokens));
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => oldAccount })));
+        const actual = TestBed.inject(PmdAuthService);
+        const http = TestBed.inject(HttpTestingController);
+        await actual.sessionReady;
+        dialogs = TestBed.inject(DialogService);
+        dialogs.open(AudioSettingsDialogComponent);
+        http.expectOne('/api/auth/providers').flush({ google: true, twitch: true });
+        await settle();
+        expect(actual.twitchAvailable()).toBe(false);
+        expect(linkButton('Twitch')).toBeDefined();
+        const nextTokens = { ...oldTokens, accessToken: oldTokens.accessToken + '-new' };
+        const nextAccount = { ...oldAccount, id: userId, email: 'new@example.com' };
+        let acceptSignin!: (response: unknown) => void;
+        vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(new Promise(resolve => { acceptSignin = resolve; }))
+            .mockResolvedValueOnce({ ok: true, json: async () => nextAccount }));
+        const signin = (actual as unknown as { exchangeCredential(token: string): Promise<void> }).exchangeCredential('new-login');
+        // Old account remains visible while the new interactive request waits.
+        unlinkButtons()[1].click();
+        await settle();
+        document.querySelector<HTMLButtonElement>('app-confirm-dialog button')!.click();
+        const oldRequest = await vi.waitFor(() => http.expectOne('/api/auth/identities/twitch'));
+        let oldSettled = false;
+        try {
+            acceptSignin({ ok: true, json: async () => nextTokens });
+            await signin;
+            await settle();
+            const newButton = unlinkButtons()[0];
+            expect(newButton.getAttribute('aria-disabled')).not.toBe('true');
+            newButton.click();
+            await settle();
+            expect(document.querySelector('app-confirm-dialog')).not.toBeNull();
+            document.querySelector<HTMLButtonElement>('app-confirm-dialog button')!.click();
+            const currentRequest = await vi.waitFor(() => http.expectOne('/api/auth/identities/google'));
+            expect(currentRequest.request.headers.get('Authorization')).toBe(`Bearer ${nextTokens.accessToken}`);
+            oldRequest.flush({ ...oldAccount, identities: [google] });
+            oldSettled = true;
+            await settle();
+            expect(actual.user()?.id).toBe(userId);
+            expect(actual.identities()).toEqual([google, twitch]);
+            expect(unlinkButtons()[0].getAttribute('aria-disabled')).toBe('true');
+            expect(document.querySelector('app-audio-settings-dialog .chat-hint[role=status]')?.textContent).toBe('');
+            currentRequest.flush({ ...nextAccount, identities: [twitch] });
+            await settle();
+            expect(actual.identities()).toEqual([twitch]);
+            expect(document.querySelector('app-audio-settings-dialog .chat-hint[role=status]')?.textContent).toBe('Google unlinked.');
+            http.verify();
+        } finally {
+            if (!oldSettled) oldRequest.flush(oldAccount);
+            localStorage.clear();
+            vi.unstubAllGlobals();
+        }
+    });
+    it.each(['transfer', 'google', 'unlink'] as const)('does not announce an old %s action after explicit account replacement', async action => {
+        let release!: (value?: string) => void;
+        const pending = new Promise<string | undefined>(resolve => { release = resolve; });
+        if (action === 'transfer') {
+            transfer.startTwitchLink.mockImplementation(() => pending);
+            linkButton('Twitch')!.click();
+        } else if (action === 'google') {
+            account.identities.set([twitch]);
+            account.linkGoogle.mockImplementation(async () => { await pending; account.flowResult.set('provider_unavailable'); });
+            await settle();
+            linkButton('Google')!.click();
+        } else {
+            account.unlinkProvider.mockImplementation(() => pending);
+            unlinkButtons()[1].click();
+            await settle();
+            document.querySelector<HTMLButtonElement>('app-confirm-dialog button')!.click();
+        }
+        await settle();
+        account.accountVersion++;
+        account.user.set({ id: 8, email: 'new@example.com' });
+        account.identities.set([google]);
+        release(action === 'unlink' ? 'unlinked' : 'offline');
+        await settle();
+        expect(document.querySelector('app-audio-settings-dialog .chat-hint[role=status]')?.textContent).toBe('');
+    });
+    it('does not unlink a different account after replacement while confirmation is open', async () => {
+        unlinkButtons()[1].click();
+        await settle();
+        account.identities.set([twitch]);
+        document.querySelector<HTMLButtonElement>('app-confirm-dialog button')!.click();
+        await settle();
+        expect(account.unlinkProvider).not.toHaveBeenCalled();
     });
 });
