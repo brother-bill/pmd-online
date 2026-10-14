@@ -75,8 +75,34 @@ def pack(frames, prefix, staging):
     return pages, locations
 
 
+CLASSIFICATION_FIELDS = ('name', 'nameKey', 'placeId', 'tags')
+CLASSIFICATION_IDENTITY = ('slug', 'source', 'sourceId', 'sourceGame', 'sourceAliases',
+                           'image', 'width', 'height', 'sha256', 'frames')
+
+
+def retain_classification(rows, previous):
+    """Carry reviewed metadata only onto exactly the same recorded native export."""
+    current = {row['slug']: row for row in rows}
+    for old in previous:
+        if old.get('sourceGame') != 'explorers':
+            continue
+        classified = (old.get('nameKey') is not None or bool(old.get('tags')) or
+                      old.get('name') != old.get('sourceId') or
+                      old.get('placeId') != f"eos-{old.get('sourceId', '').lower()}")
+        if not classified:
+            continue
+        row = current.get(old['slug'])
+        if row is None or any(row.get(field) != old.get(field) for field in CLASSIFICATION_IDENTITY):
+            raise ValueError(f"Classification requires renewed native-source review: {old['slug']}")
+        for field in CLASSIFICATION_FIELDS:
+            if field in old:
+                row[field] = json.loads(json.dumps(old[field]))
+
+
 def build(inbox, root, rescue_manifest):
     staging = root / 'staging'
+    previous_path = staging / 'feature/zone/manifest.json'
+    previous = json.loads(previous_path.read_text())['zones'] if previous_path.exists() else []
     gallery = {g['album']: g for g in json.loads((root / 'gallery-evidence.json').read_text())}
     catalogue = json.loads((inbox / 'catalogue.json').read_text())
     manifest = json.loads(rescue_manifest.read_text())
@@ -125,6 +151,7 @@ def build(inbox, root, rescue_manifest):
                 eos.append(row)
             record['zoneSlug'] = row['slug']
             inventory.append(record)
+    retain_classification(eos, previous)
     manifest['zones'].extend(eos)
     manifest['count'] = len(manifest['zones'])
     manifest['version'] = '2026-10-14-eos-1'

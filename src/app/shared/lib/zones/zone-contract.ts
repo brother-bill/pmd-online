@@ -5,7 +5,7 @@ export type ZoneTag =
     | 'beach' | 'camp' | 'forest' | 'cave' | 'plains' | 'arena'
     | 'badlands' | 'pond' | 'volcano' | 'ruins' | 'desert' | 'lake'
     | 'river' | 'mountain' | 'swamp' | 'ice' | 'island' | 'sea' | 'sky'
-    | 'day' | 'evening' | 'night';
+    | 'day' | 'evening' | 'night' | 'intro-candidate';
 
 /** Native-size frames extracted by the art pipeline; Reduce motion uses frame 0. */
 export interface ZoneSheetFrames {
@@ -76,7 +76,7 @@ export const ZONE_SOURCES: readonly ZoneSource[] = ['rescue-team', 'explorers'];
 export const ZONE_TAGS: readonly ZoneTag[] = [
     'beach', 'camp', 'forest', 'cave', 'plains', 'arena', 'badlands', 'pond',
     'volcano', 'ruins', 'desert', 'lake', 'river', 'mountain', 'swamp', 'ice',
-    'island', 'sea', 'sky', 'day', 'evening', 'night',
+    'island', 'sea', 'sky', 'day', 'evening', 'night', 'intro-candidate',
 ];
 
 const REGION_TAGS: Readonly<Record<string, ZoneTag>> = {

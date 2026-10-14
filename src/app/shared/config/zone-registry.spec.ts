@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const CANONICAL = parseZoneManifest(JSON.parse(readFileSync(
-    'docs/reference/zone-paintings/staging/feature/zone/manifest.json', 'utf8',
+    'docs/reference/explorers-backgrounds/staging/feature/zone/manifest.json', 'utf8',
 )));
 
 const rescueRows = ZONE_REGISTRY.filter(row => row.source === 'rescue-team');
@@ -190,6 +190,20 @@ describe('Explorers import', () => {
             .toEqual(['eos-t00p02-png-878', 'eos-t00p03-png-878']);
         expect(ZONE_REGISTRY.find(row => row.slug === 'eos-d08p11a-gif-908')?.placeId)
             .toBe('eos-expedition-base-camp');
+    });
+
+    it('marks only verified intro views as candidates without opening any EOS location', () => {
+        const candidates = ZONE_REGISTRY.filter(row => row.tags.includes('intro-candidate'));
+        expect(candidates.map(row => row.slug).sort()).toEqual([
+            'eos-d01p11a-png-878', 'eos-d01p11b-png-878', 'eos-p01p02a-png-878', 'eos-p01p02a-apng-879',
+            'eos-g01p01a-png-878', 'eos-g01p01a-apng-879',
+            'eos-g01p01b-png-878', 'eos-g01p01b-apng-879',
+            'eos-g01p01c-png-878', 'eos-g01p01c-apng-879',
+        ].sort());
+        for (const row of candidates) {
+            expect(row.source).toBe('explorers'); expect(isPresentable(row)).toBe(true);
+            expect(Object.prototype.hasOwnProperty.call(ZONE_ACCESS, row.slug)).toBe(false);
+        }
     });
 
     it('pins every staged still, atlas page, JSON and manifest to the upload allowlist', () => {
