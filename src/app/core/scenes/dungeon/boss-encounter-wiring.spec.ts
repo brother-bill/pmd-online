@@ -11,8 +11,9 @@ function invoke<T>(scene: object, method: string, ...args: unknown[]): T {
     return proto[method].call(scene, ...args) as T;
 }
 
-function harness({ firstClear = true, raid = false, pit = false } = {}) {
+function harness({ firstClear = true, raid = false, pit = false, party = true } = {}) {
     return Object.assign(Object.create(DungeonScene.prototype) as object, {
+        session: { isActive: () => party },
         run: {
             dungeon: () => ({ id: 'western-cave' }),
             hostFirstClear: vi.fn(() => firstClear),
@@ -41,6 +42,18 @@ describe('boss encounter scene wiring', () => {
         expect(scene.progress.isCleared).not.toHaveBeenCalled();
         expect(scene.saveService.getStoryFlag).not.toHaveBeenCalled();
         expect(scene.saveService.setStoryFlag).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        [false, false, 'first'], [true, false, 'revisit'],
+        [false, true, 'revisit'], [true, true, 'revisit'],
+    ] as const)('solo clear=%s and firstMet=%s use %s despite an unset party flag', async (cleared, firstMet, visit) => {
+        const scene = harness({ party: false, firstClear: false });
+        scene.progress.isCleared.mockReturnValue(cleared);
+        scene.saveService.getStoryFlag.mockResolvedValue(firstMet);
+        expect(await invoke(scene, 'decideBossVisit')).toBe(visit);
+        expect(scene.run.hostFirstClear).not.toHaveBeenCalled();
+        if (cleared && !firstMet) expect(scene.saveService.setStoryFlag).toHaveBeenCalledWith('bossFirstMet.western-cave');
     });
 
     it('uses the latched entry visit for both halves even when the clear record changes', async () => {

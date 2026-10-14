@@ -279,13 +279,14 @@ describe('describing a run for a rejoining teammate (doc 10 §2)', () => {
         expect(service.describeForParty(3)).toEqual({
             dungeonId: 'tiny-woods',
             runSeed: 4242,
+            runId: service.runInstanceId(),
             floor: 3,
         });
     });
 
     it('omits floor 1, which is where a follower lands anyway', () => {
         service.startRun(getDungeonByIndex(1)!, 4242);
-        expect(service.describeForParty(1)).toEqual({ dungeonId: 'tiny-woods', runSeed: 4242 });
+        expect(service.describeForParty(1)).toEqual({ dungeonId: 'tiny-woods', runSeed: 4242, runId: service.runInstanceId() });
     });
 
     it('names the pit and the raid by their own ids, not the skin they wear', () => {
@@ -294,6 +295,7 @@ describe('describing a run for a rejoining teammate (doc 10 §2)', () => {
         expect(service.describeForParty(12)).toEqual({
             dungeonId: 'the-pit',
             runSeed: 11,
+            runId: service.runInstanceId(),
             floor: 12,
         });
     });
@@ -324,6 +326,7 @@ describe('describing a run for a rejoining teammate (doc 10 §2)', () => {
         expect(service.describeForParty(3)).toEqual({
             dungeonId: 'tiny-woods',
             runSeed: 4242,
+            runId: service.runInstanceId(),
             floor: 3,
             hostFirstClear: true,
         });
@@ -332,7 +335,7 @@ describe('describing a run for a rejoining teammate (doc 10 §2)', () => {
     it('a host who has cleared it says nothing, the same as an older host', () => {
         service.startRun(getDungeonByIndex(1)!, 4242);
         service.setHostFirstClear(false);
-        expect(service.describeForParty(1)).toEqual({ dungeonId: 'tiny-woods', runSeed: 4242 });
+        expect(service.describeForParty(1)).toEqual({ dungeonId: 'tiny-woods', runSeed: 4242, runId: service.runInstanceId() });
     });
 
     it('describes only the run it was set for: every run start clears it', () => {
@@ -584,5 +587,21 @@ describe('tutorial runs', () => {
             start();
             expect(service.isTutorial()).toBe(false);
         }
+    });
+});
+
+
+describe('expedition vote identity', () => {
+    it('changes for another run with the same seed and is carried to followers and rejoiners', () => {
+        TestBed.configureTestingModule({});
+        const starter = TestBed.inject(DungeonRunService);
+        starter.startRun(getDungeonByIndex(1)!, 42);
+        const first = starter.runInstanceId();
+        expect(starter.describeForParty(1)?.runId).toBe(first);
+        starter.startRun(getDungeonByIndex(1)!, 42);
+        expect(starter.runInstanceId()).not.toBe(first);
+        starter.setRunInstanceId(first);
+        expect(starter.describeForParty(2)?.runId).toBe(first);
+        TestBed.resetTestingModule();
     });
 });

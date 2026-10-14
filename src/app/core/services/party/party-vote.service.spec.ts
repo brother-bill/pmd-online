@@ -3,7 +3,7 @@ import { createEnvironmentInjector, EnvironmentInjector, runInInjectionContext }
 import type { joinRoom } from 'trystero';
 import type { Mock } from 'vitest';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
-import { PartyVoteService } from './party-vote.service';
+import { PartyVoteService, PartyVoteCancelledError } from './party-vote.service';
 import { SaveService } from '../save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { VoteResult } from '../../../shared/lib/multiplayer/party-vote';
@@ -106,10 +106,14 @@ describe('PartyVoteService broadcast mesh', () => {
         }
         for (let i = 0; i < count; i++) for (let j = i + 1; j < count; j++) bus.linkPeers(bus.rooms[i], bus.rooms[j]);
         let voters = sessions.map(session => session.selfId);
-        const run = (i: number, choose: Promise<string | null>, voteId = 'vote-1') => services[i].run({
+        const run = (i: number, choose: Promise<string | null>, voteId = 'vote-1', signal?: AbortSignal) => {
+            const result = services[i].run({
             voteId, options: ['fight', 'leave'], tieBreak: 'leave', voters: () => voters,
-            hostId: () => voters[0], choose,
-        });
+            hostId: () => voters[0], choose, signal,
+            });
+            void result.catch(() => undefined); // Departed sessions now cancel their pending vote.
+            return result;
+        };
         return { services, bus, run, leave: async (i: number) => {
             voters = voters.filter(id => id !== sessions[i].selfId);
             await sessions[i].leaveParty();
@@ -190,6 +194,26 @@ describe('PartyVoteService broadcast mesh', () => {
         await vi.advanceTimersByTimeAsync(BALANCE.partyVoteTimeoutMs);
         expect((await pending).option).toBe('fight');
     });
+    it('settles a departed session and removes its vote retry timer', async () => {
+        const { run, leave } = await mesh(2);
+        const pending = run(0, new Promise(() => {}));
+        const rejected = expect(pending).rejects.toBeInstanceOf(PartyVoteCancelledError);
+        await leave(0);
+        await rejected;
+    });
+
+    it('cancels on abort and clears cached results when leaving a room', async () => {
+        const { run, leave } = await mesh(1);
+        expect((await run(0, Promise.resolve('fight'))).option).toBe('fight');
+        await leave(0);
+        expect((await run(0, Promise.resolve('leave'))).option).toBe('leave');
+        const controller = new AbortController();
+        const pending = run(0, new Promise(() => {}), 'solo-cancel', controller.signal);
+        const rejected = expect(pending).rejects.toBeInstanceOf(PartyVoteCancelledError);
+        controller.abort();
+        await rejected;
+    });
+
     it('resolves without an active session, including an explicit solo abstention', async () => {
         const { run, services } = await mesh();
         await sessions[0].leaveParty();

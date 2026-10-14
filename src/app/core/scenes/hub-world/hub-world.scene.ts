@@ -2441,6 +2441,7 @@ export class HubWorldScene extends DistrictScene {
         });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
+                runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
             });
         }
@@ -2470,6 +2471,7 @@ export class HubWorldScene extends DistrictScene {
         }
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
+                runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
                 raidWeekKey: week.weekKey,
             });
@@ -2665,6 +2667,8 @@ export class HubWorldScene extends DistrictScene {
         // No field (every member has cleared it, or the starter predates the
         // field) leaves our own record in charge, exactly as before.
         this.run.setHostFirstClear(payload.hostFirstClear === true);
+        // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
+        this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         if (inProgress) this.run.setJoiningInProgress();
         void this.changeScene();
         return null;
@@ -2691,7 +2695,7 @@ export class HubWorldScene extends DistrictScene {
         }
         this.run.startPitRun();
         if (this.session.isActive()) {
-            this.session.broadcastRunStart(PIT_ID, this.run.runSeed());
+            this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), { runId: this.run.runInstanceId() });
         }
         void this.changeScene();
     }
@@ -2727,6 +2731,7 @@ export class HubWorldScene extends DistrictScene {
         }
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
+                runId: this.run.runInstanceId(),
                 raidWeekKey: week.weekKey,
             });
         }

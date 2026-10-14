@@ -82,6 +82,15 @@ describe('party choices in story dialogue', () => {
         expect(box.close).toHaveBeenCalledWith({ boss: 'fight' });
     });
 
+    it('settles a cancelled choice without inventing a pick', async () => {
+        let cancel!: () => void;
+        const result = new Promise<string>((_resolve, reject) => { cancel = () => reject(new Error('cancelled')); });
+        const box = render({ progress: () => ({ deadlineAt: 15000, voted: 0, expected: 2 }), result, choose: vi.fn() });
+        cancel();
+        await Promise.resolve();
+        expect(box.close).toHaveBeenCalledWith({});
+    });
+
     it('keeps solo choices immediate with no timer or party readout', () => {
         const box = render();
         expect(box.host.querySelector('.party-time')).toBeNull();

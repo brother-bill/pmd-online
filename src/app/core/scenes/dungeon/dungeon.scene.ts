@@ -225,7 +225,7 @@ import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-ani
 import { itemThrowPath } from '../../../shared/lib/dungeon/turn-system/item-throw-path';
 import { bossCutsceneCast } from './boss-cutscene';
 import type { BossCutsceneContext, BossEncounterContext, BossEncounterState, BossPartyChoice, BossPassOptions, CutsceneActor } from './boss-cutscene';
-import { bossEncounterScript, bossFirstMetFlag } from '../../../shared/config/boss-encounters.config';
+import { bossEncounterScript, bossFirstMetFlag, bossVisitFor } from '../../../shared/config/boss-encounters.config';
 import type { BossEncounterScript, BossVisit } from '../../../shared/config/boss-encounters.config';
 import { GraypatchRoom, chooseGraypatchRoom } from './graypatch-room';
 import {
@@ -246,7 +246,7 @@ import { CraftingService } from '../../services/crafting/crafting.service';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { haulFor, haulGrantId } from '../../../shared/lib/crafting/material-haul';
 import { SyncService } from '../../services/sync/sync.service';
-import { PartyVoteService } from '../../services/party/party-vote.service';
+import { PartyVoteService, PartyVoteCancelledError } from '../../services/party/party-vote.service';
 import { PartySessionService } from '../../services/party/party-session.service';
 import type { StairsVotePayload } from '../../services/party/party-session.service';
 import { FloorSyncService } from '../../services/party/floor-sync.service';
@@ -868,6 +868,7 @@ export class DungeonScene extends BaseScene {
      * boss-floor visit. Never rejects.
      */
     private bossVisit: Promise<BossVisit> = Promise.resolve('revisit');
+    private bossChoiceAbort?: AbortController;
     private bossPassedWithoutFight = false;
     private bossEncounterState: BossEncounterState | null = null;
 
@@ -10098,9 +10099,23 @@ export class DungeonScene extends BaseScene {
         });
     }
 
-    /** Every client uses the any-member first-clear flag carried at run start. */
-    private decideBossVisit(): Promise<BossVisit> {
-        return Promise.resolve(this.isStoryGuardianRun() && this.run.hostFirstClear() ? 'first' : 'revisit');
+    /** Parties share the negotiated flag; solo retains its save-based first visit. */
+    private async decideBossVisit(): Promise<BossVisit> {
+        const def = this.run.dungeon();
+        if (!def || !this.isStoryGuardianRun()) return 'revisit';
+        if (this.session.isActive()) return this.run.hostFirstClear() ? 'first' : 'revisit';
+        let cleared = false;
+        try {
+            await this.progress.whenLoaded();
+            cleared = this.progress.isCleared(def.id);
+            const flag = bossFirstMetFlag(def.id);
+            const firstMet = await this.saveService.getStoryFlag(flag);
+            if (cleared && !firstMet) await this.saveService.setStoryFlag(flag);
+            return bossVisitFor({ cleared, firstMet });
+        } catch (error) {
+            this.crashReports.reportRejection('dungeon/boss-visit')(error);
+            return bossVisitFor({ cleared, firstMet: false });
+        }
     }
 
     /**
@@ -11343,53 +11358,55 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    /**
-     * FloorSync owns election eligibility. Do not substitute presence here:
-     * a cold joiner or a snapshot requester can be present but benched.
-     * The public candidate query is a separately leased FloorSync change.
-     */
     private bossVoteVoters(): readonly string[] {
         if (!this.session.isActive()) return [this.session.selfId];
-        const membership = this.floorSync as FloorSyncService & {
-            floorHostCandidates?: (floor: number) => readonly string[];
-        };
-        if (!membership.floorHostCandidates) {
-            throw new Error('Boss party choices require FloorSync.floorHostCandidates');
-        }
-        return membership.floorHostCandidates(this.dungeonTurnStore.floorNumber());
+        return this.floorSync.floorHostCandidates(this.dungeonTurnStore.floorNumber());
     }
 
     private async bossPartyChoice(choice: BossPartyChoice): Promise<string> {
-        // Validate membership before opening a box or starting a vote.
         this.bossVoteVoters();
         const dungeonId = this.run.dungeon()!.id;
-        const voteId = `boss:${this.run.runSeed()}:${dungeonId}:${choice.step}`;
         const script = await this.buildDungeonStoryScript();
-        const line = script.choice(voteId, choice.promptKey, choice.optionKeys, choice.speaker);
-        let choose!: (option: string | null) => void;
-        const ballot = new Promise<string | null>(resolve => { choose = resolve; });
-        const result = this.partyVote.run({
-            voteId, options: choice.optionKeys, tieBreak: choice.tieBreak,
-            seed: this.run.runSeed(), voters: () => this.bossVoteVoters(),
-            hostId: () => this.floorSync.currentHostId() ?? this.session.selfId,
-            choose: ballot,
-        }).then(verdict => verdict.option);
-        if (this.bossEncounterState) {
-            this.bossEncounterState.step = choice.step;
-            this.bossEncounterState.openChoice = true;
-        }
-        if (line.choice) line.choice.party = {
-            progress: () => this.partyVote.progress(), result, choose,
-        };
-        try {
-            const [, option] = await Promise.all([
-                this.storySay.say([line], { disableClose: true, ...STORY_DIALOG_BACKDROP }),
-                result,
-            ]);
-            return option;
-        } finally {
-            choose(null);
-            if (this.bossEncounterState) this.bossEncounterState.openChoice = false;
+        const baseId = `boss:${this.run.runInstanceId()}:${dungeonId}:${choice.step}`;
+        let localRetry = false;
+        for (;;) {
+            const voteId = localRetry ? `${baseId}:solo` : baseId;
+            const line = script.choice(voteId, choice.promptKey, choice.optionKeys, choice.speaker);
+            const controller = new AbortController();
+            this.bossChoiceAbort = controller;
+            let choose!: (option: string | null) => void;
+            const ballot = new Promise<string | null>(resolve => { choose = resolve; });
+            const result = this.partyVote.run({
+                voteId, options: choice.optionKeys, tieBreak: choice.tieBreak,
+                seed: this.run.runSeed(), voters: () => this.bossVoteVoters(),
+                hostId: () => this.session.isActive()
+                    ? this.floorSync.currentHostId() ?? this.session.selfId : this.session.selfId,
+                choose: ballot, signal: controller.signal,
+            }).then(verdict => verdict.option);
+            if (this.bossEncounterState) {
+                this.bossEncounterState.step = choice.step;
+                this.bossEncounterState.openChoice = true;
+            }
+            if (line.choice) line.choice.party = {
+                progress: () => this.partyVote.progress(), result, choose,
+            };
+            try {
+                const [, option] = await Promise.all([
+                    this.storySay.say([line], { disableClose: true, ...STORY_DIALOG_BACKDROP }),
+                    result,
+                ]);
+                if (controller.signal.aborted || !this.scene.isActive()) throw new PartyVoteCancelledError();
+                return option;
+            } catch (error) {
+                if (!(error instanceof PartyVoteCancelledError) || controller.signal.aborted ||
+                    !this.scene.isActive() || this.session.isActive() || localRetry) throw error;
+                // A departed player decides locally; cancellation never invents a verdict.
+                localRetry = true;
+            } finally {
+                choose(null);
+                if (this.bossChoiceAbort === controller) this.bossChoiceAbort = undefined;
+                if (this.bossEncounterState) this.bossEncounterState.openChoice = false;
+            }
         }
     }
 
@@ -11794,6 +11811,8 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.bossChoiceAbort?.abort();
+        this.bossChoiceAbort = undefined;
         this.unregisterUnstuck?.();
         this.unregisterUnstuck = undefined;
         this.floorEntry.clear();

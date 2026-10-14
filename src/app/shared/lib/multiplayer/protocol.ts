@@ -86,6 +86,8 @@ export interface GridPos {
 export interface RunStartPayload {
     dungeonId: string;
     runSeed: number;
+    /** Starter-generated identity shared by run starts and late rejoiners. */
+    runId?: string;
     /** Resume floor — followers must land where the resumer parked (doc 05 §4). */
     floor?: number;
     /** The run starter's accepted missions here — the party's shared missions. */

@@ -897,7 +897,10 @@ export class StoryTextDialogComponent {
             this.partyAnnouncement.set(result);
             this.advanceLine();
         }, () => {
-            if (generation === this.partyGeneration) this.stopPartyChoice();
+            if (generation === this.partyGeneration) {
+                this.stopPartyChoice();
+                this.advanceLine();
+            }
         });
     }
 
