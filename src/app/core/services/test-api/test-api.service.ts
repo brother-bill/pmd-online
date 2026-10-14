@@ -1,3 +1,4 @@
+import type { BaseScene } from '../../scenes/base/base.scene';
 import { Injectable, Injector, effect, inject, isDevMode, untracked } from '@angular/core';
 import { Dialog } from '@angular/cdk/dialog';
 import { environment } from '../../../../environments/environment';
@@ -1550,6 +1551,19 @@ export class TestApiService {
                 const def = getDungeonById(dungeonId);
                 if (!def) return false;
                 this.run.startRun(def, seed);
+                return true;
+            },
+            /** Enter a registry zone; production admin hooks do not open this gate. */
+            enterZone: async (slug: string) => {
+                if (!isDevMode() && !environment.debugHooks) return false;
+                const { ZONE_REGISTRY } = await import('../../../shared/config/zone-registry');
+                if (!ZONE_REGISTRY.some(row => row.slug === slug)) return false;
+                const { zoneMapAvailable } = await import('../../scenes/zone/zone-content');
+                if (!await zoneMapAvailable(slug)) return false;
+                const scene = this.scenes.getCurrentScene() as BaseScene | undefined;
+                if (!scene?.transitionTo) return false;
+                const { ZoneScene } = await import('../../scenes/zone/zone.scene');
+                await scene.transitionTo(Scenes.Zone, ZoneScene, { slug });
                 return true;
             },
             /**

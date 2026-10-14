@@ -21,6 +21,7 @@ export enum Scenes {
     HubWorld = 'HubWorldScene',
     Dungeon = 'DungeonScene',
     Plot = 'PlotScene',
+    Zone = 'ZoneScene',
     HomeRoom = 'HomeRoomScene',
     /**
      * The two town districts (doc 32 §2). Their scenes land with H2/H3; the
