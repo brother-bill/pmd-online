@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 382,
+    "count": 399,
     "frame_ms": null,
     "sheets": [
         {
@@ -7340,6 +7340,346 @@
             "flip_hint": false,
             "notes": [
                 "Cardinal views south,east; shared opaque baseline; accepted low top-down pilot."
+            ]
+        },
+        {
+            "key": "Turn4_driftwood_table_V2",
+            "name": "Turn4_driftwood_table_V2",
+            "suffix": "",
+            "image": "Turn4_driftwood_table_V2.png",
+            "json": "Turn4_driftwood_table_V2.json",
+            "width": 272,
+            "height": 68,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 68,
+            "frame_height": 68,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Turn4_driftwood_table_V2/00.png"
+            ]
+        },
+        {
+            "key": "Crate_Wood_Front.None",
+            "name": "Crate_Wood_Front",
+            "suffix": "None",
+            "image": "Crate_Wood_Front.None.png",
+            "json": "Crate_Wood_Front.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Crate_Wood_Front.None/reroll-07.png"
+            ]
+        },
+        {
+            "key": "Turn2_stump_table_indoors",
+            "name": "Turn2_stump_table_indoors",
+            "suffix": "",
+            "image": "Turn2_stump_table_indoors.png",
+            "json": "Turn2_stump_table_indoors.json",
+            "width": 192,
+            "height": 96,
+            "rows": 1,
+            "frames_per_row": 2,
+            "frame_width": 96,
+            "frame_height": 96,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Turn2_stump_table_indoors/00.png"
+            ]
+        },
+        {
+            "key": "Crafted_Plank_Table_Front.None",
+            "name": "Crafted_Plank_Table_Front",
+            "suffix": "None",
+            "image": "Crafted_Plank_Table_Front.None.png",
+            "json": "Crafted_Plank_Table_Front.None.json",
+            "width": 48,
+            "height": 39,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 39,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Crafted_Plank_Table_Front.None/06.png"
+            ]
+        },
+        {
+            "key": "Turn2_stump_table",
+            "name": "Turn2_stump_table",
+            "suffix": "",
+            "image": "Turn2_stump_table.png",
+            "json": "Turn2_stump_table.json",
+            "width": 192,
+            "height": 96,
+            "rows": 1,
+            "frames_per_row": 2,
+            "frame_width": 96,
+            "frame_height": 96,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Turn2_stump_table/00.png"
+            ]
+        },
+        {
+            "key": "Extra_Crates_Front.None",
+            "name": "Extra_Crates_Front",
+            "suffix": "None",
+            "image": "Extra_Crates_Front.None.png",
+            "json": "Extra_Crates_Front.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Extra_Crates_Front.None/reroll-22.png"
+            ]
+        },
+        {
+            "key": "Kitchen_Microwave_Front.None",
+            "name": "Kitchen_Microwave_Front",
+            "suffix": "None",
+            "image": "Kitchen_Microwave_Front.None.png",
+            "json": "Kitchen_Microwave_Front.None.json",
+            "width": 24,
+            "height": 30,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 30,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Kitchen_Microwave_Front.None/00.png"
+            ]
+        },
+        {
+            "key": "Tech_Speaker_Front.None",
+            "name": "Tech_Speaker_Front",
+            "suffix": "None",
+            "image": "Tech_Speaker_Front.None.png",
+            "json": "Tech_Speaker_Front.None.json",
+            "width": 24,
+            "height": 36,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 36,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Tech_Speaker_Front.None/00.png"
+            ]
+        },
+        {
+            "key": "Mailbox_Wood_Front.None",
+            "name": "Mailbox_Wood_Front",
+            "suffix": "None",
+            "image": "Mailbox_Wood_Front.None.png",
+            "json": "Mailbox_Wood_Front.None.json",
+            "width": 24,
+            "height": 30,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 30,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Mailbox_Wood_Front.None/01.png"
+            ]
+        },
+        {
+            "key": "Garden_Beehive_Front.None",
+            "name": "Garden_Beehive_Front",
+            "suffix": "None",
+            "image": "Garden_Beehive_Front.None.png",
+            "json": "Garden_Beehive_Front.None.json",
+            "width": 24,
+            "height": 30,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 30,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Garden_Beehive_Front.None/03.png"
+            ]
+        },
+        {
+            "key": "Cottage_Birdhouse_Front.None",
+            "name": "Cottage_Birdhouse_Front",
+            "suffix": "None",
+            "image": "Cottage_Birdhouse_Front.None.png",
+            "json": "Cottage_Birdhouse_Front.None.json",
+            "width": 24,
+            "height": 36,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 36,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Cottage_Birdhouse_Front.None/02.png"
+            ]
+        },
+        {
+            "key": "Cafe_Coffee_Machine_Front.None",
+            "name": "Cafe_Coffee_Machine_Front",
+            "suffix": "None",
+            "image": "Cafe_Coffee_Machine_Front.None.png",
+            "json": "Cafe_Coffee_Machine_Front.None.json",
+            "width": 24,
+            "height": 36,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 36,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Cafe_Coffee_Machine_Front.None/00.png"
+            ]
+        },
+        {
+            "key": "Extra_Rug_Rolled_Front.None",
+            "name": "Extra_Rug_Rolled_Front",
+            "suffix": "None",
+            "image": "Extra_Rug_Rolled_Front.None.png",
+            "json": "Extra_Rug_Rolled_Front.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Extra_Rug_Rolled_Front.None/00.png"
+            ]
+        },
+        {
+            "key": "Logs_Small_Front.None",
+            "name": "Logs_Small_Front",
+            "suffix": "None",
+            "image": "Logs_Small_Front.None.png",
+            "json": "Logs_Small_Front.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Logs_Small_Front.None/02.png"
+            ]
+        },
+        {
+            "key": "Bath_Sink_Front.None",
+            "name": "Bath_Sink_Front",
+            "suffix": "None",
+            "image": "Bath_Sink_Front.None.png",
+            "json": "Bath_Sink_Front.None.json",
+            "width": 24,
+            "height": 30,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 30,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Bath_Sink_Front.None/00.png"
+            ]
+        },
+        {
+            "key": "Extra_Fireplace_Small_Front.None",
+            "name": "Extra_Fireplace_Small_Front",
+            "suffix": "None",
+            "image": "Extra_Fireplace_Small_Front.None.png",
+            "json": "Extra_Fireplace_Small_Front.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Extra_Fireplace_Small_Front.None/01.png"
+            ]
+        },
+        {
+            "key": "Extra_Dresser_Small_Front.None",
+            "name": "Extra_Dresser_Small_Front",
+            "suffix": "None",
+            "image": "Extra_Dresser_Small_Front.None.png",
+            "json": "Extra_Dresser_Small_Front.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab perspective redraw 2026-10-13; selected candidates/Extra_Dresser_Small_Front.None/00.png"
             ]
         }
     ]

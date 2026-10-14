@@ -1,0 +1,13 @@
+{
+  "id": "winter_present",
+  "kind3d": "box",
+  "verdict": "rejected: gift collapses at near-base box cut",
+  "shots": [
+    "winter_present-stage.png",
+    "winter_present-stage-left.png",
+    "winter_present-stage-right.png",
+    "winter_present-plan.png",
+    "winter_present-plan-left.png",
+    "winter_present-plan-right.png"
+  ]
+}

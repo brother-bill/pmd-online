@@ -1,0 +1,399 @@
+{
+  "baselineRuntimeCommit": "c56e0f11412afed5a72eddbe118d0e71d9ec679b",
+  "baselineRenderingIdenticalAtHead": true,
+  "baselineManifestSha256": "dac58375586499aec0ae61a89a50dca0fe83054fa487e9b001788310437e9fa1",
+  "stagedManifestSha256": "639f1622e32119a4cc6d9cf56863c7e838210242d89bace2dd3cab284d874b21",
+  "newObjects": [
+    {
+      "key": "Turn4_driftwood_table_V2",
+      "name": "Turn4_driftwood_table_V2",
+      "suffix": "",
+      "image": "Turn4_driftwood_table_V2.png",
+      "json": "Turn4_driftwood_table_V2.json",
+      "width": 272,
+      "height": 68,
+      "rows": 1,
+      "frames_per_row": 4,
+      "frame_width": 68,
+      "frame_height": 68,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Turn4_driftwood_table_V2/00.png"
+      ]
+    },
+    {
+      "key": "Crate_Wood_Front.None",
+      "name": "Crate_Wood_Front",
+      "suffix": "None",
+      "image": "Crate_Wood_Front.None.png",
+      "json": "Crate_Wood_Front.None.json",
+      "width": 24,
+      "height": 24,
+      "rows": 1,
+      "frames_per_row": 1,
+      "frame_width": 24,
+      "frame_height": 24,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Crate_Wood_Front.None/reroll-07.png"
+      ]
+    },
+    {
+      "key": "Turn2_stump_table_indoors",
+      "name": "Turn2_stump_table_indoors",
+      "suffix": "",
+      "image": "Turn2_stump_table_indoors.png",
+      "json": "Turn2_stump_table_indoors.json",
+      "width": 192,
+      "height": 96,
+      "rows": 1,
+      "frames_per_row": 2,
+      "frame_width": 96,
+      "frame_height": 96,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Turn2_stump_table_indoors/00.png"
+      ]
+    },
+    {
+      "key": "Crafted_Plank_Table_Front.None",
+      "name": "Crafted_Plank_Table_Front",
+      "suffix": "None",
+      "image": "Crafted_Plank_Table_Front.None.png",
+      "json": "Crafted_Plank_Table_Front.None.json",
+      "width": 48,
+      "height": 39,
+      "rows": 1,
+      "frames_per_row": 1,
+      "frame_width": 48,
+      "frame_height": 39,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Crafted_Plank_Table_Front.None/06.png"
+      ]
+    },
+    {
+      "key": "Turn2_stump_table",
+      "name": "Turn2_stump_table",
+      "suffix": "",
+      "image": "Turn2_stump_table.png",
+      "json": "Turn2_stump_table.json",
+      "width": 192,
+      "height": 96,
+      "rows": 1,
+      "frames_per_row": 2,
+      "frame_width": 96,
+      "frame_height": 96,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Turn2_stump_table/00.png"
+      ]
+    },
+    {
+      "key": "Extra_Crates_Front.None",
+      "name": "Extra_Crates_Front",
+      "suffix": "None",
+      "image": "Extra_Crates_Front.None.png",
+      "json": "Extra_Crates_Front.None.json",
+      "width": 24,
+      "height": 24,
+      "rows": 1,
+      "frames_per_row": 1,
+      "frame_width": 24,
+      "frame_height": 24,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Extra_Crates_Front.None/reroll-22.png"
+      ]
+    },
+    {
+      "key": "Kitchen_Microwave_Front.None",
+      "name": "Kitchen_Microwave_Front",
+      "suffix": "None",
+      "image": "Kitchen_Microwave_Front.None.png",
+      "json": "Kitchen_Microwave_Front.None.json",
+      "width": 24,
+      "height": 30,
+      "rows": 1,
+      "frames_per_row": 1,
+      "frame_width": 24,
+      "frame_height": 30,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Kitchen_Microwave_Front.None/00.png"
+      ]
+    },
+    {
+      "key": "Tech_Speaker_Front.None",
+      "name": "Tech_Speaker_Front",
+      "suffix": "None",
+      "image": "Tech_Speaker_Front.None.png",
+      "json": "Tech_Speaker_Front.None.json",
+      "width": 24,
+      "height": 36,
+      "rows": 1,
+      "frames_per_row": 1,
+      "frame_width": 24,
+      "frame_height": 36,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Tech_Speaker_Front.None/00.png"
+      ]
+    },
+    {
+      "key": "Mailbox_Wood_Front.None",
+      "name": "Mailbox_Wood_Front",
+      "suffix": "None",
+      "image": "Mailbox_Wood_Front.None.png",
+      "json": "Mailbox_Wood_Front.None.json",
+      "width": 24,
+      "height": 30,
+      "rows": 1,
+      "frames_per_row": 1,
+      "frame_width": 24,
+      "frame_height": 30,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Mailbox_Wood_Front.None/01.png"
+      ]
+    },
+    {
+      "key": "Garden_Beehive_Front.None",
+      "name": "Garden_Beehive_Front",
+      "suffix": "None",
+      "image": "Garden_Beehive_Front.None.png",
+      "json": "Garden_Beehive_Front.None.json",
+      "width": 24,
+      "height": 30,
+      "rows": 1,
+      "frames_per_row": 1,
+      "frame_width": 24,
+      "frame_height": 30,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Garden_Beehive_Front.None/03.png"
+      ]
+    },
+    {
+      "key": "Cottage_Birdhouse_Front.None",
+      "name": "Cottage_Birdhouse_Front",
+      "suffix": "None",
+      "image": "Cottage_Birdhouse_Front.None.png",
+      "json": "Cottage_Birdhouse_Front.None.json",
+      "width": 24,
+      "height": 36,
+      "rows": 1,
+      "frames_per_row": 1,
+      "frame_width": 24,
+      "frame_height": 36,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Cottage_Birdhouse_Front.None/02.png"
+      ]
+    },
+    {
+      "key": "Cafe_Coffee_Machine_Front.None",
+      "name": "Cafe_Coffee_Machine_Front",
+      "suffix": "None",
+      "image": "Cafe_Coffee_Machine_Front.None.png",
+      "json": "Cafe_Coffee_Machine_Front.None.json",
+      "width": 24,
+      "height": 36,
+      "rows": 1,
+      "frames_per_row": 1,
+      "frame_width": 24,
+      "frame_height": 36,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Cafe_Coffee_Machine_Front.None/00.png"
+      ]
+    },
+    {
+      "key": "Extra_Rug_Rolled_Front.None",
+      "name": "Extra_Rug_Rolled_Front",
+      "suffix": "None",
+      "image": "Extra_Rug_Rolled_Front.None.png",
+      "json": "Extra_Rug_Rolled_Front.None.json",
+      "width": 24,
+      "height": 24,
+      "rows": 1,
+      "frames_per_row": 1,
+      "frame_width": 24,
+      "frame_height": 24,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Extra_Rug_Rolled_Front.None/00.png"
+      ]
+    },
+    {
+      "key": "Logs_Small_Front.None",
+      "name": "Logs_Small_Front",
+      "suffix": "None",
+      "image": "Logs_Small_Front.None.png",
+      "json": "Logs_Small_Front.None.json",
+      "width": 24,
+      "height": 24,
+      "rows": 1,
+      "frames_per_row": 1,
+      "frame_width": 24,
+      "frame_height": 24,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Logs_Small_Front.None/02.png"
+      ]
+    },
+    {
+      "key": "Bath_Sink_Front.None",
+      "name": "Bath_Sink_Front",
+      "suffix": "None",
+      "image": "Bath_Sink_Front.None.png",
+      "json": "Bath_Sink_Front.None.json",
+      "width": 24,
+      "height": 30,
+      "rows": 1,
+      "frames_per_row": 1,
+      "frame_width": 24,
+      "frame_height": 30,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Bath_Sink_Front.None/00.png"
+      ]
+    },
+    {
+      "key": "Extra_Fireplace_Small_Front.None",
+      "name": "Extra_Fireplace_Small_Front",
+      "suffix": "None",
+      "image": "Extra_Fireplace_Small_Front.None.png",
+      "json": "Extra_Fireplace_Small_Front.None.json",
+      "width": 24,
+      "height": 27,
+      "rows": 1,
+      "frames_per_row": 1,
+      "frame_width": 24,
+      "frame_height": 27,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Extra_Fireplace_Small_Front.None/01.png"
+      ]
+    },
+    {
+      "key": "Extra_Dresser_Small_Front.None",
+      "name": "Extra_Dresser_Small_Front",
+      "suffix": "None",
+      "image": "Extra_Dresser_Small_Front.None.png",
+      "json": "Extra_Dresser_Small_Front.None.json",
+      "width": 24,
+      "height": 27,
+      "rows": 1,
+      "frames_per_row": 1,
+      "frame_width": 24,
+      "frame_height": 27,
+      "row_directions": [
+        "down"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "PixelLab perspective redraw 2026-10-13; selected candidates/Extra_Dresser_Small_Front.None/00.png"
+      ]
+    }
+  ],
+  "files": {
+    "Crafted_Plank_Table_Front.None.json": "5c11a2ecdc76eecd371bd95647103bbb86058852bbcd4954d93fe6f863a341b1",
+    "Mailbox_Wood_Front.None.png": "edb5442d0818a79782f96a6e7f397932b6c1eb16669e705b71ded8c48c798dc0",
+    "Extra_Dresser_Small_Front.None.json": "71c4555a8cfbfee47760a4d3958ef0488a95dd6c1f91ef408e5f0bcf8ccf635b",
+    "Extra_Fireplace_Small_Front.None.png": "b71e5d5beb1d660faae10c01a4fefbfbcfbfb7233f4c432a8b2bc0392978c892",
+    "Logs_Small_Front.None.json": "4290ebfa29ae7d1a9d3d8aad9947f2c903b2271ce8151afacf51ed3b647fd13e",
+    "Extra_Dresser_Small_Front.None.png": "28e82e7251aed88bc7688e722044e83ac5c52f9c73c63f086d485eee823a4d81",
+    "Turn2_stump_table.png": "c2d6a3ad192b6e5b41f83a179051c447fda6689bdcdd4fc2e4d828ef093f7ceb",
+    "Cafe_Coffee_Machine_Front.None.json": "53ac6b98cb5084a5c3cafa7d8baec65e076b746b96284e2fee6356772d9aca29",
+    "Garden_Beehive_Front.None.png": "37834b222f662cd5df34b4cec92ed999873bd70f09a77694b6423faf02d08fad",
+    "Extra_Fireplace_Small_Front.None.json": "b126c6fdf973eab4f6069300f59382565783fa6fa4a2499c313b9f0520ff4193",
+    "Tech_Speaker_Front.None.png": "0db8095cec2fdfcfe9811d0300896d30b6956993c1ffd35921a91196ae4c0174",
+    "Turn2_stump_table.json": "42a50b7eb0ef684fee73b12e3868642c41b37e015db6d8c7dae01c8ff543da00",
+    "Bath_Sink_Front.None.png": "7511f09e440fde220391a7ad5768890986d94ef02f3aed77299457b735d6df56",
+    "Crate_Wood_Front.None.json": "d1b73ef10d33bc91fb35b671971b9025cb692e308ac06f60d26d60d8cdc9c418",
+    "Crafted_Plank_Table_Front.None.png": "cda355cd804ddc5b5e25a6ce0c96b6ab3683349c108824c041441d79b9773a1f",
+    "Logs_Small_Front.None.png": "3ac8d9b5303cce674a9263a1d73ac49d2971b7d20f6be2915b4f465059ce1d23",
+    "Kitchen_Microwave_Front.None.json": "58f75ca6e6c96ee979b79975ae29ce68aa058e6b5476fe68957f62aa5842981b",
+    "Extra_Rug_Rolled_Front.None.json": "277f29ee0a7615b61939daeadab9e17b22b89ae8ce3e14daf641ffbb92918b96",
+    "Crate_Wood_Front.None.png": "44cdcf5c0c25a77f4546a6620f99aa092e44e87fd0bbfce7aefc3819f645f2e4",
+    "Kitchen_Microwave_Front.None.png": "3e7494e2602ca92a3442157d5034c283c8f9d0c44e9b50488a1d3f1160299ca0",
+    "Cafe_Coffee_Machine_Front.None.png": "94460e6a42891f37924969bf86e8d57761d6822d2af69183a63bad5b69dd448e",
+    "Garden_Beehive_Front.None.json": "997e3345cd69bc8f80afa7557a39698c59065565ef7849c88ce08db52e8d30bd",
+    "Extra_Crates_Front.None.json": "1c3012dc5092de99ee1e71be663db79b82ae6bbde94667d894c13690eb9e83b1",
+    "Cottage_Birdhouse_Front.None.png": "47598e514aaf55391e0e944e062f558ea48790cde7cab8c851c0acfaa5422d80",
+    "Bath_Sink_Front.None.json": "caf7eb379d7987c47bccfb5fdc5a8406511df08f4842ca3dd06bc76649237883",
+    "Turn4_driftwood_table_V2.json": "74f67ad248062875fc03ed9e03aa9a490e6eb7cce7f193fc76a04764e6c798f1",
+    "Mailbox_Wood_Front.None.json": "f44587289d8b0799177636aa58f80363628166ead0ca04af5abf1980f3e1e8b8",
+    "Tech_Speaker_Front.None.json": "6944a42fd480f634c53254c8f54e813beffecefb3ad6162711fcace7077d668a",
+    "Extra_Rug_Rolled_Front.None.png": "eca9911506f80c52554b9ba8b4ca3b882dd88c189e80b4326e7f92c3caa0ee5f",
+    "Cottage_Birdhouse_Front.None.json": "6e963754ee678497c697dfde9d52e2edd66efadabc2c2d734e0c29ca21dc09d4",
+    "manifest.json": "639f1622e32119a4cc6d9cf56863c7e838210242d89bace2dd3cab284d874b21",
+    "Turn2_stump_table_indoors.png": "9f3d07d9459b5341e213157aa66199915c51c4b607ba00b3dbb8ea8c1fd15298",
+    "Extra_Crates_Front.None.png": "b3e5bd8fc8ceccfbbb0a0717edc76a318d1d1479d6de5c750227b8856b7ec4cc",
+    "Turn2_stump_table_indoors.json": "4837d33293a59f546f6f2993ac0d34a0e4ff0a4150909748272d12f4a8032442",
+    "Turn4_driftwood_table_V2.png": "061f39640bcd07672d34916f5cec1c76ea593c20a74804957e72d432799fa83e"
+  },
+  "accepted": 17,
+  "held": 5,
+  "paidGenerationsUsed": 110,
+  "camera": {
+    "stagePitch": 1.0,
+    "planPitch": 0.6,
+    "yaw": [
+      0,
+      -0.35,
+      0.35
+    ]
+  },
+  "publication": "not uploaded; browser routes fulfilled only staged files",
+  "implementationBaseCommit": "d9dfa0c93a4d1958fa0cc78fbe877f4c677bc713"
+}

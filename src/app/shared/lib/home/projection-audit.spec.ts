@@ -497,6 +497,13 @@ describe('the box cut (doc 58 §2.3, ticket H58-F1b)', () => {
         expect(proposeBoxTop(real('dining_table').image, real('dining_table').art)).toBeNull();
     });
 
+    it.each([{"id": "crate", "cut": 5.5}, {"id": "plank_table", "cut": 15.5}, {"id": "extra_crates", "cut": 10}, {"id": "kitchen_microwave", "cut": 12}, {"id": "bath_sink", "cut": 10.5}, {"id": "extra_fireplace_small", "cut": 8}, {"id": "extra_dresser_small", "cut": 6}])('cuts selected redraw $id at its continuous front edge', ({ id, cut }) => {
+        const { image, art } = real(id as keyof Omit<typeof BOX_CUTS, '$comment'>);
+        expect(proposeBoxTop(image, art)?.boxTop).toBe(cut);
+        expect(getFurnitureDef(id)?.boxTop).toBe(cut);
+        expect(BOX_CUT_REJECTED).not.toHaveProperty(id);
+    });
+
     it('measures the stretch of the top strip over its floor', () => {
         expect(boxStretch(8, { w: 1, h: 1 })).toBe(2);
         expect(boxStretch(32, { w: 2, h: 2 })).toBe(1);
@@ -507,14 +514,14 @@ describe('the box candidates (doc 58 §2.4)', () => {
     const all = Object.values(FURNITURE_REGISTRY);
     const candidates = all.filter(isBoxCandidate).map(def => def.id);
 
-    it("are the doc's 44 rows", () => {
+    it("are the doc's 42 current box rows after stump turnarounds", () => {
         expect(candidates.sort()).toEqual(
             [
                 ...['chest', 'chest_open', 'storage_box', 'crate', 'extra_crates', 'winter_present'],
                 ...['block_blank', 'block_guild', 'block_vault'],
                 ...['bookshelf', 'bookcase_wide', 'extra_bookcase_tall', 'pokeball_shelf', 'plank_shelf'],
                 ...['trophy_shelf', 'dresser', 'extra_dresser_small', 'wardrobe_closet', 'extra_wardrobe_small'],
-                ...['table', 'driftwood_table', 'dining_table', 'plank_table', 'stump_table', 'stump_table_indoors'],
+                ...['table', 'driftwood_table', 'dining_table', 'plank_table'],
                 ...['chess_table', 'card_table', 'gummi_table', 'pool_table', 'desk_study', 'extra_desk_writing'],
                 ...['crafting_table', 'stove', 'kitchen_stove_small', 'kitchen_counter', 'kitchen_fridge'],
                 ...['kitchen_microwave', 'bath_sink', 'fireplace', 'extra_fireplace_small', 'aquarium'],

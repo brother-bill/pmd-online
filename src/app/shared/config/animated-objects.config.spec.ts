@@ -69,14 +69,21 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
     // Explicit retained art, not a blanket Turn* exemption: every replacement
     // must be active and both immutable keys must remain in the real manifest.
     const supersededTurnarounds = new Map([
-        ['Turn2_kotatsu', 'Turn2_kotatsu_grounded_oct8'],
+        ['Turn2_kotatsu', {
+            replacement: 'Turn2_kotatsu_grounded_oct8', retainedFrames: 2, replacementFrames: 2,
+            notes: 'Cardinal views S,E,N,W; front faces south; clockwise quarter turns; centered opaque baseline at y=67.',
+        }],
+        ['Turn8_driftwood_table', {
+            replacement: 'Turn4_driftwood_table_V2', retainedFrames: 8, replacementFrames: 4,
+            notes: 'Camera positions S, SE, E, NE, N, NW, W, SW; front faces south; shared opaque baseline at y=66.',
+        }],
     ]);
     // A 2:1 still the pipeline slices in two is not a strip to declare a
     // rate for (`objects-manifest-stills.ts`).
     const animatedInManifest = MANIFEST.sheets.filter(s => realFramesPerRow(s) > 1 && !turnaroundSheets.has(s.key) && !supersededTurnarounds.has(s.key));
 
     it('registers directional strips explicitly, with cardinal views and no playback rate', () => {
-        expect(turnaroundSheets.has('Turn8_driftwood_table')).toBe(true);
+        expect(turnaroundSheets.has('Turn4_driftwood_table_V2')).toBe(true);
         for (const key of turnaroundSheets) {
             const sheet = SHEETS.get(key);
             expect(sheet, `${key} is not in objects/manifest.json`).toBeDefined();
@@ -87,22 +94,20 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
     });
 
     it('retains superseded directional art without declaring playback or orphaning its replacement', () => {
-        expect(MANIFEST.count).toBe(382);
-        for (const [retained, replacement] of supersededTurnarounds) {
+        expect(MANIFEST.count).toBe(399);
+        for (const [retained, { replacement, retainedFrames, replacementFrames, notes }] of supersededTurnarounds) {
             expect(turnaroundSheets.has(retained), retained).toBe(false);
             expect(turnaroundSheets.has(replacement), replacement).toBe(true);
-            for (const key of [retained, replacement]) {
+            for (const [key, frames] of [[retained, retainedFrames], [replacement, replacementFrames]] as const) {
                 expect(SHEETS.get(key), key).toMatchObject({
                     key, image: `${key}.png`, json: `${key}.json`,
-                    width: 136, height: 68, rows: 1,
-                    frames_per_row: 2, frame_width: 68, frame_height: 68,
+                    width: frames * 68, height: 68, rows: 1,
+                    frames_per_row: frames, frame_width: 68, frame_height: 68,
                     row_directions: ['down'], flip_hint: false,
                 });
                 expect(ANIMATED_OBJECTS[key], `${key} must not animate`).toBeUndefined();
             }
-            expect(SHEETS.get(retained)?.notes).toEqual([
-                'Cardinal views S,E,N,W; front faces south; clockwise quarter turns; centered opaque baseline at y=67.',
-            ]);
+            expect(SHEETS.get(retained)?.notes).toEqual([notes]);
         }
     });
 

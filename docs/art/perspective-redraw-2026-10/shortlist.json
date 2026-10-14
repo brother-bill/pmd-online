@@ -4,24 +4,83 @@
     "id": "driftwood_table",
     "asset": "Turn4_driftwood_table_V2",
     "file": "candidates/Turn4_driftwood_table_V2/00.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 1
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 1,
+    "sha256": "061f39640bcd07672d34916f5cec1c76ea593c20a74804957e72d432799fa83e",
+    "measurements": {
+      "name": "00.png",
+      "pass": true,
+      "rankBy": 0,
+      "fails": [],
+      "frames": [
+        {
+          "bottom": 67,
+          "width": 48
+        },
+        {
+          "bottom": 67,
+          "width": 35
+        },
+        {
+          "bottom": 67,
+          "width": 48
+        },
+        {
+          "bottom": 67,
+          "width": 35
+        }
+      ],
+      "art": 45.5,
+      "feet": 0
+    }
   },
   {
     "rank": 2,
     "id": "crate",
     "asset": "Crate_Wood_Front.None",
     "file": "candidates/Crate_Wood_Front.None/reroll-07.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 1
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 1,
+    "sha256": "44cdcf5c0c25a77f4546a6620f99aa092e44e87fd0bbfce7aefc3819f645f2e4",
+    "measurements": {
+      "name": "reroll-07.png",
+      "pass": true,
+      "rankBy": 1.3986742424242424,
+      "fails": [],
+      "fill": 1,
+      "baseShare": 0.9791666666666666,
+      "feetGap": 0,
+      "boxTop": 5.5,
+      "stretch": 2.909090909090909,
+      "score": 1.3986742424242424
+    }
   },
   {
     "rank": 3,
     "id": "stump_table_indoors",
     "asset": "Turn2_stump_table_indoors",
     "file": "candidates/Turn2_stump_table_indoors/00.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 1
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 1,
+    "sha256": "9f3d07d9459b5341e213157aa66199915c51c4b607ba00b3dbb8ea8c1fd15298",
+    "measurements": {
+      "name": "00.png",
+      "pass": true,
+      "rankBy": 0,
+      "fails": [],
+      "frames": [
+        {
+          "bottom": 95,
+          "width": 61
+        },
+        {
+          "bottom": 95,
+          "width": 65
+        }
+      ],
+      "art": 75.5,
+      "feet": 0
+    }
   },
   {
     "rank": 4,
@@ -36,120 +95,323 @@
     "id": "plank_table",
     "asset": "Crafted_Plank_Table_Front.None",
     "file": "candidates/Crafted_Plank_Table_Front.None/06.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 7
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 7,
+    "sha256": "cda355cd804ddc5b5e25a6ce0c96b6ab3683349c108824c041441d79b9773a1f",
+    "measurements": {
+      "name": "06.png",
+      "pass": true,
+      "rankBy": 1.4114583333333333,
+      "fails": [],
+      "fill": 1,
+      "baseShare": 0.8229166666666666,
+      "feetGap": 0,
+      "boxTop": 15.5,
+      "stretch": 1.032258064516129,
+      "score": 1.4114583333333333
+    }
   },
   {
     "rank": 6,
     "id": "stump_table",
     "asset": "Turn2_stump_table",
     "file": "candidates/Turn2_stump_table/00.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 1
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 1,
+    "sha256": "c2d6a3ad192b6e5b41f83a179051c447fda6689bdcdd4fc2e4d828ef093f7ceb",
+    "measurements": {
+      "name": "00.png",
+      "pass": true,
+      "rankBy": 0,
+      "fails": [],
+      "frames": [
+        {
+          "bottom": 95,
+          "width": 54
+        },
+        {
+          "bottom": 95,
+          "width": 64
+        }
+      ],
+      "art": 85.5,
+      "feet": 0
+    }
   },
   {
     "rank": 7,
     "id": "extra_crates",
     "asset": "Extra_Crates_Front.None",
     "file": "candidates/Extra_Crates_Front.None/reroll-22.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 5
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 5,
+    "sha256": "b3e5bd8fc8ceccfbbb0a0717edc76a318d1d1479d6de5c750227b8856b7ec4cc",
+    "measurements": {
+      "name": "reroll-22.png",
+      "pass": true,
+      "rankBy": 1.4791666666666667,
+      "fails": [],
+      "fill": 1,
+      "baseShare": 0.9583333333333334,
+      "feetGap": 0,
+      "boxTop": 10,
+      "stretch": 1.6,
+      "score": 1.4791666666666667
+    }
   },
   {
     "rank": 8,
     "id": "winter_present",
     "asset": "Winter_Present_Front.None",
-    "file": "candidates/Winter_Present_Front.None/02.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 1
+    "file": null,
+    "status": "held: stage-camera rejected near-base box cut",
+    "passingCount": 1,
+    "sha256": "9b05da358e08e4a8f51559a01f042a4bc273dca6bb865dc9dd9160fb9904df1b",
+    "measurements": {
+      "name": "02.png",
+      "pass": true,
+      "rankBy": 1.393939393939394,
+      "fails": [],
+      "fill": 0.9166666666666666,
+      "baseShare": 0.9545454545454546,
+      "feetGap": 0,
+      "boxTop": 17.5,
+      "stretch": 0.9142857142857143,
+      "score": 1.393939393939394
+    },
+    "rejectedCandidate": "candidates/Winter_Present_Front.None/02.png",
+    "reason": "Geometry scorer accepted a 17.5px cut in 18px art, leaving a 0.5px front. Actual Stage/Plan captures flatten the gift and bow into a floor tile; retain original Winter_Present.None."
   },
   {
     "rank": 9,
     "id": "kitchen_microwave",
     "asset": "Kitchen_Microwave_Front.None",
     "file": "candidates/Kitchen_Microwave_Front.None/00.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 4
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 4,
+    "sha256": "3e7494e2602ca92a3442157d5034c283c8f9d0c44e9b50488a1d3f1160299ca0",
+    "measurements": {
+      "name": "00.png",
+      "pass": true,
+      "rankBy": 1.4583333333333333,
+      "fails": [],
+      "fill": 1,
+      "baseShare": 0.9166666666666666,
+      "feetGap": 0,
+      "boxTop": 12,
+      "stretch": 1.3333333333333333,
+      "score": 1.4583333333333333
+    }
   },
   {
     "rank": 10,
     "id": "tech_speaker",
     "asset": "Tech_Speaker_Front.None",
     "file": "candidates/Tech_Speaker_Front.None/00.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 4
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 4,
+    "sha256": "0db8095cec2fdfcfe9811d0300896d30b6956993c1ffd35921a91196ae4c0174",
+    "measurements": {
+      "name": "00.png",
+      "pass": true,
+      "rankBy": 1.3083333333333333,
+      "fails": [],
+      "fill": 0.8333333333333334,
+      "baseShare": 0.95,
+      "feetGap": 0,
+      "boxTop": null,
+      "stretch": null,
+      "score": 1.3083333333333333
+    }
   },
   {
     "rank": 11,
     "id": "mailbox",
     "asset": "Mailbox_Wood_Front.None",
     "file": "candidates/Mailbox_Wood_Front.None/01.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 1
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 1,
+    "sha256": "edb5442d0818a79782f96a6e7f397932b6c1eb16669e705b71ded8c48c798dc0",
+    "measurements": {
+      "name": "01.png",
+      "pass": true,
+      "rankBy": 1.0189393939393938,
+      "fails": [],
+      "fill": 0.9166666666666666,
+      "baseShare": 0.20454545454545456,
+      "feetGap": 0,
+      "boxTop": null,
+      "stretch": null,
+      "score": 1.0189393939393938
+    }
   },
   {
     "rank": 12,
     "id": "garden_beehive",
     "asset": "Garden_Beehive_Front.None",
     "file": "candidates/Garden_Beehive_Front.None/03.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 4
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 4,
+    "sha256": "37834b222f662cd5df34b4cec92ed999873bd70f09a77694b6423faf02d08fad",
+    "measurements": {
+      "name": "03.png",
+      "pass": true,
+      "rankBy": 1.4375,
+      "fails": [],
+      "fill": 1,
+      "baseShare": 0.875,
+      "feetGap": 0,
+      "boxTop": null,
+      "stretch": null,
+      "score": 1.4375
+    }
   },
   {
     "rank": 13,
     "id": "cottage_birdhouse",
     "asset": "Cottage_Birdhouse_Front.None",
     "file": "candidates/Cottage_Birdhouse_Front.None/02.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 4
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 4,
+    "sha256": "47598e514aaf55391e0e944e062f558ea48790cde7cab8c851c0acfaa5422d80",
+    "measurements": {
+      "name": "02.png",
+      "pass": true,
+      "rankBy": 1.1041666666666667,
+      "fails": [],
+      "fill": 1,
+      "baseShare": 0.20833333333333334,
+      "feetGap": 0,
+      "boxTop": null,
+      "stretch": null,
+      "score": 1.1041666666666667
+    }
   },
   {
     "rank": 14,
     "id": "cafe_coffee_machine",
     "asset": "Cafe_Coffee_Machine_Front.None",
     "file": "candidates/Cafe_Coffee_Machine_Front.None/00.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 4
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 4,
+    "sha256": "94460e6a42891f37924969bf86e8d57761d6822d2af69183a63bad5b69dd448e",
+    "measurements": {
+      "name": "00.png",
+      "pass": true,
+      "rankBy": 1.4791666666666667,
+      "fails": [],
+      "fill": 1,
+      "baseShare": 0.9583333333333334,
+      "feetGap": 0,
+      "boxTop": null,
+      "stretch": null,
+      "score": 1.4791666666666667
+    }
   },
   {
     "rank": 15,
     "id": "extra_rug_rolled",
     "asset": "Extra_Rug_Rolled_Front.None",
     "file": "candidates/Extra_Rug_Rolled_Front.None/00.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 4
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 4,
+    "sha256": "eca9911506f80c52554b9ba8b4ca3b882dd88c189e80b4326e7f92c3caa0ee5f",
+    "measurements": {
+      "name": "00.png",
+      "pass": true,
+      "rankBy": 1.4375,
+      "fails": [],
+      "fill": 1,
+      "baseShare": 0.875,
+      "feetGap": 0,
+      "boxTop": null,
+      "stretch": null,
+      "score": 1.4375
+    }
   },
   {
     "rank": 16,
     "id": "logs_small",
     "asset": "Logs_Small_Front.None",
     "file": "candidates/Logs_Small_Front.None/02.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 4
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 4,
+    "sha256": "3ac8d9b5303cce674a9263a1d73ac49d2971b7d20f6be2915b4f465059ce1d23",
+    "measurements": {
+      "name": "02.png",
+      "pass": true,
+      "rankBy": 1.1770833333333333,
+      "fails": [],
+      "fill": 1,
+      "baseShare": 0.3541666666666667,
+      "feetGap": 0,
+      "boxTop": null,
+      "stretch": null,
+      "score": 1.1770833333333333
+    }
   },
   {
     "rank": 17,
     "id": "bath_sink",
     "asset": "Bath_Sink_Front.None",
     "file": "candidates/Bath_Sink_Front.None/00.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 4
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 4,
+    "sha256": "7511f09e440fde220391a7ad5768890986d94ef02f3aed77299457b735d6df56",
+    "measurements": {
+      "name": "00.png",
+      "pass": true,
+      "rankBy": 1.4583333333333333,
+      "fails": [],
+      "fill": 1,
+      "baseShare": 0.9166666666666666,
+      "feetGap": 0,
+      "boxTop": 10.5,
+      "stretch": 1.5238095238095237,
+      "score": 1.4583333333333333
+    }
   },
   {
     "rank": 18,
     "id": "extra_fireplace_small",
     "asset": "Extra_Fireplace_Small_Front.None",
     "file": "candidates/Extra_Fireplace_Small_Front.None/01.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 4
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 4,
+    "sha256": "b71e5d5beb1d660faae10c01a4fefbfbcfbfb7233f4c432a8b2bc0392978c892",
+    "measurements": {
+      "name": "01.png",
+      "pass": true,
+      "rankBy": 1.5,
+      "fails": [],
+      "fill": 1,
+      "baseShare": 1,
+      "feetGap": 0,
+      "boxTop": 8,
+      "stretch": 2,
+      "score": 1.5
+    }
   },
   {
     "rank": 19,
     "id": "extra_dresser_small",
     "asset": "Extra_Dresser_Small_Front.None",
     "file": "candidates/Extra_Dresser_Small_Front.None/00.png",
-    "status": "geometry shortlist: requires stage-camera review",
-    "passingCount": 4
+    "status": "accepted: reviewed at Stage/Plan and yaw 0/\u00b10.35 rad",
+    "passingCount": 4,
+    "sha256": "28e82e7251aed88bc7688e722044e83ac5c52f9c73c63f086d485eee823a4d81",
+    "measurements": {
+      "name": "00.png",
+      "pass": true,
+      "rankBy": 1.35,
+      "fails": [],
+      "fill": 1,
+      "baseShare": 0.8333333333333334,
+      "feetGap": 0,
+      "boxTop": 6,
+      "stretch": 2.6666666666666665,
+      "score": 1.35
+    }
   },
   {
     "rank": 20,

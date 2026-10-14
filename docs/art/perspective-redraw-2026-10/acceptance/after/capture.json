@@ -1,0 +1,227 @@
+{
+  "base": "http://127.0.0.1:4203",
+  "date": "2026-10-14T00:09:32.242Z",
+  "results": [
+    {
+      "id": "stump_table",
+      "kind3d": "turnaround",
+      "verdict": "placed",
+      "shots": [
+        "stump_table-stage.png",
+        "stump_table-stage-left.png",
+        "stump_table-stage-right.png",
+        "stump_table-plan.png",
+        "stump_table-plan-left.png",
+        "stump_table-plan-right.png"
+      ]
+    },
+    {
+      "id": "stump_table_indoors",
+      "kind3d": "turnaround",
+      "verdict": "placed",
+      "shots": [
+        "stump_table_indoors-stage.png",
+        "stump_table_indoors-stage-left.png",
+        "stump_table_indoors-stage-right.png",
+        "stump_table_indoors-plan.png",
+        "stump_table_indoors-plan-left.png",
+        "stump_table_indoors-plan-right.png"
+      ]
+    },
+    {
+      "id": "logs_small",
+      "kind3d": "card",
+      "verdict": "placed",
+      "shots": [
+        "logs_small-stage.png",
+        "logs_small-stage-left.png",
+        "logs_small-stage-right.png",
+        "logs_small-plan.png",
+        "logs_small-plan-left.png",
+        "logs_small-plan-right.png"
+      ]
+    },
+    {
+      "id": "crate",
+      "kind3d": "box",
+      "verdict": "placed",
+      "shots": [
+        "crate-stage.png",
+        "crate-stage-left.png",
+        "crate-stage-right.png",
+        "crate-plan.png",
+        "crate-plan-left.png",
+        "crate-plan-right.png"
+      ]
+    },
+    {
+      "id": "mailbox",
+      "kind3d": "card",
+      "verdict": "placed",
+      "shots": [
+        "mailbox-stage.png",
+        "mailbox-stage-left.png",
+        "mailbox-stage-right.png",
+        "mailbox-plan.png",
+        "mailbox-plan-left.png",
+        "mailbox-plan-right.png"
+      ]
+    },
+    {
+      "id": "driftwood_table",
+      "kind3d": "turnaround",
+      "verdict": "placed",
+      "shots": [
+        "driftwood_table-stage.png",
+        "driftwood_table-stage-left.png",
+        "driftwood_table-stage-right.png",
+        "driftwood_table-plan.png",
+        "driftwood_table-plan-left.png",
+        "driftwood_table-plan-right.png"
+      ]
+    },
+    {
+      "id": "cafe_coffee_machine",
+      "kind3d": "card",
+      "verdict": "placed",
+      "shots": [
+        "cafe_coffee_machine-stage.png",
+        "cafe_coffee_machine-stage-left.png",
+        "cafe_coffee_machine-stage-right.png",
+        "cafe_coffee_machine-plan.png",
+        "cafe_coffee_machine-plan-left.png",
+        "cafe_coffee_machine-plan-right.png"
+      ]
+    },
+    {
+      "id": "cottage_birdhouse",
+      "kind3d": "card",
+      "verdict": "placed",
+      "shots": [
+        "cottage_birdhouse-stage.png",
+        "cottage_birdhouse-stage-left.png",
+        "cottage_birdhouse-stage-right.png",
+        "cottage_birdhouse-plan.png",
+        "cottage_birdhouse-plan-left.png",
+        "cottage_birdhouse-plan-right.png"
+      ]
+    },
+    {
+      "id": "extra_crates",
+      "kind3d": "box",
+      "verdict": "placed",
+      "shots": [
+        "extra_crates-stage.png",
+        "extra_crates-stage-left.png",
+        "extra_crates-stage-right.png",
+        "extra_crates-plan.png",
+        "extra_crates-plan-left.png",
+        "extra_crates-plan-right.png"
+      ]
+    },
+    {
+      "id": "extra_dresser_small",
+      "kind3d": "box",
+      "verdict": "placed",
+      "shots": [
+        "extra_dresser_small-stage.png",
+        "extra_dresser_small-stage-left.png",
+        "extra_dresser_small-stage-right.png",
+        "extra_dresser_small-plan.png",
+        "extra_dresser_small-plan-left.png",
+        "extra_dresser_small-plan-right.png"
+      ]
+    },
+    {
+      "id": "extra_fireplace_small",
+      "kind3d": "box",
+      "verdict": "placed",
+      "shots": [
+        "extra_fireplace_small-stage.png",
+        "extra_fireplace_small-stage-left.png",
+        "extra_fireplace_small-stage-right.png",
+        "extra_fireplace_small-plan.png",
+        "extra_fireplace_small-plan-left.png",
+        "extra_fireplace_small-plan-right.png"
+      ]
+    },
+    {
+      "id": "extra_rug_rolled",
+      "kind3d": "card",
+      "verdict": "placed",
+      "shots": [
+        "extra_rug_rolled-stage.png",
+        "extra_rug_rolled-stage-left.png",
+        "extra_rug_rolled-stage-right.png",
+        "extra_rug_rolled-plan.png",
+        "extra_rug_rolled-plan-left.png",
+        "extra_rug_rolled-plan-right.png"
+      ]
+    },
+    {
+      "id": "garden_beehive",
+      "kind3d": "card",
+      "verdict": "placed",
+      "shots": [
+        "garden_beehive-stage.png",
+        "garden_beehive-stage-left.png",
+        "garden_beehive-stage-right.png",
+        "garden_beehive-plan.png",
+        "garden_beehive-plan-left.png",
+        "garden_beehive-plan-right.png"
+      ]
+    },
+    {
+      "id": "tech_speaker",
+      "kind3d": "card",
+      "verdict": "placed",
+      "shots": [
+        "tech_speaker-stage.png",
+        "tech_speaker-stage-left.png",
+        "tech_speaker-stage-right.png",
+        "tech_speaker-plan.png",
+        "tech_speaker-plan-left.png",
+        "tech_speaker-plan-right.png"
+      ]
+    },
+    {
+      "id": "bath_sink",
+      "kind3d": "box",
+      "verdict": "placed",
+      "shots": [
+        "bath_sink-stage.png",
+        "bath_sink-stage-left.png",
+        "bath_sink-stage-right.png",
+        "bath_sink-plan.png",
+        "bath_sink-plan-left.png",
+        "bath_sink-plan-right.png"
+      ]
+    },
+    {
+      "id": "kitchen_microwave",
+      "kind3d": "box",
+      "verdict": "placed",
+      "shots": [
+        "kitchen_microwave-stage.png",
+        "kitchen_microwave-stage-left.png",
+        "kitchen_microwave-stage-right.png",
+        "kitchen_microwave-plan.png",
+        "kitchen_microwave-plan-left.png",
+        "kitchen_microwave-plan-right.png"
+      ]
+    },
+    {
+      "id": "plank_table",
+      "kind3d": "box",
+      "verdict": "placed",
+      "shots": [
+        "plank_table-stage.png",
+        "plank_table-stage-left.png",
+        "plank_table-stage-right.png",
+        "plank_table-plan.png",
+        "plank_table-plan-left.png",
+        "plank_table-plan-right.png"
+      ]
+    }
+  ]
+}
