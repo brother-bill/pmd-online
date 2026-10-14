@@ -1,3 +1,4 @@
+import { BossArenaBackdrop } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
 import type { Tile } from '../../../shared/lib/dungeon-mystery';
 import { TUTORIAL_FLOOR } from '../../../shared/config/tutorial.config';
 import { TUTORIAL_TIPS } from '../../../shared/config/tutorial-lines';
@@ -822,6 +823,7 @@ export class DungeonScene extends BaseScene {
     private allyCarry = new Map<string, { stats: EntityStats; moves: string[]; pp?: number[] }>();
 
     private bossArena?: BossArena;
+    private bossBackdrop?: BossArenaBackdrop;
     /** The Marowak Dojo's symmetric mat while a bout plays (dojo-config). */
     private dojoArena?: DojoArena;
     /**
@@ -4558,7 +4560,11 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    private cleanupTurnSystem(preserveMissionItemClaims = false): void {
+    private cleanupTurnSystem(preserveMissionItemClaims = false, preserveBossBackdrop = false): void {
+        if (!preserveBossBackdrop) {
+            this.bossBackdrop?.destroy();
+            this.bossBackdrop = undefined;
+        }
         this.closeSparResult();
         this.clearStairsVote();
         this.floorSync.stopFloor(preserveMissionItemClaims);
@@ -5796,8 +5802,8 @@ export class DungeonScene extends BaseScene {
             }
         }
 
-        // Clean up turn system before switching pokemon
-        this.cleanupTurnSystem(true);
+        // A leader swap keeps the same floor and its painting.
+        this.cleanupTurnSystem(true, true);
 
         const startX = opts.at?.x ?? this.player?.currentGridPosition.x ?? 0;
         const startY = opts.at?.y ?? this.player?.currentGridPosition.y ?? 0;
@@ -10565,6 +10571,7 @@ export class DungeonScene extends BaseScene {
         this.secretRoom = undefined;
         this.clearBazaarStalls();
         this.bossArena = buildBossArena(def.boss.count ?? 1);
+        const previousRoots = new Set(this.children.list);
         if (this.dungeonRenderer) this.dungeonRenderer.destroy();
         this.dungeonRenderer = new SimpleDungeonRenderer(
             this,
@@ -10574,6 +10581,15 @@ export class DungeonScene extends BaseScene {
             this.dungeonLoader.atlasKey(this.currentMapName),
         );
         this.dungeonRenderer.renderTiles(this.bossArena.tiles);
+        const backdrop = this.bossBackdrop = new BossArenaBackdrop(this);
+        await backdrop.show(
+            def.id,
+            this.bossArena,
+            this.children.list.filter(root => !previousRoots.has(root)),
+            key => this.assetService.getAssetUrl(key),
+            prefersReducedMotion(),
+        );
+        if (this.bossBackdrop !== backdrop) return; // the floor ended during the art load
         this.dungeonState.setMoneyLevel(this.run.isActive() ? this.run.dl() : 1);
         this.dungeonState.processGenerationResult(this.bossArena.tiles);
         this.itemManager?.clear();
