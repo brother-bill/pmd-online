@@ -1,3 +1,4 @@
+import SAFARI from '../../../../testing/fixtures/zone-safari-obstacles.json';
 import { describe, expect, it } from 'vitest';
 import CANYON from '../../../../testing/fixtures/canyon-obstacles.json';
 import CAVESTOP from '../../../../testing/fixtures/cavestop-obstacles.json';
@@ -45,6 +46,7 @@ import { blockedYardCells, yardOrigin } from './base-ground';
  */
 
 const FIXTURES: Record<TerrainId, ObstacleFixture> = {
+    safari: SAFARI as ObstacleFixture,
     forest: FOREST as ObstacleFixture,
     canyon: CANYON as ObstacleFixture,
     cliff: CLIFF as ObstacleFixture,

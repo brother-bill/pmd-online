@@ -1,3 +1,5 @@
+import { zoneDescriptor } from '../../core/scenes/zone/zone-descriptor';
+import { ZONE_REGISTRY, type ZoneSlug } from './zone-registry';
 import type { DistrictDescriptor } from '../../core/scenes/district/district-descriptor';
 import type { MapPoint } from '../../core/scenes/district/district-map';
 import { Scenes } from '../enums/scenes';
@@ -57,7 +59,7 @@ import {
  */
 
 /** The camps a player may build on. `peak` is absent — the dump has no collision for it. */
-export type TerrainId =
+export type CampId =
     | 'forest'
     | 'canyon'
     | 'cliff'
@@ -65,6 +67,15 @@ export type TerrainId =
     | 'garden'
     | 'spring'
     | 'cavestop';
+
+/** Only zone slugs with an authored, playable home map. */
+export const HOME_ZONE_IDS = ['safari'] as const satisfies readonly ZoneSlug[];
+export type HomeZoneId = (typeof HOME_ZONE_IDS)[number];
+export type TerrainId = CampId | HomeZoneId;
+
+export function isHomeZone(id: TerrainId): id is HomeZoneId {
+    return HOME_ZONE_IDS.some(zone => zone === id);
+}
 
 export interface TerrainDef {
     id: TerrainId;
@@ -97,7 +108,7 @@ export function terrainCacheKey(id: TerrainId): string {
  * arrival point and whether the map draws an above-player layer.
  */
 function camp(
-    id: TerrainId,
+    id: CampId,
     bgm: string,
     spawnDefault: MapPoint,
     options: { imageAbove?: boolean } = {},
@@ -141,7 +152,7 @@ function camp(
  * over a forest camp is Friend Area - Forest. Each track was checked live on
  * the CDN (2026-09-15).
  */
-export const TERRAINS: readonly TerrainDef[] = [
+export const CAMPS: readonly TerrainDef[] = [
     {
         id: 'forest',
         nameKey: 'story.home.terrain.forest.name',
@@ -193,6 +204,26 @@ export const TERRAINS: readonly TerrainDef[] = [
         descriptor: camp('garden', GARDEN_BGM, { x: 230, y: 240 }),
     },
 ] as const;
+
+/** Safari ties for the most Rescue Team assignments (15); first in table order. */
+export const HOME_ZONES: readonly TerrainDef[] = HOME_ZONE_IDS.map(id => ({
+    id,
+    nameKey: 'story.home.terrain.safari.name',
+    blurbKey: 'story.home.terrain.safari.blurb',
+    water: false,
+    descriptor: zoneDescriptor(ZONE_REGISTRY.find(zone => zone.slug === id)!, {
+        key: Scenes.Plot,
+        cacheKey: terrainCacheKey(id),
+        presence: 'plot',
+        spawnDefault: { x: 440, y: 260 },
+        spawns: { hub: 'spawn' },
+        spawnFacings: { hub: 'left' },
+        exits: { hub: { to: Scenes.HubWorld, spawnOnArrival: 'plot', intent: 'right' } },
+    }),
+}));
+
+/** Camps first, then the authored home zones. */
+export const TERRAINS: readonly TerrainDef[] = [...CAMPS, ...HOME_ZONES];
 
 /** What a save that has never picked stands on — and what a bad value clamps to. */
 export const DEFAULT_TERRAIN: TerrainId = 'forest';

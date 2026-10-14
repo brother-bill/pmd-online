@@ -12,16 +12,19 @@ import { StoryStateService } from '../story/story-state.service';
 describe('HomeTerrainService — the starter tent', () => {
     let heroSpecies: string | null;
     let castFails: boolean;
+    let terrain: string | undefined;
     let service: HomeTerrainService;
 
     beforeEach(() => {
+        terrain = undefined;
         heroSpecies = 'Charizard';
         castFails = false;
         TestBed.configureTestingModule({
             providers: [
                 {
                     provide: SaveService,
-                    useValue: { getHome: async () => ({ id: 'main', tier: 0, house: 'house' }) },
+                    useValue: { getHome: async () => ({ id: 'main', tier: 0, house: 'house', terrain }),
+                        updateHome: async (patch: { terrain: string }) => { terrain = patch.terrain; } },
                 },
                 { provide: SyncService, useValue: { markDirty: () => {} } },
                 { provide: HomeService, useValue: { markDirty: () => {} } },
@@ -43,6 +46,16 @@ describe('HomeTerrainService — the starter tent', () => {
             ],
         });
         service = TestBed.inject(HomeTerrainService);
+    });
+
+    it('persists and reloads an authored home zone through the existing string field', async () => {
+        expect(await service.choose('safari')).toBe('safari');
+        expect(terrain).toBe('safari');
+        expect(await service.load()).toBe('safari');
+        expect(service.def().descriptor.zoom).toBe(4);
+        expect(service.chosen()).toBe(true);
+        terrain = 'energetic-forest';
+        expect(await service.load()).toBe('forest');
     });
 
     it('stands the plain tent before anything has been read', () => {
