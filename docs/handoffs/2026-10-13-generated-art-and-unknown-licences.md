@@ -87,7 +87,7 @@ otherwise REPLACE before beta.
 | 5. Stadium Rave | **Kept, credited** | "Stadium Rave A" by Mark Governor (APM Music), matched by recording (envelope correlation 0.957 against archive.org's copy; 0.234 control). See the note below |
 | 1, 2, 6, 7 | Kept, credited, as before | No change needed beyond this PR's credits |
 
-**Still open for the owner, not for an agent:**
+**Clarification received and remaining owner items — 2026-10-14:**
 - The PMDO-original graphics clarification is now received: see the
   [2026-10-14 reply](https://github.com/audinowho/PMDODump/issues/560#issuecomment-6160797871) and
   `../asset-attribution.md`. Audino identifies his maps/setpieces as
