@@ -57,6 +57,7 @@ describe('Articuno’s first encounter', () => {
     it('the runtime commits the first visit as a clear without spawning combat bosses', async () => {
         const h = harness();
         const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
+            scene: { isActive: () => true },
             buildBossCutsceneCtx: vi.fn(async () => h.ctx),
             bossEncounterFor: vi.fn(async () => ({
                 script: bossEncounterScript('frosty-forest', 'first', { storyGuardian: true }), visit: 'first',
