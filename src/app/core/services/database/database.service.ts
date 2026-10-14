@@ -180,6 +180,8 @@ export interface PmdBagEntry {
     qty: number;
     /** Storage only (schema v1): over-cap deliveries, withdraw-only. */
     lockedQty?: number;
+    /** Storage only: atomic pending-collapse credits. */
+    collapseReceipts?: Record<string, boolean>;
     /**
      * Bag only (schema v1, doc 30 §1.4): how many of `qty` are stuck. The
      * row stays a multiset — the stack layout is derived from (qty,
@@ -406,6 +408,8 @@ export interface PmdRunState {
     shopTheftValue?: number;
     status: PmdRunStatus;
     rescueJobId?: number | null;
+    /** Persistent identity of this particular frozen run, not its reusable seed. */
+    collapseSettlementId?: string;
     /** SOS thank-you item (v4): deducted at post, refunded on expiry/cancel. */
     rescueRewardItem?: string | null;
     /**
@@ -690,7 +694,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
         pmdStorage: {
             schema: pmdStorageSchema,
             // v1 added optional lockedQty (over-cap deliveries)
-            migrationStrategies: { 1: (d: unknown) => d },
+            migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
         },
         pmdMissions: {
             schema: pmdMissionSchema,
@@ -759,6 +763,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 8: (d: unknown) => d,
                 9: (d: unknown) => d,
                 10: (d: unknown) => d,
+                11: (d: unknown) => d,
             },
         },
     };
@@ -772,6 +777,26 @@ export class DatabaseService {
     private crashReports = inject(CrashReportService);
 
     private database: MyDatabase | null = null;
+    private saveOperations: Promise<unknown> = Promise.resolve();
+    private saveEpoch = 0;
+    get saveGeneration(): number { return this.saveEpoch ?? 0; }
+
+    /** Each mutation owns the current local save. Replacements invalidate queued
+     * old work immediately, but wait for an already-started write to finish. */
+    withSaveMutation<T>(generation: number, accountActive: () => boolean, write: (owned: () => boolean) => Promise<T>): Promise<T | null> {
+        const owned = () => generation === this.saveGeneration && accountActive();
+        const operation = (this.saveOperations ?? Promise.resolve()).then(() => owned() ? write(owned) : null);
+        this.saveOperations = operation.then(() => undefined, () => undefined);
+        return operation;
+    }
+
+    replaceSave<T>(replace: () => Promise<T>): Promise<T> {
+        this.saveEpoch = this.saveGeneration + 1;
+        const operation = (this.saveOperations ?? Promise.resolve()).then(replace);
+        this.saveOperations = operation.then(() => undefined, () => undefined);
+        return operation;
+    }
+
     private readonly DB_NAME = 'pmd_online_db';
     /** One storage for the life of the service: `recreate` removes through the same one. */
     private readonly storage = wrappedValidateAjvStorage({
@@ -877,7 +902,11 @@ export class DatabaseService {
      * this build is half-way through opening the database it deletes.
      * Resolves true when the fresh database is open (and `ready` with it).
      */
-    async recreate(): Promise<boolean> {
+    recreate(): Promise<boolean> {
+        return this.replaceSave(() => this.recreateSave());
+    }
+
+    private async recreateSave(): Promise<boolean> {
         this._recreated.set(true);
         await this.database?.close().catch(() => undefined);
         this.database = null;
@@ -1042,6 +1071,12 @@ export class DatabaseService {
 
     /** Snapshot a run at a floor boundary (or freeze it awaiting rescue). */
     async saveRunState(state: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
+        await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
+            if (owned()) await this.writeRunState(state);
+        });
+    }
+
+    private async writeRunState(state: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
         await this.ready;
         // One parked run per activity: drop docs for the same dungeon under
         // OTHER primary keys (the pre-multi-run singleton used id 'active')
@@ -1053,9 +1088,32 @@ export class DatabaseService {
         }
         await this.database!.pmdRunState.upsert({
             ...state,
+            collapseSettlementId: state.status === 'awaiting-rescue'
+                ? (state.collapseSettlementId ?? crypto.randomUUID()) : undefined,
             id: state.dungeonId,
             updatedAt: new Date().toISOString(),
         });
+    }
+
+    /** Backfill legacy frozen rows before the first financial mutation. */
+    async identifyFrozenCollapse(state: PmdRunState): Promise<PmdRunState | null> {
+        const collections = await this.collections();
+        const doc = await collections.pmdRunState.findOne(state.id).exec();
+        if (!doc || doc.runSeed !== state.runSeed || doc.status !== 'awaiting-rescue' ||
+            (state.collapseSettlementId && doc.collapseSettlementId !== state.collapseSettlementId) ||
+            (!state.collapseSettlementId && doc.updatedAt !== state.updatedAt)) return null;
+        const updated = await doc.incrementalModify(current => current.collapseSettlementId
+            ? current : { ...current, collapseSettlementId: crypto.randomUUID() });
+        return updated.toJSON() as PmdRunState;
+    }
+
+    /** Caller holds withSaveMutation; never remove a replacement frozen run. */
+    async clearFrozenCollapse(state: PmdRunState): Promise<boolean> {
+        const collections = await this.collections();
+        const doc = await collections.pmdRunState.findOne(state.id).exec();
+        if (!doc || doc.collapseSettlementId !== state.collapseSettlementId) return false;
+        await doc.remove();
+        return true;
     }
 
     /**
@@ -1063,8 +1121,8 @@ export class DatabaseService {
      * argument, drop them all.
      */
     async clearRunState(dungeonId?: string): Promise<void> {
-        await this.ready;
-        const docs = await this.database!.pmdRunState.find().exec();
+        const collections = await this.collections();
+        const docs = await collections.pmdRunState.find().exec();
         for (const doc of docs) {
             if (dungeonId === undefined || doc.dungeonId === dungeonId) {
                 await doc.remove();

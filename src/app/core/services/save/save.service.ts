@@ -2,15 +2,17 @@ import { growHomeRooms } from '../../../shared/lib/home/home-growth';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import type { Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
-import { gameDayKey } from '@singularity/pmd-contracts';
+import { gameDayKey, PmdSaveBlobSchema } from '@singularity/pmd-contracts';
 import type { MangoQuerySelector, MangoQuerySortPart } from 'rxdb';
 import { DatabaseService } from '../database/database.service';
+import { PmdAuthService } from '../auth/pmd-auth.service';
 import type {
     PmdFurnitureTransferDirection,
     PmdHome,
     PmdMissionDoc,
     PmdMissionStatus,
     PmdProfile,
+    PmdRunState,
     PmdRosterEntry,
     PmdTownRecords,
     RosterOrigin,
@@ -175,6 +177,7 @@ type OpaqueExtraKey = keyof typeof OPAQUE_EXTRA_COLLECTIONS;
 @Injectable({ providedIn: 'root' })
 export class SaveService {
     private readonly db = inject(DatabaseService);
+    private readonly auth = inject(PmdAuthService);
     /**
      * The owed-grant ledger. Only the LEDGER half is reachable from here —
      * placement and the make-room dialog live in ItemGrantService, which
@@ -1531,10 +1534,11 @@ export class SaveService {
 
     // ─── Kangaskhan storage and home storage (doc 08 §4 / doc 09 §1 / doc 57) ───
 
-    async getStorage(): Promise<{ itemId: string; qty: number; lockedQty: number }[]> {
+    async getStorage(): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean> }[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdStorage.find().exec();
-        return docs.map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0 }));
+        return docs.map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0,
+            ...(d.collapseReceipts ? { collapseReceipts: d.collapseReceipts } : {}) }));
     }
 
     /**
@@ -1578,7 +1582,20 @@ export class SaveService {
      * carry in one go, which is why `withdrawFromStorage` runs the withdrawn
      * amount through the bag's slot math rather than trusting the row.
      */
+    private storageMutation<T>(write: () => Promise<T>): Promise<T | null> {
+        const generation = this.db.saveGeneration;
+        const account = this.auth.accountVersion;
+        // Once admitted, finish the transfer on the old save even if its UI
+        // closes. Replacement waits for this whole mutation; future old work
+        // refuses admission. Do not nest this lock in private write helpers.
+        return this.db.withSaveMutation(generation, () => this.auth.accountVersion === account, write);
+    }
+
     async normalizeStorageOverflow(): Promise<void> {
+        await this.storageMutation(() => this.normalizeStorageOverflowOwned());
+    }
+
+    private async normalizeStorageOverflowOwned(): Promise<void> {
         const collections = await this.db.collections();
         const [docs, caps] = await Promise.all([
             collections.pmdStorage.find().exec(),
@@ -1590,7 +1607,7 @@ export class SaveService {
         );
         for (const [i, doc] of docs.entries()) {
             const { qty, lockedQty } = balanced[i];
-            if (qty <= 0 && lockedQty <= 0) {
+            if (qty <= 0 && lockedQty <= 0 && !Object.keys(doc.collapseReceipts ?? {}).length) {
                 // Sweep fully-empty rows left behind by locked-side withdrawals
                 await doc.remove();
             } else if (qty !== doc.qty || lockedQty !== (doc.lockedQty ?? 0)) {
@@ -1636,6 +1653,10 @@ export class SaveService {
      * so nothing here needs to re-derive it.
      */
     async depositToStorage(itemId: string, qty = 1): Promise<boolean> {
+        return (await this.storageMutation(() => this.depositToStorageOwned(itemId, qty))) ?? false;
+    }
+
+    private async depositToStorageOwned(itemId: string, qty: number): Promise<boolean> {
         if (qty > (await this.storageRoom(itemId))) return false;
         if (!(await this.removeFromBag(itemId, qty))) return false;
         await this.creditStorage(itemId, qty);
@@ -1658,6 +1679,11 @@ export class SaveService {
      * dungeon item in the bag, uncounted, for Kangaskhan's counter.
      */
     async depositBagToStorage(pool?: StoragePool): Promise<PoolDepositPlan> {
+        return (await this.storageMutation(() => this.depositBagToStorageOwned(pool))) ??
+            { moves: [], leftover: { kangaskhan: 0, home: 0 }, sticky: 0 };
+    }
+
+    private async depositBagToStorageOwned(pool?: StoragePool): Promise<PoolDepositPlan> {
         const [bag, storage, caps] = await Promise.all([
             this.getBag(),
             this.getStorage(),
@@ -1691,9 +1717,91 @@ export class SaveService {
      * withdraw-only delivery instead of inflating usable storage.
      */
     async bankToStorage(itemId: string, qty = 1): Promise<void> {
+        await this.storageMutation(() => this.bankToStorageOwned(itemId, qty));
+    }
+
+    private async bankToStorageOwned(itemId: string, qty: number): Promise<void> {
         if (qty <= 0) return;
         const fits = Math.max(0, Math.min(qty, await this.storageRoom(itemId)));
         await this.creditStorage(itemId, fits, qty - fits);
+    }
+
+    /** A frozen collapse is recoverable: each debit/credit carries its receipt
+     * in the SAME document write. UI visits never own financial completion. */
+    async settleFrozenCollapse(state: PmdRunState, accountActive: () => boolean): Promise<boolean> {
+        const generation = this.db.saveGeneration;
+        const identified = await this.db.withSaveMutation(generation, accountActive, async owned =>
+            owned() ? this.db.identifyFrozenCollapse(state) : null);
+        if (!identified?.collapseSettlementId) return false;
+        const frozen = identified;
+        const receipt = identified.collapseSettlementId;
+        const penalty = `collapse.penalty.${receipt}`;
+        const completed = `collapse.completed.${receipt}`;
+        const debit = await this.db.withSaveMutation(generation, accountActive, async owned => {
+            return this.mutateProfile(profile => {
+                if (!owned()) return { patch: {}, result: false };
+                if (profile.storyFlags[penalty]) return { patch: {}, result: true };
+                return { patch: { money: profile.money - Math.floor(profile.money * BALANCE.collapseMoneyLossPct),
+                    storyFlags: { ...profile.storyFlags, [penalty]: true } }, result: true };
+            });
+        });
+        if (!debit) return false;
+        const done = await this.getStoryFlag(completed);
+        const goods = new Map<string, number>();
+        for (const item of frozen.inventory) {
+            const qty = Math.floor(item.count * (1 - BALANCE.collapseItemLossPct));
+            if (qty > 0) goods.set(item.itemKey, (goods.get(item.itemKey) ?? 0) + qty);
+        }
+        if (frozen.rescueRewardItem) goods.set(frozen.rescueRewardItem, (goods.get(frozen.rescueRewardItem) ?? 0) + 1);
+        if (!done) {
+            for (const [itemId, qty] of goods) {
+                const credited = await this.db.withSaveMutation(generation, accountActive, async owned => {
+                    // A sibling may have completed/cleaned while this caller
+                    // was between steps: its durable completed stamp wins.
+                    if (await this.getStoryFlag(completed)) return owned();
+                    const collections = await this.db.collections();
+                    let doc = await collections.pmdStorage.findOne(itemId).exec();
+                    if (!owned()) return false;
+                    if (!doc) {
+                        try { await collections.pmdStorage.insert({ itemId, qty: 0 }); }
+                        catch (error) { if (!(await collections.pmdStorage.findOne(itemId).exec())) throw error; }
+                        doc = await collections.pmdStorage.findOne(itemId).exec();
+                        if (!doc) return false;
+                    }
+                    const fits = Math.max(0, Math.min(qty, await this.storageRoom(itemId)));
+                    if (!owned()) return false;
+                    await doc.incrementalModify(current => !owned() || current.collapseReceipts?.[receipt] ? current : {
+                        ...current, qty: current.qty + fits, lockedQty: (current.lockedQty ?? 0) + qty - fits,
+                        collapseReceipts: { ...current.collapseReceipts, [receipt]: true },
+                    });
+                    return owned();
+                });
+                if (!credited) return false;
+            }
+            const stamped = await this.db.withSaveMutation(generation, accountActive, async owned =>
+                this.mutateProfile(profile => owned()
+                    ? { patch: { storyFlags: { ...profile.storyFlags, [completed]: true } }, result: true }
+                    : { patch: {}, result: false }));
+            if (!stamped) return false;
+        }
+        return (await this.db.withSaveMutation(generation, accountActive, async owned => {
+            if (!owned()) return false;
+            const cleared = await this.db.clearFrozenCollapse(frozen);
+            if (!cleared || !owned()) return false;
+            // Complete is durable BEFORE removal/cleanup. A spent empty stack
+            // keeps its pending receipt until this point; cleanup is optional.
+            const collections = await this.db.collections();
+            for (const itemId of goods.keys()) {
+                const doc = await collections.pmdStorage.findOne(itemId).exec();
+                if (!doc || !owned()) continue;
+                await doc.incrementalModify(current => {
+                    const receipts = { ...current.collapseReceipts };
+                    delete receipts[receipt];
+                    return { ...current, collapseReceipts: receipts };
+                });
+            }
+            return true;
+        })) === true;
     }
 
     /**
@@ -1709,6 +1817,10 @@ export class SaveService {
      * problem in the first place.
      */
     async storeGranted(itemId: string, qty = 1): Promise<boolean> {
+        return (await this.storageMutation(() => this.storeGrantedOwned(itemId, qty))) ?? false;
+    }
+
+    private async storeGrantedOwned(itemId: string, qty: number): Promise<boolean> {
         if (qty <= 0) return true;
         if (qty > (await this.storageRoom(itemId))) return false;
         await this.creditStorage(itemId, qty);
@@ -1792,10 +1904,14 @@ export class SaveService {
      * used when an item is given away directly (SOS thank-you reward).
      */
     async consumeFromStorage(itemId: string, qty = 1): Promise<boolean> {
+        return (await this.storageMutation(() => this.consumeFromStorageOwned(itemId, qty))) ?? false;
+    }
+
+    private async consumeFromStorageOwned(itemId: string, qty: number): Promise<boolean> {
         const collections = await this.db.collections();
         const existing = await collections.pmdStorage.findOne(itemId).exec();
         if (!existing || existing.qty < qty) return false;
-        if (existing.qty === qty && (existing.lockedQty ?? 0) === 0) {
+        if (existing.qty === qty && (existing.lockedQty ?? 0) === 0 && !Object.keys(existing.collapseReceipts ?? {}).length) {
             await existing.remove();
         } else {
             await existing.incrementalPatch({ qty: existing.qty - qty });
@@ -1826,24 +1942,13 @@ export class SaveService {
      * already owned the accessory) refuses the spend with nothing removed; one
      * that throws spends nothing either, and the rejection reaches the caller.
      *
-     * Single-item writers (`removeFromBag`, `consumeFromStorage`, a deposit)
-     * do not share this queue, as before; the check inside it is what keeps
-     * one of those landing first from turning into a partial spend.
+     * Storage deposits, withdrawals and collapse credits share the save's
+     * mutation queue, so no stale storage quantity can overwrite a receipt's
+     * credited goods. Bag-only writes retain their existing checks.
      */
     spendItems(steps: readonly ItemSpendStep[], opts: { record?: () => Promise<boolean> } = {}): Promise<boolean> {
-        const run = (): Promise<boolean> => this.writeItemSpend(steps, opts.record);
-        // The town-records queue's `then(run, run)` and healed tail, for the
-        // same reason: one failed spend must not wedge every later one.
-        const queued = this.itemSpends.then(run, run);
-        this.itemSpends = queued.then(
-            () => undefined,
-            () => undefined,
-        );
-        return queued;
+        return this.storageMutation(() => this.writeItemSpend(steps, opts.record)).then(result => result ?? false);
     }
-
-    /** Pending multi-item spends, tail-to-head. */
-    private itemSpends: Promise<unknown> = Promise.resolve();
 
     private async writeItemSpend(
         steps: readonly ItemSpendStep[],
@@ -1890,7 +1995,7 @@ export class SaveService {
             if (storage) {
                 const qty = storage.qty - take.storage;
                 const lockedQty = (storage.lockedQty ?? 0) - take.storageLocked;
-                if (qty === 0 && lockedQty === 0) await storage.remove();
+                if (qty === 0 && lockedQty === 0 && !Object.keys(storage.collapseReceipts ?? {}).length) await storage.remove();
                 else await storage.incrementalPatch({ qty, lockedQty });
             }
         }
@@ -1899,12 +2004,16 @@ export class SaveService {
 
     /** Claim a locked over-cap delivery into the bag (bag cap enforced). */
     async withdrawLockedFromStorage(itemId: string, qty = 1): Promise<boolean> {
+        return (await this.storageMutation(() => this.withdrawLockedFromStorageOwned(itemId, qty))) ?? false;
+    }
+
+    private async withdrawLockedFromStorageOwned(itemId: string, qty: number): Promise<boolean> {
         const collections = await this.db.collections();
         const existing = await collections.pmdStorage.findOne(itemId).exec();
         if (!existing || (existing.lockedQty ?? 0) < qty) return false;
         if (!(await this.addToBag(itemId, qty, { enforceCap: true }))) return false;
         const remainingLocked = (existing.lockedQty ?? 0) - qty;
-        if (existing.qty <= 0 && remainingLocked <= 0) {
+        if (existing.qty <= 0 && remainingLocked <= 0 && !Object.keys(existing.collapseReceipts ?? {}).length) {
             await existing.remove();
         } else {
             await existing.incrementalPatch({ lockedQty: remainingLocked });
@@ -1914,11 +2023,15 @@ export class SaveService {
 
     /** Move items storage → bag; false when missing or the bag is full. */
     async withdrawFromStorage(itemId: string, qty = 1): Promise<boolean> {
+        return (await this.storageMutation(() => this.withdrawFromStorageOwned(itemId, qty))) ?? false;
+    }
+
+    private async withdrawFromStorageOwned(itemId: string, qty: number): Promise<boolean> {
         const collections = await this.db.collections();
         const existing = await collections.pmdStorage.findOne(itemId).exec();
         if (!existing || existing.qty < qty) return false;
         if (!(await this.addToBag(itemId, qty, { enforceCap: true }))) return false;
-        if (existing.qty === qty) {
+        if (existing.qty === qty && !(existing.lockedQty ?? 0) && !Object.keys(existing.collapseReceipts ?? {}).length) {
             await existing.remove();
         } else {
             await existing.incrementalPatch({ qty: existing.qty - qty });
@@ -2240,6 +2353,12 @@ export class SaveService {
      * already validated against PmdSaveBlobSchema by the caller.
      */
     async importBlob(blob: PmdSaveBlob): Promise<void> {
+        // Refuse malformed input BEFORE invalidating the current save/run.
+        const validated = PmdSaveBlobSchema.parse(blob);
+        await this.db.replaceSave(() => this.importSaveBlob(validated));
+    }
+
+    private async importSaveBlob(blob: PmdSaveBlob): Promise<void> {
         const collections = await this.db.collections();
 
         const wipe = async (collection: {
@@ -2260,6 +2379,9 @@ export class SaveService {
             await wipe(collections.pmdProfile);
             await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
         });
+        // Frozen runs are local-only and belong to the replaced profile. They
+        // cannot be carried into a restored save/account and settled there.
+        await this.db.clearRunState();
         await wipe(collections.pmdRoster);
         await wipe(collections.pmdBag);
         await wipe(collections.pmdStorage);
@@ -2320,7 +2442,7 @@ export class SaveService {
         // Last, once the restored home is in: a snapshot can be over a limit
         // (taken before doc 57, or at a higher rank or home tier), and its
         // rows are balanced like any other save's.
-        await this.normalizeStorageOverflow();
+        await this.normalizeStorageOverflowOwned();
     }
 
     /**
@@ -2341,11 +2463,14 @@ export class SaveService {
      * `importBlob`'s does: dropping the document out from under a mutation in
      * flight would let that mutation's upsert resurrect the save just wiped.
      *
-     * NOT wiped: `pmdRunState`, which the caller clears through
-     * `DatabaseService.clearRunState` (it is keyed per dungeon), and the
-     * quiz-answer collection, which no assertion reads.
+     * Local frozen runs are wiped with the profile, before new review work
+     * is admitted. The quiz-answer collection is left alone.
      */
-    async resetSave(): Promise<void> {
+    resetSave(): Promise<void> {
+        return this.db.replaceSave(() => this.resetLocalSave());
+    }
+
+    private async resetLocalSave(): Promise<void> {
         const collections = (await this.db.collections()) as unknown as Record<
             string,
             { find(): { exec(): Promise<{ remove(): Promise<unknown> }[]> } } | undefined
@@ -2359,6 +2484,7 @@ export class SaveService {
         };
 
         await this.queueProfileWrite(() => wipe('pmdProfile'));
+        await this.db.clearRunState();
         for (const name of [
             'pmdRoster',
             'pmdBag',
