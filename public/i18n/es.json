@@ -272,6 +272,27 @@
         }
     },
     "story": {
+        "rescue": {
+            "claimed-by": "Reclamado por {{name}}",
+            "claimed": "Reclamado",
+            "time-left": "Quedan {{time}}",
+            "time-unavailable": "Tiempo de reclamación no disponible",
+            "revalidate": "Quedan 0h 0m — actualiza para comprobar la reclamación",
+            "my-sos": "Mi SOS",
+            "status-open": "Abierto",
+            "status-claimed": "Reclamado",
+            "status-rescued": "Rescatado",
+            "status-expired": "Caducado",
+            "status-cancelled": "Cancelado",
+            "withdraw-title": "¿Retirar tu SOS?",
+            "withdraw-body": "Se retirará tu SOS y se aplicará la penalización por derrota.",
+            "withdraw-claimed": "{{name}} está en camino. Se retirará tu SOS y se aplicará la penalización por derrota.",
+            "withdraw": "Retirar SOS",
+            "keep-waiting": "Seguir esperando",
+            "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
+            "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
+            "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible."
+        },
         "campaign": {
             "act1": {
                 "name": "Despierta",
@@ -8071,6 +8092,9 @@
                 "reconnecting": "Tus acciones aún no han llegado al anfitrión: reconectando…"
             },
             "rescue": {
+                "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
+                "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
+                "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
                 "sos-failed": "No se pudo enviar el SOS: el derrumbe sigue en pie.",
                 "aok-minted": "Envíales el código de confirmación: lo tienes en el tablón de anuncios."
             },

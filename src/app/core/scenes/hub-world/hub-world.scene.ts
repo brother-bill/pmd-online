@@ -152,6 +152,7 @@ import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../services/database/database.service';
 import type { PmdRosterEntry, PmdRunState } from '../../services/database/database.service';
+import type { RescueJob } from '../../services/rescue/rescue.service';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../services/rescue/rescue.service';
 import { RescueCodeService } from '../../services/rescue/rescue-code.service';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -2380,15 +2381,18 @@ export class HubWorldScene extends DistrictScene {
         for (;;) {
             const states = await this.db.listRunStates();
             const rows: ExpeditionRow[] = [];
+            const mine = states.some(state => state.status === 'awaiting-rescue') ? await this.rescue.listMine() : [];
             for (const state of states) {
                 if (state.dungeonId !== PIT_ID && !getDungeonById(state.dungeonId)) {
                     await this.db.clearRunState(state.dungeonId);
                     continue;
                 }
                 if (state.status === 'awaiting-rescue') {
-                    const rescueStatus = await this.resolveRescueStatus(state);
+                    const rescueStatus = await this.resolveRescueStatus(state, mine);
                     if (rescueStatus === 'expired') continue; // penalty applied
-                    rows.push({ state, rescueStatus });
+                    const job = mine.find(job => job.id === state.rescueJobId);
+                    rows.push({ state, rescueStatus, mayWithdraw: job?.postedByMe !== false,
+                        rescueJob: job && { status: job.status, claimedByName: job.claimedByName, claimExpiresAt: job.claimExpiresAt } });
                 } else {
                     rows.push({ state });
                 }
@@ -2413,21 +2417,7 @@ export class HubWorldScene extends DistrictScene {
                 return;
             }
             if (result.state.status === 'awaiting-rescue') {
-                // Give up on the SOS: same cost as a natural expiry, so
-                // abandoning can't be used to dodge the collapse penalty
-                const giveUp = await this.dialogService.confirm({
-                    title: 'Give up on the rescue?',
-                    body: 'Your SOS will be withdrawn and the collapse penalty applies.',
-                    confirmLabel: 'Give up',
-                    cancelLabel: 'Keep waiting',
-                    defaultTo: 'cancel',
-                });
-                if (!giveUp) continue;
-                if (result.state.rescueJobId != null) {
-                    // Best-effort: pull the job off other boards; offline is
-                    // fine, it dies by natural expiry
-                    void this.rescue.cancel(result.state.rescueJobId);
-                }
+                // The live expedition dialog awaits confirmed withdrawal before closing.
                 await this.settleCollapse(result.state);
                 continue;
             }
@@ -2510,6 +2500,7 @@ export class HubWorldScene extends DistrictScene {
      */
     private async resolveRescueStatus(
         state: PmdRunState,
+        mine?: RescueJob[],
     ): Promise<'waiting' | 'rescued' | 'expired'> {
         // An SOS that went out as a CODE (doc 16 tier 3) has no job row to
         // ask about and no expiry to run out: it is answered by a friend
@@ -2517,7 +2508,7 @@ export class HubWorldScene extends DistrictScene {
         // the only honest answer, and "Give up" on the expedition board is
         // how the player ends it.
         if (state.rescueCode && state.rescueJobId == null) return 'waiting';
-        const jobs = await this.rescue.listMine();
+        const jobs = mine ?? await this.rescue.listMine();
         const job = jobs.find(j => j.id === state.rescueJobId);
         if (job && (job.status === 'open' || job.status === 'claimed')) {
             return 'waiting';

@@ -1,4 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import type { RescueJob } from '../../../../core/services/rescue/rescue.service';
+import { rescueJobToMission } from '../../../../core/services/rescue/rescue.service';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { onTestFinished, vi } from 'vitest';
@@ -12,6 +15,7 @@ import { DatabaseService } from '../../../../core/services/database/database.ser
 import { RescueService } from '../../../../core/services/rescue/rescue.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
+import { ProgressionService } from '../../../../core/services/progression/progression.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 
 // The board closes itself over the EventBus to reopen the expedition review,
@@ -234,4 +238,155 @@ describe('BulletinBoardDialogComponent', () => {
         expect(el.querySelector('.missions .post-notice')).toBeNull();
         expect(el.querySelector('.missions .wrongness-note')).toBeNull();
     });
+    const rescueJob = (extra: Partial<RescueJob> = {}): RescueJob => ({
+        id: 42, dungeonId: 'tiny-woods', dungeonIndex: 1, floor: 2, seed: '123',
+        teamName: 'Public team', leaderSpecies: 'Pikachu', status: 'claimed',
+        createdAt: '2026-10-14T00:00:00Z', ...extra,
+    });
+    function rescueProviders(jobs: RescueJob[], states: unknown[] = []) {
+        TestBed.overrideProvider(ProgressionService, { useValue: { refresh: async () => ({ dungeons: new Set(['tiny-woods']) }) } });
+        const cancel = vi.fn().mockResolvedValue(null);
+        const complete = vi.fn().mockResolvedValue({ kind: 'unavailable' });
+        const confirm = vi.fn().mockResolvedValue(true);
+        const closed = new Subject<void>();
+        TestBed.overrideProvider(DialogRef, { useValue: { close: vi.fn(), closed } });
+        TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true } });
+        TestBed.overrideProvider(RescueService, { useValue: { listOpen: async () => [], listMine: async () => jobs, cancel, complete } });
+        TestBed.overrideProvider(DialogService, { useValue: { confirm, open: vi.fn() } });
+        TestBed.overrideProvider(TranslationService, { useValue: { instant: (key: string, params?: { name?: string; time?: string }) =>
+            key === 'story.rescue.claimed-by' ? `Claimed by ${params?.name}` :
+                key === 'story.rescue.time-left' ? `${params?.time} left` : key } });
+        const clearRunState = vi.fn();
+        TestBed.overrideProvider(DatabaseService, { useValue: { listRunStates: async () => states, clearRunState,
+            getProgress: async () => ({ clearedIds: [], highestUnlockedIndex: 1 }) } });
+        return { cancel, complete, confirm, closed, clearRunState };
+    }
+
+    it.each([
+        [true, false, true], [false, true, false], [undefined, true, true], [undefined, false, false],
+    ] as const)('uses postedByMe=%s with local SOS=%s for owner controls', async (postedByMe, local, own) => {
+        rescueProviders([rescueJob({ postedByMe })], local ? [{ id: 'run', status: 'awaiting-rescue', rescueJobId: 42 }] : []);
+        const el = await render();
+        clickTab(el, 'Rescues');
+        expect(el.textContent!.includes('story.rescue.my-sos')).toBe(own);
+        expect([...el.querySelectorAll('button')].some(button => button.textContent?.trim() === 'story.rescue.withdraw')).toBe(own);
+    });
+
+    it('joins accepted jobs to private mine names and renders countdown outside live regions', async () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        vi.setSystemTime(new Date('2026-10-14T12:00:00Z'));
+        onTestFinished(() => { vi.useRealTimers(); });
+        const h = rescueProviders([rescueJob({ postedByMe: false, claimedByName: 'Brave Badge', claimExpiresAt: '2026-10-14T12:01:00Z' })]);
+        missionDocs = [{ id: 'player-rescue-42', status: 'accepted', missionJson: rescueJobToMission(rescueJob()), progress: {} }];
+        const el = await render();
+        clickTab(el, 'Accepted');
+        expect(el.textContent).toContain('Claimed by Brave Badge');
+        expect(el.textContent).toContain('0h 1m left');
+        expect(el.querySelector('.mission-detail')!.closest('[role="status"], [aria-live]')).toBeNull();
+        await vi.advanceTimersByTimeAsync(60_000);
+        fixture.detectChanges();
+        expect(el.textContent).toContain('story.rescue.revalidate');
+        const now = (fixture.componentInstance as unknown as { now: { set(value: number): void } }).now;
+        const writes = vi.spyOn(now, 'set');
+        h.closed.next();
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(writes).not.toHaveBeenCalled();
+        fixture.destroy();
+    });
+
+    it('uses a generic claim without deriving a name or a deadline', async () => {
+        rescueProviders([rescueJob({ postedByMe: true, claimedAt: '2026-10-14T12:00:00Z' })]);
+        const el = await render();
+        clickTab(el, 'Rescues');
+        expect(el.textContent).toContain('story.rescue.claimed');
+        expect(el.textContent).toContain('story.rescue.time-unavailable');
+        expect(el.textContent).not.toContain('Claimed by Public team');
+    });
+
+    it('awaits cancellation and leaves local frozen loot untouched on unavailable or refused cancellation', async () => {
+        const state = { id: 'run', status: 'awaiting-rescue', rescueJobId: 42, dungeonId: 'tiny-woods', inventory: [{ itemKey: 'joy_seed', count: 4 }] };
+        const h = rescueProviders([rescueJob({ postedByMe: true, claimedByName: 'Badge' })], [state]);
+        const el = await render();
+        clickTab(el, 'Rescues');
+        const button = [...el.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === 'story.rescue.withdraw')!;
+        button.focus();
+        button.click();
+        await fixture.whenStable();
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ defaultTo: 'cancel' }));
+        expect(h.cancel).toHaveBeenCalledWith(42);
+        expect(h.clearRunState).not.toHaveBeenCalled();
+        expect(state.inventory).toEqual([{ itemKey: 'joy_seed', count: 4 }]);
+        h.cancel.mockResolvedValue(rescueJob({ status: 'claimed' }));
+        button.click();
+        await fixture.whenStable();
+        expect(h.clearRunState).not.toHaveBeenCalled();
+    });
+
+    it('refreshes authoritative ownership after cross-device cancellation rather than replacing it with the cancel DTO', async () => {
+        const jobs = [rescueJob({ postedByMe: true })];
+        const h = rescueProviders(jobs);
+        h.cancel.mockImplementation(async () => {
+            jobs[0] = rescueJob({ postedByMe: true, status: 'cancelled' });
+            return rescueJob({ status: 'cancelled' });
+        });
+        const el = await render();
+        clickTab(el, 'Rescues');
+        [...el.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === 'story.rescue.withdraw')!.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(el.textContent).toContain('story.rescue.status-cancelled');
+        expect(el.textContent).toContain('story.rescue.my-sos');
+        expect(h.clearRunState).not.toHaveBeenCalled();
+    });
+
+    it('settles a matching frozen run once after withdrawal, refunds its legacy item and keeps focus on the row', async () => {
+        const jobs = [rescueJob({ postedByMe: true })];
+        const states = [{ id: 'run', status: 'awaiting-rescue', rescueJobId: 42, dungeonId: 'tiny-woods',
+            inventory: [{ itemKey: 'oran_berry', count: 4 }], rescueRewardItem: 'joy_seed' }];
+        const h = rescueProviders(jobs, states);
+        const mutateProfile = vi.fn(async (mutate: (profile: { money: number }) => { patch: { money: number } }) => mutate({ money: 200 }));
+        const bankToStorage = vi.fn();
+        TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE,
+            getMissions: async () => [], mutateProfile, bankToStorage } });
+        h.cancel.mockImplementation(async () => {
+            jobs[0] = rescueJob({ postedByMe: true, status: 'cancelled' });
+            return rescueJob({ status: 'cancelled' });
+        });
+        h.clearRunState.mockImplementation(() => { states.splice(0); });
+        const el = await render();
+        clickTab(el, 'Rescues');
+        const button = [...el.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === 'story.rescue.withdraw')!;
+        button.focus();
+        button.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(h.clearRunState).toHaveBeenCalledExactlyOnceWith('tiny-woods');
+        expect(mutateProfile).toHaveBeenCalledTimes(1);
+        expect(bankToStorage).toHaveBeenCalledWith('oran_berry', 2);
+        expect(bankToStorage).toHaveBeenCalledWith('joy_seed', 1);
+        expect(document.activeElement).toBe(button);
+        button.click();
+        await fixture.whenStable();
+        expect(mutateProfile).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['rescue-withdrawn', 'claim-expired'])('revalidates an old eager completed rescue before any reward writes: %s', async code => {
+        const h = rescueProviders([]);
+        h.complete.mockResolvedValue({ kind: 'refused', code });
+        const abandonMission = vi.fn();
+        const setMissionStatus = vi.fn();
+        TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, getMissions: async () => missionDocs,
+            abandonMission, setMissionStatus } });
+        missionDocs = [{ id: 'player-rescue-42', status: 'completed', missionJson: rescueJobToMission(rescueJob({ rewardItemId: 'joy_seed' })), progress: {} }];
+        const el = await render();
+        clickTab(el, 'Accepted');
+        el.querySelector<HTMLButtonElement>('.missions button')!.click();
+        await fixture.whenStable();
+        expect(h.complete).toHaveBeenCalledWith(42);
+        expect(abandonMission).toHaveBeenCalledWith('player-rescue-42');
+        expect(TestBed.inject(ItemGrantService).grant).not.toHaveBeenCalled();
+        expect(setMissionStatus).not.toHaveBeenCalled();
+    });
+
 });

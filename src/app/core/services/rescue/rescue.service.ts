@@ -1,32 +1,15 @@
 import { Injectable, inject } from '@angular/core';
-import type { Mission } from '@singularity/pmd-contracts';
+import { RescueJobSchema, RescueJobsListResponseSchema } from '@singularity/pmd-contracts';
+import type { RescueJob, PostRescueRequest, Mission } from '@singularity/pmd-contracts';
 import { environment } from '../../../../environments/environment';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 
-/** Mirror of api-time's RescueJobSchema (doc 09 §4). */
-export interface RescueJob {
-    id: number;
-    dungeonId: string;
-    dungeonIndex: number;
-    floor: number;
-    seed: string;
-    teamName: string;
-    leaderSpecies: string;
-    /** Thank-you item the fallen player attached (2026-07-21) — extra rescuer reward. */
-    rewardItemId?: string | null;
-    status: 'open' | 'claimed' | 'rescued' | 'expired';
-    createdAt: string;
-}
-
-export interface PostRescueInput {
-    dungeonId: string;
-    dungeonIndex: number;
-    floor: number;
-    seed: string;
-    teamName: string;
-    leaderSpecies: string;
-    rewardItemId?: string;
-}
+export type { RescueJob } from '@singularity/pmd-contracts';
+export type PostRescueInput = Omit<PostRescueRequest, 'rewardItemId'>;
+export type RescueCompletionResult =
+    | { kind: 'success'; job: RescueJob }
+    | { kind: 'refused'; code: 'rescue-withdrawn' | 'claim-expired' }
+    | { kind: 'unavailable' };
 
 export const RESCUE_MISSION_PREFIX = 'player-rescue-';
 export const RESCUE_REWARD_RP = 30;
@@ -124,9 +107,9 @@ export class RescueService {
         method: 'GET' | 'POST',
         body?: unknown,
     ): Promise<T | null> {
-        const token = await this.auth.getValidAccessToken();
-        if (!token) return null;
         try {
+            const token = await this.auth.getValidAccessToken();
+            if (!token) return null;
             const res = await fetch(this.apiUrl(path), {
                 method,
                 headers: {
@@ -145,36 +128,59 @@ export class RescueService {
     /** Open jobs on the board (server caps the list). */
     async listOpen(): Promise<RescueJob[]> {
         const res = await this.request<{ jobs: RescueJob[] }>('/pmd/rescues', 'GET');
-        return res?.jobs ?? [];
+        return RescueJobsListResponseSchema.safeParse(res).data?.jobs ?? [];
     }
 
     /** Jobs I posted or claimed — the fallen player polls this for 'rescued'. */
     async listMine(): Promise<RescueJob[]> {
         const res = await this.request<{ jobs: RescueJob[] }>('/pmd/rescues/mine', 'GET');
-        return res?.jobs ?? [];
+        return RescueJobsListResponseSchema.safeParse(res).data?.jobs ?? [];
     }
 
     /** Post an SOS for a collapsed run. Null → offline/signed out (caller falls back). */
     async post(input: PostRescueInput): Promise<RescueJob | null> {
-        return this.request<RescueJob>('/pmd/rescues', 'POST', input);
+        const { dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies } = input;
+        const result = await this.request<unknown>('/pmd/rescues', 'POST', {
+            dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies,
+        });
+        return RescueJobSchema.safeParse(result).data ?? null;
     }
 
     /** Claim an open job (locks it to me). */
     async claim(jobId: number): Promise<RescueJob | null> {
-        return this.request<RescueJob>(`/pmd/rescues/${jobId}/claim`, 'POST');
+        return RescueJobSchema.safeParse(await this.request<unknown>(`/pmd/rescues/${jobId}/claim`, 'POST')).data ?? null;
     }
 
     /** Mark a claimed job rescued — called when the marker is touched in-dungeon. */
-    async complete(jobId: number): Promise<RescueJob | null> {
-        return this.request<RescueJob>(`/pmd/rescues/${jobId}/complete`, 'POST');
+    async complete(jobId: number): Promise<RescueCompletionResult> {
+        try {
+            const token = await this.auth.getValidAccessToken();
+            if (!token) return { kind: 'unavailable' };
+            const response = await fetch(this.apiUrl(`/pmd/rescues/${jobId}/complete`), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            });
+            const body: unknown = await response.json();
+            if (response.ok) {
+                const job = RescueJobSchema.safeParse(body).data;
+                return job?.status === 'rescued' ? { kind: 'success', job } : { kind: 'unavailable' };
+            }
+            if (body && typeof body === 'object') {
+                const error = body as { code?: unknown; message?: unknown };
+                for (const code of [error.code, error.message]) {
+                    if (code === 'rescue-withdrawn' || code === 'claim-expired') {
+                        return { kind: 'refused', code };
+                    }
+                }
+            }
+            return { kind: 'unavailable' };
+        } catch {
+            return { kind: 'unavailable' };
+        }
     }
 
-    /**
-     * Give up on my own SOS — expires the job so it leaves other boards.
-     * Best-effort: null (offline/old server) is fine, the collapse settles
-     * locally either way and the job dies by natural expiry.
-     */
+    /** Withdraw my own SOS; null leaves the frozen run available for retry. */
     async cancel(jobId: number): Promise<RescueJob | null> {
-        return this.request<RescueJob>(`/pmd/rescues/${jobId}/cancel`, 'POST');
+        return RescueJobSchema.safeParse(await this.request<unknown>(`/pmd/rescues/${jobId}/cancel`, 'POST')).data ?? null;
     }
 }

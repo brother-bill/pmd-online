@@ -1,6 +1,8 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
+    effect,
     computed,
     inject,
     signal,
@@ -27,7 +29,7 @@ import {
     getStoryQuest,
 } from '../../../config/story-quests';
 import { availableNotices, noticeSeenFlag } from '../../../config/board-notices';
-import { BOARD } from '../../../config/balance.config';
+import { BALANCE, BOARD } from '../../../config/balance.config';
 import type { StoryQuestDef } from '../../../config/story-quests';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { DatabaseService } from '../../../../core/services/database/database.service';
@@ -35,8 +37,10 @@ import {
     RESCUE_REWARD_RP,
     RescueService,
     rescueJobToMission,
+    rescueJobIdFrom,
 } from '../../../../core/services/rescue/rescue.service';
 import type { RescueJob } from '../../../../core/services/rescue/rescue.service';
+import { rescueClaimTime, hasLiveRescueDeadline } from '../../../../core/services/rescue/rescue-claim-time';
 import { RescueCodeDialogComponent } from '../rescue-code-dialog/rescue-code-dialog.component';
 import type {
     RescueCodeDialogData,
@@ -503,6 +507,66 @@ export class BulletinBoardDialogComponent {
     protected readonly rescueRp = RESCUE_REWARD_RP;
     protected readonly signedIn = this.auth.isSignedIn;
     protected readonly rescueJobs = signal<RescueJob[]>([]);
+    protected readonly mineJobs = signal<RescueJob[]>([]);
+    private readonly destroyRef = inject(DestroyRef);
+    private readonly closed = signal(false);
+    protected readonly now = signal(this.serverClock.now().getTime());
+    private readonly cancelling = new Set<number>();
+
+    private ownsSos(job: RescueJob): boolean {
+        return job.postedByMe === true || (job.postedByMe === undefined &&
+            this.runStates().some(state => state.status === 'awaiting-rescue' && state.rescueJobId === job.id));
+    }
+
+    private claimDetail(job: RescueJob | undefined): string {
+        if (job?.status !== 'claimed') return '';
+        const claimed = String(this.trans.instant(job.claimedByName ? 'story.rescue.claimed-by' : 'story.rescue.claimed', { name: job.claimedByName }));
+        const time = rescueClaimTime(job.claimExpiresAt, this.now());
+        return ` · ${claimed} · ${String(this.trans.instant(time === '0h 0m' ? 'story.rescue.revalidate' : time ? 'story.rescue.time-left' : 'story.rescue.time-unavailable', { time }))}`;
+    }
+
+    private async withdrawSos(job: RescueJob): Promise<void> {
+        if (!this.ownsSos(job) || this.cancelling.has(job.id)) return;
+        this.cancelling.add(job.id);
+        try {
+            const confirmed = await this.dialogService.confirm({
+                title: String(this.trans.instant('story.rescue.withdraw-title')),
+                body: String(this.trans.instant(job.claimedByName ? 'story.rescue.withdraw-claimed' : 'story.rescue.withdraw-body', { name: job.claimedByName })),
+                confirmLabel: String(this.trans.instant('story.rescue.withdraw')),
+                cancelLabel: String(this.trans.instant('story.rescue.keep-waiting')),
+                defaultTo: 'cancel',
+            });
+            if (!confirmed || this.closed()) return;
+            const result = await this.rescueService.cancel(job.id);
+            if (this.closed()) return;
+            if (!result || (result.status !== 'cancelled' && result.status !== 'expired')) {
+                this.notice.set(String(this.trans.instant('story.rescue.unavailable')));
+                return;
+            }
+            await this.loadRescues();
+            if (this.closed()) return;
+            const state = (await this.db.listRunStates()).find(state =>
+                state.status === 'awaiting-rescue' && state.rescueJobId === job.id);
+            if (this.closed()) return;
+            if (state) {
+                // Same collapse settlement as the expedition board; never invent a run for a cross-device SOS.
+                await this.save.mutateProfile(current => {
+                    const lost = Math.floor(current.money * BALANCE.collapseMoneyLossPct);
+                    return { patch: { money: current.money - lost }, result: lost };
+                });
+                for (const item of state.inventory) {
+                    const qty = Math.floor(item.count * (1 - BALANCE.collapseItemLossPct));
+                    if (qty > 0) await this.save.bankToStorage(item.itemKey, qty);
+                }
+                if (state.rescueRewardItem) await this.save.bankToStorage(state.rescueRewardItem, 1);
+                await this.db.clearRunState(state.dungeonId);
+                const states = await this.db.listRunStates();
+                if (!this.closed()) this.runStates.set(states);
+            }
+        } finally {
+            this.cancelling.delete(job.id);
+        }
+    }
 
     /** Display name for the SOS thank-you item on rescue rows. */
     protected itemLabel(itemId: string): string {
@@ -578,7 +642,8 @@ export class BulletinBoardDialogComponent {
                         title,
                         detail:
                             `${this.dungeonName(mission.dungeonId)} · B${mission.targetFloor}F · ` +
-                            `${mission.reward.money}P + ${mission.reward.rp} RP`,
+                            `${mission.reward.money}P + ${mission.reward.rp} RP` +
+                            this.claimDetail(this.mineJobs().find(job => job.id === rescueJobIdFrom(doc.id))),
                         bonus: this.bonusLabel(mission.reward.item, mission.reward.bonusItem),
                         action: done ? 'Claim' : 'Abandon',
                         actionAria: done ? `Claim reward for ${title}` : `Abandon ${title}`,
@@ -637,7 +702,18 @@ export class BulletinBoardDialogComponent {
                 // reason is the empty message — not a separate branch that
                 // would have taken the list out of the DOM under a viewChild.
                 if (!this.signedIn()) return codes;
-                return codes.concat(this.rescueJobs().map(job => ({
+                const owned: BoardRow[] = this.mineJobs().filter(job => this.ownsSos(job)).map(job => ({
+                    id: `my-sos-${job.id}`,
+                    title: `${String(this.trans.instant('story.rescue.my-sos'))} · ${this.dungeonName(job.dungeonId)}`,
+                    detail: String(this.trans.instant({ open: 'story.rescue.status-open', claimed: 'story.rescue.status-claimed', rescued: 'story.rescue.status-rescued', expired: 'story.rescue.status-expired', cancelled: 'story.rescue.status-cancelled' }[job.status])) + this.claimDetail(job),
+                    bonus: '',
+                    action: String(this.trans.instant('story.rescue.withdraw')),
+                    actionAria: String(this.trans.instant('story.rescue.withdraw-title')),
+                    claim: false,
+                    disabled: job.status !== 'open' && job.status !== 'claimed',
+                    run: () => this.withdrawSos(job),
+                }));
+                return codes.concat(owned, this.rescueJobs().map(job => ({
                     id: String(job.id),
                     title: `🆘 ${job.teamName} (${job.leaderSpecies})`,
                     detail:
@@ -768,6 +844,21 @@ export class BulletinBoardDialogComponent {
     protected readonly boardNotices = signal<{ id: string; text: string }[]>([]);
 
     constructor() {
+        const subscription = this.dialogRef.closed?.subscribe(() => this.closed.set(true));
+        this.destroyRef.onDestroy(() => subscription?.unsubscribe());
+        this.destroyRef.onDestroy(() => this.closed.set(true));
+        effect(onCleanup => {
+            const jobs = this.mineJobs();
+            const live = () => jobs.some(job => job.status === 'claimed' &&
+                hasLiveRescueDeadline(job.claimExpiresAt, this.serverClock.now().getTime()));
+            if (this.closed() || !live()) return;
+            const timer = setInterval(() => {
+                if (this.closed()) return;
+                this.now.set(this.serverClock.now().getTime());
+                if (!live()) clearInterval(timer);
+            }, 1000);
+            onCleanup(() => clearInterval(timer));
+        });
         void this.refresh();
         void this.loadRescues();
         void this.initWrongness();
@@ -890,6 +981,8 @@ export class BulletinBoardDialogComponent {
             // no server change.)
             this.progression.refresh(),
         ]);
+        if (this.closed()) return;
+        this.mineJobs.set(mine);
         const myJobIds = new Set(mine.map(j => j.id));
         this.rescueJobs.set(
             jobs.filter(j => !myJobIds.has(j.id) && this.progress.isUnlocked(j.dungeonId)),
@@ -989,6 +1082,18 @@ export class BulletinBoardDialogComponent {
     /** One mission turn-in, start to finish. Re-entered only via `claim`. */
     private async settleClaim(doc: PmdMissionDoc): Promise<void> {
         const mission = this.asMission(doc);
+        const jobId = rescueJobIdFrom(doc.id);
+        if (jobId !== null) {
+            const result = await this.rescueService.complete(jobId);
+            if (this.closed()) return;
+            if (result.kind !== 'success') {
+                this.notice.set(String(this.trans.instant(result.kind === 'refused'
+                    ? (result.code === 'rescue-withdrawn' ? 'story.rescue.rescue-withdrawn' : 'story.rescue.claim-expired') : 'story.rescue.unavailable')));
+                if (result.kind === 'refused') await this.save.abandonMission(doc.id);
+                await this.refresh();
+                return;
+            }
+        }
         // Reward items are OWED before the mission is marked claimed
         // (2026-09-12). The status flip is the pay-once bound, so a reload
         // between it and the credit used to lose the reward outright with
