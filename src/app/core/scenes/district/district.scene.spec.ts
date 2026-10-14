@@ -1,3 +1,6 @@
+import { DistrictScene } from './district.scene';
+import { vi } from 'vitest';
+vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 import SAFARI from '../../../../../public/maps/zone-safari.json';
 import { describe, expect, it } from 'vitest';
 import NORTH from '../../../../../public/maps/north.json';
@@ -1087,5 +1090,21 @@ describe('a walk into a keeper trades places (owner 2026-09-20)', () => {
 
     it('offers nothing when the map has no swappable keeper on it', () => {
         expect(resolveKeeperSwap(WALKER, { x: 0, y: -160 }, [], 0.6)).toBeNull();
+    });
+});
+
+
+describe('DistrictScene adopts visit-owned support facts', () => {
+    it('passes the exact mounted map through its real adoption method, without re-reading authoring', () => {
+        const scene = Object.create(DistrictScene.prototype) as DistrictScene;
+        const read = vi.fn();
+        Object.assign(scene, { anchorStations: vi.fn(), onMapRead: read });
+        const data = readDistrictMap(NORTH as TiledMapJson);
+        const supports = Object.freeze([{ x: 0, y: 0, w: 24, h: 24, style: 'wood-deck' as const, sheet: 'Floor_Home_House.None' as const }]);
+        data.activeGroundSurfaces = supports;
+        Reflect.get(DistrictScene.prototype, 'adoptMap').call(scene, { data, art: {}, obstacles: {}, exits: new Map(), spawn: { x: 0, y: 0 } });
+        expect(Reflect.get(scene, 'map')).toBe(data);
+        expect(read).toHaveBeenCalledWith(data);
+        expect(Reflect.get(scene, 'map').activeGroundSurfaces).toBe(supports);
     });
 });

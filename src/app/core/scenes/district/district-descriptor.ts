@@ -1,4 +1,7 @@
+import { DistrictGroundSurfaces } from './district-ground-surfaces-renderer';
+import { safeGroundSurfaces, supportedGroundColliders } from './district-ground-surfaces';
 import type Phaser from 'phaser';
+import type { DistrictAmbienceOptions } from './ambience/district-ambience';
 import type { LightingProfile } from '../../../shared/lib/lighting/lighting.types';
 import type { Scenes } from '../../../shared/enums/scenes';
 import type { ColumnEvent } from '../../../shared/config/column-vfx.config';
@@ -42,6 +45,8 @@ export interface DistrictExit {
 export interface DistrictDescriptor {
     /** Explicit opt-in. Omitted for interiors: no outdoor controller or cycle. */
     lighting?: LightingProfile;
+    /** Painted districts only; omitted unless this visit explicitly opts in. */
+    ambience?: DistrictAmbienceOptions;
     /** Scene key. Also the tilemap/texture cache prefix, unless `cacheKey` is set. */
     key: string;
     /**
@@ -240,6 +245,11 @@ export function mountDistrictMap(
         }
     }
 
+    if (data.groundSurfaces.length) {
+        const supports = new DistrictGroundSurfaces(scene, safeGroundSurfaces(data.rawColliders, data.groundSurfaces, data.supportableWater));
+        Object.defineProperty(data, 'activeGroundSurfaces', { enumerable: true, get: () => supports.rendered });
+        Object.defineProperty(data, 'colliders', { enumerable: true, get: () => supportedGroundColliders(data.rawColliders, supports.rendered, data.supportableWater) });
+    }
     const obstacles = buildColliders(scene, data.colliders, { debug: opts.debug });
     scene.physics.world.setBounds(0, 0, data.widthPx, data.heightPx);
 

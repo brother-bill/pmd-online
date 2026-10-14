@@ -21,13 +21,23 @@
 
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-    collidersFrom,
-    edgeFacing,
-    exitRectsFrom,
-    objectsFrom,
-    type TiledMapJson,
-} from '../src/app/core/scenes/district/district-map.ts';
+import { registerHooks, stripTypeScriptTypes } from 'node:module';
+import type { TiledMapJson } from '../src/app/core/scenes/district/district-map.ts';
+// The shared yard contract reaches native enums. Keep the existing strip-only CLI
+// working: transform app TS at this script boundary, never alter app compiler options.
+const appSource = new URL('../src/', import.meta.url).href;
+registerHooks({
+    load(url, context, next) {
+        if (!url.startsWith(appSource) || !url.endsWith('.ts')) return next(url, context);
+        return { format: 'module', shortCircuit: true,
+            source: stripTypeScriptTypes(readFileSync(new URL(url), 'utf8'), { mode: 'transform', sourceUrl: url }) };
+    },
+});
+// This reader now shares the support contract with the app's extensionless imports.
+await import(new URL('./ts-extension-resolver.mjs', import.meta.url).href);
+const { collidersFrom, edgeFacing, exitRectsFrom, objectsFrom, readDistrictMap } =
+    await import('../src/app/core/scenes/district/district-map.ts');
+const { safeGroundSurfaces, supportedGroundColliders } = await import('../src/app/core/scenes/district/district-ground-surfaces.ts');
 
 /**
  * Where each map's JSON lives. Every one of them is in-repo since W1 brought
@@ -91,7 +101,10 @@ if (!obstacles || (!name.startsWith('zone-') && !obstacles.objects?.length)) {
 // The SAME reader the scenes use (`district-map.ts`), so a fixture can never
 // disagree with the colliders the game builds — including the ellipse→circle
 // rule, which is the one shape a hand-written emitter got wrong.
-const colliders = collidersFrom(obstacles);
+const data = readDistrictMap(map);
+const rawColliders = collidersFrom(obstacles);
+// Offline fixtures describe successful native rendering. Runtime remains closed on art failure.
+const colliders = supportedGroundColliders(rawColliders, safeGroundSurfaces(rawColliders, data.groundSurfaces, data.supportableWater), data.supportableWater);
 const stations = objectsFrom(layer('Stations')).map(({ name: station, x, y }) => ({
     name: station,
     x,
@@ -133,6 +146,7 @@ const fixture = {
     mapHeight,
     tileWidth: map.tilewidth,
     colliders,
+    ...(data.groundSurfaces.length ? { rawColliders, groundSurfaces: data.groundSurfaces } : {}),
     stations,
     exits,
     entrances,

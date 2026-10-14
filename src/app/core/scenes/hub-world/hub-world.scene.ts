@@ -135,6 +135,13 @@ import {
     charterAnimations,
     CHARTER_DEX_NOS,
 } from './charter-cutscene';
+import { playTutorialPlea, tutorialPleaAnimations } from './tutorial-plea-cutscene';
+import { playTutorialThanks, tutorialThanksAnimations } from './tutorial-thanks-cutscene';
+import { getItemDef } from '../../../shared/config/item-registry';
+import { REWARD_SCENE_SOUNDS } from '../../services/story/reward-scene.service';
+import { tutorialCast, TUTORIAL_REWARD } from '../../../shared/config/tutorial.config';
+import { TUTORIAL_LINES } from '../../../shared/config/tutorial-lines';
+import { rankBadgeView } from '../../../shared/config/rank.config';
 import { FeatureGateService } from '../../services/town/feature-gate.service';
 import { HomeDeedsService } from '../../services/home/home-deeds.service';
 import { getTownFeature } from '../../../shared/config/town-features';
@@ -363,7 +370,10 @@ export class HubWorldScene extends DistrictScene {
         void this.followPartyRun(payload);
     }
 
+    private tutorialPartyDeferred = false;
+
     protected override resetVisitState(): void {
+        this.tutorialPartyDeferred = false;
         this.guildLight?.destroy();
         this.guildLight = undefined;
         this.hubVisitId++;
@@ -2060,6 +2070,8 @@ export class HubWorldScene extends DistrictScene {
      * Resolves with the beat it played, or null when this entry had none.
      */
     private async maybePlayStoryCutscenes(): Promise<string | null> {
+        const visitId = this.hubVisitId;
+        const alive = () => visitId === this.hubVisitId && this.scene.isActive();
         try {
             await this.progress.whenLoaded();
             // The cold open is on the beach, and the menu and the quiz send a
@@ -2083,6 +2095,32 @@ export class HubWorldScene extends DistrictScene {
             if (!beat || !script) return null;
 
             switch (beat) {
+                case 'act1.tutorial': {
+                    const found = await this.save.getStoryFlag('tutorial-child-found');
+                    if (!alive()) return null;
+                    if (found) {
+                        if (!(await this.settleTutorialReturn(script, alive)) || !alive()) return null;
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    }
+                    if (this.session.isActive() && this.session.hasCompany()) {
+                        if (!this.tutorialPartyDeferred) {
+                            this.tutorialPartyDeferred = true;
+                            const parent = tutorialCast().parent;
+                            await this.sayStory([script.as({ ...parent, name: this.storyState.speciesName(parent.species) })(TUTORIAL_LINES.partyDeferral.parent)]);
+                        }
+                        return null;
+                    }
+                    const picks = await this.playTutorialPlea(script);
+                    if (!alive()) return null;
+                    if (picks?.['tutorial-plea'] === 'go') {
+                        // The plea may have been open while a peer joined or launched.
+                        if (this.run.isActive() || (this.session.isActive() && this.session.hasCompany())) return null;
+                        this.run.startTutorialRun();
+                        await this.changeScene();
+                    }
+                    return beat;
+                }
                 case 'act1.alakazam-sighting':
                     // The scene's own one-shot flag predates the beat and is
                     // still the gate it has always checked.
@@ -2202,6 +2240,85 @@ export class HubWorldScene extends DistrictScene {
         );
         const tone = picks?.[BELL_CHOICE_ID];
         if (tone) await this.storyState.setChoice(BELL_CHOICE_ID, tone);
+    }
+
+    private async playTutorialPlea(script: StoryScript) {
+        const visitId = this.hubVisitId;
+        const alive = () => visitId === this.hubVisitId && this.scene.isActive();
+        return this.runStoryScene(
+            script,
+            [tutorialCast().parent.dexNo],
+            () => alive() ? playTutorialPlea({
+                stage: this.sceneStage!, director: this.sceneDirector!, script,
+                isActive: alive,
+                speciesName: species => this.storyState.speciesName(species),
+                say: lines => alive() ? this.sayStory(lines) : Promise.resolve({}),
+                entrance: this.storyWaypoint('gate'),
+                destination: this.storyWaypoint('spawn', 0, -24),
+                restoreCamera: () => { if (alive()) this.restoreCameraFollow(); },
+            }) : Promise.resolve(undefined),
+            tutorialPleaAnimations(),
+        );
+    }
+
+    private async settleTutorialReturn(script: StoryScript, alive: () => boolean): Promise<boolean> {
+        for (const material of TUTORIAL_REWARD.materials) {
+            if (!alive()) return false;
+            await this.grants.grant({
+                id: `story:act1.tutorial:${material.itemId}`,
+                ...material,
+            });
+        }
+        if (!alive()) return false;
+        const { crossed } = await this.save.claimStoryReward('tutorial-reward-paid', TUTORIAL_REWARD.money, TUTORIAL_REWARD.rp);
+        for (const tier of crossed) {
+            if (!alive()) return false;
+            await this.sayStory([
+                { text: script.t('story.act1.tutorial.rank-up', { rank: tier.name }) },
+                { text: script.t('story.act1.tutorial.rank-reward', { money: String(tier.rewardMoney), slots: String(tier.bagSlots) }), badge: rankBadgeView(tier.tier) },
+            ]);
+        }
+        if (!alive()) return false;
+        await this.grants.drain({ interactive: true });
+        if (!alive()) return false;
+        return await this.playTutorialThanks(script, alive);
+    }
+
+    private async playTutorialThanks(script: StoryScript, alive: () => boolean): Promise<boolean> {
+        const playerSprite = this.player.sprite;
+        const { parent, child } = tutorialCast();
+        const completed = await this.runStoryScene(
+            script,
+            [parent.dexNo, child.dexNo],
+            async () => {
+                if (!alive()) return false;
+                const stage = this.sceneStage!;
+                const director = this.sceneDirector!;
+                const ownsStage = () => alive() && this.sceneStage === stage &&
+                    this.sceneDirector === director && this.player.sprite === playerSprite;
+                const finished = await playTutorialThanks({
+                    script,
+                    staging: { stage, director, playerSprite },
+                    say: lines => this.sayStory(lines),
+                    hold: work => this.storySay.hold(work),
+                    speaker: species => ({
+                        species, dexNo: parent.dexNo, name: this.storyState.speciesName(species),
+                    }),
+                    itemName: itemId => getItemDef(itemId)?.name ?? itemId,
+                    reducedMotion: this.ambienceSettings.reduceMotion(),
+                    chime: last => {
+                        const sound = last ? REWARD_SCENE_SOUNDS.jingle : REWARD_SCENE_SOUNDS.ding;
+                        void this.battleSfx.playAsset(sound.key, sound.path, { volume: sound.volume });
+                    },
+                }, ownsStage);
+                // Reduced motion can finish within the same microtask as the
+                // last confirm. Close our box before recording the beat.
+                if (finished && ownsStage()) this.storySay.close();
+                return finished && ownsStage();
+            },
+            tutorialThanksAnimations(),
+        );
+        return completed === true && alive();
     }
 
     /**

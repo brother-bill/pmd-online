@@ -1,3 +1,5 @@
+import { readGroundSurfaces, supportableWaterIndices } from './district-ground-surfaces';
+import type { GroundSurface } from './district-ground-surfaces';
 /**
  * Reading an outdoor map (doc 32 §2, H1).
  *
@@ -42,6 +44,13 @@ export interface TiledObjectLike {
     y?: number;
     width?: number;
     height?: number;
+    rotation?: number;
+    visible?: boolean;
+    text?: unknown;
+    template?: unknown;
+    polygon?: unknown;
+    polyline?: unknown;
+    gid?: number;
     ellipse?: boolean;
     point?: boolean;
     properties?: TiledPropertyLike[] | Record<string, unknown> | unknown;
@@ -57,6 +66,12 @@ export interface TiledLayerJson extends TiledObjectLayerLike {
     type: string;
     /** `imagelayer` art path, relative to the asset CDN root. */
     image?: string;
+    visible?: boolean;
+    opacity?: number;
+    x?: number;
+    y?: number;
+    offsetx?: number;
+    offsety?: number;
     properties?: TiledPropertyLike[];
 }
 
@@ -125,6 +140,14 @@ export interface DistrictMapData {
     aboveImage?: string;
     /** `tilelayer` names in draw order (the plot shape). */
     tileLayers: string[];
+    /** Raw obstacles, unchanged even when authored supports cover them. */
+    rawColliders: readonly ColliderSpec[];
+    groundSurfaces: readonly GroundSurface[];
+    /** Indices into immutable raw geometry; old obstacle bytes stay unchanged. */
+    supportableWater: readonly number[];
+    /** This visit's successfully mounted supports, empty after retirement. */
+    activeGroundSurfaces: readonly GroundSurface[];
+    /** Effective traversal AND placement geometry; raw until supports render. */
     colliders: ColliderSpec[];
     /** Exit rects by name, e.g. 'hub' / 'north_exit'. */
     exits: Map<string, MapRect>;
@@ -440,6 +463,7 @@ export function readDistrictMap(json: TiledMapJson): DistrictMapData {
     const imageLayers = json.layers.filter(layer => layer.type === 'imagelayer');
     const below = imageLayers.find(layer => layer.name === 'Below Player') ?? imageLayers[0];
     const above = imageLayers.find(layer => layer.name === 'Above Player');
+    const rawColliders = Object.freeze(collidersFrom(objectLayer(json, 'obstacles')).map(collider => Object.freeze(collider)));
     return {
         widthPx: json.width * json.tilewidth,
         heightPx: json.height * json.tileheight,
@@ -448,7 +472,11 @@ export function readDistrictMap(json: TiledMapJson): DistrictMapData {
         belowImage: below?.image,
         aboveImage: above?.image,
         tileLayers: json.layers.filter(layer => layer.type === 'tilelayer').map(layer => layer.name),
-        colliders: collidersFrom(objectLayer(json, 'obstacles')),
+        rawColliders,
+        groundSurfaces: readGroundSurfaces(json),
+        supportableWater: supportableWaterIndices(json),
+        activeGroundSurfaces: Object.freeze([]),
+        colliders: rawColliders.map(collider => ({ ...collider })),
         exits: exitRectsFrom(objectLayer(json, 'Exits')),
         stations: objectsFrom(objectLayer(json, 'Stations')),
         anchors: anchorPointsFrom(objectLayer(json, 'Stations')),

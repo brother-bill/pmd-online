@@ -1,4 +1,49 @@
 {
+    "accountMethods": {
+        "title": "Sign-in methods",
+        "linkGoogle": "Link Google",
+        "linkTwitch": "Link Twitch",
+        "unlink": "Unlink {{provider}}",
+        "confirmTitle": "Unlink {{provider}}?",
+        "confirmBody": "You will no longer be able to sign in with {{provider}}. Your other sign-in methods will stay linked.",
+        "lastIdentity": "Keep at least one sign-in method so you can access your account.",
+        "pokemonAway": "Send every travelling Pokémon back to brobot before unlinking Twitch. Pokémon still in PMD need this link to travel home.",
+        "unlinked": "{{provider}} unlinked.",
+        "unavailable": "Nothing changed. Account settings could not reach the service. Try again later.",
+        "unknown": "Your sign-in methods cannot be checked right now. Try again when connected.",
+        "signedOut": "Sign in to manage your sign-in methods."
+    },
+    "authSignIn": {
+        "label": "Account and cloud saves",
+        "title": "Account",
+        "unconfigured": "Sign-in is not configured. Your save lives safely on this device.",
+        "signedInAs": "Signed in as {{email}}",
+        "fetchingAccount": "Signed in on this device — still fetching your account details.",
+        "signOut": "Sign out",
+        "intro": "Sign in to back up your rescue team and enable rescues between players.",
+        "loadingGoogle": "Loading Google sign-in…",
+        "twitch": "Sign in with Twitch",
+        "close": "Close",
+        "cancel": "Cancel",
+        "continue": "Continue with {{provider}}",
+        "loadingLink": "Completing sign-in…",
+        "signedInRedirect": "Signed in. Your rescue team can now use cloud saves.",
+        "linked": "Your sign-in methods are now linked.",
+        "linkRequired": "An account with {{email}} already exists. Sign in with {{provider}} once to link the accounts.",
+        "emailUnverified": "Verify your email with your sign-in provider, then try again.",
+        "denied": "Sign-in was cancelled. You can try again.",
+        "linkMismatch": "Nothing was linked. Sign in with the original account and try again.",
+        "identityInUse": "This sign-in identity already belongs to another account. Use that account or a different sign-in provider.",
+        "notConfigured": "This sign-in provider is not configured yet. Use Google instead.",
+        "providerUnavailable": "Sign-in could not be completed. Please try again.",
+        "signedOut": "Signed out. Your save stays on this device.",
+        "checkingSaves": "Checking cloud saves…",
+        "saveBackedUp": "Save backed up to the cloud.",
+        "saveRestored": "Cloud save restored to this device!",
+        "saveUpToDate": "Cloud save is already up to date.",
+        "saveConflict": "Two saves to choose between — see the prompt.",
+        "syncOffline": "Signed in — cloud sync will retry when reachable."
+    },
     "service_availability": {
         "offline_title": "You are offline",
         "offline_description": "Your local adventure remains playable. Online features will return when you reconnect.",
@@ -1448,6 +1493,8 @@
         },
         "act1": {
             "tutorial": {
+                "rank-up": "Congratulations! Your team is now {{rank}} Rank!",
+                "rank-reward": "Tier reward: {{money}} Poké! Bag expanded to {{slots}} slots.",
                 "plea": {
                     "parent-arrival": "Please, somebody help! My child went into Tiny Woods!",
                     "parent-search": "I called and called, but there was no answer. I couldn't find the path they took.",

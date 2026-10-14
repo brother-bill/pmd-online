@@ -1,3 +1,4 @@
+import { AuthFlowHostService } from './core/services/auth/auth-flow-host.service';
 import { InputDeviceService } from './core/services/input/input-device.service';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
@@ -35,6 +36,7 @@ export class AppComponent {
     constructor() {
         inject(InputDeviceService).start();
         this.trans.init();
+        inject(AuthFlowHostService).installHost();
         // Dev-only e2e hook (doc 11 §1); no-op in production builds
         this.testApi.install();
         // Live home visits (doc 22 §6.1) are hosted app-wide, not by the

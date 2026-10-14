@@ -144,6 +144,30 @@ include Lurils for map edits, MusicalCombusken for its title logo, Rao Kurai
 and Skelothan for custom music, among others; those project-level credits
 are not evidence that their particular work is in our manually managed files.
 
+### PMDO-original graphics: clarification received 2026-10-14
+
+In [Audino's reply](https://github.com/audinowho/PMDODump/issues/560#issuecomment-6160797871)
+(2026-10-14, 04:19 UTC), he confirms that contributors supplied graphics for
+credited reuse in other noncommercial projects, without contacting each
+contributor again. His asset-specific distinctions are:
+
+- **Audino's map graphics and other setpieces:** CC-BY-NC. The reply does not
+  identify a licence version or assign him authorship of every pipeline file.
+- **Custom sprites and portraits:** CC-BY-NC, with the specific contributor
+  credits maintained by [SpriteCollab](https://github.com/PMDCollab/SpriteCollab).
+  Preserve the pinned per-variant credit evidence described above; the
+  project's maintainer is not a substitute for the credited artists.
+- **SilverDeoxys563's trap, storage-box and custom-berry graphics:** Audino
+  reports prior permission for broad credited project use. Record that
+  permission and the contributor; do not invent a Creative Commons licence
+  for these assets.
+
+This resolves the request for clarification about credited noncommercial
+reuse of PMDO-original graphics. It does not grant rights to bundled
+third-party game graphics, recordings or music, or blanket-license the CDN.
+The category lock and project credits still do not identify each file's
+original artist, ripper or editor; those evidence gaps remain explicit.
+
 ### Zone paintings (`feature/zone/`)
 
 The 69 zone paintings (58 friend areas, 11 boss arenas) are **captures of
@@ -158,10 +182,11 @@ pixel-identical to a live `feature/district/` painting (served from that key,
 not uploaded twice). Who made each capture is unknown, and the album is
 evidence of where this copy came from, not of authorship.
 
-No reuse licence exists for them. Their status is the same as the PMDO world
-art's, and whether either may ship is the release-blockers ticket #2026. This
-inventory records provenance; it does not decide that. How the files were
-normalised (letterbox trims, palette expansion, nothing else) is in
+No reuse licence has been established for these original-game captures.
+Audino's clarification about PMDO-original graphics does not cover them.
+Their release treatment remains the owner's recorded decision under ticket
+#2026; this inventory records provenance and does not grant reuse rights.
+How the files were normalised (letterbox trims, palette expansion, nothing else) is in
 [`reference/zone-paintings/README.md`](reference/zone-paintings/README.md).
 
 ## Generated art

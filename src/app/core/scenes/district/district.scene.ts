@@ -1,3 +1,9 @@
+import { GROUND_TIMBER } from './district-ground-surfaces';
+import { loadGroundSurfaceTimber } from './district-ground-surfaces-renderer';
+import { readGroundSurfaces } from './district-ground-surfaces';
+import { DistrictAmbience, readAmbiencePixels } from './ambience/district-ambience';
+import type { DistrictAmbienceOptions } from './ambience/district-ambience';
+import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
 import type { DistrictWorldArt } from './district-descriptor';
 import { DistrictLighting, DistrictLightingVisit } from './district-lighting';
 import { TownLightingService } from '../../services/town-lighting/town-lighting.service';
@@ -399,6 +405,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     private queueDistrictAssets(descriptor: DistrictDescriptor): void {
         const key = districtCacheKey(descriptor);
+        if (descriptor.ambience?.biome) this.poiSheets.preloadManifests(this, ['bg']);
         if (!this.cache.tilemap.exists(key)) {
             this.load.tilemapTiledJSON(
                 key,
@@ -456,7 +463,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.queueDistrictAssets(descriptor);
             if (this.load.list.size > 0) await visit.start();
             visit.check();
+            const entry = this.cache.tilemap.get(districtCacheKey(descriptor)) as { data?: TiledMapJson } | undefined;
+            if (entry?.data) await this.ensureGroundSurfaceAssets(entry.data);
+            visit.check();
         } finally { visit.close(); }
+    }
+
+    /** Map authoring is read only after its JSON arrives. No invisible fallback supports. */
+    private async ensureGroundSurfaceAssets(json: TiledMapJson): Promise<void> {
+        await loadGroundSurfaceTimber(this, readGroundSurfaces(json), () => this.assetService.getAssetUrl(GROUND_TIMBER.image));
     }
 
     /** Extra art this map needs. */
@@ -467,6 +482,46 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private readonly lightingClock = inject(TownLightingService);
     private readonly lightingVisit = new DistrictLightingVisit();
     private districtLighting?: DistrictLighting;
+    protected readonly ambienceSettings = inject(UiSettingsService);
+    private districtAmbience?: DistrictAmbience;
+
+    /** Initialise the settings bridge, then retain its untouched OS fallback. */
+    protected effectiveReducedMotion = (): boolean => {
+        this.ambienceSettings.reduceMotion();
+        return prefersReducedMotion();
+    };
+
+    protected preloadAmbienceSheets(): void { this.poiSheets.preloadManifests(this, ['bg']); }
+
+    /** Copied snapshots and readiness for existing scene-based browser probes. */
+    ambienceDiagnostics() { return this.districtAmbience?.diagnostics(); }
+    ambienceReady(): Promise<boolean> { return this.districtAmbience?.ready ?? Promise.resolve(true); }
+
+    protected clearDistrictAmbience(): void {
+        this.districtAmbience?.destroy();
+        this.districtAmbience = undefined;
+    }
+
+    protected mountDistrictAmbience(options: DistrictAmbienceOptions): void {
+        this.clearDistrictAmbience();
+        const painting = this.worldArt.below;
+        const image = this.descriptor.image;
+        if (!painting || !image) return;
+        const current = this.lightingVisit.current();
+        const alive = () => current() && this.scene.isActive();
+        this.poiSheets.initFromCache(this, ['bg']);
+        this.districtAmbience = new DistrictAmbience(this, options, {
+            isVisitValid: alive, reducedMotion: this.effectiveReducedMotion,
+            lightingFrame: () => this.outdoorLightingFrame(),
+            registerLighting: this.districtLighting ? target => this.registerLightingArt(target)! : undefined,
+        }, {
+            paintingKey: belowTextureKey(this.descriptor),
+            painting: { width: painting.frame.realWidth, height: painting.frame.realHeight },
+            pixels: signal => readAmbiencePixels(this.assetService.getAssetUrl(image), alive, signal),
+            sheets: this.poiSheets,
+            alwaysDaytime: () => this.ambienceSettings.alwaysDaytime() || this.descriptor.lighting?.alwaysDaytime === true,
+        });
+    }
 
     /** World art only: text, readable signs and overhead UI are deliberately excluded. */
     protected registerLightingArt(target: LightingTarget): LightingRegistration | undefined {
@@ -500,11 +555,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
     /** The town's light right now, for a scene that only borrows its mood (a room). */
     protected outdoorLightingFrame(): LightingFrame {
-        return lightingAtTime(this.lightingClock.now(), this.lightingClock.profile({}));
+        return lightingAtTime(this.lightingClock.now(), this.lightingClock.profile(this.descriptor.lighting ?? {}));
     }
 
     override async onCreate(data?: object): Promise<void> {
         const currentVisit = this.lightingVisit.begin();
+        this.clearDistrictAmbience();
         const alive = () => currentVisit() && this.scene.isActive();
         this.districtLighting?.destroy();
         this.districtLighting = undefined;
@@ -557,6 +613,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 console.error(`[District] ${this.descriptor.key}: map JSON missing from the cache`);
                 return;
             }
+            await this.ensureGroundSurfaceAssets(json);
+            if (!alive()) return;
             lighting = DistrictLighting.create(this, this.descriptor, this.lightingClock);
             this.districtLighting = lighting;
             const from = (data as { from?: string } | undefined)?.from;
@@ -567,6 +625,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             });
             this.adoptMap(mounted);
             lighting?.mount(mounted.art);
+            if (this.descriptor.ambience) this.mountDistrictAmbience(this.descriptor.ambience);
             installDistrictPhysics(this);
 
             const leader = await this.save.getLeader();
@@ -675,6 +734,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             if (!(error instanceof SceneLoadCancelled)) throw error;
         } finally {
             if (!revealed) {
+                if (currentVisit()) this.clearDistrictAmbience();
                 lighting?.destroy();
                 if (this.districtLighting === lighting) this.districtLighting = undefined;
             }
@@ -2010,14 +2070,21 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         scene: () => Promise<T>,
         animations?: CutsceneAnimationDecl,
     ): Promise<T | undefined> {
-        this.sceneDirector = new CutsceneDirector(this);
-        this.sceneStage = new CutsceneStage(this, this.pokemonLoader);
+        const player = this.player;
+        const session = this.session;
+        const visit = this.lightingVisit.current();
+        const director = new CutsceneDirector(this);
+        const stage = new CutsceneStage(this, this.pokemonLoader);
+        this.sceneDirector = director;
+        this.sceneStage = stage;
+        const ownsVisit = () => visit() && this.scene.isActive() && this.player === player &&
+            this.sceneStage === stage && this.sceneDirector === director;
         this.cutsceneActive = true;
-        this.player.inputLocked = true;
+        player.inputLocked = true;
         // A scene stages its OWN cast, on the same chairs the tables' sitters
         // are in — both at once is two Alakazams at one chess board.
         this.setStationSittersVisible(false);
-        this.session.updateLocalStatus({ inCutscene: 1 });
+        session.updateLocalStatus({ inCutscene: 1 });
         try {
             // Warm the cast so emotion swaps never flash mid-dialogue. The
             // dex numbers ARE the cutscene's portrait declaration — every
@@ -2028,41 +2095,51 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // flight is no warm at all. `portrait-prefetch.spec.ts` pins the
             // "every emotion" half of that.
             await this.portraits.preloadPortraitsFor(portraitDexNos);
+            if (!ownsVisit()) return;
 
             // "You look different today" is about the ORIGINAL pair: said
             // once, when the leader is no longer the quiz starter, by the
             // Partner who knew that body — unless the player now leads AS
             // that Partner, when whoever stands beside them says it.
             const cast = await this.storyState.cast();
-            if (
-                cast &&
-                cast.current.hero.rosterId !== cast.original.hero.rosterId &&
-                !(await this.save.getStoryFlag('act1-castswap-said'))
-            ) {
-                const witness =
-                    cast.original.partner.rosterId === cast.current.hero.rosterId
-                        ? cast.current
-                        : { hero: cast.current.hero, partner: cast.original.partner };
-                // Not necessarily in the scene's declaration — warm it too.
-                await this.portraits.preloadPortraitsFor([witness.partner.dexNo]);
-                await this.sayStory([
-                    new StoryScript(this.trans, witness).partner('story.common.castswap.1', 'Happy'),
-                ]);
-                await this.save.setStoryFlag('act1-castswap-said');
+            if (!ownsVisit()) return;
+            if (cast && cast.current.hero.rosterId !== cast.original.hero.rosterId) {
+                const said = await this.save.getStoryFlag('act1-castswap-said');
+                if (!ownsVisit()) return;
+                if (!said) {
+                    const witness =
+                        cast.original.partner.rosterId === cast.current.hero.rosterId
+                            ? cast.current
+                            : { hero: cast.current.hero, partner: cast.original.partner };
+                    // Not necessarily in the scene's declaration — warm it too.
+                    await this.portraits.preloadPortraitsFor([witness.partner.dexNo]);
+                    if (!ownsVisit()) return;
+                    await this.sayStory([
+                        new StoryScript(this.trans, witness).partner('story.common.castswap.1', 'Happy'),
+                    ]);
+                    if (!ownsVisit()) return;
+                    await this.save.setStoryFlag('act1-castswap-said');
+                    if (!ownsVisit()) return;
+                }
             }
 
-            return await this.sceneStage.present(animations, scene);
+            // present() awaits animation loading too: an old declaration must
+            // not start its callback on a replacement visit's stage/player.
+            return await stage.present(animations, async () => ownsVisit() ? scene() : undefined);
         } finally {
-            this.sceneStage.destroyAll();
-            this.sceneDirector = undefined;
-            this.sceneStage = undefined;
-            this.cutsceneActive = false;
-            this.player.inputLocked = false;
-            this.setPlayerVisible(true);
-            // The cast is gone; the yard goes back to being played in.
-            this.setStationSittersVisible(true);
-            this.session.updateLocalStatus({ inCutscene: 0 });
-            this.restoreCameraFollow();
+            stage.destroyAll();
+            director.clearStripes();
+            if (ownsVisit()) {
+                this.sceneDirector = undefined;
+                this.sceneStage = undefined;
+                this.cutsceneActive = false;
+                player.inputLocked = false;
+                this.setPlayerVisible(true);
+                // The cast is gone; the yard goes back to being played in.
+                this.setStationSittersVisible(true);
+                session.updateLocalStatus({ inCutscene: 0 });
+                this.restoreCameraFollow();
+            }
         }
     }
 
@@ -2156,6 +2233,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     protected override onShutdown(): void {
         this.lightingVisit.cancel();
+        this.sceneStage?.destroyAll();
+        this.sceneDirector?.clearStripes();
+        this.sceneStage = undefined;
+        this.sceneDirector = undefined;
+        this.districtAmbience?.destroy();
+        this.districtAmbience = undefined;
         this.districtLighting?.destroy();
         this.districtLighting = undefined;
         this.releaseRunStart?.();
