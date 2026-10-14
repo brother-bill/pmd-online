@@ -951,7 +951,12 @@
             },
             "wrongness1": {
                 "post": "SE BUSCA ESCOLTA — Busco un equipo que me acompañe a casa, por el viejo camino que pasa la Reliquia. Conozco la ruta. Es solo que últimamente prefiero no caminarla a solas. — D.",
-                "cancel": "CANCELADO — Recuerdo el camino a casa. Pero donde estaba, no hay nada. Perdón por las molestias. — D."
+                "cancel": "CANCELADO — Recuerdo el camino a casa. Pero donde estaba, no hay nada. Perdón por las molestias. — D.",
+                "talk": "Hablar con tu compañero",
+                "partner": {
+                    "1": "El camino ya no está, pero alguien lo recuerda. Tus recuerdos perdidos no son todo lo que eres.",
+                    "2": "Prometí que buscaríamos tu pasado juntos. Voy a cumplirlo."
+                }
             },
             "moltres": {
                 "intro": {

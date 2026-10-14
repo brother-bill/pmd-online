@@ -110,7 +110,11 @@ export class PmdAuthService {
     readonly identities = this._identities.asReadonly();
     private unlinking?: { intent: number; version: number; userId: number };
     /** Explicit auth or accepted interactive sessions invalidate UI replies; refresh does not. */
-    get accountVersion(): number { return this.authIntent + this.accountSession(); }
+    get accountVersion(): number {
+        // Track explicit intent changes without changing the request-version arithmetic.
+        this.authIntentEpoch();
+        return this.authIntent + this.accountSession();
+    }
     readonly flowResult = signal<AuthFlowResult | null>(null);
     readonly pendingLink = signal<PendingLink | null>(null);
     readonly flowBusy = signal(false);
@@ -264,7 +268,7 @@ export class PmdAuthService {
     private async completeBrowserSignin(result: AuthFlowResult, code: string): Promise<void> {
         this.flowBusy.set(true);
         this.pendingLink.set(null);
-        const intent = ++this.authIntent;
+        const intent = this.advanceAuthIntent();
         try {
             const verifier = takeBrowserVerifier();
             if (!verifier) throw new Error('No browser proof');
@@ -292,6 +296,15 @@ export class PmdAuthService {
 
     /** Only an explicit new sign-in or sign-out supersedes interactive authentication. */
     private authIntent = 0;
+    private readonly authIntentEpoch = signal(0);
+
+    /** Publish ownership retirement before an interactive request can await. */
+    private advanceAuthIntent(): number {
+        const intent = ++this.authIntent;
+        this.authIntentEpoch.set(intent);
+        return intent;
+    }
+
     private readonly accountSession = signal(0);
     /** Every token replacement still invalidates stale profile/refresh responses. */
     private tokenVersion = 0;
@@ -409,7 +422,7 @@ export class PmdAuthService {
 
     /** POST the GIS credential for a bearer TokenPair (doc 09 §3). */
     private async exchangeCredential(idToken: string): Promise<void> {
-        const intent = ++this.authIntent;
+        const intent = this.advanceAuthIntent();
         try {
             const res = await fetch('/api/auth/google/id-token', {
                 method: 'POST', credentials: 'include',
@@ -459,7 +472,7 @@ export class PmdAuthService {
     }
 
     signOut(): void {
-        this.authIntent++;
+        this.advanceAuthIntent();
         clearBrowserVerifier();
         this.clearSession();
     }

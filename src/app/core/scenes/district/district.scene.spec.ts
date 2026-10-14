@@ -1215,7 +1215,7 @@ async function anthonyScene(legacy?: string) {
     let active = true;
     const accountSession = signal(0);
     const auth: PmdAuthService = Object.assign(Object.create(PmdAuthService.prototype),
-        { authIntent: 0, accountSession });
+        { authIntent: 0, authIntentEpoch: signal(0), accountSession });
     const scene: AnthonyDistrictProbe = Object.assign(Object.create(AnthonyDistrictProbe.prototype), {
         debugVisit: 1, interactionDb: db, interactionAuth: auth, storyState: story, interactables: registry,
         player: { sprite: { x: row.x - 20, y: row.y } },

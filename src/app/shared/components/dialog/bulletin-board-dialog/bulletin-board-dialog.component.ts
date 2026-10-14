@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    EnvironmentInjector,
     effect,
     computed,
     inject,
@@ -10,6 +11,9 @@ import {
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
+import type { Subscription } from 'rxjs';
+import type { EffectRef } from '@angular/core';
+import { SceneService } from '../../../../core/services/scene/scene.service';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { getDungeonById } from '../../../config/dungeon-registry';
@@ -20,7 +24,7 @@ import { PIT_ID, PIT_NAME } from '../../../config/pit-config';
 import { rankBadgeView } from '../../../config/rank.config';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { StoryTextDialogComponent } from '../story-text-dialog/story-text-dialog.component';
-import type { StoryTextData } from '../story-text-dialog/story-text-dialog.component';
+import type { StoryTextData, StoryTextResult, StoryLine } from '../story-text-dialog/story-text-dialog.component';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
@@ -172,6 +176,10 @@ interface BoardRow {
                 <div class="wrongness-note" role="note">
                     <span class="pin" aria-hidden="true">📌</span>
                     <span class="note-body">{{ note }}</span>
+                    @if (wrongnessCancellationReady()) {
+                        <button type="button" class="pmd-button" [disabled]="wrongnessReadRequested()"
+                            (click)="readWrongness()">{{ t('story.act1.wrongness1.talk') }}</button>
+                    }
                 </div>
                 }
                 <!-- Generic notices (doc 13 §7 / doc 14 P1 #5): pinned text,
@@ -827,6 +835,10 @@ export class BulletinBoardDialogComponent {
 
     /** A1-8 wrongness posting text (null = no note this open). */
     protected readonly wrongnessNote = signal<string | null>(null);
+    protected readonly wrongnessCancellationReady = signal(false);
+    protected readonly wrongnessReadRequested = signal(false);
+    private readonly sceneService = inject(SceneService);
+    private readonly environmentInjector = inject(EnvironmentInjector);
 
     /** Standing Trade Post notice (doc 24 §5) — keyed, unlike the legacy rows. */
     protected readonly postNotice = String(
@@ -905,6 +917,103 @@ export class BulletinBoardDialogComponent {
         EventBus.emit(AppEvents.OPEN_EXPEDITION_REVIEW, {});
     }
 
+    /** Captures the actual scene visit and local save/account, without stamping a cast. */
+    private captureWrongnessVisit() {
+        const scene = this.sceneService.getCurrentScene();
+        if (!scene || !('debugLifecycleVisit' in scene) || typeof scene.debugLifecycleVisit !== 'number') return null;
+        const visit = scene.debugLifecycleVisit;
+        const events = scene.events;
+        const account = this.auth.accountVersion;
+        const signedIn = this.auth.isSignedIn();
+        const generation = this.db.saveGeneration;
+        const owns = () => this.sceneService.getCurrentScene() === scene && scene.events === events && scene.scene.isActive() &&
+            'debugLifecycleVisit' in scene && scene.debugLifecycleVisit === visit &&
+            this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn && this.db.saveGeneration === generation;
+        return { scene, events, owns };
+    }
+
+    /** Optional, explicitly requested Partner response; never a template/render side effect. */
+    protected async readWrongness(): Promise<void> {
+        if (!this.wrongnessCancellationReady() || this.wrongnessReadRequested() || this.closed() || this.destroyRef.destroyed) return;
+        this.wrongnessReadRequested.set(true);
+        const visit = this.captureWrongnessVisit();
+        if (!visit || !visit.owns()) return;
+        let handedOff = false;
+        let retired = false;
+        let response: DialogRef<StoryTextResult, StoryTextDialogComponent> | undefined;
+        let responseOpen = false;
+        let epochObserver: EffectRef | undefined;
+        let sceneChanges: Subscription | undefined;
+        let responseClose: Subscription | undefined;
+        let releaseDestroy: (() => void) | undefined;
+        const owns = () => !retired && visit.owns() &&
+            (handedOff || (!this.closed() && !this.destroyRef.destroyed));
+        const retire = () => {
+            const firstRetirement = !retired;
+            retired = true;
+            // Close only this response: a replacement dialog never belongs to us.
+            if (firstRetirement && responseOpen) response?.close();
+            visit.events.off('shutdown', retire);
+            visit.events.off('destroy', retire);
+            sceneChanges?.unsubscribe(); sceneChanges = undefined;
+            responseClose?.unsubscribe(); responseClose = undefined;
+            epochObserver?.destroy(); epochObserver = undefined;
+            releaseDestroy?.(); releaseDestroy = undefined;
+        };
+        visit.events.once('shutdown', retire);
+        visit.events.once('destroy', retire);
+        sceneChanges = this.sceneService.getSceneChanges().subscribe(() => { if (!owns()) retire(); });
+        releaseDestroy = this.destroyRef.onDestroy(() => { if (!handedOff) retire(); });
+        // The root-owned observer survives ONLY the deliberate board-to-story handoff.
+        // Real save/account epochs invalidate it; finally always disposes it.
+        epochObserver = effect(() => { if (!owns()) retire(); }, {
+            injector: this.environmentInjector, manualCleanup: true,
+        });
+        try {
+            if (!owns()) return;
+            const collections = await this.db.collections();
+            if (!owns()) return;
+            // getProfile can create a fresh profile. This optional reaction reads only
+            // an existing anchor and never calls cast(), which may backfill one.
+            const document = await collections.pmdProfile.findOne('main').exec();
+            if (!owns() || !document) return;
+            const partnerId = document.toJSON().partnerRosterId;
+            if (!partnerId) return;
+            const roster = await this.save.getRoster();
+            if (!owns()) return;
+            const partner = roster.find(entry => entry.id === partnerId);
+            if (!partner) return;
+            const speaker = { dexNo: partner.dexNo, name: this.storyState.speciesName(partner.species) };
+            const lines: StoryLine[] = [
+                { text: String(this.trans.instant('story.act1.wrongness1.partner.1')),
+                    speaker: { ...speaker, emotion: 'Worried' } },
+                { text: String(this.trans.instant('story.act1.wrongness1.partner.2')),
+                    speaker: { ...speaker, emotion: 'Normal' } },
+            ];
+            if (!owns()) return;
+            // Subscribe before close: CDK destroys the component BEFORE closed emits.
+            const boardClosed = firstValueFrom(this.dialogRef.closed);
+            handedOff = true;
+            this.dialogRef.close();
+            await boardClosed;
+            if (!owns() || this.dialogService.hasOpenDialogs()) return;
+            const opened = this.dialogService.open<StoryTextDialogComponent, StoryTextData, StoryTextResult>(
+                StoryTextDialogComponent, { data: { lines }, disableClose: true,
+                    backdropClass: 'cdk-overlay-transparent-backdrop' });
+            response = opened;
+            responseOpen = true;
+            responseClose = opened.closed.subscribe(() => { responseOpen = false; });
+            const finished = firstValueFrom(opened.closed);
+            // A synchronous allocation callback can retire the scene while opening.
+            if (!owns()) opened.close();
+            await finished;
+        } catch (error) {
+            this.crashReports.reportRejection('board/wrongness-partner')(error);
+        } finally {
+            retire();
+        }
+    }
+
     /**
      * A1-8 (doc 15): the board learns to lie. After dungeon 6 unlocks, one
      * board visit shows an escort-home request; the NEXT visit shows its
@@ -918,10 +1027,14 @@ export class BulletinBoardDialogComponent {
      * and says so, so the board stays its authority.
      */
     private async initWrongness(): Promise<void> {
-        if (this.progress.highestUnlockedIndex() < 6) return;
-        const { due } = await this.storyDirector.moment({ kind: 'station', where: 'board' });
+        const visit = this.captureWrongnessVisit();
+        const owns = () => visit !== null && visit.owns() && !this.closed() && !this.destroyRef.destroyed;
+        if (!owns() || this.progress.highestUnlockedIndex() < 6) return;
+        const { due } = await this.storyDirector.moment({ kind: 'station', where: 'board' }, owns);
+        if (!owns()) return;
         const home = due?.delivery === 'home' ? due : null;
         const beat = home?.beat.id ?? (await this.wrongnessBeatWithoutDirector());
+        if (!owns()) return;
         switch (beat) {
             case 'act1.wrongness-posted':
                 this.wrongnessNote.set(this.trans.instant('story.act1.wrongness1.post'));
@@ -932,8 +1045,9 @@ export class BulletinBoardDialogComponent {
             default:
                 return;
         }
-        if (home?.beat.id === beat) await this.storyDirector.played(home);
-        else await this.storyState.markBeat(beat);
+        if (home?.beat.id === beat) await this.storyDirector.played(home, owns);
+        else await this.storyState.markBeat(beat, owns);
+        if (owns() && beat === 'act1.wrongness-1') this.wrongnessCancellationReady.set(true);
     }
 
     /**
