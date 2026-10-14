@@ -487,7 +487,19 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 - **Scoped runs while iterating, ONE full suite at the end.** `pnpm run
   test:dir <dir>` is plain vitest on `vitest.dir.config.ts`; `ng test
   --include <dir>` is not a cheap scoped run, because the builder type-checks
-  and AOT-compiles the WHOLE spec program before vitest sees a file. Measured
+  and AOT-compiles the WHOLE spec program before vitest sees a file. When a
+  directory-scoped Angular AOT run is needed, carry the full test script's
+  4 GiB heap allowance explicitly:
+
+  ```bash
+  NODE_OPTIONS=--max-old-space-size=4096 pnpm exec ng test --watch=false --include='src/app/features/**/*.spec.ts'
+  ```
+
+  A bare `ng test` does not inherit the heap flag from `pnpm run test` and
+  can exhaust Node's default heap while compiling the spec program. Prefer
+  `pnpm run test:dir <dir>` during iteration; keep the include directory-scoped
+  for Angular AOT checks, since a single-spec include changes the compiler's
+  input and can report misleading template errors (see below). Measured
   2026-10-12 on the fleet box (4-CPU quota):
 
   | scope | `ng test --include` | `test:dir` cold | `test:dir` warm |
@@ -620,11 +632,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   were deleted on 2026-09-22; every one had been raised by somebody whose
   spec went red. A spec that cannot finish in 90s is a bug to file. The one
   escape hatch is `test.slow()` (×3) with a comment naming why, and today
-  eight tests have it: `garden-breeding` (both), `landing-round-trip`,
+  nine tests have it: `garden-breeding` (both), `landing-round-trip`,
   `move-wheel`'s size probe, `restaurant`, `secondary-terrain`,
-  `turn-pacing-probe`, `weather-overlay`. Each boots more than once, waits
-  on a day roll, or (the restaurant) runs a one-minute shift on the real
-  clock.
+  `story-act1`'s beach cold open, `turn-pacing-probe`, `weather-overlay`.
+  Each boots more than once, waits on a day roll, reads a whole story scene
+  through the real box (the cold open), or (the restaurant) runs a
+  one-minute shift on the real clock.
 - No e2e spec asserts wall-clock. `turn-pacing-probe.spec.ts` used to
   (`rounds.max < 2000`) and failed on `main` whenever the box was busy;
   it now asserts the engine's own stall tally (`awaitAnimation` counts the
