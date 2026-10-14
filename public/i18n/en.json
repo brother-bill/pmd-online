@@ -3710,6 +3710,14 @@
                     "kept": "Sudowoodo: “Staying put, then. Sensible. I never move either.”",
                     "moved": "Sudowoodo: “Moved! Mind the step — it is {{ground}} now.”"
                 },
+                "groups": {
+                    "camps": "Camps",
+                    "zones": "Home zones"
+                },
+                "safari": {
+                    "name": "Safari",
+                    "blurb": "Open grass beneath spreading acacias, with pale rocks and a wide sky."
+                },
                 "forest": {
                     "name": "Forest Clearing",
                     "blurb": "A torch-lit clearing walled by conifers. Sheltered, quiet, and all lawn — the roomiest ground on offer."

@@ -1,3 +1,4 @@
+import SAFARI from '../../../../../public/maps/zone-safari.json';
 import { describe, expect, it } from 'vitest';
 import NORTH from '../../../../../public/maps/north.json';
 import SOUTH from '../../../../../public/maps/south.json';
@@ -18,7 +19,7 @@ import {
     type TiledMapJson,
 } from './district-map';
 import { belowTextureKey, mountDistrictMap, type DistrictDescriptor } from './district-descriptor';
-import { TERRAINS, type TerrainId } from '../../../shared/config/terrain-registry';
+import { CAMPS, HOME_ZONES, TERRAINS, type TerrainId } from '../../../shared/config/terrain-registry';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import { PIER_DECK, SOUTH_DESCRIPTOR, SOUTH_STATIONS, pierPlankFrame } from './landing-stations';
 import { HUB_DESCRIPTOR, SQUARE_ROADS } from '../hub-world/square-stations';
@@ -326,8 +327,9 @@ const TILE_DESCRIPTOR: DistrictDescriptor = {
     exits: {},
 };
 
-/** The seven camps' committed maps, by terrain id. */
+/** Committed home maps, by terrain id. */
 const CAMP_MAPS: Record<TerrainId, unknown> = {
+    safari: SAFARI,
     forest: FOREST,
     canyon: CANYON,
     cliff: CLIFF,
@@ -344,17 +346,20 @@ const CAMP_MAPS: Record<TerrainId, unknown> = {
  * the one at zoom 4. Under a zoomed camera on a device-pixel canvas the tile
  * edges fell between device pixels and showed as white hairlines, and the
  * extra zoom made it look blurrier and closer than the rest of town. Both are
- * held here: every outdoor map is ONE painting at 1:1, and they all share one
- * integer zoom, so walking from one into the next never changes the scale.
+ * held here: every outdoor map is ONE painting at 1:1. Town and camps
+ * share zoom 3; native-resolution home zones keep their zone zoom of 4.
  */
-const OUTDOOR_MAPS: readonly (readonly [string, DistrictDescriptor, unknown])[] = [
+const TOWN_MAPS: readonly (readonly [string, DistrictDescriptor, unknown])[] = [
     ['square', HUB_DESCRIPTOR, SQUARE],
     ['north', NORTH_DESCRIPTOR, NORTH],
     ['south', SOUTH_DESCRIPTOR, SOUTH],
-    ...TERRAINS.map(terrain => [`camp ${terrain.id}`, terrain.descriptor, CAMP_MAPS[terrain.id]] as const),
+    ...CAMPS.map(terrain => [`camp ${terrain.id}`, terrain.descriptor, CAMP_MAPS[terrain.id]] as const),
 ];
 
-describe('every outdoor map is one painting at the town zoom (#1887)', () => {
+const ZONE_MAPS = HOME_ZONES.map(terrain => [`zone ${terrain.id}`, terrain.descriptor, CAMP_MAPS[terrain.id]] as const);
+const OUTDOOR_MAPS = [...TOWN_MAPS, ...ZONE_MAPS];
+
+describe('outdoor paintings preserve town and zone zooms (#1887)', () => {
     it.each(OUTDOOR_MAPS)('%s mounts its painting and no tile layers', (_name, descriptor, json) => {
         expect(json, `${descriptor.mapJson} is not imported here`).toBeDefined();
         const textures = fakeTextures();
@@ -377,12 +382,14 @@ describe('every outdoor map is one painting at the town zoom (#1887)', () => {
         });
     });
 
-    it('every outdoor map shares one integer zoom', () => {
-        const zooms = [...new Set(OUTDOOR_MAPS.map(([, descriptor]) => descriptor.zoom))];
+    it('town maps and camps share zoom 3, while home zones use zoom 4', () => {
+        const zooms = [...new Set(TOWN_MAPS.map(([, descriptor]) => descriptor.zoom))];
         expect(zooms, 'outdoor maps disagree on the camera zoom').toHaveLength(1);
         // An integer zoom puts every texel on a whole number of CSS px.
         expect(Number.isInteger(zooms[0])).toBe(true);
+        expect(zooms).toEqual([3]);
         expect(OUTDOOR_MAPS.length).toBe(3 + TERRAINS.length);
+        for (const [, descriptor] of ZONE_MAPS) expect(descriptor.zoom).toBe(4);
     });
 });
 
