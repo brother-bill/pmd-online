@@ -323,3 +323,35 @@ export function keepLabelOnMap(
  * scenes share the one copy; every district still reaches it by this name.
  */
 export { fadeCameraOut as fadeCameraToBlack } from '../base/camera-fade';
+
+/**
+ * Fit a narrow native painting without scaling its sprites, bodies or HUD.
+ * Runs only on scene entry and ScaleManager resize; a story camera keeps its
+ * multiplier over the base zoom. The visit owns and retires this listener.
+ */
+export function installDistrictViewportFit(
+    scene: Phaser.Scene,
+    authoredZoom: number,
+    mapWidth: number,
+    onBaseZoom: (zoom: number) => void,
+): () => void {
+    const camera = scene.cameras.main;
+    let baseZoom = authoredZoom;
+    let retired = false;
+    const resize = (): void => {
+        if (retired || mapWidth <= 0) return;
+        const next = Math.max(authoredZoom, Math.ceil(camera.width / mapWidth));
+        if (next === baseZoom) return;
+        const multiplier = camera.zoom / baseZoom;
+        baseZoom = next;
+        camera.setZoom(next * multiplier);
+        onBaseZoom(next);
+    };
+    resize();
+    scene.scale.on('resize', resize);
+    return () => {
+        if (retired) return;
+        retired = true;
+        scene.scale.off('resize', resize);
+    };
+}

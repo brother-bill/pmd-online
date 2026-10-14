@@ -96,6 +96,24 @@ const TO_THE_OPENING: readonly Leg[] = [
 
 
 
+/** Actual canvas/camera geometry, plus a retained screenshot for visual review. */
+async function expectSouthViewportFit(page: Page, label: string): Promise<void> {
+    await expect(async () => {
+        const camera = await page.evaluate(() => (window as any).__pmdTestApi.cameraBounds());
+        const zoom = await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom());
+        expect(camera.width).toBe(504);
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.cameraEffects().fading)).toBe(false);
+        expect(zoom).toBe(Math.max(3, Math.ceil(camera.viewWidth / camera.width)));
+        expect(camera.width * zoom).toBeGreaterThanOrEqual(camera.viewWidth);
+        const canvas = await page.locator('#game-container > canvas').boundingBox();
+        const container = await page.locator('#game-container').boundingBox();
+        expect(canvas).not.toBeNull(); expect(container).not.toBeNull();
+        expect(canvas!.width).toBeCloseTo(container!.width, 0);
+        expect(canvas!.height).toBeCloseTo(container!.height, 0);
+    }).toPass({ timeout: 15_000 });
+    await test.info().attach(`South viewport ${label}`, { body: await page.screenshot(), contentType: 'image/png' });
+}
+
 function currentScene(page: Page): Promise<string | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
 }
@@ -160,8 +178,17 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
             expect(Math.abs(pos!.x - SPAWN_NORTH.x)).toBeLessThan(48);
             expect(Math.abs(pos!.y - SPAWN_NORTH.y)).toBeLessThan(48);
         }).toPass({ timeout: 30_000 });
-        // Districts render at zoom 3 (doc 32 §2).
-        expect(await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom())).toBe(3);
+        await waitForPlayerControl(page, 30_000);
+        const originalViewport = page.viewportSize();
+        await expectSouthViewportFit(page, 'entry');
+        const beforeResize = await playerPos(page);
+        for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+            await page.setViewportSize(viewport);
+            await expectSouthViewportFit(page, `${viewport.width}x${viewport.height}`);
+            expect(await playerPos(page)).toEqual(beforeResize);
+        }
+        if (originalViewport) await page.setViewportSize(originalViewport);
+        await expectSouthViewportFit(page, 'restored');
 
         // The map's own anchors reached the scene — station points off
         // `south.json`, not the table's fallbacks.
@@ -215,6 +242,8 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
             expect(live.prompt).toBe('pond');
         }).toPass({ timeout: 15_000 });
 
+        await expectSouthViewportFit(page, 'Whiscash pier');
+
         // ── cast once ──────────────────────────────────────────────────────
         await page.keyboard.press('KeyE');
         await expect(page.locator('app-pond-overlay')).toBeVisible({ timeout: 30_000 });
@@ -255,5 +284,7 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
                 100,
             );
         }).toPass({ timeout: 30_000 });
+        await waitForPlayerControl(page, 30_000);
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom())).toBe(3);
     });
 });

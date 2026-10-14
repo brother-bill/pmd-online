@@ -187,15 +187,27 @@ function followRenderScale(
     if (!events || typeof label.once !== 'function') return;
     const onScale = (...args: unknown[]): void => {
         if (!label.active) return;
-        const next = worldTextRaster(state.zoom, state.sizeWorldPx, args[0] as RenderScale);
-        const kx = label.scaleX / state.raster.scale;
-        const ky = label.scaleY / state.raster.scaleY;
-        if (label.style.resolution !== next.resolution) label.setResolution(next.resolution);
-        label.setScale(next.scale * kx, next.scaleY * ky);
-        state.raster = next;
+        applyWorldTextRaster(label, state, args[0] as RenderScale);
     };
     events.on(RENDER_SCALE_CHANGED, onScale);
     label.once('destroy', () => events.off(RENDER_SCALE_CHANGED, onScale));
+}
+
+/** Re-raster at a new base world zoom, preserving an authored pulse/scale. */
+export function refreshWorldTextZoom(label: Phaser.GameObjects.Text, zoom: number, game: unknown): void {
+    const state = worldTextStates.get(label);
+    if (!state || !label.active || state.zoom === zoom) return;
+    state.zoom = zoom;
+    applyWorldTextRaster(label, state, renderScaleOf(game));
+}
+
+function applyWorldTextRaster(label: Phaser.GameObjects.Text, state: WorldTextState, scale: RenderScale): void {
+    const next = worldTextRaster(state.zoom, state.sizeWorldPx, scale);
+    const kx = label.scaleX / state.raster.scale;
+    const ky = label.scaleY / state.raster.scaleY;
+    if (label.style.resolution !== next.resolution) label.setResolution(next.resolution);
+    label.setScale(next.scale * kx, next.scaleY * ky);
+    state.raster = next;
 }
 
 /**
