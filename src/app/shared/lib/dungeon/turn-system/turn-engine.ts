@@ -4303,6 +4303,15 @@ export class TurnEngine implements TurnEngineContext {
 
     /** No-XP mode (the Marowak Dojo). Off by default — a run always levels. */
     private xpDisabled = false;
+    /** Authored story-floor reward level; never changes combat stats or moves. */
+    private experienceYieldLevel?: number;
+
+    setExperienceYieldLevel(level: number | undefined): void {
+        if (level !== undefined && (!Number.isInteger(level) || level < 1 || level > 100)) {
+            throw new Error('Experience yield level must be an integer from 1 to 100');
+        }
+        this.experienceYieldLevel = level;
+    }
     /** No-belly mode (the Marowak Dojo). Off by default. */
     private bellyDisabled = false;
 
@@ -6625,7 +6634,7 @@ export class TurnEngine implements TurnEngineContext {
             if (member.stats.hp <= 0) continue;
             if (member.isRemotePeer) continue; // teammates earn XP on their own client
             // Scaled per recipient: each member's own level damps/boosts the yield.
-            const total = xpYield(bst, defeated.level, member.stats.level);
+            const total = xpYield(bst, this.experienceYieldLevel ?? defeated.level, member.stats.level);
             // Exp. Go-Getter (×1.5) / Exp. Elite (×2) IQ skills boost the yield.
             const isKillersShare = killerId === null ? member.isPlayer === true : member.id === killerId;
             const gained = Math.max(

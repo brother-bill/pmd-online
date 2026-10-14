@@ -57,15 +57,16 @@ describe('Articuno’s first encounter', () => {
     it('the runtime commits the first visit as a clear without spawning combat bosses', async () => {
         const h = harness();
         const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
+            scene: { isActive: () => true },
             buildBossCutsceneCtx: vi.fn(async () => h.ctx),
             bossEncounterFor: vi.fn(async () => ({
                 script: bossEncounterScript('frosty-forest', 'first', { storyGuardian: true }), visit: 'first',
             })),
             bossVisit: Promise.resolve('first'), isStoryGuardianRun: () => true,
-            run: { dungeon: () => ({ id: 'frosty-forest' }) },
+            run: { dungeon: () => ({ id: 'frosty-forest' }), runInstanceId: () => 'articuno-test-run' },
             turnEngine: { stop: vi.fn(), setEnemies: vi.fn() },
             dungeonTurnStore: { addMessage: vi.fn(), setEndReason: vi.fn(), setCutsceneActive: vi.fn() },
-            session: { updateLocalStatus: vi.fn() },
+            session: { isActive: () => false, updateLocalStatus: vi.fn() },
             preloadCutscenePortraits: vi.fn(), openBossScene: vi.fn(), closeBossScene: vi.fn(),
             refreshLeaderSwitchLock: vi.fn(), bossFlankCount: () => 0,
             resyncPlayerGrid: vi.fn(), settleBossFormation: vi.fn(),
