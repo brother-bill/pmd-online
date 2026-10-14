@@ -179,6 +179,19 @@ export class Home3dScene {
         return new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
     }
 
+    /** Retired rooms settle false; only the current room may finish the current visit. */
+    isReady(): boolean { return !this.disposed && this.room.isReady; }
+
+    async whenReady(): Promise<boolean> {
+        while (!this.disposed) {
+            const room = this.room;
+            const success = await room.ready;
+            if (this.disposed) return false;
+            if (room === this.room) return success;
+        }
+        return false;
+    }
+
     start(): void {
         if (this.raf || this.disposed) return;
         this.lastMs = performance.now();
