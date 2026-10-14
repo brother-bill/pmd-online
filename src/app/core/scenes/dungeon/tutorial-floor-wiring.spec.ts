@@ -53,7 +53,7 @@ function fixture() {
             turnNumber: () => turn, phase: () => phase,
             groundMenuOpen: () => false, moveWheelOpen: () => false,
             belly: () => 100, maxBelly: () => 100, floorNumber: () => 1,
-            endDungeon: vi.fn(),
+            endDungeon: vi.fn(), setCutsceneActive: vi.fn(),
         },
         playerAdapter: { position: { x: 0, y: 0 }, stats: { level: 5, hp: 20, maxHp: 20 } },
         roomIndexAt: () => 1,
