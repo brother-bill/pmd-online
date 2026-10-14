@@ -64,7 +64,6 @@ import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
 import { getStoryQuest } from '../../../shared/config/story-quests';
-import type { DungeonMissionPlan } from '../../../shared/lib/missions/run-missions';
 import {
     REGISTERED_LABEL_KEY,
     REGISTERED_SEAL_EMOJI,
@@ -2561,15 +2560,7 @@ export class HubWorldScene extends DistrictScene {
      * (the rejoin logs it as its outcome, doc 52 §4).
      */
     private async followPartyRun(
-        payload: {
-            dungeonId: string;
-            runSeed: number;
-            floor?: number;
-            missions?: Mission[];
-            missionPlan?: DungeonMissionPlan;
-            raidWeekKey?: string;
-            hostFirstClear?: true;
-        },
+        payload: RunStartPayload,
         /**
          * The party is ALREADY down there (a whereabouts answer), as opposed
          * to setting off now (a live `runStart`). Carried rather than
