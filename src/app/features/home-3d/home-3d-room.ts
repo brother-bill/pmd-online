@@ -1,3 +1,4 @@
+import { GROUND_TIMBER } from '../../shared/lib/home/yard-ground';
 import type { YardRect } from '../../shared/lib/home/yard-ground';
 import { home3dBoxPixels, home3dBoxTexture, home3dFiveFaceBoxGeometry } from './home-3d-box';
 import * as THREE from 'three';
@@ -225,6 +226,13 @@ export class Home3dRoom {
     /** The pieces drawn see-through (`setSeeThrough`), by instance id. */
     private readonly seeThrough = new Set<string>();
     private disposed = false;
+    private supportDeadline: ReturnType<typeof setTimeout> | null = null;
+    private supportFailed = false;
+    private readySuccess = false;
+    get isReady(): boolean { return !this.disposed && this.readySuccess; }
+    private settleReady!: (success: boolean) => void;
+    /** Required traversal art, unlike optional furniture, cannot use a flat fallback. */
+    readonly ready = new Promise<boolean>(resolve => { this.settleReady = success => { this.readySuccess = success; resolve(success); }; });
 
     constructor(
         readonly shell: Home3dShell,
@@ -242,6 +250,7 @@ export class Home3dRoom {
             this.buildWalls(art.wall, art.trim);
         }
         this.sync(pieces);
+        if (!shell.outdoors || !art.yard?.supports?.length) this.settleReady(true);
     }
 
     counts(): Home3dRoomCounts {
@@ -377,6 +386,9 @@ export class Home3dRoom {
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
+        this.settleReady(false);
+        if (this.supportDeadline !== null) clearTimeout(this.supportDeadline);
+        this.supportDeadline = null;
         disposeObject(this.group);
         for (const texture of this.repeats) texture.dispose();
         this.repeats.length = 0;
@@ -403,28 +415,61 @@ export class Home3dRoom {
             this.paint(material, yard.ground, 1, 1);
         }
         const supportLoads: Promise<boolean>[] = [];
-        if (yard?.supports?.length) this.group.visible = false;
-        for (const tile of yard?.supports ?? []) {
+        const supports = yard?.supports ?? [];
+        if (supports.length) this.group.visible = false;
+        // Validate the full native source before any clipped fragments can grant readiness.
+        const native = new Map<string, Promise<ReturnType<typeof home3dBoxPixels> | null>>();
+        const failSupport = () => {
+            if (this.disposed || this.supportFailed) return;
+            this.supportFailed = true;
+            this.group.visible = false;
+            this.settleReady(false);
+            yard?.onSupportFailure?.();
+        };
+        if (supports.length) this.supportDeadline = setTimeout(failSupport, BALANCE.cutsceneBeatDeadlineMs);
+        for (const tile of supports) {
+            if (!native.has(tile.art.image)) native.set(tile.art.image, Promise.resolve().then(() =>
+                this.textures.load({ ...tile.art, region: null })).then(texture => {
+                if (this.disposed || this.supportFailed || tile.art.image !== GROUND_TIMBER.image) return null;
+                const pixels = home3dBoxPixels(texture);
+                return pixels.width === GROUND_TIMBER.repeat && pixels.height === GROUND_TIMBER.repeat &&
+                    pixels.data.length === GROUND_TIMBER.repeat ** 2 * 4 &&
+                    pixels.data.every((value, index) => index % 4 !== 3 || value === 255) ? pixels : null;
+            }).catch(() => null));
             const rect = home3dYardShell(grid, { region: tile.at, at: tile.at }, null).ground!;
             const material = new THREE.MeshLambertMaterial({ color: 0xffffff });
             const mesh = this.groundPlane('home-3d-yard-support', rect, (HOME_3D.yardDecalLift.ground + HOME_3D.yardDecalLift.veil) / 2, material);
             mesh.visible = false;
             this.group.add(mesh);
-            // Native tile crops already share the world's repeat/phase; never scale to a cell.
-            supportLoads.push(this.textures.load(tile.art).then(texture => {
-                if (this.disposed) return false;
+            supportLoads.push(native.get(tile.art.image)!.then(async valid => {
+                const region = tile.art.region;
+                if (!valid || this.disposed || this.supportFailed || !region ||
+                    ![region.x, region.y, region.w, region.h].every(Number.isSafeInteger) ||
+                    region.x < 0 || region.y < 0 || region.w <= 0 || region.h <= 0 ||
+                    region.x + region.w > GROUND_TIMBER.repeat || region.y + region.h > GROUND_TIMBER.repeat ||
+                    region.w !== tile.at.w || region.h !== tile.at.h) return false;
+                const texture = await this.textures.load(tile.art);
+                if (this.disposed || this.supportFailed) return false;
+                const pixels = home3dBoxPixels(texture);
+                if (pixels.width !== region.w || pixels.height !== region.h || pixels.data.length !== region.w * region.h * 4 ||
+                    !pixels.data.every((value, index) => index % 4 !== 3 || value === 255)) return false;
+                for (let y = 0; y < region.h; y++) for (let x = 0; x < region.w; x++) for (let channel = 0; channel < 4; channel++) {
+                    if (pixels.data[(y * region.w + x) * 4 + channel] !==
+                        valid.data[((region.y + y) * valid.width + region.x + x) * 4 + channel]) return false;
+                }
                 material.map = texture;
                 material.needsUpdate = true;
                 mesh.visible = true;
                 return true;
-            }, () => {
-                return false;
-            }));
+            }).catch(() => false));
         }
         if (supportLoads.length) void Promise.all(supportLoads).then(results => {
-            if (this.disposed) return;
-            this.group.visible = results.every(Boolean);
-            if (!this.group.visible) yard?.onSupportFailure?.();
+            if (this.disposed || this.supportFailed) return;
+            if (this.supportDeadline !== null) clearTimeout(this.supportDeadline);
+            this.supportDeadline = null;
+            if (!results.every(Boolean)) { failSupport(); return; }
+            this.group.visible = true;
+            this.settleReady(true);
         });
         const veil = BALANCE.homeYard.veil;
         for (const band of shell.bands) {

@@ -1,4 +1,4 @@
-import { readGroundSurfaces } from './district-ground-surfaces';
+import { readGroundSurfaces, supportableWaterIndices } from './district-ground-surfaces';
 import type { GroundSurface } from './district-ground-surfaces';
 /**
  * Reading an outdoor map (doc 32 §2, H1).
@@ -143,6 +143,10 @@ export interface DistrictMapData {
     /** Raw obstacles, unchanged even when authored supports cover them. */
     rawColliders: readonly ColliderSpec[];
     groundSurfaces: readonly GroundSurface[];
+    /** Indices into immutable raw geometry; old obstacle bytes stay unchanged. */
+    supportableWater: readonly number[];
+    /** This visit's successfully mounted supports, empty after retirement. */
+    activeGroundSurfaces: readonly GroundSurface[];
     /** Effective traversal AND placement geometry; raw until supports render. */
     colliders: ColliderSpec[];
     /** Exit rects by name, e.g. 'hub' / 'north_exit'. */
@@ -470,6 +474,8 @@ export function readDistrictMap(json: TiledMapJson): DistrictMapData {
         tileLayers: json.layers.filter(layer => layer.type === 'tilelayer').map(layer => layer.name),
         rawColliders,
         groundSurfaces: readGroundSurfaces(json),
+        supportableWater: supportableWaterIndices(json),
+        activeGroundSurfaces: Object.freeze([]),
         colliders: rawColliders.map(collider => ({ ...collider })),
         exits: exitRectsFrom(objectLayer(json, 'Exits')),
         stations: objectsFrom(objectLayer(json, 'Stations')),

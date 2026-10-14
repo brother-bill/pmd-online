@@ -18,7 +18,7 @@ afterEach(() => vi.restoreAllMocks());
 const json: TiledMapJson = {
     width: 60, height: 42, tilewidth: 8, tileheight: 8,
     layers: [
-        { name: 'obstacles', type: 'objectgroup', objects: [{ x: 0, y: 0, width: 480, height: 336 }] },
+        { name: 'obstacles', type: 'objectgroup', objects: [{ x: 0, y: 0, width: 480, height: 336, properties: { ground: 'supportable-water' } }] },
         { name: 'Ground Surfaces', type: 'objectgroup', objects: [
             { x: 152, y: 184, width: 128, height: 144, properties: { style: 'wood-deck', sheet: GROUND_TIMBER.sheet } },
         ] },
@@ -80,14 +80,18 @@ describe('native support display and collision agreement', () => {
         renderer.destroy();
     });
     it('mounts the actual district with effective traversal only after display succeeds', () => {
-        for (const missing of [false, true]) {
-            const f = fixture({ missing });
+        for (const options of [{}, { missing: true }, { failAt: 2 }]) {
+            const missing = 'missing' in options || 'failAt' in options;
+            const f = fixture(options);
             const mounted = mountDistrictMap(f.scene, { key: 'support-test', mapJson: 'unused.json', zoom: 3, bgm: '',
                 presence: 'plot', spawnDefault: { x: 264, y: 296 }, exits: { hub: { to: Scenes.HubWorld, spawnOnArrival: 'plot', rect: { x: 288, y: 280, w: 8, h: 32 } } } }, json);
-            expect(mounted.data.colliders).toEqual(supportedGroundColliders(mounted.data.rawColliders, missing ? [] : mounted.data.groundSurfaces));
+            expect(mounted.data.colliders).toEqual(supportedGroundColliders(mounted.data.rawColliders, missing ? [] : mounted.data.groundSurfaces, mounted.data.supportableWater));
             expect(f.world.setBounds).toHaveBeenCalledWith(0, 0, 480, 336);
             expect(mounted.data.rawColliders).toEqual([{ kind: 'rect', x: 0, y: 0, w: 480, h: 336 }]);
+            expect(mounted.data.activeGroundSurfaces).toEqual(missing ? [] : mounted.data.groundSurfaces);
             f.events.emit('shutdown');
+            expect(mounted.data.activeGroundSurfaces).toEqual([]);
+            expect(mounted.data.colliders).toEqual(mounted.data.rawColliders);
         }
     });
     it('never touches a legacy map texture when there are no supports', () => {

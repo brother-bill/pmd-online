@@ -37,7 +37,7 @@ registerHooks({
 await import(new URL('./ts-extension-resolver.mjs', import.meta.url).href);
 const { collidersFrom, edgeFacing, exitRectsFrom, objectsFrom, readDistrictMap } =
     await import('../src/app/core/scenes/district/district-map.ts');
-const { supportedGroundColliders } = await import('../src/app/core/scenes/district/district-ground-surfaces.ts');
+const { safeGroundSurfaces, supportedGroundColliders } = await import('../src/app/core/scenes/district/district-ground-surfaces.ts');
 
 /**
  * Where each map's JSON lives. Every one of them is in-repo since W1 brought
@@ -104,7 +104,7 @@ if (!obstacles || (!name.startsWith('zone-') && !obstacles.objects?.length)) {
 const data = readDistrictMap(map);
 const rawColliders = collidersFrom(obstacles);
 // Offline fixtures describe successful native rendering. Runtime remains closed on art failure.
-const colliders = supportedGroundColliders(rawColliders, data.groundSurfaces);
+const colliders = supportedGroundColliders(rawColliders, safeGroundSurfaces(rawColliders, data.groundSurfaces, data.supportableWater), data.supportableWater);
 const stations = objectsFrom(layer('Stations')).map(({ name: station, x, y }) => ({
     name: station,
     x,

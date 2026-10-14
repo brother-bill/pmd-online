@@ -1,4 +1,3 @@
-import { groundTimberReady } from '../district/district-ground-surfaces-renderer';
 import { yardGroundSupportTiles } from '../../../shared/lib/home/yard-ground';
 import Phaser from 'phaser';
 import { HomeDeedsService } from '../../services/home/home-deeds.service';
@@ -3124,9 +3123,8 @@ export class PlotScene extends DistrictScene {
     }
 
     private yardSupports(descriptor: DistrictDescriptor) {
-        const entry = this.cache.tilemap.get(districtCacheKey(descriptor)) as { data?: TiledMapJson } | undefined;
-        const surfaces = entry?.data ? readDistrictMap(entry.data).groundSurfaces : [];
-        return surfaces.length && groundTimberReady(this) ? surfaces : [];
+        // A cached texture says nothing about whether this visit mounted its deck.
+        return descriptor.key === this.descriptor.key ? this.map?.activeGroundSurfaces ?? [] : [];
     }
 
     /** The yard pane's ground and structure, for `interior-set.ts`. */

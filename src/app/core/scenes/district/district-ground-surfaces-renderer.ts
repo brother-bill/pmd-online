@@ -41,7 +41,8 @@ export function groundTimberReady(scene: Phaser.Scene): boolean {
 
 /** Owns exactly the displayed patches and their lighting, with idempotent visit cleanup. */
 export class DistrictGroundSurfaces {
-    readonly rendered: readonly GroundSurface[];
+    private readonly mounted: readonly GroundSurface[];
+    get rendered(): readonly GroundSurface[] { return this.dead ? Object.freeze([]) : this.mounted; }
     private readonly images: Phaser.GameObjects.Image[] = [];
     private readonly lights: LightingRegistration[] = [];
     private dead = false;
@@ -69,7 +70,7 @@ export class DistrictGroundSurfaces {
                 this.clear(); rendered.length = 0;
             }
         }
-        this.rendered = Object.freeze(rendered);
+        this.mounted = Object.freeze(rendered);
         scene.events.once('shutdown', this.shutdown);
         scene.events.once('destroy', this.shutdown);
     }

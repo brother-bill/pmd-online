@@ -1,7 +1,9 @@
+import { parseZoneAmbienceSpec } from '../../../shared/lib/zones/zone-ambience-contract';
+import { rasterWaterRegions } from './ambience/water/water-regions';
 import { describe, expect, it } from 'vitest';
 import type { ColliderSpec, MapRect, TiledMapJson, TiledObjectLike } from './district-map';
 import { readDistrictMap } from './district-map';
-import { GROUND_TIMBER, groundSurfaceTiles, groundSupportTiles, readGroundSurfaces, subtractGroundRect, supportedGroundColliders } from './district-ground-surfaces';
+import { GROUND_TIMBER, groundSurfaceTiles, groundSupportTiles, readGroundSurfaces, subtractGroundRect, safeGroundSurfaces, supportedGroundColliders } from './district-ground-surfaces';
 import { HOUSES } from '../../../shared/config/house-registry';
 import { blockedYardCells, yardOrigin } from '../plot/base-ground';
 import { EXTERIOR_ID, exteriorSize, slotCap, validatePlacement, type PlacedItem, type RoomLayout } from '../../../shared/lib/home/placement';
@@ -112,7 +114,7 @@ describe('reference support placement across every house and tier', () => {
     const surfaces = readGroundSurfaces(map());
     // Worst case: the entire native extent is unsafe, apart from authored supports.
     const raw: ColliderSpec[] = [{ kind: 'rect', x: 0, y: 0, w: 480, h: 336 }];
-    const colliders = supportedGroundColliders(raw, surfaces);
+    const colliders = supportedGroundColliders(raw, surfaces, [0]);
     for (const house of [...HOUSES, { ...HOUSES[1], id: 'future-house', footprint: { w: 7, h: 4 } }]) {
         it(`${house.id} retains real placements with tier allowances 4/4/8/8/12`, () => {
             for (let tier = 0; tier < 5; tier++) {
@@ -144,7 +146,7 @@ describe('effective traversal retains native edges', () => {
     it('walks all four directions on the support and east through the connector, while unsupported water stays closed', async () => {
         const { mapReach } = await import('../../../../testing/station-reach');
         const raw: ColliderSpec[] = [{ kind: 'rect', x: 0, y: 0, w: 480, h: 336 }];
-        const colliders = supportedGroundColliders(raw, readGroundSurfaces(map()));
+        const colliders = supportedGroundColliders(raw, readGroundSurfaces(map()), [0]);
         const spawn = { x: 264, y: 296 };
         const reach = mapReach({ mapWidth: 480, mapHeight: 336, colliders }, spawn);
         const centre = { x: 216, y: 256 };
@@ -155,5 +157,46 @@ describe('effective traversal retains native edges', () => {
         expect(reach.walk(spawn, { x: 288, y: 296 }).arrived).toBe(true);
         expect(reach.standable({ x: 312, y: 296 })).toBe(false);
         expect(reach.standable({ x: 144, y: 256 })).toBe(false);
+    });
+});
+
+
+describe('protected scenery never becomes supportable by guesswork', () => {
+    it('only opts explicit unambiguous water rectangles in, preserving legacy raw bytes', () => {
+        const json = map([object(0, 0, 24, 24)]);
+        json.layers.push({ name: 'obstacles', type: 'objectgroup', objects: [
+            { x: 0, y: 0, width: 24, height: 24, properties: { ground: 'supportable-water' } },
+            { x: 30, y: 0, width: 24, height: 24 },
+            { x: 60, y: 0, width: 24, height: 24, properties: { ground: 'protected-solid' } },
+            { x: 90, y: 0, width: 24, height: 24, properties: [{ name: 'ground', value: 'supportable-water' }, { name: 'ground', value: 'protected-solid' }] },
+            { x: 120, y: 0, width: 24, ellipse: true, properties: { ground: 'supportable-water' } },
+        ] });
+        const data = readDistrictMap(json), raw = JSON.stringify(data.rawColliders);
+        expect(data.supportableWater).toEqual([0]);
+        expect(supportedGroundColliders(data.rawColliders, data.groundSurfaces)).toEqual(data.rawColliders);
+        expect(supportedGroundColliders(data.rawColliders, data.groundSurfaces, data.supportableWater)).toEqual(data.rawColliders.slice(1));
+        expect(JSON.stringify(data.rawColliders)).toBe(raw);
+        expect(safeGroundSurfaces(data.rawColliders, data.groundSurfaces, data.supportableWater)).toBe(data.groundSurfaces);
+        for (const x of [30, 60, 90, 120]) expect(safeGroundSurfaces(data.rawColliders, readGroundSurfaces(map([object(x, 0, 24, 24)])), data.supportableWater)).toEqual([]);
+    });
+});
+
+
+describe('mounted supports do not rewrite native water masks', () => {
+    it('retains authored holes, flowing direction and shoreline foam bytes under opaque support', () => {
+        const outline = [{ x: 0, y: 0 }, { x: 24, y: 0 }, { x: 24, y: 24 }, { x: 0, y: 24 }];
+        const holes = [[{ x: 4, y: 4 }, { x: 8, y: 4 }, { x: 8, y: 8 }, { x: 4, y: 8 }]];
+        const water = parseZoneAmbienceSpec({ version: 1, slug: 'river', painting: { width: 24, height: 24 },
+            water: [{ id: 'flow', kind: 'flowing', outline, holes, shoreFoam: true, direction: { x: 1, y: 0 }, speed: 2 }],
+        }, 'river')!;
+        const before = JSON.stringify(water), raster = rasterWaterRegions(water)[0];
+        const json = map([object(0, 0, 24, 24)]);
+        json.layers.push({ name: 'obstacles', type: 'objectgroup', objects: [{ x: 0, y: 0, width: 24, height: 24, properties: { ground: 'supportable-water' } }] });
+        const data = readDistrictMap(json);
+        expect(supportedGroundColliders(data.rawColliders, data.groundSurfaces, data.supportableWater)).toEqual([]);
+        expect(JSON.stringify(water)).toBe(before);
+        const after = rasterWaterRegions(water)[0];
+        expect(after.mask.data).toEqual(raster.mask.data); expect(after.shore).toEqual(raster.shore);
+        expect(after.mask.data[5 * 24 + 5]).toBe(0); expect(after.mask.data[12 * 24 + 12]).toBe(1);
     });
 });

@@ -428,4 +428,34 @@ describe('Home3dViewComponent mount notification', () => {
         expect(keyDown).not.toHaveBeenCalled();
         expect(offerHint).toHaveBeenCalledOnce();
     });
+    it.each([true, false])('holds ready until required scene art resolves %s', async success => {
+        let resolve!: (success: boolean) => void;
+        const pending = new Promise<boolean>(done => { resolve = done; });
+        vi.spyOn(Home3dScene.prototype, 'whenReady').mockReturnValue(pending);
+        const { fixture, offerHint, lost } = view();
+        await render(fixture);
+        expect(offerHint).not.toHaveBeenCalled();
+        resolve(success); await render(fixture);
+        expect(offerHint).toHaveBeenCalledTimes(success ? 1 : 0);
+        expect(lost).toHaveBeenCalledTimes(success ? 0 : 1);
+        if (!success) expect(game.canvas.style.visibility).toBe('visible');
+        fixture.destroy();
+    });
+    it('retired pending scene cannot emit ready for another visit', async () => {
+        let resolve!: (success: boolean) => void;
+        vi.spyOn(Home3dScene.prototype, 'whenReady').mockReturnValue(new Promise(done => { resolve = done; }));
+        const { fixture, offerHint } = view();
+        await render(fixture); fixture.destroy(); resolve(true);
+        await Promise.resolve(); expect(offerHint).not.toHaveBeenCalled();
+    });
+
+    it('required art failure leaves the editor 3D host and restores 2D automatically', async () => {
+        vi.spyOn(Home3dScene.prototype, 'whenReady').mockResolvedValue(false);
+        const { fixture, offerHint } = view(false), leave = vi.fn();
+        fixture.componentInstance.leave.subscribe(leave);
+        await render(fixture);
+        expect(offerHint).not.toHaveBeenCalled(); expect(leave).toHaveBeenCalledOnce();
+        expect(game.canvas.style.visibility).toBe('visible'); fixture.destroy();
+    });
+
 });

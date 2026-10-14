@@ -334,6 +334,7 @@ export class Home3dViewComponent {
         ? CAMERA_BUTTONS.filter(button => WALK_CAMERA_COMMANDS.has(button.command))
         : CAMERA_BUTTONS);
     protected readonly interrupted = signal(false);
+    private requiredArtPending = true;
 
     /** Who was home when the view opened. Read once for the room description; rendered actors come from the live frame. */
     private readonly facts = this.overlay.sceneFacts();
@@ -504,8 +505,14 @@ export class Home3dViewComponent {
             // The surface took focus first so its name was read; the room
             // is where a keyboard player starts from — its keys are the
             // editor's, and they work from here.
-            if (!this.walk()) canvas.focus();
-            if (!this.destroyed && !this.left && this.scene && !this.interrupted()) this.ready.emit();
+            const mounted = this.scene;
+            if (mounted) void mounted.whenReady().then(success => {
+                if (this.destroyed || this.left || this.scene !== mounted || this.interrupted()) return;
+                if (!success) { this.supportFailure(); return; }
+                this.requiredArtPending = false;
+                if (!this.walk()) canvas.focus();
+                this.ready.emit();
+            });
         });
 
         inject(DestroyRef).onDestroy(() => {
@@ -646,7 +653,7 @@ export class Home3dViewComponent {
             shell: home3dYardShell(room, cut, houseArt ? house : null),
             ground: ground && cut ? { kind: 'image', image: ground.image, region: cut.region } : null,
             house: houseArt,
-            onSupportFailure: () => this.interrupt(),
+            onSupportFailure: () => this.supportFailure(),
             supports: (facts?.supports ?? []).map(tile => ({
                 at: tile.at,
                 art: { kind: 'image' as const, image: GROUND_TIMBER.image, region: tile.source },
@@ -658,6 +665,13 @@ export class Home3dViewComponent {
     private surfaceKey(room: RoomLayout): string {
         if (isOutdoorRoom(room)) return JSON.stringify([room.id, room.w, room.h, this.facts?.yard]);
         return JSON.stringify([room.id, room.w, room.h, room.wallpaper ?? null, room.floor ?? null]);
+    }
+
+    private supportFailure(): void {
+        if (this.destroyed || this.left || this.interrupted()) return;
+        this.interrupt();
+        // Walk mode's existing lost-context host restores 2D; the editor uses its leave host.
+        if (!this.walk()) this.close();
     }
 
     /** A lost context: say so, free what is left, and give the game its loop back. */
@@ -809,6 +823,7 @@ export class Home3dViewComponent {
 
     /** Is this surface the thing input is for (no prompt raised over it)? */
     private driving(): boolean {
+        if (this.requiredArtPending || !this.scene?.isReady() || this.interrupted()) return false;
         return this.walk() ? !this.dialogs.hasOpenDialogs() : this.dialogs.drivesInput(this.host.nativeElement);
     }
 

@@ -518,6 +518,7 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
     const drawYardGround = (): void => {
         const tuning = BALANCE.homeYard;
         const art = options.yardGround?.() ?? { ground: null, house: null };
+        if (art.supports?.length && !groundTimberReady(scene)) throw new Error('Required yard timber is unavailable');
         const pane = yardPaneRect(room);
         objects.push(
             scene.add
@@ -662,13 +663,16 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
         );
     };
 
-    draw();
+    const drawOwned = () => {
+        try { draw(); } catch (error) { clear(); throw error; }
+    };
+    drawOwned();
 
     return {
         refresh(next: RoomLayout) {
             room = next;
             clear();
-            draw();
+            drawOwned();
         },
         effects: () => resolveRoomEffects(room),
         destroy: clear,
