@@ -2878,12 +2878,7 @@ export class DungeonScene extends BaseScene {
         // the player must not walk or attack underneath it.
         // Ground menu OR any open DOM dialog OR a focused chat input owns
         // input (doc 10 input worlds): typing never walks the player
-        this.player.isUiCaptured = () =>
-            this.floorEntry.card() !== null ||
-            this.dungeonTurnStore.groundMenuOpen() ||
-            this.dungeonTurnStore.moveWheelOpen() ||
-            this.dialogService.hasOpenDialogs() ||
-            this.chat.inputCaptured();
+        this.player.isUiCaptured = () => this.isDungeonInputCaptured();
         // PMD's run: hold Sprint (Shift / B / pad Ⓑ, remappable in Controls).
         this.player.sprintHeld = pad => this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, pad);
 
@@ -5852,17 +5847,39 @@ export class DungeonScene extends BaseScene {
         await this.initTurnSystem(startX, startY, !midRun);
     }
 
+    private isDungeonInputCaptured(): boolean {
+        return this.floorEntry.card() !== null ||
+            this.dungeonTurnStore.groundMenuOpen() ||
+            this.dungeonTurnStore.moveWheelOpen() ||
+            this.tutorialSpeaking ||
+            this.dialogService.hasOpenDialogs() ||
+            this.chat.inputCaptured();
+    }
+
     /** Authored floor and coach belong to this scene visit, never a worker singleton. */
     private tutorialPlan: TutorialFloorPlan | null = null;
     private tutorialCoach: TutorialCoach | null = null;
     private tutorialObservedTurn: number | null = null;
     private tutorialSpeaking = false;
+    private tutorialCoachAbort?: AbortController;
+
+    /** End only this visit's coach/dialog; an old continuation cannot unlock a new visit. */
+    private clearTutorialCoach(): void {
+        this.tutorialCoachAbort?.abort();
+        this.tutorialCoachAbort = undefined;
+        this.tutorialCoach = null;
+        this.tutorialPlan = null;
+        this.tutorialSpeaking = false;
+        this.tutorialObservedTurn = null;
+    }
 
     tutorialState() {
         return { plan: this.tutorialPlan, firedTips: this.tutorialCoach?.firedTips() ?? [] };
     }
 
     private applyTutorialFloor(tiles: Tile[][], spawn: GridPosition, seed: number): void {
+        this.clearTutorialCoach();
+        this.tutorialCoachAbort = new AbortController();
         const stairs = this.dungeonState.getStairLocations()[0];
         this.tutorialPlan = planTutorialFloor(tiles, spawn, stairs, seed, TUTORIAL_FLOOR);
         this.tutorialCoach = new TutorialCoach();
@@ -5870,15 +5887,14 @@ export class DungeonScene extends BaseScene {
         this.tutorialSpeaking = false;
         // PIGO can leave a guaranteed item even at density zero. Retire
         // generated loot before publishing the authored recipe to the renderer.
-        for (const item of this.dungeonState.getItemLocations()) {
-            this.dungeonState.pickUpItem(item.x, item.y);
-        }
+        this.dungeonState.clearFloorItems();
         for (const { pos, itemId } of this.tutorialPlan.items) {
             this.dungeonState.setItemAt(pos.x, pos.y, itemId);
         }
     }
 
     private async spawnTutorialEnemies(tiles: Tile[][]): Promise<EnemyEntity[]> {
+        this.turnEngine!.setExperienceYieldLevel(BALANCE.tutorialExperienceLevel);
         if (this.enemyCarry) {
             const carried = await EnemySpawner.respawnCarried(this, this.entityGrid!, this.pokemonLoader, this.enemyCarry);
             this.enemyCarry = null;
@@ -5902,7 +5918,7 @@ export class DungeonScene extends BaseScene {
     private async pollTutorialCoach(): Promise<void> {
         const coach = this.tutorialCoach;
         const player = this.playerAdapter;
-        if (!this.run.isTutorial?.() || !coach || !player || this.tutorialSpeaking ||
+        if (!this.run.isTutorial?.() || !this.run.isActive() || !coach || !player || this.tutorialSpeaking ||
             this.dungeonTurnStore.phase() !== 'player') return;
         const turn = this.dungeonTurnStore.turnNumber();
         if (turn === this.tutorialObservedTurn) return;
@@ -5919,17 +5935,27 @@ export class DungeonScene extends BaseScene {
         });
         const tip = coach.next();
         if (!tip) return;
+        const controller = this.tutorialCoachAbort;
+        if (!controller || controller.signal.aborted) return;
         this.tutorialSpeaking = true;
+        let close: (() => void) | undefined;
         try {
             const script = await this.buildDungeonStoryScript();
+            if (controller.signal.aborted || this.tutorialCoach !== coach ||
+                !this.run.isActive() || !this.run.isTutorial?.()) return;
             const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
                 data: { lines: [script.partner(TUTORIAL_TIPS[tip])] },
                 disableClose: true,
                 ...STORY_DIALOG_BACKDROP,
             });
-            await firstValueFrom(ref.closed);
+            close = () => ref.close();
+            controller.signal.addEventListener('abort', close, { once: true });
+            await firstValueFrom(ref.closed, { defaultValue: undefined });
         } finally {
-            this.tutorialSpeaking = false;
+            if (close) controller.signal.removeEventListener('abort', close);
+            if (this.tutorialCoach === coach && this.tutorialCoachAbort === controller) {
+                this.tutorialSpeaking = false;
+            }
         }
     }
 
@@ -5938,8 +5964,7 @@ export class DungeonScene extends BaseScene {
         // What the floor card announces — the store is still on the PREVIOUS
         // floor at this point (advanceFloor moves it after the rebuild).
         this.builtFloorNumber = floorNumber;
-        this.tutorialPlan = null;
-        this.tutorialCoach = null;
+        this.clearTutorialCoach();
         const tutorial = this.run.isTutorial?.() && floorNumber === 1;
         // Ensure tileset is loaded
         const loaded = await this.dungeonLoader.load(this, mapName);
@@ -11930,6 +11955,7 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.clearTutorialCoach();
         this.bossChoiceAbort?.abort();
         this.bossChoiceAbort = undefined;
         this.unregisterUnstuck?.();

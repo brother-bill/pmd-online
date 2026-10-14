@@ -580,8 +580,10 @@ export const BALANCE = {
      */
     starterLevel: 5,
 
-    /** Tutorial: two authored defeats must earn the starter's first level-up. */
-    tutorialEnemyLevel: 29,
+    /** Tutorial combat matches the starter; reward tuning never inflates its stats. */
+    tutorialEnemyLevel: 5,
+    /** Authored tutorial EXP yield; independent of enemy combat level/stats/moves. */
+    tutorialExperienceLevel: 29,
     tutorialRewardMoney: 300,
     tutorialRewardRp: 20,
     tutorialRewardWood: 6,
