@@ -19,7 +19,7 @@
  *   node --experimental-strip-types scripts/emit-map-obstacles.ts south
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     collidersFrom,
@@ -53,6 +53,13 @@ const MAPS: Record<string, { url?: string; local?: string }> = {
 
 const ROOT = join(import.meta.dirname, '..');
 
+// Content zones need no hand-maintained row in this tool.
+for (const file of readdirSync(join(ROOT, 'public/maps'))) {
+    if (/^zone-[a-z0-9-]+\.json$/.test(file)) {
+        MAPS[file.slice(0, -5)] = { local: `public/maps/${file}` };
+    }
+}
+
 const name = process.argv[2];
 if (!name || !MAPS[name]) {
     console.error(
@@ -77,7 +84,7 @@ function layer(layerName: string) {
 }
 
 const obstacles = layer('obstacles');
-if (!obstacles?.objects?.length) {
+if (!obstacles || (!name.startsWith('zone-') && !obstacles.objects?.length)) {
     throw new Error(`${name}: map has no populated \`obstacles\` object layer`);
 }
 

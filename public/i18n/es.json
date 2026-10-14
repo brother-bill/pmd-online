@@ -3315,6 +3315,7 @@
             "mute": "Silenciar a {{name}} en el chat",
             "hp": "{{hp}} de {{max}} PS",
             "location": {
+                "zone": "Área de amigos",
                 "hub": "Plaza",
                 "plot": "Camino del Oeste",
                 "north": "Recinto del Gremio",

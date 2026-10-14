@@ -1,0 +1,15 @@
+{
+    "slug": "fixture-zone",
+    "source": "rescue-team",
+    "sourceId": null,
+    "placeId": "fixture-zone",
+    "tags": ["forest"],
+    "image": "feature/zone/fixture-zone.png",
+    "frames": {
+        "sheet": "feature/zone/fixture-zone-frames.png",
+        "frameW": 480,
+        "frameH": 336,
+        "count": 3,
+        "fps": 6
+    }
+}
