@@ -1547,6 +1547,20 @@ export class TestApiService {
             completeMission: (id: string) => this.save.completeMission(id, {}),
             /** The board for today's game day on `ServerClock`. */
             todaysBoard: () => generateDailyBoard(this.serverClock.gameDay()),
+            startTutorialRun: async (seed?: number) => {
+                const scene = this.scenes.getCurrentScene();
+                if (!scene) return false;
+                this.run.startTutorialRun(seed);
+                const { DungeonScene } = await import('../../scenes/dungeon/dungeon.scene');
+                await (scene as BaseScene).transitionTo(Scenes.Dungeon, DungeonScene);
+                return true;
+            },
+            tutorialState: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    tutorialState?: () => unknown;
+                };
+                return scene?.tutorialState?.() ?? null;
+            },
             startRun: (dungeonId: string, seed?: number) => {
                 const def = getDungeonById(dungeonId);
                 if (!def) return false;
@@ -1627,6 +1641,11 @@ export class TestApiService {
             /** Evolve a roster member (species/dexNo swap) — evolution & mega e2e. */
             applyEvolution: (id: string, toSpecies: string, toDexNo: number) =>
                 this.save.applyEvolution(id, toSpecies, toDexNo),
+            /** Personal clear after the save-backed progression signals are loaded. */
+            isDungeonCleared: async (dungeonId: string) => {
+                await this.progress.whenLoaded();
+                return this.progress.isCleared(dungeonId);
+            },
             /** Record a dungeon clear without playing it (story-gate e2e). */
             markCleared: async (dungeonId: string) => {
                 const def = getDungeonById(dungeonId);

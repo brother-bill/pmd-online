@@ -1,9 +1,11 @@
+import { playArticunoIntro, playArticunoOutro } from '../../core/scenes/dungeon/articuno-encounter';
 import { BIDOOF_SAVINGS_CHOICE_ID, playBossIntro, playBossOutro } from '../../core/scenes/dungeon/boss-cutscene';
 import type { BossEncounterContext } from '../../core/scenes/dungeon/boss-cutscene';
 import { playLugiaIntro, playLugiaOutro } from '../../core/scenes/dungeon/lugia-cutscene';
 import { playMewtwoIntro, playMewtwoOutro } from '../../core/scenes/dungeon/mewtwo-cutscene';
 import { moltresEncounter } from '../../core/scenes/dungeon/moltres-encounter';
 import type { EncounterStory } from '../../core/scenes/dungeon/moltres-encounter';
+import { playMewIntro } from '../../core/scenes/dungeon/mew-encounter';
 import type { StoryTextResult } from '../components/dialog/story-text-dialog/story-text-dialog.component';
 
 /**
@@ -81,12 +83,12 @@ const DEFAULT_ENCOUNTER: BossEncounter = { first: GUARDIAN_TEMPLATE, revisit: GU
  */
 export const BOSS_ENCOUNTERS: Readonly<Record<string, BossEncounter>> = {
     'tiny-woods': { first: BIDOOF_FIRST, revisit: GUARDIAN_TEMPLATE },
-    'frosty-forest': DEFAULT_ENCOUNTER,
+    'frosty-forest': { first: { intro: playArticunoIntro, outro: playArticunoOutro }, revisit: GUARDIAN_TEMPLATE },
     'mt-thunder': DEFAULT_ENCOUNTER,
     // Retain the template until DungeonScene supplies its story-state dependency.
     'mt-blaze': { ...DEFAULT_ENCOUNTER, firstWithStory: moltresEncounter },
     'western-cave': { first: MEWTWO_FIRST, revisit: GUARDIAN_TEMPLATE },
-    'buried-relic': DEFAULT_ENCOUNTER,
+    'buried-relic': { first: { intro: playMewIntro, outro: ctx => playBossOutro(ctx) }, revisit: GUARDIAN_TEMPLATE },
     'lightning-field': DEFAULT_ENCOUNTER,
     'deep-dark-crater': DEFAULT_ENCOUNTER,
     'northwind-field': DEFAULT_ENCOUNTER,

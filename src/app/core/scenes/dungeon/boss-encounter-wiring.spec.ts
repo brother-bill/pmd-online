@@ -143,6 +143,23 @@ describe('boss encounter scene wiring', () => {
         expect(scene.dungeonTurnStore.setEndReason).toHaveBeenCalledWith('clear');
     });
 
+    it('does not commit a clear into a later visit after a story save finishes late', async () => {
+        let finish!: () => void;
+        let active = true;
+        const scene = Object.assign(harness(), {
+            turnEngine: { stop: vi.fn() },
+            recordBossStoryBeat: () => new Promise<void>(resolve => { finish = resolve; }),
+            dungeonTurnStore: { addMessage: vi.fn(), setEndReason: vi.fn() },
+        });
+        const pending = invoke<Promise<void>>(scene, 'commitBossPass', () => active);
+        active = false;
+        finish();
+        await pending;
+        expect(scene.saveService.setStoryFlag).not.toHaveBeenCalled();
+        expect(scene.turnEngine.stop).not.toHaveBeenCalled();
+        expect(scene.dungeonTurnStore.setEndReason).not.toHaveBeenCalled();
+    });
+
     it.each([
         [false, false],
         [true, false],

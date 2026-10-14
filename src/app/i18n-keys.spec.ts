@@ -1,3 +1,4 @@
+import { MEW_QUESTIONS } from './core/scenes/dungeon/mew-encounter';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { MARKET_ERROR_CODES } from '@singularity/pmd-contracts';
@@ -231,6 +232,8 @@ const STATION_TAGS = members<StationTag | HudStage>()([
  * where its values come from.
  */
 const FAMILIES: Readonly<Record<string, Family>> = {
+    'story.act1.mew.questions.*': one(MEW_QUESTIONS.flatMap(q =>
+        ['prompt', ...q.optionKeys].map(option => `${q.id}.${option}`))),
     // ── combat log + status panel ──
     // `statLabel()`'s slug table (private to stat-label.ts): its VALUES.
     'dungeon.log.stat.name.*': one(['atk', 'def', 'spAtk', 'spDef', 'speed', 'maxHp', 'accuracy', 'evasion']),
