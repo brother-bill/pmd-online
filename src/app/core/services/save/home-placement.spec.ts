@@ -31,7 +31,9 @@ function setup(source: 'storage' | 'bag' = 'storage', home = true) {
     };
     TestBed.configureTestingModule({ providers: [
         { provide: LoggerService, useValue: { warn: vi.fn() } },
-        { provide: DatabaseService, useValue: { collections: async () => collections } },
+        { provide: DatabaseService, useValue: Object.assign(Object.create(DatabaseService.prototype) as DatabaseService,
+            Object.fromEntries([['saveOperations', Promise.resolve()], ['saveEpoch', 0]]),
+            { collections: async () => collections }) },
     ] });
     return {
         save: TestBed.inject(SaveService), collections,

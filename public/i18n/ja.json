@@ -272,6 +272,27 @@
         }
     },
     "story": {
+        "rescue": {
+            "claimed-by": "{{name}}が救助に向かっています",
+            "claimed": "救助受付済み",
+            "time-left": "残り{{time}}",
+            "time-unavailable": "救助の残り時間は不明です",
+            "revalidate": "残り0h 0m — 更新して救助状況を確認してください",
+            "my-sos": "自分のSOS",
+            "status-open": "受付中",
+            "status-claimed": "救助受付済み",
+            "status-rescued": "救助完了",
+            "status-expired": "期限切れ",
+            "status-cancelled": "取り消し済み",
+            "withdraw-title": "SOSを取り消しますか？",
+            "withdraw-body": "SOSを取り消すと、倒れた時のペナルティが適用されます。",
+            "withdraw-claimed": "{{name}}が向かっています。SOSを取り消すと、倒れた時のペナルティが適用されます。",
+            "withdraw": "SOSを取り消す",
+            "keep-waiting": "待ち続ける",
+            "unavailable": "救助を確認できませんでした。もう一度お試しください。",
+            "rescue-withdrawn": "このSOSは取り消されました。救助報酬は受け取れません。",
+            "claim-expired": "救助の受付期限が切れました。救助報酬は受け取れません。"
+        },
         "campaign": {
             "act1": {
                 "name": "めざめ",
@@ -8075,6 +8096,9 @@
                 "reconnecting": "きみの こうどうが まだ ホストに とどいていない — さいせつぞく中…"
             },
             "rescue": {
+                "unavailable": "救助を確認できませんでした。もう一度お試しください。",
+                "rescue-withdrawn": "このSOSは取り消されました。救助報酬は受け取れません。",
+                "claim-expired": "救助の受付期限が切れました。救助報酬は受け取れません。",
                 "sos-failed": "SOSを おくれなかった — たおれた ままだ。",
                 "aok-minted": "ぶじを しらせる コードを おくろう — けいじばんで まっている。"
             },
