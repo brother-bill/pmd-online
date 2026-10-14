@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { createEnvironmentInjector, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { DungeonScene } from './dungeon.scene';
 import { StoryScript } from '../../../shared/lib/story/story-script';
-import type { BossCutsceneContext, BossEncounterContext } from './boss-cutscene';
+import type { BossEncounterContext } from './boss-cutscene';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { bossEncounter } from '../../../shared/config/boss-encounters.config';
 import { PartyVoteService, PartyVoteCancelledError } from '../../services/party/party-vote.service';
@@ -294,13 +294,25 @@ describe('local boss cutscenes', () => {
     it('frames the guardian above the local hero, regardless of multiplayer combat rank', async () => {
         const h = harness();
         Object.assign(h.scene, {
-            run: { dungeon: () => ({ id: 'tiny-woods', boss: h.ctx.boss }) },
+            run: { dungeon: () => ({ id: 'tiny-woods', boss: h.ctx.boss }), runInstanceId: () => 'shared-run', runSeed: () => 42 },
+            progress: { whenLoaded: vi.fn(), isCleared: vi.fn() },
             bossArena: { playerSpawn: { x: 9, y: 12 }, bossSpawns: [{ x: 9, y: 4 }] },
             leaderEntry: { dexNo: 1 },
             buildDungeonStoryScript: async () => h.ctx.script,
             bossFormation: () => new Map([['self', { x: 15, y: 15 }]]),
         });
-        const ctx = await invoke<Promise<BossCutsceneContext>>(h.scene, 'buildBossCutsceneCtx');
+        const ctx = await invoke<Promise<BossEncounterContext>>(h.scene, 'buildBossCutsceneCtx');
+        expect(ctx.runSeed).toBe(42);
+        expect(ctx.runId).toBe('shared-run');
+        expect(ctx.progress).toBe((h.scene as unknown as { progress: unknown }).progress);
+        expect(ctx.isActive?.()).toBe(true);
+        Object.assign(h.scene, { bossEncounterState: { dungeonId: 'tiny-woods', step: null } });
+        ctx.setEncounterStep?.('articuno.greeting');
+        expect((h.scene as unknown as { bossEncounterState: { step: string } }).bossEncounterState.step).toBe('articuno.greeting');
+        Object.assign(h.scene.run, { runInstanceId: () => 'next-visit' });
+        expect(ctx.isActive?.()).toBe(false);
+        ctx.setEncounterStep?.('stale-update');
+        expect((h.scene as unknown as { bossEncounterState: { step: string } }).bossEncounterState.step).toBe('articuno.greeting');
         expect(ctx.bossTile).toEqual({ x: 9, y: 4 });
         expect(ctx.walkInTarget).toEqual({ x: 9, y: 8 });
     });
@@ -375,6 +387,29 @@ describe('boss vote lifecycle', () => {
         expect(say).toHaveBeenCalledTimes(2);
         const retry = say.mock.calls[1][0][0].choice!.party!;
         expect(retry.progress().deadlineAt).toBeNull();
+    });
+
+    it('resolves fully qualified Mew answer labels through the real runtime and reports the prompt', async () => {
+        const h = client(0);
+        h.leave();
+        h.ctx.script = new StoryScript({ instant: (key: string) => key === 'story.act1.mew.offer.quiz' ? 'Take the quiz.' : key }, h.ctx.script.cast);
+        const say = vi.fn(async (lines: StoryLine[]) => {
+            expect(lines[0].choice!.options[0].label).toBe('Take the quiz.');
+            expect(lines[0].choice!.options[0].label).not.toContain('-opt.');
+            lines[0].choice!.party!.choose('story.act1.mew.offer.quiz');
+            await lines[0].choice!.party!.result;
+            return {};
+        });
+        Object.assign(h.scene, {
+            storySay: { say },
+            bossEncounterState: { dungeonId: 'tiny-woods', firstVisit: true, step: null, promptKey: null, openChoice: false, outcome: null },
+        });
+        expect(await invoke(h.scene, 'bossPartyChoice', {
+            step: 'offer', promptKey: 'story.act1.mew.offer.prompt',
+            optionKeys: ['story.act1.mew.offer.quiz', 'story.act1.mew.offer.fight'], tieBreak: 'story.act1.mew.offer.fight',
+        })).toBe('story.act1.mew.offer.quiz');
+        expect((h.scene as unknown as { bossEncounterState: { promptKey: string } }).bossEncounterState.promptKey)
+            .toBe('story.act1.mew.offer.prompt');
     });
 
     it('shutdown rejects the waiting vote and removes its retry timer', async () => {
