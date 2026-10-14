@@ -135,6 +135,10 @@ import {
     charterAnimations,
     CHARTER_DEX_NOS,
 } from './charter-cutscene';
+import { playTutorialPlea, tutorialPleaAnimations } from './tutorial-plea-cutscene';
+import { tutorialCast, TUTORIAL_REWARD } from '../../../shared/config/tutorial.config';
+import { TUTORIAL_LINES } from '../../../shared/config/tutorial-lines';
+import { rankBadgeView } from '../../../shared/config/rank.config';
 import { FeatureGateService } from '../../services/town/feature-gate.service';
 import { HomeDeedsService } from '../../services/home/home-deeds.service';
 import { getTownFeature } from '../../../shared/config/town-features';
@@ -363,7 +367,10 @@ export class HubWorldScene extends DistrictScene {
         void this.followPartyRun(payload);
     }
 
+    private tutorialPartyDeferred = false;
+
     protected override resetVisitState(): void {
+        this.tutorialPartyDeferred = false;
         this.guildLight?.destroy();
         this.guildLight = undefined;
         this.hubVisitId++;
@@ -2083,6 +2090,29 @@ export class HubWorldScene extends DistrictScene {
             if (!beat || !script) return null;
 
             switch (beat) {
+                case 'act1.tutorial': {
+                    if (await this.save.getStoryFlag('tutorial-child-found')) {
+                        await this.settleTutorialReturn(script);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    }
+                    if (this.session.isActive() && this.session.hasCompany()) {
+                        if (!this.tutorialPartyDeferred) {
+                            this.tutorialPartyDeferred = true;
+                            const parent = tutorialCast().parent;
+                            await this.sayStory([script.as({ ...parent, name: this.storyState.speciesName(parent.species) })(TUTORIAL_LINES.partyDeferral.parent)]);
+                        }
+                        return null;
+                    }
+                    const picks = await this.playTutorialPlea(script);
+                    if (picks?.['tutorial-plea'] === 'go') {
+                        // The plea may have been open while a peer joined or launched.
+                        if (this.run.isActive() || (this.session.isActive() && this.session.hasCompany())) return null;
+                        this.run.startTutorialRun();
+                        await this.changeScene();
+                    }
+                    return beat;
+                }
                 case 'act1.alakazam-sighting':
                     // The scene's own one-shot flag predates the beat and is
                     // still the gate it has always checked.
@@ -2202,6 +2232,50 @@ export class HubWorldScene extends DistrictScene {
         );
         const tone = picks?.[BELL_CHOICE_ID];
         if (tone) await this.storyState.setChoice(BELL_CHOICE_ID, tone);
+    }
+
+    private async playTutorialPlea(script: StoryScript) {
+        return this.runStoryScene(
+            script,
+            [tutorialCast().parent.dexNo],
+            () => playTutorialPlea({
+                stage: this.sceneStage!, director: this.sceneDirector!, script,
+                speciesName: species => this.storyState.speciesName(species),
+                say: lines => this.sayStory(lines),
+                entrance: this.storyWaypoint('gate'),
+                destination: this.storyWaypoint('spawn', 0, -24),
+                restoreCamera: () => this.restoreCameraFollow(),
+            }),
+            tutorialPleaAnimations(),
+        );
+    }
+
+    private async settleTutorialReturn(script: StoryScript): Promise<void> {
+        const parent = tutorialCast().parent;
+        await this.sayStory([script.as({ ...parent, name: this.storyState.speciesName(parent.species) })(TUTORIAL_LINES.return.placeholder)]);
+        for (const material of TUTORIAL_REWARD.materials) {
+            await this.grants.grant({
+                id: `story:act1.tutorial:${material.itemId}`,
+                ...material,
+            });
+        }
+        // Persist the pay-once latch BEFORE either non-idempotent API. A crash
+        // in the gap can lose currency, but can never credit it a second time.
+        const pay = await this.save.mutateProfile(current => {
+            if (current.storyFlags['tutorial-reward-paid']) return { patch: {}, result: false };
+            return { patch: { storyFlags: { ...current.storyFlags, 'tutorial-reward-paid': true } }, result: true };
+        });
+        if (pay) {
+            await this.save.earnMoney(TUTORIAL_REWARD.money);
+            const { crossed } = await this.save.awardRp(TUTORIAL_REWARD.rp);
+            for (const tier of crossed) {
+                await this.sayStory([
+                    { text: script.t('story.act1.tutorial.rank-up', { rank: tier.name }) },
+                    { text: script.t('story.act1.tutorial.rank-reward', { money: String(tier.rewardMoney), slots: String(tier.bagSlots) }), badge: rankBadgeView(tier.tier) },
+                ]);
+            }
+        }
+        await this.grants.drain({ interactive: true });
     }
 
     /**

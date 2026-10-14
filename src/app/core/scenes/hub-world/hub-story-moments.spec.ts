@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { HubWorldScene } from './hub-world.scene';
+import type { StoryScript } from '../../../shared/lib/story/story-script';
+import { tiersCrossed } from '../../../shared/lib/dungeon/progression';
+import { TUTORIAL_REWARD } from '../../../shared/config/tutorial.config';
 import { Scenes } from '../../../shared/enums/scenes';
 import { fakeStoryDirector } from '../../../../testing/fake-story-director';
 
@@ -34,6 +37,8 @@ function makeScene(
         flags?: string[];
         /** false = a roster with no Partner yet: `buildStoryScript` is null. */
         cast?: boolean;
+        party?: boolean;
+        choice?: 'go' | 'later';
     } = {},
 ) {
     const director = fakeStoryDirector(options);
@@ -45,12 +50,18 @@ function makeScene(
         cast: { hero: { dexNo: 4 }, partner: { dexNo: 7 } },
         as: () => (key: string) => key,
     };
+    let profile = { storyFlags: {} as Record<string, boolean> };
     const stubs = {
         openSimpleDialog: vi.fn(),
         grantPlot: vi.fn(async () => undefined),
         openPlotRoad: vi.fn(),
     };
     const scene = Object.assign(Object.create(HubWorldScene.prototype), {
+        session: { isActive: () => options.party ?? false, hasCompany: () => options.party ?? false },
+        run: { isActive: () => false, startTutorialRun: vi.fn() },
+        changeScene: vi.fn(async () => undefined),
+        grants: { grant: vi.fn(async () => undefined), drain: vi.fn(async () => undefined) },
+        playTutorialPlea: vi.fn(async () => ({ 'tutorial-plea': options.choice ?? 'later' })),
         progress: {
             whenLoaded: async () => undefined,
             isCleared: (id: string) => director.cleared.has(id),
@@ -69,6 +80,13 @@ function makeScene(
             speciesName: (species: string) => species,
         },
         save: {
+            earnMoney: vi.fn(async () => undefined),
+            awardRp: vi.fn(async () => ({ crossed: [] })),
+            mutateProfile: vi.fn(async (mutate: (p: typeof profile) => { patch: Partial<typeof profile>; result: boolean }) => {
+                const { patch, result } = mutate(profile);
+                profile = { ...profile, ...patch };
+                return result;
+            }),
             getStoryFlag: async (flag: string) => flags.has(flag),
             setStoryFlag: vi.fn(async (flag: string) => void flags.add(flag)),
         },
@@ -118,7 +136,7 @@ describe('HubWorldScene hub-enter moment — the square beats', () => {
 
     it('plays Act 1 and the square in the old order, one beat per entry', async () => {
         const { scene, director, marked, bodies } = makeScene({
-            held: ['act1.awakening'],
+            held: ['act1.awakening', 'act1.tutorial'],
             cleared: ['tiny-woods', 'mt-blaze'],
         });
 
@@ -145,14 +163,14 @@ describe('HubWorldScene hub-enter moment — the square beats', () => {
 
     it('keeps the side effects each beat had: flag, Team Log, plot deed', async () => {
         const { scene, flags } = makeScene({
-            held: ['act1.awakening'],
+            held: ['act1.awakening', 'act1.tutorial'],
             cleared: ['tiny-woods'],
         });
 
         await enterSquare(scene);
         expect(flags.has('team-alakazam-intro')).toBe(true);
 
-        const charter = makeScene({ held: ['act1.awakening', 'act1.guild-induction'] });
+        const charter = makeScene({ held: ['act1.awakening', 'act1.tutorial', 'act1.guild-induction'] });
         await enterSquare(charter.scene);
         expect(charter.director.playedIds()).toEqual(['square.charter']);
         expect(charter.stubs.openSimpleDialog).toHaveBeenCalledTimes(1);
@@ -166,7 +184,7 @@ describe('HubWorldScene hub-enter moment — the square beats', () => {
 
     it('leaves a pushed beat unplayed: the induction still waits at the desk', async () => {
         const { scene, director, bodies } = makeScene({
-            held: ['act1.awakening', 'act1.alakazam-sighting'],
+            held: ['act1.awakening', 'act1.tutorial', 'act1.alakazam-sighting'],
             cleared: ['tiny-woods'],
         });
 
@@ -203,7 +221,7 @@ describe('HubWorldScene hub-enter moment — the square beats', () => {
 
 describe('HubWorldScene station moment — the Guildmaster desk', () => {
     it('raises station/guild and is closed before Team Alakazam', async () => {
-        const { scene, director, said, bodies } = makeScene({ held: ['act1.awakening'] });
+        const { scene, director, said, bodies } = makeScene({ held: ['act1.awakening', 'act1.tutorial'] });
 
         await openGuild(scene);
 
@@ -214,7 +232,7 @@ describe('HubWorldScene station moment — the Guildmaster desk', () => {
 
     it('plays the induction through the director once A1-3 has played', async () => {
         const { scene, director, marked, bodies } = makeScene({
-            held: ['act1.awakening', 'act1.alakazam-sighting'],
+            held: ['act1.awakening', 'act1.tutorial', 'act1.alakazam-sighting'],
         });
 
         await openGuild(scene);
@@ -278,7 +296,7 @@ describe('HubWorldScene station moment — the Guildmaster desk', () => {
 describe('tutorial home grant compatibility', () => {
     it('plays a pending plaza beat on the next entry from home', async () => {
         const { scene, director, bodies } = makeScene({
-            held: ['act1.awakening', 'square.plot', 'home.arrival'],
+            held: ['act1.awakening', 'act1.tutorial', 'square.plot', 'home.arrival'],
             cleared: ['tiny-woods'],
         });
         expect(await enterSquare(scene)).toBe('act1.alakazam-sighting');
@@ -288,10 +306,84 @@ describe('tutorial home grant compatibility', () => {
 
     it('does not replay Persian for a save whose tutorial already granted the plot', async () => {
         const { scene, bodies, stubs } = makeScene({ held: [
-            'act1.awakening', 'act1.guild-induction', 'square.charter', 'square.plot', 'home.arrival',
+            'act1.awakening', 'act1.tutorial', 'act1.guild-induction', 'square.charter', 'square.plot', 'home.arrival',
         ] });
         await enterSquare(scene);
         expect(bodies).not.toContain('playPlotGrant');
         expect(stubs.grantPlot).not.toHaveBeenCalled();
+    });
+});
+
+
+describe('tutorial rescue hub flow', () => {
+    it('launches solo on go without recording the beat', async () => {
+        const { scene, director } = makeScene({ held: ['act1.awakening', 'home.arrival'], choice: 'go' });
+        expect(await enterSquare(scene)).toBe('act1.tutorial');
+        expect(scene['run'].startTutorialRun).toHaveBeenCalledOnce();
+        expect(scene.changeScene).toHaveBeenCalledOnce();
+        expect(director.played).not.toHaveBeenCalled();
+    });
+
+    it('leaves later due for the next visit', async () => {
+        const { scene, director } = makeScene({ held: ['act1.awakening', 'home.arrival'], choice: 'later' });
+        await enterSquare(scene);
+        await enterSquare(scene);
+        expect(scene['playTutorialPlea']).toHaveBeenCalledTimes(2);
+        expect(scene['run'].startTutorialRun).not.toHaveBeenCalled();
+        expect(director.played).not.toHaveBeenCalled();
+    });
+
+    it('defers with peers, says the line once, and leaves quiet-entry logic available', async () => {
+        const { scene, director, said } = makeScene({ held: ['act1.awakening', 'home.arrival'], party: true });
+        expect(await enterSquare(scene)).toBeNull();
+        expect(await enterSquare(scene)).toBeNull();
+        expect(said).toEqual(['story.act1.tutorial.party-deferral.parent']);
+        expect(scene['playTutorialPlea']).not.toHaveBeenCalled();
+        expect(director.played).not.toHaveBeenCalled();
+    });
+
+    it('grants the return rewards before recording completion', async () => {
+        const { scene, director, said } = makeScene({ held: ['act1.awakening', 'home.arrival'], flags: ['tutorial-child-found'] });
+        expect(await enterSquare(scene)).toBe('act1.tutorial');
+        expect(said).toEqual(['story.act1.tutorial.return.placeholder']);
+        expect(scene['grants'].grant).toHaveBeenCalledTimes(3);
+        for (const material of TUTORIAL_REWARD.materials) {
+            expect(scene['grants'].grant).toHaveBeenCalledWith({ id: `story:act1.tutorial:${material.itemId}`, ...material });
+        }
+        expect(scene['save'].earnMoney).toHaveBeenCalledWith(TUTORIAL_REWARD.money);
+        expect(scene['save'].awardRp).toHaveBeenCalledWith(TUTORIAL_REWARD.rp);
+        expect(director.playedIds()).toEqual(['act1.tutorial']);
+        await enterSquare(scene);
+        expect(scene['save'].earnMoney).toHaveBeenCalledOnce();
+    });
+
+    it('shows every rank crossed by the RP award', async () => {
+        const { scene } = makeScene({ held: ['act1.awakening', 'home.arrival'], flags: ['tutorial-child-found'] });
+        const crossed = tiersCrossed(0, 100);
+        vi.mocked(scene['save'].awardRp).mockResolvedValueOnce({ oldRp: 0, newRp: 100, crossed });
+        const translate = vi.fn((key: string) => key);
+        scene['buildStoryScript'] = vi.fn(async () => ({
+            as: () => (key: string) => ({ text: key }), t: translate,
+        }) as unknown as StoryScript);
+        await enterSquare(scene);
+        expect(crossed.length).toBeGreaterThan(0);
+        for (const tier of crossed) {
+            expect(translate).toHaveBeenCalledWith('story.act1.tutorial.rank-up', { rank: tier.name });
+            expect(translate).toHaveBeenCalledWith('story.act1.tutorial.rank-reward', { money: String(tier.rewardMoney), slots: String(tier.bagSlots) });
+        }
+    });
+
+    it('never repeats currency after a crash between the latch and completion', async () => {
+        const { scene, director } = makeScene({ held: ['act1.awakening', 'home.arrival'], flags: ['tutorial-child-found'] });
+        vi.mocked(scene['save'].awardRp).mockRejectedValueOnce(new Error('interrupted'));
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            expect(await enterSquare(scene)).toBeNull();
+            expect(director.played).not.toHaveBeenCalled();
+            await enterSquare(scene);
+            expect(scene['save'].earnMoney).toHaveBeenCalledOnce();
+            expect(scene['save'].awardRp).toHaveBeenCalledOnce();
+            expect(director.playedIds()).toEqual(['act1.tutorial']);
+        } finally { error.mockRestore(); }
     });
 });
