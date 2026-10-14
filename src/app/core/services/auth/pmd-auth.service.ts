@@ -199,20 +199,18 @@ export class PmdAuthService {
         const action = { intent: this.authIntent, version: this.accountVersion, userId: user.id };
         this.unlinking = action;
         const intent = action.intent;
-        let version = this.tokenVersion;
         try {
             const token = await this.getValidAccessToken();
             if (intent !== this.authIntent || action.version !== this.accountVersion || action.userId !== this.user()?.id) return 'stale';
             if (!token || token !== this.tokens?.accessToken) return 'unavailable';
-            version = this.tokenVersion;
             const sdk = new GeneratedAuthService(this.injector.get(HttpClient), '/api',
                 new Configuration({ basePath: '/api', credentials: { bearerAuth: token } }));
             const user = await firstValueFrom(sdk.unlinkIdentity({ provider: provider === 'google' ? GeneratedProvider.Google : GeneratedProvider.Twitch }, 'body', false, { transferCache: false }));
-            if (version !== this.tokenVersion || intent !== this.authIntent) return 'stale';
+            if (intent !== this.authIntent || action.version !== this.accountVersion || action.userId !== this.user()?.id) return 'stale';
             this.applyCurrentUser(user);
             return 'unlinked';
         } catch (error) {
-            if (version !== this.tokenVersion || intent !== this.authIntent) return 'stale';
+            if (intent !== this.authIntent || action.version !== this.accountVersion || action.userId !== this.user()?.id) return 'stale';
             const refusal = error as { status?: number; error?: { code?: unknown } };
             if (refusal.status === 409 && (refusal.error?.code === 'last_identity' || refusal.error?.code === 'twitch_pokemon_away')) return refusal.error.code;
             return 'unavailable';

@@ -325,7 +325,7 @@ describe('PmdAuthService private sign-in methods', () => {
         expect(await retry).toBe('unlinked');
     });
 
-    for (const replacement of ['signout', 'signin', 'token'] as const) {
+    for (const replacement of ['signout', 'signin'] as const) {
         it(`ignores unlink responses after ${replacement}`, async () => {
             const action = auth.unlinkProvider('twitch');
             const request = await vi.waitFor(() => http.expectOne('/api/auth/identities/twitch'));
@@ -335,9 +335,6 @@ describe('PmdAuthService private sign-in methods', () => {
                     .mockResolvedValueOnce({ ok: true, json: async () => ({ id: 8, email: 'new@example.com', identities: [TWITCH_IDENTITY] }) }));
                 await (auth as unknown as { exchangeCredential(token: string): Promise<void> }).exchangeCredential('new-login');
             }
-            if (replacement === 'token') {
-                (auth as unknown as { storeTokens(tokens: typeof TOKENS): void }).storeTokens({ ...TOKENS, accessToken: 'replacement' });
-            }
             const identities = auth.identities();
             request.flush({ ...CURRENT_USER, identities: [GOOGLE_IDENTITY] });
             expect(await action).toBe('stale');
@@ -345,6 +342,22 @@ describe('PmdAuthService private sign-in methods', () => {
         });
     }
 
+    it.each(['success', 'refusal'] as const)('keeps a same-account unlink %s after an ordinary refresh completes', async outcome => {
+        const action = auth.unlinkProvider('twitch');
+        const request = await vi.waitFor(() => http.expectOne('/api/auth/identities/twitch'));
+        const epoch = auth.accountVersion;
+        const clock = vi.spyOn(Date, 'now').mockReturnValue((4102444800 - 10) * 1000);
+        const fresh = { ...TOKENS, accessToken: `x.${btoa(JSON.stringify({ exp: 4202444800 }))}.y` };
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => fresh })));
+        try {
+            expect(await auth.getValidAccessToken()).toBe(fresh.accessToken);
+            expect(auth.accountVersion).toBe(epoch);
+            if (outcome === 'success') request.flush({ ...ACCOUNT, identities: [GOOGLE_IDENTITY] });
+            else request.flush({ code: 'twitch_pokemon_away' }, { status: 409, statusText: 'Conflict' });
+            expect(await action).toBe(outcome === 'success' ? 'unlinked' : 'twitch_pokemon_away');
+            expect(auth.identities()).toEqual(outcome === 'success' ? [GOOGLE_IDENTITY] : ACCOUNT.identities);
+        } finally { clock.mockRestore(); }
+    });
     it('a new account can unlink while an old reply is pending, and that reply cannot unlock the new action', async () => {
         const old = auth.unlinkProvider('twitch');
         const oldRequest = await vi.waitFor(() => http.expectOne('/api/auth/identities/twitch'));

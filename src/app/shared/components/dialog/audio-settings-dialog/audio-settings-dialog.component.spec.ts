@@ -271,6 +271,7 @@ describe('Settings private sign-in methods', () => {
     const twitch: AuthIdentity = { ...google, provider: GeneratedProvider.Twitch, displayName: 'Streamer', email: null };
     let events: Subject<{ type: string; action: string }>;
     let dialogs: DialogService;
+    let settings: AudioSettingsDialogComponent;
     let account: {
         accountVersion: number;
         isSignedIn: ReturnType<typeof signal<boolean>>;
@@ -308,7 +309,7 @@ describe('Settings private sign-in methods', () => {
         TestBed.overrideProvider(PmdAuthService, { useValue: account });
         TestBed.overrideProvider(BrobotTransferService, { useValue: transfer });
         dialogs = TestBed.inject(DialogService);
-        dialogs.open(AudioSettingsDialogComponent);
+        settings = dialogs.open(AudioSettingsDialogComponent).componentInstance!;
         await settle();
     });
 
@@ -446,6 +447,35 @@ describe('Settings private sign-in methods', () => {
         expect(unlinkButtons()[0].disabled).toBe(true);
     });
 
+    it.each(['account', 'action'] as const)('a queued focus callback cannot steal focus after a newer %s', async replacement => {
+        vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+        account.unlinkProvider.mockImplementation(async () => { account.identities.set([google]); return 'unlinked'; });
+        const trigger = unlinkButtons()[1];
+        await settings['unlink']('twitch', { currentTarget: trigger } as unknown as Event);
+        const heading = document.querySelector<HTMLElement>('#signin-methods-title')!;
+        const focus = vi.spyOn(heading, 'focus');
+        const nextFocus = document.createElement('button');
+        document.body.append(nextFocus);
+        nextFocus.focus();
+        let release!: () => void;
+        let next: Promise<void> | undefined;
+        try {
+            if (replacement === 'account') {
+                account.accountVersion++;
+                account.user.set({ id: 8, email: 'new@example.com' });
+            } else {
+                transfer.startTwitchLink.mockImplementation(() => new Promise(resolve => { release = () => resolve('offline'); }));
+                next = settings['linkTwitch']();
+            }
+            await settle();
+            expect(trigger.isConnected).toBe(false);
+            expect(focus).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(nextFocus);
+        } finally {
+            if (next) { release(); await next; }
+            nextFocus.remove();
+        }
+    });
     it('does not schedule focus or unlink after Settings closes during confirmation', async () => {
         unlinkButtons()[1].click();
         await settle();

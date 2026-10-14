@@ -464,7 +464,8 @@ export class AudioSettingsDialogComponent {
     private readonly dialogs = inject(DialogService);
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
-    private readonly accountAction = signal<{ version: number; userId: number | undefined; kind: 'link' | 'unlink' } | null>(null);
+    private accountActionId = 0;
+    private readonly accountAction = signal<{ id: number; version: number; userId: number | undefined; kind: 'link' | 'unlink' } | null>(null);
     protected readonly accountBusy = computed(() => {
         const action = this.accountAction();
         if (!action) return false;
@@ -496,7 +497,7 @@ export class AudioSettingsDialogComponent {
         if (this.accountBusy() || !identities || identities.length <= 1 || !this.hasProvider(provider)) return;
         const trigger = event.currentTarget as HTMLElement;
         const accountVersion = this.auth.accountVersion;
-        const action = { version: accountVersion, userId: this.auth.user()?.id, kind: 'unlink' as const };
+        const action = { id: ++this.accountActionId, version: accountVersion, userId: this.auth.user()?.id, kind: 'unlink' as const };
         this.accountAction.set(action);
         this.linkNotice.set('');
         try {
@@ -521,6 +522,7 @@ export class AudioSettingsDialogComponent {
             if (ownsAction) this.accountAction.set(null);
             // CDK restores the trigger on cancel/refusal; successful unlink removes it.
             if (ownsAction && this.isCurrentAccount(action)) afterNextRender(() => {
+                if (!this.isCurrentAccount(action) || action.id !== this.accountActionId || this.accountAction()) return;
                 if (!trigger.isConnected) this.element.nativeElement.querySelector<HTMLElement>('#signin-methods-title')?.focus();
             }, { injector: this.injector });
         }
@@ -530,7 +532,7 @@ export class AudioSettingsDialogComponent {
         if (this.accountBusy() || !this.auth.user() || !this.auth.identities() ||
             !this.auth.googleLinkAvailable() || this.hasProvider('google')) return;
         const accountVersion = this.auth.accountVersion;
-        const action = { version: accountVersion, userId: this.auth.user()?.id, kind: 'link' as const };
+        const action = { id: ++this.accountActionId, version: accountVersion, userId: this.auth.user()?.id, kind: 'link' as const };
         this.accountAction.set(action);
         this.linkNotice.set('');
         try {
@@ -569,7 +571,7 @@ export class AudioSettingsDialogComponent {
     protected async linkTwitch(): Promise<void> {
         if (this.accountBusy() || !this.auth.isSignedIn()) return;
         const accountVersion = this.auth.accountVersion;
-        const action = { version: accountVersion, userId: this.auth.user()?.id, kind: 'link' as const };
+        const action = { id: ++this.accountActionId, version: accountVersion, userId: this.auth.user()?.id, kind: 'link' as const };
         this.accountAction.set(action);
         this.linkNotice.set('');
         let navigating = false;
