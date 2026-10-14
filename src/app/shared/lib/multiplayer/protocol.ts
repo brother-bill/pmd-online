@@ -1127,3 +1127,8 @@ export const INTENT_RESEND_MAX_TRIES = 10;
  * that quietly stops being a match.
  */
 export const SPAR_SWEEP_STRIKES_FORFEIT = SWEEP_STRIKES_GONE;
+
+/** Party-only zone identity; never sent to a Zosma public room. */
+export interface ZonePresenceFields {
+    zoneId?: string;
+}
