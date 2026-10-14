@@ -354,6 +354,7 @@ interface BoardRow {
                 gap: 8px;
             }
             .wrongness-note .wrongness-talk {
+                --pmd-gold: #4a3b22;
                 align-self: flex-start;
                 max-width: 100%;
                 min-height: 44px;
@@ -365,10 +366,6 @@ interface BoardRow {
                 font-weight: 600;
                 line-height: 1.3;
                 white-space: normal;
-            }
-            .wrongness-note .wrongness-talk:focus-visible {
-                outline: 3px solid #4a3b22;
-                outline-offset: 2px;
             }
             .wrongness-note .wrongness-talk:disabled {
                 color: #4a3b22;
