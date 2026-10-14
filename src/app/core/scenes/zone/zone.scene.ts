@@ -3,7 +3,7 @@ import type { DistrictDescriptor } from '../district/district-descriptor';
 import type { DistrictMapData } from '../district/district-map';
 import type { DistrictPoi } from '../district/district-poi';
 import type { DistrictStationDef } from '../district/district-stations';
-import type { MountedAnimLayer } from '../district/district-anim-layer';
+import type { LiveZoneAnimation } from '../../../shared/lib/zones/live-zone-animation';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import { ZONE_REGISTRY } from '../../../shared/config/zone-registry';
 import type { ZoneRegistryEntry } from '../../../shared/config/zone-registry';
@@ -19,7 +19,7 @@ export interface ZoneSceneData { slug: string; from?: string }
 export class ZoneScene extends DistrictScene {
     protected override readonly resolvesDescriptorLate = true;
     private row: ZoneRegistryEntry = ZONE_REGISTRY[0];
-    private frames?: MountedAnimLayer;
+    private frames?: LiveZoneAnimation;
     private visitId = 0;
 
     constructor() {
@@ -55,14 +55,14 @@ export class ZoneScene extends DistrictScene {
         const visit = this.visitId;
         await this.createStations();
         if (!this.scene.isActive() || this.visitId !== visit) return;
-        const frames = await mountZoneFrames(this, this.assetService, row, prefersReducedMotion(),
-            () => this.scene.isActive() && this.visitId === visit);
+        const frames = await mountZoneFrames(this, this.assetService, row, prefersReducedMotion,
+            () => this.scene.isActive() && this.visitId === visit,
+            visible => { if (this.visitId === visit) this.worldArt.below?.setVisible(!visible); });
         if (!this.scene.isActive() || this.visitId !== visit) {
             frames?.destroy();
             return;
         }
         this.frames = frames ?? undefined;
-        if (frames) this.worldArt.below?.setVisible(false);
         this.mountZoneAmbience();
     }
 

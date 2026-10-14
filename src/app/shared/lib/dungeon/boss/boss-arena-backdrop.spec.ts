@@ -1,3 +1,4 @@
+import { prefersReducedMotion, setReducedMotionOverride } from '../../motion/reduced-motion';
 import type { GameObjects, Scene } from 'phaser';
 import { EventEmitter } from 'node:events';
 import { BossArenaBackdrop, bossArenaRoom } from './boss-arena-backdrop';
@@ -12,6 +13,7 @@ function harness(cached = true) {
         width: 536, height: 480,
         setOrigin: vi.fn().mockReturnThis(), setDepth: vi.fn().mockReturnThis(),
         setScale: vi.fn().mockReturnThis(), setPosition: vi.fn().mockReturnThis(),
+        setVisible: vi.fn().mockReturnThis(), stop: vi.fn().mockReturnThis(), setFrame: vi.fn().mockReturnThis(),
         setCrop: vi.fn().mockReturnThis(), setTexture: vi.fn().mockReturnThis(), destroy: vi.fn(), play: vi.fn(),
         anims: { create: vi.fn() },
     };
@@ -63,7 +65,7 @@ describe('boss arena backdrop', () => {
             expect(h.sprite.setTexture).toHaveBeenCalledWith(expect.stringMatching(/^zone-page:/), '1');
             expect(h.sprite.setCrop).toHaveBeenLastCalledWith(112, 108, 312, 264);
             h.backdrop.destroy();
-            expect(h.textures.size).toBe(0); expect(h.sprite.destroy).toHaveBeenCalledOnce();
+            expect(h.textures.size).toBe(0); expect(h.sprite.destroy).toHaveBeenCalledTimes(2);
             expect(h.floor.setVisible).toHaveBeenLastCalledWith(true);
         } finally {
             vi.unstubAllGlobals(); vi.restoreAllMocks();
@@ -120,6 +122,24 @@ describe('boss arena backdrop', () => {
         expect(next.loader.eventNames()).toEqual([]);
     });
 
+    it('samples the live choice after sheet loading and responds to both toggle directions', async () => {
+        const zone = ZONE_REGISTRY.find(row => row.slug === 'mt-blaze')!;
+        const frames = { sheet: 'feature/zone/test-sheet.png', frameW: 536, frameH: 480, count: 3, fps: 8 };
+        vi.spyOn(ZONE_REGISTRY, 'find').mockReturnValue({ ...zone, frames });
+        setReducedMotionOverride(false);
+        const h = harness(false);
+        const pending = h.backdrop.show('mt-blaze', arena, h.roots, url, prefersReducedMotion);
+        setReducedMotionOverride(true);
+        h.loader.emit('filecomplete-spritesheet-boss-arena:feature/zone/test-sheet.png');
+        await pending;
+        expect(h.sprite.play).not.toHaveBeenCalled(); expect(h.sprite.setFrame).toHaveBeenLastCalledWith(0);
+        setReducedMotionOverride(false); expect(h.sprite.play).toHaveBeenCalledOnce();
+        setReducedMotionOverride(true); expect(h.sprite.setFrame).toHaveBeenLastCalledWith(0);
+        h.backdrop.destroy();
+        setReducedMotionOverride(false); expect(h.sprite.play).toHaveBeenCalledOnce();
+        vi.restoreAllMocks();
+    });
+
     it.each([false, true])('uses sheet frames, with reduced motion %s', async reducedMotion => {
         const zone = ZONE_REGISTRY.find(row => row.slug === 'mt-blaze')!;
         const frames = { sheet: 'feature/zone/test-sheet.png', frameW: 536, frameH: 480, count: 3, fps: 8 };
@@ -137,6 +157,7 @@ describe('boss arena backdrop', () => {
             if (!reducedMotion) expect(h.sprite.anims.create).toHaveBeenCalledWith(expect.objectContaining({
                 frameRate: 8, repeat: -1, frames: [0, 1, 2].map(frame => ({ key: 'boss-arena:feature/zone/test-sheet.png', frame })),
             }));
+            h.backdrop.destroy();
         } finally {
             vi.restoreAllMocks();
         }

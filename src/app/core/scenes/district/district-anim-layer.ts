@@ -51,6 +51,8 @@ export interface MountedAnimLayer {
     destroy(): void;
 }
 
+export interface MountedSpriteAnimLayer extends MountedAnimLayer { sprite: Phaser.GameObjects.Sprite }
+
 /**
  * Load a layer's sheet and put it on screen, below the player.
  *
@@ -65,8 +67,8 @@ export async function mountAnimLayer(
     assets: AssetService,
     mapKey: string,
     layer: DistrictAnimLayer,
-    opts: { fps: number; reducedMotion?: boolean; depth?: number },
-): Promise<MountedAnimLayer | null> {
+    opts: { fps: number; reducedMotion?: boolean; depth?: number; isCurrent?: () => boolean },
+): Promise<MountedSpriteAnimLayer | null> {
     const placement = animLayerPlacement(layer);
     const { frameWidth, frameHeight, frames } = placement;
     const [sheetWidth, sheetHeight] = layer.sheetSize ?? [0, 0];
@@ -101,6 +103,8 @@ export async function mountAnimLayer(
             return null;
         }
     }
+
+    if (opts.isCurrent && !opts.isCurrent()) return null;
 
     // A stale CDN/cache entry can disagree with the declared dimensions.
     // Never ask Phaser to generate or play an animation with missing frames.

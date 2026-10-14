@@ -1,3 +1,5 @@
+import { liveZoneAnimation } from './live-zone-animation';
+import { prefersReducedMotion, setReducedMotionOverride } from '../motion/reduced-motion';
 import { EventEmitter } from 'node:events';
 import type { Scene } from 'phaser';
 import { mountPagedZoneAnimation, validZoneAtlas, zoneFrameAt } from './zone-paged-animation';
@@ -68,6 +70,45 @@ describe('native paged zone animation', () => {
         expect(h.textures.size).toBe(0); expect(h.sprite.destroy).toHaveBeenCalledOnce();
         expect(h.events.listenerCount('update')).toBe(0);
         expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
+    });
+    it('freezes an already-mounted native layer at frame zero and resumes its original delays', async () => {
+        const h = harness(), layer = await h.mount();
+        h.events.emit('update', 0, 190);
+        expect(h.sprite.setTexture).toHaveBeenLastCalledWith(expect.stringMatching(/:1$/), '2');
+        layer!.setReducedMotion(true);
+        expect(h.sprite.setTexture).toHaveBeenLastCalledWith(expect.stringMatching(/:0$/), '0');
+        const frozenCalls = h.sprite.setTexture.mock.calls.length;
+        h.events.emit('update', 0, 999);
+        expect(h.sprite.setTexture).toHaveBeenCalledTimes(frozenCalls);
+        layer!.setReducedMotion(false); h.events.emit('update', 0, 60);
+        expect(h.sprite.setTexture).toHaveBeenLastCalledWith(expect.stringMatching(/:0$/), '1');
+        layer!.destroy(); expect(h.textures.size).toBe(0);
+    });
+    it('mounts native pages only after an initially reduced in-game choice is disabled, then freezes live', async () => {
+        setReducedMotionOverride(true);
+        const h = harness();
+        const owner = liveZoneAnimation(h.scene as unknown as Scene, {
+            reducedMotion: prefersReducedMotion,
+            load: (signal, isCurrent) => h.mount({ signal, isCurrent }),
+        });
+        await owner.ready;
+        expect(h.request).not.toHaveBeenCalled();
+        setReducedMotionOverride(false);
+        await vi.waitFor(() => expect(h.textures.size).toBe(2));
+        h.events.emit('update', 0, 190);
+        expect(h.sprite.setTexture).toHaveBeenLastCalledWith(expect.stringMatching(/:1$/), '2');
+        setReducedMotionOverride(true);
+        expect(h.sprite.setTexture).toHaveBeenLastCalledWith(expect.stringMatching(/:0$/), '0');
+        const frozenCalls = h.sprite.setTexture.mock.calls.length;
+        h.events.emit('update', 0, 1000);
+        expect(h.sprite.setTexture).toHaveBeenCalledTimes(frozenCalls);
+        setReducedMotionOverride(false); h.events.emit('update', 0, 60);
+        expect(h.sprite.setTexture).toHaveBeenLastCalledWith(expect.stringMatching(/:0$/), '1');
+        h.events.emit('shutdown'); owner.destroy();
+        expect(h.textures.size).toBe(0); expect(h.sprite.destroy).toHaveBeenCalledOnce();
+        const requests = h.request.mock.calls.length;
+        setReducedMotionOverride(true); setReducedMotionOverride(false);
+        expect(h.request).toHaveBeenCalledTimes(requests);
     });
     it('leaves the still frame zero untouched under reduced motion', async () => {
         const h = harness(); expect(await h.mount({ reducedMotion: true })).toBeNull();

@@ -3,7 +3,7 @@ import { BALANCE } from '../../config/balance.config';
 import type { ZonePagedFrames } from './zone-contract';
 
 let owner = 0;
-export interface PagedZoneLayer { sprite: GameObjects.Sprite; destroy(): void }
+export interface PagedZoneLayer { sprite: GameObjects.Sprite; destroy(): void; setReducedMotion(reduced: boolean): void }
 
 /** Original delays, without Phaser's additional base msPerFrame duration. */
 export function zoneFrameAt(durations: readonly number[], elapsed: number): number {
@@ -81,10 +81,11 @@ export async function mountPagedZoneAnimation(
         || frames.durationsMs.some(delay => !Number.isFinite(delay) || delay <= 0)) return null;
     const controller = new AbortController();
     const id = ++owner, keys: string[] = [];
-    let sprite: GameObjects.Sprite | undefined, destroyed = false, elapsed = 0, current = 0;
+    let sprite: GameObjects.Sprite | undefined, destroyed = false, elapsed = 0, current = 0, reduced = false;
     const available = () => !destroyed && (opts.isCurrent?.() ?? true);
     const update = (_time: number, delta: number) => {
         if (!available()) { destroy(); return; }
+        if (reduced) return;
         elapsed += delta;
         const next = zoneFrameAt(frames.durationsMs, elapsed);
         if (next === current || !sprite) return;
@@ -128,7 +129,13 @@ export async function mountPagedZoneAnimation(
         sprite = scene.add.sprite(0, 0, keys[frames.locations[0].page], '0').setOrigin(0).setDepth(opts.depth);
         clearTimeout(timer);
         scene.events.on('update', update);
-        return { sprite, destroy };
+        return { sprite, destroy, setReducedMotion: value => {
+            reduced = value;
+            if (!value || !sprite || destroyed) return;
+            elapsed = 0; current = 0;
+            sprite.setTexture(keys[frames.locations[0].page], '0');
+            opts.onFrame?.(sprite);
+        } };
     } catch {
         destroy(); return null;
     }

@@ -10592,7 +10592,7 @@ export class DungeonScene extends BaseScene {
             this.bossArena,
             this.children.list.filter(root => !previousRoots.has(root)),
             key => this.assetService.getAssetUrl(key),
-            prefersReducedMotion(),
+            prefersReducedMotion,
         );
         if (this.bossBackdrop !== backdrop) return; // the floor ended during the art load
         this.dungeonState.setMoneyLevel(this.run.isActive() ? this.run.dl() : 1);
