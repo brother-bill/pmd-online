@@ -292,6 +292,52 @@ describe('local boss cutscenes', () => {
         }
     });
 
+    it.each([false, true])('does not attach a late combat body to a replacement engine (classic fallback=%s)', async classic => {
+        const h = harness();
+        const loading = deferred();
+        const body = { id: 'late-boss', destroy: vi.fn() };
+        const oldGrid = { remove: vi.fn(), getAllAllies: () => [] };
+        const oldEngine = h.scene.turnEngine;
+        const nextEngine = { setEnemies: vi.fn() };
+        const nextEnemies = [{ id: 'new-visit-boss' }];
+        Object.assign(h.scene, {
+            entityGrid: oldGrid,
+            bossEncounterFor: async () => ({ script: { intro: async () => undefined } }),
+            buildBossCutsceneCtx: async () => classic ? null : h.ctx,
+        });
+        h.scene.spawnBosses.mockImplementation(async () => { await loading.promise; return [body]; });
+        const intro = invoke<Promise<void>>(h.scene, 'runBossIntroCinematic', []);
+        await vi.waitFor(() => expect(h.scene.spawnBosses).toHaveBeenCalledOnce());
+        Object.assign(h.scene, { turnEngine: nextEngine, entityGrid: { remove: vi.fn() }, enemies: nextEnemies });
+        loading.resolve();
+        await intro;
+        expect(body.destroy).toHaveBeenCalledOnce();
+        expect(oldGrid.remove).toHaveBeenCalledWith(body);
+        expect(nextEngine.setEnemies).not.toHaveBeenCalled();
+        expect(oldEngine.setEnemies).not.toHaveBeenCalled();
+        expect(h.scene.enemies).toBe(nextEnemies);
+        expect(h.scene.seedFloorSyncEnemies).not.toHaveBeenCalled();
+    });
+
+    it('does not publish the old cutscene status or wait on new readers after a late combat fade', async () => {
+        const h = harness();
+        const fading = deferred();
+        const fade = vi.fn(() => fading.promise);
+        const readers = vi.fn(async () => undefined);
+        Object.assign(h.ctx, { director: { fadeFromWhite: fade } });
+        Object.assign(h.scene, {
+            bossEncounterFor: async () => ({ script: { intro: async () => undefined } }),
+            waitForBossReaders: readers,
+        });
+        const intro = invoke<Promise<void>>(h.scene, 'runBossIntroCinematic', []);
+        await vi.waitFor(() => expect(fade).toHaveBeenCalledOnce());
+        Object.assign(h.scene, { turnEngine: { setEnemies: vi.fn() } });
+        fading.resolve();
+        await intro;
+        expect(readers).not.toHaveBeenCalled();
+        expect(h.status.inCutscene).toBe(1);
+    });
+
     it('binds the real Mt. Blaze outro to the saved quarrel choice', async () => {
         const h = harness('mt-blaze');
         const storyState = { getChoice: vi.fn(async () => 'moltres'), setChoice: vi.fn() };
