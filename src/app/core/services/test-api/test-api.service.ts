@@ -1,3 +1,4 @@
+import type { BaseScene } from '../../scenes/base/base.scene';
 import { Injectable, Injector, effect, inject, isDevMode, untracked } from '@angular/core';
 import { Dialog } from '@angular/cdk/dialog';
 import { environment } from '../../../../environments/environment';
@@ -1537,6 +1538,20 @@ export class TestApiService {
             completeMission: (id: string) => this.save.completeMission(id, {}),
             /** The board for today's game day on `ServerClock`. */
             todaysBoard: () => generateDailyBoard(this.serverClock.gameDay()),
+            startTutorialRun: async (seed?: number) => {
+                const scene = this.scenes.getCurrentScene();
+                if (!scene) return false;
+                this.run.startTutorialRun(seed);
+                const { DungeonScene } = await import('../../scenes/dungeon/dungeon.scene');
+                await (scene as BaseScene).transitionTo(Scenes.Dungeon, DungeonScene);
+                return true;
+            },
+            tutorialState: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    tutorialState?: () => unknown;
+                };
+                return scene?.tutorialState?.() ?? null;
+            },
             startRun: (dungeonId: string, seed?: number) => {
                 const def = getDungeonById(dungeonId);
                 if (!def) return false;
