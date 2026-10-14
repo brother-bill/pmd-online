@@ -203,6 +203,21 @@ training other models (§1.3, §3.3); no attribution is required; free and
 subscription output are not distinguished; use is bound to the Open RAIL-M
 use restrictions (§4). Re-read them when the art is next published.
 
+## Planned art — not in the shipped inventory
+
+| Planned asset | Status and provenance | Evidence required before marking published |
+|---|---|---|
+| Pokémon Square native-density pair: `feature/hub-world/square-v2.png`, `feature/hub-world/square-v2-above.png` | **Work order only; neither produced nor shipped by this change.** [Doc 42 §13](design/42-art-backlog.md#13-pokémon-square-native-density) specifies two 1416×1056 layers, the current square layout at ×1.5 world size, and a final-resolution redraw in the style of `feature/district/north-v3.png`. Geometry reference: `feature/hub-world/5327.png`, the Red Rescue Team crop identified above. Style reference: the PMDO north painting; that reference does not establish authorship or licence of the planned output. | Actual author/editor and tool/model/settings if generated; source and edit records; shared palette and geometry/layer acceptance; final per-file hashes and upload date. Contributors, production method and reuse terms remain unverified until those records exist. |
+
+The source PNGs were downloaded and measured on 2026-10-14; doc 42 records
+hashes, dimensions, colour counts and block-uniformity evidence. The square
+is not a simple 2× nearest-neighbour enlargement on those measurements.
+Resizing it to 1416×1056 alone would not create new native art. Keep the
+original game's provenance and the PMDO reference provenance distinct from
+any subsequently established redraw credit. Do not add these planned paths
+to runtime `manual.json` or the player-facing generated-art notices until
+publication and integration establish what actually ships.
+
 ## Updating and publishing
 
 1. From this app run `pnpm run generate:asset-attribution`. This reads public

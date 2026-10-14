@@ -1,0 +1,189 @@
+import type Phaser from 'phaser';
+import { describe, expect, it, vi } from 'vitest';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import type { ZoneAmbienceDependencies, ZoneAmbienceSpec } from '../../../../../shared/lib/zones/zone-ambience-contract';
+import { WaterRenderer, ZoneAmbienceBudget } from './water-renderer';
+
+const rectangle = (x: number, y: number, w: number, h: number) => [
+    { x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h },
+];
+const pixels = { width: 8, height: 8, data: new Uint8ClampedArray(8 * 8 * 4).fill(128) };
+const spec: ZoneAmbienceSpec = { version: 1, slug: 'test', painting: { width: 8, height: 8 }, water: [
+    { id: 'fall', kind: 'falling', outline: rectangle(1, 1, 6, 6), height: 6, footBand: rectangle(1, 5, 6, 2), spray: true, shoreFoam: true },
+] };
+function events() {
+    const callbacks = new Map<string, Set<(...args: number[]) => void>>();
+    return {
+        on: vi.fn((name: string, callback: (...args: number[]) => void) => { const set = callbacks.get(name) ?? new Set(); set.add(callback); callbacks.set(name, set); }),
+        once(name: string, callback: (...args: number[]) => void) { this.on(name, callback); },
+        off: vi.fn((name: string, callback: (...args: number[]) => void) => callbacks.get(name)?.delete(callback)),
+        emit(name: string, ...args: number[]) { for (const callback of [...(callbacks.get(name) ?? [])]) callback(...args); },
+    };
+}
+function registry() {
+    const textures = new Map<string, object>([['painting', {}]]);
+    return {
+        exists: (key: string) => textures.has(key), get: (key: string) => textures.get(key),
+        remove: vi.fn((key: string) => textures.delete(key)),
+        createCanvas: vi.fn((key: string, width: number, height: number) => {
+            const texture = { key, width, height, frames: new Map<string | number, { x: number; y: number; w: number; h: number }>(),
+                data: new Uint8ClampedArray(),
+                getContext: () => ({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+                    putImageData: (image: { data: Uint8ClampedArray }) => { texture.data = new Uint8ClampedArray(image.data); } }),
+                add: (frame: string | number, _source: number, x: number, y: number, w: number, h: number) => { texture.frames.set(frame, { x, y, w, h }); }, refresh: vi.fn() };
+            textures.set(key, texture); return texture;
+        }),
+    };
+}
+function makeSprite(x: number, y: number, key: string, frame: string | number) {
+        const bus = events();
+        const sprite = { x, y, frame, texture: { key }, visible: true, alpha: 1, destroyed: false,
+            setOrigin: vi.fn(() => sprite), setDepth: vi.fn(() => sprite), setName: vi.fn(() => sprite),
+            setTint: vi.fn(() => sprite), setFrame: vi.fn((value: number) => { sprite.frame = value; return sprite; }),
+            setVisible: (value: boolean) => { sprite.visible = value; return sprite; },
+            setAlpha: (value: number) => { sprite.alpha = value; return sprite; },
+            setPosition: (px: number, py: number) => { sprite.x = px; sprite.y = py; return sprite; },
+            once: bus.once.bind(bus), destroy: vi.fn(() => { if (!sprite.destroyed) { sprite.destroyed = true; bus.emit('destroy'); } }),
+        };
+        return sprite;
+}
+function fakeScene(textures = registry()) {
+    const sprites: ReturnType<typeof makeSprite>[] = [];
+    const scene = { textures, events: events(), add: { sprite: (x: number, y: number, key: string, frame: string | number) => {
+        const sprite = makeSprite(x, y, key, frame);
+        sprites.push(sprite); return sprite;
+    } } };
+    return { scene: scene as unknown as Phaser.Scene, textures, sprites, events: scene.events };
+}
+function deps() {
+    let valid = true, reduced = false, tint = 0xffffff;
+    const registrations: { destroy: ReturnType<typeof vi.fn> }[] = [];
+    const dependencies: ZoneAmbienceDependencies = {
+        isVisitValid: () => valid, reducedMotion: () => reduced,
+        lightingFrame: () => ({ tint, duskMix: 0, nightStrength: 0, emissiveStrength: 0, shadow: { x: 0, y: 0 }, lightModulation: 1 }),
+        registerLighting: vi.fn(() => { const registration = { destroy: vi.fn(), setBaseTint: vi.fn() }; registrations.push(registration); return registration; }),
+    };
+    return { dependencies, registrations, invalidate: () => { valid = false; }, reduce: (value: boolean) => { reduced = value; }, tint: (value: number) => { tint = value; } };
+}
+function mount(fake = fakeScene(), dependency = deps(), budget = new ZoneAmbienceBudget(), art: typeof pixels | (() => Promise<typeof pixels | null>) = pixels) {
+    const renderer = new WaterRenderer(fake.scene, spec, dependency.dependencies, { paintingKey: 'painting', pixels: art, budget });
+    return { fake, dependency, renderer, budget };
+}
+
+describe('service-free water renderer', () => {
+    it('bakes cropped atlas gutters and registers water/foam/streak surfaces and shadowless spray actors', async () => {
+        const { renderer, fake, dependency } = mount();
+        expect(await renderer.ready).toBe(true);
+        expect(fake.textures.createCanvas).toHaveBeenCalledTimes(1);
+        const atlas = fake.textures.createCanvas.mock.results[0].value as ReturnType<ReturnType<typeof registry>['createCanvas']>;
+        expect(atlas.height).toBe(7);
+        for (let frame = 0; frame < BALANCE.zoneAmbience.water.frameCount - 1; frame++) {
+            const rect = atlas.frames.get(frame)!;
+            for (let y = 0; y < rect.h; y++) for (let gutter = 0; gutter < 2; gutter++) expect(atlas.data[(y * atlas.width + rect.x + rect.w + gutter) * 4 + 3]).toBe(0);
+        }
+        expect(dependency.dependencies.registerLighting).toHaveBeenCalledWith({ sprite: fake.sprites[0], kind: 'surface' });
+        expect(dependency.dependencies.registerLighting).toHaveBeenCalledWith({ sprite: fake.sprites[1], kind: 'actor', projectedShadow: false });
+        renderer.destroy(); renderer.destroy();
+        expect(dependency.registrations.every(registration => registration.destroy.mock.calls.length === 1)).toBe(true);
+        expect(fake.textures.remove).toHaveBeenCalledTimes(1);
+        expect(renderer.diagnostics()).toMatchObject({ state: 'destroyed', retainedBytes: 0, particleCount: 0, textureCount: 0 });
+    });
+    it('shares only within a registry and does not delete a second live visit', async () => {
+        const textures = registry();
+        const a = mount(fakeScene(textures)), b = mount(fakeScene(textures)), c = mount();
+        await Promise.all([a.renderer.ready, b.renderer.ready, c.renderer.ready]);
+        expect(textures.createCanvas).toHaveBeenCalledTimes(1);
+        expect(c.fake.textures.createCanvas).toHaveBeenCalledTimes(1);
+        a.renderer.destroy(); expect(textures.remove).not.toHaveBeenCalled();
+        b.renderer.destroy(); expect(textures.remove).toHaveBeenCalledTimes(1);
+        c.renderer.destroy();
+    });
+    it('keys cached resources by specification and painting identity', async () => {
+        const fake = fakeScene();
+        const a = mount(fake);
+        const changed = new WaterRenderer(fake.scene, { ...spec, water: [{ ...spec.water[0], shoreFoam: false }] }, deps().dependencies,
+            { paintingKey: 'painting', pixels, budget: new ZoneAmbienceBudget() });
+        await Promise.all([a.renderer.ready, changed.ready]);
+        expect(fake.textures.createCanvas).toHaveBeenCalledTimes(2);
+        a.renderer.destroy(); changed.destroy();
+    });
+    it('freezes reduced motion at zero, hides spray and resumes without advancing frozen time', async () => {
+        const { renderer, fake, dependency } = mount(); await renderer.ready;
+        renderer.update(60); const movingFrame = fake.sprites[0].frame;
+        dependency.reduce(true); renderer.update(5000);
+        expect(fake.sprites[0].frame).toBe(0);
+        expect(fake.sprites.slice(1).every(sprite => !sprite.visible)).toBe(true);
+        const position = { x: fake.sprites[1].x, y: fake.sprites[1].y };
+        renderer.update(1000); expect({ x: fake.sprites[1].x, y: fake.sprites[1].y }).toEqual(position);
+        dependency.reduce(false); renderer.update(0); expect(fake.sprites[0].frame).toBe(movingFrame);
+        renderer.destroy();
+    });
+    it('suspends sleep/pause updates and emission, then resumes with equivalent elapsed time', async () => {
+        const a = mount(), b = mount(); await Promise.all([a.renderer.ready, b.renderer.ready]);
+        a.renderer.update(20); a.renderer.update(180); b.renderer.update(200);
+        expect(a.fake.sprites.map(sprite => [sprite.x, sprite.y, sprite.frame])).toEqual(b.fake.sprites.map(sprite => [sprite.x, sprite.y, sprite.frame]));
+        const calls = a.fake.sprites[0].setFrame.mock.calls.length;
+        a.fake.events.emit('sleep'); a.renderer.update(500); expect(a.fake.sprites[0].setFrame).toHaveBeenCalledTimes(calls);
+        a.fake.events.emit('wake'); a.renderer.update(30); b.renderer.update(30);
+        expect(a.fake.sprites.map(sprite => [sprite.x, sprite.y, sprite.frame])).toEqual(b.fake.sprites.map(sprite => [sprite.x, sprite.y, sprite.frame]));
+        a.fake.events.emit('pause'); expect(a.renderer.diagnostics().state).toBe('suspended');
+        a.fake.events.emit('resume'); expect(a.renderer.diagnostics().state).toBe('ready');
+        a.renderer.destroy(); b.renderer.destroy();
+    });
+    it('removes owned resources on sprite removal and shutdown', async () => {
+        const a = mount(); await a.renderer.ready; a.fake.sprites[0].destroy();
+        expect(a.renderer.diagnostics()).toMatchObject({ textureCount: 0, particleCount: 0 });
+        expect(a.dependency.registrations.every(registration => registration.destroy.mock.calls.length === 1)).toBe(true);
+        a.fake.events.emit('shutdown'); expect(a.renderer.diagnostics().state).toBe('destroyed');
+        expect(a.fake.events.off).toHaveBeenCalledWith('update', expect.any(Function));
+    });
+    it('preserves missing art, allocation failure and exhausted shared visit budgets', async () => {
+        const absent = fakeScene(); absent.textures.remove('painting'); const a = mount(absent);
+        expect(await a.renderer.ready).toBe(false); expect(absent.sprites).toHaveLength(0);
+        const failed = fakeScene(); failed.textures.createCanvas.mockImplementation(() => { throw new Error('allocation'); }); const b = mount(failed);
+        expect(await b.renderer.ready).toBe(false); expect(b.renderer.diagnostics().issues).toContain('Atlas allocation: fall');
+        const budget = new ZoneAmbienceBudget(); const release = budget.reserve(BALANCE.zoneAmbience.limits.resourceBudgetBytes)!;
+        const c = mount(fakeScene(), deps(), budget); expect(await c.renderer.ready).toBe(false); expect(c.fake.sprites).toHaveLength(0);
+        release(); a.renderer.destroy(); b.renderer.destroy(); c.renderer.destroy();
+    });
+    it('rejects unreadable pixels and readers that reject without rejecting ready', async () => {
+        const a = mount(fakeScene(), deps(), new ZoneAmbienceBudget(), () => Promise.resolve(null));
+        const b = mount(fakeScene(), deps(), new ZoneAmbienceBudget(), () => Promise.reject(new Error('CORS')));
+        expect(await a.renderer.ready).toBe(false); expect(await b.renderer.ready).toBe(false);
+        expect(a.fake.sprites).toHaveLength(0); expect(b.fake.sprites).toHaveLength(0);
+        expect(a.renderer.diagnostics().state).toBe('failed'); expect(b.renderer.diagnostics().state).toBe('failed');
+        a.renderer.destroy(); b.renderer.destroy();
+    });
+    it('bounds atlas allocations before baking and restores shared budget after removal', async () => {
+        const fake = fakeScene(), budget = new ZoneAmbienceBudget();
+        const large: ZoneAmbienceSpec = { ...spec, painting: { width: 300, height: 2 }, water: [
+            { id: 'wide', kind: 'still', outline: rectangle(0, 0, 300, 2) },
+        ] };
+        const renderer = new WaterRenderer(fake.scene, large, deps().dependencies, {
+            paintingKey: 'painting', pixels: { width: 300, height: 2, data: new Uint8ClampedArray(300 * 2 * 4) }, budget,
+        });
+        expect(await renderer.ready).toBe(false); expect(fake.textures.createCanvas).not.toHaveBeenCalled();
+        expect(renderer.diagnostics().issues).toContain('Atlas limit: wide'); renderer.destroy();
+        const normal = mount(fake, deps(), budget); await normal.renderer.ready; normal.renderer.destroy();
+        const release = budget.reserve(BALANCE.zoneAmbience.limits.resourceBudgetBytes, BALANCE.zoneAmbience.limits.maxTextures, BALANCE.zoneAmbience.limits.maxParticles);
+        expect(release).not.toBeNull(); release?.();
+    });
+    it('cannot resurrect after a late read, destruction, or restarted visit', async () => {
+        let complete!: (value: typeof pixels) => void;
+        const pending = new Promise<typeof pixels>(resolve => { complete = resolve; });
+        const a = mount(fakeScene(), deps(), new ZoneAmbienceBudget(), () => pending);
+        a.dependency.invalidate(); complete(pixels);
+        expect(await a.renderer.ready).toBe(false); expect(a.fake.sprites).toHaveLength(0);
+        expect(a.renderer.diagnostics().state).toBe('destroyed');
+        const b = mount(fakeScene(), deps(), new ZoneAmbienceBudget(), () => Promise.resolve(pixels));
+        b.renderer.destroy(); expect(await b.renderer.ready).toBe(false); expect(b.fake.sprites).toHaveLength(0);
+    });
+    it('reads lighting live when no registration bridge is supplied and copies diagnostics', async () => {
+        const fake = fakeScene(), dependency = deps();
+        const renderer = new WaterRenderer(fake.scene, spec, { ...dependency.dependencies, registerLighting: undefined }, { paintingKey: 'painting', pixels, budget: new ZoneAmbienceBudget() });
+        await renderer.ready; dependency.tint(0x123456); renderer.update(0);
+        expect(fake.sprites[0].setTint).toHaveBeenLastCalledWith(0x123456);
+        expect(renderer.diagnostics().issues).not.toBe(renderer.diagnostics().issues);
+        renderer.destroy();
+    });
+});

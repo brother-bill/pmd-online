@@ -1,6 +1,8 @@
+import { buildMemoryRoom, type MemoryRoom } from '../../../shared/lib/dungeon/tutorial/memory-room';
+import { TutorialMemoryRoom } from './tutorial-memory-room';
 import { BossArenaBackdrop } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
 import type { Tile } from '../../../shared/lib/dungeon-mystery';
-import { TUTORIAL_FLOOR } from '../../../shared/config/tutorial.config';
+import { TUTORIAL_FLOOR, tutorialCast } from '../../../shared/config/tutorial.config';
 import { TUTORIAL_TIPS } from '../../../shared/config/tutorial-lines';
 import {
     planTutorialFloor,
@@ -158,6 +160,7 @@ import { resolveHostedStrike, type StrikeIntent } from './host-strike';
 import { deliverPrompt } from './deliver-prompt';
 import { leaveMissionPrompt } from './leave-mission-prompt';
 import {
+    tutorialSettlement,
     applyCollapseItemLoss,
     clearMoney,
     initialExpeditionResults,
@@ -1321,6 +1324,7 @@ export class DungeonScene extends BaseScene {
             if (this.graypatch && this.player) {
                 this.graypatch.update(this.player.currentGridPosition);
             }
+            void this.pollTutorialMemoryRoom().catch(this.crashReports.reportRejection('dungeon/tutorial-memory'));
             // No-op unless an ambush is live, and O(enemies) when it is
             this.pollMonsterHouseCleared();
             void this.pollTutorialCoach().catch(this.crashReports.reportRejection('dungeon/tutorial-coach'));
@@ -2886,6 +2890,7 @@ export class DungeonScene extends BaseScene {
 
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
+            this.tutorialReturn = undefined;
             // A new run must not inherit carry state from the previous one
             this.carryOver = undefined;
             this.allyCarry.clear();
@@ -3184,7 +3189,7 @@ export class DungeonScene extends BaseScene {
             // reinforcements never arrive either.
             this.enemies = [];
             this.enemyCarry = null;
-            this.dungeonTurnStore.addMessage(
+            if (!this.run.isTutorial?.()) this.dungeonTurnStore.addMessage(
                 this.bazaarStalls.length > 0
                     ? 'dungeon.log.floor.bazaar-lede'
                     : 'dungeon.log.floor.quiet-room',
@@ -4387,7 +4392,7 @@ export class DungeonScene extends BaseScene {
     /** Floor 5's stairs lead to the fixed boss arena (doc 03 §1). */
     private async performFloorAdvance(): Promise<void> {
         if (this.run.isTutorial?.()) {
-            this.leaveDebugRun();
+            await this.advanceFloor();
             return;
         }
         void this.battleSfx.play('DUN_Stairs_Down');
@@ -5376,8 +5381,21 @@ export class DungeonScene extends BaseScene {
      * every write and await here is in the order the save depends on.
      */
     private async returnToHub(): Promise<void> {
+        // endRun clears tutorial mode before scene shutdown; late duplicate
+        // events must not fall through into ordinary expedition settlement.
+        if (this.tutorialReturn && !this.run.isActive()) return;
         if (this.run.isTutorial?.()) {
-            this.leaveDebugRun();
+            const controller = this.tutorialCoachAbort;
+            if (!controller || controller.signal.aborted || !this.run.isActive()) return;
+            const seed = this.run.runSeed();
+            // Duplicate return events join this visit's one additive settlement.
+            if (this.tutorialReturn?.controller === controller && this.tutorialReturn.seed === seed) {
+                await this.tutorialReturn.promise;
+                return;
+            }
+            const promise = this.settleTutorialReturn(controller, seed);
+            this.tutorialReturn = { controller, seed, promise };
+            await promise;
             return;
         }
         if (this.run.sparring()) {
@@ -5868,9 +5886,38 @@ export class DungeonScene extends BaseScene {
     private tutorialObservedTurn: number | null = null;
     private tutorialSpeaking = false;
     private tutorialCoachAbort?: AbortController;
+    private tutorialMemoryRoom?: TutorialMemoryRoom;
+    private tutorialMemoryLayout?: MemoryRoom;
+    private tutorialChildFound = false;
+    private tutorialReturn?: { controller: AbortController; seed: number; promise: Promise<void> };
+
+    /** Keep earned levels/moves and the haul, without expedition bonuses or losses. */
+    private async settleTutorialReturn(controller: AbortController, seed: number): Promise<void> {
+        const live = () => this.tutorialCoachAbort === controller && !controller.signal.aborted &&
+            this.run.isActive() && !!this.run.isTutorial?.() && this.run.runSeed() === seed;
+        const settlement = tutorialSettlement(
+            collapseStacks(this.dungeonTurnStore.inventory()),
+            this.dungeonTurnStore.runMoney(),
+            this.dungeonTurnStore.endReason(),
+        );
+        await this.persistLeader();
+        if (!live()) return;
+        await this.saveService.returnLootToBag(settlement.inventory, `tutorial:${seed}`);
+        if (!live()) return;
+        if (settlement.moneyEarned > 0) await this.saveService.earnMoney(settlement.moneyEarned);
+        if (!live()) return;
+        this.run.endRun();
+        this.cleanupTurnSystem();
+        this.dungeonTurnStore.endDungeon();
+        this.changeScene();
+    }
+
 
     /** End only this visit's coach/dialog; an old continuation cannot unlock a new visit. */
     private clearTutorialCoach(): void {
+        this.tutorialMemoryRoom?.destroy();
+        this.tutorialMemoryRoom = undefined;
+        this.tutorialMemoryLayout = undefined;
         this.tutorialCoachAbort?.abort();
         this.tutorialCoachAbort = undefined;
         this.tutorialCoach = null;
@@ -5880,7 +5927,64 @@ export class DungeonScene extends BaseScene {
     }
 
     tutorialState() {
-        return { plan: this.tutorialPlan, firedTips: this.tutorialCoach?.firedTips() ?? [] };
+        return { floor: this.builtFloorNumber, childFound: this.tutorialChildFound, plan: this.tutorialPlan, firedTips: this.tutorialCoach?.firedTips() ?? [] };
+    }
+
+    private async armTutorialMemoryRoom(): Promise<void> {
+        const layout = this.tutorialMemoryLayout;
+        const controller = this.tutorialCoachAbort;
+        if (!layout || !controller) return;
+        const script = await this.buildDungeonStoryScript();
+        const live = () => !controller.signal.aborted && this.tutorialCoachAbort === controller &&
+            this.run.isActive() && !!this.run.isTutorial?.();
+        if (!live()) return;
+        this.cutsceneStage ??= new CutsceneStage(this, this.pokemonLoader);
+        this.tutorialMemoryRoom = new TutorialMemoryRoom({
+            scene: this, stage: this.cutsceneStage, script, child: tutorialCast().child,
+            say: async lines => {
+                if (!live()) return;
+                const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
+                    data: { lines }, disableClose: true, ...STORY_DIALOG_BACKDROP,
+                });
+                const close = () => ref.close();
+                controller.signal.addEventListener('abort', close, { once: true });
+                try {
+                    await firstValueFrom(ref.closed, { defaultValue: undefined });
+                } finally {
+                    controller.signal.removeEventListener('abort', close);
+                }
+            },
+            onFound: async () => {
+                if (!live()) return;
+                await this.saveService.setStoryFlag('tutorial-child-found');
+                if (!live()) return;
+                this.tutorialChildFound = true;
+                this.dungeonTurnStore.setEndReason('clear');
+                await this.returnToHub();
+            },
+        }, layout);
+        await this.tutorialMemoryRoom.start();
+    }
+
+    private async pollTutorialMemoryRoom(): Promise<void> {
+        const room = this.tutorialMemoryRoom;
+        const layout = this.tutorialMemoryLayout;
+        const controller = this.tutorialCoachAbort;
+        const pos = this.player?.currentGridPosition;
+        if (!room || !layout || !controller || controller.signal.aborted || !pos ||
+            !this.run.isActive() || this.tutorialSpeaking || this.isDungeonInputCaptured() ||
+            this.dungeonTurnStore.phase() !== 'player' ||
+            pos.x !== layout.approachAt.x || pos.y !== layout.approachAt.y) return;
+        this.tutorialSpeaking = true;
+        this.cutsceneActive = true;
+        try {
+            await room.update(pos);
+        } finally {
+            if (this.tutorialCoachAbort === controller) {
+                this.tutorialSpeaking = false;
+                this.cutsceneActive = false;
+            }
+        }
     }
 
     private applyTutorialFloor(tiles: Tile[][], spawn: GridPosition, seed: number): void {
@@ -5988,6 +6092,12 @@ export class DungeonScene extends BaseScene {
         this.dojoArena = undefined;
         this.secretRoom = undefined;
         this.clearBazaarStalls();
+
+        if (this.run.isTutorial?.() && floorNumber === 2) {
+            await this.buildDetourFloor(mapName, floorNumber, 'room');
+            return;
+        }
+        if (tutorial) this.tutorialChildFound = false;
 
         // A one-floor detour (doc 30 §1.3): the treasure room, the Secret
         // Bazaar or a sealed chamber, between this floor and the next.
@@ -6224,7 +6334,12 @@ export class DungeonScene extends BaseScene {
         this.dojoArena = undefined;
         this.clearBazaarStalls();
         const seed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
-        if (detour === 'bazaar') {
+        if (this.run.isTutorial?.()) {
+            this.tutorialMemoryLayout = buildMemoryRoom(seed);
+            this.secretRoom = this.tutorialMemoryLayout;
+            this.tutorialCoachAbort = new AbortController();
+            this.bazaarStalls = [];
+        } else if (detour === 'bazaar') {
             const bazaar = buildSecretBazaar(seed);
             this.secretRoom = bazaar;
             this.bazaarStalls = bazaar.stalls;
@@ -10451,6 +10566,7 @@ export class DungeonScene extends BaseScene {
         // Re-initialize turn system
         await this.initTurnSystem(spawnX, spawnY, false);
 
+        if (this.tutorialMemoryLayout) await this.armTutorialMemoryRoom();
         this.announceFloorEntry();
     }
 
