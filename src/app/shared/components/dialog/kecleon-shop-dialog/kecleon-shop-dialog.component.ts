@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     ElementRef,
     Injector,
     afterNextRender,
@@ -301,7 +302,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                     #grid="appPmdIconGrid"
                     [appPmdIconGrid]="rows()"
                     [appPmdHoverDetail]="hoverDetail()"
-                    [hoverDetailDisabled]="panelRow() !== null"
+                    [hoverDetailDisabled]="panelRow() !== null || terrainPickerOpen()"
                     [ariaLabel]="listLabel()">
                     @for (gridRow of grid.rows(); track gridRow.index) {
                     <li class="grid-row" ngGridRow [rowIndex]="gridRow.index">
@@ -860,6 +861,7 @@ export class KecleonShopDialogComponent {
     private readonly crafting = inject(CraftingService);
     private readonly terrains = inject(HomeTerrainService);
     private readonly dialogs = inject(DialogService);
+    private readonly destroyRef = inject(DestroyRef);
     private readonly trans = inject(TranslateService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -962,6 +964,8 @@ export class KecleonShopDialogComponent {
 
     /** The cell whose actions are open; null while the grid is showing. */
     protected readonly panelRow = signal<ShopRow | null>(null);
+    protected readonly terrainPickerOpen = signal(false);
+    private readonly hoverCard = viewChild(PmdHoverDetailDirective);
     /** Where the cursor was when the menu opened, so closing returns to it. */
     private panelIndex = 0;
     /** The cursor, mirrored out of the grid so the info line can read it. */
@@ -1478,7 +1482,9 @@ export class KecleonShopDialogComponent {
     protected closePanel(): void {
         const index = this.panelIndex;
         this.panelRow.set(null);
-        afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
+        afterNextRender(() => {
+            if (!this.terrainPickerOpen()) this.grid()?.restoreCursor(index);
+        }, { injector: this.injector });
     }
 
     /**
@@ -1670,22 +1676,41 @@ export class KecleonShopDialogComponent {
      * the same rule `HomeDeedsService.buy` states.
      */
     private async buyGround(): Promise<void> {
-        const before = this.terrains.terrain();
-        const data: TerrainPickerData = { price: BALANCE.terrainRepickPrice };
-        const ref = this.dialogs.open<TerrainPickerDialogComponent, unknown>(
-            TerrainPickerDialogComponent,
-            { data, backdropClass: 'cdk-overlay-transparent-backdrop' },
-        );
-        await firstValueFrom(ref.closed);
-        const after = this.terrains.terrain();
-        this.notice.set(
-            after === before
-                ? this.t('story.home.terrain.ware.kept')
-                : this.t('story.home.terrain.ware.moved', {
-                      ground: this.t(this.terrains.def().nameKey),
-                  }),
-        );
-        await this.refresh();
+        if (this.terrainPickerOpen()) return;
+        // The hover action awaits this picker: its top-layer card must leave
+        // immediately and stay disabled while the nested dialog owns input.
+        const returnIndex = this.cursor();
+        this.terrainPickerOpen.set(true);
+        this.hoverCard()?.dismiss();
+        try {
+            const before = this.terrains.terrain();
+            const data: TerrainPickerData = { price: BALANCE.terrainRepickPrice };
+            const ref = this.dialogs.open<TerrainPickerDialogComponent, unknown>(
+                TerrainPickerDialogComponent,
+                { data, backdropClass: 'cdk-overlay-transparent-backdrop' },
+            );
+            const removeCleanup = this.destroyRef.onDestroy(() => ref.close());
+            try {
+                await firstValueFrom(ref.closed);
+            } finally {
+                removeCleanup();
+            }
+            if (this.destroyRef.destroyed) return;
+            const after = this.terrains.terrain();
+            this.notice.set(
+                after === before
+                    ? this.t('story.home.terrain.ware.kept')
+                    : this.t('story.home.terrain.ware.moved', {
+                          ground: this.t(this.terrains.def().nameKey),
+                      }),
+            );
+            await this.refresh();
+        } finally {
+            if (!this.destroyRef.destroyed) {
+                this.terrainPickerOpen.set(false);
+                afterNextRender(() => this.grid()?.restoreCursor(returnIndex), { injector: this.injector });
+            }
+        }
     }
 
     /**
