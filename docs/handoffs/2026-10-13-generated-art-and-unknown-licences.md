@@ -47,7 +47,10 @@ assets with no known licence and nobody had decided what to do about them.
 - **The café tool is "imagegen".** The README says imagegen and doc 42's
   prompts say RD Plus, so the notices name neither as the model.
 
-## Unknown-licence list — as put to the owner
+## Unknown-licence list — as put to the owner on 2026-10-13
+
+The original scan below is historical; the dated follow-up under the
+current open items records the graphics clarification received afterward.
 
 Each group with no known licence, where it came from, and the choice. The
 recommendation is mine; the choice is yours. "Keep with credit" is what
@@ -85,7 +88,14 @@ otherwise REPLACE before beta.
 | 1, 2, 6, 7 | Kept, credited, as before | No change needed beyond this PR's credits |
 
 **Still open for the owner, not for an agent:**
-- Write to Audino / PMDCollab for terms on PMDO's art (group 1).
+- The PMDO-original graphics clarification is now received: see the
+  [2026-10-14 reply](https://github.com/audinowho/PMDODump/issues/560#issuecomment-6160797871) and
+  `../asset-attribution.md`. Audino identifies his maps/setpieces as
+  CC-BY-NC and custom sprites/portraits as CC-BY-NC with SpriteCollab artist
+  credits; SilverDeoxys563's traps, storage boxes and custom berries have
+  reported prior broad credited-use permission, without an invented CC
+  licence. No individual recontact is needed for that credited noncommercial
+  graphics reuse. This does not settle third-party game art or music/SFX.
 - Name the café's generator and model (group 6). The notices still say
   "recorded only as imagegen" until someone who ran it says which model it was.
 - Stadium Rave is commercial production-library music. APM licenses it for
