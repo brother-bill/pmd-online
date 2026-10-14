@@ -72,3 +72,23 @@ describe('the cut of the camp painting under the yard', () => {
         expect(yardMarginBands(size, 0)).toEqual([]);
     });
 });
+
+describe('native ground support cuts shared by yard renderers', () => {
+    it('keeps native tile phase through all partial edges and the yard translation', async () => {
+        const { groundSurfaceTiles, yardGroundSupportTiles } = await import('./yard-ground');
+        const support = { x: 152, y: 184, w: 128, h: 144, style: 'wood-deck' as const, sheet: 'Floor_Home_House.None' as const };
+        // Crop across all four sides and through the timber repeat, including odd native pixels.
+        const cut = { region: { x: 159, y: 191, w: 114, h: 130 }, at: { x: -9, y: -11 } };
+        const tiles = yardGroundSupportTiles([support], cut);
+        const native = groundSurfaceTiles(support, cut.region);
+        expect(tiles.map(tile => tile.source)).toEqual(native.map(tile => tile.source));
+        expect(tiles[0]).toEqual({ at: { x: -9, y: -11, w: 17, h: 17 }, source: { x: 7, y: 7, w: 17, h: 17 } });
+        expect(tiles.reduce((sum, tile) => sum + tile.at.w * tile.at.h, 0)).toBe(114 * 130);
+        for (const [i, tile] of tiles.entries()) {
+            expect(tile.at.x - cut.at.x + cut.region.x).toBe(native[i].at.x);
+            expect(tile.at.y - cut.at.y + cut.region.y).toBe(native[i].at.y);
+        }
+        expect(yardGroundSupportTiles([], cut)).toEqual([]);
+        expect(yardGroundSupportTiles([support], { ...cut, region: { x: 0, y: 0, w: 5, h: 5 } })).toEqual([]);
+    });
+});

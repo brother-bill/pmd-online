@@ -1,3 +1,5 @@
+import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
+import { GROUND_TIMBER } from '../../shared/lib/home/yard-ground';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import { home3dActors } from './home-3d-actors';
 import type { Home3dRoomFrame } from '../../core/services/home/home-3d-overlay.service';
@@ -1528,5 +1530,46 @@ describe('Home3dScene — see-through occluders in the editor', () => {
         } finally {
             done();
         }
+    });
+});
+
+
+describe('actual Home3dScene required-art readiness', () => {
+    const yardLayout: RoomLayout = { id: EXTERIOR_ID, w: 4, h: 4, placed: [] };
+    const plain = { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null };
+    function source(alpha = 255) {
+        const data = new Uint8Array(24 * 24 * 4).fill(255); data[3] = alpha;
+        return new THREE.DataTexture(data, 24, 24);
+    }
+    function build() {
+        return new HeadlessHome3dScene(document.createElement('canvas'), yardLayout, {
+            camera: { step: () => ({ az: 0, polar: 1, dist: 6 }) }, resolveAssetUrl: path => path,
+            onContextLost: vi.fn(), onFrameError: vi.fn(), art: { ...plain, yard: {
+                shell: home3dYardShell(yardLayout, null, null), ground: null, house: null,
+                supports: [{ at: { x: 0, y: 0, w: 24, h: 24 }, art: { kind: 'image', image: GROUND_TIMBER.image, region: { x: 0, y: 0, w: 24, h: 24 } } }],
+            } },
+        });
+    }
+    it.each([0, 255])('waits for native/crop validation and propagates alpha %i outcome', async alpha => {
+        let resolve!: (texture: THREE.Texture) => void;
+        const image = vi.spyOn(PmdAssetTextures.prototype, 'image').mockReturnValue(new Promise(done => { resolve = done; }));
+        const region = vi.spyOn(PmdAssetTextures.prototype, 'imageRegion').mockResolvedValue(source());
+        const scene = build(), done = vi.fn(); void scene.whenReady().then(done);
+        await Promise.resolve(); expect(done).not.toHaveBeenCalled(); expect(scene.isReady()).toBe(false);
+        resolve(source(alpha)); expect(await scene.whenReady()).toBe(alpha === 255);
+        expect(scene.isReady()).toBe(alpha === 255); expect(region).toHaveBeenCalledTimes(alpha === 255 ? 1 : 0);
+        scene.dispose(); image.mockRestore(); region.mockRestore();
+    });
+    it('retired pending room cannot finish or fail a replacement room', async () => {
+        let resolve!: (texture: THREE.Texture) => void;
+        const image = vi.spyOn(PmdAssetTextures.prototype, 'image').mockReturnValue(new Promise(done => { resolve = done; }));
+        const region = vi.spyOn(PmdAssetTextures.prototype, 'imageRegion').mockResolvedValue(source());
+        const scene = build(), ready = scene.whenReady();
+        await Promise.resolve();
+        scene.showRoom({ id: 'main', w: 4, h: 4, placed: [] }, plain, 'replacement');
+        expect(await ready).toBe(true); expect(scene.isReady()).toBe(true);
+        resolve(source(0)); await Promise.resolve(); await Promise.resolve();
+        expect(scene.isReady()).toBe(true); expect(region).not.toHaveBeenCalled();
+        scene.dispose(); expect(await scene.whenReady()).toBe(false); image.mockRestore(); region.mockRestore();
     });
 });
