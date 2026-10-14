@@ -8,12 +8,40 @@ export type ZoneTag =
     | 'day' | 'evening' | 'night';
 
 /** Native-size frames extracted by the art pipeline; Reduce motion uses frame 0. */
-export interface ZoneFrames {
+export interface ZoneSheetFrames {
     readonly sheet: string;
     readonly frameW: number;
     readonly frameH: number;
     readonly count: number;
     readonly fps: number;
+}
+
+/** Bounded native-pixel pages; each numbered frame has its original export delay. */
+export interface ZonePagedFrames {
+    readonly frameW: number;
+    readonly frameH: number;
+    readonly count: number;
+    readonly pages: readonly {
+        readonly image: string;
+        readonly atlas: string;
+        readonly width: number;
+        readonly height: number;
+    }[];
+    readonly locations: readonly { readonly page: number; readonly x: number; readonly y: number }[];
+    /** Exact source delays, including fractional milliseconds in APNGs. Never averaged. */
+    readonly durationsMs: readonly number[];
+}
+
+/** Legacy constant-fps sheets remain valid; paged exports have no synthetic fps. */
+export type ZoneFrames = ZoneSheetFrames | ZonePagedFrames;
+
+/** Every original download, even when encodings or titles share one export. */
+export interface ZoneSourceAlias {
+    readonly filename: string;
+    readonly sourceId: string;
+    readonly sha256: string;
+    readonly albumUrl: string;
+    readonly pageUrl?: string;
 }
 
 /** Source-independent identity and art for a zone; slugs also become home terrain ids. */
@@ -22,10 +50,11 @@ export interface ZoneRegistryEntry {
     readonly source: ZoneSource;
     /** Original source file/capture id; null when the import did not record one. */
     readonly sourceId: string | null;
+    readonly sourceAliases?: readonly ZoneSourceAlias[];
     /** Shared by variants of the same place. */
     readonly placeId: string;
     readonly tags: readonly ZoneTag[];
-    /** Still CDN key; animated variants use frames.sheet instead. */
+    /** Still CDN key; also the Reduce-motion frame 0 for an animated variant. */
     readonly image: string;
     readonly frames?: ZoneFrames;
     /** Only named rows may appear in player-facing lists. */
@@ -67,6 +96,7 @@ export function registryEntryFor(row: ZoneManifestEntry): ZoneRegistryEntry {
         slug: row.slug,
         source: row.sourceGame ?? 'rescue-team',
         sourceId: row.sourceId ?? row.source,
+        ...(row.sourceAliases ? { sourceAliases: row.sourceAliases } : {}),
         placeId: row.placeId ?? (row.slug === 'seafloor-cave-glowing' ? 'seafloor-cave' : row.slug),
         tags: row.tags ?? (REGION_TAGS[row.group] ? [REGION_TAGS[row.group]] : []),
         image: row.image,

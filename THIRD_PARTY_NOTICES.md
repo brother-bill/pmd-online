@@ -136,3 +136,21 @@ The credit here is given anyway.
 
 No 3D model made with a generator is in the game. Tripo is planned for a few
 pieces and parked (design doc 58).
+
+## Explorers of Sky map backgrounds
+
+Native map renders from Pokémon Mystery Dungeon: Explorers of Sky retain the
+original game and artwork rights of Nintendo, The Pokémon Company, GAME FREAK,
+Creatures and Chunsoft. Hosting or uploading a render does not establish original
+art authorship or a redistribution licence.
+
+Source host: [Project Pokémon](https://projectpokemon.org/home/gallery/album/878-map-backgrounds/).
+The [APNG album](https://projectpokemon.org/home/gallery/album/879-animated-map-backgrounds/)
+credits uploader evandixon and ripper MegaMinerd. The
+[GIF album](https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/)
+credits uploader Parakoopa and warns that animation speed may differ from the game.
+No original artist or GIF ripper is inferred. The still album was inaccessible
+when checked on 2026-10-14; its provenance follows the operator-verified catalogue.
+Per-source filenames, byte hashes, observed item links, exact composited-frame
+hashes and export delays are recorded in docs/reference/explorers-backgrounds/.
+These staged additions are pending operator publication; existing credits remain.
