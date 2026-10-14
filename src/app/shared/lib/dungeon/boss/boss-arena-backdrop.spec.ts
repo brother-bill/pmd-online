@@ -12,7 +12,7 @@ function harness(cached = true) {
         width: 536, height: 480,
         setOrigin: vi.fn().mockReturnThis(), setDepth: vi.fn().mockReturnThis(),
         setScale: vi.fn().mockReturnThis(), setPosition: vi.fn().mockReturnThis(),
-        setCrop: vi.fn().mockReturnThis(), destroy: vi.fn(), play: vi.fn(),
+        setCrop: vi.fn().mockReturnThis(), setTexture: vi.fn().mockReturnThis(), destroy: vi.fn(), play: vi.fn(),
         anims: { create: vi.fn() },
     };
     const tile = (x: number, y: number) => ({ x, y, visible: true, scene: {}, setVisible: vi.fn() });
@@ -20,17 +20,58 @@ function harness(cached = true) {
     const wall = tile(72, 72);
     const animated = tile(120, 72);
     const roots = [{ list: [floor, wall, animated] }] as unknown as GameObjects.GameObject[];
+    const textures = new Set<string>();
+    const events = new EventEmitter();
     const scene = {
-        textures: { exists: () => cached }, load: loader,
+        events, textures: {
+            exists: (key: string) => key.startsWith('zone-page:') ? textures.has(key) : cached,
+            addAtlas: vi.fn((key: string) => { textures.add(key); return {}; }),
+            remove: vi.fn((key: string) => textures.delete(key)),
+        }, load: loader,
         add: { sprite: vi.fn(() => sprite) },
     } as unknown as Scene;
-    return { scene, loader, sprite, floor, wall, animated, roots, backdrop: new BossArenaBackdrop(scene) };
+    return { scene, loader, sprite, floor, wall, animated, roots, textures, events, backdrop: new BossArenaBackdrop(scene) };
 }
 
 const arena = buildBossArena();
 const url = (key: string) => `https://example.test/${key}`;
 
 describe('boss arena backdrop', () => {
+    it('preserves the room crop when an exact-delay paged frame changes', async () => {
+        const row = ZONE_REGISTRY.find(entry => entry.slug === 'mt-blaze')!;
+        const paged = { frameW: 536, frameH: 480, count: 2,
+            pages: [{ image: 'page.png', atlas: 'page.json', width: 536, height: 480 }],
+            locations: [{ page: 0, x: 0, y: 0 }, { page: 0, x: 0, y: 0 }], durationsMs: [60, 130] };
+        const metadata = { frames: Object.fromEntries([0, 1].map(frame => [String(frame), {
+            frame: { x: 0, y: 0, w: 536, h: 480 }, rotated: false, trimmed: false, sourceSize: { w: 536, h: 480 },
+        }])) };
+        vi.spyOn(ZONE_REGISTRY, 'find').mockReturnValue({ ...row, frames: paged });
+        vi.stubGlobal('fetch', vi.fn(async (input: string) => new Response(input.endsWith('.json') ? JSON.stringify(metadata) : 'png')));
+        vi.stubGlobal('Image', class {
+            naturalWidth = 536; naturalHeight = 480; crossOrigin = '';
+            onload: (() => void) | null = null; onerror: (() => void) | null = null;
+            set src(value: string) { if (value) queueMicrotask(() => this.onload?.()); }
+        });
+        const create = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+        const revoke = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+        Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: vi.fn(() => 'blob:boss') });
+        Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
+        try {
+            const h = harness(); await h.backdrop.show('mt-blaze', arena, h.roots, url, false);
+            expect(h.sprite.setCrop).toHaveBeenLastCalledWith(112, 108, 312, 264);
+            h.events.emit('update', 0, 60);
+            expect(h.sprite.setTexture).toHaveBeenCalledWith(expect.stringMatching(/^zone-page:/), '1');
+            expect(h.sprite.setCrop).toHaveBeenLastCalledWith(112, 108, 312, 264);
+            h.backdrop.destroy();
+            expect(h.textures.size).toBe(0); expect(h.sprite.destroy).toHaveBeenCalledOnce();
+            expect(h.floor.setVisible).toHaveBeenLastCalledWith(true);
+        } finally {
+            vi.unstubAllGlobals(); vi.restoreAllMocks();
+            if (create) Object.defineProperty(URL, 'createObjectURL', create); else Reflect.deleteProperty(URL, 'createObjectURL');
+            if (revoke) Object.defineProperty(URL, 'revokeObjectURL', revoke); else Reflect.deleteProperty(URL, 'revokeObjectURL');
+        }
+    });
+
     it('keeps the grid and framing geometry, covering only the room at integer scale', async () => {
         expect(arena.tiles).toHaveLength(21);
         expect(arena.tiles[0]).toHaveLength(17);

@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { mountPagedZoneAnimation } from '../../../shared/lib/zones/zone-paged-animation';
 import type { AssetService } from '../../services/asset.service';
 import type { ZoneRegistryEntry } from '../../../shared/config/zone-registry';
 import { mountAnimLayer } from '../district/district-anim-layer';
@@ -11,9 +12,12 @@ export function mountZoneFrames(
     assets: AssetService,
     row: ZoneRegistryEntry,
     reducedMotion: boolean,
+    isCurrent?: () => boolean,
 ): Promise<MountedAnimLayer | null> {
     const frames = row.frames;
     if (!frames) return Promise.resolve(null);
+    if ('pages' in frames) return mountPagedZoneAnimation(scene, frames,
+        key => assets.getAssetUrl(key), { reducedMotion, depth: DISTRICT_DEPTHS.below, isCurrent });
     return mountAnimLayer(scene, assets, `zone-${row.slug}`, {
         name: 'painting',
         image: frames.sheet,

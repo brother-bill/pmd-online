@@ -55,7 +55,8 @@ export class ZoneScene extends DistrictScene {
         const visit = this.visitId;
         await this.createStations();
         if (!this.scene.isActive() || this.visitId !== visit) return;
-        const frames = await mountZoneFrames(this, this.assetService, row, prefersReducedMotion());
+        const frames = await mountZoneFrames(this, this.assetService, row, prefersReducedMotion(),
+            () => this.scene.isActive() && this.visitId === visit);
         if (!this.scene.isActive() || this.visitId !== visit) {
             frames?.destroy();
             return;
