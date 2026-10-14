@@ -1335,7 +1335,12 @@
         "box": {
             "label": "Story dialogue",
             "advance": "Continue",
-            "choices": "Choose a reply"
+            "choices": "Choose a reply",
+            "party-progress": "{{voted}} of {{expected}} have chosen",
+            "party-time": "{{seconds}} seconds left",
+            "party-waiting": "Waiting for the party’s choice…",
+            "party-start": "Your party is choosing a reply.",
+            "party-result": "The party chose: {{option}}"
         },
         "casino": {
             "in-air": "{{bet}} Poké on {{side}} — in the air…",
@@ -7807,6 +7812,7 @@
             "floor": {
                 "reinforcement": "Something is stirring...",
                 "conquered": "Victory! The dungeon has been conquered!",
+                "passed": "The guardian let you pass.",
                 "resumed": "Resumed the expedition on B{{floor}}F.",
                 "joined": "Joined the expedition on B{{floor}}F.",
                 "bazaar-lede": "Lamps, stalls, and five keepers who have been here a while…",

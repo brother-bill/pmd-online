@@ -64,7 +64,6 @@ import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
 import { getStoryQuest } from '../../../shared/config/story-quests';
-import type { DungeonMissionPlan } from '../../../shared/lib/missions/run-missions';
 import {
     REGISTERED_LABEL_KEY,
     REGISTERED_SEAL_EMOJI,
@@ -2441,6 +2440,7 @@ export class HubWorldScene extends DistrictScene {
         });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
+                runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
             });
         }
@@ -2470,6 +2470,7 @@ export class HubWorldScene extends DistrictScene {
         }
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
+                runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
                 raidWeekKey: week.weekKey,
             });
@@ -2559,15 +2560,7 @@ export class HubWorldScene extends DistrictScene {
      * (the rejoin logs it as its outcome, doc 52 §4).
      */
     private async followPartyRun(
-        payload: {
-            dungeonId: string;
-            runSeed: number;
-            floor?: number;
-            missions?: Mission[];
-            missionPlan?: DungeonMissionPlan;
-            raidWeekKey?: string;
-            hostFirstClear?: true;
-        },
+        payload: RunStartPayload,
         /**
          * The party is ALREADY down there (a whereabouts answer), as opposed
          * to setting off now (a live `runStart`). Carried rather than
@@ -2665,6 +2658,8 @@ export class HubWorldScene extends DistrictScene {
         // No field (every member has cleared it, or the starter predates the
         // field) leaves our own record in charge, exactly as before.
         this.run.setHostFirstClear(payload.hostFirstClear === true);
+        // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
+        this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         if (inProgress) this.run.setJoiningInProgress();
         void this.changeScene();
         return null;
@@ -2691,7 +2686,7 @@ export class HubWorldScene extends DistrictScene {
         }
         this.run.startPitRun();
         if (this.session.isActive()) {
-            this.session.broadcastRunStart(PIT_ID, this.run.runSeed());
+            this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), { runId: this.run.runInstanceId() });
         }
         void this.changeScene();
     }
@@ -2727,6 +2722,7 @@ export class HubWorldScene extends DistrictScene {
         }
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
+                runId: this.run.runInstanceId(),
                 raidWeekKey: week.weekKey,
             });
         }

@@ -114,6 +114,7 @@ describe('startPartyRun — one first-clear cap per run', () => {
     it('still broadcasts the negotiated mission plan with the cap', async () => {
         await startPartyRun(deps(true, { membersCleared: false }), DEF.id);
 
+        expect(sent[0].extras.runId).toBe(run.runInstanceId());
         expect(sent[0].extras.missionPlan).toEqual({ dungeonId: DEF.id, entries: [] });
         expect(run.missionPlan()).toEqual({ dungeonId: DEF.id, entries: [] });
     });

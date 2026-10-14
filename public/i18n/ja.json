@@ -450,7 +450,12 @@
         "box": {
             "label": "ストーリーの かいわ",
             "advance": "つぎへ",
-            "choices": "へんじを えらぶ"
+            "choices": "へんじを えらぶ",
+            "party-progress": "{{expected}}人中{{voted}}人が選びました",
+            "party-time": "残り{{seconds}}秒",
+            "party-waiting": "仲間の選択を待っています…",
+            "party-start": "仲間と返答を選びます。",
+            "party-result": "仲間の選択：{{option}}"
         },
         "casino": {
             "in-air": "{{side}}に{{bet}}ポケ — コインは空中に…",
@@ -7805,6 +7810,7 @@
             "floor": {
                 "reinforcement": "なにかが うごめいている…",
                 "conquered": "やった！ ダンジョンを とうはした！",
+                "passed": "守護者が通してくれた。",
                 "resumed": "ちか{{floor}}かいから たんけんを さいかいした。",
                 "joined": "ちか{{floor}}かいで たんけんに さんかした。",
                 "bazaar-lede": "ランプと やたい、 そして むかしから いる 5ひきの みせばん…",
