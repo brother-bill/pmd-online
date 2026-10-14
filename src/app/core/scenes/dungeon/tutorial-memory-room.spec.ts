@@ -1,0 +1,165 @@
+import { describe, expect, it, vi } from 'vitest';
+import { TutorialMemoryRoom, type TutorialMemoryRoomDeps } from './tutorial-memory-room';
+import { buildMemoryRoom } from '../../../shared/lib/dungeon/tutorial/memory-room';
+import type { StageActor } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { StoryScript } from '../../../shared/lib/story/story-script';
+import { TUTORIAL_LINES } from '../../../shared/config/tutorial-lines';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
+import { tileToWorld, DungeonConfig } from '../../../shared/config/dungeon.config';
+import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+
+function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>(done => { resolve = done; });
+    return { promise, resolve };
+}
+
+function setup() {
+    const actor = {
+        sprite: {}, shadow: {}, walkSpeed: 72,
+        driver: { playWalk: vi.fn() },
+        faceToward: vi.fn(),
+    };
+    const circuit = { destroy: vi.fn() };
+    const chain = vi.fn((_config: unknown) => circuit);
+    const stage = {
+        ensureLoaded: vi.fn(async () => { /* no CDN in unit specs */ }),
+        spawn: vi.fn(async (): Promise<StageActor | null> => actor as unknown as StageActor),
+        remove: vi.fn(),
+    };
+    const hero = { species: 'Pikachu', dexNo: 25, name: 'Hero' };
+    const partner = { species: 'Eevee', dexNo: 133, name: 'Partner' };
+    const script = new StoryScript({ instant: (key: string) => key }, { hero, partner });
+    const say = vi.fn(async (_lines: (string | StoryLine)[]) => { /* dialog resolves on dismissal */ });
+    const onFound = vi.fn(async () => { /* caller owns the ending */ });
+    const deps: TutorialMemoryRoomDeps = {
+        scene: { tweens: { chain } } as unknown as TutorialMemoryRoomDeps['scene'],
+        stage: stage as unknown as TutorialMemoryRoomDeps['stage'],
+        child: { species: 'Smeargle', dexNo: 235 }, script, say, onFound,
+    };
+    const floor = buildMemoryRoom(2943);
+    return { room: new TutorialMemoryRoom(deps, floor), floor, deps, actor, stage, chain, circuit, say, onFound };
+}
+
+describe('TutorialMemoryRoom', () => {
+    it('declares the walking role once and stages a tight looping circuit', async () => {
+        const { room, floor, stage, chain, actor } = setup();
+        await Promise.all([room.start(), room.start()]);
+        expect(stage.ensureLoaded).toHaveBeenCalledExactlyOnceWith([
+            { species: 'Smeargle', animations: CUTSCENE_WALK_ANIMATIONS },
+        ]);
+        const at = { x: tileToWorld(floor.childAt.x), y: tileToWorld(floor.childAt.y) };
+        expect(stage.spawn).toHaveBeenCalledExactlyOnceWith('Smeargle', at);
+        const config = chain.mock.calls[0]?.[0] as unknown as {
+            targets: unknown[]; loop: number;
+            tweens: { x: number; y: number; onStart(): void }[];
+        };
+        expect(config.targets).toEqual([actor.sprite, actor.shadow]);
+        expect(config.loop).toBe(-1);
+        const side = DungeonConfig.TILE.TILE_SIZE;
+        expect(config.tweens.map(({ x, y }) => ({ x, y }))).toEqual([
+            { x: at.x + side, y: at.y }, { x: at.x + side, y: at.y + side },
+            { x: at.x, y: at.y + side }, at,
+        ]);
+        for (const leg of config.tweens) leg.onStart();
+        expect(actor.driver.playWalk.mock.calls.map(([direction]) => direction))
+            .toEqual(['right', 'down', 'left', 'up']);
+        room.destroy();
+    });
+
+    it('triggers once at the approach, stops walking, and uses only the room keys in order', async () => {
+        const { room, floor, say, circuit, actor, onFound } = setup();
+        const dialog = deferred<void>();
+        say.mockImplementation(() => dialog.promise);
+        await room.start();
+        await room.update(floor.spawn);
+        expect(say).not.toHaveBeenCalled();
+        const found = room.update(floor.approachAt);
+        await Promise.resolve();
+        await room.update(floor.approachAt);
+        expect(circuit.destroy).toHaveBeenCalledOnce();
+        expect(actor.faceToward).toHaveBeenCalledWith({
+            x: tileToWorld(floor.approachAt.x), y: tileToWorld(floor.approachAt.y),
+        });
+        const lines = say.mock.calls[0]?.[0];
+        expect(lines).toEqual([
+            expect.objectContaining({ text: TUTORIAL_LINES.room.childFound, speaker: expect.objectContaining({ dexNo: 235 }) }),
+            expect.objectContaining({ text: TUTORIAL_LINES.room.partnerQuestion, speaker: expect.objectContaining({ dexNo: 133 }) }),
+            expect.objectContaining({ text: TUTORIAL_LINES.room.childTask }),
+            expect.objectContaining({ text: TUTORIAL_LINES.room.childMemory }),
+            expect.objectContaining({ text: TUTORIAL_LINES.room.hero, speaker: expect.objectContaining({ dexNo: 25 }) }),
+            expect.objectContaining({ text: TUTORIAL_LINES.room.childHome }),
+            expect.objectContaining({ text: TUTORIAL_LINES.room.partnerHome }),
+        ]);
+        expect(onFound).not.toHaveBeenCalled();
+        dialog.resolve();
+        await found;
+        await room.update(floor.spawn);
+        await room.update(floor.approachAt);
+        expect(say).toHaveBeenCalledOnce();
+        expect(onFound).toHaveBeenCalledOnce();
+        room.destroy();
+    });
+
+    it('destroy during dialog removes only its child and prevents the ending callback', async () => {
+        const { room, floor, actor, stage, say, onFound, circuit } = setup();
+        const dialog = deferred<void>();
+        say.mockImplementation(() => dialog.promise);
+        await room.start();
+        const found = room.update(floor.approachAt);
+        await Promise.resolve();
+        room.destroy();
+        room.destroy();
+        dialog.resolve();
+        await found;
+        expect(stage.remove).toHaveBeenCalledExactlyOnceWith(actor);
+        expect(circuit.destroy).toHaveBeenCalledOnce();
+        expect(onFound).not.toHaveBeenCalled();
+    });
+
+    it('destroy during loading prevents spawning or presenting', async () => {
+        const { room, floor, stage, say, onFound } = setup();
+        const loaded = deferred<void>();
+        stage.ensureLoaded.mockImplementation(() => loaded.promise);
+        const found = room.update(floor.approachAt);
+        room.destroy();
+        loaded.resolve();
+        await found;
+        expect(stage.spawn).not.toHaveBeenCalled();
+        expect(say).not.toHaveBeenCalled();
+        expect(onFound).not.toHaveBeenCalled();
+    });
+
+    it('removes a child whose spawn completes after destruction', async () => {
+        const { room, actor, stage, chain } = setup();
+        const spawned = deferred<StageActor | null>();
+        stage.spawn.mockImplementation(() => spawned.promise);
+        const loading = room.start();
+        await Promise.resolve();
+        expect(stage.spawn).toHaveBeenCalledOnce();
+        room.destroy();
+        spawned.resolve(actor as unknown as StageActor);
+        await loading;
+        expect(stage.remove).toHaveBeenCalledExactlyOnceWith(actor);
+        expect(chain).not.toHaveBeenCalled();
+    });
+
+    it('still presents the scene when the child atlas fails to load', async () => {
+        const { room, floor, stage, chain, say, onFound } = setup();
+        stage.spawn.mockResolvedValue(null);
+        await room.update(floor.approachAt);
+        expect(chain).not.toHaveBeenCalled();
+        expect(say).toHaveBeenCalledOnce();
+        expect(onFound).toHaveBeenCalledOnce();
+    });
+
+    it('propagates ending failures without triggering the scene again', async () => {
+        const { room, floor, onFound, say } = setup();
+        onFound.mockRejectedValue(new Error('ending failed'));
+        await expect(room.update(floor.approachAt)).rejects.toThrow('ending failed');
+        await room.update(floor.approachAt);
+        expect(say).toHaveBeenCalledOnce();
+        expect(onFound).toHaveBeenCalledOnce();
+        room.destroy();
+    });
+});
