@@ -7,6 +7,8 @@ import {
     LAST_RUN_LOG_MAX_CHARS,
     writeLastRunLog,
 } from './dungeon-run.service';
+import { TUTORIAL_DUNGEON_ID } from '../../../shared/config/tutorial.config';
+import { firstClearLevelCap } from '../../../shared/lib/dungeon/progression/first-clear-cap';
 import type { TurnMessage } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import { getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import type { joinRoom } from 'trystero';
@@ -477,5 +479,110 @@ describe('the previous expedition\'s log (hub "Last Expedition")', () => {
         expect(service.lastRunLog()).toBeNull();
         expect(localStorage.getItem(LAST_RUN_LOG_KEY)).toBeNull();
         expect(reload().lastRunLog()).toBeNull();
+    });
+});
+
+
+describe('tutorial runs', () => {
+    let service: DungeonRunService;
+    const raid = { sourceDungeonId: 'tiny-woods', boss: 'Mew', dexNo: 151 };
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        service = TestBed.inject(DungeonRunService);
+    });
+
+    it('starts a separate authored run with two floors and no party rejoin or first-clear cap', () => {
+        service.startTutorialRun(42);
+        expect(service.isActive()).toBe(true);
+        expect(service.isTutorial()).toBe(true);
+        expect(service.dungeon()?.id).toBe(TUTORIAL_DUNGEON_ID);
+        expect(service.capRunKind()).toBe('tutorial');
+        expect(firstClearLevelCap({ index: 104 }, {
+            kind: service.capRunKind(), cleared: false, hostFirstClear: true,
+        })).toBeNull();
+        expect(service.totalFloors()).toBe(2);
+        expect(service.describeForParty(1)).toBeNull();
+        expect(service.describeForParty(2)).toBeNull();
+        for (const floor of [1, 2, 3]) {
+            expect(service.stairsLeadToBoss(floor)).toBe(false);
+            expect(service.buildEnemyPool(floor)).toEqual([]);
+        }
+        expect(service.buildEnemyPool()).toEqual([]);
+        expect(service.missionPlan()).toBeNull();
+        expect(service.runSeed()).toBe(42);
+    });
+
+    it('stays solo despite party presence before or during the tutorial', () => {
+        service.notePartyPresence(true);
+        service.startTutorialRun(42);
+        expect(service.partyRun()).toBe(false);
+        service.notePartyPresence(true);
+        expect(service.partyRun()).toBe(false);
+        service.notePartyPresence(false);
+        expect(service.partyRun()).toBe(false);
+        // Presence remains available to the next ordinary expedition.
+        service.notePartyPresence(true);
+        service.startRun(getDungeonByIndex(1)!);
+        expect(service.partyRun()).toBe(true);
+    });
+    it('takes the next pinned seed, while explicit seeds win and consume the pin', () => {
+        service.pinNextRunSeed(123);
+        service.startTutorialRun();
+        expect(service.runSeed()).toBe(123);
+        service.pinNextRunSeed(456);
+        service.startTutorialRun(789);
+        expect(service.runSeed()).toBe(789);
+        service.startTutorialRun();
+        expect(service.runSeed()).not.toBe(456);
+    });
+
+    it('clears prior mode, boss, resume, join and mission state', () => {
+        const starts = [
+            () => service.startPitRun(),
+            () => service.startRaidRun({ weekKey: '2026-W38', raid } as never),
+            () => service.startDojoBout('marowak-first', undefined, true),
+            () => service.startSparring({ seed: 7, ruleset: { mode: '1v1' } as never, seats: ['aaa'] }),
+        ];
+        for (const start of starts) {
+            start();
+            service.enterBossFloor();
+            service.setResume({ floor: 4, belly: 80, inventory: [] });
+            service.setJoinFloor(3);
+            service.setJoiningInProgress();
+            service.setMissionPlan({ dungeonId: 'tiny-woods', entries: [] });
+            service.setSharedMissions([{ id: 'm1' } as never]);
+            service.setHostFirstClear(true);
+            service.startTutorialRun();
+            expect(service.isPit()).toBe(false);
+            expect(service.isRaid()).toBe(false);
+            expect(service.isDojo()).toBe(false);
+            expect(service.raidWeekKey()).toBeNull();
+            expect(service.dojoBout()).toBeNull();
+            expect(service.sparring()).toBeNull();
+            expect(service.onBossFloor()).toBe(false);
+            expect(service.peekResumeFloor()).toBe(1);
+            expect(service.consumeJoinFloor()).toBeNull();
+            expect(service.consumeJoiningInProgress()).toBe(false);
+            expect(service.missionPlan()).toBeNull();
+            expect(service.consumeSharedMissions()).toBeNull();
+            expect(service.hostFirstClear()).toBe(false);
+        }
+    });
+
+    it('clears tutorial state when ending or starting another run mode', () => {
+        const starts = [
+            () => service.endRun(),
+            () => service.startRun(getDungeonByIndex(1)!),
+            () => service.startPitRun(),
+            () => service.startRaidRun({ weekKey: '2026-W38', raid } as never),
+            () => service.startDojoBout('marowak-first'),
+            () => service.startSparring({ seed: 7, ruleset: { mode: '1v1' } as never, seats: ['aaa'] }),
+        ];
+        for (const start of starts) {
+            service.startTutorialRun();
+            start();
+            expect(service.isTutorial()).toBe(false);
+        }
     });
 });
