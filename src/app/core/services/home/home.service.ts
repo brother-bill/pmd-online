@@ -236,10 +236,7 @@ export class HomeService {
                     'Content-Type': 'application/json',
                     Authorization: `Bearer ${token}`,
                 },
-                body: JSON.stringify({
-                    layout: snapshot,
-                    visibility: snapshot.visibility,
-                }),
+                body: JSON.stringify(snapshot),
             });
             if (accountVersion !== this.auth.accountVersion) return false;
             if (res.ok) this.lastPublishAt = Date.now();

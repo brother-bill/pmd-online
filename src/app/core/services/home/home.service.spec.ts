@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { PutHomeRequestSchema, VisitHomeResponseSchema } from '@singularity/pmd-contracts';
+import { sanitizeHomeSnapshot } from '../../../shared/lib/home/home-snapshot';
 import { MODEL_HOMES } from '../../../shared/config/model-homes';
 import { HomeService } from './home.service';
 import { HomeResidentsService } from './home-residents.service';
@@ -115,6 +117,37 @@ describe('HomeService (doc 22 §6.2)', () => {
             .toEqual([['main', 12, 8], ['ext', 8, 6], ['yard', 9, 9]]);
         expect(snapshot!.rooms[0].placed[0]).toMatchObject({ instanceId: 'chest-1', x: 4, y: 2 });
         expect(await service.buildMine()).toEqual(snapshot);
+    });
+
+    it.each(MODEL_HOMES)('round-trips the genuine authored $id home through publication and canonical visit', async model => {
+        save.home = { ...model.snapshot };
+        residents.entries = model.snapshot.residents;
+        auth.token = 'owner-token';
+        fetchSpy.mockResolvedValue(jsonResponse({}));
+        const mine = (await service.buildMine())!;
+        expect(mine.rooms.some(room => room.placed.length > 0)).toBe(true);
+        expect(await service.publishNow()).toBe(true);
+        const sent = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
+        expect(sent).toEqual(mine);
+        const stored = PutHomeRequestSchema.parse(sent);
+        expect(stored).toEqual(mine);
+        const response = VisitHomeResponseSchema.parse(JSON.parse(JSON.stringify({ owner, layout: stored, updatedAt: mine.updatedAt })));
+        expect(sanitizeHomeSnapshot(response.layout)).toEqual(mine);
+        fetchSpy.mockResolvedValue(jsonResponse(response));
+        expect(await service.fetchHome(String(owner.userId))).toEqual(mine);
+    });
+
+    it('round-trips the highest buildable tier with its purchased extension and native yard', async () => {
+        save.home = { ...MODEL_HOMES[1].snapshot, tier: 4 };
+        residents.entries = MODEL_HOMES[1].snapshot.residents;
+        const mine = (await service.buildMine())!;
+        expect(mine.rooms.map(room => [room.id, room.w, room.h])).toEqual([
+            ['main', 12, 8], ['ext', 8, 6], ['yard', 13, 13],
+        ]);
+        const stored = PutHomeRequestSchema.parse(JSON.parse(JSON.stringify(mine)));
+        expect(stored).toEqual(mine);
+        const response = VisitHomeResponseSchema.parse({ owner, layout: stored, updatedAt: mine.updatedAt });
+        expect(sanitizeHomeSnapshot(response.layout)).toEqual(mine);
     });
 
     describe('the directory, offline', () => {
@@ -375,7 +408,7 @@ describe('HomeService (doc 22 §6.2)', () => {
             expect(fetchSpy).not.toHaveBeenCalled();
         });
 
-        it('PUTs the layout and the visibility together', async () => {
+        it('PUTs the direct canonical layout with visibility', async () => {
             auth.token = 'abc';
             fetchSpy.mockResolvedValue(jsonResponse({}));
 
@@ -385,7 +418,7 @@ describe('HomeService (doc 22 §6.2)', () => {
             expect(init.method).toBe('PUT');
             const body = JSON.parse(init.body as string);
             expect(body.visibility).toBe('public');
-            expect(body.layout.rooms[0].placed[0].furnitureId).toBe('chest');
+            expect(body.rooms[0].placed[0].furnitureId).toBe('chest');
         });
 
         it('returns false offline instead of throwing', async () => {
