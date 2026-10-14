@@ -223,6 +223,8 @@ import type { PresenceLocation } from '../../../shared/config/scene-registry';
 export type { PresenceLocation };
 
 export interface PeerPresence {
+    /** Party-choice protocol version; absent on builds without the vote channel. */
+    partyVoteVersion?: number;
     /** Validated catalogue ids, comma-joined; absent on older peers = bare. */
     accessories?: string;
     peerId: string;
@@ -642,6 +644,7 @@ export class PartySessionService {
     /** Full-HP numbers for the leader off the roster — what town presence carries. */
     private townHp: { hp: number; maxHp: number } | null = null;
     private localStatus: PresencePayload = {
+        partyVoteVersion: 1,
         accessories: '',
         name: 'Rescue Team',
         species: 'Unknown',
@@ -2300,6 +2303,15 @@ export class PartySessionService {
     hasLivePeers(): boolean {
         this.peerConnectionRevision();
         return this.connectedPeerCount() > 0;
+    }
+
+    /** Every admitted live peer must advertise the actual party-choice protocol. */
+    supportsPartyVotes(): boolean {
+        if (!this.isActive()) return true;
+        try {
+            return Object.keys(this.room?.getPeers() ?? {}).filter(id => !this.refusedPeers.has(id))
+                .every(id => this._peers().get(id)?.partyVoteVersion === 1);
+        } catch { return false; }
     }
 
     /** Identity of the currently owned room, for cancellable reconnect work. */

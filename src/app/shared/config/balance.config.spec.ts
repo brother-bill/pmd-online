@@ -8,6 +8,34 @@ import {
 import { HOME_TIER_COUNT } from './home.config';
 
 describe('balance.config', () => {
+    it('bounds zone ambience resources and supplies shared water and biome defaults', () => {
+        const { limits, water, biome, maxDeltaMs } = BALANCE.zoneAmbience;
+        expect(limits.maxTotalVertices).toBeGreaterThanOrEqual(limits.maxVerticesPerPolygon);
+        expect(limits.maxPaintingPixels * limits.retainedBytesPerPixel).toBeLessThanOrEqual(limits.resourceBudgetBytes);
+        expect(limits.maxAtlasPixels).toBeLessThanOrEqual(limits.maxAtlasDimension ** 2);
+        expect(water.spray.count + biome.particleCount).toBeLessThanOrEqual(limits.maxParticles);
+        expect(water.frameCount).toBeGreaterThan(1);
+        expect(biome.frameCount).toBeGreaterThan(1);
+        expect(maxDeltaMs).toBeGreaterThan(0);
+        for (const opacity of [water.opacity, water.falling.opacity, water.shoreline.opacity, water.spray.opacity, biome.opacity]) {
+            expect(opacity).toBeGreaterThan(0);
+            expect(opacity).toBeLessThanOrEqual(1);
+        }
+        for (const value of [water.fps, biome.fps, water.still.phaseRateHz, water.flowing.phaseRateHz,
+            water.still.wavelengthPx, water.flowing.wavelengthPx, water.falling.wavelengthPx,
+            water.falling.speedPxPerSecond, water.shoreline.widthPx, water.shoreline.phaseRateHz,
+            water.shoreline.wavelengthPx, water.spray.lifetimeMs, biome.lifetimeMs,
+            water.spray.ratePerSecond, biome.ratePerSecond, biome.wavelengthPx, biome.phaseRateHz]) {
+            expect(Number.isFinite(value)).toBe(true);
+            expect(value).toBeGreaterThan(0);
+        }
+        expect(biome.forest.effect).toBe('leaves');
+        expect(biome.ice.effect).toBe('snow');
+        expect(biome.desert.effect).toBe('dust');
+        expect(biome.swamp.effect).toBe('fireflies');
+        expect(biome.volcano.effect).toBe('embers');
+        expect([biome.cave.effect, biome.plains.effect, biome.beach.effect]).toEqual(['none', 'none', 'none']);
+    });
     it('bounds outdoor derived resources and keeps the civil keyframes ordered', () => {
         const lighting = BALANCE.lighting;
         expect(lighting.derivedBudgetBytes).toBe(32 * 1024 * 1024);

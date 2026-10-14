@@ -55,6 +55,15 @@ const RECRUIT = entry('recruit', 'Riolu', 447, -1, '2026-09-10T00:00:00Z');
 const ANCHORS = { heroRosterId: 'hero', partnerRosterId: 'pick' };
 
 describe('StoryStateService.cast()', () => {
+    it('removes the Moltres quarrel choice when resetting Act 1', async () => {
+        const { story } = setup([STARTER, PICK], { ...ANCHORS, storyFlags: {} });
+        await story.setChoice('mt-blaze-quarrel', 'moltres');
+        await story.setChoice('other-act-choice', 'keep');
+        await story.resetStory('act1');
+        expect(await story.getChoice('mt-blaze-quarrel')).toBeNull();
+        expect(await story.getChoice('other-act-choice')).toBe('keep');
+    });
+
     it('before any swap, current and original are the same pair', async () => {
         const { story } = setup([STARTER, PICK], ANCHORS);
         const cast = (await story.cast())!;

@@ -1,3 +1,4 @@
+import { MEW_QUESTIONS } from './core/scenes/dungeon/mew-encounter';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { MARKET_ERROR_CODES } from '@singularity/pmd-contracts';
@@ -231,6 +232,8 @@ const STATION_TAGS = members<StationTag | HudStage>()([
  * where its values come from.
  */
 const FAMILIES: Readonly<Record<string, Family>> = {
+    'story.act1.mew.questions.*': one(MEW_QUESTIONS.flatMap(q =>
+        ['prompt', ...q.optionKeys].map(option => `${q.id}.${option}`))),
     // ── combat log + status panel ──
     // `statLabel()`'s slug table (private to stat-label.ts): its VALUES.
     'dungeon.log.stat.name.*': one(['atk', 'def', 'spAtk', 'spDef', 'speed', 'maxHp', 'accuracy', 'evasion']),
@@ -598,5 +601,15 @@ describe('story quest lines', () => {
             );
         });
         expect(orphans).toEqual([]);
+    });
+});
+
+// StoryScript builds option labels from the party-choice prompt at runtime.
+describe('Mt. Blaze quarrel option labels', () => {
+    it.each(['en', 'es', 'ja'])('has both side labels in %s', lang => {
+        const pack = readPack(lang);
+        for (const key of ['story.act1.moltres.side-opt.moltres', 'story.act1.moltres.side-opt.zapdos']) {
+            expect(resolve(key, pack)).toEqual(expect.any(String));
+        }
     });
 });

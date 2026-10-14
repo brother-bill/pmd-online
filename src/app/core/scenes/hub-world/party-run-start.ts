@@ -9,9 +9,9 @@ import {
 import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 
 export interface PartyRunStartDeps {
-    session: Pick<PartySessionService, 'collectMissionOffers' | 'broadcastRunStart'>;
+    session: Pick<PartySessionService, 'collectMissionOffers' | 'broadcastRunStart' | 'supportsPartyVotes'>;
     answer: Pick<MissionPlanAnswerService, 'acceptedMissions' | 'isCleared'>;
-    run: Pick<DungeonRunService, 'runSeed' | 'runInstanceId' | 'setMissionPlan' | 'setHostFirstClear'>;
+    run: Pick<DungeonRunService, 'runSeed' | 'runInstanceId' | 'setMissionPlan' | 'setHostFirstClear' | 'setPartyVotesEnabled'>;
     /**
      * Distinct story quests cannot both advance: the starter picks one (the
      * scene's inline choice). Resolves with the chosen mission id, `''` for
@@ -53,7 +53,10 @@ export async function startPartyRun(
 
     deps.run.setMissionPlan(missionPlan);
     deps.run.setHostFirstClear(firstClear);
+    const partyVotesEnabled = deps.session.supportsPartyVotes();
+    deps.run.setPartyVotesEnabled(partyVotesEnabled);
     const extras: Omit<RunStartPayload, 'dungeonId' | 'runSeed'> = { missionPlan, runId: deps.run.runInstanceId() };
+    if (partyVotesEnabled) extras.partyVoteVersion = 1;
     if (resume) extras.floor = resume.floor;
     // "Everyone has cleared it" is the field's absence — never `false`.
     if (firstClear) extras.hostFirstClear = true;

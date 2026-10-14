@@ -4,6 +4,7 @@ import { EventBus } from '../app/shared/events/event-bus';
 import { gameplayRng, seedGameplayRng } from '../app/shared/lib/dungeon/rng';
 import { spriteLoadMeter } from '../app/shared/lib/dungeon/dungeon-player/sprite-load-meter';
 import { setVirtualButton, setVirtualPadEnabled, virtualGamepad } from '../app/shared/lib/input/virtual-pad';
+import { prefersReducedMotion, setReducedMotionOverride, systemPrefersReducedMotion } from '../app/shared/lib/motion/reduced-motion';
 import { evaluateGate, emptyGateSnapshot } from '../app/shared/lib/progression/gate';
 import type { Gate } from '../app/shared/lib/progression/gate';
 import { defineCampaign } from '../app/shared/lib/story/campaign';
@@ -37,7 +38,11 @@ describe('worker-shared state is reset between tests', () => {
     const ALIEN = { kind: 'not-a-real-gate-kind' } as unknown as Gate;
 
     it('dirties every worker-shared singleton this suite guards', () => {
+        // Also reads the choice left by reduced-motion.spec.ts in the two-file probe.
+        expect(prefersReducedMotion()).toBe(systemPrefersReducedMotion());
         seedGameplayRng(0x5eed);
+        setReducedMotionOverride(!systemPrefersReducedMotion());
+        expect(prefersReducedMotion()).toBe(!systemPrefersReducedMotion());
         EventBus.on(AppEvents.DUNGEON_CHANGED, () => seen.push('stale listener'));
         spriteLoadMeter.install(true);
         spriteLoadMeter.beginScope('DirtyScene');
@@ -97,6 +102,10 @@ describe('worker-shared state is reset between tests', () => {
     it('hands the next test a meter that is off, empty and back on real timings', () => {
         expect(spriteLoadMeter.isEnabled()).toBe(false);
         expect(spriteLoadMeter.report()).toBeUndefined();
+    });
+
+    it('hands the next test the OS motion preference', () => {
+        expect(prefersReducedMotion()).toBe(systemPrefersReducedMotion());
     });
 
     it('hands the next test an empty localStorage', () => {

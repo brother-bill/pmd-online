@@ -13,9 +13,10 @@ function invoke<T>(scene: object, method: string, ...args: unknown[]): T {
 
 function harness({ firstClear = true, raid = false, pit = false, party = true } = {}) {
     return Object.assign(Object.create(DungeonScene.prototype) as object, {
-        session: { isActive: () => party },
+        session: { isActive: () => party, supportsPartyVotes: (): boolean => true },
         run: {
             dungeon: () => ({ id: 'western-cave' }),
+            partyVotesEnabled: (): boolean => true,
             hostFirstClear: vi.fn(() => firstClear),
             runSeed: () => 42,
             isRaid: () => raid,
@@ -32,6 +33,18 @@ function harness({ firstClear = true, raid = false, pit = false, party = true } 
 }
 
 describe('boss encounter scene wiring', () => {
+    it('keeps an old-starter or mixed-build party on the guardian template', async () => {
+        const scene = harness();
+        scene.bossVisit = Promise.resolve('first');
+        scene.run.partyVotesEnabled = () => false;
+        expect((await invoke<Promise<{ script: unknown }>>(scene, 'bossEncounterFor', { dungeonId: 'western-cave' })).script).toBe(GUARDIAN_TEMPLATE);
+        scene.run.partyVotesEnabled = () => true;
+        scene.session.supportsPartyVotes = () => false;
+        expect((await invoke<Promise<{ script: unknown }>>(scene, 'bossEncounterFor', { dungeonId: 'western-cave' })).script).toBe(GUARDIAN_TEMPLATE);
+        scene.session.isActive = () => false;
+        expect((await invoke<Promise<{ script: unknown }>>(scene, 'bossEncounterFor', { dungeonId: 'western-cave' })).script).toBe(bossEncounter('western-cave').first);
+    });
+
     it.each([
         [true, 'first'],
         [false, 'revisit'],
@@ -90,7 +103,7 @@ describe('boss encounter scene wiring', () => {
         const wired = Object.assign(scene, {
             bossVisit: Promise.resolve('first'),
             buildBossCutsceneCtx: async () => ctx,
-            session: { updateLocalStatus: vi.fn() },
+            session: { ...scene.session, updateLocalStatus: vi.fn() },
             dungeonTurnStore: { setCutsceneActive: vi.fn() },
             refreshLeaderSwitchLock: vi.fn(), preloadCutscenePortraits: vi.fn(),
             openBossScene: vi.fn(), closeBossScene: vi.fn(), resyncPlayerGrid: vi.fn(),
@@ -141,6 +154,23 @@ describe('boss encounter scene wiring', () => {
         expect(scene.turnEngine.stop.mock.invocationCallOrder[0]).toBeLessThan(scene.dungeonTurnStore.setEndReason.mock.invocationCallOrder[0]);
         expect(scene.dungeonTurnStore.addMessage).toHaveBeenCalledWith('dungeon.log.floor.passed');
         expect(scene.dungeonTurnStore.setEndReason).toHaveBeenCalledWith('clear');
+    });
+
+    it('does not commit a clear into a later visit after a story save finishes late', async () => {
+        let finish!: () => void;
+        let active = true;
+        const scene = Object.assign(harness(), {
+            turnEngine: { stop: vi.fn() },
+            recordBossStoryBeat: () => new Promise<void>(resolve => { finish = resolve; }),
+            dungeonTurnStore: { addMessage: vi.fn(), setEndReason: vi.fn() },
+        });
+        const pending = invoke<Promise<void>>(scene, 'commitBossPass', () => active);
+        active = false;
+        finish();
+        await pending;
+        expect(scene.saveService.setStoryFlag).not.toHaveBeenCalled();
+        expect(scene.turnEngine.stop).not.toHaveBeenCalled();
+        expect(scene.dungeonTurnStore.setEndReason).not.toHaveBeenCalled();
     });
 
     it.each([

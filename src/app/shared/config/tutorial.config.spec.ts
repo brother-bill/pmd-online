@@ -61,9 +61,10 @@ describe('tutorial config', () => {
         for (const enemy of TUTORIAL_FLOOR.enemies) {
             expect(DUNGEON_SPAWN_TABLES['tiny-woods'].some(row => row.species === enemy.species))
                 .toBe(true);
+            expect(enemy.level).toBe(BALANCE.starterLevel);
             const species = getPMDSpecies(enemy.species)!;
             const bst = Object.values(species.baseStats).reduce((sum, stat) => sum + stat, 0);
-            xp += xpYield(bst, enemy.level, levelForXp(xp));
+            xp += xpYield(bst, BALANCE.tutorialExperienceLevel, levelForXp(xp));
         }
         expect(levelForXp(xp)).toBeGreaterThanOrEqual(BALANCE.starterLevel + 1);
     });
