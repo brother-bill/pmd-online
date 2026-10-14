@@ -393,6 +393,7 @@ import {
             }
 
             .account-row {
+                line-height: 1.5;
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
@@ -405,6 +406,10 @@ import {
             .account-row .pmd-button[aria-disabled='true'],
             .chat-hint.account-hint {
                 opacity: 1;
+            }
+
+            .chat-hint.account-hint {
+                line-height: 1.5;
             }
 
             .identity-list {
