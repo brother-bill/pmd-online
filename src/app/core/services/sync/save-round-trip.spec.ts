@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PmdSaveBlobSchema, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
@@ -65,9 +66,9 @@ class FakeCollection {
 
 class FakeDatabaseService {
     // Use the real ownership primitive, initialized exactly like the service.
-    private saveEpoch = 0;
+    private readonly saveEpoch = signal(0);
     private saveOperations: Promise<unknown> = Promise.resolve();
-    get saveGeneration(): number { return this.saveEpoch; }
+    get saveGeneration(): number { return this.saveEpoch(); }
     readonly withSaveMutation = DatabaseService.prototype.withSaveMutation;
     readonly replaceSave = DatabaseService.prototype.replaceSave;
     readonly clearRunState = DatabaseService.prototype.clearRunState;

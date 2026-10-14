@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
     addRxPlugin,
@@ -68,7 +69,7 @@ async function openDatabase(storage: RxStorage<unknown, unknown>, name: string) 
  */
 function serviceOver(db: RunStateDb): DatabaseService {
     const service = Object.create(DatabaseService.prototype) as DatabaseService;
-    Object.assign(service, { database: db, ready: Promise.resolve() });
+    Object.assign(service, { database: db, ready: Promise.resolve(), saveEpoch: signal(0), saveOperations: Promise.resolve() });
     return service;
 }
 

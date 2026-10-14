@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { HomeEditorStore } from '../home/home-editor.store';
 import { HomeService } from '../home/home.service';
 import { HomeVisitStore } from '../home/home-visit.store';
@@ -32,7 +33,7 @@ function setup(source: 'storage' | 'bag' = 'storage', home = true) {
     TestBed.configureTestingModule({ providers: [
         { provide: LoggerService, useValue: { warn: vi.fn() } },
         { provide: DatabaseService, useValue: Object.assign(Object.create(DatabaseService.prototype) as DatabaseService,
-            Object.fromEntries([['saveOperations', Promise.resolve()], ['saveEpoch', 0]]),
+            Object.fromEntries([['saveOperations', Promise.resolve()], ['saveEpoch', signal(0)]]),
             { collections: async () => collections }) },
     ] });
     return {

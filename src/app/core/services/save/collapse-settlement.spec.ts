@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { addRxPlugin, createRxDatabase, randomToken, type RxDatabase } from 'rxdb';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
@@ -27,7 +28,7 @@ async function harness() {
             pmdStorage: { schema: pmdStorageSchema, migrationStrategies: migration(pmdStorageSchema.version) },
             pmdRunState: { schema: pmdRunStateSchema, migrationStrategies: migration(pmdRunStateSchema.version) },
         });
-        const db = Object.assign(Object.create(DatabaseService.prototype), { database: opened, ready: Promise.resolve() }) as DatabaseService;
+        const db = Object.assign(Object.create(DatabaseService.prototype), { database: opened, ready: Promise.resolve(), saveEpoch: signal(0), saveOperations: Promise.resolve() }) as DatabaseService;
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: db }] });
         const save = TestBed.inject(SaveService);

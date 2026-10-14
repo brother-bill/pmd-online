@@ -778,8 +778,8 @@ export class DatabaseService {
 
     private database: MyDatabase | null = null;
     private saveOperations: Promise<unknown> = Promise.resolve();
-    private saveEpoch = 0;
-    get saveGeneration(): number { return this.saveEpoch ?? 0; }
+    private readonly saveEpoch = signal(0);
+    get saveGeneration(): number { return this.saveEpoch(); }
 
     /** Each mutation owns the current local save. Replacements invalidate queued
      * old work immediately, but wait for an already-started write to finish. */
@@ -791,7 +791,7 @@ export class DatabaseService {
     }
 
     replaceSave<T>(replace: () => Promise<T>): Promise<T> {
-        this.saveEpoch = this.saveGeneration + 1;
+        this.saveEpoch.set(this.saveGeneration + 1);
         const operation = (this.saveOperations ?? Promise.resolve()).then(replace);
         this.saveOperations = operation.then(() => undefined, () => undefined);
         return operation;

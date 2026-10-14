@@ -1,4 +1,4 @@
-import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, signal } from '@angular/core';
 import {
     AttestationResponseSchema,
     PMD_REGISTRY_PUBLIC_KEY,
@@ -30,7 +30,13 @@ import type {
     RegistrationReceipt,
     SignedAttestation,
 } from '../../../shared/lib/registry/registry-types';
-import type { PmdRosterEntry, RosterOrigin } from '../database/database.service';
+import { DatabaseService, type PmdRosterEntry, type RosterOrigin } from '../database/database.service';
+
+interface AttestationOwner {
+    userId: number | null;
+    version: number;
+    saveGeneration: number;
+}
 
 /** Published contract key; injectable so regressions use ephemeral keys only. */
 export const REGISTRY_ATTESTATION_PUBLIC_KEY = new InjectionToken<string>(
@@ -143,9 +149,14 @@ export class RegistryService {
 
     /** Last verified attestation, or null when signed out/offline/expired. */
     private readonly _attestation = signal<SignedAttestation | null>(null);
-    readonly attestation = this._attestation.asReadonly();
+    readonly attestation = computed(() => {
+        const receipt = this._attestation();
+        const payload = this._attestationPayload();
+        return receipt && payload && Date.parse(payload.expiresAt) > Date.now() &&
+            this.attestationOwner && this.ownsAttestation(this.attestationOwner) ? receipt : null;
+    });
     /** True when this player can be matched against another player (T5b). */
-    readonly hasAttestation = computed(() => this._attestation() !== null);
+    readonly hasAttestation = computed(() => this.attestation() !== null);
 
     private readonly failures = signal<Record<string, RegistryFailure>>({});
     readonly failure = computed(() => Object.values(this.failures())[0] ?? null);
@@ -162,10 +173,77 @@ export class RegistryService {
     private readonly attestationPublicKey = inject(REGISTRY_ATTESTATION_PUBLIC_KEY);
     private readonly _attestationPayload = signal<AttestationPayload | null>(null);
     /** Only the payload returned by canonical signature verification. */
-    readonly attestationPayload = this._attestationPayload.asReadonly();
+    readonly attestationPayload = computed(() => {
+        const payload = this._attestationPayload();
+        return payload && Date.parse(payload.expiresAt) > Date.now() && this.attestationOwner &&
+            this.ownsAttestation(this.attestationOwner) ? payload : null;
+    });
     private readonly _attestationRejection = signal<Extract<AttestationCheck, { ok: false }>['reason'] | null>(null);
     readonly attestationRejection = this._attestationRejection.asReadonly();
     private syncInFlight: Promise<void> | null = null;
+    private readonly db = inject(DatabaseService);
+    private readonly destroyRef = inject(DestroyRef);
+    private attestationOwner: AttestationOwner | null = null;
+    private attestationTimer: ReturnType<typeof setTimeout> | null = null;
+    private attestationDestroyed = false;
+    private readonly attestationAccountEffect = effect(() => { this.syncAttestationOwner(); });
+
+    constructor() {
+        this.destroyRef.onDestroy(() => {
+            this.attestationDestroyed = true;
+            this.clearAttestation();
+            this.attestationInFlight = null;
+        });
+    }
+
+    private clearAttestation(): void {
+        if (this.attestationTimer !== null) clearTimeout(this.attestationTimer);
+        this.attestationTimer = null;
+        this._attestation.set(null);
+        this._attestationPayload.set(null);
+    }
+
+    private syncAttestationOwner() {
+        const next = { userId: this.auth.user()?.id ?? null, version: this.auth.accountVersion,
+            saveGeneration: this.db.saveGeneration };
+        const previous = this.attestationOwner;
+        if (!previous || next.userId !== previous.userId || next.version !== previous.version ||
+            next.saveGeneration !== previous.saveGeneration) {
+            this.attestationOwner = next;
+            this.attestationInFlight = null;
+            this.nextAttestationFetchAt = 0;
+            this.clearAttestation();
+            this._attestationRejection.set(null);
+            if (previous) this.reads.invalidate(['/pmd/registry/attestation']);
+        }
+        return this.attestationOwner!;
+    }
+
+    private ownsAttestation(owner: AttestationOwner): boolean {
+        return !this.attestationDestroyed && this.attestationOwner === owner && owner.userId !== null &&
+            owner.userId === this.auth.user()?.id && owner.version === this.auth.accountVersion &&
+            owner.saveGeneration === this.db.saveGeneration;
+    }
+
+    private publishAttestation(response: SignedAttestation, payload: AttestationPayload,
+        owner: AttestationOwner): SignedAttestation | null {
+        if (!this.ownsAttestation(owner) || Date.parse(payload.expiresAt) <= Date.now()) return null;
+        this.clearAttestation();
+        this._attestation.set(response);
+        this._attestationPayload.set(payload);
+        this._attestationRejection.set(null);
+        const expire = () => {
+            if (!this.ownsAttestation(owner)) { this.clearAttestation(); return; }
+            const remaining = Date.parse(payload.expiresAt) - Date.now();
+            if (remaining <= 0) {
+                this.clearAttestation();
+                this._attestationRejection.set('expired');
+            } else this.attestationTimer = setTimeout(expire, Math.min(remaining, 2_147_483_647));
+        };
+        expire();
+        return response;
+    }
+
     private attestationInFlight: Promise<SignedAttestation | null> | null = null;
 
     // ─── write pacing (doc 28 §5; prod 429 loop, 2026-09-22) ───
@@ -208,8 +286,9 @@ export class RegistryService {
      * "the register did not answer" case — signed out, offline, 4xx, 5xx —
      * because every caller reacts the same way: carry on without it.
      */
-    private async read<T>(path: string): Promise<T | null> {
+    private async read<T>(path: string, owned: () => boolean = () => true): Promise<T | null> {
         const result = await this.reads.read(path, body => body as T);
+        if (!owned()) return null;
         // A read that the server REFUSED is reported the same way a write's
         // is. Without this the Register surfaces a failed mint and stays
         // silent about a failed attestation, purely because one is a POST
@@ -757,60 +836,67 @@ export class RegistryService {
      * signed out, offline, expired, or the signature does not check out.
      */
     refreshAttestation(): Promise<SignedAttestation | null> {
-        // Share the local cache lookup too: concurrent cold reads can otherwise
-        // both try to create town records before even reaching the HTTP owner.
-        this.attestationInFlight ??= this.loadAttestation()
+        const owner = this.syncAttestationOwner();
+        if (!this.ownsAttestation(owner)) return Promise.resolve(null);
+        if (this.attestationInFlight) return this.attestationInFlight;
+        const pending = this.loadAttestation(owner)
             .catch(() => {
-                // An unavailable local save must not reject into the hub either.
-                this._attestation.set(null);
-                this._attestationPayload.set(null);
+                if (this.ownsAttestation(owner)) this.clearAttestation();
                 return null;
             })
-            .finally(() => { this.attestationInFlight = null; });
-        return this.attestationInFlight;
+            .finally(() => {
+                if (this.attestationInFlight === pending) this.attestationInFlight = null;
+            });
+        this.attestationInFlight = pending;
+        return pending;
     }
 
-    private async loadAttestation(): Promise<SignedAttestation | null> {
-        const cached = await this.cachedAttestation();
-        if (cached) {
-            this._attestation.set(cached);
-            return cached;
+    private async loadAttestation(owner: AttestationOwner): Promise<SignedAttestation | null> {
+        const owned = () => this.ownsAttestation(owner);
+        // A replacement increments generation immediately but may still be
+        // waiting for an old write. Read only after its queue position settles.
+        const records = await this.db.withSaveMutation(owner.saveGeneration, owned, async active => {
+            const current = await this.save.getTownRecords();
+            return active() ? current : null;
+        });
+        if (!records || !owned()) return null;
+        const stored = records.attestation;
+        if (stored) {
+            const cached = await this.checkAttestation(stored, owner);
+            if (!owned()) return null;
+            if (cached) return this.publishAttestation(cached.response, cached.payload, owner);
         }
-        // Nothing cached and we asked recently. The register issues these for
-        // HOURS at a time, so a second GET this soon can only produce the same
-        // answer — and with the public key still unpublished that answer never
-        // caches, which is how hub entry became an unconditional request
-        // against the read budget on every single visit.
         if (Date.now() < this.nextAttestationFetchAt) {
-            this._attestation.set(null);
-            this._attestationPayload.set(null);
+            this.clearAttestation();
             return null;
         }
-        const res = await this.read<unknown>('/pmd/registry/attestation');
-        const verified = await this.checkAttestation(res);
+        const res = await this.read<unknown>('/pmd/registry/attestation', owned);
+        if (!owned()) return null;
+        const verified = await this.checkAttestation(res, owner);
+        if (!owned()) return null;
         if (!verified) {
             this.nextAttestationFetchAt = Date.now() + REGISTRY.attestationRetryMs;
-            this._attestation.set(null);
-            this._attestationPayload.set(null);
+            this.clearAttestation();
             return null;
         }
+        // The database barrier serializes replacement against started writes;
+        // the town-record mutator checks ownership again after its own queue.
+        const persisted = await this.db.withSaveMutation(owner.saveGeneration, owned, async active =>
+            this.save.mutateTownRecords(() => active()
+                ? { patch: { attestation: verified.response }, result: true }
+                : { patch: {}, result: false }));
+        if (!persisted || !owned()) return null;
         this.nextAttestationFetchAt = 0;
-        await this.save.updateTownRecords({ attestation: verified });
-        this._attestation.set(verified);
-        return verified;
+        return this.publishAttestation(verified.response, verified.payload, owner);
     }
 
-    /** The cached attestation if it is still fresh AND still verifies. */
-    private async cachedAttestation(): Promise<SignedAttestation | null> {
-        const stored = (await this.save.getTownRecords()).attestation;
-        return stored ? this.checkAttestation(stored) : null;
-    }
-
-    private async checkAttestation(response: unknown): Promise<SignedAttestation | null> {
+    private async checkAttestation(response: unknown, owner: AttestationOwner) {
         const result = await verifyAttestation(response, this.attestationPublicKey);
+        if (!this.ownsAttestation(owner)) return null;
         this._attestationRejection.set(result.ok ? null : result.reason);
-        this._attestationPayload.set(result.ok ? result.payload : null);
-        return result.ok ? AttestationResponseSchema.parse(response) : null;
+        // A valid peer signature is not evidence of this local account.
+        if (!result.ok || result.payload.user !== owner.userId) return null;
+        return { response: AttestationResponseSchema.parse(response), payload: result.payload };
     }
 
     /**

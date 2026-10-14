@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { DatabaseService } from './database.service';
 /**
  * In-memory stand-in for the RxDB collections SaveService talks to.
@@ -201,7 +202,7 @@ export function fakeDatabaseService(seed: {
         service: Object.assign(Object.create(DatabaseService.prototype) as DatabaseService, {
             // Object.create skips constructor field initializers: use the real
             // barrier with the same fresh queue/generation state as production.
-            ...Object.fromEntries([['saveOperations', Promise.resolve()], ['saveEpoch', 0]]),
+            ...Object.fromEntries([['saveOperations', Promise.resolve()], ['saveEpoch', signal(0)]]),
             collections: async () => collections,
             listRunStates: async () => collections.pmdRunState.rows,
             // The save opened (this double always does) and was never

@@ -1,4 +1,5 @@
 import { attestationBytes, toBase64, type AttestationPayload, type RegisteredPokemon } from '@singularity/pmd-contracts';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { RegistryService, REGISTRY_ATTESTATION_PUBLIC_KEY } from './registry.service';
 import { MarketService } from '../market/market.service';
@@ -143,27 +144,54 @@ function setup(roster: PmdRosterEntry[], opts: { signedIn?: boolean; attestation
         pmdMissions: new FakeCollection('id', []),
         pmdTownRecords: new FakeCollection('id', []),
     };
+    const user = signal<{ id: number } | null>(opts.signedIn === false ? null : { id: 42 });
+    const version = signal(0);
+    const database = Object.assign(Object.create(DatabaseService.prototype) as DatabaseService, {
+        collections: async () => collections, listRunStates: async () => [],
+        saveEpoch: signal(0), saveOperations: Promise.resolve(),
+    });
+    const auth = {
+        user, get accountVersion() { return version(); },
+        getValidAccessToken: async () => user() ? 'access-token' : null,
+    };
     TestBed.configureTestingModule({
         providers: [
             { provide: REGISTRY_ATTESTATION_PUBLIC_KEY, useValue: opts.attestationKey ?? '' },
             {
                 provide: DatabaseService,
-                useValue: { collections: async () => collections, listRunStates: async () => [] },
+                useValue: database,
             },
             {
                 provide: PmdAuthService,
-                useValue: {
-                    getValidAccessToken: async () =>
-                        opts.signedIn === false ? null : 'access-token',
-                },
+                useValue: auth,
             },
         ],
     });
     return {
         registry: TestBed.inject(RegistryService),
         save: TestBed.inject(SaveService),
-        collections,
+        collections, database,
+        changeAccount: (id: number | null) => { version.update(n => n + 1); user.set(id === null ? null : { id }); },
     };
+}
+
+
+async function signedProof(user = 42, expiresIn = 60_000) {
+    const pair = await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
+    const key = toBase64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
+    const payload: AttestationPayload = {
+        user, teamName: 'Owned team', rankTier: 1, issuedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + expiresIn).toISOString(), pokemon: [],
+    };
+    const bytes = attestationBytes(payload);
+    return { key, payload, response: { payload: toBase64(bytes),
+        sig: toBase64(new Uint8Array(await crypto.subtle.sign('Ed25519', pair.privateKey, bytes))) } };
+}
+
+function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>(done => { resolve = done; });
+    return { promise, resolve };
 }
 
 /** `count` queued partner mints, each naming a roster entry that exists. */
@@ -1038,4 +1066,218 @@ describe('RegistryService — shipped route contracts', () => {
         expect((await save.getTownRecords()).pendingReleases).toHaveLength(1);
         expect(registry.failure()?.key).toBe('story.register.sync.invalid_response');
     });
+});
+
+
+describe('self attestation ownership', () => {
+    afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); TestBed.resetTestingModule(); });
+
+    it.each([null, 99])('rejects a genuine cached proof when the local account is %s', async id => {
+        const proof = await signedProof();
+        const { registry, save, changeAccount } = setup([], { attestationKey: proof.key });
+        await save.updateTownRecords({ attestation: proof.response });
+        changeAccount(id);
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
+        expect(await registry.refreshAttestation()).toBeNull();
+        expect(registry.attestationPayload()).toBeNull();
+        expect(registry.hasAttestation()).toBe(false);
+        expect((await registry.checkPeerAttestation(proof.response.payload, proof.response.sig)).ok).toBe(true);
+    });
+
+    it('clears an adopted proof on sign-out without another refresh', async () => {
+        const proof = await signedProof();
+        const { registry, save, changeAccount } = setup([], { attestationKey: proof.key });
+        await save.updateTownRecords({ attestation: proof.response });
+        await registry.refreshAttestation();
+        expect(registry.hasAttestation()).toBe(true);
+        changeAccount(null);
+        // Public proof reads fail closed even before the owner effect flushes.
+        expect(registry.attestation()).toBeNull();
+        expect(registry.hasAttestation()).toBe(false);
+        TestBed.tick();
+        expect(registry.hasAttestation()).toBe(false);
+        expect(registry.attestationPayload()).toBeNull();
+    });
+
+    it('expires a published proof without another HTTP request', async () => {
+        const proof = await signedProof(42, 1000);
+        const { registry, save } = setup([], { attestationKey: proof.key });
+        await save.updateTownRecords({ attestation: proof.response });
+        vi.useFakeTimers();
+        await registry.refreshAttestation();
+        expect(registry.hasAttestation()).toBe(true);
+        await vi.advanceTimersByTimeAsync(1001);
+        expect(registry.hasAttestation()).toBe(false);
+        expect(registry.attestationPayload()).toBeNull();
+    });
+
+    it('does not adopt old HTTP completion or let its finally clear the new account request', async () => {
+        const proof = await signedProof();
+        const { registry, save, changeAccount } = setup([], { attestationKey: proof.key });
+        const old = deferred<unknown>();
+        const next = deferred<unknown>();
+        const started = deferred<void>();
+        const read = vi.spyOn(TestBed.inject(PmdReadService), 'read')
+            .mockImplementationOnce(async (_path, parse) => { started.resolve(); return { source: 'server', data: parse(await old.promise) }; })
+            .mockImplementationOnce(async (_path, parse) => ({ source: 'server', data: parse(await next.promise) }));
+        const first = registry.refreshAttestation();
+        await started.promise;
+        changeAccount(99);
+        const second = registry.refreshAttestation();
+        old.resolve(proof.response);
+        expect(await first).toBeNull();
+        expect(registry.refreshAttestation()).toBe(second);
+        next.resolve({});
+        expect(await second).toBeNull();
+        expect(read).toHaveBeenCalledTimes(2);
+        expect((await save.getTownRecords()).attestation).toBeNull();
+        expect(registry.attestationPayload()).toBeNull();
+    });
+
+    it('does not cache verified old work in a replacement save while its mutation is queued', async () => {
+        const proof = await signedProof();
+        const { registry, save, collections } = setup([], { attestationKey: proof.key });
+        const db = TestBed.inject(DatabaseService);
+        const response = deferred<unknown>(); const reading = deferred<void>();
+        vi.spyOn(TestBed.inject(PmdReadService), 'read').mockImplementation(async (_path, parse) => {
+            reading.resolve(); return { source: 'server', data: parse(await response.promise) };
+        });
+        const pending = registry.refreshAttestation(); await reading.promise;
+        const held = deferred<void>(); const started = deferred<void>();
+        const blocker = db.withSaveMutation(db.saveGeneration, () => true, async () => {
+            started.resolve(); await held.promise;
+        });
+        await started.promise;
+        const persist = vi.spyOn(db, 'withSaveMutation');
+        response.resolve(proof.response);
+        await vi.waitFor(() => expect(persist).toHaveBeenCalled());
+        const replacement = db.replaceSave(async () => {
+            collections.pmdTownRecords.rows.length = 0;
+            await save.updateTownRecords({ attestation: null });
+        });
+        held.resolve(); await blocker; await replacement;
+        expect(await pending).toBeNull();
+        expect((await save.getTownRecords()).attestation).toBeNull();
+        expect(registry.hasAttestation()).toBe(false);
+    });
+
+    it('discards verification that finishes after an account switch', async () => {
+        const proof = await signedProof();
+        const { registry, save, changeAccount } = setup([], { attestationKey: proof.key });
+        await save.updateTownRecords({ attestation: proof.response });
+        const held = deferred<void>(); const entered = deferred<void>();
+        const verify = crypto.subtle.verify.bind(crypto.subtle);
+        vi.spyOn(crypto.subtle, 'verify').mockImplementation(async (...args) => {
+            entered.resolve(); await held.promise; return verify(...args);
+        });
+        const pending = registry.refreshAttestation(); await entered.promise;
+        changeAccount(99); TestBed.tick(); held.resolve();
+        expect(await pending).toBeNull();
+        expect(registry.attestationPayload()).toBeNull();
+        expect(registry.hasAttestation()).toBe(false);
+    });
+
+    it('rejects a cache lookup held across account change and leaves replacement state alone', async () => {
+        const proof = await signedProof();
+        const { registry, save, changeAccount } = setup([], { attestationKey: proof.key });
+        await save.updateTownRecords({ attestation: proof.response });
+        const records = await save.getTownRecords(); const held = deferred<typeof records>();
+        vi.spyOn(save, 'getTownRecords').mockReturnValueOnce(held.promise);
+        const pending = registry.refreshAttestation(); changeAccount(99); held.resolve(records);
+        expect(await pending).toBeNull();
+        expect(registry.attestationPayload()).toBeNull();
+        expect(registry.hasAttestation()).toBe(false);
+    });
+
+    it('waits for already-started persistence before replacing the save and never publishes its late proof', async () => {
+        const proof = await signedProof();
+        const { registry, save, collections } = setup([], { attestationKey: proof.key });
+        const db = TestBed.inject(DatabaseService);
+        await save.getTownRecords();
+        vi.spyOn(TestBed.inject(PmdReadService), 'read').mockImplementation(async (_path, parse) => ({ source: 'server', data: parse(proof.response) }));
+        const held = deferred<void>(); const entered = deferred<void>();
+        const upsert = collections.pmdTownRecords.upsert.bind(collections.pmdTownRecords);
+        vi.spyOn(collections.pmdTownRecords, 'upsert').mockImplementationOnce(async value => {
+            entered.resolve(); await held.promise; return upsert(value);
+        });
+        const pending = registry.refreshAttestation(); await entered.promise;
+        let replaced = false;
+        const replacement = db.replaceSave(async () => {
+            replaced = true; collections.pmdTownRecords.rows.length = 0;
+            await save.updateTownRecords({ attestation: null });
+        });
+        await Promise.resolve(); expect(replaced).toBe(false);
+        held.resolve(); expect(await pending).toBeNull(); await replacement;
+        expect((await save.getTownRecords()).attestation).toBeNull();
+        expect(registry.hasAttestation()).toBe(false);
+    });
+
+    it('owns its expiry callback and clears it on service destruction', async () => {
+        const proof = await signedProof();
+        const { registry, save } = setup([], { attestationKey: proof.key });
+        await save.updateTownRecords({ attestation: proof.response });
+        vi.useFakeTimers(); await registry.refreshAttestation();
+        expect(vi.getTimerCount()).toBeGreaterThan(0);
+        TestBed.resetTestingModule();
+        expect(vi.getTimerCount()).toBe(0);
+        await vi.advanceTimersByTimeAsync(60_001);
+        expect(registry.attestationPayload()).toBeNull();
+    });
+
+    it('reads no published proof after save replacement even without an auth signal change', async () => {
+        const proof = await signedProof();
+        const { registry, save } = setup([], { attestationKey: proof.key });
+        await save.updateTownRecords({ attestation: proof.response });
+        await registry.refreshAttestation();
+        const consumer = computed(() => ({ receipt: registry.attestation(),
+            payload: registry.attestationPayload(), ready: registry.hasAttestation() }));
+        expect(consumer()).toEqual({ receipt: proof.response, payload: proof.payload, ready: true });
+        expect(registry.attestation()).toEqual(proof.response);
+        expect(registry.attestationPayload()).toEqual(proof.payload);
+        expect(registry.hasAttestation()).toBe(true);
+        await TestBed.inject(DatabaseService).replaceSave(async () => undefined);
+        expect(consumer()).toEqual({ receipt: null, payload: null, ready: false });
+        expect(registry.attestation()).toBeNull();
+        expect(registry.attestationPayload()).toBeNull();
+        expect(registry.hasAttestation()).toBe(false);
+    });
+
+    it('queues a new generation cache lookup after held replacement rather than reading its old save', async () => {
+        const proof = await signedProof();
+        const { registry, save, collections } = setup([], { attestationKey: proof.key });
+        await save.updateTownRecords({ attestation: proof.response });
+        const held = deferred<void>(); const entered = deferred<void>();
+        const replacement = TestBed.inject(DatabaseService).replaceSave(async () => {
+            entered.resolve(); await held.promise;
+            collections.pmdTownRecords.rows.length = 0;
+            await save.updateTownRecords({ attestation: null });
+        });
+        await entered.promise;
+        const lookup = vi.spyOn(save, 'getTownRecords');
+        vi.spyOn(TestBed.inject(PmdReadService), 'read').mockImplementation(async () => ({ source: 'local', data: null }));
+        const pending = registry.refreshAttestation();
+        expect(lookup).not.toHaveBeenCalled();
+        expect(registry.hasAttestation()).toBe(false);
+        held.resolve(); await replacement;
+        expect(await pending).toBeNull();
+        expect(lookup).toHaveBeenCalledTimes(1);
+        expect(registry.attestationPayload()).toBeNull();
+    });
+
+    it('invalidates an external proof consumer immediately even when replacement later fails', async () => {
+        const proof = await signedProof();
+        const { registry, save } = setup([], { attestationKey: proof.key });
+        await save.updateTownRecords({ attestation: proof.response });
+        await registry.refreshAttestation();
+        const consumer = computed(() => registry.hasAttestation());
+        expect(consumer()).toBe(true);
+        const db = TestBed.inject(DatabaseService); const before = db.saveGeneration;
+        const failure = db.replaceSave(async () => { throw new Error('restore failed'); });
+        expect(db.saveGeneration).toBe(before + 1);
+        expect(consumer()).toBe(false);
+        await expect(failure).rejects.toThrow('restore failed');
+        expect(db.saveGeneration).toBe(before + 1);
+        expect(consumer()).toBe(false);
+    });
+
 });
