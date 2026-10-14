@@ -134,3 +134,20 @@ Reproduce the current table without writing files:
 ```sh
 pnpm run generate:zone-registry src/testing/fixtures/zone-manifest.json --check
 ```
+
+
+## Explorers source exports: publication and classification
+
+The Explorers import preserves 383 source-independent exports, including
+place paintings, title/logo/copyright/menu sheets and decorative backgrounds.
+They remain unnamed and closed. Operator visual identification is required
+before ticket #2056 assigns playable world-map or home identities; an export
+being a `map-background` primitive does not prove it is a playable place.
+The original 69 Rescue Team manifest entries remain unchanged.
+
+Publication is two-phase: upload the reviewed additive PNG/atlas objects,
+then deploy and verify the expanded manifest parser and native paged renderer.
+Only afterward replace the manifest. Existing production parsers reject the
+new kinds, nested keys and paged frame metadata, so replacing the manifest
+before the source deployment would make the whole category unreadable.
+Source merge alone does not mean the new CDN manifest has been published.

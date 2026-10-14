@@ -1,3 +1,5 @@
+import { EventEmitter } from 'node:events';
+import { prefersReducedMotion, setReducedMotionOverride } from '../../../shared/lib/motion/reduced-motion';
 import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 import type { AssetService } from '../../services/asset.service';
@@ -9,13 +11,14 @@ const row = ROW as ZoneRegistryEntry;
 
 /** Already-loaded sheet: exercise actual district animation creation and playback. */
 function harness() {
-    const sprite = { setOrigin: vi.fn().mockReturnThis(), setDepth: vi.fn().mockReturnThis(), play: vi.fn(), destroy: vi.fn() };
+    const sprite = { setOrigin: vi.fn().mockReturnThis(), setDepth: vi.fn().mockReturnThis(), play: vi.fn(), stop: vi.fn().mockReturnThis(), setFrame: vi.fn().mockReturnThis(), destroy: vi.fn() };
     const scene = {
+        events: new EventEmitter(),
         textures: { exists: () => true, get: () => ({ has: (frame: string) => ['0', '1', '2'].includes(frame) }) },
         add: { sprite: vi.fn(() => sprite) },
         anims: { exists: () => false, create: vi.fn(), generateFrameNumbers: vi.fn(() => [0, 1, 2]) },
     };
-    return { scene, sprite, mount: (reduced: boolean) => mountZoneFrames(
+    return { scene, sprite, mount: (reduced: boolean | (() => boolean)) => mountZoneFrames(
         scene as unknown as Phaser.Scene, {} as AssetService, row, reduced,
     ) };
 }
@@ -34,17 +37,33 @@ describe('zone painting frames', () => {
 
     it('holds frame 0 under Reduce motion', async () => {
         const h = harness();
-        expect(await h.mount(true)).not.toBeNull();
-        expect(h.scene.add.sprite).toHaveBeenCalledWith(0, 0, 'district:zone-fixture-zone:painting', 0);
+        const owner = await h.mount(true);
+        expect(owner).not.toBeNull();
+        expect(h.scene.add.sprite).not.toHaveBeenCalled();
         expect(h.sprite.play).not.toHaveBeenCalled();
         expect(h.scene.anims.create).not.toHaveBeenCalled();
+        owner?.destroy();
+    });
+
+    it('changes a mounted Rescue Team sheet through the actual in-game preference', async () => {
+        setReducedMotionOverride(false);
+        const h = harness(), owner = await h.mount(prefersReducedMotion);
+        setReducedMotionOverride(true);
+        expect(h.sprite.stop).toHaveBeenCalledOnce(); expect(h.sprite.setFrame).toHaveBeenLastCalledWith(0);
+        setReducedMotionOverride(false);
+        expect(h.sprite.play).toHaveBeenCalledTimes(2);
+        owner?.destroy();
+        setReducedMotionOverride(true); setReducedMotionOverride(false);
+        expect(h.sprite.play).toHaveBeenCalledTimes(2);
     });
 
     it('leaves the still painting alone without a sheet or with unavailable frames', async () => {
         const h = harness();
         expect(await mountZoneFrames(h.scene as unknown as Phaser.Scene, {} as AssetService, { ...row, frames: undefined }, false)).toBeNull();
         h.scene.textures.get = () => ({ has: () => false });
-        expect(await h.mount(false)).toBeNull();
+        const owner = await h.mount(false);
+        expect(owner).not.toBeNull();
+        owner?.destroy();
         expect(h.scene.add.sprite).not.toHaveBeenCalled();
     });
 });

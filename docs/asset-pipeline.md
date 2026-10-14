@@ -71,6 +71,76 @@ pipeline/bin/upload.sh --live meta              # provenance stamp
 #    (dashboard → tahatime.com zone → Caching → Purge). New files need no purge.
 ```
 
+## Explorers of Sky map backgrounds — staged 2026-10-14
+
+Actual import artifacts and the converter live in
+[reference/explorers-backgrounds](reference/explorers-backgrounds/README.md).
+The host's ~/pokemon-assets/pipeline is not mounted in this worker. The converter
+is committed in the owned artifact area so the host pipeline can run the same
+conversion without an undocumented local patch. It reads only JSON and image data
+from /workspace/tmp/projectpokemon-map-backgrounds; catalogue.images is empty,
+so the three known album directories are the inventory.
+
+```bash
+# Use the host pipeline Pillow 11.3.0 environment, or a local venv with that version.
+python docs/reference/explorers-backgrounds/pipeline/import_eos.py \
+  --inbox /workspace/tmp/projectpokemon-map-backgrounds \
+  --output docs/reference/explorers-backgrounds \
+  --rescue-manifest docs/reference/zone-paintings/staging/feature/zone/manifest.json
+pnpm run generate:zone-registry docs/reference/explorers-backgrounds/staging/feature/zone/manifest.json
+pnpm run generate:credits
+python -m unittest discover -s docs/reference/explorers-backgrounds/pipeline -p 'test_*.py' -v
+pnpm run validate:credits
+```
+
+The executed Python was /tmp/pmd-eos-venv/bin/python with Pillow 11.3.0.
+Attribution additions are emitted as attribution-rows.json and appended to
+manual.json without reserializing its existing rows. Gallery evidence is a
+separate reviewed input: actual APNG and GIF item links were collected where
+available; blocked item bodies and the still album are recorded, not invented.
+
+420 downloads (54,288,643 bytes): 338 still PNGs, 40 APNGs, 42 GIFs. Only 17 GIFs
+animate. Original byte hashes yield 406 unique payloads (14 duplicate groups).
+Complete composited RGBA frames, native dimensions and the full delay sequence
+yield 383 exports: 326 stills and 57 animations, with 36 alias groups. All 420
+source filenames, IDs and byte hashes survive in sourceAliases and inventory.json.
+No title-based or first-frame dedupe, crop, rescale or transparency normalization.
+Native dimensions range from 256–1440 px wide and 192–1344 px high; map renders
+larger than the DS screen are retained as delivered.
+
+Animation exports use frame0.png for Reduce motion and numbered Phaser atlas
+frames in multirow pages at most 4096×4096. ZoneFrames keeps the legacy
+sheet/fps contract and adds pages, locations and exact durationsMs. No common
+10ms frame repetition or averaged fps. APNG posters are excluded when present;
+none of these sources has a separate poster. D17P11A.gif retains 31 frames and
+60/130/200ms delays; D29P11A.gif retains 46 frames and 60/130ms delays across two
+pages. GIF delays describe the downloaded export, not verified game timing.
+
+The canonical generator writes 452 rows: the original 69 Rescue Team rows remain
+unchanged, followed by 383 Explorers rows. EOS keys are exclusively
+feature/zone/eos/<id-format-album>/<file>; source is explorers, sourceId is the
+original ID, placeId is ID-based, tags are empty and nameKey is absent. Existing
+presentation gates therefore keep these rows out of player-facing lists until
+naming/classification. The parser validates keys, page bounds, non-overlapping
+frame slots, frame count and finite positive delays. Credits distinguish source
+host, uploader and ripper from original art authorship; upstream rights and all
+existing credits remain.
+
+upload-allowlist.json pins 499 new EOS objects plus the separately flagged
+replacement feature/zone/manifest.json (500 objects, 46,794,104 bytes). Its SHA256
+is ae305e64fbc925f263836194081c969b741a5f4aca02111f033b8ad27baa4585;
+the staged combined manifest SHA256 is
+e715cbc726d05306ea1bc3c31b54c736257fc5a5ef54954a86c45cb1eb907aa5.
+The existing Rescue Team staging manifest remains unchanged.
+
+**Publication is reserved for the operator's exact allowlist review.** No live
+upload or CDN write was run. Before publishing, compare the current live manifest
+SHA with the reviewed baseline and reconcile any drift; publish only reviewed
+objects. After upload, HEAD-check every allowlisted key; the manifest is the only
+existing key proposed for replacement, so any cache purge is limited to that
+replacement. Worker checks are focused under the owner batch trial; final combined
+lint/typechecks/full Angular units/build/browser gates remain enabled.
+
 ## Keeping THIS repo in sync afterwards
 
 ```bash
