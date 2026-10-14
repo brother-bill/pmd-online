@@ -67,8 +67,11 @@ export async function mountAnimLayer(
     assets: AssetService,
     mapKey: string,
     layer: DistrictAnimLayer,
-    opts: { fps: number; reducedMotion?: boolean; depth?: number; isCurrent?: () => boolean },
+    opts: { fps: number; reducedMotion?: boolean; depth?: number; isCurrent?: () => boolean; signal?: AbortSignal },
 ): Promise<MountedSpriteAnimLayer | null> {
+    const isCurrent = () => !opts.signal?.aborted && scene.scene.isActive() && (opts.isCurrent?.() ?? true);
+    if (!isCurrent()) return null;
+
     const placement = animLayerPlacement(layer);
     const { frameWidth, frameHeight, frames } = placement;
     const [sheetWidth, sheetHeight] = layer.sheetSize ?? [0, 0];
@@ -85,18 +88,41 @@ export async function mountAnimLayer(
 
     const texture = animLayerTextureKey(mapKey, layer);
     if (!scene.textures.exists(texture)) {
-        scene.load.spritesheet(texture, assets.getAssetUrl(layer.image), {
-            frameWidth: placement.frameWidth,
-            frameHeight: placement.frameHeight,
-        });
         const loaded = await new Promise<boolean>(resolve => {
-            const onError = (file?: { key?: string }) => {
-                // The loader is shared: another key's failure is not ours.
-                if (!file?.key || file.key === texture) resolve(false);
+            let settled = false;
+            const settle = (success: boolean) => {
+                if (settled) return;
+                settled = true;
+                scene.load.off(Phaser.Loader.Events.COMPLETE, onComplete);
+                scene.load.off(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
+                scene.events.off(Phaser.Scenes.Events.SHUTDOWN, onCancel);
+                scene.events.off(Phaser.Scenes.Events.DESTROY, onCancel);
+                opts.signal?.removeEventListener('abort', onCancel);
+                resolve(success);
             };
-            scene.load.once(Phaser.Loader.Events.COMPLETE, () => resolve(true));
-            scene.load.once(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
-            scene.load.start();
+            const onComplete = () => settle(true);
+            const onError = (file?: { key?: string }) => {
+                // Keep listening when another file in the shared loader fails.
+                if (file?.key === texture) settle(false);
+            };
+            const onCancel = () => settle(false);
+            scene.load.on(Phaser.Loader.Events.COMPLETE, onComplete);
+            scene.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
+            scene.events.on(Phaser.Scenes.Events.SHUTDOWN, onCancel);
+            scene.events.on(Phaser.Scenes.Events.DESTROY, onCancel);
+            opts.signal?.addEventListener('abort', onCancel);
+            if (!isCurrent()) { settle(false); return; }
+            // Only our subscriptions belong to this mount. Cancellation must
+            // neither stop the shared loader nor remove its shared texture.
+            try {
+                scene.load.spritesheet(texture, assets.getAssetUrl(layer.image), {
+                    frameWidth: placement.frameWidth,
+                    frameHeight: placement.frameHeight,
+                });
+                scene.load.start();
+            } catch {
+                settle(false);
+            }
         });
         if (!loaded || !scene.textures.exists(texture) || !scene.scene.isActive()) {
             if (!loaded) console.debug(`[District] ${mapKey}: no art for '${layer.name}'`);
@@ -104,7 +130,7 @@ export async function mountAnimLayer(
         }
     }
 
-    if (opts.isCurrent && !opts.isCurrent()) return null;
+    if (!isCurrent()) return null;
 
     // A stale CDN/cache entry can disagree with the declared dimensions.
     // Never ask Phaser to generate or play an animation with missing frames.
