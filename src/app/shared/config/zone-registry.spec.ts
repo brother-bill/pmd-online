@@ -5,12 +5,14 @@ import { parseZoneManifest } from '../lib/zones/zone-manifest';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
+const rescueRows = ZONE_REGISTRY.filter(row => row.source === 'rescue-team');
+
 describe('Rescue Team zone registry', () => {
     it('pins the staged manifest and the bytes of every painting', () => {
         const staging = 'docs/reference/zone-paintings/staging/';
         const staged: unknown = JSON.parse(readFileSync(`${staging}feature/zone/manifest.json`, 'utf8'));
-        expect(staged).toEqual(MANIFEST);
-        for (const zone of MANIFEST.zones) {
+        expect((staged as { zones: unknown[] }).zones).toEqual(MANIFEST.zones.slice(0, 69));
+        for (const zone of MANIFEST.zones.slice(0, 69)) {
             const bytes = readFileSync(`${staging}${zone.image}`);
             expect(createHash('sha256').update(bytes).digest('hex')).toBe(zone.sha256);
             // The deterministic encoder emits native-size, 8-bit RGBA PNGs.
@@ -29,9 +31,9 @@ describe('Rescue Team zone registry', () => {
             manifest!.zones.map(({ slug, name, group, kind }) => ({ slug, name, group, kind })),
         );
         expect(ZONE_REGISTRY.map(({ slug, sourceId, image }) => ({ slug, sourceId, image }))).toEqual(
-            manifest!.zones.map(({ slug, source, image }) => ({ slug, sourceId: source, image })),
+            manifest!.zones.map(({ slug, source, sourceId, image }) => ({ slug, sourceId: sourceId ?? source, image })),
         );
-        expect(ZONE_REGISTRY.every(zone => zone.source === 'rescue-team')).toBe(true);
+        expect(rescueRows).toHaveLength(69);
         for (const zone of manifest!.zones) {
             expect(zone.source).toMatch(/^[A-Za-z0-9]+$/);
             expect(zone.sha256).toMatch(/^[a-f0-9]{64}$/);
@@ -39,10 +41,10 @@ describe('Rescue Team zone registry', () => {
     });
 
     it('contains 58 friend areas and 11 boss arenas with unique slugs', () => {
-        expect(ZONE_REGISTRY).toHaveLength(69);
+        expect(rescueRows).toHaveLength(69);
         expect(ZONE_REGISTRY.filter(zone => zone.kind === 'friend-area')).toHaveLength(58);
         expect(ZONE_REGISTRY.filter(zone => zone.kind === 'boss-arena')).toHaveLength(11);
-        expect(new Set(ZONE_REGISTRY.map(zone => zone.slug)).size).toBe(69);
+        expect(new Set(rescueRows.map(zone => zone.slug)).size).toBe(69);
         expect(ZONE_REGISTRY.some(zone => String(zone.slug) === 'section-header')).toBe(false);
     });
 
@@ -67,11 +69,21 @@ describe('source-independent zone contract', () => {
     };
 
     function expectZoneKey(key: string): void {
-        expect(key).toMatch(/^feature\/zone\/[^/]+\.png$/);
+        expect(key).toMatch(/^feature\/zone\/(?:eos\/[a-z0-9-]+\/)?[^/]+\.png$/);
         expect(key).not.toContain('..');
     }
 
     function expectFrames(frames: ZoneFrames): void {
+        if ('pages' in frames) {
+            expect(frames.durationsMs).toHaveLength(frames.count);
+            expect(frames.locations).toHaveLength(frames.count);
+            for (const page of frames.pages) {
+                expectZoneKey(page.image);
+                expect(page.width).toBeLessThanOrEqual(4096);
+                expect(page.height).toBeLessThanOrEqual(4096);
+            }
+            return;
+        }
         expectZoneKey(frames.sheet);
         for (const size of [frames.frameW, frames.frameH, frames.count]) {
             expect(Number.isInteger(size)).toBe(true);
@@ -109,5 +121,41 @@ describe('source-independent zone contract', () => {
     it('links the still and glowing seafloor cave to the same place', () => {
         const variants = ZONE_REGISTRY.filter(row => row.placeId === 'seafloor-cave');
         expect(variants.map(row => row.slug)).toEqual(['seafloor-cave', 'seafloor-cave-glowing']);
+    });
+});
+
+
+describe('Explorers import', () => {
+    it('adds 383 unique exports with every original source alias and no presentation names', () => {
+        const rows = ZONE_REGISTRY.filter(row => row.source === 'explorers');
+        expect(rows).toHaveLength(383);
+        expect(rows.filter(row => row.frames)).toHaveLength(57);
+        expect(rows.flatMap(row => row.sourceAliases ?? [])).toHaveLength(420);
+        expect(new Set(rows.flatMap(row => row.sourceAliases?.map(a => a.filename) ?? [])).size).toBe(420);
+        for (const row of rows) {
+            expect(row.sourceId).toMatch(/^[A-Z0-9]+$/);
+            expect(row.placeId).toBe(`eos-${row.sourceId!.toLowerCase()}`);
+            expect(row.tags).toEqual([]);
+            expect(row.nameKey).toBeUndefined();
+            expect(row.kind).toBe('map-background');
+        }
+    });
+
+    it('pins every staged still, atlas page, JSON and manifest to the upload allowlist', () => {
+        const root = 'docs/reference/explorers-backgrounds/';
+        const allowlist = JSON.parse(readFileSync(`${root}upload-allowlist.json`, 'utf8')) as
+            { key: string; bytes: number; sha256: string }[];
+        const staged: unknown = JSON.parse(readFileSync(`${root}staging/feature/zone/manifest.json`, 'utf8'));
+        expect(staged).toEqual(MANIFEST);
+        expect(new Set(allowlist.map(row => row.key)).size).toBe(allowlist.length);
+        for (const row of allowlist) {
+            const bytes = readFileSync(`${root}staging/${row.key}`);
+            expect(bytes.length).toBe(row.bytes);
+            expect(createHash('sha256').update(bytes).digest('hex')).toBe(row.sha256);
+            expect(row.key === 'feature/zone/manifest.json' || row.key.startsWith('feature/zone/eos/')).toBe(true);
+        }
+        for (const row of MANIFEST.zones.slice(69)) {
+            expect(allowlist.find(file => file.key === row.image)?.sha256).toBe(row.sha256);
+        }
     });
 });

@@ -74,10 +74,10 @@ is stdlib-only; copying it into the asset workspace satisfies the existing
 pipeline layout. The inbox is only read as JSON/PNG bytes.
 
 ```bash
-cd /home/bilal/singularity/apps/pmd-online
-mkdir -p /home/bilal/pokemon-assets/pipeline/zone-paintings
-cp docs/reference/zone-paintings/pipeline/{zone_paintings.py,pngio.py,sheetfont.py,crops.json} /home/bilal/pokemon-assets/pipeline/zone-paintings/
-python3 /home/bilal/pokemon-assets/pipeline/zone-paintings/zone_paintings.py build --inbox /home/bilal/singularity/tmp/rescue-team-friend-areas --staging /home/bilal/pokemon-assets/pipeline/staging
+cd ~/singularity/apps/pmd-online
+mkdir -p ~/pokemon-assets/pipeline/zone-paintings
+cp docs/reference/zone-paintings/pipeline/{zone_paintings.py,pngio.py,sheetfont.py,crops.json} ~/pokemon-assets/pipeline/zone-paintings/
+python3 ~/pokemon-assets/pipeline/zone-paintings/zone_paintings.py build --inbox ~/singularity/tmp/rescue-team-friend-areas --staging ~/pokemon-assets/pipeline/staging
 fleet run cdn.plan --param dir=feature/zone
 ```
 
@@ -86,8 +86,8 @@ and report stay outside upload staging. Alternatively, to stage the exact
 reviewed bytes without fetching district paintings again:
 
 ```bash
-mkdir -p /home/bilal/pokemon-assets/pipeline/staging/feature
-cp -a docs/reference/zone-paintings/staging/feature/zone /home/bilal/pokemon-assets/pipeline/staging/feature/
+mkdir -p ~/pokemon-assets/pipeline/staging/feature
+cp -a docs/reference/zone-paintings/staging/feature/zone ~/pokemon-assets/pipeline/staging/feature/
 fleet run cdn.plan --param dir=feature/zone
 ```
 
@@ -134,3 +134,20 @@ Reproduce the current table without writing files:
 ```sh
 pnpm run generate:zone-registry src/testing/fixtures/zone-manifest.json --check
 ```
+
+
+## Explorers source exports: publication and classification
+
+The Explorers import preserves 383 source-independent exports, including
+place paintings, title/logo/copyright/menu sheets and decorative backgrounds.
+They remain unnamed and closed. Operator visual identification is required
+before ticket #2056 assigns playable world-map or home identities; an export
+being a `map-background` primitive does not prove it is a playable place.
+The original 69 Rescue Team manifest entries remain unchanged.
+
+Publication is two-phase: upload the reviewed additive PNG/atlas objects,
+then deploy and verify the expanded manifest parser and native paged renderer.
+Only afterward replace the manifest. Existing production parsers reject the
+new kinds, nested keys and paged frame metadata, so replacing the manifest
+before the source deployment would make the whole category unreadable.
+Source merge alone does not mean the new CDN manifest has been published.

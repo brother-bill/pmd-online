@@ -3,10 +3,13 @@ import { ZONE_REGISTRY } from './zone-registry';
 import { emptyGateSnapshot, evaluateGate } from '../lib/progression/gate';
 
 describe('ZONE_ACCESS', () => {
-    it('declares only registry slugs and covers every current zone', () => {
+    it('covers named Rescue Team zones and leaves unnamed Explorers exports closed', () => {
         expect(Object.keys(ZONE_ACCESS).sort()).toEqual(
-            ZONE_REGISTRY.map(zone => zone.slug).sort(),
+            ZONE_REGISTRY.filter(zone => zone.source === 'rescue-team').map(zone => zone.slug).sort(),
         );
+        for (const zone of ZONE_REGISTRY.filter(row => row.source === 'explorers')) {
+            expect(Object.prototype.hasOwnProperty.call(ZONE_ACCESS, zone.slug), zone.slug).toBe(false);
+        }
     });
 
     it('opens all five Plains with the world map, without story or clears', () => {
@@ -28,6 +31,6 @@ describe('ZONE_ACCESS', () => {
             'stratos-lookout', 'mt-faraway', 'silver-trench',
         ]);
         expect(Object.keys(ZONE_ACCESS).length - held.length)
-            .toBeGreaterThan(ZONE_REGISTRY.length * 0.8);
+            .toBeGreaterThan(ZONE_REGISTRY.filter(zone => zone.source === 'rescue-team').length * 0.8);
     });
 });
