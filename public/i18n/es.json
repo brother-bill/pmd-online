@@ -6585,6 +6585,25 @@
                     "2": "No leísteis la última página. Estáis casi completamente seguros de que no leísteis la última página."
                 }
             }
+        },
+        "friends": {
+            "outcome": {
+                "player-gone": "Ese jugador ya no está disponible.",
+                "self-request": "No puedes enviarte una solicitud de amistad.",
+                "already-friends": "Ya sois amigos.",
+                "request-pending": "Ya hay una solicitud de amistad pendiente.",
+                "request-gone": "Esa solicitud de amistad ya no está disponible.",
+                "not-request-recipient": "Solo el destinatario puede responder a esta solicitud de amistad.",
+                "friend-limit": "La lista de amigos está llena.",
+                "pending-outgoing-limit": "Hay demasiadas solicitudes de amistad enviadas pendientes.",
+                "not-friends": "Este jugador no está en tu lista de amigos.",
+                "rate-limited": "Espera antes de volver a intentarlo.",
+                "success": "Tu lista de amigos se ha actualizado.",
+                "signed-out": "Inicia sesión para gestionar tus amigos.",
+                "offline": "No se pudo conectar con el servicio de amigos. Inténtalo de nuevo.",
+                "invalid-response": "El servicio de amigos devolvió una respuesta inesperada. Inténtalo de nuevo.",
+                "unavailable": "Los amigos no están disponibles ahora. Inténtalo de nuevo."
+            }
         }
     },
     "species": {
