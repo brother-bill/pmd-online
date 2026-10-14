@@ -1,8 +1,8 @@
 import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { AuthService as GeneratedAuthService, Configuration } from '@singularity/contracts/angular';
-import type { GoogleSignInResponse } from '@singularity/contracts/angular';
+import { AuthService as GeneratedAuthService, AuthProviderName as GeneratedProvider, Configuration } from '@singularity/contracts/angular';
+import type { AuthIdentity, UserPublic, GoogleSignInResponse } from '@singularity/contracts/angular';
 import { createBrowserPkce, takeBrowserVerifier, clearBrowserVerifier } from './browser-pkce';
 import type { AuthFlowResult, AuthProviderName, PendingLink } from '@singularity/contracts';
 // The shared redirect hook is not yet part of ngx-auth's public barrel.
@@ -104,6 +104,13 @@ export class PmdAuthService {
     private googleBrowserAvailable = false;
     private browserCompletion?: { code: string; promise: Promise<void> };
     readonly twitchAvailable = signal(false);
+    readonly googleLinkAvailable = signal(false);
+    private readonly _identities = signal<readonly AuthIdentity[] | null>(null);
+    /** Provider profile details belong only in the private Settings list. Null means unknown. */
+    readonly identities = this._identities.asReadonly();
+    private unlinking?: { intent: number; version: number; userId: number };
+    /** Explicit auth or accepted interactive sessions invalidate UI replies; refresh does not. */
+    get accountVersion(): number { return this.authIntent + this.accountSession(); }
     readonly flowResult = signal<AuthFlowResult | null>(null);
     readonly pendingLink = signal<PendingLink | null>(null);
     readonly flowBusy = signal(false);
@@ -120,10 +127,12 @@ export class PmdAuthService {
             const providers = await firstValueFrom(this.oauth().getAuthProviders());
             this.browserBearerSignin = providers.browserBearerSignin === true;
             this.googleBrowserAvailable = providers.google === true;
+            this.googleLinkAvailable.set(this.googleBrowserAvailable && this.browserBearerSignin);
             this.twitchAvailable.set(providers.twitch === true && this.browserBearerSignin);
         } catch {
             this.browserBearerSignin = false;
             this.googleBrowserAvailable = false;
+            this.googleLinkAvailable.set(false);
             this.twitchAvailable.set(false);
         }
     }
@@ -159,19 +168,60 @@ export class PmdAuthService {
 
     /** Authenticated JSON start preserves the bearer session; navigation cannot carry Authorization. */
     async linkGoogle(): Promise<void> {
-        if (!this.browserBearerSignin) { this.flowResult.set('not_configured'); return; }
+        if (!this.googleLinkAvailable()) { this.flowResult.set('not_configured'); return; }
+        const intent = this.authIntent;
+        const user = this.user();
+        if (!user) return;
         const token = await this.getValidAccessToken();
-        if (!token) return;
+        if (!token || token !== this.tokens?.accessToken || intent !== this.authIntent || user.id !== this.user()?.id) return;
+        const version = this.tokenVersion;
         try {
             const sdk = new GeneratedAuthService(this.injector.get(HttpClient), '/api',
                 new Configuration({ basePath: '/api', withCredentials: true, credentials: { bearerAuth: token } }));
             const result = await firstValueFrom(sdk.startGoogleLink({ origin: window.location.origin,
                 returnUrl: window.location.pathname + window.location.search + window.location.hash },
                 'body', false, { transferCache: false }));
+            if (version !== this.tokenVersion || intent !== this.authIntent) return;
             const url = new URL(result.url);
             if (url.protocol !== 'https:' || url.hostname !== 'accounts.google.com') throw new Error('Invalid provider redirect');
             this.injector.get(AUTH_BROWSER_REDIRECT)(url.href);
-        } catch { this.flowResult.set('provider_unavailable'); }
+        } catch {
+            if (version === this.tokenVersion && intent === this.authIntent) this.flowResult.set('provider_unavailable');
+        }
+    }
+
+    /** Unlink with this game's bearer session, never a second cookie-session user. */
+    async unlinkProvider(provider: AuthProviderName): Promise<'unlinked' | 'last_identity' | 'twitch_pokemon_away' | 'unavailable' | 'stale'> {
+        const identities = this.identities();
+        const user = this.user();
+        if ((this.unlinking?.version === this.accountVersion && this.unlinking.userId === user?.id) || !user || !identities?.some(identity => identity.provider === provider)) return 'unavailable';
+        if (identities.length <= 1) return 'last_identity';
+        const action = { intent: this.authIntent, version: this.accountVersion, userId: user.id };
+        this.unlinking = action;
+        const intent = action.intent;
+        try {
+            const token = await this.getValidAccessToken();
+            if (intent !== this.authIntent || action.version !== this.accountVersion || action.userId !== this.user()?.id) return 'stale';
+            if (!token || token !== this.tokens?.accessToken) return 'unavailable';
+            const sdk = new GeneratedAuthService(this.injector.get(HttpClient), '/api',
+                new Configuration({ basePath: '/api', credentials: { bearerAuth: token } }));
+            const user = await firstValueFrom(sdk.unlinkIdentity({ provider: provider === 'google' ? GeneratedProvider.Google : GeneratedProvider.Twitch }, 'body', false, { transferCache: false }));
+            if (intent !== this.authIntent || action.version !== this.accountVersion || action.userId !== this.user()?.id) return 'stale';
+            this.applyCurrentUser(user);
+            return 'unlinked';
+        } catch (error) {
+            if (intent !== this.authIntent || action.version !== this.accountVersion || action.userId !== this.user()?.id) return 'stale';
+            const refusal = error as { status?: number; error?: { code?: unknown } };
+            if (refusal.status === 409 && (refusal.error?.code === 'last_identity' || refusal.error?.code === 'twitch_pokemon_away')) return refusal.error.code;
+            return 'unavailable';
+        } finally { if (this.unlinking === action) this.unlinking = undefined; }
+    }
+
+    private applyCurrentUser(body: Pick<UserPublic, 'id' | 'email' | 'links' | 'identities'>): void {
+        this._user.set({ id: body.id, email: body.email });
+        this._twitchLink.set(twitchLinkOf(body.links?.twitch));
+        // Old/offline responses without identities cannot establish a last-identity count.
+        this._identities.set(body.identities?.length ? body.identities.map(identity => ({ ...identity })) : null);
     }
 
     async cancelPendingLink(): Promise<boolean> {
@@ -232,8 +282,9 @@ export class PmdAuthService {
     private async acceptInteractiveTokens(tokens: StoredTokens, intent: number): Promise<void> {
         if (typeof tokens.accessToken !== 'string' || !tokens.accessToken ||
             typeof tokens.refreshToken !== 'string' || !tokens.refreshToken) throw new Error('Invalid token pair');
+        this.accountSession.update(version => version + 1);
         this.storeTokens({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
-        this._user.set(null); this._twitchLink.set(null);
+        this._user.set(null); this._twitchLink.set(null); this._identities.set(null);
         const version = this.tokenVersion;
         await this.fetchCurrentUser();
         if (this.tokenVersion === version && this.authIntent === intent && this._user()) this.onSignedIn?.();
@@ -241,6 +292,7 @@ export class PmdAuthService {
 
     /** Only an explicit new sign-in or sign-out supersedes interactive authentication. */
     private authIntent = 0;
+    private readonly accountSession = signal(0);
     /** Every token replacement still invalidates stale profile/refresh responses. */
     private tokenVersion = 0;
     private tokens: StoredTokens | null = null;
@@ -419,6 +471,7 @@ export class PmdAuthService {
         this._session.set(false);
         this._user.set(null);
         this._twitchLink.set(null);
+        this._identities.set(null);
         try {
             localStorage.removeItem(TOKEN_STORAGE_KEY);
         } catch {
@@ -467,13 +520,9 @@ export class PmdAuthService {
             }
             // Destructured rather than spread: whatever else the endpoint
             // grows, only these fields enter the app.
-            const body = (await res.json()) as PmdUser & {
-                links?: { twitch?: { login?: unknown; displayName?: unknown } };
-            };
+            const body = (await res.json()) as UserPublic;
             if (this.tokenVersion !== version) return;
-            const { id, email } = body;
-            this._user.set({ id, email });
-            this._twitchLink.set(twitchLinkOf(body.links?.twitch));
+            this.applyCurrentUser(body);
         } catch {
             /* offline — stay signed out until reachable */
         }

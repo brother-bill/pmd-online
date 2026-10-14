@@ -1,4 +1,18 @@
 {
+    "accountMethods": {
+        "title": "Sign-in methods",
+        "linkGoogle": "Link Google",
+        "linkTwitch": "Link Twitch",
+        "unlink": "Unlink {{provider}}",
+        "confirmTitle": "Unlink {{provider}}?",
+        "confirmBody": "You will no longer be able to sign in with {{provider}}. Your other sign-in methods will stay linked.",
+        "lastIdentity": "Keep at least one sign-in method so you can access your account.",
+        "pokemonAway": "Send every travelling Pokémon back to brobot before unlinking Twitch. Pokémon still in PMD need this link to travel home.",
+        "unlinked": "{{provider}} unlinked.",
+        "unavailable": "Nothing changed. Account settings could not reach the service. Try again later.",
+        "unknown": "Your sign-in methods cannot be checked right now. Try again when connected.",
+        "signedOut": "Sign in to manage your sign-in methods."
+    },
     "authSignIn": {
         "label": "Account and cloud saves",
         "title": "Account",
