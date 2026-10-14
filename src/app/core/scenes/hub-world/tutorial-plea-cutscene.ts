@@ -17,6 +17,7 @@ export interface TutorialPleaContext {
     entrance: StagePoint;
     destination: StagePoint;
     restoreCamera(): void;
+    isActive(): boolean;
 }
 
 export function tutorialPleaAnimations(): CutsceneAnimationDecl {
@@ -27,11 +28,18 @@ export function tutorialPleaAnimations(): CutsceneAnimationDecl {
 export async function playTutorialPlea(ctx: TutorialPleaContext): Promise<StoryTextResult> {
     const { parent } = tutorialCast();
     const speak = ctx.script.as({ ...parent, name: ctx.speciesName(parent.species) });
+    let retired = false;
     try {
-        const actor = await bounded(ctx.stage.spawn(parent.species, ctx.entrance, { facing: 'down', depth: 40 }));
+        if (!ctx.isActive()) return {};
+        const pending = ctx.stage.spawn(parent.species, ctx.entrance, { facing: 'down', depth: 40 });
+        void pending.then(actor => { if (actor && (retired || !ctx.isActive())) ctx.stage.remove(actor); }, () => undefined);
+        const actor = await bounded(pending).catch(() => undefined);
+        if (!actor) retired = true;
+        if (!ctx.isActive()) return {};
         if (actor) {
             void bounded(ctx.director.panTo(ctx.destination, 600));
             await bounded(actor.walkTo(ctx.destination, BALANCE.dungeonWalkSpeedPxPerSec * BALANCE.dungeonRunSpeedMultiplier));
+            if (!ctx.isActive()) return {};
             actor.face('down');
         }
         const lines = TUTORIAL_LINES.plea;
@@ -40,9 +48,11 @@ export async function playTutorialPlea(ctx: TutorialPleaContext): Promise<StoryT
             speak(lines.parentWorry), speak(lines.parentRequest),
             ctx.script.partner(lines.partnerReady), ctx.script.partner(lines.partnerReassure),
         ]);
+        if (!ctx.isActive()) return {};
         return await ctx.say([ctx.script.choice('tutorial-plea', lines.choice, ['go', 'later'])]);
     } finally {
+        retired = true;
         ctx.stage.destroyAll();
-        ctx.restoreCamera();
+        if (ctx.isActive()) ctx.restoreCamera();
     }
 }

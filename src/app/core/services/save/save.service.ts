@@ -60,7 +60,7 @@ import {
     type StorageUsage,
 } from '../../../shared/lib/items/storage-pools';
 import { rankForRp, tiersCrossed } from '../../../shared/lib/dungeon/progression';
-import type { RankTier } from '../../../shared/config/rank.config';
+import { RANK_TIERS, type RankTier } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 import {
     canTransitionMission,
@@ -2111,13 +2111,42 @@ export class SaveService {
                 result: { oldRp, newRp, crossed, storyAtGrant: current.story },
             };
         });
+        await this.finishRankAward(crossed, newRp, storyAtGrant);
+        return { oldRp, newRp, crossed };
+    }
+
+    /** Money, RP, tier money and the pay-once receipt land in ONE profile commit.
+     * Boolean tier receipts survive export/reload and repair deterministic rank
+     * item enqueues if the process stops after that commit. Audit rows remain
+     * first-claim-only advisory, like awardRp: retries must not mint new random
+     * event IDs for the same unlock. */
+    async claimStoryReward(flag: string, money: number, rp: number): Promise<{ claimed: boolean; crossed: RankTier[] }> {
+        const award = await this.mutateProfile(current => {
+            const claimed = current.storyFlags[flag] !== true;
+            const oldRp = current.rankPoints;
+            const newRp = claimed ? oldRp + Math.max(0, rp) : oldRp;
+            const crossed = claimed ? tiersCrossed(oldRp, newRp) : RANK_TIERS.filter(tier => current.storyFlags[`${flag}:rank:${tier.tier}`] === true);
+            return {
+                patch: claimed ? {
+                    money: current.money + Math.max(0, money) + crossed.reduce((sum, tier) => sum + tier.rewardMoney, 0),
+                    rankPoints: newRp,
+                    storyFlags: { ...current.storyFlags, [flag]: true, ...Object.fromEntries(crossed.map(tier => [`${flag}:rank:${tier.tier}`, true])) },
+                } : {},
+                result: { claimed, crossed, newRp, storyAtGrant: current.story },
+            };
+        });
+        await this.finishRankAward(award.crossed, award.newRp, award.storyAtGrant, award.claimed, true);
+        return { claimed: award.claimed, crossed: award.claimed ? award.crossed : [] };
+    }
+
+    private async finishRankAward(crossed: RankTier[], newRp: number, storyAtGrant: PmdProfile['story'], audit = true, requirePersisted = false): Promise<void> {
         // Every rank-up passes through here (see the method docblock), which is
         // what makes this the one place the unlock audit ledger has to be told
         // about a tier (owner 2026-09-21). The snapshot carries `newRp` because
         // that is the total the tier was crossed WITH — `oldRp` would describe
         // a player who had not earned it yet, and the server's check compares
         // the tier against the points in the snapshot.
-        for (const tier of crossed) {
+        for (const tier of audit ? crossed : []) {
             await this.unlockLedger.record(
                 'rank-tier',
                 String(tier.tier),
@@ -2133,15 +2162,19 @@ export class SaveService {
         // free space only if it genuinely does not fit.
         for (const tier of crossed) {
             for (const reward of tier.rewardItems) {
-                await this.grants.enqueue({
+                const queued = await this.grants.enqueue({
                     id: `rank:${tier.tier}:${reward.itemId}`,
                     itemId: reward.itemId,
                     qty: reward.qty,
                     source: 'rank',
                 });
+                // A failed insert may be reported as a duplicate by the store.
+                // The tutorial must remain due until that prize is really durable.
+                if (requirePersisted && queued !== 'queued' && !(await this.grants.get(`rank:${tier.tier}:${reward.itemId}`))) {
+                    throw new Error('Rank reward was not persisted');
+                }
             }
         }
-        return { oldRp, newRp, crossed };
     }
 
     /**

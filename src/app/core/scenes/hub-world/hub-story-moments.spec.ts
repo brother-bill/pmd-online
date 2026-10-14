@@ -4,6 +4,8 @@ import { HubWorldScene } from './hub-world.scene';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
 import { tiersCrossed } from '../../../shared/lib/dungeon/progression';
 import { TUTORIAL_REWARD } from '../../../shared/config/tutorial.config';
+import { playTutorialPlea, type TutorialPleaContext } from './tutorial-plea-cutscene';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { Scenes } from '../../../shared/enums/scenes';
 import { fakeStoryDirector } from '../../../../testing/fake-story-director';
 
@@ -50,13 +52,15 @@ function makeScene(
         cast: { hero: { dexNo: 4 }, partner: { dexNo: 7 } },
         as: () => (key: string) => key,
     };
-    let profile = { storyFlags: {} as Record<string, boolean> };
+    const profile = { storyFlags: {} as Record<string, boolean> };
     const stubs = {
         openSimpleDialog: vi.fn(),
         grantPlot: vi.fn(async () => undefined),
         openPlotRoad: vi.fn(),
     };
     const scene = Object.assign(Object.create(HubWorldScene.prototype), {
+        hubVisitId: 0,
+        scene: { isActive: () => true },
         session: { isActive: () => options.party ?? false, hasCompany: () => options.party ?? false },
         run: { isActive: () => false, startTutorialRun: vi.fn() },
         changeScene: vi.fn(async () => undefined),
@@ -80,12 +84,10 @@ function makeScene(
             speciesName: (species: string) => species,
         },
         save: {
-            earnMoney: vi.fn(async () => undefined),
-            awardRp: vi.fn(async () => ({ crossed: [] })),
-            mutateProfile: vi.fn(async (mutate: (p: typeof profile) => { patch: Partial<typeof profile>; result: boolean }) => {
-                const { patch, result } = mutate(profile);
-                profile = { ...profile, ...patch };
-                return result;
+            claimStoryReward: vi.fn(async (flag: string, _money: number, _rp: number) => {
+                const claimed = !profile.storyFlags[flag];
+                profile.storyFlags[flag] = true;
+                return { claimed, crossed: [] };
             }),
             getStoryFlag: async (flag: string) => flags.has(flag),
             setStoryFlag: vi.fn(async (flag: string) => void flags.add(flag)),
@@ -350,17 +352,16 @@ describe('tutorial rescue hub flow', () => {
         for (const material of TUTORIAL_REWARD.materials) {
             expect(scene['grants'].grant).toHaveBeenCalledWith({ id: `story:act1.tutorial:${material.itemId}`, ...material });
         }
-        expect(scene['save'].earnMoney).toHaveBeenCalledWith(TUTORIAL_REWARD.money);
-        expect(scene['save'].awardRp).toHaveBeenCalledWith(TUTORIAL_REWARD.rp);
+        expect(scene['save'].claimStoryReward).toHaveBeenCalledWith('tutorial-reward-paid', TUTORIAL_REWARD.money, TUTORIAL_REWARD.rp);
         expect(director.playedIds()).toEqual(['act1.tutorial']);
         await enterSquare(scene);
-        expect(scene['save'].earnMoney).toHaveBeenCalledOnce();
+        expect(scene['save'].claimStoryReward).toHaveBeenCalledOnce();
     });
 
     it('shows every rank crossed by the RP award', async () => {
         const { scene } = makeScene({ held: ['act1.awakening', 'home.arrival'], flags: ['tutorial-child-found'] });
         const crossed = tiersCrossed(0, 100);
-        vi.mocked(scene['save'].awardRp).mockResolvedValueOnce({ oldRp: 0, newRp: 100, crossed });
+        vi.mocked(scene['save'].claimStoryReward).mockResolvedValueOnce({ claimed: true, crossed });
         const translate = vi.fn((key: string) => key);
         scene['buildStoryScript'] = vi.fn(async () => ({
             as: () => (key: string) => ({ text: key }), t: translate,
@@ -373,17 +374,80 @@ describe('tutorial rescue hub flow', () => {
         }
     });
 
-    it('never repeats currency after a crash between the latch and completion', async () => {
+    it('retries an interrupted payment instead of marking an unpaid rescue complete', async () => {
         const { scene, director } = makeScene({ held: ['act1.awakening', 'home.arrival'], flags: ['tutorial-child-found'] });
-        vi.mocked(scene['save'].awardRp).mockRejectedValueOnce(new Error('interrupted'));
+        vi.mocked(scene['save'].claimStoryReward).mockRejectedValueOnce(new Error('storage interrupted'));
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         try {
             expect(await enterSquare(scene)).toBeNull();
             expect(director.played).not.toHaveBeenCalled();
             await enterSquare(scene);
-            expect(scene['save'].earnMoney).toHaveBeenCalledOnce();
-            expect(scene['save'].awardRp).toHaveBeenCalledOnce();
-            expect(director.playedIds()).toEqual(['act1.tutorial']);
+            expect(scene['save'].claimStoryReward).toHaveBeenCalledTimes(2);
         } finally { error.mockRestore(); }
+    });
+    it('does not launch or record from an outgoing visit after deferred plea or grant work', async () => {
+        for (const returning of [false, true]) {
+            const { scene, director } = makeScene({ held: ['act1.awakening', 'home.arrival'], flags: returning ? ['tutorial-child-found'] : [], choice: 'go' });
+            let release!: () => void;
+            const pending = new Promise<void>(resolve => { release = resolve; });
+            if (returning) vi.mocked(scene['grants'].grant).mockImplementationOnce(async () => { await pending; return 'bag'; });
+            else vi.mocked(scene['playTutorialPlea']).mockImplementationOnce(async () => { await pending; return { 'tutorial-plea': 'go' }; });
+            const playing = enterSquare(scene);
+            await vi.waitFor(() => expect(returning ? scene['grants'].grant : scene['playTutorialPlea']).toHaveBeenCalledOnce());
+            scene['hubVisitId']++;
+            release();
+            expect(await playing).toBeNull();
+            expect(scene['run'].startTutorialRun).not.toHaveBeenCalled();
+            expect(scene['save'].claimStoryReward).not.toHaveBeenCalled();
+            expect(director.played).not.toHaveBeenCalled();
+        }
+    });
+});
+
+describe('tutorial plea async ownership', () => {
+    function context(spawn: Promise<unknown>, active: () => boolean = () => true) {
+        const ctx = {
+            stage: { spawn: vi.fn(() => spawn), remove: vi.fn(), destroyAll: vi.fn() },
+            director: { panTo: vi.fn(async () => undefined) },
+            script: { as: () => (key: string) => key, partner: (key: string) => key, choice: () => 'choice' },
+            speciesName: (species: string) => species, entrance: { x: 0, y: 0 }, destination: { x: 1, y: 1 },
+            say: vi.fn(async () => ({ 'tutorial-plea': 'later' })), restoreCamera: vi.fn(), isActive: active,
+        };
+        return { ctx, playing: () => playTutorialPlea(ctx as unknown as TutorialPleaContext) };
+    }
+    it('removes a late actor from an outgoing visit without speaking or restoring its camera', async () => {
+        let release!: (actor: unknown) => void;
+        let active = true;
+        const { ctx, playing } = context(new Promise(resolve => { release = resolve; }), () => active);
+        const work = playing();
+        active = false;
+        const actor = { walkTo: vi.fn(), face: vi.fn() };
+        release(actor);
+        await work;
+        expect(ctx.stage.remove).toHaveBeenCalledWith(actor);
+        expect(ctx.say).not.toHaveBeenCalled();
+        expect(ctx.restoreCamera).not.toHaveBeenCalled();
+        expect(actor.walkTo).not.toHaveBeenCalled();
+    });
+    it('a stalled loader falls back to dialogue and disposes its eventual actor once', async () => {
+        vi.useFakeTimers();
+        try {
+            let release!: (actor: unknown) => void;
+            const { ctx, playing } = context(new Promise(resolve => { release = resolve; }));
+            const work = playing();
+            await vi.advanceTimersByTimeAsync(BALANCE.cutsceneBeatDeadlineMs + 1);
+            await expect(work).resolves.toEqual({ 'tutorial-plea': 'later' });
+            expect(ctx.say).toHaveBeenCalledTimes(2);
+            const actor = { walkTo: vi.fn(), face: vi.fn() };
+            release(actor);
+            await Promise.resolve();
+            expect(ctx.stage.remove).toHaveBeenCalledExactlyOnceWith(actor);
+            expect(ctx.say).toHaveBeenCalledTimes(2);
+        } finally { vi.useRealTimers(); }
+    });
+    it('a rejected loader still plays the keyed plea', async () => {
+        const { ctx, playing } = context(Promise.reject(new Error('unavailable')));
+        await expect(playing()).resolves.toEqual({ 'tutorial-plea': 'later' });
+        expect(ctx.say).toHaveBeenCalledTimes(2);
     });
 });
