@@ -72,7 +72,7 @@ test('reading the canceled road closes the board before the optional Partner pro
     const before = await record(page);
     expect(before?.beats['spine.act1.wrongness-posted']).toBe(true);
     expect(before?.beats['spine.act1.wrongness-1']).toBe(true);
-    await board.getByRole('button', { name: COPY.talk, exact: true }).click();
+    await board.getByRole('button', { name: COPY.talk, exact: true }).press('Enter');
     await expect(board).toBeHidden();
     const story = page.locator('app-story-text-dialog');
     await expect(story).toBeVisible();
