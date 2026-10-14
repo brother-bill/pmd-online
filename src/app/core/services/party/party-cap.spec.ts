@@ -1,3 +1,4 @@
+import { MAX_VOTE_OPTIONS } from '../../../shared/lib/multiplayer/party-vote';
 import { TestBed } from '@angular/core/testing';
 import { PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
@@ -66,6 +67,7 @@ describe('party cap (BALANCE.partyMaxPlayers)', () => {
     });
 
     it('sizes every snapshot and plan ceiling to at least a full party', () => {
+        expect(MAX_VOTE_OPTIONS).toBeGreaterThanOrEqual(CAP);
         expect(MAX_PEERS_IN_SNAPSHOT).toBeGreaterThanOrEqual(CAP);
         expect(MAX_SHARED_MISSIONS).toBeGreaterThanOrEqual(CAP * BOARD.maxAcceptedMissions);
     });
