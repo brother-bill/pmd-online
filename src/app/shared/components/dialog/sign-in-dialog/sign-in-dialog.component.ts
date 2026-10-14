@@ -2,11 +2,14 @@ import {
     ChangeDetectionStrategy,
     Component,
     effect,
+    DestroyRef,
     inject,
     signal,
     viewChild,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
+import type { AuthFlowResult, AuthProviderName } from '@singularity/contracts';
 import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
@@ -31,16 +34,35 @@ import { getPMDSpriteInfo } from '../../../lib/pokemon-data';
     selector: 'app-sign-in-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdDialogFrameComponent, TranslatePipe],
     template: `
-        <app-pmd-dialog-frame label="Account and cloud saves">
+        <app-pmd-dialog-frame [label]="'authSignIn.label' | translate">
             <div class="panel">
-                <h2 class="title">Account</h2>
+                <h2 class="title">{{ 'authSignIn.title' | translate }}</h2>
+                <p class="notice" role="status" aria-live="polite" aria-atomic="true">
+                    @if (auth.flowResult(); as result) {
+                    {{ flowKeys[result] | translate: flowParams() }}
+                    }
+                </p>
+                @if (auth.pendingLink(); as pending) {
+                @for (provider of pending.existingProviders; track provider) {
+                <button type="button" class="pmd-button action"
+                    [disabled]="auth.flowBusy()" (click)="auth.continuePendingLink(provider)">
+                    {{ 'authSignIn.continue' | translate: { provider: providerName(provider) } }}
+                </button>
+                }
+                <button type="button" class="pmd-button action"
+                    [disabled]="auth.flowBusy()" (click)="cancelLink()">
+                    {{ 'authSignIn.cancel' | translate }}
+                </button>
+                } @else if (auth.flowBusy()) {
+                <p class="body">{{ 'authSignIn.loadingLink' | translate }}</p>
+                }
 
-                @if (!auth.signInAvailable) {
+                @if (!auth.pendingLink() && !auth.flowBusy()) {
+                @if (!auth.signInAvailable && !auth.twitchAvailable()) {
                 <p class="body">
-                    Sign-in isn't configured in this build (missing Google client id). Your save
-                    lives safely on this device.
+                    {{ 'authSignIn.unconfigured' | translate }}
                 </p>
                 } @else if (auth.isSignedIn()) {
                 <!-- Signed in is the session; the NAME is a separate fetch, so the
@@ -57,25 +79,33 @@ import { getPMDSpriteInfo } from '../../../lib/pokemon-data';
                         <strong>{{ me.name }}</strong>
                     </span>
                     }
-                    <span class="account">Signed in as {{ user.email }}</span>
+                    <span class="account">{{ 'authSignIn.signedInAs' | translate: { email: user.email } }}</span>
                 </p>
                 } @else {
                 <p class="body" role="status">
-                    Signed in on this device — still fetching your account details.
+                    {{ 'authSignIn.fetchingAccount' | translate }}
                 </p>
                 }
                 <button type="button" class="pmd-button action" (click)="signOut()">
-                    Sign out
+                    {{ 'authSignIn.signOut' | translate }}
                 </button>
                 } @else {
                 <p class="body">
-                    Sign in to back up your rescue team and enable rescues between players.
+                    {{ 'authSignIn.intro' | translate }}
                 </p>
+                @if (auth.signInAvailable) {
                 <div #gsiButton class="gsi-host"></div>
                 @if (!buttonReady()) {
-                <p class="hint">Loading Google sign-in…</p>
+                <p class="hint">{{ 'authSignIn.loadingGoogle' | translate }}</p>
+                } }
+                @if (auth.twitchAvailable()) {
+                <button type="button" class="twitch-button" (click)="auth.signInWithTwitch()">
+                    <img src="twitch-glitch-white.svg" alt="" />
+                    {{ 'authSignIn.twitch' | translate }}
+                </button>
+                }
                 } } @if (notice()) {
-                <p class="notice" role="status">{{ notice() }}</p>
+                <p class="notice" role="status">{{ notice() | translate }}</p>
                 }
             </div>
             <button
@@ -83,7 +113,7 @@ import { getPMDSpriteInfo } from '../../../lib/pokemon-data';
                 type="button"
                 class="pmd-button action close"
                 (click)="dialogRef.close()">
-                Close
+                {{ 'authSignIn.close' | translate }}
             </button>
         </app-pmd-dialog-frame>
     `,
@@ -143,6 +173,35 @@ import { getPMDSpriteInfo } from '../../../lib/pokemon-data';
                 justify-content: center;
             }
 
+            /* Match GIS large pill: 300 x 40, 14px medium text. White on
+               Twitch Purple is 4.64:1 (WCAG relative luminance). */
+            .twitch-button {
+                align-self: center;
+                width: 300px;
+                max-width: 100%;
+                min-height: 40px;
+                border: 0;
+                border-radius: 20px;
+                background: #9146ff;
+                color: #fff;
+                font: 500 14px / 1.2 Roboto, Arial, sans-serif;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 12px;
+                cursor: pointer;
+            }
+
+            .twitch-button img {
+                width: 18px;
+                height: 21px;
+            }
+
+            .twitch-button:focus-visible {
+                outline: 2px solid var(--pmd-gold);
+                outline-offset: 2px;
+            }
+
             .action {
                 padding: 8px 14px;
             }
@@ -161,6 +220,34 @@ import { getPMDSpriteInfo } from '../../../lib/pokemon-data';
     ],
 })
 export class SignInDialogComponent {
+    protected readonly flowKeys: Record<AuthFlowResult, string> = {
+        signed_in: 'authSignIn.signedInRedirect',
+        linked: 'authSignIn.linked',
+        link_required: 'authSignIn.linkRequired',
+        email_unverified: 'authSignIn.emailUnverified',
+        denied: 'authSignIn.denied',
+        link_mismatch: 'authSignIn.linkMismatch',
+        identity_in_use: 'authSignIn.identityInUse',
+        not_configured: 'authSignIn.notConfigured',
+        provider_unavailable: 'authSignIn.providerUnavailable',
+    };
+
+    protected providerName(provider: AuthProviderName): string {
+        return provider === 'google' ? 'Google' : 'Twitch';
+    }
+
+    protected flowParams(): { email: string; provider: string } {
+        const pending = this.auth.pendingLink();
+        return {
+            email: pending?.emailHint ?? '',
+            provider: pending ? pending.existingProviders.map(p => this.providerName(p)).join(', ') : '',
+        };
+    }
+
+    protected async cancelLink(): Promise<void> {
+        if (await this.auth.cancelPendingLink()) this.dialogRef.close();
+    }
+
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly auth = inject(PmdAuthService);
     protected readonly alias = inject(PlayerAliasService);
@@ -177,7 +264,12 @@ export class SignInDialogComponent {
     protected readonly portraitUrl = signal<string | null>(null);
 
     constructor() {
-        this.auth.onSignedIn = () => void this.resolveSaves();
+        void this.auth.loadAuthProviders();
+        const onSignedIn = () => void this.resolveSaves();
+        this.auth.onSignedIn = onSignedIn;
+        inject(DestroyRef).onDestroy(() => {
+            if (this.auth.onSignedIn === onSignedIn) this.auth.onSignedIn = undefined;
+        });
         // The pseudonym is a fetch, and the account branch is the only place
         // it is shown — ask for it whenever this dialog is open and signed in,
         // which covers a session restored after the dialog was built.
@@ -207,7 +299,7 @@ export class SignInDialogComponent {
         this.alias.reset();
         this.portraitUrl.set(null);
         this.buttonReady.set(false);
-        this.notice.set('Signed out. Your save stays on this device.');
+        this.notice.set('authSignIn.signedOut');
         // No re-render here: the signed-out branch brings a fresh host with
         // it, and the effect above renders into whatever host it is handed.
     }
@@ -231,20 +323,20 @@ export class SignInDialogComponent {
     }
 
     private async resolveSaves(): Promise<void> {
-        this.notice.set('Checking cloud saves…');
+        this.notice.set('authSignIn.checkingSaves');
         const result = await this.sync.resolveOnLogin();
         switch (result.action) {
             case 'push':
-                this.notice.set('Save backed up to the cloud.');
+                this.notice.set('authSignIn.saveBackedUp');
                 break;
             case 'restore-silent':
-                this.notice.set('Cloud save restored to this device!');
+                this.notice.set('authSignIn.saveRestored');
                 break;
             case 'in-sync':
                 // The cloud already holds the snapshot this device agreed
                 // with, and nothing has moved since — the case that used to
                 // be mis-read as a conflict and asked about on every refresh.
-                this.notice.set('Cloud save is already up to date.');
+                this.notice.set('authSignIn.saveUpToDate');
                 break;
             case 'offer-restore':
                 // The choice itself belongs to the app-wide prompt, which is
@@ -252,10 +344,10 @@ export class SignInDialogComponent {
                 // size, money and dates, and it is the SAME prompt a boot-time
                 // conflict or a mid-session 409 raises. Two copies of a
                 // destructive either/or is one copy too many.
-                this.notice.set('Two saves to choose between — see the prompt.');
+                this.notice.set('authSignIn.saveConflict');
                 break;
             case 'offline':
-                this.notice.set('Signed in — cloud sync will retry when reachable.');
+                this.notice.set('authSignIn.syncOffline');
                 break;
         }
     }

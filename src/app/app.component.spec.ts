@@ -1,3 +1,4 @@
+import { AuthFlowHostService } from './core/services/auth/auth-flow-host.service';
 // EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
 // jsdom, so the package is stubbed — from the ONE shared factory, which has
 // real emitter semantics. Never re-inline a stub emitter here; see
@@ -29,6 +30,7 @@ describe('AppComponent', () => {
         await TestBed.configureTestingModule({
             imports: [AppComponent, RouterModule.forRoot([])],
             providers: [
+                { provide: AuthFlowHostService, useValue: { installHost: vi.fn() } },
                 {
                     provide: TranslationService,
                     useValue: mockTranslationService,
