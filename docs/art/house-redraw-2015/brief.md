@@ -162,12 +162,13 @@ or $0.02) are **not an authoritative tariff**. No credentials were read.
 
 ## Approved bounded method, with acceptance checkpoints
 
-Prefer `/map-objects` for up to four independent daytime closed-door stills,
-`image_size={width:112,height:112}` and transparent background. Use the prepared accepted
-native references through its supported conditioning fields; reference submission
-is now explicitly authorized; the existing 112² house can be an init reference and
-native ground a background/style reference. Record exact parameters, seeds,
-reference hashes, output count and charged usage for each approved call.
+The original plan allowed up to four `/map-objects` daytime stills at native
+112×112 with prepared references. Its first pilot failed size/contact review,
+so that method is stopped; the remaining candidate allowance is not an instruction
+to rerun it. The revised Pixen trial uses the accepted original 112² house as
+its input, not the rejected pilot. Its result remains provisional pending context
+and method review. Record exact parameters, seeds, reference hashes, output count
+and charged usage for every operation. Reference submission is authorized.
 Do not execute the unverified tent script unchanged at 120².
 
 Stop for still acceptance before making derivatives. Then propose `/edit-image-pixen`
