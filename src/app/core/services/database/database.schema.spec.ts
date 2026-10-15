@@ -2,6 +2,7 @@ import {
     pmdFurnitureTransferSchema,
     pmdHomeSchema,
     pmdProfileSchema,
+    pmdStorageSchema,
     pmdRunStateSchema,
     pmdTradeSchema,
 } from './database.schema';
@@ -28,11 +29,24 @@ describe('pmdRunStateSchema', () => {
         expect(pmdRunStateSchema.required).not.toContain('rescueCode');
     });
 
-    it('carries Well rested’s belly bonus at v10, still optional (doc 58 §4.2)', () => {
+    it('carries Well rested’s belly bonus since v10, still optional (doc 58 §4.2)', () => {
         // A run parked before Well rested existed was not rested: absent = 0.
-        expect(pmdRunStateSchema.version).toBe(10);
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(10);
         expect(pmdRunStateSchema.properties.restedBellyBonus).toEqual({ type: 'number' });
         expect(pmdRunStateSchema.required).not.toContain('restedBellyBonus');
+    });
+    it('versions frozen-run settlement identity at v11 without requiring it on legacy runs', () => {
+        expect(pmdRunStateSchema.version).toBe(11);
+        expect(pmdRunStateSchema.properties.collapseSettlementId).toEqual({ type: 'string', maxLength: 64 });
+        expect(pmdRunStateSchema.required).not.toContain('collapseSettlementId');
+    });
+});
+
+describe('pmdStorageSchema', () => {
+    it('versions durable collapse receipts at v2 without requiring them on legacy storage', () => {
+        expect(pmdStorageSchema.version).toBe(2);
+        expect(pmdStorageSchema.properties.collapseReceipts).toEqual({ type: 'object', additionalProperties: { type: 'boolean' } });
+        expect(pmdStorageSchema.required).toEqual(['itemId', 'qty']);
     });
 });
 
