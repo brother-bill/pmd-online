@@ -1,7 +1,7 @@
 <a class="skip-link" href="/wiki#wiki-content">Skip to wiki content</a>
 <div class="page">
     <header id="wiki-top" tabindex="-1">
-        <a class="game-link" href="/">Play PMD Online</a>
+        @if (!embedded()) { <a class="game-link" href="/">Play PMD Online</a> }
         <p class="eyebrow">PMD Online · Player handbook</p>
         <h1 id="wiki-title" tabindex="-1">How PMD Online works</h1>
         <p class="intro">Plan your next expedition, grow a garden, or find out why that move hit so hard.
@@ -39,9 +39,15 @@
                     <h2 [id]="section.id" tabindex="-1">{{ section.title }}</h2>
                     <p class="summary">{{ section.summary }}</p>
                     @for (topic of section.topics; track topic.title) {
-                        <h3>{{ topic.title }}</h3>
-                        @for (paragraph of topic.paragraphs; track $index) {
-                            <p>{{ paragraph }}</p>
+                        <h3 [attr.lang]="embedded() && topic.title === 'Co-op turns' ? journalLanguage() : null">{{ embedded() && topic.title === 'Co-op turns' ? t('story.journal.coop_title') : topic.title }}</h3>
+                        @if (embedded() && topic.title === 'Co-op turns') {
+                            <div [attr.lang]="journalLanguage()">
+                            <p>{{ t('story.journal.coop_danger') }}</p>
+                            <p>{{ t('story.journal.coop_clock') }}</p>
+                            <p>{{ t('story.journal.coop_readers') }}</p>
+                            </div>
+                        } @else {
+                            @for (paragraph of topic.paragraphs; track $index) { <p>{{ paragraph }}</p> }
                         }
                         @if (topic.bullets) {
                             <ul>
@@ -67,7 +73,7 @@
                         @if (topic.links) {
                             <ul class="links">
                                 @for (link of topic.links; track link.href) {
-                                    <li><a [href]="link.href">{{ link.label }}</a></li>
+                                    <li><a [href]="link.href" [attr.target]="embedded() ? '_blank' : null" [attr.rel]="embedded() ? 'noopener noreferrer' : null">{{ link.label }}</a></li>
                                 }
                             </ul>
                         }
@@ -91,7 +97,7 @@
                 content is derived from WIKI_SECTIONS and this is the part of
                 it that players and releases write.
             -->
-            <app-wiki-discussion />
+            @if (!embedded()) { <app-wiki-discussion /> }
         </main>
     </div>
     <footer><p>This is an unofficial fan game. Thanks to the artists, tool makers, and players who make it possible.</p></footer>

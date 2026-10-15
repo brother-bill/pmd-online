@@ -265,3 +265,46 @@ describe('WikiComponent', () => {
     }, RENDER_TIMEOUT_MS);
 
 });
+
+
+describe('embedded Journal wiki', () => {
+    it('keeps canonical chapter hrefs but scrolls locally without replacing the play route or fetching discussion', async () => {
+        const comments = { signedIn: false, listComments: vi.fn(), listReplies: vi.fn() };
+        TestBed.configureTestingModule({ imports: [WikiComponent], providers: [
+            { provide: TranslationService, useValue: keyEchoTranslation() },
+            { provide: WikiCommentsService, useValue: comments },
+            { provide: PatchNotesService, useValue: { listNotes: vi.fn(), listReleases: vi.fn() } },
+        ] });
+        const fixture = TestBed.createComponent(WikiComponent);
+        fixture.componentRef.setInput('embedded', true);
+        fixture.componentRef.setInput('section', 'multiplayer');
+        const region = document.createElement('div');
+        region.setAttribute('data-pmd-scroll-region', '');
+        document.body.append(region); region.append(fixture.nativeElement);
+        fixture.detectChanges(); await fixture.whenStable();
+        const root: HTMLElement = fixture.nativeElement;
+        const originalUrl = location.href;
+        const chapter = root.querySelector<HTMLElement>('#recruitment')!;
+        chapter.scrollIntoView = vi.fn();
+        region.style.scrollPaddingTop = '16px';
+        region.scrollTop = 50;
+        vi.spyOn(region, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 30, 900, 500));
+        vi.spyOn(chapter, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 330, 100, 44));
+        const link = root.querySelector<HTMLAnchorElement>('nav a[href="/wiki#recruitment"]')!;
+        const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+        link.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+        expect(location.href).toBe(originalUrl);
+        expect(document.activeElement?.id).toBe('recruitment');
+        expect(chapter.scrollIntoView).not.toHaveBeenCalled();
+        expect(region.scrollTop).toBe(334);
+        expect(root.scrollTop).toBe(0);
+        expect(root.querySelector('.game-link')).toBeNull();
+        expect(root.querySelector('app-wiki-discussion')).toBeNull();
+        expect(comments.listComments).not.toHaveBeenCalled();
+        expect(root.textContent).toContain('story.journal.coop_title');
+        expect(root.getAttribute('lang')).toBe('en');
+        expect([...root.querySelectorAll('h3')].find(heading => heading.textContent?.includes('story.journal.coop_title'))?.getAttribute('lang')).toBe('en');
+        fixture.destroy(); region.remove();
+    }, 30_000);
+});

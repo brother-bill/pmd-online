@@ -33,6 +33,10 @@ export const TUTORIAL_LINES = {
         childThanks: 'story.act1.tutorial.return.child-thanks',
         parentThanks: 'story.act1.tutorial.return.parent-thanks',
     },
+    rank: {
+        up: 'story.act1.tutorial.rank-up',
+        reward: 'story.act1.tutorial.rank-reward',
+    },
     retry: {
         parent: 'story.act1.tutorial.retry.parent',
     },

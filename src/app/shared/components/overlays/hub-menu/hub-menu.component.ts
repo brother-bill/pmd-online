@@ -17,6 +17,7 @@ import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
+import { JournalService } from '../../../../core/services/journal/journal.service';
 import { HubMenuService } from '../../../../core/services/hub-menu/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -80,7 +81,7 @@ const PAD_ACTIONS = {
  * configured and the beta gate has not shut it (`zosmaShown`), so the rows
  * are indexed by key, never by a number that would shift under it.
  */
-const MAIN_ROWS = ['bag', 'moves', 'team', 'coop', 'zosma', 'logs', 'settings'] as const;
+const MAIN_ROWS = ['bag', 'moves', 'team', 'coop', 'zosma', 'logs', 'journal', 'settings'] as const;
 type MainRow = (typeof MAIN_ROWS)[number];
 
 /** The Logs page's rows, in order. */
@@ -100,9 +101,9 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * leader flourishes the animation, replicated to the party) but items are
  * not — eating and throwing stay dungeon verbs.
  *
- * ## Seven rows, and the Register is not one of them
+ * ## Eight rows, and the Register is not one of them
  *
- * Bag, Moves, Team, Co-op, [Zosma], Logs, Settings. Team is a page of its
+ * Bag, Moves, Team, Co-op, [Zosma], Logs, Journal, Settings. Team is a page of its
  * own, like the dungeon ground menu's party page: the leader and the party,
  * each opening the same Status panel the dungeon shows, and a last row that
  * renames the team. It is a READ page. Editing the party happens only at the
@@ -254,6 +255,10 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 (click)="openLogsPage()">
                 {{ t('story.hub_menu.logs') }}
             </button>
+            <button class="menu-item"
+                [class.selected]="selectedIndex() === row('journal')"
+                (mouseenter)="selectIndex(row('journal'))"
+                (click)="openJournal()">{{ t('story.hub_menu.journal') }}</button>
             <!-- Audio, UI size and chat; the dialog links to Controls. -->
             <button
                 class="menu-item"
@@ -442,6 +447,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
 export class HubMenuComponent {
     private readonly save = inject(SaveService);
     private readonly hubMenu = inject(HubMenuService);
+    private readonly journal = inject(JournalService);
     private readonly sceneService = inject(SceneService);
     private readonly dialogService = inject(DialogService);
     private readonly destroyRef = inject(DestroyRef);
@@ -857,6 +863,11 @@ export class HubMenuComponent {
         openLastRunLog(this.dialogService);
     }
 
+    protected openJournal(): void {
+        this.closeMenu();
+        void this.journal.openJournal().catch(() => undefined);
+    }
+
     protected openAudioSettings(): void {
         this.closeMenu();
         this.dialogService.open(AudioSettingsDialogComponent);
@@ -938,6 +949,7 @@ export class HubMenuComponent {
                 case 'coop': return this.openPartyStatus();
                 case 'zosma': return this.openWorldRoster();
                 case 'logs': return this.openLogsPage();
+                case 'journal': return this.openJournal();
                 case 'settings': return this.openAudioSettings();
             }
             return;

@@ -29,6 +29,7 @@ function fixture() {
     let turn = 0;
     let phase = 'player';
     let active = true;
+    let seed = 42;
     const scene = Object.assign(Object.create(DungeonScene.prototype), {
         onBus: (event: string, handler: (data: { x: number; y: number; itemKey: string; count: number }) => unknown) => {
             handlers.set(event, [...handlers.get(event) ?? [], handler]);
@@ -39,7 +40,7 @@ function fixture() {
         run: {
             isTutorial: () => true, isActive: () => active, isDojo: () => false,
             isPit: () => false, isRaid: () => false, dl: () => 3,
-            floorSeed: () => 42, stairsLeadToBoss: vi.fn(() => false),
+            runSeed: () => seed, floorSeed: () => 42, stairsLeadToBoss: vi.fn(() => false),
             endRun: vi.fn(),
         },
         dungeonLoader: { load: async () => true, atlasKey: () => 'test', unloadAllExcept: vi.fn(), unload: vi.fn() },
@@ -71,7 +72,7 @@ function fixture() {
         floorEntry: { begin: vi.fn(), clear: vi.fn(), card: () => null },
         storyDirector: { moment: vi.fn() },
     }) as DungeonScene;
-    return { scene, state, handlers, nextTurn: () => turn++, setPhase: (value: string) => phase = value, setActive: (value: boolean) => active = value };
+    return { scene, state, handlers, nextTurn: () => turn++, setPhase: (value: string) => phase = value, setActive: (value: boolean) => active = value, setSeed: (value: number) => seed = value };
 }
 
 describe('DungeonScene scripted tutorial floor', () => {
@@ -475,5 +476,81 @@ describe('tutorial coach visit lifetime', () => {
         await call(scene, 'applyTutorialFloor', tiles, plan.items[0].pos, 42);
         expect(state.getLootedTiles()).toEqual(original);
         expect(state.getItemLocations().map(item => item.itemKey).sort()).toEqual([...TUTORIAL_FLOOR.items].sort());
+    });
+});
+
+
+describe('tutorial Journal hint caller', () => {
+    async function prepare() {
+        const h = fixture();
+        const openJournal = vi.fn().mockResolvedValue(undefined);
+        Object.assign(h.scene, { journal: { openJournal }, trans: { instant: (key: string) => key } });
+        await call(h.scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        await call(h.scene, 'pollTutorialCoach'); // The real coach speaks turns first.
+        h.nextTurn();
+        const dialog = (h.scene as unknown as { dialogService: { open: ReturnType<typeof vi.fn> } }).dialogService;
+        dialog.open.mockClear();
+        return { ...h, openJournal, dialog };
+    }
+    it('offers Keep going first and opens recruitment only after explicit Read closes the speech', async () => {
+        const h = await prepare(), closed = new Subject<Record<string, string>>();
+        let finishBook!: () => void;
+        h.openJournal.mockImplementation(() => new Promise<void>(resolve => { finishBook = resolve; }));
+        h.dialog.open.mockReturnValue({ closed, close: vi.fn() });
+        const speaking = call(h.scene, 'pollTutorialCoach');
+        await Promise.resolve();
+        const line = h.dialog.open.mock.calls[0][1].data.lines[0];
+        expect(line.key).toBe(TUTORIAL_TIPS.journal);
+        expect(line.choice.options.map((option: { key: string }) => option.key)).toEqual(['keep-going', 'read']);
+        expect(h.openJournal).not.toHaveBeenCalled();
+        closed.next({ 'tutorial-journal': 'read' }); closed.complete();
+        await Promise.resolve(); await Promise.resolve();
+        expect(h.openJournal).toHaveBeenCalledExactlyOnceWith('recruitment');
+        expect(call(h.scene, 'isDungeonInputCaptured')).toBe(true);
+        finishBook(); await speaking;
+        expect(call(h.scene, 'isDungeonInputCaptured')).toBe(false);
+        expect(h.scene.tutorialState().firedTips).toEqual(['turns', 'journal']);
+    });
+    it.each([undefined, { 'tutorial-journal': 'keep-going' }])('keeps the original flow when reading is declined %#', async answer => {
+        const h = await prepare();
+        h.dialog.open.mockReturnValue({ closed: of(answer), close: vi.fn() });
+        await call(h.scene, 'pollTutorialCoach');
+        expect(h.openJournal).not.toHaveBeenCalled();
+        expect(call(h.scene, 'isDungeonInputCaptured')).toBe(false);
+    });
+    it.each(['run-end', 'new-seed', 'shutdown', 'reentry'])('does not open an old book after held speech and %s', async transition => {
+        const h = await prepare(), closed = new Subject<Record<string, string>>();
+        h.dialog.open.mockReturnValue({ closed, close: () => { closed.next({}); closed.complete(); } });
+        const speaking = call(h.scene, 'pollTutorialCoach'); await Promise.resolve();
+        if (transition === 'run-end') h.setActive(false);
+        if (transition === 'new-seed') h.setSeed(43);
+        if (transition === 'shutdown') {
+            Object.assign(h.scene, { dungeonRenderer: { destroy: vi.fn() } }); call(h.scene, 'onShutdown');
+        }
+        if (transition === 'reentry') await call(h.scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        closed.next({ 'tutorial-journal': 'read' }); closed.complete();
+        await speaking; expect(h.openJournal).not.toHaveBeenCalled();
+        if (transition === 'new-seed') expect(call(h.scene, 'isDungeonInputCaptured')).toBe(true);
+        if (transition === 'reentry') {
+            h.dialog.open.mockReturnValue({ closed: of(undefined), close: vi.fn() });
+            await call(h.scene, 'pollTutorialCoach'); h.nextTurn();
+            h.dialog.open.mockReturnValue({ closed: of({ 'tutorial-journal': 'read' }), close: vi.fn() });
+            await call(h.scene, 'pollTutorialCoach');
+            expect(h.openJournal).toHaveBeenCalledExactlyOnceWith('recruitment');
+        }
+    });
+    it('does not unlock a replacement coach while an old book finishes', async () => {
+        const h = await prepare(); let finishBook!: () => void;
+        h.openJournal.mockImplementation(() => new Promise<void>(resolve => { finishBook = resolve; }));
+        h.dialog.open.mockReturnValue({ closed: of({ 'tutorial-journal': 'read' }), close: vi.fn() });
+        const old = call(h.scene, 'pollTutorialCoach'); await Promise.resolve(); await Promise.resolve();
+        await call(h.scene, 'buildDungeon', 'DeepDuskForest1', 1); h.setSeed(43);
+        const closed = new Subject<Record<string, string>>();
+        h.dialog.open.mockReturnValue({ closed, close: vi.fn() });
+        const fresh = call(h.scene, 'pollTutorialCoach'); await Promise.resolve();
+        finishBook(); await old;
+        expect(call(h.scene, 'isDungeonInputCaptured')).toBe(true);
+        closed.next({}); closed.complete(); await fresh;
+        expect(call(h.scene, 'isDungeonInputCaptured')).toBe(false);
     });
 });
