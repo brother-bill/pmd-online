@@ -53,6 +53,9 @@ export function bakeWaterFrame(pixels: PixelBuffer, raster: RasterWaterRegion, f
             for (let c = 0; c < 3; c++) out[target + c] += (255 - out[target + c]) * wave;
             out[target + 3] = Math.max(out[target + 3], pixels.data[source * 4 + 3] * tuning.shoreline.opacity * wave);
         }
+        // Authored still opacity scales the completed surface, foam included.
+        // Omitted (or one) leaves every byte of the shared shimmer unchanged.
+        if (region.kind === 'still' && region.opacity !== undefined) out[target + 3] *= region.opacity;
     }
     return out;
 }
