@@ -3927,6 +3927,7 @@
                 "pond-elsewhere": "No water here — Whiscash keeps his pier down on the Landing.",
                 "too-poor": "Sudowoodo: “You’re a little short on Poké, friend!”",
                 "failed": "Something went wrong — your base is exactly where it was.",
+                "unavailable": "This home’s ground could not be loaded safely. We’ll take you back to the square. Your chosen terrain is unchanged.",
                 "ware": {
                     "name": "Change of Ground",
                     "info": "Move the whole base to another camp. Your house, your yard and everything in it come with you. You are on {{ground}} today.",

@@ -4,7 +4,7 @@ import { worldTextRasterOf } from '../../../shared/lib/canvas-text/canvas-text';
 import { vi } from 'vitest';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 import SAFARI from '../../../../../public/maps/zone-safari.json';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import NORTH from '../../../../../public/maps/north.json';
 import SOUTH from '../../../../../public/maps/south.json';
 import SQUARE from '../../../../../public/maps/square.json';
@@ -1377,4 +1377,117 @@ it('does not record for a replacement body or turn the retired body back', async
     expect(await h.story.getChoice('square-anthony-name')).toBeNull();
     expect(h.driver.setIdle).toHaveBeenCalledTimes(1);
     expect(Reflect.get(h.scene, 'dialogBusy')).toBe(false);
+});
+
+// ─── admission hooks: between the mount and everything the map stages ───
+import { DistrictLighting, DistrictLightingVisit } from './district-lighting';
+import { TestEventEmitter } from '../../../../testing/phaser.mock';
+import type { MountedDistrictMap } from './district-descriptor';
+
+/**
+ * `DistrictScene.onCreate` over the real Guild Grounds mount, recording the
+ * order of every step the hooks sit between. The walker's constructor is a
+ * sentinel that stops the run once it is reached.
+ */
+function stagingHarness(hooks: {
+    ready?: (mounted: MountedDistrictMap) => boolean;
+    unavailable?: (isCurrent: () => boolean) => Promise<void>;
+    missingMap?: boolean;
+} = {}) {
+    const steps: string[] = [];
+    const fixture = fakeScene();
+    Object.assign(Reflect.get(fixture, 'physics'), { disableUpdate: vi.fn() });
+    vi.spyOn(DistrictLighting, 'create').mockReturnValue({
+        mount: () => steps.push('lighting'),
+        destroy: vi.fn(),
+    } as unknown as DistrictLighting);
+    const camera = { setAlpha: vi.fn(), setZoom: vi.fn(), fadeIn: vi.fn() };
+    const descriptor = { ...NORTH_DESCRIPTOR, ambience: {} } as DistrictDescriptor;
+    const scene: DistrictScene = Object.assign(Object.create(DistrictScene.prototype), fixture, {
+        descriptor,
+        lightingVisit: new DistrictLightingVisit(),
+        events: new TestEventEmitter(),
+        scene: { isActive: () => true },
+        cameras: { main: camera },
+        cache: { tilemap: { get: () => (hooks.missingMap ? undefined : { data: north }) } },
+        stationPoints: new Map(), stationNpcs: new Map(), stationSitters: new Map(), swappableKeepers: new Set(),
+        clearInteractables: vi.fn(),
+        hubMenu: { setSceneGate: () => () => {} },
+        musicService: { play: vi.fn() },
+        ensureGroundSurfaceAssets: vi.fn(async () => {}),
+        adoptMap: (mounted: MountedDistrictMap) => {
+            steps.push('adopt');
+            Object.assign(scene, { spawnPoint: mounted.spawn });
+        },
+        mountDistrictAmbience: () => steps.push('ambience'),
+        save: { getLeader: async () => { steps.push('leader'); return undefined; } },
+        onLeaderResolved: vi.fn(),
+        injectableService: { createInjectableClass: () => { steps.push('walker'); throw new Error('walker-created'); } },
+    });
+    if (hooks.ready) {
+        const ready = hooks.ready;
+        Object.assign(scene, { districtMapReady: (mounted: MountedDistrictMap) => {
+            steps.push('ready');
+            return ready(mounted);
+        } });
+    }
+    if (hooks.unavailable) {
+        const unavailable = hooks.unavailable;
+        Object.assign(scene, { onDistrictUnavailable: async (isCurrent: () => boolean) => {
+            steps.push('unavailable');
+            await unavailable(isCurrent);
+        } });
+    }
+    const create = async () => {
+        try {
+            await DistrictScene.prototype.onCreate.call(scene, { from: 'hub' });
+        } catch (error) {
+            if (!(error instanceof Error) || error.message !== 'walker-created') throw error;
+        }
+    };
+    return { scene, fixture, steps, camera, create };
+}
+
+describe('DistrictScene admits a mounted map before staging it', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('asks after the mount and before adoption, lighting, ambience and the walker', async () => {
+        let seen: MountedDistrictMap | undefined;
+        const h = stagingHarness({ ready: mounted => { seen = mounted; return true; } });
+        await h.create();
+        expect(h.steps).toEqual(['ready', 'adopt', 'lighting', 'ambience', 'leader', 'walker']);
+        // The mount had already happened: the painting is drawn and the
+        // colliders built from the real Guild Grounds JSON.
+        expect(seen?.data.widthPx).toBe(912);
+        expect(h.fixture.bounds).toEqual({ x: 0, y: 0, w: 912, h: 696 });
+        expect(h.fixture.grouped.length).toBeGreaterThan(0);
+    });
+
+    it('a refused map stops staging and hands the visit to the unavailable hook', async () => {
+        let current: (() => boolean) | undefined;
+        const h = stagingHarness({ ready: () => false, unavailable: async isCurrent => { current = isCurrent; } });
+        await h.create();
+        expect(h.steps).toEqual(['ready', 'unavailable']);
+        expect(current?.()).toBe(true);
+        expect(h.camera.fadeIn).not.toHaveBeenCalled();
+        expect(h.camera.setAlpha).not.toHaveBeenCalledWith(1);
+    });
+
+    it('a missing map JSON reaches the unavailable hook too, before any mount', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const h = stagingHarness({ missingMap: true, ready: () => true, unavailable: async () => {} });
+        await h.create();
+        expect(h.steps).toEqual(['unavailable']);
+        expect(h.fixture.shapes).toEqual([]);
+    });
+
+    it('the defaults keep today’s path: every map is admitted, and the fallback is a no-op', async () => {
+        const h = stagingHarness();
+        await h.create();
+        expect(h.steps).toEqual(['adopt', 'lighting', 'ambience', 'leader', 'walker']);
+        const missing = stagingHarness({ missingMap: true });
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await expect(missing.create()).resolves.toBeUndefined();
+        expect(missing.steps).toEqual([]);
+    });
 });
