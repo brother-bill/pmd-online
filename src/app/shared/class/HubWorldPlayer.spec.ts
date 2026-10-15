@@ -13,7 +13,7 @@ import { INPUT_ACTIONS } from '../config/input-bindings.config';
 import { BALANCE } from '../config/balance.config';
 import { HubWorldPlayer } from './HubWorldPlayer';
 
-function mount(deferManifest = false, variant?: SpriteVariant) {
+function mount(deferManifest = false, variant?: SpriteVariant, readinessPolicy?: 'intended-only') {
     TestBed.configureTestingModule({ providers: [
         { provide: AssetService, useValue: { getAssetUrl: (url: string) => url } },
     ] });
@@ -48,7 +48,7 @@ function mount(deferManifest = false, variant?: SpriteVariant) {
     });
     fake.deferLoads(deferManifest);
     const init = vi.spyOn(PokemonSpriteManager.prototype, 'initialize');
-    const player = TestBed.runInInjectionContext(() => new HubWorldPlayer(fake.scene as Scene, 0, 0, '0025', ['Idle', 'Walk', 'Attack'], variant));
+    const player = TestBed.runInInjectionContext(() => new HubWorldPlayer(fake.scene as Scene, 0, 0, '0025', ['Idle', 'Walk', 'Attack'], variant, readinessPolicy));
     return { fake, events, key, player, init };
 }
 
@@ -367,4 +367,28 @@ describe('HubWorldPlayer sprint', () => {
         f.events.emit('update');
         expect(lastSpeed(f)).toBe(0);
     });
+});
+
+
+it('forwards intended-only readiness through initialization and replacement without reviving after shutdown', async () => {
+    const f = mount(false, undefined, 'intended-only');
+    await f.player.ready;
+    expect(f.player.sprite.visible).toBe(false);
+    expect(f.player.driver!.hasIntendedFrame()).toBe(false);
+    const old = f.player.sprite;
+    await f.player.switchPokemon('0001');
+    expect(old.scene).toBeUndefined();
+    expect(f.player.sprite.visible).toBe(false);
+    expect(f.player.driver!.hasIntendedFrame()).toBe(false);
+    f.events.emit('shutdown');
+    f.events.emit('update');
+    expect(f.player.isReady()).toBe(false);
+    expect(f.player.sprite.scene).toBeUndefined();
+    const next = TestBed.runInInjectionContext(() => new HubWorldPlayer(
+        f.fake.scene, 0, 0, '0025', ['Idle'], undefined, 'intended-only',
+    ));
+    await next.ready;
+    expect(next.isReady()).toBe(true);
+    expect(next.sprite.visible).toBe(false);
+    next.destroy();
 });
