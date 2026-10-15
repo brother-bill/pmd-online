@@ -6,6 +6,7 @@ import { StoryStateService } from '../story/story-state.service';
 import { DatabaseService } from '../database/database.service';
 import { fakeDatabaseService } from '../database/database.testing';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { TranslationService } from '@singularity/ngx-utils';
 
 class FakeSave {
     home: Record<string, unknown> = { id: 'main', tier: 0 };
@@ -337,6 +338,7 @@ describe('tutorial plot handoff ownership — actual saved profile', () => {
             HomeDeedsService, SaveService, StoryStateService,
             { provide: DatabaseService, useValue: db.service },
             { provide: SyncService, useValue: { markDirty } },
+            { provide: TranslationService, useValue: { instant: (key: string) => key } },
         ] });
         return { db, markDirty, save: TestBed.inject(SaveService),
             story: TestBed.inject(StoryStateService), deeds: TestBed.inject(HomeDeedsService) };
