@@ -80,8 +80,9 @@ cadence rule counts between the scenes above.
 
 _Rewritten 2026-10-13 (owner brief) to describe what is built. It replaced the
 square's night cold open — the Partner's one question, "Hey. Is your name
-Anthony?", and the walk-off — which moves to an NPC in its own ticket; its
-`story.act1.awakening.*` keys stay in the packs for that._
+Anthony?", and the walk-off — now retired from first entry. The gag lives
+with the square’s Snubbull neighbour (`anthony-hater`), under
+`story.square.townsfolk.anthony-hater.*`; old saved answers remain readable._
 
 The game's first story scene: black, sounds, a beach at dusk, and the Partner
 finding a hero who remembers nothing. It is its own scene,
@@ -415,3 +416,19 @@ staging language (comedy blocking — chase choreography), and the first vow
 UI (Azelf, 25 — the flourish lands in P1.8). Write it after Sprint A's
 pipeline proves these formats at runtime, so Act 2's spec is written against
 tested primitives, not hoped-for ones.
+
+### Square Anthony neighbour (#2005)
+
+Snubbull wants one quiet day without an Anthony and bears an unexplained
+Anthony grudge. Its normal per-visit cycle asks the name question, then two
+short want/grudge lines. The question offers **No** first and **Yes** second;
+only an actual confirmed result speaks the matching reply: **Yes → AKHTOOP.**,
+**No → Best of luck.** No result or a retired visit records nothing.
+
+The new answer is `spine.square-anthony-name`. The old
+`spine.awakening-anthony` is read, never rewritten: an old **yes** adds one
+acknowledgement before this visit’s first question. Both remain in Act 1’s
+reset scope. NPC choices capture the visit, body, account version and save generation,
+using the actual save mutation barrier and rechecking ownership inside the
+queued profile mutation. Ordinary
+line-only townsfolk, points of interest, services and emotes keep their behavior.

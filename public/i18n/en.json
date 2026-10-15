@@ -1570,22 +1570,6 @@
                     "read": "Read Journal"
                 }
             },
-            "awakening": {
-                "anthony": "Hey. Is your name Anthony?",
-                "anthony-opt": {
-                    "yes": "Yes.",
-                    "no": "No."
-                },
-                "reply": {
-                    "yes": {
-                        "1": "AKHTOOP.",
-                        "2": "Best of luck."
-                    },
-                    "no": {
-                        "1": "Best of luck."
-                    }
-                }
-            },
             "intro": {
                 "coldopen": {
                     "1": "Waves. Somewhere close.",
@@ -2137,6 +2121,20 @@
                 "cultivator-student-shiny": {
                     "1": "Blue is my coat, not my qualification.",
                     "2": "I am learning to sit still without calling it enlightenment."
+                },
+                "anthony-hater": {
+                    "1": "Hey. Is your name Anthony?",
+                    "1-opt": {
+                        "no": "No.",
+                        "yes": "Yes."
+                    },
+                    "reply": {
+                        "yes": "AKHTOOP.",
+                        "no": "Best of luck."
+                    },
+                    "2": "I want one quiet day without an Anthony. Just one.",
+                    "3": "We don't say that name here. Anthony. …Now look what you've made me do.",
+                    "legacy": "You told somebody your name was Anthony. I heard. We're not doing that again."
                 }
             },
             "poi": {

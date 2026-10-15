@@ -22,9 +22,9 @@ function setup() {
 }
 
 const snapshot: BossArenaBackdropObservation = {
-    state: 'ready', slug: 'mt-blaze',
+    ownerId: 7, generation: 2, state: 'ready', slug: 'mt-blaze',
     presentation: { scale: 1, origin: { x: 96, y: 72 }, crop: { x: 112, y: 108, width: 312, height: 264 }, depth: -1 },
-    objects: [{ name: 'mt-blaze:biome:embers', x: 120, y: 150, scaleX: 3, scaleY: 3, depth: -0.5, visible: true,
+    objects: [{ objectId: 3, name: 'mt-blaze:biome:embers', x: 120, y: 150, scaleX: 3, scaleY: 3, depth: -0.5, visible: true,
         crop: { x: 0, y: 0, width: 3, height: 3 } }],
     actors: [{ name: 'leader', x: 240, y: 280, scaleX: 1, scaleY: 1, depth: 20, visible: true, crop: null }],
     ambience: { state: 'ready', regionCount: 0, particleCount: 12, textureCount: 1, retainedBytes: 144, issues: [] },
@@ -36,6 +36,10 @@ describe('boss arena ambience observation test API', () => {
         expect(api.bossArenaAmbience()).toBeNull();
         service.registerBossArenaAmbienceReader(() => snapshot);
         const observed = api.bossArenaAmbience()!;
+        expect(observed).toMatchObject({ ownerId: 7, generation: 2, objects: [{ objectId: 3 }] });
+        (observed as { ownerId: number }).ownerId = 999;
+        (observed as { generation: number }).generation = 999;
+        (observed.objects[0] as { objectId: number }).objectId = 999;
         (observed.objects[0].crop as { x: number }).x = 99;
         (observed.presentation!.origin as { x: number }).x = 999;
         (observed.ambience!.issues as string[]).push('caller edit');

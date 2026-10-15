@@ -4580,7 +4580,7 @@ export class DungeonScene extends BaseScene {
         if (!preserveBossBackdrop) {
             this.bossBackdrop?.destroy();
             this.bossBackdrop = undefined;
-            this.testApi.registerBossArenaAmbienceReader?.(undefined);
+            this.testApi.registerBossArenaAmbienceReader(undefined);
         }
         this.closeSparResult();
         this.clearStairsVote();
@@ -10731,7 +10731,7 @@ export class DungeonScene extends BaseScene {
         );
         this.dungeonRenderer.renderTiles(this.bossArena.tiles);
         const backdrop = this.bossBackdrop = new BossArenaBackdrop(this, { sheets: this.sheetLoader });
-        this.testApi.registerBossArenaAmbienceReader?.(() => this.bossArenaAmbienceObservation());
+        this.testApi.registerBossArenaAmbienceReader(() => this.bossArenaAmbienceObservation());
         await backdrop.show(
             def.id,
             this.bossArena,
