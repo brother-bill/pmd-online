@@ -388,27 +388,27 @@ describe('PokemonSpriteManager room re-entry', () => {
         manager.destroy();
     });
 
-    it('settles an evicted load on scene shutdown without waiting for complete', async () => {
+    it.each(['shutdown', 'destroy'])('settles an evicted load on scene %s without waiting for complete', async event => {
         const fake = fakePhaserScene(makeSpriteManifest(['Idle', 'Walk'], { id: '0352' }));
         const manager = new PokemonSpriteManager(fake.scene, '0352', { animations: ['Idle'] });
         await manager.initialize();
         fake.deferLoads(true);
         const pending = manager.loadAnimations(['Walk']);
         manager.destroy();
-        fake.fireSceneEvent('shutdown');
+        fake.fireSceneEvent(event);
         await pending;
         expect(fake.liveTextureKeys()).toEqual([]);
         expect(fake.liveAnimKeys()).toEqual([]);
         expect(manager.isReady()).toBe(false);
     });
 
-    it('rejects an interrupted live manager instead of reporting it ready', async () => {
+    it.each(['shutdown', 'destroy'])('rejects a live manager interrupted by scene %s instead of reporting it ready', async event => {
         const fake = fakePhaserScene(makeSpriteManifest(['Idle'], { id: '0352' }));
         fake.deferLoads(true);
         const manager = new PokemonSpriteManager(fake.scene, '0352', { animations: ['Idle'] });
         const pending = manager.initialize();
         const rejected = expect(pending).rejects.toThrow('Sprite load interrupted');
-        fake.fireSceneEvent('shutdown');
+        fake.fireSceneEvent(event);
         await rejected;
         expect(manager.isReady()).toBe(false);
         manager.destroy();
