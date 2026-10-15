@@ -72,11 +72,14 @@ async function enter(page: Page): Promise<void> {
     await scene(page, 'ClubScene');
 }
 
-async function heldFrames(page: Page, barrier: AtlasBarrier): Promise<void> {
-    // Prove both halves of each selected atlas reached the barrier rather than using a warm texture.
-    for (const species of ['0311']) {
-        for (const extension of ['png', 'json']) {
-            await expect.poll(() => barrier.requests.some(url => url.includes(`/sprites/${species}/`) && url.includes(`-Anim.${extension}`))).toBe(true);
+async function heldFrames(page: Page, barrier: AtlasBarrier, expectColdAtlas = true): Promise<void> {
+    // On the first visit prove both files reached the barrier, rather than using a warm texture.
+    // A re-entry can reuse the still-pending loader request owned by the retired visit.
+    if (expectColdAtlas) {
+        for (const species of ['0311']) {
+            for (const extension of ['png', 'json']) {
+                await expect.poll(() => barrier.requests.some(url => url.includes(`/sprites/${species}/`) && url.includes(`-Anim.${extension}`))).toBe(true);
+            }
         }
     }
     // The cast reaches the barrier first, so the outgoing visit has real
@@ -210,10 +213,20 @@ test.describe('Stadium sprite loading at rendered frames', () => {
             await page.unroute(ATLAS, old.handler);
             await current.install();
             await enter(page);
-            await heldFrames(page, current);
+            await heldFrames(page, current, false);
             await old.finish('release');
-            await heldFrames(page, current);
-            expect((await report(page)).actors.some(actor => retired.includes(actor.id))).toBe(false);
+            const frameBeforeLateRelease = (await report(page)).frames;
+            await page.waitForFunction(frame => (window as any).__pmdTestApi.stadiumSprites().frames >= frame + 12, frameBeforeLateRelease);
+            const afterLateRelease = await report(page);
+            // A late response may populate Phaser's shared cache with a real
+            // matching atlas for this visit. That makes the current actors
+            // ready even while this visit's duplicate requests remain held.
+            // Keep the ownership guarantee: no retired object or invalid frame
+            // may become visible when the prior visit completes late.
+            expect(afterLateRelease.actors.some(actor => retired.includes(actor.id))).toBe(false);
+            expect(afterLateRelease.actors.filter(actor => actor.visible || actor.rendered)
+                .every(actor => actor.liveFrame && actor.registeredFrame && actor.intendedFrame)).toBe(true);
+            expect(afterLateRelease.violations).toEqual([]);
             await current.finish('release');
             const state = await revealed(page);
             expect(state.actors.some(actor => retired.includes(actor.id))).toBe(false);
