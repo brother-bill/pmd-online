@@ -230,7 +230,7 @@ describe('River native notched supports', () => {
         expect(marker(fixture, 'sign')).toEqual({ x: 240, y: 304 });
         expect(pond).toEqual({ x: 120, y: 232 });
         // Plot leaves by the reviewed hub rect; ZoneScene's appended square is that same rect.
-        expect(fixture.exits).toEqual([{ name: 'hub', x: 288, y: 280, w: 8, h: 32 }, { name: 'square', x: 288, y: 280, w: 8, h: 32 }]);
+        expect(fixture.exits).toEqual([{ name: 'hub', x: 400, y: 280, w: 8, h: 32 }, { name: 'square', x: 400, y: 280, w: 8, h: 32 }]);
         expect(RIVER.rawColliders).toEqual(map.rawColliders);
         expect(RIVER.groundSurfaces).toEqual(map.groundSurfaces);
         expect(map.colliders).toEqual(map.rawColliders);

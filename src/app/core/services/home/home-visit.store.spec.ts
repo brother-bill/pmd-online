@@ -29,12 +29,16 @@ describe('HomeVisitStore account metadata', () => {
     });
 
     it('retains the immutable account card without changing the snapshot', async () => {
-        const visit = await store.begin({ kind: 'async', userId: String(owner.userId), teamName: owner.teamName });
+        const pending = store.begin({ kind: 'async', userId: String(owner.userId), teamName: owner.teamName });
+        const operation = store.operation();
+        const visit = await pending;
+        expect(store.operation()).toBe(operation);
         expect(fetchVisitHome).toHaveBeenCalledWith('42');
         expect(visit.owner).toBe(owner);
         expect(visit.snapshot).toBe(snapshot);
         expect(visit.plotKey).toBe('async:42');
         store.end();
+        expect(store.operation()).not.toBe(operation);
         expect(store.visit()).toBeNull();
     });
 

@@ -107,6 +107,14 @@ function deferred() {
     return { promise, resolve, reject };
 }
 
+/** A bare plot carrying the real staging checks, owned by visit operation 0. */
+function staged<T extends object>(fields: T): T & { stagingGeneration: number } {
+    return Object.assign(Object.create(PlotScene.prototype) as object, {
+        stagingGeneration: 1, stagingOwner: 0, scene: { isActive: () => true },
+        visits: { operation: () => 0 },
+    }, fields);
+}
+
 /** A restarted Phaser scene is the SAME object and already active again. */
 function nextVisit(subject: { stagingGeneration: number }) {
     // These are the identity changes made by shutdown and resetVisitState.
@@ -167,11 +175,10 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
 
     it('does not queue the glint or day roll after a cancelled shadow stage', async () => {
         const wait = deferred();
-        const subject = {
-            stagingGeneration: 1, scene: { isActive: () => true },
+        const subject = staged({
             loadShadowArt: () => wait.promise,
             loadGlintArt: vi.fn(), rollGardenDay: vi.fn(),
-        };
+        });
         const pending = staging.onDistrictReady.call(subject);
         nextVisit(subject);
         wait.resolve();
@@ -182,11 +189,11 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
 
     it('does not stage a new plot after the outgoing layout read', async () => {
         const wait = deferred();
-        const subject = {
-            stagingGeneration: 1, scene: { isActive: () => true }, roomScene: false,
+        const subject = staged({
+            roomScene: false,
             resumeOutdoorLighting: vi.fn(), editor: { loadForView: () => wait.promise },
             refreshYardGeometry: vi.fn(),
-        };
+        });
         const pending = staging.onDistrictCreate.call(subject);
         nextVisit(subject);
         wait.resolve();
@@ -212,7 +219,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
     it('invalidates visit identity when resetting the plot staging state', () => {
         const subject = {
             stagingGeneration: 1, sheetLoader: { initFromCache: vi.fn() },
-            cache: { json: { get: () => undefined } },
+            cache: { json: { get: () => undefined } }, visits: { operation: () => 0 },
         };
         staging.resetVisitState.call(subject);
         expect(subject.stagingGeneration).toBe(2);

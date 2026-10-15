@@ -70,6 +70,14 @@ describe('groundMove: one restart, owned by the visit', () => {
         // leaving draws nothing.
         expect(groundMove({ ...base, wanted: 'forest', leaving: true })).toBe('leaving');
     });
+
+    it('restarts onto the SAME camp when the visit retired the stage in flight', () => {
+        // Nothing else will ever finish a stage whose visit owner changed.
+        expect(groundMove({ ...base, wanted: 'forest', retired: true })).toBe('restart');
+        // …but still one restart, and still not under somebody else's fade.
+        expect(groundMove({ ...base, wanted: 'forest', retired: true, leaving: true })).toBe('leaving');
+        expect(groundMove({ ...base, wanted: 'forest', retired: true, heldByVisit: true })).toBe('held');
+    });
 });
 
 /**
