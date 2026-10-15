@@ -1024,6 +1024,17 @@
                     "type": "",
                     "rotation": 0,
                     "visible": true
+                },
+                {
+                    "id": 151,
+                    "name": "square",
+                    "x": 288,
+                    "y": 280,
+                    "width": 8,
+                    "height": 32,
+                    "type": "",
+                    "rotation": 0,
+                    "visible": true
                 }
             ]
         },
@@ -1129,6 +1140,6 @@
             "visible": true
         }
     ],
-    "nextobjectid": 151,
+    "nextobjectid": 152,
     "nextlayerid": 6
 }

@@ -229,7 +229,8 @@ describe('River native notched supports', () => {
         expect(spawn).toEqual({ x: 264, y: 296 });
         expect(marker(fixture, 'sign')).toEqual({ x: 240, y: 304 });
         expect(pond).toEqual({ x: 120, y: 232 });
-        expect(fixture.exits).toEqual([{ name: 'hub', x: 288, y: 280, w: 8, h: 32 }]);
+        // Plot leaves by the reviewed hub rect; ZoneScene's appended square is that same rect.
+        expect(fixture.exits).toEqual([{ name: 'hub', x: 288, y: 280, w: 8, h: 32 }, { name: 'square', x: 288, y: 280, w: 8, h: 32 }]);
         expect(RIVER.rawColliders).toEqual(map.rawColliders);
         expect(RIVER.groundSurfaces).toEqual(map.groundSurfaces);
         expect(map.colliders).toEqual(map.rawColliders);
@@ -321,6 +322,8 @@ describe('River native notched supports', () => {
             expect(reach.walk({ x: exit.x, y: spawn.y }, spawn).arrived).toBe(true);
             expect(reach.walk(spawn, { x: spawn.x - 32, y: spawn.y }).arrived).toBe(true);
             expect(reach.walkInto(spawn, exit, 'E').arrived).toBe(true);
+            const square = fixture.exits!.find(rect => rect.name === 'square')!;
+            expect(reach.walkInto(spawn, square, 'E').arrived).toBe(true);
             expect(reach.walk(spawn, porch).arrived).toBe(true);
             expect(reach.promptAt(porch, targets)).toBe('house');
             expect(reach.approach(door).octants).toContain('S');
