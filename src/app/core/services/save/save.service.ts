@@ -2830,7 +2830,9 @@ export class SaveService {
                 this.mutateProfile(current => owned()
                     ? { patch: { money: current.money + Math.max(0, amount) }, result: current.money + Math.max(0, amount) }
                     : { patch: {}, result: current.money }));
-            return result ?? (await this.getProfile()).money;
+            // Refusal must remain read/write-free: getProfile would create a
+            // profile in a replacement save that is deliberately still empty.
+            return result ?? 0;
         }
         return this.mutateProfile(current => {
             const money = current.money + Math.max(0, amount);

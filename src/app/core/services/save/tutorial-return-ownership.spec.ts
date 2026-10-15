@@ -202,4 +202,15 @@ describe('ordinary tutorial return writer ownership', () => {
         expect((await h.save.getProfile()).money).toBe(7);
     });
 
+    it('does not create a profile for a refused old-owner money call on an empty replacement save', async () => {
+        const h = await harness();
+        const generation = h.db.saveGeneration;
+        const oldOwner = () => h.db.saveGeneration === generation;
+        await h.save.resetSave();
+        expect(await h.collections.pmdProfile.findOne('main').exec()).toBeNull();
+        const result = await h.save.earnMoney(7, oldOwner);
+        expect(await h.collections.pmdProfile.findOne('main').exec()).toBeNull();
+        expect(result).toBe(0);
+    });
+
 });
