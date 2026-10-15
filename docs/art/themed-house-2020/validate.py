@@ -12,10 +12,22 @@ load = lambda path: json.loads(path.read_text())
 text = lambda path: (ROOT / path).read_text()
 sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
 inventory = load(HERE / 'compatibility.json')
+drift = {item['path']: item for item in inventory['source_drift']}
+assert len(drift) == len(inventory['source_drift']), 'Duplicate source drift'
+observed_drift = set()
 for item in inventory['evidence']:
-    assert sha(ROOT / item['path']) == item['sha256'], item['path']
+    actual = sha(ROOT / item['path'])
+    if actual != item['sha256']:
+        reviewed = drift.get(item['path'])
+        assert reviewed is not None, f"Unreviewed current-source drift: {item['path']}"
+        assert reviewed['baseline_sha256'] == item['sha256'], item['path']
+        assert reviewed['current_sha256'] == actual, item['path']
+        assert isinstance(reviewed['reason'], str) and reviewed['reason'].strip(), item['path']
+        observed_drift.add(item['path'])
+assert observed_drift == set(drift), 'Unknown or stale source-drift record'
 assert inventory['baseline_commit'] == inventory['dispatch_head']
-# Baseline source evidence must match committed PMD bytes as well as the checkout.
+# Historical hashes remain pinned to their original PMD commit. Reviewed current
+# changes above are separate evidence; never rewrite a baseline to hide drift.
 for item in inventory['evidence']:
     if not item['path'].startswith('../'):
         committed = subprocess.check_output(['git', 'show', f"{inventory['baseline_commit']}:{item['path']}"], cwd=ROOT)

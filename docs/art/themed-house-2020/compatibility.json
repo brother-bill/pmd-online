@@ -5,7 +5,20 @@
   "status": "unapproved_preparation_only",
   "baseline_commit": "aeddfc9ab608e38d2e0e31a2862f19e155e4c37a",
   "dispatch_head": "aeddfc9ab608e38d2e0e31a2862f19e155e4c37a",
-  "source_drift": [],
+  "source_drift": [
+    {
+      "path": "src/app/core/services/home/home.service.ts",
+      "baseline_sha256": "351f02e8056e9baa378f3d15d84dba3d6a0d569576a6a9b3ee44f1fc2e1b2609",
+      "current_sha256": "96bacaf478d45b160f2fa211630f179f19e8d1c1406724a08d26192bb02c7957",
+      "reason": "PR911 reconciliation preserves canonical visitor PUT bodies and session-loss ownership guards; home terrain and authored model round-trip tests cover the current source."
+    },
+    {
+      "path": "../../libs/pmd-contracts/src/home.ts",
+      "baseline_sha256": "d184dfcf7ef129dd1bb631a2c3ec4f24ade9e93e57c126ddf9c349bc50907eb9",
+      "current_sha256": "f79c480466bfa48d1da5c4492f4b8edfc50a2b1c9f9a209645ef7317b05ed479",
+      "reason": "Canonical home companion adds the bounded native visitor wire alongside the preserved legacy arm; API DTO/Swagger and real HTTP round-trip acceptance cover the current contract."
+    }
+  ],
   "authorization": {
     "architecture_selected": false,
     "generation": false,
