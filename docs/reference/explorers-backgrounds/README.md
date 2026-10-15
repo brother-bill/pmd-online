@@ -19,9 +19,9 @@ filenames are in the inventory and manifest. Frame-zero is the Reduce-motion sti
 
 [upload-allowlist.json](upload-allowlist.json) is the exact proposed upload set,
 with byte count, SHA256 and operation for each key. SHA256 of the allowlist:
-ae305e64fbc925f263836194081c969b741a5f4aca02111f033b8ad27baa4585.
+a3aa64bf5334be6a355d3c1bc2dfffa3295a7720efc9e56fcc17147b9c1b1249.
 The combined manifest SHA256:
-e715cbc726d05306ea1bc3c31b54c736257fc5a5ef54954a86c45cb1eb907aa5.
+a91b2b2ef29c3d3752aeb2fb5400d0995f1ad5dced055e6a9f2e8b38f67d1dc5.
 The 499 EOS objects are new keys; the shared manifest is separately flagged for
 replacement and must be compared against the current live manifest before upload.
 No Rescue Team image is in the upload set. Existing Rescue Team rows and staging
@@ -48,11 +48,13 @@ in these sources). Pages never exceed 4096 px on either axis; no repeated-frame
 scheme or averaging inflates or changes variable timing. D17P11A retains its 31
 frames (60/130/200ms) and D29P11A its 46 frames (60/130ms, two pages).
 
-Behaviour decided: source-independent registry rows remain unnamed with empty
-tags, so presentation gates remain closed. Identical complete exports share one
-row and retain every download as an alias; different formats/titles are not merged
-unless every native composited frame and timing matches. The legacy sheet/fps
-contract remains accepted alongside paged exact-delay metadata.
+Classification followed the initial import: 110 of the 383 Explorers rows now
+have localized names and 62 have reviewed tags. The other 273 retain ID-based
+place identities and no name key; unclassified rows retain empty tags. Names and
+tags alone do not establish authored maps or gameplay access. Identical complete
+exports share one row and retain every download as an alias; different formats
+or titles are not merged unless every native composited frame and timing matches.
+The legacy sheet/fps contract remains accepted alongside paged exact-delay metadata.
 
 Validation: focused config specs (52 files, 1046 tests), zone specs (2 files,
 56 tests), credits specs (1 file, 10 tests), six Python conversion checks,
@@ -64,3 +66,14 @@ validation under the owner trial. Browser execution is left to deployment CI.
 The first typecheck used stale contracts dist, resolved by rebuilding the existing
 contracts package; the first bare uncached ESLint command hit Node's default 2 GiB
 heap, resolved using the repository lint setting of 6 GiB.
+
+## Publication checkpoint — 2026-10-15
+
+[Exact readiness record](publication-readiness-20261015.json): all 500 local
+allowlisted objects (46,803,435 bytes) match their declared size and SHA-256;
+the generated 452-row registry is current. The public manifest still contains
+69 Rescue Team rows and matches the retained RT manifest byte-for-byte. Its
+rows equal the staged prefix. EOS publication is therefore still pending.
+Do not replace that live manifest during the deployment hold. Recheck its hash
+and coordinate compatible client publication before following the exact
+allowlist. No upload, cache purge or deployment occurred in this audit.
