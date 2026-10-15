@@ -31,6 +31,7 @@ test('Beach cancel preserves its story; phone confirmation earns no quest reward
     await expect(story).toBeVisible();
     const line = story.locator('.story-line-sizer');
     const initialLine = await line.getAttribute('data-text');
+    expect(initialLine).not.toBeNull();
     await story.getByRole('button', { name: 'Skip tutorial', exact: true }).click();
     const warning = page.getByRole('alertdialog');
     await expect(warning).toContainText(String(TUTORIAL_REWARD.money) + ' Poké');
@@ -205,11 +206,13 @@ test('solo tutorial skip retains its real picked-up haul and live progression wi
     expect(after.profile.rankPoints).toBe(before.profile.rankPoints);
     const allItems = [...after.bag, ...after.storage];
     const oldItems = [...before.bag, ...before.storage];
-    for (const id of new Set([...oldItems, ...earned, ...allItems].map(row => row.itemId))) {
+    // Tutorial entry MOVES the saved bag into initialHaul. Count only its
+    // real net change, so carried supplies are neither duplicated nor lost.
+    for (const id of new Set([...oldItems, ...initialHaul, ...earned, ...allItems].map(row => row.itemId))) {
         const total = (rows: { itemId: string; qty: number }[]) => rows.filter(row => row.itemId === id).reduce((sum, row) => sum + row.qty, 0);
-        expect(total(allItems), `retained ${id}, without starter quest materials`).toBe(total(oldItems) + total(earned));
+        expect(total(allItems), `retained ${id}, without starter quest materials`).toBe(total(oldItems) + total(earned) - total(initialHaul));
         const sticky = (rows: { itemId: string; stickyQty?: number }[]) => rows.filter(row => row.itemId === id).reduce((sum, row) => sum + (row.stickyQty ?? 0), 0);
-        expect(sticky(allItems), `retained sticky ${id}`).toBe(sticky(oldItems) + sticky(earned));
+        expect(sticky(allItems), `retained sticky ${id}`).toBe(sticky(oldItems) + sticky(earned) - sticky(initialHaul));
     }
     expect(after.roster.find((entry: { id: string }) => entry.id === leader.id)).toMatchObject(expectedLeader);
     expect(after.flags['tutorial-skipped']).toBe(true);
