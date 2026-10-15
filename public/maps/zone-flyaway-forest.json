@@ -1,0 +1,231 @@
+{
+  "type": "map",
+  "version": "1.10",
+  "tiledversion": "1.10.2",
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "infinite": false,
+  "tilesets": [],
+  "width": 57,
+  "height": 39,
+  "tilewidth": 8,
+  "tileheight": 8,
+  "layers": [
+    {
+      "id": 1,
+      "type": "imagelayer",
+      "name": "Below Player",
+      "image": "feature/zone/flyaway-forest.png",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": 2,
+      "type": "objectgroup",
+      "name": "obstacles",
+      "objects": [
+        {
+          "id": 1005,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 0,
+          "width": 456,
+          "height": 176,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1006,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 176,
+          "width": 176,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1007,
+          "name": "",
+          "type": "",
+          "x": 272,
+          "y": 176,
+          "width": 184,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1008,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 184,
+          "width": 104,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1009,
+          "name": "",
+          "type": "",
+          "x": 352,
+          "y": 184,
+          "width": 104,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1010,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 200,
+          "width": 128,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1011,
+          "name": "",
+          "type": "",
+          "x": 336,
+          "y": 200,
+          "width": 120,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1012,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 216,
+          "width": 160,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1013,
+          "name": "",
+          "type": "",
+          "x": 304,
+          "y": 216,
+          "width": 152,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1014,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 232,
+          "width": 184,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1015,
+          "name": "",
+          "type": "",
+          "x": 272,
+          "y": 232,
+          "width": 184,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1016,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 240,
+          "width": 208,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1017,
+          "name": "",
+          "type": "",
+          "x": 248,
+          "y": 240,
+          "width": 208,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1018,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 256,
+          "width": 456,
+          "height": 56,
+          "rotation": 0,
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "objectgroup",
+      "name": "Stations",
+      "objects": [
+        {
+          "id": 1001,
+          "name": "spawn",
+          "x": 304,
+          "y": 184,
+          "point": true
+        },
+        {
+          "id": 1002,
+          "name": "house",
+          "x": 224,
+          "y": 216,
+          "point": true
+        },
+        {
+          "id": 1003,
+          "name": "sign",
+          "x": 128,
+          "y": 184,
+          "point": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "objectgroup",
+      "name": "Exits",
+      "objects": [
+        {
+          "id": 1004,
+          "name": "hub",
+          "x": 328,
+          "y": 184,
+          "width": 8,
+          "height": 16
+        }
+      ]
+    }
+  ],
+  "nextobjectid": 1019,
+  "nextlayerid": 5
+}

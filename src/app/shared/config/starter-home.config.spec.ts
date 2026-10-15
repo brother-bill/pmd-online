@@ -16,6 +16,7 @@ import { PARTNER_CANDIDATES } from './partner-registry';
 import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from './friend-areas.config';
 import { HOME_ZONE_IDS } from './terrain-registry';
 import { friendAreaFor } from '../lib/zone/friend-area';
+import { getPMDSpecies } from '../lib/pokemon-data/pmd-species-adapter';
 
 /** Every species `species` can ever become, itself included. */
 function line(species: string): string[] {
@@ -119,17 +120,44 @@ describe('starterTerrainFor — the ground follows the partner (owner 2026-10-13
         expect(starterTerrainFor('Leafeon')).toBe('beau-plains');
     });
 
-    it('gives nothing for a zone with no authored home, rather than a stand-in', () => {
-        // Cryogonal is Ice with no RT row: its type's fallback is Frigid
-        // Cavern, which has no home map yet (an unfinished map-authoring
-        // dependency, not a reason to stand it somewhere else).
-        expect(RT_FRIEND_AREA_BY_SPECIES['Cryogonal']).toBeUndefined();
-        expect(TYPE_FALLBACK_ZONE.Ice).toBe('frigid-cavern');
-        expect(HOME_ZONE_IDS as readonly string[]).not.toContain('frigid-cavern');
-        expect(starterTerrainFor('Cryogonal')).toBeUndefined();
-        // And the same through an RT row: Snorunt's own is Frigid Cavern.
+    it.each([
+        ['Cryogonal', 'Ice', 'frigid-cavern'],
+        ['Trubbish', 'Poison', 'poison-swamp'],
+        ['Rookidee', 'Flying', 'flyaway-forest'],
+        ['Munna', 'Psychic', 'sky-blue-plains'],
+        ['Roggenrola', 'Rock', 'boulder-cave'],
+        ['Klink', 'Steel', 'magnetic-quarry'],
+        ['Milcery', 'Fairy', 'sky-blue-plains'],
+    ] as const)('uses %s own primary %s type for its authored %s fallback', (species, primary, zone) => {
+        expect(RT_FRIEND_AREA_BY_SPECIES[species], species).toBeUndefined();
+        expect(getPMDSpecies(species)?.types[0], species).toBe(primary);
+        expect(TYPE_FALLBACK_ZONE[primary]).toBe(zone);
+        expect(HOME_ZONE_IDS as readonly string[]).toContain(zone);
+        expect(starterTerrainFor(species)).toBe(zone);
+    });
+
+    it('supports Snorunt\'s exact RT row now that Frigid Cavern has a native home', () => {
         expect(RT_FRIEND_AREA_BY_SPECIES['Snorunt']).toBe('frigid-cavern');
-        expect(starterTerrainFor('Snorunt')).toBeUndefined();
+        expect(starterTerrainFor('Snorunt')).toBe('frigid-cavern');
+    });
+
+    it('has an authored home for every normal primary-type fallback', () => {
+        // These dex sentinels are not normal species primary types. The
+        // finite six-map completion does not expand all 69 friend areas.
+        for (const [type, zone] of Object.entries(TYPE_FALLBACK_ZONE)) {
+            if (type === '???' || type === 'Stellar') continue;
+            expect(HOME_ZONE_IDS as readonly string[], type).toContain(zone);
+        }
+    });
+
+    it('does not replace an unsupported own RT row with the newly available type fallback', () => {
+        // Articuno is not a quiz partner: Legendary Island remains an
+        // unauthored home. Its own row wins over the Ice type fallback.
+        expect(PARTNER_CANDIDATES as readonly string[]).not.toContain('Articuno');
+        expect(RT_FRIEND_AREA_BY_SPECIES['Articuno']).toBe('legendary-island');
+        expect(TYPE_FALLBACK_ZONE.Ice).toBe('frigid-cavern');
+        expect(HOME_ZONE_IDS as readonly string[]).not.toContain('legendary-island');
+        expect(starterTerrainFor('Articuno')).toBeUndefined();
     });
 
     it('gives nothing for no partner or a name the dex does not know', () => {

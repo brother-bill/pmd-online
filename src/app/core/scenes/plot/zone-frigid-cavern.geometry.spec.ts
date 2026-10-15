@@ -6,11 +6,13 @@ import { mapReach, STATION_RADIUS } from '../../../../testing/station-reach';
 import type { ObstacleFixture } from '../../../../testing/station-reach';
 import { rosterBodies, type SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { getHouse } from '../../../shared/config/house-registry';
-import { exteriorSize } from '../../../shared/lib/home/placement';
+import { CELL_PX } from '../../../shared/lib/home/furniture-draw';
+import { EXTERIOR_ID, exteriorSize, validatePlacement, type PlacedItem, type RoomLayout } from '../../../shared/lib/home/placement';
 import { edgeFacing, readDistrictMap } from '../district/district-map';
 import type { TiledMapJson } from '../district/district-map';
-import { blockedYardCells, houseArtBox, yardOrigin } from './base-ground';
+import { blockedYardCells, houseArtBox, houseSolidBox, yardOrigin } from './base-ground';
 
 /** Native 480×360 ice basin: the upper ice wall/stairs and side cliffs are
  * solid; the central snow plaza and southern clearing remain connected. */
@@ -86,14 +88,67 @@ describe('frigid-cavern home geometry', () => {
         ]) expect(reach.standable(point), `${point.x},${point.y}`).toBe(false);
     });
 
-    it.each(rosterBodies(FRAMES as SpriteFrameSizes))('$label roster body fits the connected home and east road', body => {
-        const bodyReach = mapReach(ground, spawn, body.box);
-        expect(bodyReach.standable(spawn)).toBe(true);
-        expect(bodyReach.walk(spawn, door).arrived).toBe(true);
+    it.each(rosterBodies(FRAMES as SpriteFrameSizes))('$label retains physical house, room return, prompts and east road', body => {
         const exit = data.exits.get('hub')!;
-        expect(bodyReach.walkInto(spawn, exit, 'E').arrived).toBe(true);
-        for (const point of [{ x: 240, y: 40 }, { x: 40, y: 300 }, { x: 440, y: 300 }]) {
-            expect(bodyReach.standable(point), `${body.label}: ${point.x},${point.y}`).toBe(false);
+        const porch = { x: door.x, y: door.y + CELL_PX };
+        const targets = ['house', 'sign'].map(key => ({ key, ...station(key) }));
+        for (const id of ['tent', 'house']) {
+            const house = getHouse(id)!;
+            const bodyReach = mapReach(ground, spawn, body.box, [houseSolidBox(door, house)]);
+            expect(body.box.dy).toBe(8);
+            expect(bodyReach.standable(spawn), id).toBe(true);
+            expect(bodyReach.walk(spawn, { x: spawn.x - 16, y: spawn.y }).arrived, id).toBe(true);
+            // The old direct diagonal walked through the unmodelled house.
+            // Real native snow permits a route around its eastern side.
+            let position = spawn;
+            const route = [{ x: 296, y: spawn.y }, { x: 296, y: door.y + 8 }, porch];
+            for (const target of route) {
+                const leg = bodyReach.walk(position, target);
+                expect(leg.arrived, `${id} to ${target.x},${target.y}`).toBe(true);
+                position = leg.end;
+            }
+            // Plot's actual room-return position is door.y +16, with a16px
+            // body shifted down8px. It must fit native world bounds as well
+            // as the flood: the former330px door failed this at y346.
+            expect(porch.y + body.box.dy + body.box.halfHeight).toBeLessThanOrEqual(360);
+            expect(bodyReach.standable(porch), id).toBe(true);
+            expect(bodyReach.approach(door).octants, id).toContain('S');
+            expect(bodyReach.standable({ x: door.x, y: door.y - 24 }), id).toBe(false);
+            for (const target of targets) {
+                const spot = bodyReach.promptSpot(target.key, targets);
+                expect(spot, `${id} ${target.key}`).not.toBeNull();
+                if (spot) expect(bodyReach.promptAt(spot, targets)).toBe(target.key);
+            }
+            // Starting at the real room-return porch, walk back around the
+            // physical house and then hold right into the actual hub strip.
+            position = porch;
+            for (const target of [{ x: 296, y: door.y + 8 }, { x: 296, y: spawn.y }, spawn]) {
+                const leg = bodyReach.walk(position, target);
+                expect(leg.arrived, `${id} return via ${target.x},${target.y}`).toBe(true);
+                position = leg.end;
+            }
+            expect(bodyReach.walkInto(position, exit, 'E').arrived, id).toBe(true);
+            for (const point of [{ x: 240, y: 40 }, { x: 40, y: 300 }, { x: 440, y: 300 },
+                { x: 96, y: 180 }, { x: 388, y: 284 }]) {
+                expect(bodyReach.standable(point), `${id} ${point.x},${point.y}`).toBe(false);
+            }
+
+            const size = exteriorSize(1), origin = yardOrigin(door, 1);
+            const blocked = blockedYardCells({ size, origin, door, house,
+                colliders: ground.colliders, mapWidthPx: 480, mapHeightPx: 360 });
+            const flower = getFurnitureDef('flowers_town_3')!;
+            const room: RoomLayout = { id: EXTERIOR_ID, ...size, placed: [] };
+            for (let y = 0; y < size.h; y++) for (let x = 0; x < size.w; x++) {
+                if (blocked.has(`${x},${y}`) || !bodyReach.standable({
+                    x: origin.x + (x + 0.5) * CELL_PX - body.box.dx,
+                    y: origin.y + (y + 0.5) * CELL_PX - body.box.dy,
+                })) continue;
+                const candidate: PlacedItem = { instanceId: `flower-${x}-${y}`, furnitureId: flower.id,
+                    layer: flower.layer, x, y, rot: 0 };
+                if (validatePlacement({ room, tier: 1, placedInBucket: room.placed.length,
+                    blockedGround: blocked }, candidate).ok) room.placed.push(candidate);
+            }
+            expect(room.placed.length, id).toBe(BALANCE.homeExteriorSlotsByTier[1]);
         }
     });
 

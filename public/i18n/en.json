@@ -4034,6 +4034,30 @@
                 "turtleshell-pond": {
                     "name": "Turtleshell Pond",
                     "blurb": "A waterside home on the pond’s southern shore."
+                },
+                "frigid-cavern": {
+                    "name": "Frigid Cavern",
+                    "blurb": "A snow-covered basin beneath ice cliffs and shelves."
+                },
+                "poison-swamp": {
+                    "name": "Poison Swamp",
+                    "blurb": "Violet ground winds around bright stone columns and dark hollows."
+                },
+                "flyaway-forest": {
+                    "name": "Flyaway Forest",
+                    "blurb": "A clearing on a broad tree stump, surrounded by open sky."
+                },
+                "sky-blue-plains": {
+                    "name": "Sky Blue Plains",
+                    "blurb": "A grassy clearing beneath a lone tree and distant mountains."
+                },
+                "boulder-cave": {
+                    "name": "Boulder Cave",
+                    "blurb": "A rocky clearing with stone steps and a raised ledge."
+                },
+                "magnetic-quarry": {
+                    "name": "Magnetic Quarry",
+                    "blurb": "A sheltered clearing among boulders below an old quarry cave."
                 }
             },
             "house": {

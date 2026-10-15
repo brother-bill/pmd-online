@@ -1,4 +1,4 @@
-import { RT_FRIEND_AREA_BY_SPECIES } from '../../../shared/config/friend-areas.config';
+import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../../../shared/config/friend-areas.config';
 import SAFARI from '../../../../../public/maps/zone-safari.json';
 import BEAU_PLAINS from '../../../../../public/maps/zone-beau-plains.json';
 import DARKNESS_RIDGE from '../../../../../public/maps/zone-darkness-ridge.json';
@@ -13,6 +13,12 @@ import RUB_A_DUB_RIVER from '../../../../../public/maps/zone-rub-a-dub-river.jso
 import SCORCHED_PLAINS from '../../../../../public/maps/zone-scorched-plains.json';
 import TRANSFORM_FOREST from '../../../../../public/maps/zone-transform-forest.json';
 import TURTLESHELL_POND from '../../../../../public/maps/zone-turtleshell-pond.json';
+import FRIGID_CAVERN from '../../../../../public/maps/zone-frigid-cavern.json';
+import POISON_SWAMP from '../../../../../public/maps/zone-poison-swamp.json';
+import FLYAWAY_FOREST from '../../../../../public/maps/zone-flyaway-forest.json';
+import SKY_BLUE_PLAINS from '../../../../../public/maps/zone-sky-blue-plains.json';
+import BOULDER_CAVE from '../../../../../public/maps/zone-boulder-cave.json';
+import MAGNETIC_QUARRY from '../../../../../public/maps/zone-magnetic-quarry.json';
 import { describe, expect, it } from 'vitest';
 import CANYON from '../../../../../public/maps/canyon.json';
 import CAVESTOP from '../../../../../public/maps/cavestop.json';
@@ -81,6 +87,12 @@ const MAPS: Record<TerrainId, TiledMapJson> = {
     'scorched-plains': SCORCHED_PLAINS as unknown as TiledMapJson,
     'transform-forest': TRANSFORM_FOREST as unknown as TiledMapJson,
     'turtleshell-pond': TURTLESHELL_POND as unknown as TiledMapJson,
+    'frigid-cavern': FRIGID_CAVERN as unknown as TiledMapJson,
+    'poison-swamp': POISON_SWAMP as unknown as TiledMapJson,
+    'flyaway-forest': FLYAWAY_FOREST as unknown as TiledMapJson,
+    'sky-blue-plains': SKY_BLUE_PLAINS as unknown as TiledMapJson,
+    'boulder-cave': BOULDER_CAVE as unknown as TiledMapJson,
+    'magnetic-quarry': MAGNETIC_QUARRY as unknown as TiledMapJson,
     forest: FOREST as unknown as TiledMapJson,
     canyon: CANYON as unknown as TiledMapJson,
     cliff: CLIFF as unknown as TiledMapJson,
@@ -116,12 +128,12 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
         expect(counts.get(HOME_ZONES[0].id)).toBe(Math.max(...counts.values()));
     });
 
-    it('authors a home for every partner, and for everything a partner evolves into', () => {
+    it('authors exactly the partner evolution homes and all primary-type fallback zones', () => {
         // The deed offers the friend area of the partner a player can be
         // handed, and of every species that line becomes — a Bulbasaur that
         // evolves still has its plains to go home to. A zone outside that
-        // set has no partner who lives there; a missing one is a partner
-        // with no home.
+        // set may still be required by the explicit primary-type fallback
+        // table. Require their union, without dropping any partner coverage.
         const dex = pmdGenerations.get(9).species;
         const species = new Set<string>();
         const homes = new Set<string>();
@@ -132,9 +144,15 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
             for (const evolved of dex.get(name)?.evos ?? []) visit(evolved);
         };
         for (const partner of PARTNER_CANDIDATES) visit(partner);
+        for (const fallback of Object.values(TYPE_FALLBACK_ZONE)) homes.add(fallback);
         expect(new Set(HOME_ZONE_IDS)).toEqual(homes);
         expect(HOME_ZONES.map(terrain => terrain.id)).toEqual([...HOME_ZONE_IDS]);
-        expect(HOME_ZONE_IDS[0]).toBe('safari');
+        expect(HOME_ZONE_IDS.slice(0, 14)).toEqual([
+            'safari', 'beau-plains', 'darkness-ridge', 'dragon-cave',
+            'energetic-forest', 'mt-cleft', 'mt-deepgreen', 'mt-discipline',
+            'overgrown-forest', 'peanut-swamp', 'rub-a-dub-river', 'scorched-plains',
+            'transform-forest', 'turtleshell-pond',
+        ]);
     });
 
     it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
