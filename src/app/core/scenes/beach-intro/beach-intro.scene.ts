@@ -1,8 +1,15 @@
+import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../services/tutorial-skip/tutorial-skip-controls.service';
+import { DatabaseService } from '../../services/database/database.service';
+import { PmdAuthService } from '../../services/auth/pmd-auth.service';
+import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
+import { PartySessionService } from '../../services/party/party-session.service';
+import type { StorySaySession } from '../../services/dialog/story-say.service';
 import { inject } from '@angular/core';
 import Phaser from 'phaser';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BaseScene } from '../base/base.scene';
 import { HubWorldScene } from '../hub-world/hub-world.scene';
+import { PlotScene } from '../plot/plot.scene';
 import { Scenes } from '../../../shared/enums/scenes';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { STORY_BGM } from '../../../shared/config/music-registry';
@@ -22,7 +29,6 @@ import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
-import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { DistrictLighting } from '../district/district-lighting';
 import type { LightingClock } from '../district/district-lighting';
 import { mountPaintedWater } from '../district/district-painted-water';
@@ -55,6 +61,14 @@ const DEPTH = { backdrop: 0, water: 1, cover: 10_000 } as const;
  * must not become a loop between the menu and this scene.
  */
 export class BeachIntroScene extends BaseScene {
+    private readonly tutorialSkip = inject(TutorialSkipControlsService);
+    private readonly db = inject(DatabaseService);
+    private readonly auth = inject(PmdAuthService);
+    private readonly run = inject(DungeonRunService);
+    private readonly session = inject(PartySessionService);
+    private beachVisit = 0;
+    private disposeTutorialSkip?: () => void;
+    private narrative?: StorySaySession;
     private readonly assets = inject(AssetService);
     private readonly storySay = inject(StorySayService);
     private readonly music = inject(MusicService);
@@ -116,6 +130,9 @@ export class BeachIntroScene extends BaseScene {
     }
 
     override onShutdown(): void {
+        this.beachVisit = (this.beachVisit ?? 0) + 1;
+        this.disposeTutorialSkip?.(); this.disposeTutorialSkip = undefined;
+        this.narrative?.retire(); this.narrative = undefined;
         this.stage?.destroyAll();
         this.stage = undefined;
         this.cover = undefined;
@@ -176,32 +193,69 @@ export class BeachIntroScene extends BaseScene {
     }
 
     private async play(): Promise<void> {
+        const visit = this.beachVisit = (this.beachVisit ?? 0) + 1;
+        const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
+        const terminal = new TutorialSkipTerminal();
+        const current = () => visit === this.beachVisit && this.scene.isActive() && this.db.saveGeneration === generation &&
+            this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn;
+        const solo = () => !this.run.isActive() && !(this.session.isActive() && this.session.hasCompany());
+        const alive = () => current() && !terminal.skipped;
+        const narrative = this.storySay.createSession(this.tutorialSkip.action);
+        this.narrative = narrative;
         try {
-            const { due } = await this.storyDirector.moment({
-                kind: 'hub-enter',
-                where: Scenes.BeachIntro,
-            });
+            const { due } = await this.storyDirector.moment({ kind: 'hub-enter', where: Scenes.BeachIntro });
+            if (!alive()) return;
             const owed = due?.delivery === 'home' && due.beat.id === INTRO_BEAT ? due : null;
-            // The scene is ABOUT the recorded pair: the hero wakes as the
-            // quiz's starter, found by the Partner the quiz paired them with.
             const cast = owed ? await this.storyState.cast() : null;
-            if (owed && cast && this.scene.isActive()) {
+            if (!alive()) return;
+            if (owed && cast) {
+                if (solo()) this.disposeTutorialSkip = this.tutorialSkip.register({ scene: this, isActive: () => current() && solo(),
+                    eligible: () => alive() && solo() && terminal.available,
+                    admit: () => alive() && solo() && terminal.claimSkip(),
+                    capture: () => ({ id: crypto.randomUUID(), money: 0, goods: [], members: [] }),
+                    restore: () => terminal.restore(),
+                    retire: () => { terminal.commitSkip(); narrative.retire(); this.stage?.destroyAll(); this.stage = undefined; },
+                    routeHome: async () => {
+                        if (!current() || !solo()) return;
+                        const target = await this.addInjectableSceneIfNotExists(Scenes.Plot, PlotScene);
+                        if (current() && solo()) this.transitionToKey(target);
+                    },
+                });
                 try {
-                    await this.stageIntro(new StoryScript(this.trans, cast.original));
+                    await this.stageIntro(new StoryScript(this.trans, cast.original), alive, terminal, narrative);
                 } catch (error) {
-                    console.error('[Story] beach intro failed', error);
+                    if (alive()) console.error('[Story] beach intro failed', error);
                 }
-                await this.storyDirector.played(owed);
+                await terminal.wait();
+                if (!alive() || !terminal.claimNormal()) return;
+                await this.db.withSaveMutation(generation, alive, owned => this.storyDirector.played(owed, owned));
             }
         } catch (error) {
-            console.error('[Story] beach intro could not start', error);
+            if (alive()) console.error('[Story] beach intro could not start', error);
+        } finally {
+            narrative.retire();
+            if (this.narrative === narrative) this.narrative = undefined;
+            // A committed skip owns recovery and its Plot route, including retry.
+            if (!terminal.skipped && current()) { this.disposeTutorialSkip?.(); this.disposeTutorialSkip = undefined; }
         }
-        if (this.scene.isActive()) await this.transitionTo(Scenes.HubWorld, HubWorldScene, {});
+        if (alive()) await this.transitionTo(Scenes.HubWorld, HubWorldScene, {});
     }
 
-    private async stageIntro(script: StoryScript): Promise<void> {
+    private async stageIntro(script: StoryScript, alive: () => boolean, terminal: TutorialSkipTerminal, narrative: StorySaySession): Promise<void> {
+        const check = async () => { await terminal.wait(); if (!alive()) throw new Error('Beach story retired'); };
+        const guarded = async <T>(work: () => Promise<T>): Promise<T> => { await check(); const result = await work(); await check(); return result; };
         const stage = new CutsceneStage(this, this.pokemonLoader);
         this.stage = stage;
+        const spawn = stage.spawn.bind(stage);
+        stage.spawn = async (...args) => {
+            await check(); const actor = await spawn(...args);
+            if (!alive()) { if (actor) stage.remove(actor); await check(); }
+            if (actor) {
+                const walk = actor.walkTo.bind(actor);
+                actor.walkTo = async (...points) => { await terminal.wait(); if (alive()) await walk(...points); };
+            }
+            return actor;
+        };
         const director = new CutsceneDirector(this, {
             onExclaim: () => void this.sfx.play('EVT_Emote_Exclaim_Surprised'),
         });
@@ -215,37 +269,32 @@ export class BeachIntroScene extends BaseScene {
                         stage.ensureLoaded(beachIntroAnimations(script)).finally(() => {
                             // A late animation load must not repopulate an
                             // abandoned stage, even if portraits never finish.
-                            if (this.stage !== stage) stage.destroyAll();
+                            if (this.stage !== stage || !alive()) stage.destroyAll();
                         }),
                     ]);
+                    await check();
                 },
                 stage,
-                director,
+                director: { wait: (...args) => guarded(() => director.wait(...args)),
+                    exclaim: (...args) => guarded(() => director.exclaim(...args)),
+                    emote: (...args) => guarded(() => director.emote(...args)) },
                 script,
                 points: BEACH_STAGE,
-                say: lines => this.say(lines),
-                hold: work => this.storySay.hold(work),
-                playSfx: (key, volume) => void this.sfx.play(key, { volume }),
-                stopMusic: () => void this.music.stop(600),
-                playDuskTheme: () => void this.music.play(STORY_BGM.duskBeach, { fadeInMs: 2000 }),
-                fadeUp: () => this.fadeCover(0, 1800),
-                uncover: () => this.cover?.setAlpha(0),
-                fadeOut: () => this.fadeCover(1, 900),
+                say: lines => guarded(() => narrative.say(lines, { disableClose: true, backdropClass: 'cdk-overlay-transparent-backdrop' })),
+                hold: work => guarded(() => narrative.hold(work)),
+                playSfx: (key, volume) => { if (alive()) void this.sfx.play(key, { volume }); },
+                stopMusic: () => { if (alive()) void this.music.stop(600); },
+                playDuskTheme: () => { if (alive()) void this.music.play(STORY_BGM.duskBeach, { fadeInMs: 2000 }); },
+                fadeUp: () => guarded(() => this.fadeCover(0, 1800)),
+                uncover: () => { if (alive()) this.cover?.setAlpha(0); },
+                fadeOut: () => guarded(() => this.fadeCover(1, 900)),
                 fadeActor: (actor, ms) =>
-                    void this.tweens.add({ targets: [actor.sprite, actor.shadow], alpha: 0, duration: ms }),
+                    { if (alive()) void this.tweens.add({ targets: [actor.sprite, actor.shadow], alpha: 0, duration: ms }); },
             });
         } finally {
             stage.destroyAll();
             if (this.stage === stage) this.stage = undefined;
         }
-    }
-
-    /** Story dialogue — the same box and options every cutscene uses. */
-    private say(lines: (string | StoryLine)[]) {
-        return this.storySay.say(lines, {
-            disableClose: true,
-            backdropClass: 'cdk-overlay-transparent-backdrop',
-        });
     }
 
     /** Tween the cover to `alpha`; resolves when it lands (or at once without one). */

@@ -213,3 +213,30 @@ describe('the buffered action: cancel, drop, and the locks around it', () => {
         expect(await settles(adapter.waitForAction(ctx))).toBe(false);
     });
 });
+
+
+describe('owned reversible prompt holds', () => {
+    it('blocks actual Angular, keyboard and world-tick commits, then resumes the same prompt on cancellation', async () => {
+        const { adapter, actions$, ctx, player } = makeAdapter();
+        const result = vi.fn(); const prompt = adapter.waitForAction(ctx).then(result);
+        const release = adapter.holdPrompt(); expect(release).toBeTypeOf('function');
+        expect(adapter.promptOpen).toBe(true); expect(player.turnLocked).toBe(true);
+        actions$.next({ type: 'useItem', itemKey: 'oran_berry' });
+        player.onTurnActionDecided?.({ type: 'wait' }); expect(adapter.tickIdleWait()).toBe(false);
+        await Promise.resolve(); expect(result).not.toHaveBeenCalled(); expect(adapter.promptOpen).toBe(true);
+        release!(); expect(player.turnLocked).toBe(false);
+        actions$.next({ type: 'useItem', itemKey: 'apple' }); await prompt;
+        expect(result).toHaveBeenCalledExactlyOnceWith({ type: 'useItem', itemKey: 'apple' });
+    });
+    it('refuses between-turn capture and old releases cannot unlock or consume a replacement prompt', async () => {
+        const { adapter, actions$, ctx, player } = makeAdapter();
+        expect(adapter.holdPrompt()).toBeUndefined();
+        void adapter.waitForAction(ctx); const old = adapter.holdPrompt()!;
+        adapter.lockInput(); old(); expect(player.turnLocked).toBe(true); expect(adapter.promptOpen).toBe(false);
+        const result = vi.fn(); const next = adapter.waitForAction(ctx).then(result);
+        const release = adapter.holdPrompt()!; old();
+        actions$.next({ type: 'wait' }); await Promise.resolve(); expect(result).not.toHaveBeenCalled();
+        release(); player.onTurnActionDecided?.({ type: 'wait' }); await next;
+        expect(result).toHaveBeenCalledOnce();
+    });
+});

@@ -25,6 +25,8 @@ export interface TutorialSkipRegistration {
     eligible(): boolean;
     /** Synchronous shared terminal latch, before capture or any save write. */
     admit(): boolean;
+    /** Optional owned pause: finish already-committed actions before capture. */
+    prepare?(signal: AbortSignal): Promise<boolean>;
     capture(): TutorialSkipSettlement;
     /** Called only AFTER durable admission. Closes only this narrative. */
     retire(): void;
@@ -40,6 +42,8 @@ interface Registration {
     dispose(): void;
     warning?: DialogRef<boolean, ConfirmDialogComponent>;
     request?: Promise<void>;
+    abort: AbortController;
+    disposed?: boolean;
 }
 
 /** UI state is deliberately light: ordinary menus need no save/auth graph. */
@@ -65,9 +69,15 @@ export class TutorialSkipControlsService {
         const account = auth.accountVersion, signedIn = auth.isSignedIn(), generation = db.saveGeneration;
         const lifecycle: { watch?: EffectRef } = {};
         const record: Registration = {
-            owner, admitted: false, failed: false,
+            owner, admitted: false, failed: false, abort: new AbortController(),
             active: () => owner.isActive() && auth.accountVersion === account && auth.isSignedIn() === signedIn && db.saveGeneration === generation,
             dispose: () => {
+                if (record.disposed) return;
+                record.disposed = true;
+                record.abort.abort();
+                // The callback owns its captured token/player. Releasing a
+                // pre-admission hold must not depend on still being eligible.
+                if (!record.admitted) owner.restore();
                 lifecycle.watch?.destroy(); owner.scene.events.off('update', refresh);
                 owner.scene.events.off('shutdown', record.dispose); owner.scene.events.off('destroy', record.dispose);
                 record.warning?.close(false);
@@ -109,18 +119,23 @@ export class TutorialSkipControlsService {
         try {
             if (!record.admitted) {
                 const trans = this.injector.get(TranslationService);
-                const materials = TUTORIAL_REWARD.materials;
+                const material = (itemId: string) => TUTORIAL_REWARD.materials.find(row => row.itemId === itemId)?.qty ?? 0;
                 record.warning = this.injector.get(DialogService).open<ConfirmDialogComponent, ConfirmData, boolean>(ConfirmDialogComponent, {
                     role: 'alertdialog', disableClose: false, restoreFocus: false,
                     data: { title: trans.instant('story.tutorial.skip.title'),
                         body: trans.instant('story.tutorial.skip.warning', { money: TUTORIAL_REWARD.money, rp: TUTORIAL_REWARD.rp,
-                            wood: materials[0].qty, twigs: materials[1].qty, plantFiber: materials[2].qty }),
+                            wood: material('wood'), twigs: material('twigs'), plantFiber: material('plant_fiber') }),
                         confirmLabel: trans.instant('story.tutorial.skip.confirm'), cancelLabel: trans.instant('story.tutorial.skip.cancel'), defaultTo: 'cancel' },
                 }, { prompt: true });
                 const confirmed = await firstValueFrom(record.warning.closed, { defaultValue: false });
                 record.warning = undefined;
                 if (confirmed !== true || this.current !== record || !record.active() || !record.owner.eligible()) return;
-                if (!record.owner.admit()) return;
+                const prepared = record.owner.prepare ? await record.owner.prepare(record.abort.signal) : true;
+                if (prepared === false || this.current !== record || !record.active() || !record.owner.eligible()) {
+                    if (this.current === record && record.active()) record.owner.restore();
+                    return;
+                }
+                if (!record.owner.admit()) { record.owner.restore(); return; }
                 const value = record.owner.capture();
                 const completed = await core.begin(value, () => this.current === record && record.active(), () => {
                     record.admitted = true;
@@ -139,5 +154,29 @@ export class TutorialSkipControlsService {
         } finally {
             if (this.current === record && record.active() && focus?.isConnected) focus.focus({ preventScroll: true });
         }
+    }
+}
+
+/** A synchronous, visit-owned winner before either branch credits live loot.
+ * A pending admission keeps the original continuation until it commits or rolls back. */
+export class TutorialSkipTerminal {
+    private state: 'open' | 'pending' | 'skip' | 'normal' = 'open';
+    private decision?: { promise: Promise<void>; resolve(): void };
+    get pending(): boolean { return this.state === 'pending'; }
+    get skipped(): boolean { return this.state === 'skip'; }
+    get available(): boolean { return this.state === 'open'; }
+    claimSkip(): boolean {
+        if (!this.available) return false;
+        this.state = 'pending';
+        let resolve!: () => void;
+        const promise = new Promise<void>(done => { resolve = done; });
+        this.decision = { promise, resolve }; return true;
+    }
+    commitSkip(): void { if (this.state === 'pending') { this.state = 'skip'; this.decision?.resolve(); } }
+    restore(): void { if (this.state === 'pending') { this.state = 'open'; this.decision?.resolve(); } }
+    async wait(): Promise<void> { if (this.state === 'pending') await this.decision?.promise; }
+    claimNormal(): boolean {
+        if (!this.available) return false;
+        this.state = 'normal'; return true;
     }
 }

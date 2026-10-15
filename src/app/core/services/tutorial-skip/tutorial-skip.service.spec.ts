@@ -396,4 +396,20 @@ describe('local tutorial skip recovery, actual RxDB and owned save queues', () =
         expect((await h.save.getProfile()).money).toBe(100); expect(await h.save.getBag()).toEqual([]);
     });
 
+    it('a fresh guest recovery does not join a retired signed-in promise at the same account epoch', async () => {
+        const h = await harness(), value = manifest(), gate = deferred(), entered = deferred();
+        h.auth.isSignedIn.set(true); await h.db.beginTutorialSkipSettlement(value);
+        const settle = h.save.settleTutorialSkipGoods.bind(h.save); let first = true;
+        vi.spyOn(h.save, 'settleTutorialSkipGoods').mockImplementation(async (...args) => {
+            if (first) { first = false; entered.resolve(); await gate.promise; }
+            return settle(...args);
+        });
+        const retired = h.core.recoverPending(); await entered.promise;
+        h.auth.isSignedIn.set(false);
+        const current = await h.core.recoverPending();
+        expect(current).toBe(true); expect(await h.save.getStoryFlag('tutorial-skipped')).toBe(true);
+        gate.resolve(); expect(await retired).toBe(false);
+        expect((await h.save.getProfile()).money).toBe(107);
+    });
+
 });

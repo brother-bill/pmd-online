@@ -41,7 +41,7 @@ export class TutorialSkipService {
         const pending = await this.db.getTutorialSkipSettlement();
         if (!active()) return false;
         if (!pending) return true;
-        const key = `${generation}:${account}:${pending.id}`;
+        const key = `${generation}:${account}:${signedIn}:${pending.id}`;
         const previous = this.recovering.get(key);
         if (previous) return previous;
         const work = this.recover(pending, generation, active).finally(() => {

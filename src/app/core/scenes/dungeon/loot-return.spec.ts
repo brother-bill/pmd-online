@@ -1,3 +1,11 @@
+import { Scenes } from '../../../shared/enums/scenes';
+import Phaser from 'phaser';
+import { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
+import { PlayerEntityAdapter } from '../../../shared/lib/dungeon/turn-system/player-entity-adapter';
+import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
+import { DungeonStateManager } from '../../../shared/lib/dungeon/dungeon-state';
+import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
+import type { TutorialSkipRegistration } from '../../services/tutorial-skip/tutorial-skip-controls.service';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -126,4 +134,146 @@ describe('expedition loot comes home to the bag', () => {
         expect(clearRunState).toHaveBeenCalledWith(dungeon.id);
         expect(changeScene).toHaveBeenCalledOnce();
     });
+    function tutorialScene() {
+        run.startTutorialRun();
+        const register = vi.fn((_owner: TutorialSkipRegistration) => vi.fn());
+        const player = { turnLocked: false };
+        const engine = { getPpSnapshot: (id: string) => id === 'hero' ? [13, 7] : [5], getMoveLinks: () => [true] };
+        const scene = Object.assign(Object.create(DungeonScene.prototype), {
+            run, dungeonTurnStore: store, saveService: save,
+            db: { saveGeneration: 0 }, auth: { accountVersion: 0, isSignedIn: () => false },
+            tutorialSkip: { register, action: {} }, scene: { isActive: () => true },
+            session: { isActive: () => false, hasCompany: () => false },
+            player, turnEngine: engine, leaderEntry: { id: 'hero' },
+            playerAdapter: { id: 'hero', stats: { level: 6, xp: 251 }, moves: ['Tackle', 'Growl'], promptOpen: true, holdPrompt: () => () => {} },
+            entityGrid: { getAllAllies: () => [{ id: 'partner', stats: { level: 7, xp: 400 }, moves: ['ThunderShock'] }] },
+            allyRoster: new Map([['partner', {}]]),
+            tutorialCoachAbort: new AbortController(),
+            persistLeader: vi.fn(async () => {}), cleanupTurnSystem: vi.fn(), changeScene: vi.fn(), transitionTo: vi.fn(async () => {}),
+            addInjectableSceneIfNotExists: vi.fn(async () => Scenes.Plot), transitionToKey: vi.fn(),
+        });
+        DungeonScene.prototype['registerTutorialSkip'].call(scene);
+        return { scene, owner: register.mock.calls[0][0], player, engine };
+    }
+
+    it('captures the actual sticky haul, ordinary money and earned roster progression before ending the tutorial', () => {
+        const { scene, owner } = tutorialScene();
+        store.addInventoryStack('oran_berry', 3); store.addInventoryStack('oran_berry', 2, true);
+        store.earnRunMoney(37);
+        expect(owner.admit()).toBe(true);
+        const captured = owner.capture();
+        expect(captured).toMatchObject({ runInstanceId: run.runInstanceId(), money: 37,
+            goods: [{ itemId: 'oran_berry', qty: 5, stickyQty: 2 }], members: [
+                { id: 'hero', level: 6, xp: 251, moves: ['Tackle', 'Growl'], pp: [13, 7], moveLinks: [true] },
+                { id: 'partner', level: 7, xp: 400, moves: ['ThunderShock'], pp: [5] },
+            ] });
+        scene.playerAdapter.moves.push('Scratch');
+        expect(captured.members[0].moves).toEqual(['Tackle', 'Growl']);
+        expect(run.isActive()).toBe(true); expect(scene.persistLeader).not.toHaveBeenCalled();
+        expect(captured.goods.some(row => ['wood', 'twigs', 'plant_fiber'].includes(row.itemId))).toBe(false);
+    });
+
+    it('a pending skip blocks ordinary return credits; a committed skip never falls through after endRun', async () => {
+        const { scene, owner, player } = tutorialScene();
+        store.addInventoryStack('oran_berry', 3); store.earnRunMoney(37);
+        expect(owner.admit()).toBe(true); expect(player.turnLocked).toBe(true);
+        const capture = owner.capture();
+        const returning = DungeonScene.prototype['returnToHub'].call(scene);
+        await Promise.resolve(); expect(scene.persistLeader).not.toHaveBeenCalled();
+        expect(await save.getBag()).toEqual([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }, { itemId: 'apple_red', qty: 2, stickyQty: 0 }]);
+        owner.retire(); await returning;
+        await DungeonScene.prototype['returnToHub'].call(scene);
+        expect(scene.persistLeader).not.toHaveBeenCalled(); expect(scene.changeScene).not.toHaveBeenCalled();
+        expect(capture.money).toBe(37); expect(run.isActive()).toBe(false);
+        await owner.routeHome(); expect(scene.transitionToKey).toHaveBeenCalledWith(Scenes.Plot);
+    });
+
+    it('failed skip admission restores the same visit and lets its original return pay once', async () => {
+        const { scene, owner, player } = tutorialScene();
+        store.addInventoryStack('oran_berry', 2); store.earnRunMoney(37);
+        expect(owner.admit()).toBe(true);
+        const returning = DungeonScene.prototype['returnToHub'].call(scene);
+        owner.restore(); await returning;
+        expect(player.turnLocked).toBe(false); expect(scene.persistLeader).toHaveBeenCalledOnce();
+        expect((await save.getProfile()).money).toBe(37);
+        expect((await save.getBag()).find(row => row.itemId === 'oran_berry')?.qty).toBe(5);
+        expect(owner.admit()).toBe(false);
+    });
+
+    it('normal return wins synchronously before its held credit, so skip cannot capture the same haul', async () => {
+        const { scene, owner } = tutorialScene();
+        let release!: () => void;
+        scene.persistLeader.mockImplementation(() => new Promise<void>(resolve => { release = resolve; }));
+        const returning = DungeonScene.prototype['returnToHub'].call(scene);
+        expect(scene.persistLeader).toHaveBeenCalledOnce(); expect(owner.admit()).toBe(false);
+        release(); await returning;
+    });
+
+    it('refuses an unmapped ally rather than silently discarding its earned progression', () => {
+        const { scene, owner } = tutorialScene(); scene.allyRoster.clear();
+        expect(owner.admit()).toBe(true); expect(() => owner.capture()).toThrow('owned roster');
+        owner.restore(); expect(scene.player.turnLocked).toBe(false);
+    });
+
+    it('waits through the real automatic sleep branch before holding the actual live action prompt for capture', async () => {
+        const { scene } = tutorialScene();
+        const body = { turnLocked: false, currentGridPosition: { x: 1, y: 1 }, direction: 'down' as const,
+            releaseStaleActionLock: vi.fn(), defaultMoveName: 'Tackle', sprite: undefined,
+            onTurnActionDecided: undefined as ((action: { type: 'wait' }) => void) | undefined };
+        const actions = new DungeonActionService();
+        const adapter = new PlayerEntityAdapter(body as never, 'Pikachu', '0025', 6, actions);
+        adapter.statuses = [{ type: 'sleep', turnsLeft: 2 }];
+        const grid = new EntityGrid();
+        const engine = new TurnEngine(store, grid, { getTileAt: () => null } as never, adapter, new DungeonStateManager());
+        const events = new Phaser.Events.EventEmitter();
+        let enter!: () => void, resume!: () => void;
+        const delayed = new Promise<void>(resolve => { enter = resolve; });
+        const gate = new Promise<void>(resolve => { resume = resolve; });
+        vi.spyOn(engine as unknown as { delayMs(ms: number): Promise<void> }, 'delayMs').mockImplementation(async () => { enter(); await gate; });
+        const register = vi.fn((_owner: TutorialSkipRegistration) => vi.fn());
+        Object.assign(scene, { player: body, playerAdapter: adapter, turnEngine: engine, entityGrid: grid,
+            allyRoster: new Map(), events, tutorialSkip: { register, action: {} } });
+        DungeonScene.prototype['registerTutorialSkip'].call(scene);
+        const owner = register.mock.calls[0][0], controller = new AbortController();
+        const loop = engine.run();
+        await delayed;
+        expect(store.phase()).toBe('player'); expect(adapter.promptOpen).toBe(false);
+        expect(owner.admit()).toBe(false);
+        let ready = false;
+        const preparing = owner.prepare!(controller.signal).then(result => { ready = result; return result; });
+        events.emit('update'); await Promise.resolve(); expect(ready).toBe(false);
+        // The already-running real status turn is allowed to finish; no story advance is needed.
+        adapter.statuses = []; resume();
+        await vi.waitFor(() => expect(adapter.promptOpen).toBe(true));
+        events.emit('update'); expect(await preparing).toBe(true);
+        expect(owner.admit()).toBe(true);
+        expect(DungeonScene.prototype['isDungeonInputCaptured'].call(scene)).toBe(true);
+        const captured = owner.capture();
+        actions.submitAction({ type: 'wait' }); await Promise.resolve();
+        expect(adapter.promptOpen).toBe(true); expect(owner.capture()).toMatchObject({ money: captured.money, goods: captured.goods, members: captured.members });
+        engine.halt(); controller.abort(); await loop;
+    });
+
+    it('does not carry a committed skip latch into the next ordinary expedition on the reused scene', async () => {
+        const { scene, owner } = tutorialScene(); expect(owner.admit()).toBe(true); owner.retire();
+        run.startRun(dungeon, 4567); store.startDungeon(); store.setEndReason('escape');
+        const open = vi.fn(() => ({ closed: of(undefined) }));
+        Object.assign(scene, { crashReports: { reportRejection: () => () => undefined }, collectPartySummary: () => [],
+            activeMissions: [], missionClientSprites: new Map(), db: { clearRunState: vi.fn() },
+            syncService: { pushSnapshot: async () => {} }, dialogService: { open } });
+        DungeonScene.prototype['registerTutorialSkip'].call(scene);
+        await DungeonScene.prototype['returnToHub'].call(scene);
+        expect(open).toHaveBeenCalledOnce(); expect(scene.changeScene).toHaveBeenCalledOnce();
+        expect(run.isActive()).toBe(false);
+    });
+
+    it('does not hand a replacement account to Plot when target scene registration resolves late', async () => {
+        const { scene, owner } = tutorialScene(); expect(owner.admit()).toBe(true); owner.retire();
+        let release!: (key: Scenes) => void;
+        scene.addInjectableSceneIfNotExists = vi.fn(() => new Promise<Scenes>(resolve => { release = resolve; }));
+        const route = owner.routeHome();
+        scene.auth.accountVersion++; release(Scenes.Plot); await route;
+        expect(scene.transitionToKey).not.toHaveBeenCalled();
+    });
+
 });

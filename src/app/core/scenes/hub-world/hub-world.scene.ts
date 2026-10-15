@@ -1,3 +1,5 @@
+import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../services/tutorial-skip/tutorial-skip-controls.service';
+import type { StorySaySession } from '../../services/dialog/story-say.service';
 import { SquareGuildLight } from './square-lighting';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { overheadStackFor } from '../../../shared/lib/chat/overhead-stack';
@@ -214,6 +216,19 @@ interface RoadState {
  * measure it offline.
  */
 export class HubWorldScene extends DistrictScene {
+    private readonly tutorialSkip = inject(TutorialSkipControlsService);
+    private tutorialSkipTerminal?: TutorialSkipTerminal;
+    private tutorialNarrative?: { session: StorySaySession; active(): boolean; wait(): Promise<void> };
+    private disposeTutorialSkip?: () => void;
+
+    protected override async sayStory(lines: (string | StoryLine)[]) {
+        const owned = this.tutorialNarrative;
+        if (!owned) return super.sayStory(lines);
+        await owned.wait();
+        if (!owned.active()) return {};
+        return owned.session.say(lines, { disableClose: true, backdropClass: 'cdk-overlay-transparent-backdrop' });
+    }
+
     private readonly grants = inject(ItemGrantService);
     private readonly rejoin = inject(PartyRejoinService);
     private readonly progress = inject(ProgressService);
@@ -2076,16 +2091,18 @@ export class HubWorldScene extends DistrictScene {
     private async maybePlayStoryCutscenes(): Promise<string | null> {
         const visitId = this.hubVisitId;
         const generation = this.db.saveGeneration;
-        const account = this.auth.accountVersion;
+        const account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
         const alive = () => visitId === this.hubVisitId && this.scene.isActive() &&
-            this.db.saveGeneration === generation && this.auth.accountVersion === account;
+            this.db.saveGeneration === generation && this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn;
         try {
             await this.progress.whenLoaded();
             // The cold open is on the beach, and the menu and the quiz send a
             // save that owes it there before it ever reaches the square. One
             // that arrives here anyway (a legacy save that only now has a
             // Partner, a debug reset) is sent on, and this entry plays nothing.
+            if (!alive()) return null;
             if (await introOwed(this.storyState)) {
+                if (!alive()) return null;
                 void this.transitionTo(Scenes.BeachIntro, BeachIntroScene);
                 return INTRO_BEAT;
             }
@@ -2128,10 +2145,13 @@ export class HubWorldScene extends DistrictScene {
                         return null;
                     }
                     const picks = await this.playTutorialPlea(script);
-                    if (!alive()) return null;
+                    await this.tutorialSkipTerminal?.wait();
+                    if (!alive() || this.tutorialSkipTerminal?.skipped) return null;
                     if (picks?.['tutorial-plea'] === 'go') {
                         // The plea may have been open while a peer joined or launched.
                         if (this.run.isActive() || (this.session.isActive() && this.session.hasCompany())) return null;
+                        if (this.tutorialSkipTerminal && !this.tutorialSkipTerminal.claimNormal()) return null;
+                        this.disposeTutorialSkip?.();
                         this.run.startTutorialRun();
                         await this.changeScene();
                     }
@@ -2259,22 +2279,68 @@ export class HubWorldScene extends DistrictScene {
     }
 
     private async playTutorialPlea(script: StoryScript) {
-        const visitId = this.hubVisitId;
-        const alive = () => visitId === this.hubVisitId && this.scene.isActive();
-        return this.runStoryScene(
-            script,
-            [tutorialCast().parent.dexNo],
-            () => alive() ? playTutorialPlea({
-                stage: this.sceneStage!, director: this.sceneDirector!, script,
-                isActive: alive,
-                speciesName: species => this.storyState.speciesName(species),
-                say: lines => alive() ? this.sayStory(lines) : Promise.resolve({}),
-                entrance: this.storyWaypoint('gate'),
-                destination: this.storyWaypoint('spawn', 0, -24),
-                restoreCamera: () => { if (alive()) this.restoreCameraFollow(); },
-            }) : Promise.resolve(undefined),
-            tutorialPleaAnimations(),
-        );
+        const visitId = this.hubVisitId, player = this.player;
+        const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
+        const terminal = this.tutorialSkipTerminal = new TutorialSkipTerminal();
+        const current = () => visitId === this.hubVisitId && this.scene.isActive() && this.player === player &&
+            this.db.saveGeneration === generation && this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn;
+        const solo = () => !(this.session.isActive() && this.session.hasCompany());
+        const alive = () => current() && !terminal.skipped;
+        const narrative = this.storySay.createSession(this.tutorialSkip.action);
+        const owned = { session: narrative, active: alive, wait: () => terminal.wait() };
+        this.tutorialNarrative = owned;
+        let stage: typeof this.sceneStage, director: typeof this.sceneDirector;
+        let wasLocked = false, frozen = false;
+        this.disposeTutorialSkip?.();
+        this.disposeTutorialSkip = this.tutorialSkip.register({ scene: this, isActive: () => current() && solo(),
+            eligible: () => current() && solo() && terminal.available && !this.run.isActive(),
+            admit: () => {
+                if (!current() || !solo() || this.run.isActive() || !terminal.claimSkip()) return false;
+                wasLocked = player.inputLocked; frozen = true; player.inputLocked = true; return true;
+            },
+            capture: () => ({ id: crypto.randomUUID(), money: 0, goods: [], members: [] }),
+            restore: () => { terminal.restore(); if (frozen && current()) { player.inputLocked = wasLocked; frozen = false; } },
+            retire: () => {
+                terminal.commitSkip(); narrative.retire(); stage?.destroyAll(); director?.clearStripes();
+                // The inherited finally must not unlock this now-recovering visit.
+                if (this.sceneStage === stage) this.sceneStage = undefined;
+                if (this.sceneDirector === director) this.sceneDirector = undefined;
+                if (current()) { this.cutsceneActive = true; player.inputLocked = true; }
+            },
+            routeHome: async () => {
+                if (!current() || !solo()) return;
+                const target = await this.addInjectableSceneIfNotExists(Scenes.Plot, PlotScene);
+                if (current() && solo()) this.transitionToKey(target);
+            },
+        });
+        try {
+            const work = this.runStoryScene(
+                script, [tutorialCast().parent.dexNo],
+                async () => {
+                    if (!alive()) return undefined;
+                    const picks = await playTutorialPlea({
+                    stage: this.sceneStage!, director: this.sceneDirector!, script,
+                    isActive: alive, speciesName: species => this.storyState.speciesName(species),
+                    say: async lines => {
+                        await terminal.wait();
+                        return alive() ? narrative.say(lines, { disableClose: true, backdropClass: 'cdk-overlay-transparent-backdrop' }) : {};
+                    },
+                    entrance: this.storyWaypoint('gate'), destination: this.storyWaypoint('spawn', 0, -24),
+                    restoreCamera: () => { if (alive()) this.restoreCameraFollow(); },
+                    });
+                    await terminal.wait();
+                    return alive() ? picks : undefined;
+                }, tutorialPleaAnimations(),
+            );
+            // runStoryScene creates these synchronously before its first preload await.
+            stage = this.sceneStage; director = this.sceneDirector;
+            const result = await work;
+            await terminal.wait();
+            return alive() ? result : undefined;
+        } finally {
+            narrative.retire();
+            if (this.tutorialNarrative === owned) this.tutorialNarrative = undefined;
+        }
     }
 
     private async settleTutorialReturn(script: StoryScript, alive: () => boolean): Promise<boolean> {
@@ -2962,6 +3028,8 @@ export class HubWorldScene extends DistrictScene {
 
     protected override onShutdown(): void {
         this.hubVisitId++;
+        this.disposeTutorialSkip?.(); this.disposeTutorialSkip = undefined;
+        this.tutorialNarrative?.session.retire(); this.tutorialNarrative = undefined;
         this.guildLight?.destroy();
         this.guildLight = undefined;
         // Bubbles must never leak across scene visits (doc 23 §2)

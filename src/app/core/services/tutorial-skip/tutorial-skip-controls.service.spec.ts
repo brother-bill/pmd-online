@@ -1,9 +1,10 @@
+import { DungeonScene } from '../../scenes/dungeon/dungeon.scene';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import Phaser from 'phaser';
 import { TranslationService } from '@singularity/ngx-utils';
-import { TutorialSkipControlsService, type TutorialSkipRegistration } from './tutorial-skip-controls.service';
+import { TutorialSkipControlsService, TutorialSkipTerminal, type TutorialSkipRegistration } from './tutorial-skip-controls.service';
 import { TutorialSkipService } from './tutorial-skip.service';
 import { DatabaseService } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -33,7 +34,7 @@ function setup() {
         admit: vi.fn(() => true), capture: vi.fn(() => ({ id: crypto.randomUUID(), money: 0, goods: [], members: [] })),
         retire: vi.fn(), restore: vi.fn(), routeHome: vi.fn(async () => {}),
     };
-    return { service, owner, ref, open, begin, core, events, account, session, generation, end: () => { current = false; } };
+    return { service, owner, ref, open, begin, core, events, account, session, generation, auth, end: () => { current = false; } };
 }
 afterEach(() => TestBed.resetTestingModule());
 
@@ -89,5 +90,58 @@ describe('owned tutorial skip controls', () => {
         h.service.register(next); h.service.openMenu(); gate.resolve(true); await request;
         expect(h.service.eligible()).toBe(true); expect(h.service.menuOpen()).toBe(true);
         expect(h.owner.routeHome).not.toHaveBeenCalled(); expect(next.routeHome).not.toHaveBeenCalled();
+    });
+});
+
+
+describe('tutorial terminal admission', () => {
+    it('holds ordinary return until admission fails, then preserves its continuation', async () => {
+        const terminal = new TutorialSkipTerminal(); expect(terminal.claimSkip()).toBe(true);
+        let paid = false;
+        const normal = (async () => { await terminal.wait(); if (terminal.claimNormal()) paid = true; })();
+        await Promise.resolve(); expect(paid).toBe(false);
+        terminal.restore(); await normal; expect(paid).toBe(true); expect(terminal.claimSkip()).toBe(false);
+    });
+    it('a committed skip excludes normal credits, and a normal winner excludes skip capture', async () => {
+        const terminal = new TutorialSkipTerminal(); terminal.claimSkip();
+        const normal = (async () => { await terminal.wait(); return terminal.claimNormal(); })();
+        terminal.commitSkip(); expect(await normal).toBe(false); expect(terminal.skipped).toBe(true);
+        const returned = new TutorialSkipTerminal(); expect(returned.claimNormal()).toBe(true); expect(returned.claimSkip()).toBe(false);
+    });
+});
+
+
+describe('Dungeon preparation retirement through the actual coordinator', () => {
+    function dungeon(h: ReturnType<typeof setup>) {
+        let party = false;
+        const player = { turnLocked: false };
+        const adapter = { promptOpen: false, holdPrompt: vi.fn() };
+        const engine = {};
+        const scene = Object.assign(Object.create(DungeonScene.prototype), {
+            tutorialSkip: h.service, events: h.events, player, playerAdapter: adapter, turnEngine: engine, _cutsceneActive: false,
+            db: { saveGeneration: 0 }, auth: h.auth, scene: { isActive: () => true },
+            session: { isActive: () => party, hasCompany: () => party },
+            run: { isTutorial: () => true, isActive: () => true, runInstanceId: () => 'owned-run' },
+            dungeonTurnStore: { phase: () => 'enemy', setCutsceneActive: vi.fn() },
+        });
+        DungeonScene.prototype['registerTutorialSkip'].call(scene);
+        return { scene, player, join: () => { party = true; } };
+    }
+    it('party joining cancels a preparing skip and restores the same captured player before any admission', async () => {
+        const h = setup(), d = dungeon(h);
+        const request = h.service.request(); h.ref.close(true);
+        await vi.waitFor(() => expect(d.player.turnLocked).toBe(true));
+        d.join(); h.events.emit('update'); await request;
+        expect(d.player.turnLocked).toBe(false); expect(d.scene['cutsceneActive']).toBe(false);
+        expect(h.begin).not.toHaveBeenCalled(); expect(h.service.eligible()).toBe(false);
+    });
+    it('retiring the preparing player cannot unlock a replacement player or leave a local terminal wait orphaned', async () => {
+        const h = setup(), d = dungeon(h);
+        const request = h.service.request(); h.ref.close(true);
+        await vi.waitFor(() => expect(d.player.turnLocked).toBe(true));
+        const replacement = { turnLocked: true }; d.scene.player = replacement;
+        h.events.emit('update'); await request;
+        expect(replacement.turnLocked).toBe(true); expect(h.begin).not.toHaveBeenCalled();
+        expect(d.scene.tutorialTerminal.available).toBe(true);
     });
 });
