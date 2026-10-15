@@ -12,7 +12,7 @@ interface FileState {
     state?: number;
     url?: unknown;
     src?: unknown;
-    xhrLoader?: { readyState?: number; status?: number } | null;
+    xhrLoader?: { readyState?: number; status?: number; timeout?: number; responseType?: string } | null;
 }
 interface FileSet { values(): IterableIterator<FileState>; size: number }
 
@@ -21,6 +21,8 @@ export interface ResetLifecycleOwner {
     load?: Events & {
         isLoading?: () => boolean;
         state?: number;
+        imageLoadType?: string;
+        xhr?: { timeout?: number };
         list?: FileSet | null;
         inflight?: FileSet | null;
         queue?: FileSet | null;
@@ -45,7 +47,10 @@ function fileSnapshot(file?: FileState) {
     return {
         key: file.key, type: file.type, state: file.state,
         path: assetPath(file.src ?? file.url),
-        xhr: file.xhrLoader ? { readyState: file.xhrLoader.readyState, status: file.xhrLoader.status } : undefined,
+        xhr: file.xhrLoader ? {
+            readyState: file.xhrLoader.readyState, status: file.xhrLoader.status,
+            timeout: file.xhrLoader.timeout, responseType: file.xhrLoader.responseType,
+        } : undefined,
     };
 }
 function fileSetSnapshot(files?: FileSet | null) {
@@ -95,6 +100,8 @@ export function observeResetLifecycle(
                     cached: cached.slice(0, FILE_CAP), cachedTruncated: Math.max(0, cached.length - FILE_CAP),
                     loader: {
                         state: candidate.load?.state, observedPass: attached.get(candidate)?.pass,
+                        imageLoadType: candidate.load?.imageLoadType,
+                        xhrTimeout: candidate.load?.xhr?.timeout,
                         runningBeforeAttachment: attached.get(candidate)?.existing,
                         list: fileSetSnapshot(candidate.load?.list),
                         inflight: fileSetSnapshot(candidate.load?.inflight),

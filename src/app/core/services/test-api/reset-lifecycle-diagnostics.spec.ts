@@ -101,3 +101,37 @@ it('captures an existing pass, sanitized files, unrelated errors and subsequent 
     observer.record('late');
     expect(retained.snapshot()).toEqual(closed);
 });
+
+it('copies transport mode and actual XHR scalars without reading bodies or settings credentials', () => {
+    const hub = owner('HubWorldScene', true, ['townsfolk']);
+    const xhr = {
+        readyState: 1, status: 0, timeout: 0, responseType: 'blob',
+        get response() { throw new Error('must not read body'); },
+        get responseText() { throw new Error('must not read text'); },
+    };
+    const settings = {
+        timeout: 0,
+        get headers() { throw new Error('must not read headers'); },
+        get password() { throw new Error('must not read credentials'); },
+    };
+    Object.assign(hub.load!, { imageLoadType: 'XHR', xhr: settings,
+        inflight: new Set([{ key: 'Idle_Anim_0285_0000', type: 'image', state: 11,
+            src: 'https://user:secret@assets.test/sprites/0285/0000/Idle-Anim.png?token=secret', xhrLoader: xhr }]),
+    });
+    const retained = new ResetDiagnostics();
+    const observer = observeResetLifecycle(() => [hub], message => retained.receive(message));
+    const first = retained.snapshot()[0];
+    expect(JSON.parse(first.message)).toMatchObject({ owners: [{ loader: {
+        imageLoadType: 'XHR', xhrTimeout: 0,
+        inflight: { files: [{ key: 'Idle_Anim_0285_0000', path: '/sprites/0285/0000/Idle-Anim.png',
+            xhr: { readyState: 1, status: 0, timeout: 0, responseType: 'blob' } }] },
+    } }] });
+    xhr.readyState = 4;
+    xhr.status = 200;
+    xhr.timeout = 123;
+    xhr.responseType = 'text';
+    settings.timeout = 456;
+    expect(retained.snapshot()[0]).toEqual(first);
+    expect(first.message).not.toContain('secret');
+    observer.close();
+});
