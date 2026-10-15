@@ -93,6 +93,9 @@ describe('district asset visit ownership', () => {
         });
         const scene = Object.assign(Object.create(DistrictScene.prototype), {
             events: new Phaser.Events.EventEmitter(), load, queueDistrictAssets: vi.fn(),
+            // This loader-only fixture queues no map JSON. Inspect the actual
+            // empty cache after completion rather than fabricating support readiness.
+            cache: { tilemap: { get: vi.fn(() => undefined) } },
         }) as DistrictScene;
         const ensure = () => (scene as unknown as {
             ensureDistrictAssets(descriptor: typeof SOUTH_DESCRIPTOR): Promise<void>;

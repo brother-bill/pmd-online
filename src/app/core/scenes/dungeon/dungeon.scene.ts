@@ -823,6 +823,16 @@ export class DungeonScene extends BaseScene {
 
     private bossArena?: BossArena;
     private bossBackdrop?: BossArenaBackdrop;
+
+    /** Snapshot the live owner and rendered leader without returning Phaser objects. */
+    bossArenaAmbienceObservation() {
+        const backdrop = this.bossBackdrop?.observation();
+        if (!backdrop) return null;
+        const sprite = this.player?.sprite;
+        const actors = sprite ? [{ name: sprite.name, x: sprite.x, y: sprite.y,
+            scaleX: sprite.scaleX, scaleY: sprite.scaleY, depth: sprite.depth, visible: sprite.visible, crop: null }] : [];
+        return { ...backdrop, actors };
+    }
     /** The Marowak Dojo's symmetric mat while a bout plays (dojo-config). */
     private dojoArena?: DojoArena;
     /**
@@ -4570,6 +4580,7 @@ export class DungeonScene extends BaseScene {
         if (!preserveBossBackdrop) {
             this.bossBackdrop?.destroy();
             this.bossBackdrop = undefined;
+            this.testApi.registerBossArenaAmbienceReader?.(undefined);
         }
         this.closeSparResult();
         this.clearStairsVote();
@@ -10720,6 +10731,7 @@ export class DungeonScene extends BaseScene {
         );
         this.dungeonRenderer.renderTiles(this.bossArena.tiles);
         const backdrop = this.bossBackdrop = new BossArenaBackdrop(this, { sheets: this.sheetLoader });
+        this.testApi.registerBossArenaAmbienceReader?.(() => this.bossArenaAmbienceObservation());
         await backdrop.show(
             def.id,
             this.bossArena,

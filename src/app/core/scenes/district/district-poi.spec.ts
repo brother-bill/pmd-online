@@ -244,6 +244,19 @@ describe('mountDistrictPois', () => {
         expect(props.count()).toBe(0);
     });
 
+    it('keeps independently mounted prop sets separate when an old owner retires', async () => {
+        const log: string[] = [], { scene, sprites } = fakeScene(log);
+        const oldProps = await mountDistrictPois(scene, [WELL], host(log));
+        const newProps = await mountDistrictPois(scene, [{ ...CART, props: [{ sheet: KNOWN_SHEET }] }], host(log));
+        oldProps.destroy(); oldProps.destroy();
+        expect(sprites.slice(0, 2).every(sprite => sprite.destroyed)).toBe(true);
+        expect(sprites[2].destroyed).toBe(false);
+        expect(newProps.count()).toBe(1);
+        expect(sprites[2].depth).toBe(districtPropDepth(sprites[2].y + sprites[2].displayHeight / 2));
+        newProps.destroy();
+        expect(newProps.count()).toBe(0);
+    });
+
     it('draws nothing for a visit that ended during the art load', async () => {
         const log: string[] = [];
         let alive = true;

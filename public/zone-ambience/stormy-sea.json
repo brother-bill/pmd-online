@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "slug": "stormy-sea",
+  "painting": { "width": 480, "height": 392 },
+  "water": [],
+  "biome": "relic"
+}

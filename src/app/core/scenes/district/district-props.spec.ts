@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type Phaser from 'phaser';
+import { DistrictLighting } from './district-lighting';
+import { sceneFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
 import NORTH from '../../../../../public/maps/north.json';
 import SOUTH from '../../../../../public/maps/south.json';
 import MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
 import { readDistrictMap, type DistrictObject, type TiledMapJson } from './district-map';
-import { ambientNpcPlacements, facingFor, objectSheetFor } from './district-props';
+import { ambientNpcPlacements, facingFor, mountMapDecorations, objectSheetFor } from './district-props';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
 import { SOUTH_STATIONS } from './landing-stations';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -473,5 +476,82 @@ describe("The Stadium's marquee (doc 32 §7)", () => {
         const litFraction =
             (LAYOUT.bounds.w * zoom * (LAYOUT.bounds.h * zoom)) / (1600 * 900);
         expect(litFraction).toBeLessThan(0.25);
+    });
+});
+
+
+describe('shared map and point-of-interest prop mounting', () => {
+    const lightingControllers: DistrictLighting[] = [];
+    afterEach(() => {
+        for (const controller of lightingControllers.splice(0)) controller.destroy();
+        vi.restoreAllMocks();
+    });
+    const point = (name: string, x: number, y: number, readableText = false): DistrictObject =>
+        ({ name, x, y, props: { readableText } });
+    function fixture() {
+        const sprites: any[] = [];
+        const scene = { textures: { exists: () => true }, add: { sprite: (x: number, y: number, texture: string, frame: string) => {
+            const sprite = { x, y, texture, frame, displayHeight: y === 10 ? 32 : 48, depth: 0,
+                setDepth: (depth: number) => { sprite.depth = depth; return sprite; },
+                setFrame: vi.fn((value: string) => { sprite.frame = value; return sprite; }),
+                play: vi.fn(), destroy: vi.fn() };
+            sprites.push(sprite); return sprite;
+        } } } as unknown as Phaser.Scene;
+        const loader = { exists: (_category: string, key: string) => ['Stump_Table.None', 'Flowers_Town_1.Flip'].includes(key),
+            ensureLoaded: vi.fn(async () => true), textureKey: (_category: string, key: string) => key,
+            get: () => ({ rows: 1, frames_per_row: 4 }), resolveAnim: () => 'flowers' } as unknown as Parameters<typeof mountMapDecorations>[1];
+        return { scene, loader, sprites };
+    }
+
+    it('supports feet-sorted props without changing the default flat decoration band', async () => {
+        const points = [point('Stump_Table', 12, 10), point('Stump_Table.None', 32, 20)];
+        const sorted = fixture();
+        await mountMapDecorations(sorted.scene, sorted.loader, points, { ySort: true, depth: 999 });
+        expect(sorted.sprites.map(sprite => sprite.depth)).toEqual([districtPropDepth(26), districtPropDepth(44)]);
+        const flat = fixture();
+        await mountMapDecorations(flat.scene, flat.loader, points, { depth: 999 });
+        expect(flat.sprites.map(sprite => sprite.depth)).toEqual([999, 999]);
+        expect(sorted.sprites.map(({ x, y }) => [x, y])).toEqual([[12, 10], [32, 20]]);
+    });
+
+    it('loads one strip, preserves indexed phase and excludes readable text from owned lighting', async () => {
+        const f = fixture();
+        const release = vi.fn();
+        // Exercise the actual scene-owned bridge, rather than spying on a sealed
+        // ESM export. Only the controller's returned registration is supplied.
+        const environment = sceneFixture().scene;
+        Object.assign(f.scene, { game: environment.game, events: environment.events });
+        const controller = DistrictLighting.create(f.scene, { lighting: {} }, {
+            now: () => new Date('2026-10-14T12:00:00Z'),
+            profile: profile => profile, subscribe: () => () => undefined,
+        })!;
+        lightingControllers.push(controller);
+        const lighting = vi.spyOn(controller, 'register').mockReturnValue({ destroy: release, setBaseTint: vi.fn() });
+        const props = await mountMapDecorations(f.scene, f.loader, [point('Flowers_Town_1', 12, 10),
+            point('Flowers_Town_1.Flip', 32, 20, true)], { ySort: true });
+        expect(f.loader.ensureLoaded).toHaveBeenCalledTimes(1);
+        expect(f.loader.ensureLoaded).toHaveBeenCalledWith(f.scene, 'objects', 'Flowers_Town_1.Flip', 6, -1);
+        expect(f.sprites[0].play).toHaveBeenCalledWith({ key: 'flowers', delay: 0 });
+        expect(f.sprites[1].play).toHaveBeenCalledWith({ key: 'flowers', delay: 167 });
+        expect(lighting).toHaveBeenCalledExactlyOnceWith({ sprite: f.sprites[0], kind: 'actor' });
+        props.destroy(); props.destroy();
+        expect(release).toHaveBeenCalledTimes(1);
+        expect(f.sprites.every(sprite => sprite.destroy.mock.calls.length === 1)).toBe(true);
+        expect(props.count()).toBe(0);
+        const reduced = fixture();
+        await mountMapDecorations(reduced.scene, reduced.loader, [point('Flowers_Town_1', 12, 10)], { reducedMotion: true });
+        expect(reduced.sprites[0].play).not.toHaveBeenCalled();
+        expect(reduced.sprites[0].setFrame).toHaveBeenCalledWith('Flowers_Town_1.Flip_000_000.png');
+    });
+
+    it('allocates nothing after the owning visit ends during a held sheet load', async () => {
+        const f = fixture(); let finish!: (ok: boolean) => void;
+        f.loader.ensureLoaded = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+        let alive = true;
+        const mounting = mountMapDecorations(f.scene, f.loader, [point('Stump_Table', 12, 10)],
+            { ySort: true, stillAlive: () => alive });
+        alive = false; finish(true);
+        const props = await mounting;
+        expect(f.sprites).toEqual([]); expect(props.count()).toBe(0);
     });
 });

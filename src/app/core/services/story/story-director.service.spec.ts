@@ -1,3 +1,4 @@
+import { STORY_RECORD_VERSION } from '../../../shared/lib/story/story-record';
 import { TestBed } from '@angular/core/testing';
 import { StoryDirectorService } from './story-director.service';
 import { StoryStateService } from './story-state.service';
@@ -259,7 +260,7 @@ describe('StoryDirectorService (doc 35 §2)', () => {
         const again = await director.status();
         // Derived and idempotent — a second look does not re-stamp.
         expect(again[0].completedAt).toBe(stampedAt);
-        expect((read().story as { v: number }).v).toBe(2);
+        expect((read().story as { v: number }).v).toBe(STORY_RECORD_VERSION);
     });
 
     it('a DLC campaign registered at runtime runs after the main story', async () => {
@@ -340,9 +341,10 @@ describe('StoryStateService campaign state (doc 35 §8)', () => {
         // …and the first real write carries the version forward.
         await storyState.markBeat('act1.bidoof');
         const story = read().story as { v: number; beats: Record<string, boolean> };
-        expect(story.v).toBe(2);
+        expect(story.v).toBe(STORY_RECORD_VERSION);
         expect(story.beats['spine.act1.awakening']).toBe(true);
         expect(story.beats['spine.act1.bidoof']).toBe(true);
+        expect(story.beats['spine.act1.tutorial']).toBe(true);
     });
 
     it('a scoped reset clears that campaign’s scheduling state too', async () => {
