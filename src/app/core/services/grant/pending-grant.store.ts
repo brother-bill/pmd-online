@@ -41,8 +41,8 @@ export class PendingGrantStore {
         source?: string;
     }): Promise<'queued' | 'duplicate' | 'settled'> {
         if (tutorialSkipGrantOwner(grant.id) !== null) {
-            const generation = this.db.saveGeneration, account = this.auth.accountVersion;
-            return (await this.db.withSaveMutation(generation, () => this.auth.accountVersion === account,
+            const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
+            return (await this.db.withSaveMutation(generation, () => this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn,
                 owned => this.enqueueOwned(grant, owned))) ?? 'settled';
         }
         return this.enqueueOwned(grant, () => true);
@@ -153,8 +153,8 @@ export class PendingGrantStore {
      */
     async settle(id: string, outcome: PmdGrantOutcome, owned: () => boolean = () => true): Promise<boolean> {
         const reserved = tutorialSkipGrantOwner(id) !== null;
-        const generation = this.db.saveGeneration, account = this.auth.accountVersion;
-        const active = () => !reserved || (owned() && this.db.saveGeneration === generation && this.auth.accountVersion === account);
+        const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
+        const active = () => !reserved || (owned() && this.db.saveGeneration === generation && this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn);
         if ((reserved && !(await this.db.tutorialSkipGrantDeliverable(id))) || !active()) return false;
         const collections = await this.db.collections();
         const doc = await collections.pmdPendingGrants.findOne(id).exec();

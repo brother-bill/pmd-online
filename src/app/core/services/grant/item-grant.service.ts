@@ -116,11 +116,11 @@ export class ItemGrantService {
      * allows the interruption, ask them to make room).
      */
     grant(request: GrantRequest): Promise<GrantResult> {
-        const generation = this.db.saveGeneration, account = this.auth.accountVersion;
-        const key = tutorialSkipGrantOwner(request.id) === null ? request.id : `${generation}:${account}:${request.id}`;
+        const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
+        const key = tutorialSkipGrantOwner(request.id) === null ? request.id : `${generation}:${account}:${signedIn}:${request.id}`;
         const running = this.inFlight.get(key);
         if (running) return running;
-        const active = () => this.auth.accountVersion === account && this.db.saveGeneration === generation;
+        const active = () => this.auth.accountVersion === account && this.db.saveGeneration === generation && this.auth.isSignedIn() === signedIn;
         const started = this.run(request, generation, active).finally(() => this.inFlight.delete(key));
         this.inFlight.set(key, started);
         return started;
@@ -178,8 +178,8 @@ export class ItemGrantService {
      */
     private async resolveHomeless(): Promise<void> {
         if (this.asking) return;
-        const generation = this.db.saveGeneration, account = this.auth.accountVersion;
-        const active = () => this.db.saveGeneration === generation && this.auth.accountVersion === account;
+        const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
+        const active = () => this.db.saveGeneration === generation && this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn;
         const homeless = await this.store.queued();
         if (homeless.length === 0) return;
 
