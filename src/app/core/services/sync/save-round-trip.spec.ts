@@ -72,11 +72,13 @@ class FakeDatabaseService {
     readonly withSaveMutation = DatabaseService.prototype.withSaveMutation;
     readonly replaceSave = DatabaseService.prototype.replaceSave;
     readonly clearRunState = DatabaseService.prototype.clearRunState;
+    readonly clearTutorialSkipGrants = DatabaseService.prototype.clearTutorialSkipGrants;
     readonly ready = Promise.resolve();
 
     readonly store: Record<string, FakeCollection> = {
         pmdProfile: new FakeCollection('id'),
         pmdRunState: new FakeCollection('id'),
+        pmdPendingGrants: new FakeCollection('id'),
         pmdRoster: new FakeCollection('id'),
         pmdBag: new FakeCollection('itemId'),
         pmdStorage: new FakeCollection('itemId'),
@@ -157,16 +159,27 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
         });
     }
 
-    it('retains empty pending-credit receipts and monetary flags through canonical export/import', async () => {
+    it('round-trips positive collapse credits and monetary flags while keeping zero recovery rows and skip receipts local', async () => {
         await seedStoriedProfile();
         await save.setStoryFlag('collapse.penalty.frozen-a', true);
-        await db.store['pmdStorage'].insert({ itemId: 'oran_berry', qty: 0, lockedQty: 0, collapseReceipts: { 'frozen-a': true } });
+        await db.store['pmdStorage'].insert({ itemId: 'oran_berry', qty: 0, lockedQty: 0,
+            collapseReceipts: { 'frozen-a': true }, tutorialSkipReceipts: { 'local-skip': true } });
+        await db.store['pmdStorage'].insert({ itemId: 'reviver_seed', qty: 2, collapseReceipts: { 'frozen-b': true }, tutorialSkipReceipts: { 'local-skip': true } });
+        await db.store['pmdBag'].insert({ itemId: 'joy_seed', qty: 0, tutorialSkipReceipts: { 'local-skip': true } });
+        await db.store['pmdBag'].insert({ itemId: 'oran_berry', qty: 1, tutorialSkipReceipts: { 'local-skip': true } });
+        await save.normalizeStorageOverflow();
         const pushed = await sync.buildSaveBlob();
         const wire = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(pushed)));
-        expect(wire.storage[0].collapseReceipts).toEqual({ 'frozen-a': true });
+        expect(wire.storage).toEqual([{ itemId: 'reviver_seed', qty: 2, lockedQty: 0, collapseReceipts: { 'frozen-b': true } }]);
+        expect('pmdRunState' in wire).toBe(false);
+        expect(JSON.stringify(wire)).not.toContain('tutorialSkipReceipts');
+        expect(wire.bag).toEqual([{ itemId: 'oran_berry', qty: 1 }]);
+        // Projection does not delete the local zero-row recovery authority.
+        expect((await db.store['pmdStorage'].findOne('oran_berry').exec())?.toJSON()).toMatchObject({ qty: 0, collapseReceipts: { 'frozen-a': true }, tutorialSkipReceipts: { 'local-skip': true } });
         await save.importBlob(wire);
-        expect(await save.getStorage()).toEqual([{ itemId: 'oran_berry', qty: 0, lockedQty: 0, collapseReceipts: { 'frozen-a': true } }]);
+        expect(await save.getStorage()).toEqual(wire.storage);
         expect(await save.getStoryFlag('collapse.penalty.frozen-a')).toBe(true);
+        expect(await db.store['pmdStorage'].findOne('oran_berry').exec()).toBeNull();
     });
 
     it('stamps the v2 schema version on the blob', async () => {

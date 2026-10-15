@@ -1,5 +1,6 @@
+import { PmdAuthService } from '../auth/pmd-auth.service';
 import { Injectable, inject } from '@angular/core';
-import { DatabaseService, type PmdGrantOutcome, type PmdPendingGrant } from '../database/database.service';
+import { DatabaseService, tutorialSkipGrantOwner, type PmdGrantOutcome, type PmdPendingGrant } from '../database/database.service';
 
 /**
  * The owed-grant ledger (pmdPendingGrants) and nothing else.
@@ -18,6 +19,7 @@ import { DatabaseService, type PmdGrantOutcome, type PmdPendingGrant } from '../
 @Injectable({ providedIn: 'root' })
 export class PendingGrantStore {
     private readonly db = inject(DatabaseService);
+    private readonly auth = inject(PmdAuthService);
 
     /** Settled rows kept as tombstones; older ones are pruned on settle. */
     static readonly TOMBSTONE_LIMIT = 64;
@@ -38,10 +40,23 @@ export class PendingGrantStore {
         qty?: number;
         source?: string;
     }): Promise<'queued' | 'duplicate' | 'settled'> {
+        if (tutorialSkipGrantOwner(grant.id) !== null) {
+            const generation = this.db.saveGeneration, account = this.auth.accountVersion;
+            return (await this.db.withSaveMutation(generation, () => this.auth.accountVersion === account,
+                owned => this.enqueueOwned(grant, owned))) ?? 'settled';
+        }
+        return this.enqueueOwned(grant, () => true);
+    }
+
+    /** Internal producer already holds the save queue; do not nest admission. */
+    async enqueueOwned(grant: { id: string; itemId: string; qty?: number; source?: string }, owned: () => boolean): Promise<'queued' | 'duplicate' | 'settled'> {
         const qty = Math.max(1, Math.floor(grant.qty ?? 1));
         const collections = await this.db.collections();
         const existing = await collections.pmdPendingGrants.findOne(grant.id).exec();
+        if (!owned()) return 'settled';
         if (existing) return existing.status === 'settled' ? 'settled' : 'duplicate';
+        if (tutorialSkipGrantOwner(grant.id) !== null && !(await this.db.tutorialSkipGrantCanEnqueue({ ...grant, qty }))) return 'settled';
+        if (!owned()) return 'settled';
         const row: PmdPendingGrant = {
             id: grant.id,
             itemId: grant.itemId,
@@ -75,7 +90,9 @@ export class PendingGrantStore {
         const docs = await collections.pmdPendingGrants
             .find({ selector: { status: { $in: ['queued', 'delivering'] } } })
             .exec();
-        return docs
+        const admitted = await Promise.all(docs.map(async doc =>
+            tutorialSkipGrantOwner(doc.id) === null || await this.db.tutorialSkipGrantDeliverable(doc.id) ? doc : null));
+        return admitted.filter(doc => doc !== null)
             .map(d => d.toJSON() as PmdPendingGrant)
             .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
     }
@@ -107,9 +124,16 @@ export class PendingGrantStore {
         destination: 'bag' | 'storage',
         expectQty: number,
     ): Promise<boolean> {
+        if (tutorialSkipGrantOwner(id) !== null && !(await this.db.tutorialSkipGrantDeliverable(id))) return false;
         const collections = await this.db.collections();
         const doc = await collections.pmdPendingGrants.findOne(id).exec();
         if (!doc || doc.status !== 'queued') return false;
+        if (tutorialSkipGrantOwner(id) !== null) {
+            // Pin one side even if two recovery instances read queued together.
+            const updated = await doc.incrementalModify(current => current.status === 'queued'
+                ? { ...current, status: 'delivering', outcome: destination, expectQty } : current);
+            return updated.status === 'delivering';
+        }
         await doc.incrementalPatch({ status: 'delivering', outcome: destination, expectQty });
         return true;
     }
@@ -127,15 +151,26 @@ export class PendingGrantStore {
      * settled — that return is the exactly-once gate every caller checks
      * before it credits, so two racing deliveries can only pay one.
      */
-    async settle(id: string, outcome: PmdGrantOutcome): Promise<boolean> {
+    async settle(id: string, outcome: PmdGrantOutcome, owned: () => boolean = () => true): Promise<boolean> {
+        const reserved = tutorialSkipGrantOwner(id) !== null;
+        const generation = this.db.saveGeneration, account = this.auth.accountVersion;
+        const active = () => !reserved || (owned() && this.db.saveGeneration === generation && this.auth.accountVersion === account);
+        if ((reserved && !(await this.db.tutorialSkipGrantDeliverable(id))) || !active()) return false;
         const collections = await this.db.collections();
         const doc = await collections.pmdPendingGrants.findOne(id).exec();
-        if (!doc || (doc.status !== 'queued' && doc.status !== 'delivering')) return false;
-        await doc.incrementalPatch({
-            status: 'settled',
-            outcome,
-            settledAt: new Date().toISOString(),
-        });
+        if (!active() || !doc || (doc.status !== 'queued' && doc.status !== 'delivering')) return false;
+        if (reserved) {
+            let settled = false;
+            // No nested Database queue: the delivery caller may own it already.
+            // Recheck the captured owner INSIDE the actual RxDB row mutation.
+            await doc.incrementalModify(current => {
+                settled = active() && (current.status === 'queued' || current.status === 'delivering');
+                return settled ? { ...current, status: 'settled', outcome, settledAt: new Date().toISOString() } : current;
+            });
+            if (!settled) return false;
+        } else {
+            await doc.incrementalPatch({ status: 'settled', outcome, settledAt: new Date().toISOString() });
+        }
         await this.prune();
         return true;
     }
