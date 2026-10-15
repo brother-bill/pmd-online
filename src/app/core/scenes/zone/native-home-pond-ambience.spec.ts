@@ -84,7 +84,7 @@ for (const zone of ZONES) describe(`${zone.slug} genuine native pond masks`, () 
         expect(regions).toHaveLength(zone.regions);
         expect(spec.water.every(region => region.kind === 'still' && region.shoreFoam === false)).toBe(true);
         expect(spec.water.every(region => region.kind === 'still' && region.opacity ===
-            (zone.slug === 'turtleshell-pond' ? 0.22 : undefined))).toBe(true);
+            (zone.slug === 'turtleshell-pond' ? 0.22 : 0.14))).toBe(true);
         expect(parseZoneAmbienceSpec(zone.sidecar, zone.slug, { width: zone.width + 1, height: zone.height })).toBeNull();
         expect(parseZoneAmbienceSpec(zone.sidecar, 'wrong-zone', image)).toBeNull();
     });
@@ -189,6 +189,7 @@ for (const zone of ZONES) describe(`${zone.slug} genuine native pond masks`, () 
         }
         expect(outside, 'composited pixels that darken, recolour or exceed the translucent lift').toBe(0);
         expect(worst, 'the shimmer is visible at all').toBeGreaterThan(1);
+        expect(worst, 'quiet native pond shimmer stays within eight RGB levels').toBeLessThanOrEqual(8);
     });
 
     it('mounts all actual atlases, freezes live motion, suspends and releases owned resources', async () => {

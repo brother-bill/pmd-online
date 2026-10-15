@@ -503,6 +503,42 @@ describe('tutorial plot handoff ownership — actual saved profile', () => {
         expect(db.collections.pmdUnlockLedger.rows.filter(row => row['kind'] === 'home-tier')).toHaveLength(1);
     });
 
+    it('does not revive a no-callback grant when reset retires its queued native-home write', async () => {
+        const { save, deeds, db } = realSetup();
+        const write = save.updateHomeIfOwned.bind(save);
+        const find = db.collections.pmdHome.findOne.bind(db.collections.pmdHome);
+        let holdNextRead = false;
+        let release!: () => void;
+        let entered!: () => void;
+        const held = new Promise<void>(resolve => { release = resolve; });
+        const started = new Promise<void>(resolve => { entered = resolve; });
+        vi.spyOn(save, 'updateHomeIfOwned').mockImplementation((...args) => {
+            holdNextRead = true;
+            return write(...args);
+        });
+        vi.spyOn(db.collections.pmdHome, 'findOne').mockImplementation(id => {
+            const query = find(id);
+            return { exec: async () => {
+                const document = await query.exec();
+                if (holdNextRead) {
+                    holdNextRead = false;
+                    entered();
+                    await held;
+                }
+                return document;
+            } };
+        });
+        const granting = deeds.grantPlot();
+        await started;
+        const generation = db.service.saveGeneration;
+        await save.resetSave();
+        expect(db.service.saveGeneration).toBe(generation + 1);
+        release();
+        await granting;
+        expect(db.collections.pmdHome.rows).toEqual([]);
+        expect(db.collections.pmdUnlockLedger.rows).toEqual([]);
+    });
+
     it('keeps a ground chosen while the grant is in flight, and still stamps the tier', async () => {
         // The free deed pick can land between the grant's home read and its
         // write. The player's choice wins; the campsite still arrives, so the

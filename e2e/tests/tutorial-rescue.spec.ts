@@ -8,8 +8,8 @@ import type { Page } from '@playwright/test';
 
 
 /**
- * Advance one line through the Continue that renders it, then wait for a
- * rendered line change, not the previous line's retained ready class.
+ * Use the current Continue to finish its typewriter, then acknowledge that
+ * same rendered line. Observe its replacement or the next typing generation.
  *
  * A prompt line's typing replaces Continue with its replies. A locator would
  * then wait for some later dialog's Continue, and Enter on a visible choice
@@ -27,10 +27,10 @@ async function advanceReadyLine(page: Page): Promise<void> {
             const box = document.querySelector('app-story-text-dialog');
             if (!box) return 'waiting';
             if (box.querySelector('.choice-option')) return 'choice';
-            return box.querySelector('button.advance-hint.ready') ? 'ready' : 'waiting';
+            return box.querySelector('button.advance-hint') ? 'input' : 'waiting';
         }, scene);
         if (state === 'scene' || state === 'choice') return;
-        if (state === 'ready') break;
+        if (state === 'input') break;
         await nextFrame(page);
     }
     const owner = await page.evaluateHandle(() => {
@@ -52,21 +52,37 @@ async function advanceReadyLine(page: Page): Promise<void> {
     });
     try {
         expect((await state()).before).not.toBeNull();
+        const pressOwned = async () => {
+            try {
+                // An ElementHandle never retargets a later Continue.
+                await button!.press('Enter');
+            } catch (error) {
+                // A replacement can detach it during focus; that is progression.
+                if (error instanceof Error && /not attached to the DOM/i.test(error.message) &&
+                    (await state()).progressed) return;
+                throw error;
+            }
+        };
+        const first = await state();
+        if (first.progressed) return;
+        if (!first.ready) {
+            // The product's first interaction completes the crawl. If typing
+            // completed just before the key arrived, progression owns the result.
+            await pressOwned();
+            await expect.poll(async () => {
+                const current = await state();
+                return current.progressed || current.ready;
+            }).toBe(true);
+        }
+        if ((await state()).progressed) return;
+        expect((await state()).ready).toBe(true);
+        await pressOwned();
         await expect.poll(async () => {
             const current = await state();
-            return current.progressed || current.ready;
+            // Consecutive identical lines can reuse every DOM node and text;
+            // a ready line restarting its typewriter is a new generation too.
+            return current.progressed || !current.ready;
         }).toBe(true);
-        if ((await state()).progressed) return;
-        try {
-            // An ElementHandle never retargets a later Continue.
-            await button!.press('Enter');
-        } catch (error) {
-            // A replacement can detach it during focus; that is progression.
-            if (error instanceof Error && /not attached to the DOM/i.test(error.message) &&
-                (await state()).progressed) return;
-            throw error;
-        }
-        await expect.poll(async () => (await state()).progressed).toBe(true);
     } finally {
         await buttonHandle.dispose();
         await owner.dispose();

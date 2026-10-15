@@ -152,10 +152,11 @@ export class HomeDeedsService {
                 owned,
                 current => current.tier === undefined && current.terrain === undefined,
             );
-            // Landed, or a tier got there first, or (with an owner) the visit
-            // ended: done. Otherwise a ground was chosen while this grant was
+            // A null result means the save/account ownership retired, even
+            // without a caller callback. Never fall back into the replacement
+            // save. Otherwise a ground was chosen while this grant was
             // in flight — that choice is the player's, so stamp the tier alone.
-            if (after === null ? isActive !== undefined : after.tier !== undefined) return;
+            if (after === null || after.tier !== undefined) return;
         }
         if (isActive) await this.save.updateHomeIfOwned(patch, owned, current => current.tier === undefined);
         else await this.save.updateHome(patch);
