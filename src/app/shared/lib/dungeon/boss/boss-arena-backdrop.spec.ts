@@ -66,6 +66,63 @@ describe('boss arena backdrop', () => {
         h.backdrop.destroy();
     });
 
+    it('tracks duplicate-named live objects across display-list reordering without exposing identity handles', async () => {
+        vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+        const h = harness();
+        await h.backdrop.show('mt-blaze', arena, h.roots, url, false);
+        const first = { name: 'mt-blaze:biome:shared', x: 122, y: 144, scaleX: 1, scaleY: 1,
+            depth: -0.5, visible: true, _crop: { x: 0, y: 0, width: 3, height: 3 } };
+        const second = { ...first, x: 188, _crop: { ...first._crop } };
+        h.children.push(first, second);
+        try {
+            const before = h.backdrop.observation();
+            const firstId = before.objects[1].objectId;
+            const secondId = before.objects[2].objectId;
+            expect(Number.isSafeInteger(before.ownerId)).toBe(true);
+            expect(Number.isSafeInteger(before.generation)).toBe(true);
+            expect(Number.isSafeInteger(firstId)).toBe(true);
+            expect(firstId).not.toBe(secondId);
+            h.children.reverse();
+            first.x = 136;
+            const after = h.backdrop.observation();
+            expect(after).toMatchObject({ ownerId: before.ownerId, generation: before.generation });
+            expect(after.objects[1]).toMatchObject({ objectId: secondId, x: 188 });
+            expect(after.objects[2]).toMatchObject({ objectId: firstId, x: 136 });
+            (after.objects[2] as { objectId: number }).objectId = 999;
+            (after.objects[2].crop as { x: number }).x = 999;
+            expect(h.backdrop.observation().objects[2]).toMatchObject({ objectId: firstId, crop: { x: 0 } });
+        } finally { h.backdrop.destroy(); vi.unstubAllGlobals(); }
+    });
+
+    it('keeps owner identity through replacement, advances its actual generation and never reuses object ids', async () => {
+        vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+        const h = harness(), other = harness();
+        try {
+            const empty = h.backdrop.observation();
+            expect(other.backdrop.observation().ownerId).not.toBe(empty.ownerId);
+            await h.backdrop.show('mt-blaze', arena, h.roots, url, false);
+            const effect = { name: 'mt-blaze:biome:shared', x: 122, y: 144, scaleX: 1, scaleY: 1,
+                depth: -0.5, visible: true };
+            h.children.push(effect);
+            const before = h.backdrop.observation();
+            expect(before.generation).toBe(empty.generation + 1);
+            const oldId = before.objects[1].objectId;
+            h.children.splice(0);
+            await h.backdrop.show('mt-blaze', arena, h.roots, url, false);
+            h.children.push({ ...effect });
+            const replacement = h.backdrop.observation();
+            expect(replacement.ownerId).toBe(before.ownerId);
+            expect(replacement.generation).toBe(before.generation + 1);
+            expect(replacement.objects[1].objectId).toBeGreaterThan(oldId);
+            h.backdrop.destroy();
+            const retired = h.backdrop.observation();
+            expect(retired).toMatchObject({ ownerId: empty.ownerId, generation: replacement.generation + 1,
+                state: 'destroyed', objects: [] });
+            h.backdrop.destroy();
+            expect(h.backdrop.observation().generation).toBe(retired.generation);
+        } finally { h.backdrop.destroy(); other.backdrop.destroy(); vi.unstubAllGlobals(); }
+    });
+
     it('preserves the room crop when an exact-delay paged frame changes', async () => {
         const row = ZONE_REGISTRY.find(entry => entry.slug === 'mt-blaze')!;
         const paged = { frameW: 536, frameH: 480, count: 2,
