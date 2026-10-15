@@ -1,0 +1,1504 @@
+{
+  "format_version": 1,
+  "ticket": 2020,
+  "prepared_on": "2026-10-15",
+  "status": "unapproved_preparation_only",
+  "baseline_commit": "aeddfc9ab608e38d2e0e31a2862f19e155e4c37a",
+  "dispatch_head": "aeddfc9ab608e38d2e0e31a2862f19e155e4c37a",
+  "source_drift": [],
+  "authorization": {
+    "architecture_selected": false,
+    "generation": false,
+    "reference_submission": false,
+    "spending": false,
+    "art_acceptance": false,
+    "publication": false,
+    "runtime_implementation": false,
+    "deployment": false
+  },
+  "evidence": [
+    {
+      "path": "src/app/shared/config/house-registry.ts",
+      "sha256": "1f146bd4ff8bf15fb7fba9ff5b0a4d300fddb8c718c553f050388864f277b806"
+    },
+    {
+      "path": "src/app/shared/config/starter-home.config.ts",
+      "sha256": "e6843603f636d7fc08d2fa829e640d639d08599a55eb148b58042785a3da9426"
+    },
+    {
+      "path": "src/app/shared/config/starter-home.config.spec.ts",
+      "sha256": "9794de66005db255a8d6d4caec090e5ebecdb230236c844a0b8ff9a26dfaff87"
+    },
+    {
+      "path": "src/app/shared/config/terrain-registry.ts",
+      "sha256": "b6ea727fdcd41337ee2a756e1d7a88b5efb84afd1d13773e0646379d72b379e6"
+    },
+    {
+      "path": "src/app/shared/config/partner-registry.ts",
+      "sha256": "de6fa0a0a5bd0c892fc544f414e4cdcdb38bf234bcdb86f9baabe03491c03fe7"
+    },
+    {
+      "path": "src/app/shared/config/friend-areas.config.ts",
+      "sha256": "da62c7f9745cbc306c6b5fc15b8250e516948e688cf19597738bb5f727140be6"
+    },
+    {
+      "path": "src/app/shared/config/zone-registry.ts",
+      "sha256": "91efda76beb69adb728d83c50a1462c6653436930d9e42ce536a06161167a3c3"
+    },
+    {
+      "path": "src/app/shared/config/zone-registry.generated.ts",
+      "sha256": "7473af2986a0864510a475a2794094e8ca8002e249639f1883c817e121459e59"
+    },
+    {
+      "path": "src/app/core/services/home/home-terrain.service.ts",
+      "sha256": "731be89e6e2d71e88090e596866aa29104dbcbc87b7de9756ce611386cb58147"
+    },
+    {
+      "path": "src/app/core/services/home/home-deeds.service.ts",
+      "sha256": "cc33fa8734dc5781558b4d6e84b4d6783e781e9a1abb5c0eb4b1a05a8c447dd2"
+    },
+    {
+      "path": "src/app/core/services/home/home.service.ts",
+      "sha256": "351f02e8056e9baa378f3d15d84dba3d6a0d569576a6a9b3ee44f1fc2e1b2609"
+    },
+    {
+      "path": "src/app/shared/lib/home/home-snapshot.ts",
+      "sha256": "dab07fcfe4f3a00bb5dcec2046bcf6ff3b3fece00d01ac78a8d744ceba5f13d6"
+    },
+    {
+      "path": "../../libs/pmd-contracts/src/home.ts",
+      "sha256": "d184dfcf7ef129dd1bb631a2c3ec4f24ade9e93e57c126ddf9c349bc50907eb9"
+    },
+    {
+      "path": "docs/design/56-home-look.md",
+      "sha256": "2e4f4cf084c82fcd75e430100b9e7ab49ba13adbbaddc72ea4a3dbe87c843447"
+    },
+    {
+      "path": "docs/art/house-redraw-2015/brief.md",
+      "sha256": "ab9a75a98bc3fa30fa6fd7cf6ac033803ba73b34572be3450d1d2c3ddf47dbc9"
+    },
+    {
+      "path": "docs/art/house-redraw-2015/budget.json",
+      "sha256": "013bab24bcad394c323854e156a1b4b6968711f1748f1da7910b9c05fbbf58d4"
+    },
+    {
+      "path": "docs/art/house-redraw-2015/references/README.md",
+      "sha256": "b2d2c722837ac239d0a9de1fb4b91143e99f7ce8ee29f8af5a9a92e042b21f79"
+    },
+    {
+      "path": "docs/art/house-redraw-2015/references/checksums.json",
+      "sha256": "c1a7ed440bb09933a2a6598858a4b9a4383d12ed563a51a53a2a2b8acf911f33"
+    },
+    {
+      "path": "docs/art/house-redraw-2015/references/proposed-sheets.json",
+      "sha256": "9a0788e3a9f431184941c72e814e8e18e05b7708acbadfbe454a27bf93a6e08a"
+    },
+    {
+      "path": "src/testing/fixtures/objects-manifest.json",
+      "sha256": "639f1622e32119a4cc6d9cf56863c7e838210242d89bace2dd3cab284d874b21"
+    }
+  ],
+  "geometry": {
+    "starter_tents": {
+      "native_frame_px": [
+        120,
+        120
+      ],
+      "display_px": [
+        80,
+        80
+      ],
+      "footprint_cells": [
+        3,
+        2
+      ],
+      "style": "tent",
+      "min_tier": 0
+    },
+    "plain_tent": {
+      "sheet": "Tent.Flip",
+      "native_frame_px": [
+        80,
+        80
+      ],
+      "display_px": [
+        80,
+        80
+      ],
+      "footprint_cells": [
+        3,
+        2
+      ]
+    },
+    "house": {
+      "native_frame_px": [
+        112,
+        112
+      ],
+      "display_px": [
+        112,
+        112
+      ],
+      "footprint_cells": [
+        5,
+        3
+      ],
+      "door_anchor_canvas_boundary_px": [
+        56,
+        112
+      ],
+      "origin": [
+        0.5,
+        1
+      ],
+      "style": "house",
+      "min_tier": 1
+    },
+    "dome": {
+      "display_px": [
+        112,
+        112
+      ],
+      "footprint_cells": [
+        5,
+        3
+      ],
+      "min_tier": 2,
+      "style": "dome",
+      "awaiting_art": true
+    },
+    "hut": {
+      "display_px": [
+        128,
+        144
+      ],
+      "footprint_cells": [
+        5,
+        3
+      ],
+      "min_tier": 3,
+      "style": "hut",
+      "awaiting_art": true
+    }
+  },
+  "starters": [
+    {
+      "theme": "bulbasaur",
+      "species_line": [
+        "Bulbasaur",
+        "Ivysaur",
+        "Venusaur"
+      ],
+      "tent_id": "tent_bulbasaur",
+      "sheet": "Tent_Bulbasaur.None",
+      "tier1_starter_proposal": "hero_bulbasaur"
+    },
+    {
+      "theme": "charmander",
+      "species_line": [
+        "Charmander",
+        "Charmeleon",
+        "Charizard"
+      ],
+      "tent_id": "tent_charmander",
+      "sheet": "Tent_Charmander.None",
+      "tier1_starter_proposal": "hero_charmander"
+    },
+    {
+      "theme": "squirtle",
+      "species_line": [
+        "Squirtle",
+        "Wartortle",
+        "Blastoise"
+      ],
+      "tent_id": "tent_squirtle",
+      "sheet": "Tent_Squirtle.None",
+      "tier1_starter_proposal": "hero_squirtle"
+    },
+    {
+      "theme": "pikachu",
+      "species_line": [
+        "Pichu",
+        "Pikachu",
+        "Raichu"
+      ],
+      "tent_id": "tent_pikachu",
+      "sheet": "Tent_Pikachu.None",
+      "tier1_starter_proposal": "hero_pikachu"
+    },
+    {
+      "theme": "chikorita",
+      "species_line": [
+        "Chikorita",
+        "Bayleef",
+        "Meganium"
+      ],
+      "tent_id": "tent_chikorita",
+      "sheet": "Tent_Chikorita.None",
+      "tier1_starter_proposal": "hero_chikorita"
+    },
+    {
+      "theme": "cyndaquil",
+      "species_line": [
+        "Cyndaquil",
+        "Quilava",
+        "Typhlosion"
+      ],
+      "tent_id": "tent_cyndaquil",
+      "sheet": "Tent_Cyndaquil.None",
+      "tier1_starter_proposal": "hero_cyndaquil"
+    },
+    {
+      "theme": "totodile",
+      "species_line": [
+        "Totodile",
+        "Croconaw",
+        "Feraligatr"
+      ],
+      "tent_id": "tent_totodile",
+      "sheet": "Tent_Totodile.None",
+      "tier1_starter_proposal": "hero_totodile"
+    },
+    {
+      "theme": "treecko",
+      "species_line": [
+        "Treecko",
+        "Grovyle",
+        "Sceptile"
+      ],
+      "tent_id": "tent_treecko",
+      "sheet": "Tent_Treecko.None",
+      "tier1_starter_proposal": "hero_treecko"
+    },
+    {
+      "theme": "torchic",
+      "species_line": [
+        "Torchic",
+        "Combusken",
+        "Blaziken"
+      ],
+      "tent_id": "tent_torchic",
+      "sheet": "Tent_Torchic.None",
+      "tier1_starter_proposal": "hero_torchic"
+    },
+    {
+      "theme": "mudkip",
+      "species_line": [
+        "Mudkip",
+        "Marshtomp",
+        "Swampert"
+      ],
+      "tent_id": "tent_mudkip",
+      "sheet": "Tent_Mudkip.None",
+      "tier1_starter_proposal": "hero_mudkip"
+    },
+    {
+      "theme": "turtwig",
+      "species_line": [
+        "Turtwig",
+        "Grotle",
+        "Torterra"
+      ],
+      "tent_id": "tent_turtwig",
+      "sheet": "Tent_Turtwig.None",
+      "tier1_starter_proposal": "hero_turtwig"
+    },
+    {
+      "theme": "chimchar",
+      "species_line": [
+        "Chimchar",
+        "Monferno",
+        "Infernape"
+      ],
+      "tent_id": "tent_chimchar",
+      "sheet": "Tent_Chimchar.None",
+      "tier1_starter_proposal": "hero_chimchar"
+    },
+    {
+      "theme": "piplup",
+      "species_line": [
+        "Piplup",
+        "Prinplup",
+        "Empoleon"
+      ],
+      "tent_id": "tent_piplup",
+      "sheet": "Tent_Piplup.None",
+      "tier1_starter_proposal": "hero_piplup"
+    },
+    {
+      "theme": "shinx",
+      "species_line": [
+        "Shinx",
+        "Luxio",
+        "Luxray"
+      ],
+      "tent_id": "tent_shinx",
+      "sheet": "Tent_Shinx.None",
+      "tier1_starter_proposal": "hero_shinx"
+    },
+    {
+      "theme": "riolu",
+      "species_line": [
+        "Riolu",
+        "Lucario"
+      ],
+      "tent_id": "tent_riolu",
+      "sheet": "Tent_Riolu.None",
+      "tier1_starter_proposal": "hero_riolu"
+    },
+    {
+      "theme": "phanpy",
+      "species_line": [
+        "Phanpy",
+        "Donphan"
+      ],
+      "tent_id": "tent_phanpy",
+      "sheet": "Tent_Phanpy.None",
+      "tier1_starter_proposal": "hero_phanpy"
+    }
+  ],
+  "partners": [
+    {
+      "species": "Bulbasaur",
+      "initial_zone": "beau-plains",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Charmander",
+      "initial_zone": "mt-cleft",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Squirtle",
+      "initial_zone": "turtleshell-pond",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Pikachu",
+      "initial_zone": "energetic-forest",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Vulpix",
+      "initial_zone": "darkness-ridge",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Meowth",
+      "initial_zone": "energetic-forest",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Psyduck",
+      "initial_zone": "turtleshell-pond",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Machop",
+      "initial_zone": "mt-discipline",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Cubone",
+      "initial_zone": "mt-deepgreen",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Eevee",
+      "initial_zone": "transform-forest",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Chikorita",
+      "initial_zone": "beau-plains",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Cyndaquil",
+      "initial_zone": "scorched-plains",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Totodile",
+      "initial_zone": "rub-a-dub-river",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Treecko",
+      "initial_zone": "overgrown-forest",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Torchic",
+      "initial_zone": "scorched-plains",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Mudkip",
+      "initial_zone": "peanut-swamp",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Skitty",
+      "initial_zone": "energetic-forest",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Turtwig",
+      "initial_zone": "beau-plains",
+      "basis": "own_primary_type_fallback",
+      "fallback_type": "Grass"
+    },
+    {
+      "species": "Chimchar",
+      "initial_zone": "scorched-plains",
+      "basis": "own_primary_type_fallback",
+      "fallback_type": "Fire"
+    },
+    {
+      "species": "Piplup",
+      "initial_zone": "turtleshell-pond",
+      "basis": "own_primary_type_fallback",
+      "fallback_type": "Water"
+    },
+    {
+      "species": "Munchlax",
+      "initial_zone": "energetic-forest",
+      "basis": "own_primary_type_fallback",
+      "fallback_type": "Normal"
+    },
+    {
+      "species": "Riolu",
+      "initial_zone": "mt-discipline",
+      "basis": "own_primary_type_fallback",
+      "fallback_type": "Fighting"
+    },
+    {
+      "species": "Shinx",
+      "initial_zone": "energetic-forest",
+      "basis": "own_primary_type_fallback",
+      "fallback_type": "Electric"
+    },
+    {
+      "species": "Phanpy",
+      "initial_zone": "safari",
+      "basis": "own_rt_row",
+      "fallback_type": null
+    },
+    {
+      "species": "Snivy",
+      "initial_zone": "beau-plains",
+      "basis": "own_primary_type_fallback",
+      "fallback_type": "Grass"
+    },
+    {
+      "species": "Tepig",
+      "initial_zone": "scorched-plains",
+      "basis": "own_primary_type_fallback",
+      "fallback_type": "Fire"
+    },
+    {
+      "species": "Oshawott",
+      "initial_zone": "turtleshell-pond",
+      "basis": "own_primary_type_fallback",
+      "fallback_type": "Water"
+    },
+    {
+      "species": "Axew",
+      "initial_zone": "dragon-cave",
+      "basis": "own_primary_type_fallback",
+      "fallback_type": "Dragon"
+    },
+    {
+      "species": "Fennekin",
+      "initial_zone": "scorched-plains",
+      "basis": "own_primary_type_fallback",
+      "fallback_type": "Fire"
+    },
+    {
+      "species": "Froakie",
+      "initial_zone": "turtleshell-pond",
+      "basis": "own_primary_type_fallback",
+      "fallback_type": "Water"
+    }
+  ],
+  "home_zones": [
+    {
+      "id": "safari",
+      "map": "public/maps/zone-safari.json",
+      "door_point_px": {
+        "x": 270,
+        "y": 214
+      },
+      "appearance_proposal": "zone_safari",
+      "initial_partners": [
+        "Phanpy"
+      ],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "beau-plains",
+      "map": "public/maps/zone-beau-plains.json",
+      "door_point_px": {
+        "x": 240,
+        "y": 264
+      },
+      "appearance_proposal": "zone_beau_plains",
+      "initial_partners": [
+        "Bulbasaur",
+        "Chikorita",
+        "Turtwig",
+        "Snivy"
+      ],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "darkness-ridge",
+      "map": "public/maps/zone-darkness-ridge.json",
+      "door_point_px": {
+        "x": 296,
+        "y": 192
+      },
+      "appearance_proposal": "zone_darkness_ridge",
+      "initial_partners": [
+        "Vulpix"
+      ],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "dragon-cave",
+      "map": "public/maps/zone-dragon-cave.json",
+      "door_point_px": {
+        "x": 224,
+        "y": 280
+      },
+      "appearance_proposal": "zone_dragon_cave",
+      "initial_partners": [
+        "Axew"
+      ],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "energetic-forest",
+      "map": "public/maps/zone-energetic-forest.json",
+      "door_point_px": {
+        "x": 240,
+        "y": 296
+      },
+      "appearance_proposal": "zone_energetic_forest",
+      "initial_partners": [
+        "Pikachu",
+        "Meowth",
+        "Skitty",
+        "Munchlax",
+        "Shinx"
+      ],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "mt-cleft",
+      "map": "public/maps/zone-mt-cleft.json",
+      "door_point_px": {
+        "x": 104,
+        "y": 304
+      },
+      "appearance_proposal": "zone_mt_cleft",
+      "initial_partners": [
+        "Charmander"
+      ],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "mt-deepgreen",
+      "map": "public/maps/zone-mt-deepgreen.json",
+      "door_point_px": {
+        "x": 256,
+        "y": 264
+      },
+      "appearance_proposal": "zone_mt_deepgreen",
+      "initial_partners": [
+        "Cubone"
+      ],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "mt-discipline",
+      "map": "public/maps/zone-mt-discipline.json",
+      "door_point_px": {
+        "x": 240,
+        "y": 216
+      },
+      "appearance_proposal": "zone_mt_discipline",
+      "initial_partners": [
+        "Machop",
+        "Riolu"
+      ],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "overgrown-forest",
+      "map": "public/maps/zone-overgrown-forest.json",
+      "door_point_px": {
+        "x": 240,
+        "y": 272
+      },
+      "appearance_proposal": "zone_overgrown_forest",
+      "initial_partners": [
+        "Treecko"
+      ],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "peanut-swamp",
+      "map": "public/maps/zone-peanut-swamp.json",
+      "door_point_px": {
+        "x": 244,
+        "y": 232
+      },
+      "appearance_proposal": "zone_peanut_swamp",
+      "initial_partners": [
+        "Mudkip"
+      ],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "rub-a-dub-river",
+      "map": "public/maps/zone-rub-a-dub-river.json",
+      "door_point_px": {
+        "x": 200,
+        "y": 256
+      },
+      "appearance_proposal": "zone_rub_a_dub_river",
+      "initial_partners": [
+        "Totodile"
+      ],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "scorched-plains",
+      "map": "public/maps/zone-scorched-plains.json",
+      "door_point_px": {
+        "x": 224,
+        "y": 264
+      },
+      "appearance_proposal": "zone_scorched_plains",
+      "initial_partners": [
+        "Cyndaquil",
+        "Torchic",
+        "Chimchar",
+        "Tepig",
+        "Fennekin"
+      ],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "transform-forest",
+      "map": "public/maps/zone-transform-forest.json",
+      "door_point_px": {
+        "x": 232,
+        "y": 272
+      },
+      "appearance_proposal": "zone_transform_forest",
+      "initial_partners": [
+        "Eevee"
+      ],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "turtleshell-pond",
+      "map": "public/maps/zone-turtleshell-pond.json",
+      "door_point_px": {
+        "x": 424,
+        "y": 312
+      },
+      "appearance_proposal": "zone_turtleshell_pond",
+      "initial_partners": [
+        "Squirtle",
+        "Psyduck",
+        "Piplup",
+        "Oshawott",
+        "Froakie"
+      ],
+      "existing_ground_preserved": true
+    }
+  ],
+  "legacy_camps": [
+    {
+      "id": "forest",
+      "map": "public/maps/forest.json",
+      "door_point_px": {
+        "x": 228,
+        "y": 204
+      },
+      "appearance_proposal": "neutral_plain_house",
+      "initial_partners": [],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "cliff",
+      "map": "public/maps/cliff.json",
+      "door_point_px": {
+        "x": 356,
+        "y": 248
+      },
+      "appearance_proposal": "neutral_plain_house",
+      "initial_partners": [],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "cavestop",
+      "map": "public/maps/cavestop.json",
+      "door_point_px": {
+        "x": 228,
+        "y": 240
+      },
+      "appearance_proposal": "neutral_plain_house",
+      "initial_partners": [],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "snow",
+      "map": "public/maps/snow.json",
+      "door_point_px": {
+        "x": 300,
+        "y": 428
+      },
+      "appearance_proposal": "neutral_plain_house",
+      "initial_partners": [],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "canyon",
+      "map": "public/maps/canyon.json",
+      "door_point_px": {
+        "x": 860,
+        "y": 276
+      },
+      "appearance_proposal": "neutral_plain_house",
+      "initial_partners": [],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "spring",
+      "map": "public/maps/spring.json",
+      "door_point_px": {
+        "x": 300,
+        "y": 456
+      },
+      "appearance_proposal": "neutral_plain_house",
+      "initial_partners": [],
+      "existing_ground_preserved": true
+    },
+    {
+      "id": "garden",
+      "map": "public/maps/garden.json",
+      "door_point_px": {
+        "x": 204,
+        "y": 420
+      },
+      "appearance_proposal": "neutral_plain_house",
+      "initial_partners": [],
+      "existing_ground_preserved": true
+    }
+  ],
+  "other_registered_zones": {
+    "ids": [
+      "sky-blue-plains",
+      "sacred-field",
+      "wild-plains",
+      "ravaged-field",
+      "magnetic-quarry",
+      "thunder-meadow",
+      "tadpole-pond",
+      "healing-forest",
+      "mushroom-forest",
+      "secretive-forest",
+      "jungle",
+      "mist-rise-forest",
+      "flyaway-forest",
+      "crater",
+      "volcanic-pit",
+      "ancient-ruins",
+      "aged-chamber-an",
+      "aged-chamber-o",
+      "furnace-desert",
+      "waterfall-lake",
+      "mystic-lake",
+      "mt-moonview",
+      "rainbow-peak",
+      "poison-swamp",
+      "echo-cave",
+      "boulder-cave",
+      "cryptic-cave",
+      "decrepit-lab",
+      "power-plant",
+      "shallow-beach",
+      "ice-floe-beach",
+      "frigid-cavern",
+      "legendary-island",
+      "southern-island",
+      "final-island",
+      "enclosed-island",
+      "treasure-sea",
+      "deep-sea-floor",
+      "seafloor-cave",
+      "seafloor-cave-glowing",
+      "bountiful-sea",
+      "serene-sea",
+      "deep-sea-current",
+      "stratos-lookout",
+      "frosty-grotto",
+      "magma-cavern",
+      "mt-blaze",
+      "mt-faraway",
+      "silver-trench",
+      "mt-thunder",
+      "northern-range",
+      "mt-steel",
+      "stormy-sea",
+      "sky-tower",
+      "sinister-woods",
+      "eos-d01p11a-png-878",
+      "eos-d01p11b-png-878",
+      "eos-d01p41a-png-878",
+      "eos-d02p11a-png-878",
+      "eos-d02p31a-png-878",
+      "eos-d03p11a-png-878",
+      "eos-d03p41a-png-878",
+      "eos-d04p12a-png-878",
+      "eos-d04p31a-png-878",
+      "eos-d05p31a-png-878",
+      "eos-d06p11a-png-878",
+      "eos-d07p11a-png-878",
+      "eos-d09p11a-png-878",
+      "eos-d10p41a-png-878",
+      "eos-d11p11a-png-878",
+      "eos-d12p41a-png-878",
+      "eos-d13p11a-png-878",
+      "eos-d14p11a-png-878",
+      "eos-d14p12a-png-878",
+      "eos-d15p41a-png-878",
+      "eos-d16p11a-png-878",
+      "eos-d16p31a-png-878",
+      "eos-d17p11a-png-878",
+      "eos-d17p31a-png-878",
+      "eos-d17p32a-png-878",
+      "eos-d17p33a-png-878",
+      "eos-d17p34a-png-878",
+      "eos-d17p45a-png-878",
+      "eos-d18p11a-png-878",
+      "eos-d19p11a-png-878",
+      "eos-d20p11a-png-878",
+      "eos-d21p41a-png-878",
+      "eos-d22p11a-png-878",
+      "eos-d23p11a-png-878",
+      "eos-d24p11a-png-878",
+      "eos-d24p31a-png-878",
+      "eos-d24p31b-png-878",
+      "eos-d25p11a-png-878",
+      "eos-d26p31a-png-878",
+      "eos-d26p43a-png-878",
+      "eos-d27p11a-png-878",
+      "eos-d28p31a-png-878",
+      "eos-d28p32a-png-878",
+      "eos-d28p33a-png-878",
+      "eos-d28p33c-png-878",
+      "eos-d28p34a-png-878",
+      "eos-d28p44a-png-878",
+      "eos-d29p11a-png-878",
+      "eos-d30p32a-png-878",
+      "eos-d30p33a-png-878",
+      "eos-d30p34a-png-878",
+      "eos-d30p41a-png-878",
+      "eos-d30p42a-png-878",
+      "eos-d31p11a-png-878",
+      "eos-d31p31a-png-878",
+      "eos-d31p41a-png-878",
+      "eos-d32p14a-png-878",
+      "eos-d32p44a-png-878",
+      "eos-d36p11a-png-878",
+      "eos-d36p41a-png-878",
+      "eos-d40p11a-png-878",
+      "eos-d41p41a-png-878",
+      "eos-d42p31a-png-878",
+      "eos-d42p41a-png-878",
+      "eos-d42p42a-png-878",
+      "eos-d43p31a-png-878",
+      "eos-d44p31a-png-878",
+      "eos-d45p31a-png-878",
+      "eos-d45p42a-png-878",
+      "eos-d46p11a-png-878",
+      "eos-d46p31a-png-878",
+      "eos-d47p11a-png-878",
+      "eos-d48p11a-png-878",
+      "eos-d49p41a-png-878",
+      "eos-d50p11a-png-878",
+      "eos-d51p11a-png-878",
+      "eos-d51p41a-png-878",
+      "eos-d52p11a-png-878",
+      "eos-d52p11c-png-878",
+      "eos-d52p31a-png-878",
+      "eos-d52p32a-png-878",
+      "eos-d53p11a-png-878",
+      "eos-d53p11b-png-878",
+      "eos-d53p41a-png-878",
+      "eos-d53p41c-png-878",
+      "eos-d54p11a-png-878",
+      "eos-d54p31a-png-878",
+      "eos-d54p32a-png-878",
+      "eos-d55p11a-png-878",
+      "eos-d55p41a-png-878",
+      "eos-d56p11a-png-878",
+      "eos-d56p12a-png-878",
+      "eos-d56p41a-png-878",
+      "eos-d57p41a-png-878",
+      "eos-d57p42a-png-878",
+      "eos-d57p43a-png-878",
+      "eos-d57p44a-png-878",
+      "eos-d73p11a-png-878",
+      "eos-d73p28a-png-878",
+      "eos-d73p31a-png-878",
+      "eos-d73p41a-png-878",
+      "eos-d79p11a-png-878",
+      "eos-g01p01a-png-878",
+      "eos-g01p01a2-png-878",
+      "eos-g01p01b-png-878",
+      "eos-g01p01b2-png-878",
+      "eos-g01p01c-png-878",
+      "eos-g01p01c2-png-878",
+      "eos-g01p02a-png-878",
+      "eos-g01p03a-png-878",
+      "eos-g01p04a-png-878",
+      "eos-g01p04a2-png-878",
+      "eos-g01p04c-png-878",
+      "eos-g01p04c2-png-878",
+      "eos-g01p05a-png-878",
+      "eos-g01p05c-png-878",
+      "eos-g01p06a-png-878",
+      "eos-g01p06b-png-878",
+      "eos-g01p07a-png-878",
+      "eos-g01p07c-png-878",
+      "eos-g01p08a-png-878",
+      "eos-g01p09a-png-878",
+      "eos-g01p09c-png-878",
+      "eos-g01p10a-png-878",
+      "eos-g01p10c-png-878",
+      "eos-h01p99a-png-878",
+      "eos-h01p99c-png-878",
+      "eos-h01p99d-png-878",
+      "eos-h01p99e-png-878",
+      "eos-h02p99a-png-878",
+      "eos-h02p99c-png-878",
+      "eos-p01p01a-png-878",
+      "eos-p01p02a-png-878",
+      "eos-p01p03a-png-878",
+      "eos-p01p04a-png-878",
+      "eos-p02p01a-png-878",
+      "eos-p03p01a-png-878",
+      "eos-p04p01c-png-878",
+      "eos-p05p01a-png-878",
+      "eos-p05p02a-png-878",
+      "eos-p05p02a2-png-878",
+      "eos-p05p03a-png-878",
+      "eos-p05p04a-png-878",
+      "eos-p06p01a-png-878",
+      "eos-p07p01a-png-878",
+      "eos-p08p01a-png-878",
+      "eos-p09p01a-png-878",
+      "eos-p10p01a-png-878",
+      "eos-p11p01a-png-878",
+      "eos-p12p01a-png-878",
+      "eos-p12p02a-png-878",
+      "eos-p13p01a-png-878",
+      "eos-p14p01a-png-878",
+      "eos-p14p01a2-png-878",
+      "eos-p15p01a-png-878",
+      "eos-p16p01a-png-878",
+      "eos-p17p01a-png-878",
+      "eos-p17p02a-png-878",
+      "eos-p17p02c-png-878",
+      "eos-p18p01a-png-878",
+      "eos-p19p01a-png-878",
+      "eos-p19p02a-png-878",
+      "eos-p20p01a-png-878",
+      "eos-p20p02a-png-878",
+      "eos-p20p03a-png-878",
+      "eos-p21p02a-png-878",
+      "eos-p22p01a-png-878",
+      "eos-p23p01a-png-878",
+      "eos-p23p02a-png-878",
+      "eos-p24p01a-png-878",
+      "eos-p25p01a-png-878",
+      "eos-p26p01a-png-878",
+      "eos-p27p01a-png-878",
+      "eos-p28p01a-png-878",
+      "eos-s01p01a-png-878",
+      "eos-s01p01b-png-878",
+      "eos-s01p02a-png-878",
+      "eos-s01p04a-png-878",
+      "eos-s02p01a-png-878",
+      "eos-s03p02a-png-878",
+      "eos-s05p01a-png-878",
+      "eos-s05p02c-png-878",
+      "eos-s05p03a-png-878",
+      "eos-s08p01a-png-878",
+      "eos-s11p01a-png-878",
+      "eos-s11p02c-png-878",
+      "eos-s13p01a-png-878",
+      "eos-s13p01b-png-878",
+      "eos-s13p02a-png-878",
+      "eos-s13p03a-png-878",
+      "eos-s13p04a-png-878",
+      "eos-s13p04b-png-878",
+      "eos-s13p05a-png-878",
+      "eos-s13p06a-png-878",
+      "eos-s13p07a-png-878",
+      "eos-s13p08a-png-878",
+      "eos-s13p09a-png-878",
+      "eos-s14p01a-png-878",
+      "eos-s15p01a-png-878",
+      "eos-s15p02a-png-878",
+      "eos-s15p04a-png-878",
+      "eos-s15p05a-png-878",
+      "eos-s17p01a-png-878",
+      "eos-s17p02a-png-878",
+      "eos-s20p01a-png-878",
+      "eos-s21p01a-png-878",
+      "eos-s99p03a-png-878",
+      "eos-t00p01-png-878",
+      "eos-t00p02-png-878",
+      "eos-t00p03-png-878",
+      "eos-v00p01-png-878",
+      "eos-v00p02-png-878",
+      "eos-v00p03-png-878",
+      "eos-v01p01a-png-878",
+      "eos-v01p02a-png-878",
+      "eos-v01p03a-png-878",
+      "eos-v01p03b-png-878",
+      "eos-v01p03c-png-878",
+      "eos-v01p04b-png-878",
+      "eos-v01p05b-png-878",
+      "eos-v01p06b-png-878",
+      "eos-v01p08b-png-878",
+      "eos-v02p01a-png-878",
+      "eos-v02p02a-png-878",
+      "eos-v02p03a-png-878",
+      "eos-v02p06a-png-878",
+      "eos-v02p07a-png-878",
+      "eos-v02p08a-png-878",
+      "eos-v03p01a-png-878",
+      "eos-v03p02a-png-878",
+      "eos-v03p03a-png-878",
+      "eos-v03p04a-png-878",
+      "eos-v03p05c-png-878",
+      "eos-v03p06a-png-878",
+      "eos-v03p06b-png-878",
+      "eos-v03p08a-png-878",
+      "eos-v03p09a-png-878",
+      "eos-v03p11a-png-878",
+      "eos-v03p12a-png-878",
+      "eos-v03p13a-png-878",
+      "eos-v04p01a-png-878",
+      "eos-v04p02a-png-878",
+      "eos-v04p03a-png-878",
+      "eos-v05p01a-png-878",
+      "eos-v05p02a-png-878",
+      "eos-v05p05a-png-878",
+      "eos-v09p01a-png-878",
+      "eos-v09p04a-png-878",
+      "eos-v10p01c-png-878",
+      "eos-v10p03c-png-878",
+      "eos-v12p01a-png-878",
+      "eos-v13p01a-png-878",
+      "eos-v14p01a-png-878",
+      "eos-v14p03a-png-878",
+      "eos-v14p04a-png-878",
+      "eos-v15p01a-png-878",
+      "eos-v15p02a-png-878",
+      "eos-v16p02a-png-878",
+      "eos-v17p01a-png-878",
+      "eos-v17p02a-png-878",
+      "eos-v17p03a-png-878",
+      "eos-v19p01a-png-878",
+      "eos-v19p02a-png-878",
+      "eos-v19p03a-png-878",
+      "eos-v19p04a-png-878",
+      "eos-v19p05a-png-878",
+      "eos-v19p06a-png-878",
+      "eos-v21p01a-png-878",
+      "eos-v21p02a-png-878",
+      "eos-v21p02b-png-878",
+      "eos-v22p01a-png-878",
+      "eos-v22p02a-png-878",
+      "eos-v22p03a-png-878",
+      "eos-v23p01a-png-878",
+      "eos-v23p04a-png-878",
+      "eos-v23p05a-png-878",
+      "eos-v24p01a-png-878",
+      "eos-v24p02a-png-878",
+      "eos-v24p03a-png-878",
+      "eos-v24p04a-png-878",
+      "eos-v24p05a-png-878",
+      "eos-v24p06a-png-878",
+      "eos-v24p07a-png-878",
+      "eos-v24p08a-png-878",
+      "eos-v24p09a-png-878",
+      "eos-v25p01a-png-878",
+      "eos-v25p02a-png-878",
+      "eos-v25p03a-png-878",
+      "eos-v25p04a-png-878",
+      "eos-v26p01a-png-878",
+      "eos-v26p02a-png-878",
+      "eos-v26p03a-png-878",
+      "eos-v26p04a-png-878",
+      "eos-v26p05a-png-878",
+      "eos-v26p06a-png-878",
+      "eos-v26p07a-png-878",
+      "eos-v26p09a-png-878",
+      "eos-v26p10a-png-878",
+      "eos-v26p11a-png-878",
+      "eos-v28p01a-png-878",
+      "eos-v31p01a-png-878",
+      "eos-v31p02a-png-878",
+      "eos-v32p01a-png-878",
+      "eos-v33p01a-png-878",
+      "eos-v34p01a-png-878",
+      "eos-v37p01a-png-878",
+      "eos-v37p02a-png-878",
+      "eos-v37p03a-png-878",
+      "eos-v38p01a-png-878",
+      "eos-v38p02a-png-878",
+      "eos-v38p03a-png-878",
+      "eos-v38p04a-png-878",
+      "eos-v38p05a-png-878",
+      "eos-v38p06a-png-878",
+      "eos-v38p06c-png-878",
+      "eos-v38p06d-png-878",
+      "eos-v38p07a-png-878",
+      "eos-v38p08a-png-878",
+      "eos-v38p09a-png-878",
+      "eos-v38p10a-png-878",
+      "eos-v38p11a-png-878",
+      "eos-v39p01a-png-878",
+      "eos-v39p02a-png-878",
+      "eos-v39p03a-png-878",
+      "eos-d02p31a-apng-879",
+      "eos-d04p11a-apng-879",
+      "eos-d06p11a-apng-879",
+      "eos-d14p12a-apng-879",
+      "eos-d27p11a-apng-879",
+      "eos-d44p31a-apng-879",
+      "eos-d73p28a-apng-879",
+      "eos-d73p31a-apng-879",
+      "eos-g01p01a-apng-879",
+      "eos-g01p01b-apng-879",
+      "eos-g01p01c-apng-879",
+      "eos-g01p05c-apng-879",
+      "eos-g01p06a-apng-879",
+      "eos-g01p06b-apng-879",
+      "eos-g01p10a-apng-879",
+      "eos-g01p10c-apng-879",
+      "eos-p01p01a-apng-879",
+      "eos-p01p02a-apng-879",
+      "eos-p01p03a-apng-879",
+      "eos-p04p01c-apng-879",
+      "eos-p10p01a-apng-879",
+      "eos-p11p01a-apng-879",
+      "eos-p14p01a-apng-879",
+      "eos-p17p02a-apng-879",
+      "eos-p17p02c-apng-879",
+      "eos-s13p08a-apng-879",
+      "eos-t00p01-apng-879",
+      "eos-t01p03a-apng-879",
+      "eos-t01p04a-apng-879",
+      "eos-v01p01a-apng-879",
+      "eos-v01p07b-apng-879",
+      "eos-v09p04a-apng-879",
+      "eos-v10p01c-apng-879",
+      "eos-v15p02a-apng-879",
+      "eos-v16p02a-apng-879",
+      "eos-v23p04a-apng-879",
+      "eos-v24p01a-apng-879",
+      "eos-v24p02a-apng-879",
+      "eos-v24p09a-apng-879",
+      "eos-v26p09a-apng-879",
+      "eos-d05p11a-gif-908",
+      "eos-d06p11a-gif-908",
+      "eos-d08p11a-gif-908",
+      "eos-d14p11a-gif-908",
+      "eos-d14p12a-gif-908",
+      "eos-d17p11a-gif-908",
+      "eos-d17p33a-gif-908",
+      "eos-d25p11a-gif-908",
+      "eos-d26p31a-gif-908",
+      "eos-d26p43a-gif-908",
+      "eos-d27p11a-gif-908",
+      "eos-d29p11a-gif-908",
+      "eos-t00p01-gif-908",
+      "eos-t00p02-gif-908",
+      "eos-t00p03-gif-908",
+      "eos-t00p04a-gif-908",
+      "eos-t00p04a2-gif-908",
+      "eos-v00p01-gif-908",
+      "eos-v00p02-gif-908"
+    ],
+    "policy": "Not authored home grounds; starterTerrainFor refuses unsupported results. Not additional themed house designs."
+  },
+  "primary_type_fallbacks": [
+    {
+      "type": "Normal",
+      "zone": "energetic-forest",
+      "authored_home": true,
+      "result": "energetic-forest"
+    },
+    {
+      "type": "Fire",
+      "zone": "scorched-plains",
+      "authored_home": true,
+      "result": "scorched-plains"
+    },
+    {
+      "type": "Water",
+      "zone": "turtleshell-pond",
+      "authored_home": true,
+      "result": "turtleshell-pond"
+    },
+    {
+      "type": "Electric",
+      "zone": "energetic-forest",
+      "authored_home": true,
+      "result": "energetic-forest"
+    },
+    {
+      "type": "Grass",
+      "zone": "beau-plains",
+      "authored_home": true,
+      "result": "beau-plains"
+    },
+    {
+      "type": "Ice",
+      "zone": "frigid-cavern",
+      "authored_home": false,
+      "result": null
+    },
+    {
+      "type": "Fighting",
+      "zone": "mt-discipline",
+      "authored_home": true,
+      "result": "mt-discipline"
+    },
+    {
+      "type": "Poison",
+      "zone": "poison-swamp",
+      "authored_home": false,
+      "result": null
+    },
+    {
+      "type": "Ground",
+      "zone": "mt-deepgreen",
+      "authored_home": true,
+      "result": "mt-deepgreen"
+    },
+    {
+      "type": "Flying",
+      "zone": "flyaway-forest",
+      "authored_home": false,
+      "result": null
+    },
+    {
+      "type": "Psychic",
+      "zone": "sky-blue-plains",
+      "authored_home": false,
+      "result": null
+    },
+    {
+      "type": "Bug",
+      "zone": "overgrown-forest",
+      "authored_home": true,
+      "result": "overgrown-forest"
+    },
+    {
+      "type": "Rock",
+      "zone": "boulder-cave",
+      "authored_home": false,
+      "result": null
+    },
+    {
+      "type": "Ghost",
+      "zone": "darkness-ridge",
+      "authored_home": true,
+      "result": "darkness-ridge"
+    },
+    {
+      "type": "Dragon",
+      "zone": "dragon-cave",
+      "authored_home": true,
+      "result": "dragon-cave"
+    },
+    {
+      "type": "Dark",
+      "zone": "darkness-ridge",
+      "authored_home": true,
+      "result": "darkness-ridge"
+    },
+    {
+      "type": "Steel",
+      "zone": "magnetic-quarry",
+      "authored_home": false,
+      "result": null
+    },
+    {
+      "type": "Fairy",
+      "zone": "sky-blue-plains",
+      "authored_home": false,
+      "result": null
+    },
+    {
+      "type": "???",
+      "zone": "energetic-forest",
+      "authored_home": true,
+      "result": "energetic-forest"
+    },
+    {
+      "type": "Stellar",
+      "zone": "sky-blue-plains",
+      "authored_home": false,
+      "result": null
+    }
+  ],
+  "fallbacks": {
+    "missing_or_nonstarter_hero": "plain tent at tier 0; neutral trim at tier 1; neutral plain house for starter architecture",
+    "missing_or_unknown_partner": "no automatic ground grant; preserve free deed pick",
+    "unsupported_rt_or_type_zone": "no automatic ground grant; preserve free deed pick; no legacy forest substitution",
+    "missing_chosen_ground": "existing DEFAULT_TERRAIN forest is a display/sanitizer fallback, not a new grant",
+    "invalid_ground": "existing sanitizer forest; do not change repair semantics",
+    "chosen_legacy_ground": "preserve ground and plain house; no automatic relocation",
+    "missing_tent_sheet": "Tent.Flip",
+    "unknown_house_id": "house; tier 0 becomes tent",
+    "missing_themed_day": "complete accepted plain house fallback, else legacy House_Normal.None",
+    "missing_or_invalid_night": "drawable day only; no new-art legacy opening coordinates",
+    "dome_or_hut": "retain picked structure/tier/style; awaitingArt unchanged, missing sheet currently draws no structure"
+  },
+  "estimates": {
+    "literal_zone": {
+      "designs": 14,
+      "source_sheets": 28,
+      "atlas_frames": 336
+    },
+    "starter": {
+      "designs": 16,
+      "source_sheets": 32,
+      "atlas_frames": 384
+    },
+    "grouped_zone": {
+      "status": "not_proposed",
+      "mapping": null,
+      "designs": null,
+      "source_sheets": null,
+      "atlas_frames": null
+    },
+    "zone_with_hero_trim": {
+      "source_sheets": 28,
+      "starter_appearance_combinations": 224,
+      "neutral_nonstarter_included": false,
+      "runtime_swaps_recommended": false
+    }
+  },
+  "sheet_contract": {
+    "accepted_shape_not_accepted_art": true,
+    "sheet_px": [
+      448,
+      336
+    ],
+    "frame_px": [
+      112,
+      112
+    ],
+    "channels": "RGBA",
+    "rows": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "columns": 4,
+    "frames_per_sheet": 12,
+    "sheets_per_design": 2,
+    "day_columns_byte_identical_per_row": true,
+    "trimmed": false,
+    "rotated": false,
+    "alpha": "Identical values at every pixel across day/night and phases; fixed outer silhouette across door rows",
+    "masks": "Separately accepted window and door masks; flicker confined to window mask; door edits confined to door mask",
+    "camera": "Existing Stage/Plan and both peeks unchanged"
+  },
+  "identifier_proposal": {
+    "status": "not_registered",
+    "grammar": "h1zNNhNN or h1sNN",
+    "max_length": 8,
+    "zone_codes": {
+      "safari": "01",
+      "beau-plains": "02",
+      "darkness-ridge": "03",
+      "dragon-cave": "04",
+      "energetic-forest": "05",
+      "mt-cleft": "06",
+      "mt-deepgreen": "07",
+      "mt-discipline": "08",
+      "overgrown-forest": "09",
+      "peanut-swamp": "10",
+      "rub-a-dub-river": "11",
+      "scorched-plains": "12",
+      "transform-forest": "13",
+      "turtleshell-pond": "14"
+    },
+    "hero_codes": {
+      "bulbasaur": "01",
+      "charmander": "02",
+      "squirtle": "03",
+      "pikachu": "04",
+      "chikorita": "05",
+      "cyndaquil": "06",
+      "totodile": "07",
+      "treecko": "08",
+      "torchic": "09",
+      "mudkip": "10",
+      "turtwig": "11",
+      "chimchar": "12",
+      "piplup": "13",
+      "shinx": "14",
+      "riolu": "15",
+      "phanpy": "16"
+    },
+    "neutral_hero_code": "00",
+    "neutral_or_legacy_identifier": "house",
+    "old_client": "sanitizeHouseId unknown -> house; houseForTier tier 0 -> tent; tier >=1 -> plain house",
+    "canonical_shape_support": "HomeStructureSchema string min 1 max 32; no wire field required by shape",
+    "integration_pending": "Exact allow-list resolver and existing HomeService.buildMine must carry host resolved id before client sanitizer clamps it; no implementation here"
+  },
+  "counts": {
+    "starter_lines": 16,
+    "starter_line_species": 46,
+    "partner_candidates": 30,
+    "home_zones": 14,
+    "legacy_camps": 7,
+    "registered_terrains": 21,
+    "all_registered_zones": 452,
+    "other_registered_zones": 438
+  }
+}
