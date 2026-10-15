@@ -47,8 +47,8 @@ function sprite() {
     const events = new EventEmitter();
     const item = {
         visible: true,
-        setOrigin: vi.fn(() => item), setDepth: vi.fn(() => item), setName: vi.fn(() => item),
-        setScale: vi.fn(() => item), setCrop: vi.fn(() => item), setFrame: vi.fn(() => item), setPosition: vi.fn(() => item), setAlpha: vi.fn(() => item),
+        setOrigin: vi.fn(() => item), setDepth: vi.fn((_depth: number) => item), setName: vi.fn(() => item),
+        setScale: vi.fn((_scale: number) => item), setCrop: vi.fn(() => item), setFrame: vi.fn(() => item), setPosition: vi.fn(() => item), setAlpha: vi.fn(() => item),
         setVisible: vi.fn((visible: boolean) => { item.visible = visible; return item; }), setTint: vi.fn(() => item),
         once: events.once.bind(events), destroy: vi.fn(() => events.emit('destroy')),
     };
@@ -57,6 +57,15 @@ function sprite() {
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); vi.restoreAllMocks(); setReducedMotionOverride(undefined); });
 
 describe('district ambience composition', () => {
+    it('forwards native presentation and explicit zero depth to both existing adapters', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => spec }));
+        const h = harness({ presentation: { scale: 2, origin: { x: 30, y: 40 }, depth: 0 } });
+        await h.owner.ready;
+        expect(h.events.listenerCount('update')).toBe(2);
+        expect(h.sprites.every(item => item.setDepth.mock.calls[0][0] === 0)).toBe(true);
+        expect(h.sprites.every(item => item.setScale.mock.calls.at(-1)![0] > 0)).toBe(true);
+        h.owner.destroy();
+    });
     it('uses biome defaults on a 404 and when no sidecar is requested', async () => {
         const fetcher = vi.fn().mockResolvedValue({ ok: false, status: 404 });
         vi.stubGlobal('fetch', fetcher);
