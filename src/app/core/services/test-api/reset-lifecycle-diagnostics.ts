@@ -1,70 +1,133 @@
 export const RESET_LIFECYCLE_PREFIX = '[resetLifecycle] ';
 export const RESET_LIFECYCLE_CAP = 64;
+const FILE_CAP = 24;
 
 interface Events {
     on(event: string, listener: (...args: any[]) => void): unknown;
     off(event: string, listener: (...args: any[]) => void): unknown;
 }
+interface FileState {
+    key?: string;
+    type?: string;
+    state?: number;
+    url?: unknown;
+    src?: unknown;
+    xhrLoader?: { readyState?: number; status?: number } | null;
+}
+interface FileSet { entries?: FileState[]; size?: number }
 
 export interface ResetLifecycleOwner {
     scene?: { key: string; isActive?: () => boolean };
-    load?: Events & { isLoading?: () => boolean };
+    load?: Events & {
+        isLoading?: () => boolean;
+        state?: number;
+        list?: FileSet | null;
+        inflight?: FileSet | null;
+        queue?: FileSet | null;
+    };
     events?: Events;
+    player?: { debugLoadSnapshot?: () => unknown };
     cutsceneActive?: boolean;
     debugLifecycleVisit?: number;
     debugLifecycleTasks?: readonly string[];
     debugLifecycleTaskOwners?: readonly { label: string; visit: number }[];
 }
 
-/** Event-driven, bounded evidence. No polling, deadlines or task cancellation. */
+/** Retain paths, never credentials, queries, headers, responses or live File/XHRs. */
+function assetPath(value: unknown): string | undefined {
+    if (typeof value !== 'string') return undefined;
+    if (/^(?:data|blob):/i.test(value)) return undefined;
+    try { return new URL(value, 'https://diagnostic.invalid/').pathname; }
+    catch { return undefined; }
+}
+function fileSnapshot(file?: FileState) {
+    if (!file) return undefined;
+    return {
+        key: file.key, type: file.type, state: file.state,
+        path: assetPath(file.src ?? file.url),
+        xhr: file.xhrLoader ? { readyState: file.xhrLoader.readyState, status: file.xhrLoader.status } : undefined,
+    };
+}
+function fileSetSnapshot(files?: FileSet | null) {
+    const entries = files?.entries ?? [];
+    return {
+        total: files?.size ?? entries.length,
+        truncated: Math.max(0, (files?.size ?? entries.length) - FILE_CAP),
+        files: entries.slice(0, FILE_CAP).map(file => fileSnapshot(file)),
+    };
+}
+
+/** Event-driven evidence with bounded payloads; retention keeps the latest state. */
 export function observeResetLifecycle(
     owners: () => readonly ResetLifecycleOwner[],
     publish: (message: string) => void,
+    serviceSnapshots: (owner: ResetLifecycleOwner) => readonly unknown[] = () => [],
 ): { record(event: string, owner?: ResetLifecycleOwner, visit?: number): void; close(): void } {
-    const attached = new Set<ResetLifecycleOwner>();
+    const attached = new Map<ResetLifecycleOwner, { pass: number; existing: boolean }>();
     const cleanup: (() => void)[] = [];
     let count = 0;
-    const record = (event: string, owner?: ResetLifecycleOwner, visit?: number) => {
-        if (count >= RESET_LIFECYCLE_CAP) return;
+    let closed = false;
+    const record = (event: string, owner?: ResetLifecycleOwner, visit?: number, file?: FileState) => {
+        if (closed) return;
         const all = owners();
-        // Discover newly registered scenes on ownership transitions too.
         for (const candidate of all) attach(candidate);
         publish(RESET_LIFECYCLE_PREFIX + JSON.stringify({
-            sequence: ++count,
-            event: count === RESET_LIFECYCLE_CAP ? 'diagnostic cap reached' : event,
-            trigger: owner?.scene?.key,
-            taskVisit: visit,
-            owners: all.map(candidate => ({
-                key: candidate.scene?.key,
-                visit: candidate.debugLifecycleVisit,
-                active: candidate.scene?.isActive?.(),
-                loading: candidate.load?.isLoading?.(),
-                cutscene: candidate.cutsceneActive === true,
-                pending: [...(candidate.debugLifecycleTasks ?? [])],
-                tasks: candidate.debugLifecycleTaskOwners?.map(task => ({ ...task })),
-            })),
+            sequence: ++count, event, trigger: owner?.scene?.key, taskVisit: visit,
+            file: fileSnapshot(file),
+            ownersTruncated: Math.max(0, all.length - RESET_LIFECYCLE_CAP),
+            owners: all.slice(0, RESET_LIFECYCLE_CAP).map(candidate => {
+                const cached = serviceSnapshots(candidate);
+                return {
+                    key: candidate.scene?.key, visit: candidate.debugLifecycleVisit,
+                    active: candidate.scene?.isActive?.(), loading: candidate.load?.isLoading?.(),
+                    cutscene: candidate.cutsceneActive === true,
+                    pending: [...(candidate.debugLifecycleTasks ?? [])].slice(0, FILE_CAP),
+                    pendingTruncated: Math.max(0, (candidate.debugLifecycleTasks?.length ?? 0) - FILE_CAP),
+                    tasks: candidate.debugLifecycleTaskOwners?.slice(0, FILE_CAP).map(task => ({ ...task })),
+                    tasksTruncated: Math.max(0, (candidate.debugLifecycleTaskOwners?.length ?? 0) - FILE_CAP),
+                    player: candidate.player?.debugLoadSnapshot?.(),
+                    cached: cached.slice(0, FILE_CAP), cachedTruncated: Math.max(0, cached.length - FILE_CAP),
+                    loader: {
+                        state: candidate.load?.state, observedPass: attached.get(candidate)?.pass,
+                        runningBeforeAttachment: attached.get(candidate)?.existing,
+                        list: fileSetSnapshot(candidate.load?.list),
+                        inflight: fileSetSnapshot(candidate.load?.inflight),
+                        processing: fileSetSnapshot(candidate.load?.queue),
+                    },
+                };
+            }),
         }));
     };
     const attach = (owner: ResetLifecycleOwner) => {
         if (attached.has(owner)) return;
-        attached.add(owner);
-        if (owner.events) {
-            const changed = (change: { event: string; visit: number }) => record(change.event, owner, change.visit);
-            owner.events.on('debug-lifecycle', changed);
-            cleanup.push(() => { owner.events?.off('debug-lifecycle', changed); });
+        const passes = { pass: 0, existing: owner.load?.isLoading?.() === true };
+        attached.set(owner, passes);
+        const listen = (emitter: Events | undefined, event: string, listener: (...args: any[]) => void) => {
+            emitter?.on(event, listener);
+            cleanup.push(() => { emitter?.off(event, listener); });
+        };
+        listen(owner.events, 'debug-lifecycle', (change: { event: string; visit: number }) => record(change.event, owner, change.visit));
+        for (const event of ['shutdown', 'destroy', 'debug-sprite-ownership']) {
+            listen(owner.events, event, () => record(`scene ${event}`, owner));
         }
-        for (const event of ['start', 'complete', 'loaderror']) {
-            if (!owner.load) continue;
-            const changed = () => record(`loader ${event}`, owner);
-            owner.load.on(event, changed);
-            cleanup.push(() => { owner.load?.off(event, changed); });
+        for (const event of ['start', 'complete', 'loaderror', 'filecomplete', 'load', 'addfile']) {
+            listen(owner.load, event, (...args: unknown[]) => {
+                if (event === 'start') { passes.pass++; passes.existing = false; }
+                // FILE_COMPLETE carries key/type/data, LOAD and LOAD_ERROR carry a File.
+                const file = event === 'filecomplete' ? { key: args[0] as string, type: args[1] as string } :
+                    event === 'addfile' ? args[3] as FileState :
+                    event === 'loaderror' || event === 'load' ? args[0] as FileState : undefined;
+                record(`loader ${event}`, owner, undefined, file);
+            });
         }
     };
     record('settlement entry');
     return {
         record,
         close() {
+            if (closed) return;
             record('settlement exit');
+            closed = true;
             for (const detach of cleanup) detach();
         },
     };

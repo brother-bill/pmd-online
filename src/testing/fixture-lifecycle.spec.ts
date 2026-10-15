@@ -1,3 +1,4 @@
+import { ResetDiagnostics } from '../../e2e/helpers/reset-diagnostics';
 import { describe, expect, it, vi } from 'vitest';
 import { FixtureLifecycle, FixtureLifecycleError, resetBoot } from '../../e2e/helpers/fixture-lifecycle';
 
@@ -288,4 +289,32 @@ describe('fixture cold-boot reset adapter', () => {
         expect(close).toHaveBeenCalledWith('context');
         expect(() => lifecycle.current).toThrow('no successfully booted page');
     });
+});
+
+
+it('retains final ownership through page closure, original boot failure and secondary cleanup failure without a page read', async () => {
+    const retained = new ResetDiagnostics();
+    const original = new Error('cold worker boot failed');
+    const cleanup = new Error('context close failed');
+    const lifecycle = new FixtureLifecycle({
+        createContext: async () => 'context', newPage: async () => 'page',
+        boot: async () => {
+            for (let i = 0; i < 200; i++) retained.receive('[resetLifecycle] ' + JSON.stringify({ sequence: i, owners: [{ player: { phase: 'manifest wait' } }] }));
+            retained.receive('[resetLifecycle] ' + JSON.stringify({ sequence: 200, owners: [{ player: { phase: 'variant wait' }, loader: { inflight: ['actual-manifest-key'] } }] }));
+            throw original;
+        },
+        reset: async () => {},
+        close: async () => { retained.pageClosed(); throw cleanup; },
+        state: () => ({ evidence: retained.snapshot() }),
+        terminal: () => false, reportRecovery: () => {},
+    }, 12);
+    const error = await lifecycle.run({}, async () => {}).catch(cause => cause as FixtureLifecycleError);
+    expect(error).toBeInstanceOf(FixtureLifecycleError);
+    if (!(error instanceof FixtureLifecycleError)) throw new Error('expected retained boot failure');
+    expect(error.cause).toBe(original);
+    expect(error.secondary).toEqual([cleanup]);
+    expect(error.message).toContain('actual-manifest-key');
+    expect(retained.snapshot()).toHaveLength(64);
+    expect(retained.snapshot().at(-1)).toMatchObject({ pageClosed: true, discarded: 137 });
+    expect(JSON.parse(retained.snapshot().at(-1)!.message).owners[0].player.phase).toBe('variant wait');
 });

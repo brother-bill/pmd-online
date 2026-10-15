@@ -12,8 +12,53 @@ import { InputBindingsService } from '../../core/services/input/input-bindings.s
 import { INPUT_ACTIONS } from '../config/input-bindings.config';
 import { BALANCE } from '../config/balance.config';
 import { HubWorldPlayer } from './HubWorldPlayer';
+import { PokemonLoaderService } from '../lib/dungeon/dungeon-player/pokemon-loader.service';
+import { observeResetLifecycle } from '../../core/services/test-api/reset-lifecycle-diagnostics';
+import type { ResetLifecycleOwner } from '../../core/services/test-api/reset-lifecycle-diagnostics';
+import { ResetDiagnostics } from '../../../../e2e/helpers/reset-diagnostics';
 
-function mount(deferManifest = false, variant?: SpriteVariant, readinessPolicy?: 'intended-only') {
+/**
+ * LoaderPlugin.js start/isReady, addFile/keyExists, loadComplete and shutdown:
+ * running starts are ignored, additions join, COMPLETE precedes shared emission,
+ * shutdown removes listeners without complete. The existing fake still owns the
+ * caches/rendering; its eager cache writes are only read after our barriers.
+ * No transport/progress timing or real-file processing is simulated here.
+ */
+function loaderBarrier(fake: ReturnType<typeof fakePhaserScene>, events: EventEmitter) {
+    const load = fake.scene.load;
+    const emitter = new EventEmitter();
+    const originalOnce = load.once.bind(load);
+    let state = 0;
+    let starts = 0;
+    fake.deferLoads(true);
+    Object.assign(load, {
+        get state() { return state; },
+        isLoading: () => state === 1 || state === 2,
+        on: emitter.on.bind(emitter), once: emitter.once.bind(emitter), off: emitter.off.bind(emitter),
+        start: () => {
+            if (state !== 0 && state !== 3) return load;
+            starts++;
+            emitter.emit('start');
+            state = 1;
+            originalOnce('complete', () => {
+                if (state !== 1) return;
+                state = 3;
+                emitter.emit('complete');
+            });
+            return load;
+        },
+    });
+    // Object.assign copies a getter's value; expose the live scalar explicitly.
+    Object.defineProperty(load, 'state', { get: () => state, configurable: true });
+    const stop = (terminal: number) => { state = terminal; emitter.removeAllListeners(); };
+    // Phaser registers LoaderPlugin shutdown before the player's lifetime.
+    events.on('shutdown', () => stop(4));
+    events.on('destroy', () => stop(5));
+    return { emitter, starts: () => starts, reenter: () => { state = 0; } };
+}
+
+
+function mount(deferManifest = false, variant?: SpriteVariant, readinessPolicy?: 'intended-only', barrier = false) {
     TestBed.configureTestingModule({ providers: [
         { provide: AssetService, useValue: { getAssetUrl: (url: string) => url } },
     ] });
@@ -38,6 +83,7 @@ function mount(deferManifest = false, variant?: SpriteVariant, readinessPolicy?:
     }) as typeof addSprite;
     Object.assign(fake.scene, {
         events,
+        debugLifecycleVisit: 1,
         input: { keyboard: {
             createCursorKeys: () => ({ up: key, down: key, left: key, right: key }),
             addKey: () => key,
@@ -47,9 +93,10 @@ function mount(deferManifest = false, variant?: SpriteVariant, readinessPolicy?:
         } }) } },
     });
     fake.deferLoads(deferManifest);
+    const loader = barrier ? loaderBarrier(fake, events) : undefined;
     const init = vi.spyOn(PokemonSpriteManager.prototype, 'initialize');
     const player = TestBed.runInInjectionContext(() => new HubWorldPlayer(fake.scene as Scene, 0, 0, '0025', ['Idle', 'Walk', 'Attack'], variant, readinessPolicy));
-    return { fake, events, key, player, init };
+    return { fake, events, key, player, init, loader };
 }
 
 /** Await the actual manager promise, not a timer or a wall-clock poll. */
@@ -391,4 +438,110 @@ it('forwards intended-only readiness through initialization and replacement with
     expect(next.isReady()).toBe(true);
     expect(next.sprite.visible).toBe(false);
     next.destroy();
+});
+
+
+describe('cold boot ownership barriers (real player/service/manager methods)', () => {
+    it('withholds manifest through create, observes preload complete then async variant start, and builds actual sprites', async () => {
+        const f = mount(true, undefined, undefined, true);
+        const retained = new ResetDiagnostics();
+        const owner = Object.assign(f.fake.scene, { player: f.player, debugLifecycleVisit: 1 });
+        const observer = observeResetLifecycle(() => [owner as unknown as ResetLifecycleOwner], message => retained.receive(message));
+        let created = false;
+        const create = f.player.ready.then(() => { created = true; });
+        await Promise.resolve();
+        expect(created).toBe(false);
+        expect(f.player.debugLoadSnapshot()).toMatchObject({ consumer: 'direct player', phase: 'manifest wait', manager: { outstanding: [] } });
+        expect(f.init).not.toHaveBeenCalled();
+        f.fake.flush();
+        await Promise.resolve(); // continuation starts variant pass AFTER COMPLETE emission
+        expect(created).toBe(false);
+        expect(f.player.debugLoadSnapshot()).toMatchObject({ phase: 'variant wait', manager: { outstanding: [{ id: 1, phase: 'variant' }] } });
+        expect(f.loader!.starts()).toBe(2);
+        const transitions = retained.snapshot().map(row => JSON.parse(row.message));
+        const complete = transitions.findIndex(row => row.event === 'loader complete');
+        expect(complete).toBeGreaterThan(0);
+        expect(transitions.slice(complete + 1).some(row => row.event === 'loader start')).toBe(true);
+        expect(transitions[complete].owners[0].loader.state).toBe(3);
+        f.fake.flush();
+        await create;
+        expect(created).toBe(true);
+        expect(f.player.isReady()).toBe(true);
+        expect(f.player.sprite.scene).toBe(f.fake.scene);
+        expect(f.player.debugLoadSnapshot().manager?.outstanding).toEqual([]);
+        observer.close();
+        f.player.destroy();
+    });
+
+    for (const event of ['shutdown', 'destroy'] as const) {
+        for (const phase of ['manifest', 'variant'] as const) {
+            it(`retires direct ownership on ${event} during ${phase}, tolerates late completion and re-entry`, async () => {
+                const f = mount(true, undefined, undefined, true);
+                if (phase === 'variant') { f.fake.flush(); await Promise.resolve(); }
+                f.events.emit(event);
+                let settled = false;
+                f.player.ready.then(() => { settled = true; });
+                // Fixed continuation turns, no clocks or request timeouts.
+                for (let i = 0; i < 8; i++) await Promise.resolve();
+                // Manager runLoad listens for shutdown, not destroy. A destroy-only
+                // event with no preceding shutdown is tested as a separate schedule.
+                if (event === 'destroy' && phase === 'variant') {
+                    expect(settled).toBe(false);
+                    expect(f.player.debugLoadSnapshot().manager).toMatchObject({ destroyed: true, outstanding: [{ id: 1 }] });
+                    // Plugin destruction removed the completion listener: even
+                    // a late transport completion cannot release this wait.
+                    f.fake.flush();
+                    expect(settled).toBe(false);
+                } else {
+                    await f.player.ready;
+                    f.fake.flush();
+                    expect(f.player.debugLoadSnapshot()).toMatchObject({ phase: 'retired', active: false, manager: { destroyed: true, outstanding: [] } });
+                }
+                expect(f.fake.sprites).toHaveLength(0);
+                // A shutdown scene can restart; a destroyed scene must be replaced.
+                const incoming = event === 'shutdown' ? f.fake : fakePhaserScene(makeSpriteManifest(['Idle']));
+                if (event === 'shutdown') f.loader!.reenter();
+                else {
+                    const events = new EventEmitter();
+                    Object.assign(incoming.scene, { events, input: f.fake.scene.input, physics: f.fake.scene.physics });
+                    loaderBarrier(incoming, events);
+                }
+                Object.assign(incoming.scene, { debugLifecycleVisit: 2 });
+                const next = TestBed.runInInjectionContext(() => new HubWorldPlayer(incoming.scene, 1, 1, '0025', ['Idle']));
+                incoming.flush();
+                await Promise.resolve();
+                incoming.flush();
+                await next.ready;
+                expect(next.isReady()).toBe(true);
+                expect(next.debugLoadSnapshot().visit).toBe(2);
+                expect(f.player.debugLoadSnapshot().visit).toBe(1);
+                next.destroy();
+            });
+        }
+    }
+
+    it('shares completion edges across direct and cached managers, replaces cache ownership without stale publication', async () => {
+        const f = mount(true, undefined, undefined, true);
+        const service = TestBed.inject(PokemonLoaderService);
+        const pending = service.loadPokemon(f.fake.scene, '0025', 'Pikachu', { animations: ['Idle'] });
+        const old = service.debugLoadSnapshots(f.fake.scene)[0];
+        expect(old).toMatchObject({ consumer: 'service cache entry', phase: 'manifest wait' });
+        expect(old.manager?.manifestKey).toBe(f.player.debugLoadSnapshot().manager?.manifestKey);
+        expect(old.manager?.manager).not.toBe(f.player.debugLoadSnapshot().manager?.manager);
+        expect(f.loader!.starts()).toBe(1); // start ignored while player's pass runs
+        service.unloadPokemon('0025');
+        await expect(pending).resolves.toBeUndefined();
+        const replacement = service.loadPokemon(f.fake.scene, '0025', 'Pikachu', { animations: ['Idle'] });
+        expect(service.debugLoadSnapshots(f.fake.scene)[0].manager?.manager).not.toBe(old.manager?.manager);
+        f.fake.flush();
+        await Promise.resolve();
+        f.fake.flush();
+        const manager = await replacement;
+        await f.player.ready;
+        expect(manager?.isReady()).toBe(true);
+        expect(f.player.isReady()).toBe(true);
+        expect(service.debugLoadSnapshots(f.fake.scene)[0]).toMatchObject({ phase: 'settled', state: 'loaded' });
+        service.unloadPokemon('0025');
+        f.player.destroy();
+    });
 });
