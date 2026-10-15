@@ -8,8 +8,10 @@ function setup(beats = ['square.plot']) {
         hero: { species: 'Charmander', dexNo: 4, name: 'Hero' },
         partner: { species: 'Squirtle', dexNo: 7, name: 'Partner' },
     });
-    const scene = {
+    let operation = 0;
+    const scene = Object.assign(Object.create(PlotScene.prototype) as object, {
         stagingGeneration: 1,
+        visits: { operation: () => operation },
         storyState: { hasBeat: async (id: string) => beats.includes(id), markBeat },
         buildStoryScript: vi.fn(async () => script),
         scene: { isActive: () => true },
@@ -20,9 +22,12 @@ function setup(beats = ['square.plot']) {
         sceneDirector: {},
         sayStory: vi.fn(async () => ({})),
         runStoryScene: vi.fn(async (_script: StoryScript, _portraits: number[], play: () => Promise<void>) => play()),
-    };
-    const play = () => (PlotScene.prototype as unknown as { maybeWelcomeHome(): Promise<void> }).maybeWelcomeHome.call(scene);
-    return { scene, play, markBeat };
+    });
+    // The stage that asked: generation 1, reset under visit operation 0.
+    const play = () => (PlotScene.prototype as unknown as {
+        maybeWelcomeHome(stage: { generation: number; owner: number }): Promise<void>;
+    }).maybeWelcomeHome.call(scene, { generation: 1, owner: 0 });
+    return { scene, play, markBeat, beginVisit: () => { operation++; } };
 }
 
 describe('PlotScene welcome persistence', () => {
@@ -46,6 +51,16 @@ describe('PlotScene welcome persistence', () => {
         const { scene, play, markBeat } = setup();
         scene.sayStory.mockImplementationOnce(async () => {
             scene.stagingGeneration += 1;
+            return {};
+        });
+        await play();
+        expect(markBeat).not.toHaveBeenCalled();
+    });
+
+    it('does not stamp a welcome after a visit begins during dialogue', async () => {
+        const { scene, play, markBeat, beginVisit } = setup();
+        scene.sayStory.mockImplementationOnce(async () => {
+            beginVisit();
             return {};
         });
         await play();

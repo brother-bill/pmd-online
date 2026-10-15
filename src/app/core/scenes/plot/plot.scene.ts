@@ -8,6 +8,7 @@ import { HomeRoomsDialogComponent, type HomeRoomsData } from '../../../shared/co
 import { Injector, effect, inject, signal, untracked } from '@angular/core';
 import type { EffectRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { SceneLoadCancelled } from '../../../shared/lib/dungeon/scene-load-visit';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { StoryTextDialogComponent, type StoryTextData, type StoryTextResult } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { WALKER_BODY_PX, walkerBodyBox } from '../../../shared/class/walker-body';
@@ -258,6 +259,16 @@ function residentFromSnap(
 type PlotAnchorKey = 'door' | 'sign' | 'pond';
 
 /**
+ * Which staging a continuation belongs to: the scene generation (a restart
+ * on the same instance) AND the visit operation the stage was reset under
+ * (a visit begun or ended while the stage was still in flight).
+ */
+interface StagingTicket {
+    readonly generation: number;
+    readonly owner: number;
+}
+
+/**
  * The base, on real ground (doc 33 §3, W5a) — what T2a called "the west-road
  * plot" and doc 33 re-founded on one of PMD's friend-area camps.
  *
@@ -279,6 +290,21 @@ type PlotAnchorKey = 'door' | 'sign' | 'pond';
 export class PlotScene extends DistrictScene {
     /** Scene activity alone cannot distinguish a restart on the same instance. */
     private stagingGeneration = 0;
+    /**
+     * The visit operation this staging was reset under
+     * (`HomeVisitStore.operation`). Captured once, in `resetVisitState`,
+     * before the descriptor or any asset is awaited, and never re-read: a
+     * visit begun or ended mid-stage retires the stage rather than handing
+     * it the new visit to finish.
+     */
+    private stagingOwner = 0;
+    /** True once `onDistrictReady` has run to the end for this staging. */
+    private stagingSettled = false;
+    /**
+     * The narration that holds `dialogBusy`. A line retired by a restart, or
+     * overtaken by a newer line, must not unlock the dialog that replaced it.
+     */
+    private narration?: object;
     private readonly homeDeeds = inject(HomeDeedsService);
     private readonly editor = inject(HomeEditorStore);
     private readonly home3dWalk = inject(Home3dWalkService);
@@ -458,6 +484,7 @@ export class PlotScene extends DistrictScene {
      * this before it loads, zooms, plays music or draws anything.
      */
     protected override async resolveDescriptor(): Promise<DistrictDescriptor> {
+        const stage = this.stagingTicket();
         if (this.roomScene) {
             this.visitedRoomId.set('main');
             await this.editor.loadForView();
@@ -468,6 +495,7 @@ export class PlotScene extends DistrictScene {
             } catch {
                 // An unreadable save draws the plain house's planks.
             }
+            if (!this.stageOwns(stage)) throw new SceneLoadCancelled();
             const room = this.viewRoom() ?? tentRoom();
             const descriptor = roomDescriptor(room);
             this.cache.tilemap.add(descriptor.key, { data: roomMap(room) });
@@ -478,6 +506,9 @@ export class PlotScene extends DistrictScene {
         } catch {
             // An unreadable save is a forest, not a black screen.
         }
+        // The layout is chosen for the visit this stage was reset under, or
+        // not at all: a visit begun during the read is the next stage's.
+        if (!this.stageOwns(stage)) throw new SceneLoadCancelled();
         this.terrain = this.viewTerrain();
         return litPlotDescriptor(this.terrain);
     }
@@ -548,6 +579,7 @@ export class PlotScene extends DistrictScene {
             wanted: this.viewTerrain().id,
             leaving: this.restaging,
             heldByVisit: caller === 'watcher' && this.visitBusy,
+            retired: this.stageRetired(),
         });
         if (move === 'stay') return false;
         if (move === 'restart') {
@@ -556,6 +588,43 @@ export class PlotScene extends DistrictScene {
             this.scene.restart({ from: this.arrivedFrom });
         }
         return true;
+    }
+
+    /** This staging's identity, taken at the start of a staging step. */
+    private stagingTicket(): StagingTicket {
+        return { generation: this.stagingGeneration, owner: this.stagingOwner };
+    }
+
+    /**
+     * Does the staging `ticket` names still own the scene? Its scene is up,
+     * not restarted, and no visit has begun or ended since it was reset.
+     */
+    private stageOwns(ticket: StagingTicket): boolean {
+        return this.scene.isActive() &&
+            ticket.generation === this.stagingGeneration &&
+            ticket.owner === this.visits.operation();
+    }
+
+    /**
+     * The check between two staging awaits. A stopped or restarted scene just
+     * stops: its replacement owns everything. A stage whose visit owner moved
+     * is cancelled through the base class's silent scene-load path, so it
+     * neither reveals nor narrates a home that is no longer the one being
+     * staged. The visit handler that moved it restages (`restageForTerrain`).
+     */
+    private stillStaging(ticket: StagingTicket): boolean {
+        if (!this.scene.isActive() || ticket.generation !== this.stagingGeneration) return false;
+        if (ticket.owner !== this.visits.operation()) throw new SceneLoadCancelled();
+        return true;
+    }
+
+    /**
+     * A stage still in flight when its visit owner moved. Nothing will finish
+     * it, so even a visit on the same ground has to restage. A settled stage
+     * is never retired: there is nothing left in it to finish.
+     */
+    private stageRetired(): boolean {
+        return !this.stagingSettled && this.stagingOwner !== this.visits.operation();
     }
 
     protected override onDistrictPreload(): void {
@@ -608,6 +677,11 @@ export class PlotScene extends DistrictScene {
         this.unavailableNotice = undefined;
         unavailableNotice?.close();
         this.stagingGeneration++;
+        // Whose home this stage is for, decided BEFORE `resolveDescriptor`
+        // awaits anything: a stage must never pick up a visit begun under it.
+        this.stagingOwner = this.visits.operation();
+        this.stagingSettled = false;
+        this.narration = undefined;
         this.sheetLoader.initFromCache(this);
         // Hand the queued manifest to the service (the twin of the line
         // above — `preloadManifest` only fetches it; this is what makes
@@ -768,7 +842,8 @@ export class PlotScene extends DistrictScene {
     }
 
     protected override async onDistrictCreate(): Promise<void> {
-        const visit = this.stagingGeneration;
+        const stage = this.stagingTicket();
+        if (!this.stillStaging(stage)) return;
         if (this.roomScene) {
             this.cameras.main.setBackgroundColor('#0a0c14');
             await this.mountRoom();
@@ -781,7 +856,7 @@ export class PlotScene extends DistrictScene {
         // now, because the tier it reads decides how big the yard is and
         // therefore where its grid sits on the camp.
         await this.editor.loadForView();
-        if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
+        if (!this.stillStaging(stage)) return;
         this.refreshYardGeometry();
 
         if (this.arrivedFrom === 'room') {
@@ -790,16 +865,15 @@ export class PlotScene extends DistrictScene {
             this.player.face('down');
         }
         this.createSignpost();
-        await this.createStructure();
+        await this.createStructure(stage);
     }
 
     /** The grant gate also supports saves made before the tutorial handoff existed. */
-    private async maybeWelcomeHome(): Promise<void> {
-        const visit = this.stagingGeneration;
+    private async maybeWelcomeHome(stage: StagingTicket): Promise<void> {
         if (await this.storyState.hasBeat(HOME_ARRIVAL_BEAT)) return;
         if (!(await this.storyState.hasBeat('square.plot'))) return;
         const script = await this.buildStoryScript('original');
-        if (!script || !this.scene.isActive() || visit !== this.stagingGeneration) return;
+        if (!script || !this.stageOwns(stage)) return;
         await this.homeDeeds.healGrantedPlot();
         const road = this.exitRects.get('hub');
         if (!road) return;
@@ -818,7 +892,7 @@ export class PlotScene extends DistrictScene {
                     say: lines => this.sayStory(lines),
                 });
                 // A scene interrupted by leaving the plot still owes its welcome.
-                if (this.scene.isActive() && visit === this.stagingGeneration) {
+                if (this.stageOwns(stage)) {
                     await this.storyState.markBeat(HOME_ARRIVAL_BEAT);
                 }
             },
@@ -827,22 +901,23 @@ export class PlotScene extends DistrictScene {
     }
 
     protected override async onDistrictReady(): Promise<void> {
-        const visit = this.stagingGeneration;
+        const stage = this.stagingTicket();
+        if (!this.stillStaging(stage)) return;
         // The yard is the same layout drawn on the ground you are standing on
         // (doc 31 §2.3). Nothing gates it on the house being open: the yard IS
         // the outside. It stages here rather than in `onDistrictCreate` so the
         // walker, the prompt and the exits are already live — the yard's own
         // y-sorting (`updateYardWalkerDepth`) needs the leader to exist.
         await this.loadShadowArt();
-        if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
+        if (!this.stillStaging(stage)) return;
         await this.loadGlintArt();
-        if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
+        if (!this.stillStaging(stage)) return;
         // The base class reveals the map AFTER this ready hook returns.
         // Start the welcome only once the player's first view has faded in.
         if (!this.roomScene && !this.visits.readOnly()) {
             this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
-                if (visit !== this.stagingGeneration || !this.scene.isActive()) return;
-                void this.maybeWelcomeHome().catch(
+                if (!this.stageOwns(stage)) return;
+                void this.maybeWelcomeHome(stage).catch(
                     this.plotCrashReports.reportRejection('PlotScene.homeArrival'),
                 );
             });
@@ -851,11 +926,12 @@ export class PlotScene extends DistrictScene {
         // plot is how a night passes for a garden, and a yard drawn first and
         // rolled second would show yesterday for a frame. Seeded on the plot
         // and the day, so arriving twice is arriving once.
-        await this.rollGardenDay(report => void this.narrateRoll(report));
+        await this.rollGardenDay(report => void this.narrateRoll(report), stage);
         // Three awaits back — two CDN fetches and a save read — and any of
-        // them is long enough to leave the plot in. Everything below builds
-        // scene-owned state (a timer, a watcher, the yard's sprites).
-        if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
+        // them is long enough to leave the plot (or begin a visit) in.
+        // Everything below builds scene-owned state (a timer, a watcher, the
+        // yard's sprites).
+        if (!this.stillStaging(stage)) return;
         // Phaser owns this timer and destroys it on scene shutdown. Watering
         // also resolves the day immediately, so a press at midnight is safe.
         this.time.addEvent({
@@ -872,9 +948,9 @@ export class PlotScene extends DistrictScene {
         // the yard would paint without them and repaint a frame later.
         if (!this.roomScene) {
             await this.seedCampFlowers();
-            if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
-            await this.refreshYard();
-            if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
+            if (!this.stillStaging(stage)) return;
+            await this.refreshYard(stage);
+            if (!this.stillStaging(stage)) return;
             this.watchYard();
             // The camp's scenery and its water last and un-awaited: the painting
             // already has frame 0 of both composited (the Landing's rule, H3), so
@@ -883,7 +959,7 @@ export class PlotScene extends DistrictScene {
             void this.createCampScenery().catch(this.plotCrashReports.reportRejection('PlotScene.createCampScenery'));
             // A camp we arrived on by restarting the scene (a visit begun, or a
             // visit ended) owes the player the line that says where they are.
-            void this.saySettledLine();
+            void this.saySettledLine(stage);
         }
 
         // HubWorldPlayer owns movement. The placement overlay owns its
@@ -997,6 +1073,7 @@ export class PlotScene extends DistrictScene {
             this.events.off('update', updateYardWalkerDepth);
             this.events.off('update', watchVisitHost);
         });
+        this.stagingSettled = true;
     }
 
     /** Is this cell inside the room on screen? */
@@ -1040,7 +1117,7 @@ export class PlotScene extends DistrictScene {
      * the worst case here is a base with no structure drawn on it, and the
      * door still opens.
      */
-    private async createStructure(): Promise<void> {
+    private async createStructure(stage?: StagingTicket): Promise<void> {
         const visit = districtArtVisit(this);
         const load = ++this.structureLoad;
         this.structureSprite?.destroy();
@@ -1064,6 +1141,9 @@ export class PlotScene extends DistrictScene {
         // One frame, held: a house does not animate.
         if (!(await this.sheetLoader.ensureLoaded(this, 'objects', house.sheet, 1, 0))) return;
         if (!this.scene.isActive() || !visit() || load !== this.structureLoad) return;
+        // Staged for a visit that has since been begun or ended: the house
+        // read above is the old visit's, and the next stage draws its own.
+        if (stage && !this.stageOwns(stage)) return;
         const texture = this.sheetLoader.textureKey('objects', house.sheet);
         if (!this.textures.exists(texture)) return;
         this.structureSprite = this.add
@@ -1280,16 +1360,22 @@ export class PlotScene extends DistrictScene {
      */
     private async rollGardenDay(
         onRolled?: (report: GardenRollReport) => void,
+        stage?: StagingTicket,
     ): Promise<void> {
         const visit = this.stagingGeneration;
         const report = await this.garden.rollToToday();
         if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
+        // A roll the stage asked for is said on the plot it was asked on: a
+        // visit begun while the roll was read is not the place to narrate
+        // our garden. (The day timer's rolls are the settled scene's own.)
+        if (stage && !this.stageOwns(stage)) return;
         this.gardenDay = report.dayKey;
         this.lastRoll = report;
         if (report.rolled) {
             this.refreshInterior();
-            await this.refreshYard();
+            await this.refreshYard(stage);
             if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
+            if (stage && !this.stageOwns(stage)) return;
             onRolled?.(report);
         }
     }
@@ -1448,7 +1534,7 @@ export class PlotScene extends DistrictScene {
     }
 
     /** (Re)draw the yard. Cheap: the yard is 8×4 and slot-capped by tier. */
-    private async refreshYard(): Promise<void> {
+    private async refreshYard(stage?: StagingTicket): Promise<void> {
         const generation = this.stagingGeneration;
         const visit = districtArtVisit(this);
         if (!this.scene.isActive()) return;
@@ -1463,6 +1549,9 @@ export class PlotScene extends DistrictScene {
         // labelled box until something else happened to redraw the yard.
         await this.loadAnimatedProps(pending);
         if (!this.scene.isActive() || !visit() || generation !== this.stagingGeneration) return;
+        // The stage's own first draw publishes nothing for a visit that has
+        // since been begun or ended; the stage that replaces it draws that.
+        if (stage && !this.stageOwns(stage)) return;
         // Re-read AFTER the await: two commits in quick succession put two
         // calls in flight, and whichever resumes last must not paint the
         // older of the two yards.
@@ -2328,6 +2417,8 @@ export class PlotScene extends DistrictScene {
 
     /** Keyed, cast-less flavor lines through the story dialog. */
     private async sayLines(keys: string[]): Promise<void> {
+        const narration = {};
+        this.narration = narration;
         this.dialogBusy = true;
         try {
             await this.storySay.say(keys.map(key => this.storyText(key)), {
@@ -2335,7 +2426,14 @@ export class PlotScene extends DistrictScene {
                 backdropClass: 'cdk-overlay-transparent-backdrop',
             });
         } finally {
-            this.dialogBusy = false;
+            // Only the narration still holding the lock releases it. One
+            // retired by a restart (`resetVisitState` drops the holder), or
+            // overtaken by a newer line, closing late must not unlock the
+            // dialog that replaced it.
+            if (this.narration === narration) {
+                this.narration = undefined;
+                this.dialogBusy = false;
+            }
         }
     }
 
@@ -2382,30 +2480,51 @@ export class PlotScene extends DistrictScene {
         this.visitBusy = true;
         this.player.inputLocked = true;
         try {
-            if (this.interiorOpen) await this.leaveInterior();
+            if (this.interiorOpen) {
+                // The room hands back to the plot, and the visit is the
+                // plot's to begin: begun from a room on its way out, it would
+                // retire the plot's stage with nobody left to restage it. The
+                // caller asks again on the plot, the way every probe retries.
+                await this.leaveInterior();
+                return;
+            }
 
             // Start asking BEFORE the fade. A live visit crosses a WebRTC
             // handshake and a 3s presence beat, so fading first would put a
             // black screen in front of the player for the whole wait — which
             // is a spinner wearing a hat. Instead: knock, read the line, and
             // the answer is usually there by the time the line is dismissed.
+            const generation = this.stagingGeneration;
             const pending = this.visits.begin(target);
+            const operation = this.visits.operation();
+            // This call speaks for its own visit only. A newer visit (or a
+            // return home) begun while we knocked or faded owns the scene now,
+            // and so does a restart.
+            const owns = () => this.scene.isActive() &&
+                generation === this.stagingGeneration &&
+                operation === this.visits.operation();
             if (target.kind === 'live') await this.sayLines(['story.home.visit.knocking']);
             const state = await pending;
-            if (!this.scene.isActive()) return;
+            if (!owns()) return;
 
             if (state.status !== 'ready' || !state.snapshot) {
                 // The owner never answered (offline, or still in a tent).
-                // Undo the visit so presence goes back to our own plot.
+                // Undo the visit so presence goes back to our own plot. A
+                // stage the visit retired restarts, and says the line itself.
                 this.visits.end();
+                this.pendingLineKey = 'story.home.visit.nobody-home';
+                if (this.restageForTerrain('visit')) return;
+                this.pendingLineKey = undefined;
                 await this.sayLines(['story.home.visit.nobody-home']);
                 return;
             }
 
             await this.fadeOut(300);
+            if (!owns()) return;
             // Somebody else's base stands on somebody else's ground (doc 33
-            // §3): if their camp is not the one we are standing on, the scene
-            // restarts onto it and everything below is that visit's own
+            // §3): if their camp is not the one we are standing on — or the
+            // stage on screen was still in flight when the visit began — the
+            // scene restarts onto it and everything below is that visit's own
             // arrival rather than this call's.
             if (this.restageForTerrain('visit')) return;
             this.destroyGhosts();
@@ -2438,7 +2557,10 @@ export class PlotScene extends DistrictScene {
      * precedence over a pending one, because "you are at Team X's house" is
      * the more specific of the two things that could have just happened.
      */
-    private async saySettledLine(): Promise<void> {
+    private async saySettledLine(stage: StagingTicket): Promise<void> {
+        // A stage retired by a visit begun or ended under it says nothing:
+        // the line belongs to the stage that replaces it.
+        if (!this.stageOwns(stage)) return;
         const owed = this.pendingLineKey;
         this.pendingLineKey = undefined;
         if (this.visits.visit()) {
@@ -2492,10 +2614,16 @@ export class PlotScene extends DistrictScene {
             if (this.interiorOpen) await this.leaveInterior();
             await this.fadeOut(300);
             this.destroyGhosts();
+            const generation = this.stagingGeneration;
             this.visits.end();
+            const operation = this.visits.operation();
             await this.editor.loadForView();
+            // A visit begun (or a restart) during the read owns the scene now.
+            if (!this.scene.isActive() || generation !== this.stagingGeneration ||
+                operation !== this.visits.operation()) return;
             // Home may be a different camp from the one we were visiting; the
             // line is said on the ground it is about, so it rides the restart.
+            // So does a stage still in flight, which the return retired.
             this.pendingLineKey = lineKey;
             if (this.restageForTerrain('visit')) return;
             this.pendingLineKey = undefined;

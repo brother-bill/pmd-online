@@ -123,10 +123,11 @@ describe('plot lighting profiles', () => {
 
     it('resolves successive visits using the host terrain without changing loader keys', async () => {
         let visiting: { terrain: TerrainId } | undefined;
-        const subject = {
+        const subject = Object.assign(Object.create(PlotScene.prototype) as object, {
             roomScene: false, terrains: { load: vi.fn(), def: () => terrainFor('forest') },
-            visits: { snapshot: () => visiting }, viewTerrain: methods.viewTerrain,
-        };
+            visits: { snapshot: () => visiting, operation: () => 0 },
+            stagingGeneration: 0, stagingOwner: 0, scene: { isActive: () => true },
+        });
         const keys = new Set<string>();
         for (const terrain of TERRAINS) {
             visiting = { terrain: terrain.id };
@@ -145,7 +146,7 @@ describe('plot lighting profiles', () => {
         const subject = {
             terrain: terrainFor('forest'), viewTerrain: () => terrainFor('safari'),
             restaging: false, visitBusy: false, arrivedFrom: 'hub',
-            destroyGhosts: vi.fn(), scene: { restart },
+            destroyGhosts: vi.fn(), scene: { restart }, stageRetired: () => false,
         };
         expect(methods.restageForTerrain.call(subject, 'visit')).toBe(true);
         expect(restart).toHaveBeenCalledExactlyOnceWith({ from: 'hub' });
