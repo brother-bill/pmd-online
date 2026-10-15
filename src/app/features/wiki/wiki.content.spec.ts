@@ -19,6 +19,8 @@ import { firstClearLevelCap } from '../../shared/lib/dungeon/progression/first-c
 import { calculatePMDDamage } from '../../shared/lib/pokemon-data/pmd-damage';
 import { BALANCE } from '../../shared/config/balance.config';
 import { ITEM_REGISTRY, canZoomDungeon, minimapRevealsFor } from '../../shared/config/item-registry';
+import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidEnemyLevel, raidBossLevel } from '../../shared/config/raid-config';
+import { bossDropItem } from '../../shared/lib/dungeon/progression/rank-engine';
 import { RANK_TIERS } from '../../shared/config/rank.config';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { REGIONS, THREADS } from '../../shared/config/regions.config';
@@ -94,6 +96,25 @@ describe('player wiki reference integrity', () => {
     it('carries the sections the page header links to by name', () => {
         // wiki.component.html points at #gaps from the "how to read this" block.
         expect(WIKI_SECTIONS.map(s => s.id)).toContain('gaps');
+    });
+
+    it('separates remaining gaps from repeatable rewards and the actual fixed raid ramp', () => {
+        const gaps = WIKI_SECTIONS.find(section => section.id === 'gaps')!;
+        expect(gaps.title).toBe('Remaining gaps & differences');
+        const prose = gaps.topics.flatMap(topic => topic.bullets ?? []).join(' ');
+        // Revisits use the same repeatable boss-drop function, not first-clear rewards.
+        for (const level of [5, 40, 90]) expect(bossDropItem(level, 0).qty).toBeGreaterThan(0);
+        expect(prose).toContain('Boss revisits award their normal consumable drops');
+        expect(prose).not.toContain('Revisits pay nothing');
+        expect(prose).toContain('gang-token progression system is not built');
+        expect(raidEnemyLevel(1)).toBe(RAID_DUNGEON_LEVEL);
+        expect(raidEnemyLevel(RAID_FLOORS)).toBeGreaterThan(raidEnemyLevel(1));
+        expect(prose).toContain(`Enemies start at level ${raidEnemyLevel(1)}`);
+        expect(prose).toContain(`across its ${RAID_FLOORS} floors`);
+        expect(prose).toContain(`boss is level ${raidBossLevel()}`);
+        expect(prose).not.toContain('flat level-');
+        // A historical CDN audit is not a current registry-derived count.
+        expect(prose).not.toContain('5 of the 465');
     });
 
     it('documents PMD factors and separates declared immunity from actual damage', () => {
