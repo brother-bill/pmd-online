@@ -49,7 +49,9 @@ function registry(Texture?: typeof Phaser.Textures.Texture) {
 }
 function makeSprite(x: number, y: number, key: string, frame: string | number) {
         const bus = events();
-        const sprite = { x, y, frame, texture: { key }, visible: true, alpha: 1, destroyed: false,
+        const sprite = { x, y, frame, texture: { key }, visible: true, alpha: 1, destroyed: false, scale: 1, crop: [] as number[],
+            setScale: (value: number) => { sprite.scale = value; return sprite; },
+            setCrop: (...value: number[]) => { sprite.crop = value; return sprite; },
             setOrigin: vi.fn(() => sprite), setDepth: vi.fn(() => sprite), setName: vi.fn(() => sprite),
             setTint: vi.fn(() => sprite), setFrame: vi.fn((value: string | number) => { sprite.frame = value; return sprite; }),
             setVisible: (value: boolean) => { sprite.visible = value; return sprite; },
@@ -84,6 +86,30 @@ function mount(fake = fakeScene(), dependency = deps(), budget = new ZoneAmbienc
 }
 
 describe('service-free water renderer', () => {
+    it.each([
+        [2, 1, 5, 6, [1, 0, 5, 6]],
+        [1, 2, 6, 5, [0, 1, 6, 5]],
+        [0, 0, 5, 8, [0, 0, 4, 6]],
+        [0, 0, 8, 5, [0, 0, 6, 4]],
+    ] as const)('clips native edge crop %s,%s without moving the source origin', async (x, y, width, height, crop) => {
+        const fake = fakeScene();
+        const renderer = new WaterRenderer(fake.scene, spec, deps().dependencies, { paintingKey: 'painting', pixels,
+            budget: new ZoneAmbienceBudget(), presentation: { scale: 2, origin: { x: 30, y: 50 }, crop: { x, y, width, height } } });
+        await renderer.ready;
+        expect(fake.sprites[0]).toMatchObject({ x: 30 + (1 - x) * 2, y: 50 + (1 - y) * 2, scale: 2, crop: [...crop] });
+        renderer.update(200); expect(fake.sprites[0].crop).toEqual(crop);
+        renderer.destroy();
+    });
+    it.each([true, false])('reads reduced motion %s after pending pixels, in both directions', async reduced => {
+        let resolve!: (value: typeof pixels) => void;
+        const dependency = deps(); dependency.reduce(!reduced);
+        const h = mount(fakeScene(), dependency, new ZoneAmbienceBudget(), () => new Promise(done => { resolve = done; }));
+        dependency.reduce(reduced); resolve(pixels); await h.renderer.ready;
+        expect(h.fake.sprites.slice(1).some(sprite => sprite.visible)).toBe(!reduced);
+        dependency.reduce(!reduced); h.renderer.update(0);
+        expect(h.fake.sprites.slice(1).some(sprite => sprite.visible)).toBe(reduced);
+        h.renderer.destroy();
+    });
     it('bakes cropped atlas gutters and registers water/foam/streak surfaces and shadowless spray actors', async () => {
         const { renderer, fake, dependency } = mount();
         expect(await renderer.ready).toBe(true);

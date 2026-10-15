@@ -7,6 +7,7 @@ import type { ZoneAmbienceSpec } from '../../../../../shared/lib/zones/zone-ambi
 import { sheetFrameName, sheetTextureKey } from '../../../../../shared/lib/dungeon/sheets/sheet-manifest';
 import { ZoneAmbienceBudget } from '../water/index';
 import { BiomeRenderer } from './index';
+import type { BiomeRendererOptions } from './biome-renderer';
 
 function events() {
     const listeners = new Map<string, Set<(...args: number[]) => void>>();
@@ -52,7 +53,7 @@ function harness(group = 'Caves', specification = spec, budget = new ZoneAmbienc
     const dependencies = { isVisitValid: () => valid, reducedMotion: () => reduced,
         lightingFrame: () => ({ tint: 0x123456, duskMix: 0, nightStrength: night, emissiveStrength: night, shadow: { x: 0, y: 0 }, lightModulation: 1 }),
         registerLighting: vi.fn(() => { const destroy = vi.fn(); registrations.push(destroy); return { destroy, setBaseTint: vi.fn() }; }) };
-    const options = { row: { source: 'rescue-team' as const, slug: specification.slug, tags: [], group }, sheets, budget, alwaysDaytime: () => daytime };
+    const options: BiomeRendererOptions = { row: { source: 'rescue-team' as const, slug: specification.slug, tags: [], group }, sheets, budget, alwaysDaytime: () => daytime };
     const mount = () => new BiomeRenderer(scene as unknown as Phaser.Scene, specification, dependencies, options);
     return { sprites, sheets, textures, context, camera, bus, dependencies, registrations, mount, options, scene,
         reduce: (value: boolean) => { reduced = value; }, night: (value: number) => { night = value; },
@@ -60,6 +61,44 @@ function harness(group = 'Caves', specification = spec, budget = new ZoneAmbienc
 }
 
 describe('biome renderer', () => {
+    it.each(['Caves', 'Glacier', 'Southern Sea'])('projects %s pools and surfaces while retaining native allocation and alpha', async group => {
+        const water = [{ id: 'water', kind: 'still' as const, outline: [{ x: 0, y: 0 }, { x: 64, y: 0 }, { x: 64, y: 48 }, { x: 0, y: 48 }] }];
+        const a = harness(group, { ...spec, water }), b = harness(group, { ...spec, water });
+        b.options.presentation = { scale: 2, origin: { x: 70, y: -20 }, crop: { x: 1, y: 1, width: 40, height: 30 } };
+        const native = a.mount(), shown = b.mount(); await Promise.all([native.ready, shown.ready]);
+        expect(native.diagnostics()).toEqual(shown.diagnostics());
+        for (const delta of [0, 150, 1000, 10000]) {
+            native.update(delta); shown.update(delta);
+            for (const [i, item] of b.sprites.entries()) {
+                const original = a.sprites[i];
+                expect(item.x).toBeCloseTo(70 + (original.x - 1) * 2);
+                expect(item.y).toBeCloseTo(-20 + (original.y - 1) * 2);
+                expect(item.scale).toBe(original.scale * 2);
+                expect(item.alpha).toBe(original.alpha); expect(item.frame).toBe(original.frame);
+                if (item.visible) {
+                    expect(item.x + item.crop[0] * item.scale).toBeGreaterThanOrEqual(70);
+                    expect(item.y + item.crop[1] * item.scale).toBeGreaterThanOrEqual(-20);
+                    expect(item.x + (item.crop[0] + item.crop[2]) * item.scale).toBeLessThanOrEqual(150);
+                    expect(item.y + (item.crop[1] + item.crop[3]) * item.scale).toBeLessThanOrEqual(40);
+                }
+            }
+        }
+        a.camera.zoom = b.camera.zoom = 4; native.update(0); shown.update(0);
+        expect(b.sprites[0].scale).toBe(a.sprites[0].scale * 2);
+        native.destroy(); shown.destroy();
+    });
+    it('restores clipped pools on reentry without exposing daytime fireflies', async () => {
+        const h = harness('Plains');
+        h.options.presentation = { scale: 1, origin: { x: 0, y: 0 }, crop: { x: 2, y: 2, width: 62, height: 46 } };
+        const renderer = h.mount(); await renderer.ready;
+        h.night(1); renderer.update(1000);
+        expect(h.sprites.some(item => item.visible)).toBe(true);
+        h.daytime(true); renderer.update(1000); expect(h.sprites.every(item => !item.visible)).toBe(true);
+        h.daytime(false); renderer.update(0); expect(h.sprites.some(item => item.visible)).toBe(true);
+        h.reduce(true); renderer.update(1000); expect(h.sprites[0].visible).toBe(false);
+        h.reduce(false); renderer.update(0); expect(h.sprites[0].visible).toBe(true);
+        renderer.destroy();
+    });
     it.each(['Western Forest', 'Volcanoes', 'Glacier', 'Desert', 'Sky'])('loads real %s sheet geometry and frame names through the sheet service', async group => {
         const h = harness(group), renderer = h.mount(); expect(await renderer.ready).toBe(true);
         expect(h.sheets.ensureLoaded).toHaveBeenCalled();
@@ -131,6 +170,33 @@ describe('biome renderer', () => {
         renderer.destroy();
         const absent = harness('Glacier'); absent.sheets.get.mockReturnValue(undefined);
         const empty = absent.mount(); expect(await empty.ready).toBe(true); expect(absent.sprites).toHaveLength(0); empty.destroy();
+    });
+    it.each([true, false])('samples reduced motion %s after a pending real sheet load', async reduced => {
+        const h = harness('Glacier'); let resolve!: (value: boolean) => void;
+        const load = h.sheets.ensureLoaded.getMockImplementation()!;
+        h.sheets.ensureLoaded.mockImplementation((...args) => {
+            void load(...args);
+            return new Promise<boolean>(done => { resolve = done; });
+        });
+        h.reduce(!reduced); const renderer = h.mount();
+        h.reduce(reduced); resolve(true); await renderer.ready;
+        renderer.update(250);
+        expect(h.sprites[0].frame === sheetFrameName('Snow.16', 0, 0)).toBe(reduced);
+        h.reduce(!reduced); renderer.update(250);
+        expect(h.sprites[0].frame === sheetFrameName('Snow.16', 0, 0)).toBe(!reduced);
+        renderer.destroy();
+    });
+    it('keeps explicit identity output and resource counts identical', async () => {
+        const a = harness('Volcanoes'), b = harness('Volcanoes');
+        b.options.presentation = { scale: 1, origin: { x: 0, y: 0 } };
+        const native = a.mount(), shown = b.mount(); await Promise.all([native.ready, shown.ready]);
+        for (const delta of [0, 200, 1000]) {
+            native.update(delta); shown.update(delta);
+            const snapshot = (items: ReturnType<typeof sprite>[]) => items.map(item => [item.x, item.y, item.scale, item.frame, item.alpha, item.visible, item.crop]);
+            expect(snapshot(a.sprites)).toEqual(snapshot(b.sprites));
+            expect(native.diagnostics()).toEqual(shown.diagnostics());
+        }
+        native.destroy(); shown.destroy();
     });
     it('keeps pending pools hidden during pause and freezes static motes', async () => {
         const h = harness('Volcanoes'); let resolve!: (value: boolean) => void;
