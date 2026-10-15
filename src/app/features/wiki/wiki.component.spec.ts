@@ -57,6 +57,7 @@ describe('WikiComponent', () => {
         await fixture.whenStable();
         const root: HTMLElement = fixture.nativeElement;
         expect(root.querySelectorAll('h1')).toHaveLength(1);
+        expect(root.querySelector('h1')?.textContent).toBe('How PMD Online works');
         expect(root.querySelector('main')).not.toBeNull();
         expect(root.textContent).toContain('Battle calculations');
         expect(root.textContent).toContain('Credits & asset sources');
@@ -162,4 +163,105 @@ describe('WikiComponent', () => {
         }
         fixture.destroy();
     }, RENDER_TIMEOUT_MS);
+    it('owns same-page hash scrolling and notifies the real discussion hash listener', async () => {
+        const originalUrl = location.href;
+        history.replaceState(null, '', '/wiki');
+        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
+        const fixture = TestBed.createComponent(WikiComponent);
+        fixture.detectChanges(); await fixture.whenStable();
+        const root: HTMLElement = fixture.nativeElement;
+        const target = root.querySelector<HTMLElement>('#patch-notes')!;
+        root.style.scrollPaddingTop = '16px';
+        root.scrollTop = 100;
+        vi.spyOn(root, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 80, 900, 640));
+        vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 360, 100, 44));
+        const focus = vi.spyOn(target, 'focus');
+        const unbounded = vi.fn();
+        target.scrollIntoView = unbounded;
+        const link = document.createElement('a');
+        link.href = '/wiki#patch-notes';
+        root.append(link);
+        const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+        try {
+            link.dispatchEvent(event);
+            fixture.detectChanges(); await fixture.whenStable();
+            expect(event.defaultPrevented).toBe(true);
+            expect(location.hash).toBe('#patch-notes');
+            expect(root.scrollTop).toBe(364);
+            expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+            expect(unbounded).not.toHaveBeenCalled();
+            expect(target.getAttribute('aria-selected')).toBe('true');
+        } finally {
+            fixture.destroy();
+            history.replaceState(null, '', originalUrl);
+        }
+    }, RENDER_TIMEOUT_MS);
+
+    it('leaves modified and external links to their normal browser action', async () => {
+        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
+        const fixture = TestBed.createComponent(WikiComponent);
+        fixture.detectChanges(); await fixture.whenStable();
+        const root: HTMLElement = fixture.nativeElement;
+        try {
+            for (const attributes of [
+                { href: '/wiki#gaps', ctrl: true, target: '' },
+                { href: '/wiki#gaps', ctrl: false, target: '_blank' },
+                { href: 'https://example.org/wiki#gaps', ctrl: false, target: '' },
+            ]) {
+                const link = document.createElement('a');
+                link.href = attributes.href; link.target = attributes.target;
+                root.append(link);
+                const event = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: attributes.ctrl });
+                let intercepted = true;
+                const observe = (click: MouseEvent) => {
+                    intercepted = click.defaultPrevented;
+                    // jsdom has no external navigation. Observe the component's
+                    // decision first, then keep this test off that native path.
+                    click.preventDefault();
+                };
+                root.addEventListener('click', observe);
+                link.dispatchEvent(event);
+                expect(intercepted).toBe(false);
+                root.removeEventListener('click', observe);
+                link.remove();
+            }
+        } finally { fixture.destroy(); }
+    }, RENDER_TIMEOUT_MS);
+
+    it('scrolls an embedded reader only in its declared parent region and releases hash listeners', async () => {
+        const originalUrl = location.href;
+        history.replaceState(null, '', '/wiki');
+        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
+        const fixture = TestBed.createComponent(WikiComponent);
+        const root: HTMLElement = fixture.nativeElement;
+        const owner = document.createElement('div');
+        owner.setAttribute('data-pmd-scroll-region', '');
+        document.body.append(owner); owner.append(root);
+        fixture.detectChanges(); await fixture.whenStable();
+        const target = root.querySelector<HTMLElement>('#gaps')!;
+        owner.style.scrollPaddingTop = '16px';
+        owner.scrollTop = 50; root.scrollTop = 7;
+        vi.spyOn(owner, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 30, 900, 500));
+        vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 330, 100, 44));
+        const unbounded = vi.fn();
+        target.scrollIntoView = unbounded;
+        try {
+            history.replaceState(null, '', '/wiki#gaps');
+            window.dispatchEvent(new HashChangeEvent('hashchange'));
+            expect(owner.scrollTop).toBe(334);
+            expect(root.scrollTop).toBe(7);
+            expect(unbounded).not.toHaveBeenCalled();
+            owner.scrollTop = 10;
+            window.dispatchEvent(new Event('resize'));
+            expect(owner.scrollTop).toBe(294);
+            fixture.destroy();
+            owner.scrollTop = 123;
+            window.dispatchEvent(new HashChangeEvent('hashchange'));
+            expect(owner.scrollTop).toBe(123);
+        } finally {
+            owner.remove();
+            history.replaceState(null, '', originalUrl);
+        }
+    }, RENDER_TIMEOUT_MS);
+
 });
