@@ -1609,7 +1609,7 @@
                     "6": "You were going to."
                 },
                 "leave": {
-                    "1": "Come on, town's this way. Try not to fall over again."
+                    "1": "Come on, town's this way. We'll find your missing memories together. I've decided."
                 }
             },
             "alakazam": {
@@ -1624,7 +1624,7 @@
                 "meet": {
                     "1": "You there. You're the team that just cleared Tiny Woods.",
                     "2": "Before you ever set foot in it, that forest had gone silent. No birdsong. No wind. A forest does not simply stop.",
-                    "3": "It has its sounds back — for now. Keep your team close, and keep your ears open. Silence like that spreads.",
+                    "3": "The forest remembers its song. Stay together while you seek your memories; silence like that spreads.",
                     "4": "Hold on — SPREADS?! You can't just say that and—",
                     "5": "Time to go."
                 },
@@ -1682,7 +1682,7 @@
                     "sit-closer": "…Yeah. Okay. This is better."
                 },
                 "close": {
-                    "1": "Anyway. It'll ring again someday. I've decided it will, and I'm VERY stubborn.",
+                    "1": "I've decided this bell will ring again. And I haven't forgotten my promise about your memories.",
                     "2": "…Day nineteen, by the way. I keep count. …No reason. Let's go home."
                 }
             },
@@ -1789,7 +1789,7 @@
                     "4": "You do not even know what you carry. …Interesting."
                 },
                 "hook": {
-                    "1": "…Called. Yes. That is the word for what you are, small one.",
+                    "1": "Your human memories are missing. Yet you remember how to answer a friend. Interesting.",
                     "2": "You are not the first to be called. Ask yourself who called you."
                 },
                 "challenge": {
@@ -1798,34 +1798,34 @@
                 "outro": {
                     "1": "Enough. …You fight like something that intends to stay. Good.",
                     "2": "I remember who made me. Every face. Every reason. That memory is the one thing I own.",
-                    "3": "You own nothing. Whoever called you kept your memory as the price. Somewhere, it is being spent.",
-                    "4": "Go to the sea when the road allows it. What sings there keeps the oldest ledger of names.",
+                    "3": "Crossing here cost you your memories. Missing does not mean destroyed.",
+                    "4": "Go to the sea. Its Keeper can show you what remembering together can save.",
                     "5": "When you find who called you — return. Tell me it was worth the summons. I will be here. Remembering."
                 },
                 "reward": {
                     "1": "Something glints where the Keeper stood… (1,000 Poké)"
                 },
                 "after": {
-                    "1": "…Did it just give us homework?"
+                    "1": "…Did it just give us homework? Fine. We're finding your past together, like I promised."
                 }
             },
             "lugia": {
                 "approach": {
-                    "1": "…It's singing to the water. Why would— oh. Oh no. It's singing TO it. Like you sing to something asleep."
+                    "1": "…That's Lugia. It's singing to the sea, over and over. Like it's afraid to stop."
                 },
                 "challenge": {
-                    "1": "You walk loudly for something so small.",
-                    "2": "This water is TRYING TO REMEMBER ITSELF.",
-                    "3": "And you interrupt.",
-                    "4": "If you will not be quiet — then be GONE."
+                    "1": "I am Lugia. I keep the sea's song.",
+                    "2": "The water forgets its waves. I sing so it will not disappear.",
+                    "3": "Hush, small song. I cannot lose another verse.",
+                    "4": "You will not leave? Then I will drive you away."
                 },
                 "aftermath": {
-                    "1": "…The song stopped. No. I stopped. How long was I…",
-                    "2": "I hold the sea's Refrain. Its name-song. The sea was starting to forget that it is the sea.",
-                    "3": "The song holds the line. But a song alone fails. I was failing with it.",
-                    "4": "You fought me, and I remembered I could lose. Fear is a kind of memory too.",
-                    "5": "…Keep waking us, small answer. All hundred of us, if you must.",
-                    "6": "…Listen. The water sounds different. It remembered the rest of the song."
+                    "1": "…I heard only my own song. I mistook yours for danger.",
+                    "2": "I feared losing the sea. Singing alone, I forgot to hear its answer.",
+                    "3": "You woke me. Now the water answers, and we sing together.",
+                    "4": "Your song has missing verses too. I cannot return your human memories.",
+                    "5": "But you can make new memories while you seek them. Remember with your friend; help the other Keepers do the same.",
+                    "6": "The waves are back. Your past is still missing, but I'm still here. We'll find it together. I've decided."
                 },
                 "reward": {
                     "1": "The sea returns something it kept... (1,000 Poké)"
@@ -1836,7 +1836,7 @@
             },
             "wrongness1": {
                 "post": "ESCORT WANTED — Looking for a team to walk me home, down the old road past the Relic. I know the way. I'd just rather not walk it alone these days. — D.",
-                "cancel": "CANCELLED — Never mind. The road isn't anywhere anymore. Sorry for the trouble. — D."
+                "cancel": "CANCELLED — I remember the road home. But where it stood, there's nothing. Sorry for the trouble. — D."
             },
             "moltres": {
                 "intro": {

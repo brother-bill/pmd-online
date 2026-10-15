@@ -257,17 +257,17 @@ then a beat map. (Q beats marked ✅ are already coded in `story-quests.ts`.)
 
 | Where | Beat | Tier |
 |---|---|---|
-| 1 Tiny Woods | Beach awakening, quiz-as-prologue, Partner intro; **Bidoof ×4** comedy opener | S ✅ built |
-| after 1 | **Team Alakazam** appears in the square: "Tiny Woods did not go quiet on its own." | E ✅ built |
+| 1 Tiny Woods | Beach awakening, quiz-as-prologue, Partner intro; **Bidoof ×2** comedy opener (the current registry cast) | S ✅ built |
+| after 1 | **Team Alakazam** appears in the square: the forest remembers its song; stay together while seeking lost memories, because the silence spreads. | E ✅ built |
 | 2 | **Lampkeepers' Guild induction** — hub tour, the lamp oath, first mission. Guild's founding duty predates rescue work: keeping named things lit | E |
 | 1–2 | Whismur siblings arc | Q ✅ |
 | 3, floor 3 | **First graypatch** — a scripted room: music ducks out, palette desaturates, footsteps make no sound. The Partner goes quiet. No explanation offered | E |
 | 3–4 | Magnemite outlaw + Torchic escort (the board becomes routine — deliberately, so we can break the routine later) | Q ✅ |
-| after 4 | **Partner vignette #1** (evening hill): the bell, shown not explained | E |
-| 5 Western Cave | **Mewtwo** — Testing mood + the hook: "You are not the first to be called. Ask yourself who called you." | H |
-| 6 | Board **wrongness #1**: a client asks for an escort home, then cancels — "the road isn't anywhere anymore." Partner reacts | A |
+| after 4 | **Partner vignette #1** (evening hill): the bell, shown not explained; the Partner renews the beach promise to seek the hero’s memories | E |
+| 5 Western Cave | **Mewtwo** — Testing mood + the hook: "You are not the first to be called. Ask yourself who called you." The crossing cost memories; this does not prove them destroyed | H |
+| 6 | Board **wrongness #1**: a client asks for an escort home, then cancels — the client remembers the road, but its place is empty. A staged Partner reaction remains a separate follow-up | A |
 | 7–9 | Roaming beasts arc (Growlithe/Arcanine) — warm, funny, establishes that legends walk | Q ✅ |
-| 10 Surrounded Sea | **Lugia** — first Keeper found *grieving*: sings a Refrain over a graypatched sea; the patch heals on victory. Teaches what the gauntlet is *for* | **S** |
+| 10 Surrounded Sea | **Lugia** — first Keeper found *grieving*: sings a Refrain over a graypatched sea; the patch heals on victory. Names itself and its duty, explains why fear made it fight, and asks the friends to help other Keepers remember together. The hero’s old memories remain missing | **S** |
 
 ### Act 2 — "The Toll" (Bronze, 11–25)
 *Job: the amnesia becomes a mystery; someone is buying memories.*
