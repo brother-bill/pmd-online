@@ -514,7 +514,8 @@ export class TestApiService {
             if (++line > 400) throw new Error('Could not settle reset lifecycle after 400 yields');
             this.dialogs.closeAll();
         };
-        const diagnostics = observeResetLifecycle(owners, message => console.info(message));
+        const diagnostics = observeResetLifecycle(owners, message => console.info(message),
+            owner => this.injector.get(PokemonLoaderService).debugLoadSnapshots(owner));
         try {
             while (live()) {
                 const owner = owners().find(owner => owner.debugLifecyclePending);

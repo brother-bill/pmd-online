@@ -26,9 +26,9 @@ describe('reset lifecycle retained diagnostics', () => {
         const messages: string[] = [];
         const observer = observeResetLifecycle(() => owners, message => { messages.push(message); retained.receive(message); });
         const entry = JSON.parse(messages[0].slice(RESET_LIFECYCLE_PREFIX.length)) as { owners: unknown[] };
-        expect(entry.owners).toContainEqual({
+        expect(entry.owners).toContainEqual(expect.objectContaining({
             key: 'HubWorldScene', visit: 2, active: false, loading: false, cutscene: false, pending: ['ambient props'],
-        });
+        }));
         // New owners are discovered at a real ownership event, with no timer.
         const incoming = owner('PlotScene', true, ['pre-create']);
         owners.push(incoming);
@@ -48,17 +48,18 @@ describe('reset lifecycle retained diagnostics', () => {
         expect(entry.owners).toContainEqual(expect.objectContaining({ pending: ['ambient props'] }));
     });
 
-    it('caps browser emission and Node retention, marks truncation, and clears evidence between resets', () => {
+    it('bounds Node history while retaining entry and final ownership after a noisy stream', () => {
         const hub = owner('HubWorldScene', false, ['river']);
         const retained = new ResetDiagnostics();
         const publish = vi.fn((message: string) => retained.receive(message));
         const observer = observeResetLifecycle(() => [hub], publish);
         for (let i = 0; i < 200; i++) observer.record('transition', hub);
         observer.close();
-        expect(publish).toHaveBeenCalledTimes(RESET_LIFECYCLE_CAP);
+        expect(publish).toHaveBeenCalledTimes(202);
         const evidence = retained.snapshot();
-        expect(JSON.parse(evidence.at(-1)!.message)).toMatchObject({ event: 'diagnostic cap reached' });
-        retained.receive(RESET_LIFECYCLE_PREFIX + '{}');
+        expect(JSON.parse(evidence.at(-1)!.message)).toMatchObject({ event: 'settlement exit' });
+        expect(evidence[0].discarded).toBe(202 - RESET_LIFECYCLE_CAP);
+        expect(JSON.parse(evidence[0].message)).toMatchObject({ event: 'settlement entry' });
         retained.receive('[resetGame] wipe');
         expect(retained.snapshot()).toHaveLength(RESET_LIFECYCLE_CAP);
         retained.clear();
@@ -66,4 +67,37 @@ describe('reset lifecycle retained diagnostics', () => {
         retained.receive(RESET_LIFECYCLE_PREFIX + '{}');
         expect(retained.snapshot()).toHaveLength(1);
     });
+});
+
+
+it('captures an existing pass, sanitized files, unrelated errors and subsequent observed passes, then detaches', () => {
+    const hub = owner('HubWorldScene', true, ['create']);
+    const emitter = hub.load as Phaser.Events.EventEmitter;
+    const file = { key: 'unrelated-atlas', type: 'image', state: 12,
+        src: 'https://user:secret@assets.test/sprites/0025/manifest.json?token=secret#x',
+        xhrLoader: { readyState: 2, status: 0 } };
+    Object.assign(hub.load!, { isLoading: () => true, state: 1,
+        inflight: new Set([file]), queue: new Set([file]),
+        list: new Set(Array.from({ length: 30 }, (_, index) => ({ ...file, key: `queued-${index}` }))) });
+    const retained = new ResetDiagnostics();
+    const observer = observeResetLifecycle(() => [hub], message => retained.receive(message),
+        () => [{ consumer: 'service cache entry', cacheKey: '0025' }]);
+    const first = JSON.parse(retained.snapshot()[0].message);
+    expect(first.owners[0].loader).toMatchObject({ observedPass: 0, runningBeforeAttachment: true,
+        inflight: { files: [{ key: 'unrelated-atlas', path: '/sprites/0025/manifest.json', xhr: { readyState: 2, status: 0 } }] },
+        list: { total: 30, truncated: 6 },
+        processing: { total: 1, truncated: 0, files: [{ key: 'unrelated-atlas' }] } });
+    emitter.emit('loaderror', file);
+    emitter.emit('complete');
+    emitter.emit('start');
+    (hub.events as Phaser.Events.EventEmitter).emit('destroy');
+    const before = retained.snapshot();
+    expect(JSON.parse(before[1].message).file.key).toBe('unrelated-atlas');
+    expect(JSON.parse(before[3].message).owners[0].loader).toMatchObject({ observedPass: 1, runningBeforeAttachment: false });
+    expect(JSON.stringify(before)).not.toContain('secret');
+    observer.close();
+    const closed = retained.snapshot();
+    emitter.emit('filecomplete', 'late', 'json', { privateResponse: true });
+    observer.record('late');
+    expect(retained.snapshot()).toEqual(closed);
 });

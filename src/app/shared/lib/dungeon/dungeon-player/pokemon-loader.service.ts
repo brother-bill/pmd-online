@@ -27,6 +27,8 @@ interface PokemonLoad extends LoadedPokemon {
     scene: Phaser.Scene;
     pending: Promise<PokemonSpriteManager | undefined>;
     cancel: () => void;
+    phase: string;
+    visit?: number;
 }
 
 @Injectable({
@@ -36,6 +38,15 @@ export class PokemonLoaderService {
     private assetService = inject(AssetService);
 
     private loadedPokemon = new Map<string, PokemonLoad>();
+
+    /** Scene-filtered copies; observing does not populate the cache or start work. */
+    debugLoadSnapshots(scene: object) {
+        return [...this.loadedPokemon.values()].filter(entry => entry.scene === scene).map(entry => ({
+            consumer: 'service cache entry', cacheKey: entry.id, visit: entry.visit,
+            phase: entry.phase, state: entry.loadState,
+            manager: entry.manager?.debugLoadSnapshot(),
+        }));
+    }
 
     /**
      * Load Pokemon on demand. Requests for the same key share a promise only
@@ -95,9 +106,12 @@ export class PokemonLoaderService {
             scene,
             manager,
             loadState: 'loading',
+            phase: 'manifest wait',
+            visit: (scene as Phaser.Scene & { debugLifecycleVisit?: number }).debugLifecycleVisit,
             pending,
             cancel: () => {
                 if (cancellation.signal.aborted) return;
+                entry.phase = 'cancelled';
                 cancellation.abort();
                 scene.events?.off('shutdown', entry.cancel);
                 scene.events?.off('destroy', entry.cancel);
@@ -135,9 +149,12 @@ export class PokemonLoaderService {
                     }
                 });
                 if (cancellation.signal.aborted) return;
+                entry.phase = 'variant wait';
                 await manager.initialize(variant);
                 if (cancellation.signal.aborted || this.loadedPokemon.get(cacheKey) !== entry) return;
+                entry.phase = 'settled';
                 entry.loadState = 'loaded';
+                scene.events?.emit?.('debug-sprite-ownership');
                 settle(manager);
             } catch (error) {
                 if (cancellation.signal.aborted || this.loadedPokemon.get(cacheKey) !== entry) return;
@@ -145,8 +162,10 @@ export class PokemonLoaderService {
                 manager.destroy();
                 scene.events?.off('shutdown', entry.cancel);
                 scene.events?.off('destroy', entry.cancel);
+                entry.phase = 'error';
                 entry.loadState = 'error';
                 entry.error = String(error);
+                scene.events?.emit?.('debug-sprite-ownership');
                 settle(undefined);
             }
         })();

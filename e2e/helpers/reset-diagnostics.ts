@@ -6,14 +6,24 @@ const CAP = 64;
 export class ResetDiagnostics {
     private entries: { message: string; receivedAt: string }[] = [];
 
-    clear(): void { this.entries = []; }
+    private discarded = 0;
+    private closed = false;
+
+    pageClosed(): void { this.closed = true; }
+
+    clear(): void { this.entries = []; this.discarded = 0; this.closed = false; }
 
     receive(message: string): void {
-        if (!message.startsWith(PREFIX) || this.entries.length >= CAP) return;
+        if (!message.startsWith(PREFIX)) return;
+        // Keep entry evidence plus the newest transitions, including settlement exit.
+        if (this.entries.length >= CAP) {
+            this.entries.splice(1, 1);
+            this.discarded++;
+        }
         this.entries.push({ message: message.slice(PREFIX.length), receivedAt: new Date().toISOString() });
     }
 
-    snapshot(): readonly { message: string; receivedAt: string }[] {
-        return this.entries.map(entry => ({ ...entry }));
+    snapshot(): readonly { message: string; receivedAt: string; discarded: number; pageClosed: boolean }[] {
+        return this.entries.map(entry => ({ ...entry, discarded: this.discarded, pageClosed: this.closed }));
     }
 }
