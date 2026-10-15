@@ -29,6 +29,22 @@ describe('zone ambience contract', () => {
         expect(parse({ ...input, water: [{ ...still(), kind: 'unknown' }] })).toBeNull();
     });
 
+    it('preserves optional still opacity and leaves legacy absence absent', () => {
+        expect(parse(spec())?.water[0]).not.toHaveProperty('opacity');
+        for (const opacity of [0, 0.22, 1]) {
+            const input = spec([{ ...still(), opacity }]);
+            expect(parse(input)).toEqual(input);
+        }
+    });
+
+    it.each([null, undefined, NaN, Infinity, -Infinity, -0.01, 1.01, '0.22', false])(
+        'rejects invalid explicit still opacity %s', opacity => expect(parse(spec([{ ...still(), opacity }]))).toBeNull());
+
+    it('rejects opacity on flowing and falling water rather than silently dropping it', () => {
+        expect(parse(spec([{ ...flowing(), opacity: 0.22 }]))).toBeNull();
+        expect(parse(spec([{ ...falling(), opacity: 0.22 }]))).toBeNull();
+    });
+
     it('accepts finite nonzero vectors independently of their magnitude', () => {
         for (const magnitude of [Number.MIN_VALUE, Number.MAX_VALUE]) {
             expect(parse(spec([{ ...flowing(), direction: { x: magnitude, y: magnitude } }]))).not.toBeNull();
