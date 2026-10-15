@@ -269,6 +269,17 @@ function finishCompanions() {
     return DeferredXHR.requests.find(request => request.responseURL.endsWith('Idle-Anim.png'))!;
 }
 
+/** Deliver only explicit events, including the image decode barrier. */
+function finishManagerFiles(fails: (url: string) => boolean = () => false): void {
+    const firstImage = DeferredImage.images.length;
+    for (const request of DeferredXHR.requests.filter(request => request.readyState === 1)) {
+        if (fails(request.responseURL)) request.succeed('', 404);
+        else request.succeed(request.responseURL.endsWith('.xml') ? animXML :
+            request.responseURL.endsWith('.json') ? atlasJSON : 'controlled PNG bytes');
+    }
+    for (const image of DeferredImage.images.slice(firstImage)) image.decodeSuccess();
+}
+
 describe('actual manager with installed Phaser transport and atlas ownership', () => {
     it('awaits late image transport AND decoding, then initializes resources and settles exactly once', async () => {
         const h = harness();
@@ -327,23 +338,153 @@ describe('actual manager with installed Phaser transport and atlas ownership', (
         manager.destroy();
     });
 
-    it('records that scene-wide completion after an owned HTTP failure can publish readiness without an atlas', async () => {
+    it.each(['AnimData.xml', 'Idle-Anim.json', 'Idle-Anim.png'])(
+        'rejects owned %s failure exactly once and permits an explicit new initialize', async suffix => {
+            const h = harness();
+            h.scene.cache.json.add('pokemon_0285_manifest', manifest0285);
+            const manager = new PokemonSpriteManager(h.scene, '0285', { animations: ['Idle'] });
+            const changed = vi.fn();
+            const settled = vi.fn();
+            manager.onVariantChange(changed);
+            const baseline = h.load.listenerCount('loaderror');
+            const shutdown = h.events.listenerCount('shutdown');
+            const pending = manager.initialize().then(() => settled('resolved'), error => { settled('rejected'); throw error; });
+            const rejected = expect(pending).rejects.toThrow('Sprite resource failed');
+            finishManagerFiles(url => url.endsWith(suffix));
+            await rejected;
+            expect(settled).toHaveBeenCalledExactlyOnceWith('rejected');
+            expect(manager.isReady()).toBe(false);
+            expect(changed).not.toHaveBeenCalled();
+            expect(h.anims.create).not.toHaveBeenCalled();
+            expect(h.load.listenerCount('loaderror')).toBe(baseline);
+            expect(h.events.listenerCount('shutdown')).toBe(shutdown);
+            expect(manager.debugLoadSnapshot().outstanding).toEqual([]);
+            const retry = manager.initialize(); // existing explicit caller policy
+            finishManagerFiles();
+            await retry;
+            expect(manager.isReady()).toBe(true);
+            expect(changed).toHaveBeenCalledOnce();
+            h.load.emit('complete');
+            expect(changed).toHaveBeenCalledOnce();
+            manager.destroy();
+        });
+
+    it('shares a failed atlas dependency across two managers without rejecting an unrelated healthy owner', async () => {
+        const h = harness();
+        h.scene.cache.json.add('pokemon_0285_manifest', manifest0285);
+        h.scene.cache.json.add('pokemon_0352_manifest', manifest0285);
+        const first = new PokemonSpriteManager(h.scene, '0285', { animations: ['Idle'] });
+        const second = new PokemonSpriteManager(h.scene, '0285', { animations: ['Idle'] });
+        const healthy = new PokemonSpriteManager(h.scene, '0352', { animations: ['Idle'] });
+        const one = expect(first.initialize()).rejects.toThrow('image:Idle_Anim_0285_0000');
+        const two = expect(second.initialize()).rejects.toThrow('image:Idle_Anim_0285_0000');
+        const good = healthy.initialize();
+        h.events.emit('update'); // real loader admits additions while already running
+        finishManagerFiles(url => url.includes('/0285/') && url.endsWith('.png'));
+        await Promise.all([one, two, good]);
+        expect(first.isReady()).toBe(false);
+        expect(second.isReady()).toBe(false);
+        expect(healthy.isReady()).toBe(true);
+        expect(healthy.hasAnimationLoaded('Idle')).toBe(true);
+        first.destroy(); second.destroy(); healthy.destroy();
+    });
+
+    it('retains a healthy variant during failed replacement and widening, then permits explicit retries', async () => {
+        const h = harness();
+        const manifest = structuredClone(manifest0285);
+        const variants: Record<string, typeof manifest.variants['0000']> = manifest.variants;
+        variants['0001'] = structuredClone(variants['0000']);
+        variants['0001'].metadata.path = '0001';
+        const animations: Record<string, typeof variants['0000']['animations']['Idle']> = variants['0000'].animations;
+        animations['Walk'] = { ...structuredClone(animations['Idle']), files: {
+            Anim: { image: 'Walk-Anim.png', json: 'Walk-Anim.json' },
+        } };
+        h.scene.cache.json.add('pokemon_0285_manifest', manifest);
+        const manager = new PokemonSpriteManager(h.scene, '0285', { animations: ['Idle'] });
+        const changed = vi.fn();
+        manager.onVariantChange(changed);
+        const init = manager.initialize(); finishManagerFiles(); await init;
+        const created = h.anims.create.mock.calls.length;
+        const replacement = expect(manager.loadVariant('0001')).rejects.toThrow('Sprite resource failed');
+        finishManagerFiles(url => url.includes('/0001/') && url.endsWith('.png'));
+        await replacement;
+        expect(manager.getCurrentVariantId()).toBe('0000');
+        expect(manager.isReady()).toBe(true);
+        expect(manager.hasAnimationLoaded('Idle')).toBe(true);
+        expect(changed).toHaveBeenCalledOnce();
+        const widening = expect(manager.loadAnimations(['Walk'])).rejects.toThrow('Sprite resource failed');
+        finishManagerFiles(url => url.endsWith('Walk-Anim.json'));
+        await widening;
+        expect(manager.isReady()).toBe(true);
+        expect(manager.hasAnimationLoaded('Walk')).toBe(false);
+        expect(h.anims.create).toHaveBeenCalledTimes(created);
+        const retry = manager.loadAnimations(['Walk']); finishManagerFiles(); await retry;
+        expect(manager.hasAnimationLoaded('Walk')).toBe(true);
+        const replaceRetry = manager.loadVariant('0001'); finishManagerFiles(); await replaceRetry;
+        expect(manager.getCurrentVariantId()).toBe('0001');
+        expect(changed).toHaveBeenCalledTimes(2);
+        manager.destroy();
+    });
+
+    it('ignores another file with a shared cached atlas key and a different type', async () => {
+        const h = harness();
+        h.scene.cache.json.add('pokemon_0285_manifest', manifest0285);
+        const first = new PokemonSpriteManager(h.scene, '0285', { animations: ['Idle'] });
+        const init = first.initialize(); finishManagerFiles(); await init;
+        const second = new PokemonSpriteManager(h.scene, '0285', { animations: ['Idle'] });
+        h.load.addFile(new JSONFile(h.load, 'Idle_Anim_0285_0000', '/unrelated.json'));
+        const pending = second.initialize();
+        finishManagerFiles(url => url.endsWith('/unrelated.json'));
+        await pending;
+        expect(second.isReady()).toBe(true);
+        expect(second.hasAnimationLoaded('Idle')).toBe(true);
+        first.destroy(); second.destroy();
+    });
+
+    it.each(['shutdown', 'manager-destroy-then-shutdown'])(
+        'cleans owned failure listeners on %s and ignores late transport/decode completion', async event => {
+            const h = harness();
+            h.scene.cache.json.add('pokemon_0285_manifest', manifest0285);
+            const manager = new PokemonSpriteManager(h.scene, '0285', { animations: ['Idle'] });
+            const changed = vi.fn();
+            const settled = vi.fn();
+            manager.onVariantChange(changed);
+            const pending = manager.initialize().then(() => settled('resolved'), () => settled('rejected'));
+            const image = finishCompanions();
+            image.succeed('bytes');
+            const lateDecode = DeferredImage.images[0].onload;
+            if (event === 'manager-destroy-then-shutdown') manager.destroy();
+            h.events.emit(event === 'manager-destroy-then-shutdown' ? 'shutdown' : event);
+            await pending;
+            expect(settled).toHaveBeenCalledExactlyOnceWith(event === 'manager-destroy-then-shutdown' ? 'resolved' : 'rejected');
+            expect(h.load.listenerCount('loaderror')).toBe(0);
+            lateDecode?.();
+            h.load.emit('complete');
+            expect(settled).toHaveBeenCalledOnce();
+            expect(changed).not.toHaveBeenCalled();
+            expect(manager.isReady()).toBe(false);
+            expect(manager.debugLoadSnapshot().outstanding).toEqual([]);
+            manager.destroy();
+        });
+
+    it('rejects owned HTTP failure before scene-wide completion can publish readiness without an atlas', async () => {
         const h = harness();
         h.scene.cache.json.add('pokemon_0285_manifest', manifest0285);
         const manager = new PokemonSpriteManager(h.scene, '0285', { animations: ['Idle'] });
         const settled = vi.fn();
         const ready = manager.initialize().then(settled);
+        const rejected = expect(ready).rejects.toThrow('Sprite resource failed');
         const failed = vi.fn();
         h.load.on('loaderror', failed);
         finishCompanions().succeed('', 404);
-        await ready;
+        await rejected;
         expect(failed).toHaveBeenCalledOnce();
-        expect(settled).toHaveBeenCalledOnce();
+        expect(settled).not.toHaveBeenCalled();
         expect(h.textureManager.addAtlas).not.toHaveBeenCalled();
         expect(manager.hasAnimationLoaded('Idle')).toBe(false);
-        // Characterization, not a proposed production policy: runLoad listens
-        // to scene-wide COMPLETE, which includes failed files.
-        expect(manager.isReady()).toBe(true);
+        expect(manager.isReady()).toBe(false);
+        expect(h.anims.create).not.toHaveBeenCalled();
+        expect(manager.debugLoadSnapshot().outstanding).toEqual([]);
         manager.destroy();
     });
 });
