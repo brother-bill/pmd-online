@@ -53,6 +53,9 @@ function makeScene(
 ) {
     const director = fakeStoryDirector(options);
     const flags = new Set(options.flags ?? []);
+    const ownership = { generation: 0, account: 0 };
+    const database = fakeDatabaseService();
+    Object.defineProperty(database.service, 'saveGeneration', { get: () => ownership.generation });
     const marked: string[] = [];
     const bodies: string[] = [];
     const said: string[] = [];
@@ -69,6 +72,8 @@ function makeScene(
     };
     const scene = Object.assign(Object.create(HubWorldScene.prototype), {
         hubVisitId: 0,
+        db: database.service,
+        auth: { get accountVersion() { return ownership.account; } },
         player: { sprite: { x: 200, y: 100 } },
         sceneStage: { spawn: vi.fn(async () => null), remove: vi.fn() }, sceneDirector: {},
         runStoryScene: vi.fn(async (_script, _portraits, play: () => Promise<unknown>) => play()),
@@ -110,7 +115,7 @@ function makeScene(
         },
         sayStory: vi.fn(async (lines: string[]) => void said.push(...lines)),
         openSimpleDialog: stubs.openSimpleDialog,
-        homeDeeds: { grantPlot: stubs.grantPlot },
+        homeDeeds: { grantPlot: stubs.grantPlot, grantTutorialPlot: vi.fn(async () => undefined) },
         openPlotRoad: stubs.openPlotRoad,
         guildLineCursor: 0,
         transitionTo: vi.fn(async () => undefined),
@@ -118,7 +123,7 @@ function makeScene(
             BODIES.map(name => [name, vi.fn(async () => void bodies.push(name))]),
         ),
     }) as HubWorldScene;
-    return { scene, director, flags, marked, bodies, said, stubs };
+    return { scene, director, flags, marked, bodies, said, stubs, ownership };
 }
 
 const call = (scene: HubWorldScene, method: string, ...args: unknown[]) =>
@@ -560,5 +565,66 @@ describe('tutorial plea async ownership', () => {
         const { ctx, playing } = context(Promise.reject(new Error('unavailable')));
         await expect(playing()).resolves.toEqual({ 'tutorial-plea': 'later' });
         expect(ctx.say).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('tutorial first-visit seam hub', () => {
+    it('offers the plea after only awakening', async () => {
+        const { scene, director } = makeScene({ held: ['act1.awakening'], choice: 'go' });
+        expect(await enterSquare(scene)).toBe('act1.tutorial');
+        expect(scene['run'].startTutorialRun).toHaveBeenCalledOnce();
+        expect(director.played).not.toHaveBeenCalled();
+    });
+    it('waits for the real plot handoff after thanks before spending completion or routing home', async () => {
+        const { scene, director } = makeScene({ held: ['act1.awakening', 'home.arrival'], flags: ['tutorial-child-found'] });
+        let finish!: () => void;
+        const pending = new Promise<void>(resolve => { finish = resolve; });
+        vi.mocked(scene['homeDeeds'].grantTutorialPlot).mockImplementation(async () => pending);
+        const returning = enterSquare(scene);
+        await vi.waitFor(() => expect(scene['playTutorialThanks']).toHaveBeenCalledOnce());
+        await vi.waitFor(() => expect(scene['homeDeeds'].grantTutorialPlot).toHaveBeenCalledOnce());
+        expect(director.played).not.toHaveBeenCalled();
+        expect(scene.transitionTo).not.toHaveBeenCalled();
+        finish();
+        expect(await returning).toBe('act1.tutorial');
+        expect(director.playedIds()).toEqual(['act1.tutorial']);
+        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.Plot, expect.any(Function));
+    });
+});
+
+describe('tutorial first-visit seam ownership', () => {
+    it.each(['visit', 'account', 'save'] as const)('does not complete or route a retired %s after a deferred handoff', async kind => {
+        const { scene, director, ownership } = makeScene({ held: ['act1.awakening'], flags: ['tutorial-child-found'] });
+        let finish!: () => void;
+        const pending = new Promise<void>(resolve => { finish = resolve; });
+        let owns!: () => boolean;
+        vi.mocked(scene['homeDeeds'].grantTutorialPlot).mockImplementation(async active => { owns = active!; await pending; });
+        const returning = enterSquare(scene);
+        await vi.waitFor(() => expect(scene['homeDeeds'].grantTutorialPlot).toHaveBeenCalledOnce());
+        if (kind === 'visit') scene['hubVisitId']++;
+        if (kind === 'account') ownership.account++;
+        if (kind === 'save') ownership.generation++;
+        expect(owns()).toBe(false);
+        finish();
+        expect(await returning).toBeNull();
+        expect(director.played).not.toHaveBeenCalled();
+        expect(scene.transitionTo).not.toHaveBeenCalled();
+    });
+    it('leaves a failed plot handoff retryable with the original paid reward receipt', async () => {
+        const { scene, director } = makeScene({ held: ['act1.awakening'], flags: ['tutorial-child-found'] });
+        const claimed: boolean[] = [];
+        const actualClaim = vi.mocked(scene['save'].claimStoryReward).getMockImplementation()!;
+        vi.spyOn(scene['save'], 'claimStoryReward').mockImplementation(async (...args) => { const result = await actualClaim(...args); claimed.push(result.claimed); return result; });
+        vi.mocked(scene['homeDeeds'].grantTutorialPlot).mockRejectedValueOnce(new Error('plot unavailable'));
+        const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            expect(await enterSquare(scene)).toBeNull();
+            expect(director.played).not.toHaveBeenCalled();
+            expect(scene.transitionTo).not.toHaveBeenCalled();
+            expect(await enterSquare(scene)).toBe('act1.tutorial');
+            expect(claimed).toEqual([true, false]);
+            expect(director.playedIds()).toEqual(['act1.tutorial']);
+            expect(scene.transitionTo).toHaveBeenCalledOnce();
+        } finally { log.mockRestore(); }
     });
 });

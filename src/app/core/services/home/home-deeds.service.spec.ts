@@ -6,6 +6,7 @@ import { StoryStateService } from '../story/story-state.service';
 import { DatabaseService } from '../database/database.service';
 import { fakeDatabaseService } from '../database/database.testing';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { TranslationService } from '@singularity/ngx-utils';
 
 class FakeSave {
     home: Record<string, unknown> = { id: 'main', tier: 0 };
@@ -20,6 +21,16 @@ class FakeSave {
         this.homeWrites++;
         this.home = { ...this.home, ...patch, id: 'main' };
         return this.home as never;
+    }
+
+    async getHomeIfOwned(owned: () => boolean) {
+        return owned() ? this.home as never : null;
+    }
+
+    async updateHomeIfOwned(patch: Record<string, unknown>, owned: () => boolean, canWrite: (home: never) => boolean) {
+        if (!owned()) return null;
+        if (!canWrite(this.home as never)) return this.home as never;
+        return this.updateHome(patch);
     }
 
     async getProfile() {
@@ -297,7 +308,7 @@ describe('tutorial plot handoff', () => {
         const { deeds, save, markBeat, markDirty } = setup(s => (s.home = { id: 'main' }));
         await deeds.grantTutorialPlot();
         expect(save.home).toMatchObject({ tier: 0, visibility: 'private' });
-        expect(markBeat).toHaveBeenCalledWith('square.plot');
+        expect(markBeat).toHaveBeenCalledWith('square.plot', expect.any(Function));
         expect(markDirty).toHaveBeenCalledOnce();
     });
 
@@ -306,6 +317,146 @@ describe('tutorial plot handoff', () => {
         await deeds.grantTutorialPlot();
         expect(save.home).toMatchObject({ tier: 2, visibility: 'public' });
         expect(save.homeWrites).toBe(0);
-        expect(markBeat).toHaveBeenCalledWith('square.plot');
+        expect(markBeat).toHaveBeenCalledWith('square.plot', expect.any(Function));
+    });
+});
+
+
+describe('tutorial plot handoff ownership — actual saved profile', () => {
+    function realSetup(home: Record<string, unknown>[] = []) {
+        const db = fakeDatabaseService({
+            profile: [{ id: 'main', teamName: 'Test', money: 500, bankMoney: 123,
+                rankPoints: 0, storyFlags: {}, heroRosterId: 'hero', partnerRosterId: 'partner' }],
+            roster: [
+                { id: 'hero', species: 'Charmander', dexNo: 4, partySlot: -1, recruitedAt: '2026-01-01' },
+                { id: 'partner', species: 'Pikachu', dexNo: 25, partySlot: 1, recruitedAt: '2026-01-02' },
+                { id: 'leader', species: 'Treecko', dexNo: 252, partySlot: 0, recruitedAt: '2026-01-03' },
+            ], home,
+        });
+        const markDirty = vi.fn();
+        TestBed.configureTestingModule({ providers: [
+            HomeDeedsService, SaveService, StoryStateService,
+            { provide: DatabaseService, useValue: db.service },
+            { provide: SyncService, useValue: { markDirty } },
+            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+        ] });
+        return { db, markDirty, save: TestBed.inject(SaveService),
+            story: TestBed.inject(StoryStateService), deeds: TestBed.inject(HomeDeedsService) };
+    }
+    it('persists the private starter plot and road beat exactly once', async () => {
+        const { save, deeds, story, db } = realSetup();
+        await deeds.grantTutorialPlot();
+        expect(await save.getHome()).toMatchObject({ tier: 0, visibility: 'private' });
+        expect(await story.hasBeat('square.plot')).toBe(true);
+        const writes = vi.spyOn(db.collections.pmdHome, 'upsert');
+        await deeds.grantTutorialPlot();
+        expect(writes).not.toHaveBeenCalled();
+        expect(await save.getProfile()).toMatchObject({ money: 500, bankMoney: 123 });
+    });
+    it('refuses a visit that is already inactive before the handoff starts', async () => {
+        const { save, deeds, story, markDirty } = realSetup();
+        await deeds.grantTutorialPlot(() => false);
+        expect((await save.getHome()).tier).toBeUndefined();
+        expect(await story.hasBeat('square.plot')).toBe(false);
+        expect(markDirty).not.toHaveBeenCalled();
+        await deeds.grantTutorialPlot(() => true);
+        expect(await save.getHome()).toMatchObject({ tier: 0, visibility: 'private' });
+        expect(await story.hasBeat('square.plot')).toBe(true);
+    });
+    it.each(['home-read', 'ledger-snapshot'] as const)('refuses a departed visit during the inner %s of the actual grant', async boundary => {
+        const { save, deeds, story } = realSetup();
+        let finish!: () => void; let started!: () => void;
+        const pending = new Promise<void>(resolve => { finish = resolve; });
+        const entered = new Promise<void>(resolve => { started = resolve; });
+        if (boundary === 'home-read') {
+            const read = save['readHome'].bind(save); let calls = 0;
+            vi.spyOn(save, 'getHomeIfOwned').mockImplementation(async active => {
+                const home = await read();
+                if (++calls === 2) { started(); await pending; }
+                return active() ? home : null;
+            });
+        } else {
+            const ledger = deeds['unlockLedger'];
+            const snapshot = ledger.snapshot.bind(ledger);
+            vi.spyOn(ledger, 'snapshot').mockImplementation(async (...args) => {
+                const result = await snapshot(...args); started(); await pending; return result;
+            });
+        }
+        let alive = true;
+        const handoff = deeds.grantTutorialPlot(() => alive);
+        await entered; alive = false; finish(); await handoff;
+        expect((await save.getHome()).tier).toBeUndefined();
+        expect(await story.hasBeat('square.plot')).toBe(false);
+    });
+    it('retires an admitted grant behind the real save replacement barrier', async () => {
+        const { save, deeds, story, db, markDirty } = realSetup();
+        const read = save.getHomeIfOwned.bind(save);
+        let release!: () => void;
+        let entered!: () => void;
+        const held = new Promise<void>(resolve => { release = resolve; });
+        const started = new Promise<void>(resolve => { entered = resolve; });
+        vi.spyOn(save, 'getHomeIfOwned').mockImplementation(async active => {
+            const home = await read(active);
+            entered();
+            await held;
+            return active() ? home : null;
+        });
+        const staleGrant = deeds.grantTutorialPlot();
+        await started;
+        const generation = db.service.saveGeneration;
+        await save.resetSave();
+        expect(db.service.saveGeneration).toBe(generation + 1);
+        release();
+        await staleGrant;
+        expect((await save.getHome()).tier).toBeUndefined();
+        expect(await story.hasBeat('square.plot')).toBe(false);
+        expect(db.collections.pmdUnlockLedger.rows).toEqual([]);
+        expect(markDirty).not.toHaveBeenCalled();
+        vi.mocked(save.getHomeIfOwned).mockRestore();
+        await deeds.grantTutorialPlot();
+        expect(await save.getHome()).toMatchObject({ tier: 0, visibility: 'private' });
+        expect(await story.hasBeat('square.plot')).toBe(true);
+    });
+
+    it('serializes a replacement behind an admitted home write without marking its road or sync', async () => {
+        const { save, deeds, story, db, markDirty } = realSetup();
+        let release!: () => void;
+        let entered!: () => void;
+        const writing = new Promise<void>(resolve => { entered = resolve; });
+        const held = new Promise<void>(resolve => { release = resolve; });
+        const upsert = db.collections.pmdHome.upsert.bind(db.collections.pmdHome);
+        vi.spyOn(db.collections.pmdHome, 'upsert').mockImplementation(async row => {
+            if (row['tier'] === 0) { entered(); await held; }
+            return upsert(row);
+        });
+        const oldGrant = deeds.grantTutorialPlot();
+        await writing;
+        let resetFinished = false;
+        const reset = save.resetSave().then(() => { resetFinished = true; });
+        // replaceSave invalidates immediately but cannot enter its write phase
+        // while this admitted grant holds the real save-operation barrier.
+        await Promise.resolve();
+        expect(resetFinished).toBe(false);
+        release();
+        await Promise.all([oldGrant, reset]);
+        expect(db.collections.pmdHome.rows).toEqual([]);
+        expect(db.collections.pmdUnlockLedger.rows).toEqual([]);
+        expect(await story.hasBeat('square.plot')).toBe(false);
+        expect(markDirty).not.toHaveBeenCalled();
+    });
+
+    it('keeps an existing paid native or legacy choice and its owned layout', async () => {
+        const placed = { instanceId: 'kept', furnitureId: 'lamp', x: 1, y: 1, rot: 0, layer: 'object' };
+        const { save, deeds } = realSetup([{ id: 'main', tier: 2, terrain: 'spring',
+            visibility: 'public', rooms: [{ id: 'main', w: 12, h: 8, placed: [placed] }] }]);
+        const before = await save.getHome();
+        await deeds.grantTutorialPlot();
+        expect(await save.getHome()).toEqual(before);
+    });
+    it('leaves a legacy plot repair on its existing ground', async () => {
+        const { save, deeds, story } = realSetup([{ id: 'main', terrain: 'forest' }]);
+        await story.markBeat('square.plot');
+        expect(await deeds.healGrantedPlot()).toBe(true);
+        expect(await save.getHome()).toMatchObject({ tier: 0, terrain: 'forest' });
     });
 });
