@@ -11,9 +11,6 @@ import {
 import type { HomeTierDef } from '../../../shared/config/home.config';
 import { StoryStateService } from '../story/story-state.service';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
-import { starterTerrainFor } from '../../../shared/config/starter-home.config';
-import { HOME_ZONE_IDS } from '../../../shared/config/terrain-registry';
-import type { ZoneSlug } from '../../../shared/config/zone-registry';
 
 /**
  * Persian's deeds (design doc 22 §1.1, T2b): the four loans that turn a
@@ -99,21 +96,9 @@ export class HomeDeedsService {
         if (!alive()) return;
         const home = await this.save.getHomeIfOwned(alive);
         if (!home || !alive()) return;
-        let terrain: ZoneSlug | undefined;
-        if (home.tier === undefined && !home.terrain) {
-            const cast = await this.story.cast();
-            if (!alive()) return;
-            terrain = starterTerrainFor(cast?.original.partner.species);
-            // Current eligible Partners all have an authored native home.
-            // A future roster addition must not silently fall back to an old camp.
-            if (!HOME_ZONE_IDS.some(id => id === terrain)) {
-                throw new Error(`Partner home needs an authored native map: ${terrain}`);
-            }
-        }
-        // Preparation never holds the save barrier. Only the owned write phase
-        // does, so a reset/restore can retire a late Partner cast immediately.
+        // A reset/restore can retire the visit before any grant write starts.
         await this.db.withSaveMutation(generation, alive, async owned => {
-            await this.grantPlot(terrain, owned);
+            await this.grantPlot(owned);
             if (!owned()) return;
             await this.story.markBeat(PLOT_GRANT_BEAT, owned);
             if (owned()) this.sync.markDirty();
@@ -136,7 +121,7 @@ export class HomeDeedsService {
      * no tier 0 behind it — which is exactly what `home-tier-skipped` is for,
      * and it would be wrong every single time.
      */
-    async grantPlot(terrain?: ZoneSlug, isActive?: () => boolean): Promise<void> {
+    async grantPlot(isActive?: () => boolean): Promise<void> {
         const owned = isActive ?? (() => true);
         if (!owned()) return;
         // Recheck after preparation, and again inside the actual queued writer.
@@ -148,8 +133,7 @@ export class HomeDeedsService {
         if (!owned()) return;
         await this.unlockLedger.record('home-tier', '0', snapshot, { isActive: owned });
         if (!owned()) return;
-        const patch = { tier: 0, visibility: 'private' as const,
-            ...(terrain && !home.terrain ? { terrain } : {}) };
+        const patch = { tier: 0, visibility: 'private' as const };
         if (isActive) await this.save.updateHomeIfOwned(patch, owned, current => current.tier === undefined);
         else await this.save.updateHome(patch);
     }
