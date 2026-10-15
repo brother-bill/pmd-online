@@ -119,19 +119,24 @@ pages. GIF delays describe the downloaded export, not verified game timing.
 The canonical generator writes 452 rows: the original 69 Rescue Team rows remain
 unchanged, followed by 383 Explorers rows. EOS keys are exclusively
 feature/zone/eos/<id-format-album>/<file>; source is explorers, sourceId is the
-original ID, placeId is ID-based, tags are empty and nameKey is absent. Existing
-presentation gates therefore keep these rows out of player-facing lists until
-naming/classification. The parser validates keys, page bounds, non-overlapping
+original ID. Later classification assigns localized names to 110 of the 383
+EOS exports and reviewed tags to 62. The remaining 273 retain ID-based place
+identities without a name key; unclassified rows keep empty tags. Metadata alone
+does not establish authored maps or gameplay access. The parser validates keys, page bounds, non-overlapping
 frame slots, frame count and finite positive delays. Credits distinguish source
 host, uploader and ripper from original art authorship; upstream rights and all
 existing credits remain.
 
 upload-allowlist.json pins 499 new EOS objects plus the separately flagged
-replacement feature/zone/manifest.json (500 objects, 46,794,104 bytes). Its SHA256
-is ae305e64fbc925f263836194081c969b741a5f4aca02111f033b8ad27baa4585;
+replacement feature/zone/manifest.json (500 objects, 46,803,435 bytes). Its SHA256
+is a3aa64bf5334be6a355d3c1bc2dfffa3295a7720efc9e56fcc17147b9c1b1249;
 the staged combined manifest SHA256 is
-e715cbc726d05306ea1bc3c31b54c736257fc5a5ef54954a86c45cb1eb907aa5.
+a91b2b2ef29c3d3752aeb2fb5400d0995f1ad5dced055e6a9f2e8b38f67d1dc5.
 The existing Rescue Team staging manifest remains unchanged.
+The [2026-10-15 publication audit](reference/explorers-backgrounds/publication-readiness-20261015.json)
+verified every local object. The live manifest still has 69 Rescue Team rows,
+matching the retained RT bytes; the 452-row manifest has not been published.
+Its replacement remains held for a coordinated compatible-client release.
 
 **Publication is reserved for the operator's exact allowlist review.** No live
 upload or CDN write was run. Before publishing, compare the current live manifest
