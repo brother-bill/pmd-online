@@ -420,3 +420,49 @@ describe('PokemonLoaderService request lifecycle', () => {
         expect(await service.loadPokemon(scene, '352', 'Kecleon')).toBeDefined();
     });
 });
+
+
+describe('service ownership diagnostics with deferred real manager work', () => {
+    afterEach(() => { vi.restoreAllMocks(); TestBed.resetTestingModule(); });
+
+    it('cancels during a variant pass, settles publicly and excludes late stale publication', async () => {
+        TestBed.configureTestingModule({});
+        const service = TestBed.inject(PokemonLoaderService);
+        const { scene, loaderEvents } = makeFakeScene(makeManifest(['Idle']));
+        Object.assign(scene, { debugLifecycleVisit: 7 });
+        vi.spyOn(scene.load, 'start').mockImplementation(() => scene.load);
+        const first = service.loadPokemon(scene, '352', 'Kecleon');
+        loaderEvents.emit('complete');
+        await Promise.resolve();
+        const before = service.debugLoadSnapshots(scene)[0];
+        const stale = service.getLoadedPokemon('352')!.manager!;
+        expect(before).toMatchObject({ visit: 7, phase: 'variant wait', manager: { visit: 7, outstanding: [{ id: 1, phase: 'variant' }] } });
+        service.unloadPokemon('352');
+        await expect(first).resolves.toBeUndefined();
+        Object.assign(scene, { debugLifecycleVisit: 8 });
+        const second = service.loadPokemon(scene, '352', 'Kecleon');
+        loaderEvents.emit('complete'); // stale variant plus replacement manifest
+        await Promise.resolve();
+        loaderEvents.emit('complete'); // replacement variant
+        const live = await second;
+        expect(service.getLoadedPokemon('352')?.manager).toBe(live);
+        expect(stale.debugLoadSnapshot()).toMatchObject({ destroyed: true, visit: 7, outstanding: [] });
+        expect(service.debugLoadSnapshots(scene)[0]).toMatchObject({ visit: 8, phase: 'settled' });
+        service.unloadPokemon('352');
+    });
+
+    it('documents that an unrelated loaderror currently settles the service manifest wait as an error', async () => {
+        TestBed.configureTestingModule({});
+        const service = TestBed.inject(PokemonLoaderService);
+        const { scene, loaderEvents } = makeFakeScene(makeManifest(['Idle']));
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(scene.load, 'start').mockImplementation(() => scene.load);
+        const pending = service.loadPokemon(scene, '352', 'Kecleon');
+        expect(service.debugLoadSnapshots(scene)[0]).toMatchObject({ phase: 'manifest wait', manager: { manifestKey: 'pokemon_0352_manifest' } });
+        loaderEvents.emit('loaderror', { key: 'unrelated-town-image', type: 'image' });
+        await expect(pending).resolves.toBeUndefined();
+        expect(service.debugLoadSnapshots(scene)[0]).toMatchObject({ state: 'error', phase: 'error' });
+        expect(loaderEvents.listenerCount('complete')).toBe(0);
+        service.unloadPokemon('352');
+    });
+});
