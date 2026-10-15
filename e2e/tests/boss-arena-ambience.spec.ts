@@ -108,6 +108,7 @@ async function advanceBossIntro(page: Page): Promise<void> {
             expect(element).not.toBeNull();
             const current = await state();
             if (current.changed || (initial.choiceAppeared ? !current.choiceOwned : current.choiceAppeared)) continue;
+            if (!initial.choiceAppeared && (!current.buttonOwned || !current.ready)) continue;
             try {
                 await element!.press('Enter');
                 lines++;
@@ -233,6 +234,13 @@ for (const { dungeon, effect } of [
                 const { object } = await sampleObject(page, identity);
                 return !!object && (object.x !== start.x || object.y !== start.y);
             }).toBe(true);
+            const moved = await sampleObject(page, identity);
+            await test.info().attach(`${dungeon}-${effect}-moving`, {
+                body: await page.screenshot(), contentType: 'image/png',
+            });
+            await test.info().attach(`${dungeon}-${effect}-moving-facts`, {
+                body: JSON.stringify({ identity, start, observed: moved }, null, 2), contentType: 'application/json',
+            });
 
             await page.emulateMedia({ reducedMotion: 'reduce' });
             const changedAt = (await sampleObject(page, identity)).frame;
@@ -242,11 +250,19 @@ for (const { dungeon, effect } of [
             const frozenAt = { x: frozen.object!.x, y: frozen.object!.y };
             // Each observation follows genuinely later rendered frames. An immediate
             // equality sample cannot pass this freeze proof while the sprite moves.
+            const laterSamples: Awaited<ReturnType<typeof sampleObject>>[] = [];
             for (const later of [4, 8, 12]) {
                 await expect.poll(async () => (await sampleObject(page, identity)).frame).toBeGreaterThanOrEqual(frozen.frame + later);
                 const current = await sampleObject(page, identity);
                 expect(current.object).toMatchObject({ ...frozenAt, visible: true });
+                laterSamples.push(current);
             }
+            await test.info().attach(`${dungeon}-${effect}-frozen`, {
+                body: await page.screenshot(), contentType: 'image/png',
+            });
+            await test.info().attach(`${dungeon}-${effect}-frozen-facts`, {
+                body: JSON.stringify({ identity, settled: frozen, laterSamples }, null, 2), contentType: 'application/json',
+            });
             await page.emulateMedia({ reducedMotion: 'no-preference' });
             await expect.poll(async () => {
                 const { object } = await sampleObject(page, identity);
