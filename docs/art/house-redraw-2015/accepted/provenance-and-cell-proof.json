@@ -1,0 +1,587 @@
+{
+  "status": "LOCAL_CANDIDATE_ATLASES_ENGINEERING_VERIFIED_APPEARANCE_QUESTION_PENDING",
+  "createdAt": "2026-10-15T21:11:54.166232+00:00",
+  "directory": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/candidate-atlases-001",
+  "sheets": {
+    "House_Normal_V2.None": {
+      "png": "House_Normal_V2.None.png",
+      "pngSha256": "51437ee0a3b721bafe7ea75ec159ffac65d229f90907d43222eb2fb531d9fabb",
+      "dimensions": [
+        448,
+        336
+      ],
+      "atlas": "House_Normal_V2.None.json",
+      "atlasSha256": "651058d7be3607f9f3664c9d394bc1619ed76373bda017119038dff5d2c7af12",
+      "atlasMatchesProposedJSONSemantically": true,
+      "drawingId": "5ea1aa34-553c-4b5e-b306-5eb2f01f64f9"
+    },
+    "House_Normal_V2.Night": {
+      "png": "House_Normal_V2.Night.png",
+      "pngSha256": "789c8eb5967653fd75851b19bb5c7139bcc24297bd9138a03a125906117088b7",
+      "dimensions": [
+        448,
+        336
+      ],
+      "atlas": "House_Normal_V2.Night.json",
+      "atlasSha256": "b402d0502246c1385e52bb6de5206818e5b1245c3e491a5a7b53f1d65719a007",
+      "atlasMatchesProposedJSONSemantically": true,
+      "drawingId": "4b0ced55-f21c-42d6-a0ca-3b8d6a447b99"
+    }
+  },
+  "cells": [
+    {
+      "sheet": "House_Normal_V2.None",
+      "frameName": "House_Normal_V2.None_000_000.png",
+      "row": 0,
+      "doorState": "closed",
+      "column": 0,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/pilot-002-pixen/original.png",
+      "sourceSha256": "69c00885dd48b613c2e6fe362151110ebaae5621eb1307241689c1660c70e776",
+      "rgbaSha256": "46d0641b45012bd70504f2641ffc7bba46db0f8e63a0b6e141b7c2f5bed2e070",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        56,
+        112
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.None",
+      "frameName": "House_Normal_V2.None_000_001.png",
+      "row": 0,
+      "doorState": "closed",
+      "column": 1,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/pilot-002-pixen/original.png",
+      "sourceSha256": "69c00885dd48b613c2e6fe362151110ebaae5621eb1307241689c1660c70e776",
+      "rgbaSha256": "46d0641b45012bd70504f2641ffc7bba46db0f8e63a0b6e141b7c2f5bed2e070",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        168,
+        112
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.None",
+      "frameName": "House_Normal_V2.None_000_002.png",
+      "row": 0,
+      "doorState": "closed",
+      "column": 2,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/pilot-002-pixen/original.png",
+      "sourceSha256": "69c00885dd48b613c2e6fe362151110ebaae5621eb1307241689c1660c70e776",
+      "rgbaSha256": "46d0641b45012bd70504f2641ffc7bba46db0f8e63a0b6e141b7c2f5bed2e070",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        280,
+        112
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.None",
+      "frameName": "House_Normal_V2.None_000_003.png",
+      "row": 0,
+      "doorState": "closed",
+      "column": 3,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/pilot-002-pixen/original.png",
+      "sourceSha256": "69c00885dd48b613c2e6fe362151110ebaae5621eb1307241689c1660c70e776",
+      "rgbaSha256": "46d0641b45012bd70504f2641ffc7bba46db0f8e63a0b6e141b7c2f5bed2e070",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        392,
+        112
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.None",
+      "frameName": "House_Normal_V2.None_001_000.png",
+      "row": 1,
+      "doorState": "ajar",
+      "column": 0,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-door-inputs-001/ajar-study-composite112.png",
+      "sourceSha256": "0b6be015cd3b69a5180d0abe04cd1748a5b34e5858038f83fcbba877464d4fc3",
+      "rgbaSha256": "6b373c2a3102467cf4744307c397d8244f3848be86b2f4a84b9ddf53b79e022b",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        56,
+        224
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.None",
+      "frameName": "House_Normal_V2.None_001_001.png",
+      "row": 1,
+      "doorState": "ajar",
+      "column": 1,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-door-inputs-001/ajar-study-composite112.png",
+      "sourceSha256": "0b6be015cd3b69a5180d0abe04cd1748a5b34e5858038f83fcbba877464d4fc3",
+      "rgbaSha256": "6b373c2a3102467cf4744307c397d8244f3848be86b2f4a84b9ddf53b79e022b",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        168,
+        224
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.None",
+      "frameName": "House_Normal_V2.None_001_002.png",
+      "row": 1,
+      "doorState": "ajar",
+      "column": 2,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-door-inputs-001/ajar-study-composite112.png",
+      "sourceSha256": "0b6be015cd3b69a5180d0abe04cd1748a5b34e5858038f83fcbba877464d4fc3",
+      "rgbaSha256": "6b373c2a3102467cf4744307c397d8244f3848be86b2f4a84b9ddf53b79e022b",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        280,
+        224
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.None",
+      "frameName": "House_Normal_V2.None_001_003.png",
+      "row": 1,
+      "doorState": "ajar",
+      "column": 3,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-door-inputs-001/ajar-study-composite112.png",
+      "sourceSha256": "0b6be015cd3b69a5180d0abe04cd1748a5b34e5858038f83fcbba877464d4fc3",
+      "rgbaSha256": "6b373c2a3102467cf4744307c397d8244f3848be86b2f4a84b9ddf53b79e022b",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        392,
+        224
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.None",
+      "frameName": "House_Normal_V2.None_002_000.png",
+      "row": 2,
+      "doorState": "open",
+      "column": 0,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-door-inputs-001/open-study-composite112.png",
+      "sourceSha256": "1e72cd67d1fba90de31d17d53862af2c8963821f19f7ce555db120ba15b84c49",
+      "rgbaSha256": "4b141d7f379c261186ce7b76b7402c61c2f8f64458aa5ae48fefa62b50b29ae5",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        56,
+        336
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.None",
+      "frameName": "House_Normal_V2.None_002_001.png",
+      "row": 2,
+      "doorState": "open",
+      "column": 1,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-door-inputs-001/open-study-composite112.png",
+      "sourceSha256": "1e72cd67d1fba90de31d17d53862af2c8963821f19f7ce555db120ba15b84c49",
+      "rgbaSha256": "4b141d7f379c261186ce7b76b7402c61c2f8f64458aa5ae48fefa62b50b29ae5",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        168,
+        336
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.None",
+      "frameName": "House_Normal_V2.None_002_002.png",
+      "row": 2,
+      "doorState": "open",
+      "column": 2,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-door-inputs-001/open-study-composite112.png",
+      "sourceSha256": "1e72cd67d1fba90de31d17d53862af2c8963821f19f7ce555db120ba15b84c49",
+      "rgbaSha256": "4b141d7f379c261186ce7b76b7402c61c2f8f64458aa5ae48fefa62b50b29ae5",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        280,
+        336
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.None",
+      "frameName": "House_Normal_V2.None_002_003.png",
+      "row": 2,
+      "doorState": "open",
+      "column": 3,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-door-inputs-001/open-study-composite112.png",
+      "sourceSha256": "1e72cd67d1fba90de31d17d53862af2c8963821f19f7ce555db120ba15b84c49",
+      "rgbaSha256": "4b141d7f379c261186ce7b76b7402c61c2f8f64458aa5ae48fefa62b50b29ae5",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        392,
+        336
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.Night",
+      "frameName": "House_Normal_V2.Night_000_000.png",
+      "row": 0,
+      "doorState": "closed",
+      "column": 0,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-night-trial-001/leaf-corrected.png",
+      "sourceSha256": "64eb7e4b7bb31894a74ac740febde38b9a00e7b1211e0a1c26b349fdc5d43d45",
+      "rgbaSha256": "7bf58f6dc0a8cb642992e08a6a203694a81458eb4a27034d41f50a5f41a21b24",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        56,
+        112
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.Night",
+      "frameName": "House_Normal_V2.Night_000_001.png",
+      "row": 0,
+      "doorState": "closed",
+      "column": 1,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-night-trial-001/warm-high-phase.png",
+      "sourceSha256": "5b90285bd0e37e8e5e9c723301eb0b886a92888649dddfe8e79f561c5b0c16be",
+      "rgbaSha256": "fbc8e0e2f1cc235579702d1dfaaa327cf80f25b6e391ecc3b998e732b96d94a2",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        168,
+        112
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.Night",
+      "frameName": "House_Normal_V2.Night_000_002.png",
+      "row": 0,
+      "doorState": "closed",
+      "column": 2,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-night-trial-001/warm-low-phase.png",
+      "sourceSha256": "2b853627082fdfebd553c1da6e772ab3ecbc24dceb8bea1746dc2f6739bdb194",
+      "rgbaSha256": "69c00a0c26e429dbe553f6948e1032c7c479485637e47b6019ea4f177c31cf81",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        280,
+        112
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.Night",
+      "frameName": "House_Normal_V2.Night_000_003.png",
+      "row": 0,
+      "doorState": "closed",
+      "column": 3,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-night-trial-001/dim-phase.png",
+      "sourceSha256": "a64ffed2b62faca13aae4766cb152c363af9a553919b78e03cf162685cb879eb",
+      "rgbaSha256": "da28827abfa0981e61266f7afb50f51e657bcbe83b08a7c8171715ff3e515b42",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        392,
+        112
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.Night",
+      "frameName": "House_Normal_V2.Night_001_000.png",
+      "row": 1,
+      "doorState": "ajar",
+      "column": 0,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-door-inputs-001/authored-night-ajar-001/night-bright-ajar.png",
+      "sourceSha256": "577b32328adefb8a698e194afed0953f3c774091f2790a21cfab93d89a4805f0",
+      "rgbaSha256": "ad2200070082ad6490c927bc4dc115f4c1a529b61779a20d2028d4e692317253",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        56,
+        224
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.Night",
+      "frameName": "House_Normal_V2.Night_001_001.png",
+      "row": 1,
+      "doorState": "ajar",
+      "column": 1,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-door-inputs-001/authored-night-ajar-001/night-warm-high-ajar.png",
+      "sourceSha256": "4563bccf04f62c7410aae1ec4110fc4419f0bd91df4278c56f2c2e5958459678",
+      "rgbaSha256": "da234e8d73ec0fd03eb2b10a9a99de8016aed8b7a377fe1331b3b938ed0c12de",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        168,
+        224
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.Night",
+      "frameName": "House_Normal_V2.Night_001_002.png",
+      "row": 1,
+      "doorState": "ajar",
+      "column": 2,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-door-inputs-001/authored-night-ajar-001/night-warm-low-ajar.png",
+      "sourceSha256": "8c06d680f410838bbe48dd46d5032085d110fd149cf19b4c2d937434e25dc172",
+      "rgbaSha256": "c48e753e88a33c827df896d25caf49cf3e24061a77dc479d34a24546644ef617",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        280,
+        224
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.Night",
+      "frameName": "House_Normal_V2.Night_001_003.png",
+      "row": 1,
+      "doorState": "ajar",
+      "column": 3,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-door-inputs-001/authored-night-ajar-001/night-dim-ajar.png",
+      "sourceSha256": "924df2d49f08b02cd39cd747496725f57ac45f0179aa45c88a231021746058c9",
+      "rgbaSha256": "4a46c4b30dbb125e6511a2e13318c5e5a78b5cdff8cc155d2f524e23a0f6b06e",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        392,
+        224
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.Night",
+      "frameName": "House_Normal_V2.Night_002_000.png",
+      "row": 2,
+      "doorState": "open",
+      "column": 0,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-door-inputs-001/night-bright-open.png",
+      "sourceSha256": "cdef574c9a5591a629805b63ef68f720f94ff36f40a76c3c0dadb2d7ef27ff7c",
+      "rgbaSha256": "ab7c1368d3fbb5a9abdd7e71a28c6b43a5126f885aea5285e2b0640d520f3d3c",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        56,
+        336
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.Night",
+      "frameName": "House_Normal_V2.Night_002_001.png",
+      "row": 2,
+      "doorState": "open",
+      "column": 1,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-door-inputs-001/night-warm-high-open.png",
+      "sourceSha256": "6b9b5f0b0bce894c66190931c69c782b8a9b8d2b4dcc2b30794bb95b5deed84e",
+      "rgbaSha256": "3cefea0cc20e190021f6a0d802625762ddf70f48895131d453b19a56322a8ddc",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        168,
+        336
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.Night",
+      "frameName": "House_Normal_V2.Night_002_002.png",
+      "row": 2,
+      "doorState": "open",
+      "column": 2,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-door-inputs-001/night-warm-low-open.png",
+      "sourceSha256": "02e1195f04375762d0214342dff844b3c0a6776b42ffc9849dfe9ae78e22b390",
+      "rgbaSha256": "68682858c6ee06cc676b80db67637a2a8753f5b933c1409a4d910d2ff09b3a29",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        280,
+        336
+      ]
+    },
+    {
+      "sheet": "House_Normal_V2.Night",
+      "frameName": "House_Normal_V2.Night_002_003.png",
+      "row": 2,
+      "doorState": "open",
+      "column": 3,
+      "source": "~/pokemon-assets/custom/houses/house-redraw-2015-20261015/free-door-inputs-001/night-dim-open.png",
+      "sourceSha256": "b48cc603483eba62badebf76825e5afb3f5ddda6f516881340d9dbad4b5c160a",
+      "rgbaSha256": "10a8d2613785811d792bbae79891985f6703f05a80b03b295cdeac94f365300a",
+      "sourceRGBAIdentical": true,
+      "allFrameAlphaSameAsDayClosed": true,
+      "bottomRow111RGBAZero": true,
+      "anchorCanvasBoundary": [
+        56,
+        112
+      ],
+      "atlasAnchorCanvasBoundary": [
+        392,
+        336
+      ]
+    }
+  ],
+  "verifiedCells": 24,
+  "actualDistinctSourcePNGs": 15,
+  "doorRows": [
+    "closed",
+    "ajar",
+    "open"
+  ],
+  "phaseColumns": [
+    "bright",
+    "warm-high",
+    "warm-low",
+    "dim"
+  ],
+  "dayColumnsRGBAIdenticalWithinEachRow": true,
+  "allNightCrossPhaseComparisons146WindowPixelsOnly": true,
+  "all24CellAlphaIdenticalToClosedDay": true,
+  "anchor": {
+    "frameDisplay": [
+      112,
+      112
+    ],
+    "origin": [
+      0.5,
+      1
+    ],
+    "canvasBoundary": [
+      56,
+      112
+    ],
+    "yardFootprintCells": [
+      5,
+      3
+    ],
+    "newAnchorOrOpaqueY112Pixel": false
+  },
+  "method": "FREE PixelLab nativecopy base plus UNCHANGED exact crop-export grids copied from actualrecommendedframes; no resampling, trimming, rotation or newpalette decisions. Python only reads images for RGBA comparisons; no PNGgeneration/edit/save.",
+  "referenceProposal": "/tmp/pmd-final-native-root-20261015/apps/pmd-online/docs/art/house-redraw-2015/references/proposed-sheets.json",
+  "referenceProposalSha256": "9a0788e3a9f431184941c72e814e8e18e05b7708acbadfbe454a27bf93a6e08a",
+  "manifestProposal": "manifest-delta.PROPOSED.json",
+  "nativeArtAccepted": false,
+  "nightArtAccepted": false,
+  "runtimeAccepted": false,
+  "publicationAccepted": false,
+  "paidCallsMade": 0,
+  "holds": [
+    "Ownerappearanceanswerpending",
+    "No pipeline/staging/repo/sharedmanifest/CDN modifications",
+    "No inferred timing/automatic night/door selection/engineactivation",
+    "LocalcandidatePNG/atlas/manifestDELTAproposal only"
+  ]
+}
