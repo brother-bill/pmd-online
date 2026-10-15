@@ -4,6 +4,7 @@ import { HomeService } from './home.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { StoryStateService } from '../story/story-state.service';
+import { HOME_ZONE_IDS } from '../../../shared/config/terrain-registry';
 
 /**
  * The tier-0 tent follows the ORIGINAL hero's line (ticket #1583, part 4):
@@ -54,8 +55,20 @@ describe('HomeTerrainService — the starter tent', () => {
         expect(await service.load()).toBe('safari');
         expect(service.def().descriptor.zoom).toBe(4);
         expect(service.chosen()).toBe(true);
-        terrain = 'energetic-forest';
+        // A zone with no authored home (no partner's friend area) is not
+        // ground this build can draw, so a save naming it stands on the default.
+        terrain = 'waterfall-lake';
         expect(await service.load()).toBe('forest');
+    });
+
+    it.each(HOME_ZONE_IDS)('chooses, persists and reloads %s as itself', async id => {
+        expect(await service.choose(id)).toBe(id);
+        expect(terrain).toBe(id);
+        expect(await service.load()).toBe(id);
+        expect(service.terrain()).toBe(id);
+        expect(service.def().id).toBe(id);
+        expect(service.def().descriptor.zoom).toBe(4);
+        expect(service.chosen()).toBe(true);
     });
 
     it('stands the plain tent before anything has been read', () => {

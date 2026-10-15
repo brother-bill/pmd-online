@@ -3084,6 +3084,58 @@
                 "garden": {
                     "name": "Jardín de Gracídea",
                     "blurb": "Un sendero bordeado de flores hasta un altar de tocón. Precioso y estrecho: sitio para una casa y poco más."
+                },
+                "beau-plains": {
+                    "name": "Llanura Bella",
+                    "blurb": "Una pradera abierta con espacio de sobra para tu base."
+                },
+                "darkness-ridge": {
+                    "name": "Cresta Oscura",
+                    "blurb": "Un claro rocoso escondido entre oscuras crestas."
+                },
+                "dragon-cave": {
+                    "name": "Cueva Dragón",
+                    "blurb": "Un claro rocoso y resguardado dentro de la cueva."
+                },
+                "energetic-forest": {
+                    "name": "Bosque Enérgico",
+                    "blurb": "Un claro del bosque rodeado de vegetación llena de vida."
+                },
+                "mt-cleft": {
+                    "name": "Monte Fisura",
+                    "blurb": "Un hogar de montaña entre rocas, junto a un sendero sinuoso."
+                },
+                "mt-deepgreen": {
+                    "name": "Monte Verde",
+                    "blurb": "Un claro verde de montaña junto al camino de abajo."
+                },
+                "mt-discipline": {
+                    "name": "Monte Disciplina",
+                    "blurb": "Una ladera abierta con espacio para entrenar y construir."
+                },
+                "overgrown-forest": {
+                    "name": "Bosque Frondoso",
+                    "blurb": "Un claro resguardado en un bosque espeso."
+                },
+                "peanut-swamp": {
+                    "name": "Pantano Cacahuete",
+                    "blurb": "Construye en la orilla seca junto al agua del pantano."
+                },
+                "rub-a-dub-river": {
+                    "name": "Río Chapoteo",
+                    "blurb": "Una plataforma de madera cruza el río, y se puede pescar desde la orilla oeste."
+                },
+                "scorched-plains": {
+                    "name": "Llanura Quemada",
+                    "blurb": "Una llanura seca bordeada de terreno volcánico y abrupto."
+                },
+                "transform-forest": {
+                    "name": "Bosque Cambiante",
+                    "blurb": "Un claro del bosque al pie de una gran roca antigua."
+                },
+                "turtleshell-pond": {
+                    "name": "Estanque Caparazón",
+                    "blurb": "Un hogar junto al agua, en la orilla sur del estanque."
                 }
             },
             "house": {

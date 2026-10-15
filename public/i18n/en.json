@@ -3969,6 +3969,58 @@
                 "garden": {
                     "name": "Gracidea Garden",
                     "blurb": "A flower-lined path up to a stump altar. Lovely, and narrow — room for a house and very little else."
+                },
+                "beau-plains": {
+                    "name": "Beau Plains",
+                    "blurb": "An open meadow with room to spread out."
+                },
+                "darkness-ridge": {
+                    "name": "Darkness Ridge",
+                    "blurb": "A rocky clearing tucked among dark ridges."
+                },
+                "dragon-cave": {
+                    "name": "Dragon Cave",
+                    "blurb": "A sheltered rocky clearing inside the cave."
+                },
+                "energetic-forest": {
+                    "name": "Energetic Forest",
+                    "blurb": "A forest clearing surrounded by lively greenery."
+                },
+                "mt-cleft": {
+                    "name": "Mt. Cleft",
+                    "blurb": "A rocky mountain home beside the winding trail."
+                },
+                "mt-deepgreen": {
+                    "name": "Mt. Deepgreen",
+                    "blurb": "A green mountain clearing along the lower path."
+                },
+                "mt-discipline": {
+                    "name": "Mt. Discipline",
+                    "blurb": "An open mountainside with space to train and build."
+                },
+                "overgrown-forest": {
+                    "name": "Overgrown Forest",
+                    "blurb": "A sheltered clearing in a dense forest."
+                },
+                "peanut-swamp": {
+                    "name": "Peanut Swamp",
+                    "blurb": "Build on the dry bank beside the swamp water."
+                },
+                "rub-a-dub-river": {
+                    "name": "Rub-a-Dub River",
+                    "blurb": "A wooden deck bridges the river, with fishing from its western bank."
+                },
+                "scorched-plains": {
+                    "name": "Scorched Plains",
+                    "blurb": "A dry plain bordered by rugged volcanic ground."
+                },
+                "transform-forest": {
+                    "name": "Transform Forest",
+                    "blurb": "A forest clearing below a large old boulder."
+                },
+                "turtleshell-pond": {
+                    "name": "Turtleshell Pond",
+                    "blurb": "A waterside home on the pond’s southern shore."
                 }
             },
             "house": {
