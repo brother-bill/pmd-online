@@ -22,8 +22,10 @@ Repository baseline inspected: `00be0bec595529fbe754fafbf450ea826de14a42`.
 
 The brief links [doc 56 §1](../../../design/56-home-look.md#1-projection) and
 the [2026-10-07 handoff](../../../handoffs/2026-10-07-home-yard-outdoors.md).
-The local source script and README are unavailable; the supplied operator
-attestation is recorded separately in the brief, not represented as a local read.
-The operator schema's supplied hash differs from this retrieval; the operator's
-bytes were unavailable for comparison. No credentials, POST requests, generation,
-reference submission, remote edits or paid calls were used to collect this pack.
+The worker originally lacked the local script, README and operator schema bytes.
+The operator has since read the script and README and compared both retained
+schemas: their parsed JSON is identical despite differing byte hashes. See
+[operator preflight evidence](operator-preflight.json) for source hashes,
+the tent script's unsafe automatic-retry behavior, the selected Pixen edit
+price and the still-unapproved pilot. No generation or reference submission
+occurred during either read-only review.

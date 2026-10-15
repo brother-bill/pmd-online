@@ -10,32 +10,90 @@
   "generated_outputs_by_this_preparation": 0,
   "proposed_maximum_generated_outputs": 12,
   "stages": [
-    { "stage": "day_closed_candidates", "endpoint": "/v2/map-objects", "max_calls": 4, "outputs_per_call": 1 },
-    { "stage": "night_closed_base", "endpoint": "/v2/edit-image", "max_calls": 1, "outputs_per_call": 1 },
-    { "stage": "day_and_night_ajar_open", "endpoint": "/v2/edit-image", "max_calls": 4, "outputs_per_call": 1 },
-    { "stage": "night_window_phases", "endpoint": "/v2/edit-image", "max_calls": 3, "outputs_per_call": 1 }
+    {
+      "stage": "day_closed_candidates",
+      "endpoint": "/v2/map-objects",
+      "max_calls": 4,
+      "outputs_per_call": 1
+    },
+    {
+      "stage": "night_closed_base",
+      "endpoint": "/v2/edit-image-pixen",
+      "max_calls": 1,
+      "outputs_per_call": 1
+    },
+    {
+      "stage": "day_and_night_ajar_open",
+      "endpoint": "/v2/edit-image-pixen",
+      "max_calls": 4,
+      "outputs_per_call": 1
+    },
+    {
+      "stage": "night_window_phases",
+      "endpoint": "/v2/edit-image-pixen",
+      "max_calls": 3,
+      "outputs_per_call": 1
+    }
   ],
   "pricing": {
-    "status": "unverified_total_do_not_spend",
+    "status": "source_priced_estimate_unapproved_pilot_pending",
     "map_object_measured_generations_per_candidate": 1,
-    "measurement_source": "Supplied operator README.md/tents.py evidence dated 2026-10-15; not locally available",
+    "measurement_source": "Operator read of README.md and tents.py on 2026-10-15; source hashes in references/operator-preflight.json",
     "maximum_map_object_measured_generation_units": 4,
     "authoritative_map_object_rate": null,
-    "authoritative_edit_image_rate": null,
-    "rate_unit": null,
-    "pricing_source": null,
-    "pricing_verified_on": null,
+    "authoritative_edit_image_rate": 1,
+    "rate_unit": "generations",
+    "pricing_source": "https://api.pixellab.ai/v2/openapi.json#/paths/~1edit-image-pixen/post/description",
+    "pricing_verified_on": "2026-10-15",
     "failed_call_charging": null,
     "currency_or_credit_conversion": null,
     "total_priced_ceiling": null,
-    "conditional_formula": "4 * verified_map_object_rate + 8 * verified_edit_image_rate, in one verified billing unit",
-    "extra_reroll_outputs": 0
+    "conditional_formula": "4 * measured map-object unit (1) + 8 * published Pixen edit unit (1) = 12 estimated generations; confirm actual pilot usage before continuation",
+    "extra_reroll_outputs": 0,
+    "proposed_spend_ceiling_generations": 12,
+    "estimated_total_generations": 12
   },
-  "separate_furniture_context": { "allocation": 250, "spent": 136, "reserved_remaining": 114, "available_for_house": 0 },
+  "separate_furniture_context": {
+    "allocation": 250,
+    "spent": 136,
+    "reserved_remaining": 114,
+    "available_for_house": 0
+  },
   "account_balance_context_only": 829,
   "obsolete_estimate_no_authority": 976,
-  "holds": ["generation", "reference uploads", "manifest changes", "credentials", "spending", "CDN publication", "deployment"],
-  "preserve": ["five held furniture originals", "paired Square paintings"],
-  "dependencies": ["operator README.md and tents.py read", "authoritative derivative pricing", "separate owner house allocation and method approval", "still acceptance before derivatives", "final art acceptance"],
-  "downstream": { "2450": "held", "2451_through_2454": "serial_dependents" }
+  "holds": [
+    "generation",
+    "reference uploads",
+    "manifest changes",
+    "credentials",
+    "spending",
+    "CDN publication",
+    "deployment"
+  ],
+  "preserve": [
+    "five held furniture originals",
+    "paired Square paintings"
+  ],
+  "dependencies": [
+    "separate house allocation and method approval",
+    "pilot charge and native-result acceptance before further calls",
+    "still acceptance before Pixen derivatives",
+    "final art acceptance and separate publication authorization"
+  ],
+  "downstream": {
+    "2450": "held",
+    "2451_through_2454": "serial_dependents"
+  },
+  "pilot": {
+    "endpoint": "/v2/map-objects",
+    "image_size": {
+      "width": 112,
+      "height": 112
+    },
+    "max_submissions": 1,
+    "expected_generations": 1,
+    "authorized": false,
+    "continue_only_after": "raw geometry/art review and reconciliation of actual charged usage",
+    "automatic_post_retry": false
+  }
 }
