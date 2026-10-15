@@ -225,10 +225,12 @@ export class HomeService {
      */
     async publishNow(): Promise<boolean> {
         const accountVersion = this.auth.accountVersion;
+        const signedIn = this.auth.isSignedIn();
+        const ownsSession = () => accountVersion === this.auth.accountVersion && signedIn === this.auth.isSignedIn();
         const token = await this.auth.getValidAccessToken();
-        if (!token || accountVersion !== this.auth.accountVersion) return false;
+        if (!token || !ownsSession()) return false;
         const snapshot = await this.buildMine();
-        if (!snapshot || snapshot.visibility === 'private' || accountVersion !== this.auth.accountVersion) return false;
+        if (!snapshot || snapshot.visibility === 'private' || !ownsSession()) return false;
         try {
             const res = await fetch(this.apiUrl('/pmd/homes/mine'), {
                 method: 'PUT',
@@ -236,12 +238,9 @@ export class HomeService {
                     'Content-Type': 'application/json',
                     Authorization: `Bearer ${token}`,
                 },
-                body: JSON.stringify({
-                    layout: snapshot,
-                    visibility: snapshot.visibility,
-                }),
+                body: JSON.stringify(snapshot),
             });
-            if (accountVersion !== this.auth.accountVersion) return false;
+            if (!ownsSession()) return false;
             if (res.ok) this.lastPublishAt = Date.now();
             return res.ok;
         } catch {
@@ -253,14 +252,16 @@ export class HomeService {
     /** `DELETE /pmd/homes/mine` — take the copy down. Best-effort. */
     async goPrivate(): Promise<boolean> {
         const accountVersion = this.auth.accountVersion;
+        const signedIn = this.auth.isSignedIn();
+        const ownsSession = () => accountVersion === this.auth.accountVersion && signedIn === this.auth.isSignedIn();
         const token = await this.auth.getValidAccessToken();
-        if (!token || accountVersion !== this.auth.accountVersion) return false;
+        if (!token || !ownsSession()) return false;
         try {
             const res = await fetch(this.apiUrl('/pmd/homes/mine'), {
                 method: 'DELETE',
                 headers: { Authorization: `Bearer ${token}` },
             });
-            return accountVersion === this.auth.accountVersion && res.ok;
+            return ownsSession() && res.ok;
         } catch {
             return false;
         }
@@ -324,16 +325,18 @@ export class HomeService {
     /** Keep account identity outside the sanitised, render-only layout. */
     async fetchVisitHome(userId: string): Promise<HomeVisitResult | null> {
         const accountVersion = this.auth.accountVersion;
+        const signedIn = this.auth.isSignedIn();
+        const ownsSession = () => accountVersion === this.auth.accountVersion && signedIn === this.auth.isSignedIn();
         try {
             const token = await this.auth.getValidAccessToken().catch(() => null);
-            if (accountVersion !== this.auth.accountVersion) return null;
+            if (!ownsSession()) return null;
             const res = await fetch(
                 this.apiUrl(`/pmd/homes/${encodeURIComponent(userId)}`),
                 { headers: token ? { Authorization: `Bearer ${token}` } : {} },
             );
-            if (!res.ok || accountVersion !== this.auth.accountVersion) return null;
+            if (!res.ok || !ownsSession()) return null;
             const body = await res.json() as { owner?: unknown; layout?: unknown };
-            if (accountVersion !== this.auth.accountVersion) return null;
+            if (!ownsSession()) return null;
             // Parse the canonical owner separately: the layout must retain its
             // client-authored room dimensions until the snapshot sanitiser reads it.
             const owner = VisitHomeResponseSchema.shape.owner.safeParse(body?.owner);

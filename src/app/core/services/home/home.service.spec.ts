@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { PmdHomeSchema } from '@singularity/pmd-contracts';
+import { PutHomeRequestSchema, VisitHomeResponseSchema } from '@singularity/pmd-contracts';
 import { HOME_ZONE_IDS } from '../../../shared/config/terrain-registry';
+import { sanitizeHomeSnapshot } from '../../../shared/lib/home/home-snapshot';
 import { MODEL_HOMES } from '../../../shared/config/model-homes';
 import { HomeService } from './home.service';
 import { HomeResidentsService } from './home-residents.service';
@@ -20,6 +21,7 @@ import { SaveService } from '../save/save.service';
 class FakeAuth {
     accountVersion = 0;
     token: string | null = null;
+    isSignedIn(): boolean { return this.token !== null; }
     async getValidAccessToken(): Promise<string | null> {
         return this.token;
     }
@@ -129,15 +131,44 @@ describe('HomeService (doc 22 §6.2)', () => {
         const mine = (await service.buildMine())!;
         expect(mine.terrain).toBe(terrain);
         expect(await service.publishNow()).toBe(true);
-        const sent = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string) as {
-            layout: { terrain: string };
-        };
-        expect(sent.layout.terrain).toBe(terrain);
-        expect(PmdHomeSchema.parse(sent.layout).terrain).toBe(terrain);
+        const sent = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string) as { terrain: string };
+        expect(sent.terrain).toBe(terrain);
+        expect(PutHomeRequestSchema.parse(sent).terrain).toBe(terrain);
 
         auth.token = null;
-        fetchSpy.mockResolvedValue(jsonResponse({ owner, layout: sent.layout }));
+        fetchSpy.mockResolvedValue(jsonResponse({ owner, layout: sent, updatedAt: mine.updatedAt }));
         expect((await service.fetchHome('42'))?.terrain).toBe(terrain);
+    });
+
+    it.each(MODEL_HOMES)('round-trips the genuine authored $id home through publication and canonical visit', async model => {
+        save.home = { ...model.snapshot };
+        residents.entries = model.snapshot.residents;
+        auth.token = 'owner-token';
+        fetchSpy.mockResolvedValue(jsonResponse({}));
+        const mine = (await service.buildMine())!;
+        expect(mine.rooms.some(room => room.placed.length > 0)).toBe(true);
+        expect(await service.publishNow()).toBe(true);
+        const sent = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
+        expect(sent).toEqual(mine);
+        const stored = PutHomeRequestSchema.parse(sent);
+        expect(stored).toEqual(mine);
+        const response = VisitHomeResponseSchema.parse(JSON.parse(JSON.stringify({ owner, layout: stored, updatedAt: mine.updatedAt })));
+        expect(sanitizeHomeSnapshot(response.layout)).toEqual(mine);
+        fetchSpy.mockResolvedValue(jsonResponse(response));
+        expect(await service.fetchHome(String(owner.userId))).toEqual(mine);
+    });
+
+    it('round-trips the highest buildable tier with its purchased extension and native yard', async () => {
+        save.home = { ...MODEL_HOMES[1].snapshot, tier: 4 };
+        residents.entries = MODEL_HOMES[1].snapshot.residents;
+        const mine = (await service.buildMine())!;
+        expect(mine.rooms.map(room => [room.id, room.w, room.h])).toEqual([
+            ['main', 12, 8], ['ext', 8, 6], ['yard', 13, 13],
+        ]);
+        const stored = PutHomeRequestSchema.parse(JSON.parse(JSON.stringify(mine)));
+        expect(stored).toEqual(mine);
+        const response = VisitHomeResponseSchema.parse({ owner, layout: stored, updatedAt: mine.updatedAt });
+        expect(sanitizeHomeSnapshot(response.layout)).toEqual(mine);
     });
 
     describe('the directory, offline', () => {
@@ -398,7 +429,7 @@ describe('HomeService (doc 22 §6.2)', () => {
             expect(fetchSpy).not.toHaveBeenCalled();
         });
 
-        it('PUTs the layout and the visibility together', async () => {
+        it('PUTs the direct canonical layout with visibility', async () => {
             auth.token = 'abc';
             fetchSpy.mockResolvedValue(jsonResponse({}));
 
@@ -408,7 +439,7 @@ describe('HomeService (doc 22 §6.2)', () => {
             expect(init.method).toBe('PUT');
             const body = JSON.parse(init.body as string);
             expect(body.visibility).toBe('public');
-            expect(body.layout.rooms[0].placed[0].furnitureId).toBe('chest');
+            expect(body.rooms[0].placed[0].furnitureId).toBe('chest');
         });
 
         it('returns false offline instead of throwing', async () => {
@@ -467,5 +498,104 @@ describe('HomeService (doc 22 §6.2)', () => {
 
     it('hides the Friends tab until doc 19 §4\'s routes exist', () => {
         expect(service.friendsAvailable).toBe(false);
+    });
+});
+
+
+function heldHomeResponse() {
+    let resolve!: (value: Response) => void;
+    const promise = new Promise<Response>(done => { resolve = done; });
+    return { promise, resolve };
+}
+
+const SESSION_TOKENS = {
+    accessToken: `x.${btoa(JSON.stringify({ exp: 4102444800 }))}.y`, refreshToken: 'fixture-refresh',
+};
+function realSessionHome(signedIn = true) {
+    localStorage.clear();
+    if (signedIn) localStorage.setItem('pmd-auth-tokens', JSON.stringify(SESSION_TOKENS));
+    const currentUser = heldHomeResponse(), home = heldHomeResponse(), refresh = heldHomeResponse();
+    const fetchSpy = vi.fn((input: string) => {
+        if (input.endsWith('/auth/current-user')) return currentUser.promise;
+        if (input.endsWith('/auth/refresh')) return refresh.promise;
+        if (input.includes('/pmd/homes')) return home.promise;
+        throw new Error(`Unexpected fixture request: ${input}`);
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    TestBed.configureTestingModule({ providers: [HomeService, PmdAuthService,
+        { provide: SaveService, useValue: new FakeSave() },
+        { provide: HomeResidentsService, useValue: new FakeResidents() },
+    ] });
+    const service = TestBed.inject(HomeService), auth = TestBed.inject(PmdAuthService);
+    const waitForHome = () => vi.waitFor(() => expect(fetchSpy.mock.calls.some(([url]) => url.includes('/pmd/homes'))).toBe(true));
+    return { service, auth, currentUser, home, refresh, fetchSpy, waitForHome };
+}
+
+describe('HomeService actual authenticated-session retirement', () => {
+    afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
+
+    it('declines a held PUT success and leaves publication throttle unchanged after background401', async () => {
+        const h = realSessionHome(); const version = h.auth.accountVersion;
+        const before = Reflect.get(h.service, 'lastPublishAt');
+        const publishing = h.service.publishNow(); await h.waitForHome();
+        h.currentUser.resolve(jsonResponse({}, false, 401)); await h.auth.sessionReady;
+        expect(h.auth.isSignedIn()).toBe(false);
+        expect(h.auth.accountVersion).toBe(version);
+        h.home.resolve(jsonResponse({}));
+        expect(await publishing).toBe(false);
+        expect(Reflect.get(h.service, 'lastPublishAt')).toBe(before);
+    });
+
+    it('declines a held DELETE success after actual background session loss', async () => {
+        const h = realSessionHome(); const removing = h.service.goPrivate(); await h.waitForHome();
+        h.currentUser.resolve(jsonResponse({}, false, 401)); await h.auth.sessionReady;
+        expect(h.auth.isSignedIn()).toBe(false);
+        h.home.resolve(jsonResponse({}));
+        expect(await removing).toBe(false);
+    });
+
+    it.each(['response', 'json'] as const)('drops a friends-home result held at %s after actual background401', async boundary => {
+        const h = realSessionHome(); const visiting = h.service.fetchVisitHome('42'); await h.waitForHome();
+        const body = { owner, layout: { ...MODEL_HOMES[0].snapshot, visibility: 'friends' } };
+        let release!: (value: typeof body) => void;
+        const json = vi.fn(() => new Promise<typeof body>(done => { release = done; }));
+        if (boundary === 'json') {
+            h.home.resolve({ ok: true, status: 200, json } as unknown as Response);
+            await vi.waitFor(() => expect(json).toHaveBeenCalledOnce());
+        }
+        h.currentUser.resolve(jsonResponse({}, false, 401)); await h.auth.sessionReady;
+        expect(h.auth.isSignedIn()).toBe(false);
+        if (boundary === 'json') release(body);
+        else h.home.resolve(jsonResponse(body));
+        expect(await visiting).toBeNull();
+    });
+
+    it('retains same-account validation and a successful ordinary token refresh', async () => {
+        const h = realSessionHome(); const version = h.auth.accountVersion;
+        h.currentUser.resolve(jsonResponse({ id: 7, email: 'fixture@example.com' })); await h.auth.sessionReady;
+        const publishing = h.service.publishNow(); await h.waitForHome();
+        const clock = vi.spyOn(Date, 'now').mockReturnValue((4102444800 - 10) * 1000);
+        try {
+            const renewed = { ...SESSION_TOKENS, accessToken: `x.${btoa(JSON.stringify({ exp: 4202444800 }))}.y` };
+            h.refresh.resolve(jsonResponse(renewed));
+            expect(await h.auth.getValidAccessToken()).toBe(renewed.accessToken);
+            expect(h.auth.accountVersion).toBe(version); expect(h.auth.isSignedIn()).toBe(true);
+            h.home.resolve(jsonResponse({})); expect(await publishing).toBe(true);
+        } finally { clock.mockRestore(); }
+    });
+
+    it('accepts stable anonymous public visits', async () => {
+        const h = realSessionHome(false); const visiting = h.service.fetchVisitHome('42'); await h.waitForHome();
+        h.home.resolve(jsonResponse({ owner, layout: MODEL_HOMES[0].snapshot }));
+        expect((await visiting)?.owner).toEqual(owner);
+        expect(h.auth.isSignedIn()).toBe(false);
+    });
+
+    it('keeps the public directory independent of authenticated session loss', async () => {
+        const h = realSessionHome(); const directory = h.service.directory(); await h.waitForHome();
+        h.currentUser.resolve(jsonResponse({}, false, 401)); await h.auth.sessionReady;
+        h.home.resolve(jsonResponse({ items: [{ owner, tier: 1, updatedAt: '2026-10-14T00:00:00Z' }], nextCursor: null, hasMore: false }));
+        const result = await directory;
+        expect(result.source).toBe('server'); expect(result.entries.some(entry => entry.owner?.userId === 42)).toBe(true);
     });
 });
