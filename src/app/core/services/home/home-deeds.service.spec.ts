@@ -335,10 +335,8 @@ describe('tutorial plot handoff ownership — actual saved profile', () => {
         const markDirty = vi.fn();
         TestBed.configureTestingModule({ providers: [
             HomeDeedsService, SaveService, StoryStateService,
-            { provide: HomeService, useValue: { markDirty: vi.fn() } },
             { provide: DatabaseService, useValue: db.service },
             { provide: SyncService, useValue: { markDirty } },
-            { provide: TranslationService, useValue: { instant: (key: string) => key } },
         ] });
         return { db, markDirty, save: TestBed.inject(SaveService),
             story: TestBed.inject(StoryStateService), deeds: TestBed.inject(HomeDeedsService) };
