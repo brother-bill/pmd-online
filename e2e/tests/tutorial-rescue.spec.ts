@@ -7,17 +7,70 @@ import { getItemDef } from '../../src/app/shared/config/item-registry';
 import type { Page } from '@playwright/test';
 
 
-/** Wait for a rendered line change, not the previous line's retained ready class. */
+/**
+ * Advance one line through the Continue that renders it, then wait for a
+ * rendered line change, not the previous line's retained ready class.
+ *
+ * A prompt line's typing replaces Continue with its replies. A locator would
+ * then wait for some later dialog's Continue, and Enter on a visible choice
+ * picks its default reply. So the box, line and button are captured once, and
+ * a choice, a retired box or a changed line returns without any input.
+ */
 async function advanceReadyLine(page: Page): Promise<void> {
-    const box = page.locator('app-story-text-dialog');
-    const advance = box.getByRole('button', { name: 'Continue', exact: true });
-    await expect(advance).toHaveClass(/ready/);
-    const line = box.locator('.story-line-sizer');
-    const before = await line.getAttribute('data-text');
-    expect(before).not.toBeNull();
-    await advance.press('Enter');
-    await expect.poll(() => line.evaluateAll((nodes, previous) =>
-        nodes.length === 0 || nodes[0].getAttribute('data-text') !== previous, before)).toBe(true);
+    const scene = await page.evaluate(() => (window as any).__pmdTestApi.currentScene());
+    // The beach cutscene can close its story box while actors are staged. Wait
+    // on the rendered owner or scene transition, yielding a frame each time;
+    // the test's existing 90s case budget remains the outer bound.
+    while (true) {
+        const state = await page.evaluate(previous => {
+            if ((window as any).__pmdTestApi.currentScene() !== previous) return 'scene';
+            const box = document.querySelector('app-story-text-dialog');
+            if (!box) return 'waiting';
+            if (box.querySelector('.choice-option')) return 'choice';
+            return box.querySelector('button.advance-hint.ready') ? 'ready' : 'waiting';
+        }, scene);
+        if (state === 'scene' || state === 'choice') return;
+        if (state === 'ready') break;
+        await nextFrame(page);
+    }
+    const owner = await page.evaluateHandle(() => {
+        const box = document.querySelector('app-story-text-dialog');
+        const line = box?.querySelector('.story-line-sizer') ?? null;
+        return { box, line, before: line?.getAttribute('data-text') ?? null,
+            button: box?.querySelector('button.advance-hint') ?? null };
+    });
+    const buttonHandle = await owner.getProperty('button');
+    const button = buttonHandle.asElement();
+    // progressed: this Continue no longer owns this line (choice, new line,
+    // retired or idle box). ready: it owns it and the line finished typing.
+    const state = () => owner.evaluate(({ box, line, before, button: input }) => {
+        const progressed = !box?.isConnected || document.querySelector('app-story-text-dialog') !== box ||
+            !line?.isConnected || box.querySelector('.story-line-sizer') !== line ||
+            line.getAttribute('data-text') !== before || !!box.querySelector('.choice-option') ||
+            !input?.isConnected || box.querySelector('button.advance-hint') !== input;
+        return { progressed, ready: !progressed && input!.classList.contains('ready'), before };
+    });
+    try {
+        expect((await state()).before).not.toBeNull();
+        await expect.poll(async () => {
+            const current = await state();
+            return current.progressed || current.ready;
+        }).toBe(true);
+        if ((await state()).progressed) return;
+        try {
+            // An ElementHandle never retargets a later Continue.
+            await button!.press('Enter');
+        } catch (error) {
+            // A replacement can detach it during focus; that is progression.
+            if (error instanceof Error && /not attached to the DOM/i.test(error.message) &&
+                (await state()).progressed) return;
+            throw error;
+        }
+        await expect.poll(async () => (await state()).progressed).toBe(true);
+    } finally {
+        await buttonHandle.dispose();
+        await owner.dispose();
+    }
 }
 
 async function readStory(page: Page, journalRead: { value: boolean }): Promise<void> {
@@ -111,7 +164,7 @@ test('the virgin beach hands straight to the lost-child plea before any home wel
     await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene');
     await expect(page.locator('app-story-text-dialog')).toBeVisible();
     const go = page.getByRole('button', { name: "Let's go.", exact: true });
-    for (let line = 0; line < 20 && !(await go.isVisible()); line++) await advanceReadyLine(page);
+    while (!(await go.isVisible())) await advanceReadyLine(page);
     await expect(go).toBeVisible();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('HubWorldScene');
     const record = await page.evaluate(async () => (window as any).__pmdTestApi.getStoryRecord());
