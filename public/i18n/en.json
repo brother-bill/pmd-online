@@ -2095,6 +2095,48 @@
                     "1": "It's cool and damp under these hedges. Perfect, really. Just don't step on me!",
                     "2": "The forest south of here goes on and on. Things grow in there that don't grow anywhere else.",
                     "3": "When it rains, Kangaskhan lets me wait it out by her storage. She's kind like that."
+                },
+                "cultivator": {
+                    "1": "A seed buried today will argue with the sky tomorrow.",
+                    "2": "The patient root can split the boastful stone.",
+                    "3": "An empty cup leaves room for another lesson.",
+                    "4": "Sharpen your patience before you sharpen your blade.",
+                    "5": "A hidden current still carries the river.",
+                    "6": "Practice when no one is watching. Especially the weeds.",
+                    "7": "The mountain begins with the pebble you stop kicking.",
+                    "8": "Pachirisu calls an acorn a plan. I call it a weed.",
+                    "9": "A headache is a cloud. Keep cultivating beneath it.",
+                    "10": "The slow sprout has already defeated yesterday.",
+                    "11": "You cannot harvest the applause you planted.",
+                    "12": "The glass is still. Your thoughts need not shake it.",
+                    "13": "Teach the root, not the height.",
+                    "14": "Make space beside you. Wisdom grows badly alone.",
+                    "15": "Your student's question is the stone that sharpens you.",
+                    "16": "We do not climb over seedlings to reach the sun.",
+                    "17": "Show the path; leave the footsteps to them.",
+                    "18": "Slow learners still belong in the garden.",
+                    "19": "A bright coat is not enlightenment. Ask our blue student.",
+                    "20": "The master who stops learning becomes a fence.",
+                    "21": "A shared cup does not divide the lesson.",
+                    "22": "Correct the weed gently. It may be a student.",
+                    "23": "Pachirisu planted another acorn. A lesson in patience.",
+                    "24": "Cultivate. When your headache clears, teach someone else."
+                },
+                "cultivator-student-a": {
+                    "1": "I nod first. Understanding can catch up later.",
+                    "2": "The cup is empty. I think that is the homework.",
+                    "3": "Now I teach the nodding lesson. Slowly.",
+                    "4": "Our teacher leaves room for every question."
+                },
+                "cultivator-student-b": {
+                    "1": "I brought a pebble. Apparently the mountain starts here.",
+                    "2": "The weeds refuse to attend our lesson.",
+                    "3": "I learned patience. Then Pachirisu planted an acorn.",
+                    "4": "A new student arrived. We made room."
+                },
+                "cultivator-student-shiny": {
+                    "1": "Blue is my coat, not my qualification.",
+                    "2": "I am learning to sit still without calling it enlightenment."
                 }
             },
             "poi": {
