@@ -1,11 +1,11 @@
 {
   "ticket": 2449,
   "prepared_on": "2026-10-15",
-  "status": "unapproved_preparation_only",
-  "generation_authorized": false,
-  "reference_submission_authorized": false,
+  "status": "approved_batch_two_completed_art_method_review_pending",
+  "generation_authorized": true,
+  "reference_submission_authorized": true,
   "art_accepted": false,
-  "house_allocation": null,
+  "house_allocation": 12,
   "spent_by_this_preparation": 0,
   "generated_outputs_by_this_preparation": 0,
   "proposed_maximum_generated_outputs": 12,
@@ -36,7 +36,7 @@
     }
   ],
   "pricing": {
-    "status": "source_priced_estimate_unapproved_pilot_pending",
+    "status": "source_priced_estimate_approved_batch_actual_usage_pending",
     "map_object_measured_generations_per_candidate": 1,
     "measurement_source": "Operator read of README.md and tents.py on 2026-10-15; source hashes in references/operator-preflight.json",
     "maximum_map_object_measured_generation_units": 4,
@@ -62,11 +62,8 @@
   "account_balance_context_only": 829,
   "obsolete_estimate_no_authority": 976,
   "holds": [
-    "generation",
-    "reference uploads",
+    "art acceptance",
     "manifest changes",
-    "credentials",
-    "spending",
     "CDN publication",
     "deployment"
   ],
@@ -75,13 +72,12 @@
     "paired Square paintings"
   ],
   "dependencies": [
-    "separate house allocation and method approval",
-    "pilot charge and native-result acceptance before further calls",
+    "pilot charge and native-result reconciliation before further calls",
     "still acceptance before Pixen derivatives",
     "final art acceptance and separate publication authorization"
   ],
   "downstream": {
-    "2450": "held",
+    "2450": "generation_and_reference_permission_granted_execution_pending",
     "2451_through_2454": "serial_dependents"
   },
   "pilot": {
@@ -92,8 +88,100 @@
     },
     "max_submissions": 1,
     "expected_generations": 1,
-    "authorized": false,
+    "authorized": true,
     "continue_only_after": "raw geometry/art review and reconciliation of actual charged usage",
-    "automatic_post_retry": false
-  }
+    "automatic_post_retry": false,
+    "submitted": true,
+    "art_accepted": false,
+    "status": "completed_charged_rejected"
+  },
+  "owner_approval": {
+    "recorded_on": "2026-10-15",
+    "source": "Explicit owner message in this operator session",
+    "scope": "All 12 prepared plain-house generations and their prepared reference submission; pilot-first sequence retained. Possible later expansion is not a finite additional allocation.",
+    "tutorial_recovery": "Exact 18-path local tutorial proposal separately approved; no production execution or asset acceptance implied.",
+    "goods_invariant": "No duplication or loss of owned or owed goods.",
+    "exact_message": "i approve the exact local proposal., I approve all 12 pixellab generations, could even do more, we have credits. 16 starter designs and other homes/zone designs is fine. we want to avoid duplicating goods or losing important items."
+  },
+  "current_execution": {
+    "recorded_on": "2026-10-15",
+    "initial_allocation_generations": 12,
+    "charged_generations": 2,
+    "remaining_generations": 10,
+    "paid_submissions": 2,
+    "balance_before": 829,
+    "balance_after": 827,
+    "charge_reconciled": true,
+    "art_accepted": false,
+    "published": false,
+    "continuation": "Both existing jobs completed and charges reconciled. No pending reservation. Hold further paid calls for raw/context/revised-method review; no accepted asset, source activation or publication.",
+    "confirmed_charged_submissions": 2,
+    "pending_expected_generations_reserved": 0,
+    "unreserved_remaining_generations": 10,
+    "completed_records": [
+      {
+        "object_id": "2afe48ed-554a-4301-a141-f12f08e69299",
+        "background_job_id": "f6d1a4e5-828a-4431-993a-f26fc88ccd40",
+        "raw_sha256": "661d74af55fef4914b9a62da7219cd839671e748d0fb03e6b0c9af45503bbb0b",
+        "native_size": [
+          112,
+          112
+        ],
+        "alpha_bbox": [
+          25,
+          29,
+          85,
+          94
+        ],
+        "bottom_padding_rows": 18,
+        "review": "Rejected for wrong composition and ground contact; no crop, resize, activation or rerun. Revised method under read-only review using the existing accepted original 112\u00d7112 house, not this failed pilot.",
+        "charged_generations": 1,
+        "charge_reconciled": true,
+        "balance_before": 829,
+        "balance_after": 828,
+        "art_accepted": false,
+        "published": false,
+        "terminal_status": "COMPLETED"
+      },
+      {
+        "background_job_id": "f73ba29c-0943-42c6-aaf6-c455ed4e5fb7",
+        "generation_id": "9e62ff01-b936-42ca-9535-8cb61c909ffc",
+        "source_sha256": "a1835d9874ede93764965d5d7eddee5cea6d349076834a67bf4682d42279f192",
+        "source": "Accepted original house reference, not the rejected first pilot",
+        "native_size": [
+          112,
+          112
+        ],
+        "no_background": true,
+        "seed": 2015002,
+        "terminal_status": "COMPLETED",
+        "gallery_asset_id": "a8437604-99a1-5cbd-859b-e2a5cbdb3dd1",
+        "billing_charged": true,
+        "charged_generations": 1,
+        "charge_reconciled": true,
+        "balance_before": 828,
+        "balance_after": 827,
+        "raw_sha256": "69c00885dd48b613c2e6fe362151110ebaae5621eb1307241689c1660c70e776",
+        "alpha_bbox": [
+          9,
+          9,
+          103,
+          111
+        ],
+        "bottom_padding_rows": 1,
+        "partial_alpha_pixels": 0,
+        "opaque_colors": 25,
+        "alpha_pixels_different_from_input": 52,
+        "rgb_pixels_different_from_input": 6338,
+        "roof_pixels_different_from_input": 2877,
+        "constrained_static_edit_criteria_met": false,
+        "art_accepted": false,
+        "published": false,
+        "operator_repair": false,
+        "provider_download_variants_byte_identical": true,
+        "review": "Provisional new day candidate only. Broad roof/RGB and alpha changes fail the constrained static-edit criteria; not an accepted night/frame derivative or method proof. Context/geometry review remains pending."
+      }
+    ]
+  },
+  "stages_scope": "Retained original approved planning allocation; actual revised endpoint/charge/reservation facts are separately recorded in current_execution. No second 12-generation allocation."
 }
