@@ -65,6 +65,16 @@ placeable structure sprite (a "house" the player chooses), and
   animated layers (canyon river later; spring water now). The dump's
   `Decorations` points become the terrain's built-in flower beds, which the
   owner can pick up like any placed piece.
+
+  _(corrected 2026-10-15: "chosen at the deed … the first choice is free" no
+  longer describes a new save. The terrain is **granted from the partner at
+  the tutorial plot grant**: the partner's own friend area
+  (`starterTerrainFor()`, its own RT row, then its own primary type, no
+  ancestor walk), owner's call 2026-10-13. The free deed pick remains only
+  for saves the grant could not place: no partner, or a partner whose zone
+  has no authored home yet (an Ice type's Frigid Cavern, for one), which is
+  an unfinished map-authoring dependency. The paid re-pick at Wares is
+  unchanged.)_
 - **House** is a structure sprite placed on the terrain at an authored
   `house` Stations point per camp: the stone dome, the tree-hut, or the
   plain house, unlocked by tier; the door is the structure's bottom-centre
