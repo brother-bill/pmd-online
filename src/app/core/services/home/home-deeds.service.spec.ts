@@ -81,7 +81,9 @@ function setup(
             HomeDeedsService,
             { provide: SaveService, useValue: save },
             { provide: SyncService, useValue: { markDirty } },
-            { provide: StoryStateService, useValue: { markBeat, hasBeat } },
+            // No cast: these grants write no ground. The partner's ground is
+            // proved against the real StoryStateService in the block below.
+            { provide: StoryStateService, useValue: { markBeat, hasBeat, cast: async () => null } },
             { provide: DatabaseService, useValue: db.service },
         ],
     });
@@ -323,14 +325,17 @@ describe('tutorial plot handoff', () => {
 
 
 describe('tutorial plot handoff ownership — actual saved profile', () => {
-    function realSetup(home: Record<string, unknown>[] = []) {
+    /** Charmander hero + `partner` (Pikachu); null is a solo roster with no partner. */
+    function realSetup(home: Record<string, unknown>[] = [], partner: string | null = 'Pikachu') {
         const db = fakeDatabaseService({
             profile: [{ id: 'main', teamName: 'Test', money: 500, bankMoney: 123,
-                rankPoints: 0, storyFlags: {}, heroRosterId: 'hero', partnerRosterId: 'partner' }],
+                rankPoints: 0, storyFlags: {}, heroRosterId: 'hero',
+                ...(partner ? { partnerRosterId: 'partner' } : {}) }],
             roster: [
                 { id: 'hero', species: 'Charmander', dexNo: 4, partySlot: -1, recruitedAt: '2026-01-01' },
-                { id: 'partner', species: 'Pikachu', dexNo: 25, partySlot: 1, recruitedAt: '2026-01-02' },
-                { id: 'leader', species: 'Treecko', dexNo: 252, partySlot: 0, recruitedAt: '2026-01-03' },
+                ...(partner ? [{ id: 'partner', species: partner, dexNo: partner === 'Pikachu' ? 25 : 615,
+                    partySlot: 1, recruitedAt: '2026-01-02' }] : []),
+                ...(partner ? [{ id: 'leader', species: 'Treecko', dexNo: 252, partySlot: 0, recruitedAt: '2026-01-03' }] : []),
             ], home,
         });
         const markDirty = vi.fn();
@@ -363,8 +368,8 @@ describe('tutorial plot handoff ownership — actual saved profile', () => {
         expect(await save.getHome()).toMatchObject({ tier: 0, visibility: 'private' });
         expect(await story.hasBeat('square.plot')).toBe(true);
     });
-    it.each(['home-read', 'ledger-snapshot'] as const)('refuses a departed visit during the inner %s of the actual grant', async boundary => {
-        const { save, deeds, story } = realSetup();
+    it.each(['home-read', 'partner-cast', 'ledger-snapshot'] as const)('refuses a departed visit during the inner %s of the actual grant', async boundary => {
+        const { save, deeds, story, db, markDirty } = realSetup();
         let finish!: () => void; let started!: () => void;
         const pending = new Promise<void>(resolve => { finish = resolve; });
         const entered = new Promise<void>(resolve => { started = resolve; });
@@ -374,6 +379,11 @@ describe('tutorial plot handoff ownership — actual saved profile', () => {
                 const home = await read();
                 if (++calls === 2) { started(); await pending; }
                 return active() ? home : null;
+            });
+        } else if (boundary === 'partner-cast') {
+            const cast = story.cast.bind(story);
+            vi.spyOn(story, 'cast').mockImplementation(async () => {
+                const result = await cast(); started(); await pending; return result;
             });
         } else {
             const ledger = deeds['unlockLedger'];
@@ -386,7 +396,10 @@ describe('tutorial plot handoff ownership — actual saved profile', () => {
         const handoff = deeds.grantTutorialPlot(() => alive);
         await entered; alive = false; finish(); await handoff;
         expect((await save.getHome()).tier).toBeUndefined();
+        expect((await save.getHome()).terrain).toBeUndefined();
         expect(await story.hasBeat('square.plot')).toBe(false);
+        expect(db.collections.pmdUnlockLedger.rows).toEqual([]);
+        expect(markDirty).not.toHaveBeenCalled();
     });
     it('retires an admitted grant behind the real save replacement barrier', async () => {
         const { save, deeds, story, db, markDirty } = realSetup();
@@ -458,5 +471,52 @@ describe('tutorial plot handoff ownership — actual saved profile', () => {
         await story.markBeat('square.plot');
         expect(await deeds.healGrantedPlot()).toBe(true);
         expect(await save.getHome()).toMatchObject({ tier: 0, terrain: 'forest' });
+    });
+
+    // The ground follows the PARTNER, the tent the hero (owner 2026-10-13):
+    // this fixture's Charmander hero has a Pikachu partner.
+    it('grants the starter plot on the partner\'s own friend area', async () => {
+        const { save, deeds, story, markDirty } = realSetup();
+        await deeds.grantTutorialPlot();
+        expect(await save.getHome()).toMatchObject({ tier: 0, visibility: 'private', terrain: 'energetic-forest' });
+        expect(await story.hasBeat('square.plot')).toBe(true);
+        expect(markDirty).toHaveBeenCalledOnce();
+    });
+
+    it('heals a terrain-less granted save onto the partner\'s ground', async () => {
+        const { save, deeds, story } = realSetup([{ id: 'main' }]);
+        await story.markBeat('square.plot');
+        expect(await deeds.healGrantedPlot()).toBe(true);
+        expect(await save.getHome()).toMatchObject({ tier: 0, visibility: 'private', terrain: 'energetic-forest' });
+    });
+
+    it.each([
+        ['no partner', null],
+        ['a partner whose ground has no home map', 'Cryogonal'],
+    ] as const)('grants the plain tier 0 and no ground for %s', async (_, partner) => {
+        const { save, deeds, story, db } = realSetup([], partner);
+        await deeds.grantTutorialPlot();
+        const home = await save.getHome();
+        expect(home).toMatchObject({ tier: 0, visibility: 'private' });
+        expect(home.terrain).toBeUndefined();
+        expect(await story.hasBeat('square.plot')).toBe(true);
+        expect(db.collections.pmdUnlockLedger.rows.filter(row => row['kind'] === 'home-tier')).toHaveLength(1);
+    });
+
+    it('keeps a ground chosen while the grant is in flight, and still stamps the tier', async () => {
+        // The free deed pick can land between the grant's home read and its
+        // write. The player's choice wins; the campsite still arrives, so the
+        // road beat never opens onto no home.
+        const { save, deeds, story } = realSetup();
+        const ledger = deeds['unlockLedger'];
+        const snapshot = ledger.snapshot.bind(ledger);
+        vi.spyOn(ledger, 'snapshot').mockImplementation(async (...args) => {
+            const result = await snapshot(...args);
+            await save.updateHome({ terrain: 'mt-cleft' });
+            return result;
+        });
+        await deeds.grantTutorialPlot();
+        expect(await save.getHome()).toMatchObject({ tier: 0, visibility: 'private', terrain: 'mt-cleft' });
+        expect(await story.hasBeat('square.plot')).toBe(true);
     });
 });

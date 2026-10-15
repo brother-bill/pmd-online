@@ -227,6 +227,15 @@ rows no longer carry `awaitingArt` and the fallback is only a safety net.
   wire path only matters once tier-0 camps are visitable.
 - **Tiers 1+ are unchanged.** `houseForTier` still picks the structure, and
   any tent id there is the plain house.
+- **The tent follows the hero, the ground follows the partner** (owner,
+  2026-10-13). The zone under the tier-0 tent is the **partner's** own
+  friend area, written once by the tutorial plot grant
+  (`starterTerrainFor()` beside `starterHomeTheme()` in
+  `starter-home.config.ts`; doc 22 §3.1's 2026-10-15 note). So a Charmander
+  hero with a Pikachu partner pitches the Charmander tent in Energetic Forest.
+  A partner whose zone has no authored home (an Ice type's Frigid Cavern,
+  today) gets no granted ground and keeps the free deed pick. That is an
+  unfinished map-authoring dependency, not a look decision.
 
 ## 4. 3D view
 
