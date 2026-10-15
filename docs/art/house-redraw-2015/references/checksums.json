@@ -69,6 +69,11 @@
         1280,
         960
       ]
+    },
+    {
+      "file": "operator-preflight.json",
+      "bytes": 1269,
+      "sha256": "cd9fa200f23c60c4a5967e677c441ac2f8fc1118200285c95ad5fc12656f824d"
     }
   ]
 }

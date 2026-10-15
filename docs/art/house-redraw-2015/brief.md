@@ -89,20 +89,15 @@ does not run browsers or modify the game to produce those later review captures.
 
 ## Pipeline evidence and availability
 
-Operator paths requested: `~/pokemon-assets/pipeline/pixellab/README` (reported
-actual file `README.md`) and `tents.py`. Neither exists in this container at
-`~/pokemon-assets/pipeline/pixellab/` or under this environment's `~`
-(`/tmp`). The operator's retained schema path is also absent. Therefore the
-script's flags, invocation, retry behaviour and current implementation cannot
-be independently attested here. **Do not invent a runnable `tents.py` command.**
-An operator read of those files is still required before using a script.
-
-Supplied operator read-only evidence dated 2026-10-15 reports:
-
-- README documents `POST /map-objects`, measured one generation per object.
-- `tents.py` actually uses that endpoint at native 120×120, one generation per
-  candidate. This is tent evidence, not a 112×112 house run or edit price.
-- README does not price `edit-image` derivatives.
+The worker could not read the host-only pipeline files. The operator has now
+read `~/pokemon-assets/pipeline/pixellab/README.md` and `tents.py` directly;
+[operator evidence](references/operator-preflight.json) records their hashes.
+README measures one generation per `/map-objects` object, and `tents.py` uses
+native 120×120 output. Its `gen` path is tent-specific and automatically retries
+rate-limit errors up to 20 times. **Do not run it for this house**: the proposed
+112×112 request needs a separate single-submit operator action with a durable
+operation record, no automatic POST retries and reconciliation of an ambiguous
+job before any replacement. Reading the script made no paid call.
 
 Independently retrieved without authentication or paid calls:
 [public OpenAPI](https://api.pixellab.ai/v2/openapi.json), saved verbatim in
@@ -110,12 +105,15 @@ Independently retrieved without authentication or paid calls:
 Local SHA-256: `11352d92a6ffe1ba653bf94c40bf1e0b9db51781e3d8f47b88f73ed49206575a`.
 This differs from the supplied operator snapshot SHA-256
 `11047809b29ee69e0695293e22855762a72ed962e237bb324b47e3fca0dc9518`;
-these are distinct snapshots, not a verified match. Relevant advertised contracts:
+the operator parsed both files and verified equal JSON values. The byte hashes
+differ because of serialization, rather than a detected schema change. Relevant
+advertised contracts:
 
 | Endpoint under `https://api.pixellab.ai/v2` | Native/reference contract | Outputs per call |
 |---|---|---|
 | `POST /map-objects` | `image_size` each side 32–400; basic area ≤160000, inpainting ≤36864. `init_image`, `init_image_strength`, `color_image`, `background_image`, mask/oval/rectangle inpainting. 112² fits. | One object job/object ID; operator measures one candidate. |
 | `POST /edit-image` | Base64 `image`, reference `image_size`, `description`, target `width`/`height` required; native output 16–400 per side, transparency and colour reference supported. | One edited image. |
+| `POST /edit-image-pixen` | Source each side ≤256 and divisible by four; target area ≤256² and each side divisible by four. Explicit 112×112 source/target fits. `image`, text `description`, `width`, `height`, `seed`, `no_background`; no `color_image` or external style-reference field. | One edited image; public operation description states one generation. |
 | `POST /edit-images-v2` | Text or reference method; 1–16 input schema, native output 32–512. At 112², documented limit is four text frames or three with reference. | Size/method dependent; do not assume 16 outputs at 112². |
 
 These contracts prove advertised capability, not quality, alignment, palette
@@ -133,9 +131,14 @@ native ground a background/style reference. Record exact parameters, seeds,
 reference hashes, output count and charged usage for each approved call.
 Do not execute the unverified tent script unchanged at 120².
 
-Stop for still acceptance before making derivatives. Then propose `/edit-image`
-with the accepted 112² base, matching reference size, target width/height 112,
-and `no_background=true`, one output per call:
+Stop for still acceptance before making derivatives. Then propose `/edit-image-pixen`
+with the accepted 112² image, explicit target width/height 112, and
+`no_background=true`, one output per call. Its own public API description states
+**one generation**. This is the priced recommendation; the earlier unpriced
+`/edit-image` proposal is superseded. Do not send unsupported palette/style
+fields or claim the provider guarantees alignment. Inspect every derivative
+against the approved alpha, static pixels and opening masks; reject drift
+rather than resampling, quantizing or silently repairing a failed result:
 
 | Stage | Maximum generated outputs | Dependency |
 |---|---:|---|
@@ -156,22 +159,35 @@ additional paid outputs. Inspect every assembled combination. If transferring
 pixels exposes a geometry/palette conflict, stop for a revised method rather
 than generating extra frames.
 
-If native 112² or reference editing fails in the operator environment, return
-an alternative for acceptance **before spending**. Do not resize, quantize,
+If operator preflight cannot support native 112² or the chosen edit request,
+return an alternative before the first paid call. If a paid result fails
+acceptance, stop further submissions and return a revised method. Do not resize, quantize,
 automatically retry/rerun a rejected method, or change geometry. Multi-image
 editing is a documented alternative, not the priced or approved method here.
 
 ## Cost and stop controls
 
 [budget.json](budget.json) is the machine-readable conditional ceiling.
-The only supplied measured rate is one generation per map-object candidate:
-up to four measured generation units for stills. All eight derivative prices,
-plan applicability, currency/credit conversion and failed-call charging remain
-unverified. Thus **the total priced ceiling is unknown and cannot be approved
-as priced acceptance**. Obtain authoritative endpoint/account pricing read-only,
-record source/date/unit and calculate `4 × map_object_rate + 8 × edit_image_rate`
-(or the exact lower stage counts) before requesting a separate house allocation.
-Do not infer edit pricing from the tent rate or API example usage.
+The operator measured one generation per map-object candidate; the retained
+public OpenAPI operation `/edit-image-pixen` explicitly states one generation
+per edited image. The proposal therefore estimates **12 generations maximum**:
+up to four day stills plus eight edits. This is a separate, **unapproved** house
+allocation, with zero extra rerolls. No USD/credit conversion is needed for the
+generation-unit proposal. This is not a guarantee of current account billing,
+failed-call charging or provider quality.
+
+Stage the authorization: first propose one native daytime still, expected one
+generation, then inspect its raw result and actual charged usage before any
+further submission. An accepted still is required before derivatives. Keep the
+remaining proposal conditional on that result; stop on an unexplained charge
+or rejected method. Record before/after account balances and the operation's
+usage receipt; delayed balance updates require reconciliation, not another POST.
+The first pilot is not authorized by this brief, and none has been submitted.
+
+The public Pro editing tool has a different published cost (10 generations for
+one frame up to 256 px); it is **not** the selected Pixen operation. Do not apply
+that price to `/edit-image-pixen`, silently substitute Pro, or convert the API
+page's provisional USD examples into subscription generations.
 
 Furniture remains **136/250 spent, 114 reserved remaining**. Balance **829** is
 recorded context only. Neither funds this house. The obsolete **976 estimate**
@@ -190,7 +206,7 @@ method instead of silently extending it.
 ## Separate checkpoints
 
 1. **Generation authorization — NOT GRANTED.** Operator verifies README/script,
-   authoritative prices and actual charge calculation, then owner approves the
+   the priced endpoint proposal and actual charge accounting, then owner approves the
    exact endpoint sequence, reference submission, output cap and separate house
    spending cap. This preparation ticket is not that approval.
 2. **Still acceptance — NOT GRANTED.** Review native day candidate on accepted
