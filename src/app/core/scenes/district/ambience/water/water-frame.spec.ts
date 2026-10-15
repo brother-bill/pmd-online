@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import type { ZoneAmbienceSpec, ZoneWaterRegion } from '../../../../../shared/lib/zones/zone-ambience-contract';
 import { bakeWaterFrame, flowWaterPhase, normalizedWaterDirection, waterFrameIndex, wrapWater } from './water-frame';
-import { waterShimmerFrame } from '../../district-water-shimmer';
 import { rasterWaterRegions } from './water-regions';
 
 export const rectangle = (x: number, y: number, w: number, h: number) => [
@@ -39,14 +38,17 @@ describe('pure water frames', () => {
         expect(bakeWaterFrame(pixels, raster, 0)).toEqual(bakeWaterFrame(pixels, raster, BALANCE.zoneAmbience.water.frameCount));
         expect(bakeWaterFrame(pixels, raster, 0)).not.toEqual(bakeWaterFrame(pixels, raster, 4));
     });
-    it('keeps triangular land pixels transparent and preserves the still shimmer formula', () => {
-        const pool: ZoneWaterRegion = { id: 'pool', kind: 'still', outline: [{ x: 1, y: 1 }, { x: 7, y: 1 }, { x: 1, y: 7 }] };
+    it('keeps triangular land and authored island holes transparent in every still-water phase', () => {
+        const pool: ZoneWaterRegion = { id: 'pool', kind: 'still',
+            outline: [{ x: 1, y: 1 }, { x: 7, y: 1 }, { x: 1, y: 7 }], holes: [rectangle(2, 2, 1, 1)] };
         const raster = rasterWaterRegions(specFor([pool]))[0];
-        const frame = bakeWaterFrame(pixels, raster, 4);
-        expect(frame).toEqual(waterShimmerFrame(pixels, raster.mask, [128, 128, 128], 3));
+        expect(raster.mask.data[2 * 8 + 2]).toBe(0);
         const bounds = raster.mask.bounds!;
-        for (let y = 0; y < bounds.h; y++) for (let x = 0; x < bounds.w; x++) {
-            if (!raster.mask.data[(y + bounds.y) * 8 + x + bounds.x]) expect(frame[(y * bounds.w + x) * 4 + 3]).toBe(0);
+        for (let index = 0; index < BALANCE.zoneAmbience.water.frameCount; index++) {
+            const frame = bakeWaterFrame(pixels, raster, index);
+            for (let y = 0; y < bounds.h; y++) for (let x = 0; x < bounds.w; x++) {
+                if (!raster.mask.data[(y + bounds.y) * 8 + x + bounds.x]) expect(frame[(y * bounds.w + x) * 4 + 3]).toBe(0);
+            }
         }
     });
     it('places falling foam in the authored foot and responds to falling height', () => {
@@ -81,5 +83,70 @@ describe('authored raster regions', () => {
         const a: ZoneWaterRegion = { id: 'a', kind: 'still', outline: rectangle(0, 0, 4, 8), shoreFoam: true };
         const b: ZoneWaterRegion = { ...a, id: 'b', outline: rectangle(4, 0, 4, 8) };
         expect(rasterWaterRegions(specFor([a, b])).every(raster => raster.shore.every(value => !value))).toBe(true);
+    });
+});
+
+describe('continuous native still-water crests (#2385)', () => {
+    // These two native colours come from WaterfallLake's unchanged painting.
+    // Its equal blue pixels at (255,176)/(256,176) cross the old16px cell
+    // boundary. Cyan elsewhere exposes recolouring toward a region mean.
+    const blue = [0, 24, 208, 255] as const;
+    const cyan = [24, 200, 248, 255] as const;
+    function nativePatch() {
+        const data = new Uint8ClampedArray(258 * 177 * 4);
+        for (let p = 0; p < 258 * 177; p++) data.set(cyan, p * 4);
+        for (const x of [255, 256]) data.set(blue, (176 * 258 + x) * 4);
+        return { width: 258, height: 177, data };
+    }
+    function raster(outline: ZoneWaterRegion['outline']) {
+        return rasterWaterRegions({ version: 1, slug: 'native-crop',
+            painting: { width: 258, height: 177 },
+            water: [{ id: 'still', kind: 'still', outline }] })[0];
+    }
+    function sample(out: Uint8ClampedArray, region: ReturnType<typeof raster>, x: number, y: number) {
+        const b = region.mask.bounds!;
+        const offset = ((y - b.y) * b.w + x - b.x) * 4;
+        return [...out.slice(offset, offset + 4)];
+    }
+    it('does not introduce hard checker jumps between equal native water pixels', () => {
+        const native = nativePatch(), region = raster(rectangle(200, 160, 58, 17));
+        const before = native.data.slice();
+        for (let frame = 0; frame < BALANCE.zoneAmbience.water.frameCount; frame++) {
+            const out = bakeWaterFrame(native, region, frame);
+            const a = sample(out, region, 255, 176), b = sample(out, region, 256, 176);
+            // Compare the actually painted source-over result, including alpha.
+            for (let channel = 0; channel < 3; channel++) {
+                const painted = (rgba: number[]) => blue[channel] +
+                    (rgba[channel] - blue[channel]) * rgba[3] / 255;
+                expect(Math.abs(painted(a) - painted(b))).toBeLessThanOrEqual(12);
+            }
+        }
+        expect(native.data).toEqual(before);
+    });
+    it('has the same world phase and colour across arbitrary region partitions', () => {
+        const native = nativePatch();
+        const wide = raster(rectangle(200, 160, 58, 17));
+        const narrow = raster(rectangle(255, 176, 2, 1));
+        for (let frame = 0; frame < BALANCE.zoneAmbience.water.frameCount; frame++) {
+            expect(sample(bakeWaterFrame(native, wide, frame), wide, 255, 176))
+                .toEqual(sample(bakeWaterFrame(native, narrow, frame), narrow, 255, 176));
+        }
+    });
+    it('keeps the native colour base and bounded translucent crests visibly animated', () => {
+        const native = nativePatch(), region = raster(rectangle(255, 176, 2, 1));
+        const phases: number[][] = [];
+        for (let frame = 0; frame < BALANCE.zoneAmbience.water.frameCount; frame++) {
+            const rgba = sample(bakeWaterFrame(native, region, frame), region, 255, 176);
+            expect(rgba[3]).toBeGreaterThan(0);
+            expect(rgba[3]).toBeLessThanOrEqual(Math.round(255 * BALANCE.zoneAmbience.water.opacity));
+            for (let c = 0; c < 3; c++) {
+                expect(rgba[c]).toBeGreaterThanOrEqual(blue[c]);
+                expect(rgba[c]).toBeLessThanOrEqual(255);
+            }
+            phases.push(rgba);
+        }
+        expect(new Set(phases.map(rgba => JSON.stringify(rgba))).size).toBeGreaterThan(1);
+        expect(bakeWaterFrame(native, region, BALANCE.zoneAmbience.water.frameCount))
+            .toEqual(bakeWaterFrame(native, region, 0));
     });
 });

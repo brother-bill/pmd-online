@@ -135,7 +135,7 @@ export class WaterRenderer implements ZoneAmbienceRenderer {
                         texture.add('spray', 0, 0, bounds.h, BALANCE.zoneAmbience.water.spray.sizePx, BALANCE.zoneAmbience.water.spray.sizePx);
                     }
                     context.putImageData(image, 0, 0);
-                    for (const [frame, rect] of strip.frames.entries()) texture.add(frame, 0, rect.x, rect.y, rect.w, rect.h);
+                    for (const [frame, rect] of strip.frames.entries()) texture.add(String(frame), 0, rect.x, rect.y, rect.w, rect.h);
                     texture.refresh();
                     atlas = { key, bytes, refs: 0 }; cache.set(id, atlas);
                 } catch {
@@ -154,7 +154,7 @@ export class WaterRenderer implements ZoneAmbienceRenderer {
                 this.releases.delete(release);
             };
             this.releases.add(release);
-            const sprite = this.scene.add.sprite(bounds.x, bounds.y, atlas.key, 0).setOrigin(0, 0)
+            const sprite = this.scene.add.sprite(bounds.x, bounds.y, atlas.key, '0').setOrigin(0, 0)
                 .setDepth(this.options.depth ?? DISTRICT_DEPTHS.animLayer).setName(`${this.spec.slug}:water:${raster.region.id}`);
             const layer = { sprite, region: raster.region, bytes };
             this.layers.push(layer);
@@ -218,7 +218,8 @@ export class WaterRenderer implements ZoneAmbienceRenderer {
         const reduced = this.dependencies.reducedMotion();
         const frame = this.dependencies.lightingFrame();
         for (const layer of this.layers) {
-            layer.sprite.setFrame(reduced ? 0 : waterFrameIndex(this.elapsedMs, layer.region));
+            // Numeric zero selects Phaser's first atlas frame, which may be spray.
+            layer.sprite.setFrame(String(reduced ? 0 : waterFrameIndex(this.elapsedMs, layer.region)));
             if (!this.dependencies.registerLighting) layer.sprite.setTint(frame.tint);
         }
         const tuning = BALANCE.zoneAmbience.water.spray;
