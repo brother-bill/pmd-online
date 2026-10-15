@@ -134,21 +134,22 @@ async function cleanup(page: Page, barriers: AtlasBarrier[]): Promise<void> {
  * the successful scenario, not a second navigation that can hide its failure. */
 async function withCleanup(page: Page, barriers: AtlasBarrier[], run: () => Promise<void>): Promise<void> {
     let failed = false;
+    let primaryError: unknown;
     try {
         await run();
     } catch (error) {
         failed = true;
-        throw error;
-    } finally {
-        try {
-            await cleanup(page, barriers);
-        } catch (error) {
-            if (!failed) throw error;
-            await test.info().attach('secondary-cleanup-error', {
-                body: String(error), contentType: 'text/plain',
-            }).catch(() => undefined); // Even reporting failure must preserve the original exception.
-        }
+        primaryError = error;
     }
+    try {
+        await cleanup(page, barriers);
+    } catch (error) {
+        if (!failed) throw error;
+        await test.info().attach('secondary-cleanup-error', {
+            body: String(error), contentType: 'text/plain',
+        }).catch(() => undefined); // Preserve the original even if attachment reporting fails.
+    }
+    if (failed) throw primaryError;
 }
 
 // Real Phaser display objects, camera render lists and CDN loader timing are the
