@@ -797,3 +797,20 @@ describe('perspective redraw preserves saved placements', () => {
         }
     });
 });
+
+describe('declared native top-source padding', () => {
+    it('activates no production row while original art remains held', () => {
+        expect(Object.values(FURNITURE_REGISTRY).filter(def => Object.prototype.hasOwnProperty.call(def, 'boxTopSourceInset')).map(def => def.id)).toEqual([]);
+    });
+
+    it('requires nonnegative integral source rows on object boxes whenever a future row declares it', () => {
+        for (const def of Object.values(FURNITURE_REGISTRY)) {
+            if (def.boxTopSourceInset === undefined) continue;
+            expect(Number.isSafeInteger(def.boxTopSourceInset), def.id).toBe(true);
+            expect(def.boxTopSourceInset, def.id).toBeGreaterThanOrEqual(0);
+            expect(def.layer, def.id).toBe('object');
+            expect(furniture3dKind(def), def.id).toBe('box');
+            expect(def.boxTop, def.id).toBeDefined();
+        }
+    });
+});
