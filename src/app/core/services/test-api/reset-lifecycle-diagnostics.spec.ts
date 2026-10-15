@@ -77,14 +77,16 @@ it('captures an existing pass, sanitized files, unrelated errors and subsequent 
         src: 'https://user:secret@assets.test/sprites/0025/manifest.json?token=secret#x',
         xhrLoader: { readyState: 2, status: 0 } };
     Object.assign(hub.load!, { isLoading: () => true, state: 1,
-        inflight: { entries: [file], size: 1 }, list: { entries: Array(30).fill(file), size: 30 } });
+        inflight: new Set([file]), queue: new Set([file]),
+        list: new Set(Array.from({ length: 30 }, (_, index) => ({ ...file, key: `queued-${index}` }))) });
     const retained = new ResetDiagnostics();
     const observer = observeResetLifecycle(() => [hub], message => retained.receive(message),
         () => [{ consumer: 'service cache entry', cacheKey: '0025' }]);
     const first = JSON.parse(retained.snapshot()[0].message);
     expect(first.owners[0].loader).toMatchObject({ observedPass: 0, runningBeforeAttachment: true,
         inflight: { files: [{ key: 'unrelated-atlas', path: '/sprites/0025/manifest.json', xhr: { readyState: 2, status: 0 } }] },
-        list: { total: 30, truncated: 6 } });
+        list: { total: 30, truncated: 6 },
+        processing: { total: 1, truncated: 0, files: [{ key: 'unrelated-atlas' }] } });
     emitter.emit('loaderror', file);
     emitter.emit('complete');
     emitter.emit('start');
