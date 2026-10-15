@@ -61,8 +61,18 @@ export interface InteractableSpeaker {
     emotion?: string;
 }
 
+/** A choice offered only on its explicit prompt line; never inferred from prose. */
+export interface InteractableChoice {
+    id: string;
+    prompt: string;
+    options: readonly { key: string; label: string; reply: string }[];
+    /** One extra greeting at the first question this visit for an old saved answer. */
+    legacy?: { id: string; is: string; line: string };
+}
+
 export interface InteractableTalk {
     kind: 'talk';
+    choice?: InteractableChoice;
     /** `story.*` keys, in order. One plays per interaction. */
     lines: readonly string[];
     /**
@@ -251,7 +261,13 @@ export interface InteractableHost {
      * that turns it back, or null for one with no body.
      */
     faceLeader(key: string): (() => void) | null;
-    say(lineKey: string, talk: InteractableTalk): Promise<void>;
+    say(lineKey: string, talk: InteractableTalk, firstTalk?: boolean): Promise<void | Record<string, string>>;
+    /** Captured visit/body/busy ownership. The returned predicate must survive awaits. */
+    ownsInteraction?(key: string): () => boolean;
+    /** Result ownership also captures save/account state; cleanup keeps visit ownership. */
+    ownsResult?(key: string): () => boolean;
+    /** Persist a validated answer under the same ownership and save queue barrier. */
+    recordChoice?(id: string, value: string, owned: () => boolean): Promise<boolean>;
     emote(key: string, emoteId: string): void;
 }
 
@@ -277,19 +293,42 @@ export async function runInteractable(
             host.emote(key, response.emoteId);
             return true;
         case 'talk': {
+            const talks = registry.takeTalk(key);
             const line = pickTalkLine(response, {
                 key,
-                talks: registry.takeTalk(key),
+                talks,
                 day: host.day(),
             });
             if (!line) return false;
+            const ownsVisit = host.ownsInteraction?.(key) ?? (() => true);
+            const ownsResult = host.ownsResult?.(key) ?? ownsVisit;
+            const owned = () => {
+                if (!ownsResult()) return false;
+                const live = registry.get(key);
+                // A story revision rebuilds an equivalent definition after saving.
+                // The same authored choice/lines on the same owned body may finish;
+                // a different set or response must not receive this old answer.
+                return live === def || (response.choice !== undefined && live?.response.kind === 'talk' &&
+                    live.response.choice === response.choice && live.response.lines === response.lines);
+            };
             host.setBusy(true);
             const turnBack = response.faceSpeaker === false ? null : host.faceLeader(key);
             try {
-                await host.say(line, response);
+                const result = await host.say(line, response, talks === 0);
+                if (!owned()) return true;
+                const choice = response.choice;
+                if (choice && line === choice.prompt) {
+                    const answer = result?.[choice.id];
+                    const option = choice.options.find(option => option.key === answer);
+                    if (!option || !host.recordChoice) return true;
+                    const recorded = await host.recordChoice(choice.id, option.key, owned);
+                    if (recorded && owned()) await host.say(option.reply, response);
+                }
             } finally {
-                turnBack?.();
-                host.setBusy(false);
+                if (ownsVisit()) {
+                    turnBack?.();
+                    host.setBusy(false);
+                }
             }
             return true;
         }

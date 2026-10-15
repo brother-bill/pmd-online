@@ -10,7 +10,8 @@ function harness(cached = true) {
         image: vi.fn(), spritesheet: vi.fn(), isLoading: () => false, start: vi.fn(),
     });
     const sprite = {
-        width: 536, height: 480,
+        width: 536, height: 480, x: -16, y: -36, scaleX: 1, scaleY: 1, depth: -1, visible: true, name: 'boss painting',
+        _crop: { x: 112, y: 108, width: 312, height: 264 },
         setOrigin: vi.fn().mockReturnThis(), setDepth: vi.fn().mockReturnThis(),
         setScale: vi.fn().mockReturnThis(), setPosition: vi.fn().mockReturnThis(),
         setVisible: vi.fn().mockReturnThis(), stop: vi.fn().mockReturnThis(), setFrame: vi.fn().mockReturnThis(),
@@ -24,21 +25,104 @@ function harness(cached = true) {
     const roots = [{ list: [floor, wall, animated] }] as unknown as GameObjects.GameObject[];
     const textures = new Set<string>();
     const events = new EventEmitter();
+    const children: object[] = [];
     const scene = {
         events, textures: {
             exists: (key: string) => key.startsWith('zone-page:') ? textures.has(key) : cached,
             addAtlas: vi.fn((key: string) => { textures.add(key); return {}; }),
             remove: vi.fn((key: string) => textures.delete(key)),
-        }, load: loader,
+        }, load: loader, children: { list: children },
         add: { sprite: vi.fn(() => sprite) },
     } as unknown as Scene;
-    return { scene, loader, sprite, floor, wall, animated, roots, textures, events, backdrop: new BossArenaBackdrop(scene) };
+    return { scene, loader, sprite, floor, wall, animated, roots, textures, events, children, backdrop: new BossArenaBackdrop(scene, { sheets: { initFromCache: vi.fn(), get: () => undefined, ensureLoaded: async () => false, frameNames: () => [] } }) };
 }
 
 const arena = buildBossArena();
 const url = (key: string) => `https://example.test/${key}`;
 
 describe('boss arena backdrop', () => {
+    it('copies presentation, lifecycle and current live object geometry without exposing sprites', async () => {
+        const h = harness();
+        expect(h.backdrop.observation()).toMatchObject({ state: 'absent', slug: null, objects: [], ambience: null });
+        vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+        await h.backdrop.show('mt-blaze', arena, h.roots, url, false);
+        const effect = { name: 'mt-blaze:biome:embers', x: 122, y: 144, scaleX: 3, scaleY: 3, depth: -0.5, visible: true,
+            _crop: { x: 1, y: 2, width: 3, height: 4 } };
+        h.children.push(effect);
+        const observed = h.backdrop.observation();
+        expect(observed).toMatchObject({ state: 'loading', slug: 'mt-blaze',
+            presentation: { scale: 1, origin: { x: 96, y: 72 }, crop: { x: 112, y: 108, width: 312, height: 264 }, depth: -0.5 },
+            objects: [
+                { name: 'boss painting', x: -16, y: -36, scaleX: 1, scaleY: 1, depth: -1, visible: true,
+                    crop: { x: 112, y: 108, width: 312, height: 264 } },
+                { name: 'mt-blaze:biome:embers', x: 122, y: 144, scaleX: 3, scaleY: 3, depth: -0.5, visible: true,
+                    crop: { x: 1, y: 2, width: 3, height: 4 } },
+            ], ambience: { state: 'loading' },
+        });
+        (observed.objects[1].crop as { x: number }).x = 99;
+        (observed.presentation!.origin as { x: number }).x = 99;
+        expect(h.backdrop.observation().objects[1].crop?.x).toBe(1);
+        expect(h.backdrop.observation().presentation?.origin.x).toBe(96);
+        h.backdrop.destroy();
+    });
+
+    it('tracks duplicate-named live objects across display-list reordering without exposing identity handles', async () => {
+        vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+        const h = harness();
+        await h.backdrop.show('mt-blaze', arena, h.roots, url, false);
+        const first = { name: 'mt-blaze:biome:shared', x: 122, y: 144, scaleX: 1, scaleY: 1,
+            depth: -0.5, visible: true, _crop: { x: 0, y: 0, width: 3, height: 3 } };
+        const second = { ...first, x: 188, _crop: { ...first._crop } };
+        h.children.push(first, second);
+        try {
+            const before = h.backdrop.observation();
+            const firstId = before.objects[1].objectId;
+            const secondId = before.objects[2].objectId;
+            expect(Number.isSafeInteger(before.ownerId)).toBe(true);
+            expect(Number.isSafeInteger(before.generation)).toBe(true);
+            expect(Number.isSafeInteger(firstId)).toBe(true);
+            expect(firstId).not.toBe(secondId);
+            h.children.reverse();
+            first.x = 136;
+            const after = h.backdrop.observation();
+            expect(after).toMatchObject({ ownerId: before.ownerId, generation: before.generation });
+            expect(after.objects[1]).toMatchObject({ objectId: secondId, x: 188 });
+            expect(after.objects[2]).toMatchObject({ objectId: firstId, x: 136 });
+            (after.objects[2] as { objectId: number }).objectId = 999;
+            (after.objects[2].crop as { x: number }).x = 999;
+            expect(h.backdrop.observation().objects[2]).toMatchObject({ objectId: firstId, crop: { x: 0 } });
+        } finally { h.backdrop.destroy(); vi.unstubAllGlobals(); }
+    });
+
+    it('keeps owner identity through replacement, advances its actual generation and never reuses object ids', async () => {
+        vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+        const h = harness(), other = harness();
+        try {
+            const empty = h.backdrop.observation();
+            expect(other.backdrop.observation().ownerId).not.toBe(empty.ownerId);
+            await h.backdrop.show('mt-blaze', arena, h.roots, url, false);
+            const effect = { name: 'mt-blaze:biome:shared', x: 122, y: 144, scaleX: 1, scaleY: 1,
+                depth: -0.5, visible: true };
+            h.children.push(effect);
+            const before = h.backdrop.observation();
+            expect(before.generation).toBe(empty.generation + 1);
+            const oldId = before.objects[1].objectId;
+            h.children.splice(0);
+            await h.backdrop.show('mt-blaze', arena, h.roots, url, false);
+            h.children.push({ ...effect });
+            const replacement = h.backdrop.observation();
+            expect(replacement.ownerId).toBe(before.ownerId);
+            expect(replacement.generation).toBe(before.generation + 1);
+            expect(replacement.objects[1].objectId).toBeGreaterThan(oldId);
+            h.backdrop.destroy();
+            const retired = h.backdrop.observation();
+            expect(retired).toMatchObject({ ownerId: empty.ownerId, generation: replacement.generation + 1,
+                state: 'destroyed', objects: [] });
+            h.backdrop.destroy();
+            expect(h.backdrop.observation().generation).toBe(retired.generation);
+        } finally { h.backdrop.destroy(); other.backdrop.destroy(); vi.unstubAllGlobals(); }
+    });
+
     it('preserves the room crop when an exact-delay paged frame changes', async () => {
         const row = ZONE_REGISTRY.find(entry => entry.slug === 'mt-blaze')!;
         const paged = { frameW: 536, frameH: 480, count: 2,
@@ -104,6 +188,7 @@ describe('boss arena backdrop', () => {
         expect(h.scene.add.sprite).not.toHaveBeenCalled();
         expect(h.floor.setVisible).not.toHaveBeenCalled();
         expect(h.loader.listenerCount('loaderror')).toBe(0);
+        expect(h.backdrop.observation()).toMatchObject({ state: 'failed', slug: 'mt-blaze', presentation: null, objects: [] });
     });
 
     it('hides tiles only after success and cancels pending work on floor teardown', async () => {
@@ -120,6 +205,21 @@ describe('boss arena backdrop', () => {
         next.loader.emit('filecomplete-image-boss-arena:feature/zone/mt-blaze.png');
         expect(next.scene.add.sprite).not.toHaveBeenCalled();
         expect(next.loader.eventNames()).toEqual([]);
+    });
+
+    it('fences a replaced pending base-art generation before allocating sprites or hiding tiles', async () => {
+        const h = harness(false);
+        const first = h.backdrop.show('mt-blaze', arena, h.roots, url, false);
+        const replacement = h.backdrop.show('mt-thunder', arena, h.roots, url, false);
+        await first;
+        h.loader.emit('filecomplete-image-boss-arena:feature/zone/mt-blaze.png');
+        expect(h.scene.add.sprite).not.toHaveBeenCalled();
+        h.loader.emit('filecomplete-image-boss-arena:feature/zone/mt-thunder.png');
+        await replacement;
+        expect(h.scene.add.sprite).toHaveBeenCalledOnce();
+        expect(h.sprite.setCrop).toHaveBeenCalledWith(60, 44, 312, 264);
+        h.backdrop.destroy(); h.backdrop.destroy();
+        expect(h.sprite.destroy).toHaveBeenCalledOnce();
     });
 
     it('samples the live choice after sheet loading and responds to both toggle directions', async () => {

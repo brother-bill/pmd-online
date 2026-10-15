@@ -1,7 +1,6 @@
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import type { ZoneAmbiencePoint, ZoneWaterRegion } from '../../../../../shared/lib/zones/zone-ambience-contract';
 import type { PixelBuffer } from '../../district-water-mask';
-import { waterShimmerFrame } from '../../district-water-shimmer';
 import type { RasterWaterRegion } from './water-regions';
 
 export function wrapWater(value: number, period: number): number { return ((value % period) + period) % period; }
@@ -31,27 +30,24 @@ export function bakeWaterFrame(pixels: PixelBuffer, raster: RasterWaterRegion, f
     const tuning = BALANCE.zoneAmbience.water;
     const cycle = frame / tuning.frameCount;
     const seconds = cycle * waterCycleSeconds(region);
-    const surface: [number, number, number] = [0, 0, 0];
-    for (let p = 0; p < mask.data.length; p++) if (mask.data[p]) {
-        for (let c = 0; c < 3; c++) surface[c] += pixels.data[p * 4 + c] / mask.px;
-    }
-    const out = region.kind === 'still' ? waterShimmerFrame(pixels, mask, surface,
-        cycle * BALANCE.districtWaterShimmerFrames) : new Uint8ClampedArray(mask.bounds.w * mask.bounds.h * 4);
+    const out = new Uint8ClampedArray(mask.bounds.w * mask.bounds.h * 4);
     const { x, y, w, h } = mask.bounds;
     for (let row = 0; row < h; row++) for (let column = 0; column < w; column++) {
         const px = x + column, py = y + row, source = py * pixels.width + px;
         if (!mask.data[source] || !pixels.data[source * 4 + 3]) continue;
         const target = (row * w + column) * 4;
-        if (region.kind !== 'still') {
-            const wavelength = region.kind === 'flowing' ? tuning.flowing.wavelengthPx : tuning.falling.wavelengthPx;
-            const phase = region.kind === 'flowing' ? flowWaterPhase(px, py, region.direction, region.speed * seconds, wavelength)
+        const wavelength = region.kind === 'still' ? BALANCE.districtWaterShimmerCellPx
+            : region.kind === 'flowing' ? tuning.flowing.wavelengthPx : tuning.falling.wavelengthPx;
+        // Still crests share world phase across authored region boundaries.
+        // Never replace the painting with opaque, independently recoloured cells.
+        const phase = region.kind === 'still' ? wrapWater(px + py * 0.5 - cycle * wavelength, wavelength) / wavelength
+            : region.kind === 'flowing' ? flowWaterPhase(px, py, region.direction, region.speed * seconds, wavelength)
                 : wrapWater(py - y - seconds * tuning.falling.speedPxPerSecond, wavelength) / wavelength;
-            // Falling streaks attenuate with authored height, ending in the authored foot polygon.
-            const heightGain = region.kind === 'falling' ? Math.min(1, (py - y + 1) / region.height) : 1;
-            const highlight = (1 + Math.cos(phase * Math.PI * 2)) / 2 * heightGain;
-            for (let c = 0; c < 3; c++) out[target + c] = pixels.data[source * 4 + c] + (255 - pixels.data[source * 4 + c]) * highlight;
-            out[target + 3] = pixels.data[source * 4 + 3] * (region.kind === 'falling' ? tuning.falling.opacity : tuning.opacity);
-        }
+        // Falling streaks attenuate with authored height, ending in the authored foot polygon.
+        const heightGain = region.kind === 'falling' ? Math.min(1, (py - y + 1) / region.height) : 1;
+        const highlight = (1 + Math.cos(phase * Math.PI * 2)) / 2 * heightGain;
+        for (let c = 0; c < 3; c++) out[target + c] = pixels.data[source * 4 + c] + (255 - pixels.data[source * 4 + c]) * highlight;
+        out[target + 3] = pixels.data[source * 4 + 3] * (region.kind === 'falling' ? tuning.falling.opacity : tuning.opacity);
         if (shore[source] || foot[source]) {
             const wave = (1 + Math.cos((px / tuning.shoreline.wavelengthPx - cycle) * Math.PI * 2)) / 2;
             for (let c = 0; c < 3; c++) out[target + c] += (255 - out[target + c]) * wave;

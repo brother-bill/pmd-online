@@ -3,6 +3,7 @@ import type { SheetLoaderService } from '../../../../shared/lib/dungeon/sheets/s
 import type { ZoneRegistryEntry } from '../../../../shared/lib/zones/zone-contract';
 import type { ZoneAmbienceDependencies, ZoneAmbienceDiagnostics, ZoneAmbienceRenderer, ZonePaintingDimensions } from '../../../../shared/lib/zones/zone-ambience-contract';
 import { parseZoneAmbienceSpec } from '../../../../shared/lib/zones/zone-ambience-contract';
+import type { ZoneAmbiencePresentation } from '../../../../shared/lib/zones/zone-ambience-presentation';
 import type { PixelBuffer } from '../district-water-mask';
 import { WaterRenderer, ZoneAmbienceBudget } from './water';
 import { BiomeRenderer } from './biome';
@@ -10,6 +11,7 @@ import { BiomeRenderer } from './biome';
 export interface DistrictAmbienceOptions {
     slug: string;
     sidecarUrl?: string;
+    presentation?: ZoneAmbiencePresentation;
     biome?: Pick<ZoneRegistryEntry, 'source' | 'slug' | 'group' | 'tags'>;
 }
 export interface DistrictAmbienceArt {
@@ -71,9 +73,11 @@ export class DistrictAmbience {
         const budget = new ZoneAmbienceBudget();
         if (spec.water.length) this.renderers.push(new WaterRenderer(this.scene, spec, this.dependencies, {
             paintingKey: this.art.paintingKey, pixels: () => this.art.pixels(this.abort.signal), budget,
+            presentation: this.options.presentation, depth: this.options.presentation?.depth,
         }));
         if (this.options.biome) this.renderers.push(new BiomeRenderer(this.scene, spec, this.dependencies, {
             row: this.options.biome, sheets: this.art.sheets, budget, alwaysDaytime: this.art.alwaysDaytime,
+            presentation: this.options.presentation, depth: this.options.presentation?.depth,
         }));
         const results = await Promise.all(this.renderers.map(renderer => renderer.ready));
         if (!this.valid()) return false;

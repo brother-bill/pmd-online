@@ -5,7 +5,7 @@ import { AssetService } from '../../core/services/asset.service';
 import { PokemonSpriteManager } from '../lib/dungeon/dungeon-player/pokemon-sprite-manager';
 import { spriteVariantKey } from '../lib/dungeon/dungeon-player/sprite-variant';
 import type { SpriteVariant } from '../lib/dungeon/dungeon-player/sprite-variant';
-import type { Direction8 } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { Direction8, IntendedSpritePolicy } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
 import { PMDAnimationDriver } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
 import { angleToDir8 } from '../lib/dungeon/grid-util';
 import { getPMDMove } from '../lib/pokemon-data';
@@ -84,6 +84,7 @@ export class HubWorldPlayer {
         private pokemonId = '0001',
         animations?: readonly string[],
         variant?: SpriteVariant,
+        private readonly readinessPolicy?: IntendedSpritePolicy,
     ) {
         this.lifetime = new PlayerLifetime(this.scene.events, () => this.releaseResources());
         this.pokemonId = pokemonId.padStart(4, '0');
@@ -131,7 +132,7 @@ export class HubWorldPlayer {
         }
 
         // Create animation driver
-        this.animationDriver = new PMDAnimationDriver(this.scene, this.pokemonManager);
+        this.animationDriver = new PMDAnimationDriver(this.scene, this.pokemonManager, this.pokemonId, this.readinessPolicy);
 
         // Initialize sprites
         const sprites = this.animationDriver.initSprites(startX, startY);
@@ -450,7 +451,7 @@ export class HubWorldPlayer {
         this.animations = animations;
         this.variant = variant;
         this.pokemonManager = nextManager;
-        this.animationDriver = new PMDAnimationDriver(this.scene, nextManager);
+        this.animationDriver = new PMDAnimationDriver(this.scene, nextManager, nextId, this.readinessPolicy);
 
         this.animationDriver.setAccessories(accessories);
 

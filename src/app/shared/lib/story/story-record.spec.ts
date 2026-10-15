@@ -180,3 +180,11 @@ describe('campaign milestone stamping (doc 35 §8.2)', () => {
         expect(stamped.byId['unstarted']).toBeUndefined();
     });
 });
+
+it('retains an old Anthony yes independently of the new square answer', () => {
+    const old = migrateStoryRecord({ v: 2, beats: {}, choices: {
+        'spine.awakening-anthony': 'yes', 'spine.square-anthony-name': 'no',
+    } });
+    expect(old.choices['spine.awakening-anthony']).toBe('yes');
+    expect(old.choices['spine.square-anthony-name']).toBe('no');
+});

@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DatabaseService } from '../database/database.service';
 import { FakeCollection } from '../database/database.testing';
@@ -36,8 +37,15 @@ function setup(seed: {
         pmdFurnitureTransfers: new FakeCollection<Record<string, unknown>>(
             'id', seed.transfers ?? []),
     };
+    const database = Object.assign(Object.create(DatabaseService.prototype) as DatabaseService, {
+        // Use the production ownership/replacement queue, including its real
+        // initial generation, just like the shared SaveService DB fixture.
+        saveOperations: Promise.resolve(),
+        saveEpoch: signal(0),
+        collections: async () => collections,
+    });
     TestBed.configureTestingModule({ providers: [
-        { provide: DatabaseService, useValue: { collections: async () => collections } },
+        { provide: DatabaseService, useValue: database },
         { provide: LoggerService, useValue: { warn: vi.fn(), debug: vi.fn(), info: vi.fn() } },
     ] });
     return {

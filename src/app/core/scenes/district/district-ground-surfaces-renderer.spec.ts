@@ -5,7 +5,7 @@ import { EXTERIOR_ID } from '../../../shared/lib/home/placement';
 import { yardGroundSupportTiles } from '../../../shared/lib/home/yard-ground';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestEventEmitter } from '../../../../testing/phaser.mock';
-import * as lighting from './district-lighting';
+import { DistrictLighting } from './district-lighting';
 import { DISTRICT_DEPTHS } from './district-plumbing';
 import { readDistrictMap, type TiledMapJson } from './district-map';
 import { GROUND_TIMBER, groundSurfaceTiles, readGroundSurfaces, supportedGroundColliders } from './district-ground-surfaces';
@@ -14,7 +14,11 @@ import { mountDistrictMap } from './district-descriptor';
 import { Scenes } from '../../../shared/enums/scenes';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
-afterEach(() => vi.restoreAllMocks());
+const lightingOwners: DistrictLighting[] = [];
+afterEach(() => {
+    for (const owner of lightingOwners.splice(0)) owner.destroy();
+    vi.restoreAllMocks();
+});
 const json: TiledMapJson = {
     width: 60, height: 42, tilewidth: 8, tileheight: 8,
     layers: [
@@ -36,11 +40,10 @@ function fixture(options: { missing?: boolean; alpha?: number; size?: number; fa
         has: (name: string) => frames.has(name), add: (name: string, index: number, x: number, y: number, w: number, h: number) => frames.set(name, { index, x, y, w, h }) };
     const images: { x: number; y: number; frame: string; key: string; depth: number; destroy: ReturnType<typeof vi.fn> }[] = [];
     const lights: { destroy: ReturnType<typeof vi.fn>; setBaseTint: ReturnType<typeof vi.fn> }[] = [];
-    vi.spyOn(lighting, 'registerDistrictArt').mockImplementation(() => { const light = { destroy: vi.fn(), setBaseTint: vi.fn() }; lights.push(light); return light; });
     const world = { setBounds: vi.fn() };
     const group = { add: vi.fn() };
     const shape = () => ({ setOrigin() { return this; }, setDepth() { return this; }, setStrokeStyle() { return this; }, setVisible() { return this; }, setFillStyle() { return this; }, body: {}, destroy: vi.fn() });
-    const scene = { events, textures: { exists: () => !options.missing, get: () => texture },
+    const scene = { events, game: { events: new TestEventEmitter() }, textures: { exists: () => !options.missing, get: () => texture },
         add: {
             image: (x: number, y: number, key: string, frame: string) => {
                 if (images.length === options.failAt) throw new Error('display allocation failed');
@@ -51,6 +54,15 @@ function fixture(options: { missing?: boolean; alpha?: number; size?: number; fa
             rectangle: shape, circle: shape,
         }, physics: { world, add: { staticGroup: () => group, existing: vi.fn() } },
     } as unknown as Phaser.Scene;
+    // Keep the real per-scene lighting bridge; bundled ESM exports are immutable.
+    const owner = DistrictLighting.create(scene, { lighting: {} }, {
+        now: () => new Date('2026-10-14T16:00:00Z'), profile: profile => profile, subscribe: () => () => {},
+    })!;
+    lightingOwners.push(owner);
+    vi.spyOn(owner, 'register').mockImplementation(() => {
+        const light = { destroy: vi.fn(), setBaseTint: vi.fn() };
+        lights.push(light); return light;
+    });
     return { scene, events, images, frames, lights, world };
 }
 

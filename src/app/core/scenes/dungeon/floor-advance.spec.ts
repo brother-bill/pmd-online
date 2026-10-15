@@ -89,7 +89,7 @@ function makeEngine(store: DungeonTurnStore, leader: ReturnType<typeof makeLeade
 
 /** Just enough scene for `cleanupTurnSystem` to run its real body. */
 function sceneAround(engine: TurnEngine, grid: EntityGrid, leader: object) {
-    const testApi = { registerTurnEngine: vi.fn() };
+    const testApi = { registerTurnEngine: vi.fn(), registerBossArenaAmbienceReader: vi.fn() };
     const scene = Object.assign(Object.create(DungeonScene.prototype), {
         turnEngine: engine,
         playerAdapter: leader,
@@ -120,6 +120,25 @@ describe('floor advance keeps the run alive (the stairs bug)', () => {
         store.startDungeon();
     });
 
+    it('retains the boss reader for leader replacement and clears it on actual floor teardown', () => {
+        const leader = makeLeader(() => store.floorNumber(), []);
+        const floor = makeEngine(store, leader);
+        const { scene, testApi } = sceneAround(floor.engine, floor.grid, leader);
+        const backdrop = { destroy: vi.fn() };
+        scene.bossBackdrop = backdrop;
+        call(scene, 'cleanupTurnSystem', false, true);
+        expect(scene.bossBackdrop).toBe(backdrop);
+        expect(backdrop.destroy).not.toHaveBeenCalled();
+        expect(testApi.registerBossArenaAmbienceReader).not.toHaveBeenCalled();
+        call(scene, 'cleanupTurnSystem');
+        expect(backdrop.destroy).toHaveBeenCalledOnce();
+        expect(scene.bossBackdrop).toBeUndefined();
+        expect(testApi.registerBossArenaAmbienceReader).toHaveBeenCalledExactlyOnceWith(undefined);
+        call(scene, 'cleanupTurnSystem');
+        expect(backdrop.destroy).toHaveBeenCalledOnce();
+        expect(testApi.registerBossArenaAmbienceReader).toHaveBeenNthCalledWith(2, undefined);
+    });
+
     it("tears floor 1 down without ending the run, and floor 2's engine prompts for input", async () => {
         const prompted: number[] = [];
         const floor = () => store.floorNumber();
@@ -136,6 +155,7 @@ describe('floor advance keeps the run alive (the stairs bug)', () => {
         await floorOne;
         expect(first.destroy).toHaveBeenCalled();
         expect(testApi.registerTurnEngine).toHaveBeenCalledWith(undefined);
+        expect(testApi.registerBossArenaAmbienceReader).toHaveBeenCalledExactlyOnceWith(undefined);
         // THE regression: tearing a floor down is not ending a run.
         expect(store.dungeonActive()).toBe(true);
         expect(store.endReason()).toBeNull();

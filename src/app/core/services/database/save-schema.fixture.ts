@@ -403,13 +403,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdStorage": {
-        "version": 1,
-        "fingerprint": "694c92c9",
+        "version": 2,
+        "fingerprint": "3b5851a5",
         "previous": {
-            "version": 0,
-            "commit": "96aa25bf",
+            "version": 1,
+            "commit": "210556b8",
             "schema": {
-                "version": 0,
+                "version": 1,
                 "primaryKey": "itemId",
                 "type": "object",
                 "properties": {
@@ -418,6 +418,9 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                         "maxLength": 64
                     },
                     "qty": {
+                        "type": "number"
+                    },
+                    "lockedQty": {
                         "type": "number"
                     }
                 },
@@ -503,13 +506,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRunState": {
-        "version": 10,
-        "fingerprint": "37fca820",
+        "version": 11,
+        "fingerprint": "e9282ff5",
         "previous": {
-            "version": 9,
-            "commit": "e8cbf95b",
+            "version": 10,
+            "commit": "d3c6cd64",
             "schema": {
-                "version": 9,
+                "version": 10,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -594,6 +597,9 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                             "string",
                             "null"
                         ]
+                    },
+                    "restedBellyBonus": {
+                        "type": "number"
                     },
                     "updatedAt": {
                         "type": "string"

@@ -1,3 +1,4 @@
+import walkOffsets from '../../../../../testing/fixtures/sprite-0025-walk-offsets.json';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { Animations, GameObjects, Textures, Types } from 'phaser';
@@ -15,6 +16,7 @@ import { dungeonActorDepth, dungeonPropDepth, enableDungeonYSort } from '../dung
 const ATLAS = {
     Idle: { width: 40, height: 56, durations: [40, 2, 3, 3, 3, 2] },
     Walk: { width: 32, height: 40, durations: [8, 10, 8, 10] },
+    Sleep: { width: 32, height: 40, durations: [8, 8] },
     Attack: { width: 80, height: 80, durations: [2, 4, 1, 1, 1, 2, 2, 2, 2, 4] },
 };
 
@@ -27,6 +29,7 @@ const parseAtlas = vendor('textures/parsers/JSONHash.js') as (
     texture: Textures.Texture, sourceIndex: number, json: object,
 ) => void;
 const animationState = vendor('animations/AnimationState.js') as typeof Animations.AnimationState;
+const visibility = vendor('gameobjects/components/Visible.js') as { visible: PropertyDescriptor };
 const size = vendor('gameobjects/components/Size.js') as { setSizeToFrame: (this: GameObjects.Sprite) => void };
 const origin = vendor('gameobjects/components/Origin.js') as {
     updateDisplayOrigin: (this: GameObjects.Sprite) => void;
@@ -62,7 +65,7 @@ function atlasFrames(key: string, prefix: string, info: typeof ATLAS.Idle) {
     return frames;
 }
 
-async function setup(initial = ['Idle', 'Walk', 'Attack'], opts: { ySorted?: boolean } = {}) {
+async function setup(initial = ['Idle', 'Walk', 'Attack'], opts: { ySorted?: boolean; intendedOnly?: boolean } = {}) {
     const manifest = makeSpriteManifest(Object.keys(ATLAS));
     const xml = new DOMParser().parseFromString(`<AnimData><Anims>${Object.entries(ATLAS).map(([name, info]) =>
         `<Anim><Name>${name}</Name><FrameWidth>${info.width}</FrameWidth><FrameHeight>${info.height}</FrameHeight>` +
@@ -89,6 +92,8 @@ async function setup(initial = ['Idle', 'Walk', 'Attack'], opts: { ySorted?: boo
     vi.spyOn(fake.scene.add, 'sprite').mockImplementation((x, y, texture, frame) => {
         const sprite = add(x, y, texture, frame);
         tints.push(vi.spyOn(sprite, 'setTint'));
+        Object.assign(sprite, { _visible: true, renderFlags: 15 });
+        Object.defineProperty(sprite, 'visible', { ...visibility.visible, configurable: true });
         // The stock fake records play keys but never assigns frames or bounds.
         // Exercise Phaser's actual frame assignment, size and origin code here.
         Object.assign(sprite, {
@@ -116,7 +121,7 @@ async function setup(initial = ['Idle', 'Walk', 'Attack'], opts: { ySorted?: boo
     const manager = new PokemonSpriteManager(fake.scene, '0025', { animations: initial });
     await manager.loadStandalone();
     if (opts.ySorted) enableDungeonYSort(fake.scene);
-    const driver = new PMDAnimationDriver(fake.scene, manager);
+    const driver = new PMDAnimationDriver(fake.scene, manager, undefined, opts.intendedOnly ? 'intended-only' : undefined);
     const { sprite, shadow } = driver.initSprites(100, 200);
     return { fake, manager, driver, sprite, shadow, tints };
 }
@@ -210,8 +215,8 @@ describe('PMDAnimationDriver shadow masks', () => {
         expect(sprite.frame.name).toBe('Attack-Anim_000_000.png');
     });
 
-    it('repairs a standing sprite after repeated atlas losses without another play call', async () => {
-        const { fake, manager, driver, sprite } = await setup(['Idle']);
+    it.each([false, true])('repairs a standing sprite after repeated atlas losses (intended-only: %s)', async intendedOnly => {
+        const { fake, manager, driver, sprite } = await setup(['Idle'], { intendedOnly });
         driver.setIdle('down');
         const upgrade = vi.spyOn(manager, 'loadAnimations');
         fake.deferLoads(true);
@@ -223,12 +228,14 @@ describe('PMDAnimationDriver shadow masks', () => {
             }
             driver.setIdle('down');
             expect(sprite.anims.isPlaying).toBe(false);
+            if (intendedOnly) expect(sprite.visible).toBe(false);
             fake.flush();
             await Promise.all(upgrade.mock.results.map(result => result.value));
             expect(sprite.anims.isPlaying).toBe(true);
             expect(sprite.frame).not.toBe(previous);
             expect(sprite.frame.name).toBe('Idle-Anim_000_000.png');
             expect(sprite.frame.source).toBeTruthy();
+            if (intendedOnly) expect(sprite.visible).toBe(true);
         }
         expect(upgrade).toHaveBeenCalledTimes(2);
         manager.destroy();
@@ -297,4 +304,115 @@ describe('PMDAnimationDriver dungeon y-sort', () => {
         gone.fake.fireSceneEvent('postupdate');
         expect(setDepth).not.toHaveBeenCalled();
     });
+});
+
+
+describe('intended-only body readiness', () => {
+    it('starts hidden despite initialized atlases, then reveals actual idle, walk and named frames', async () => {
+        const { driver, sprite, shadow, manager } = await setup(undefined, { intendedOnly: true });
+        expect(sprite.visible).toBe(false);
+        expect(sprite.renderFlags & 1).toBe(0);
+        expect(driver.hasIntendedFrame()).toBe(false);
+        driver.setIdle('down');
+        expect(driver.hasIntendedFrame()).toBe(true);
+        expect(sprite.visible).toBe(true);
+        expect(sprite.renderFlags & 1).toBe(1);
+        expect(shadow.visible).toBe(true);
+        driver.playWalk('left');
+        expect(driver.hasIntendedFrame()).toBe(true);
+        driver.playNamed('Attack', 'up');
+        expect(driver.hasIntendedFrame()).toBe(true);
+        driver.setIdle('down');
+        driver.setAsleep(true);
+        await manager.loadAnimations(['Sleep']);
+        driver.setIdle('down');
+        expect(sprite.frame.name).toBe('Sleep-Anim_000_000.png');
+        expect(driver.hasIntendedFrame()).toBe(true);
+    });
+
+    it('preserves external body and shadow hiding through repeated playback and repairs', async () => {
+        const { driver, sprite, shadow } = await setup(undefined, { intendedOnly: true });
+        sprite.setVisible(false);
+        shadow.setVisible(false);
+        driver.setIdle('down');
+        driver.playWalk('up');
+        driver.playAttack('left');
+        expect(driver.hasIntendedFrame()).toBe(true);
+        expect(sprite.visible).toBe(false);
+        expect(shadow.visible).toBe(false);
+        sprite.setVisible(true);
+        expect(sprite.visible).toBe(true);
+        expect(shadow.visible).toBe(false);
+    });
+
+    it('hides freed selected frames and rejects foreign textures without mutating in the query', async () => {
+        const { fake, driver, sprite, shadow } = await setup(undefined, { intendedOnly: true });
+        driver.setIdle('down');
+        sprite.frame.destroy();
+        expect(driver.hasIntendedFrame()).toBe(false);
+        expect(sprite.visible).toBe(true); // the query has no side effects
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.visible).toBe(false);
+        expect(shadow.visible).toBe(false);
+        driver.playWalk('down');
+        expect(sprite.visible).toBe(true);
+        Object.assign(sprite, { texture: { key: '__MISSING' } });
+        expect(driver.hasIntendedFrame()).toBe(false);
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.visible).toBe(false);
+    });
+
+    it('waits for an on-demand atlas to assign a live intended frame', async () => {
+        const { fake, driver, sprite, shadow, manager } = await setup([], { intendedOnly: true });
+        fake.deferLoads(true);
+        driver.setIdle('down');
+        expect(sprite.visible).toBe(false);
+        expect(shadow.visible).toBe(false);
+        fake.flush();
+        await manager.loadAnimations(['Idle']);
+        await Promise.resolve();
+        expect(driver.hasIntendedFrame()).toBe(true);
+        expect(sprite.visible).toBe(true);
+    });
+
+    it('does not reveal a destroyed body when an on-demand atlas lands', async () => {
+        const { fake, driver, sprite, manager } = await setup([], { intendedOnly: true });
+        fake.deferLoads(true);
+        driver.setIdle('down');
+        sprite.destroy();
+        fake.flush();
+        await manager.loadAnimations(['Idle']);
+        expect(driver.hasIntendedFrame()).toBe(false);
+        expect(sprite.visible).toBe(false);
+        expect(sprite.play).not.toHaveBeenCalled();
+    });
+});
+
+
+it('keeps accessories hidden when the intended body loses drawable frames', async () => {
+    const { fake, driver, sprite } = await setup(undefined, { intendedOnly: true });
+    const image = {
+        visible: false, depth: 0, cameraFilter: 0,
+        setVisible(visible: boolean) { this.visible = visible; return this; },
+        setName() { return this; }, setOrigin() { return this; },
+        setPosition() { return this; }, setScale() { return this; },
+        setFlip() { return this; }, setRotation() { return this; },
+        setDepth() { return this; }, setAlpha() { return this; },
+        setScrollFactor() { return this; }, destroy() {},
+    };
+    Object.assign(fake.scene.add, { image: () => image });
+    Object.assign(fake.scene.textures, { createCanvas: () => ({
+        add() {}, refresh() {}, getContext: () => ({ fillStyle: '', fillRect() {} }),
+    }) });
+    Object.assign(sprite, { active: true });
+    fake.seedJson('Walk_Offsets_0025_0000', walkOffsets);
+    driver.setAccessories(['straw-hat']);
+    expect(image.visible).toBe(false);
+    driver.playWalk('down');
+    fake.fireSceneEvent('postupdate');
+    expect(driver.accessoryImages()).toHaveLength(1);
+    expect(image.visible).toBe(true);
+    sprite.frame.destroy();
+    fake.fireSceneEvent('postupdate');
+    expect(image.visible).toBe(false);
 });

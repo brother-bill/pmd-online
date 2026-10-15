@@ -6,6 +6,8 @@ import { sheetTextureKey } from '../../../../../shared/lib/dungeon/sheets/sheet-
 import type { ZoneRegistryEntry } from '../../../../../shared/lib/zones/zone-contract';
 import type { ZoneAmbienceDependencies, ZoneAmbienceDiagnostics, ZoneAmbienceRenderer, ZoneAmbienceSpec } from '../../../../../shared/lib/zones/zone-ambience-contract';
 import { parseZoneAmbienceSpec } from '../../../../../shared/lib/zones/zone-ambience-contract';
+import type { ZoneAmbiencePresentation } from '../../../../../shared/lib/zones/zone-ambience-presentation';
+import { clipZoneAmbienceSprite, projectZoneAmbiencePoint } from '../../../../../shared/lib/zones/zone-ambience-presentation';
 import { DISTRICT_DEPTHS } from '../../district-plumbing';
 import type { ZoneAmbienceBudget } from '../water/index';
 import { selectBiome } from './biome-selection';
@@ -21,6 +23,7 @@ export interface BiomeRendererOptions {
     budget: ZoneAmbienceBudget;
     alwaysDaytime?: () => boolean;
     depth?: number;
+    presentation?: ZoneAmbiencePresentation;
 }
 interface Decoration {
     sprite: Phaser.GameObjects.Sprite;
@@ -156,7 +159,7 @@ export class BiomeRenderer implements ZoneAmbienceRenderer {
             const release = this.reserve(0, 0, 1);
             if (!release) break;
             const sprite = this.scene.add.sprite(0, 0, key, frames[0]).setOrigin(0, 0)
-                .setDepth(this.options.depth ?? DISTRICT_DEPTHS.animLayer).setName(`${this.spec.slug}:biome:${key}`)
+                .setDepth(this.options.depth ?? this.options.presentation?.depth ?? DISTRICT_DEPTHS.animLayer).setName(`${this.spec.slug}:biome:${key}`)
                 .setVisible(false).setAlpha(0);
             this.hold({ sprite, frames, width, height, phase: i / count, sheet, nocturnal, surface: false }, release, emissive);
         }
@@ -204,7 +207,7 @@ export class BiomeRenderer implements ZoneAmbienceRenderer {
         const texture = this.scene.textures.get(key);
         for (let frame = 0; frame < count; frame++) texture.add(frame, 0, 0, frame * height, width, height);
         const sprite = this.scene.add.sprite(0, 0, key, 0).setOrigin(0, 0)
-            .setDepth(this.options.depth ?? DISTRICT_DEPTHS.animLayer).setName(`${this.spec.slug}:biome:${kind}`)
+            .setDepth(this.options.depth ?? this.options.presentation?.depth ?? DISTRICT_DEPTHS.animLayer).setName(`${this.spec.slug}:biome:${kind}`)
             .setVisible(false).setAlpha(0);
         this.hold({ sprite, frames: Array.from({ length: count }, (_, i) => i), width, height,
             phase: 0, sheet: false, nocturnal: false, surface: true }, () => { /* Texture held until teardown. */ });
@@ -233,19 +236,27 @@ export class BiomeRenderer implements ZoneAmbienceRenderer {
             if (!this.dependencies.registerLighting) item.sprite.setTint(lighting.tint);
             if (item.surface) {
                 if (!reduced && this.selection?.surface === 'pulse') item.sprite.setAlpha(alpha * (1 + Math.sin(seconds * tuning.phaseRateHz * Math.PI * 2)) / 2);
+                this.present(item, 0, 0, 1, night > 0);
                 continue;
             }
             const scale = tuning.sizePx / zoom;
-            item.sprite.setScale(scale);
             // Reduced motion retains a restrained static distribution; no spawning or recycling.
             const distance = reduced ? 0 : seconds * motion.speedPxPerSecond / zoom;
             const x = fraction(item.phase * goldenRatio + distance * motion.directionX / width) * width;
             const rising = this.selection?.motes === 'bubbles' ? -1 : motion.directionY;
             const y = fraction(item.phase + distance * rising / height) * height;
-            item.sprite.setPosition(x, y);
-            // Crop in source pixels on every zoom/position change, always inside the painting.
-            item.sprite.setCrop(0, 0, Math.min(item.width, (width - x) / scale), Math.min(item.height, (height - y) / scale));
+            this.present(item, x, y, scale, night > 0);
         }
+    }
+    private present(item: Decoration, x: number, y: number, scale: number, visible: boolean): void {
+        const presentation = this.options.presentation;
+        const point = projectZoneAmbiencePoint({ x, y }, presentation);
+        // Preserve the district's painting-edge crop as well as the presentation crop.
+        const clip = clipZoneAmbienceSprite({ x, y,
+            width: Math.min(item.width * scale, this.spec.painting.width - x),
+            height: Math.min(item.height * scale, this.spec.painting.height - y) }, presentation, scale);
+        item.sprite.setPosition(point.x, point.y).setScale(scale * (presentation?.scale ?? 1))
+            .setCrop(clip.crop.x, clip.crop.y, clip.crop.width, clip.crop.height).setVisible(visible && clip.visible);
     }
     suspend(): void { if (!this.dead) this.suspended = true; }
     resume(): void { if (this.valid()) { this.suspended = false; this.render(); } }

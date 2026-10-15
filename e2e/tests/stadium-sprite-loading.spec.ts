@@ -1,0 +1,239 @@
+import { test, expect } from '../helpers/fixtures';
+import type { Page, Route } from '@playwright/test';
+import { enterNorth } from '../helpers/boot';
+import { nextFrame } from '../helpers/walk';
+import type { StadiumSpriteSnapshot, StadiumSpriteViolation } from '../../src/app/core/services/test-api/stadium-sprite-diagnostics';
+
+interface Report { frames: number; actors: StadiumSpriteSnapshot[]; violations: StadiumSpriteViolation[] }
+// The peer shares Plusle's cold atlases with the cast. Phaser's scene loader
+// completes as a group: holding two independently queued species can prevent
+// the cast from even requesting the second one.
+const ATLAS = /\/sprites\/0311\/.*-(Anim|Shadow)\.(png|json)(?:\?|$)/;
+
+/** A request barrier, installed before entry. Each generation owns its requests,
+ * including ones the loader cancels on shutdown. No timer decides readiness. */
+class AtlasBarrier {
+    private readonly held = new Set<{ route: Route; finish: () => void }>();
+    readonly requests: string[] = [];
+    private mode: 'hold' | 'release' | 'fail' = 'hold';
+    constructor(private readonly page: Page) {}
+    readonly handler = async (route: Route): Promise<void> => {
+        this.requests.push(route.request().url());
+        if (this.mode !== 'hold') {
+            await this.complete(route);
+            return;
+        }
+        await new Promise<void>(resolve => {
+            this.held.add({ route, finish: resolve });
+        });
+    };
+    private async complete(route: Route): Promise<void> {
+        try {
+            if (this.mode === 'release') await route.continue();
+            else await route.abort('failed');
+        } catch (error) {
+            // Departing can cancel a held XHR before Playwright releases it.
+            if (!/already handled|closed|Invalid InterceptionId/i.test(String(error))) throw error;
+        }
+    }
+    async install(): Promise<void> { await this.page.route(ATLAS, this.handler); }
+    async finish(mode: 'release' | 'fail'): Promise<void> {
+        this.mode = mode;
+        const results = await Promise.allSettled([...this.held].map(async entry => {
+            try { await this.complete(entry.route); }
+            finally { this.held.delete(entry); entry.finish(); }
+        }));
+        const failed = results.find(result => result.status === 'rejected');
+        if (failed?.status === 'rejected') throw failed.reason;
+    }
+    async dispose(): Promise<void> {
+        await this.finish('fail');
+        await this.page.unroute(ATLAS, this.handler);
+    }
+}
+
+const report = (page: Page): Promise<Report> => page.evaluate(() => (window as any).__pmdTestApi.stadiumSprites());
+const scene = (page: Page, key: string) => page.waitForFunction(want => (window as any).__pmdTestApi.currentScene() === want, key);
+
+async function prepare(page: Page): Promise<void> {
+    await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
+    await enterNorth(page);
+    await page.waitForFunction(() => (window as any).__pmdTestApi.districtStations()?.promptReady === true);
+    await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        api.stadiumSpritesEvict();
+        await api.equipAccessories(['straw-hat']);
+        api.stadiumSpritesStart();
+    });
+}
+
+async function enter(page: Page): Promise<void> {
+    await page.evaluate(() => { void (window as any).__pmdTestApi.openDistrictStation('stadium'); });
+    await scene(page, 'ClubScene');
+}
+
+async function heldFrames(page: Page, barrier: AtlasBarrier, expectColdAtlas = true): Promise<void> {
+    // On the first visit prove both files reached the barrier, rather than using a warm texture.
+    // A re-entry can reuse the still-pending loader request owned by the retired visit.
+    if (expectColdAtlas) {
+        for (const species of ['0311']) {
+            for (const extension of ['png', 'json']) {
+                await expect.poll(() => barrier.requests.some(url => url.includes(`/sprites/${species}/`) && url.includes(`-Anim.${extension}`))).toBe(true);
+            }
+        }
+    }
+    // The cast reaches the barrier first, so the outgoing visit has real
+    // named actors to retire. Then add a peer through the existing harness;
+    // its independent loader must respect the same held atlas requests.
+    await page.evaluate(() => (window as any).__pmdTestApi.stagePeer({
+        name: 'Atlas guest', species: 'Plusle', location: 'club', x: 640, y: 750,
+    }));
+    const before = (await report(page)).frames;
+    await page.waitForFunction(frame => (window as any).__pmdTestApi.stadiumSprites().frames >= frame + 12, before);
+    const pending = await report(page);
+    expect(pending.actors.filter(actor => /club-peer$|club-actor-Plusle$|reflection-club-peer$|reflection-club-actor-Plusle$/.test(actor.name)).every(actor => !actor.visible && !actor.rendered)).toBe(true);
+    expect(pending.violations).toEqual([]);
+}
+
+async function revealed(page: Page): Promise<Report> {
+    await page.waitForFunction(() => {
+        const actors = (window as any).__pmdTestApi.stadiumSprites().actors as StadiumSpriteSnapshot[];
+        return actors.filter(actor => actor.name === 'club-actor-Plusle').length === 2 && ['club-peer', 'club-actor-Plusle', 'club-avatar', 'club-reflection-club-peer', 'club-reflection-club-avatar', 'club-worn-reflection-club-avatar'].every(name => actors.some(actor => actor.name === name && actor.rendered && actor.visible && actor.liveFrame && actor.registeredFrame));
+    });
+    const state = await report(page);
+    for (const mirror of state.actors.filter(actor => actor.sourceId !== null && actor.visible)) {
+        const source = state.actors.find(actor => actor.id === mirror.sourceId)!;
+        expect(source.visible).toBe(true);
+        expect([mirror.texture, mirror.frame]).toEqual([source.texture, source.frame]);
+    }
+    expect(state.actors.find(actor => actor.name === 'club-peer')?.texture).toMatch(/_Anim_0311_/);
+    expect(state.actors.find(actor => actor.name === 'club-actor-Plusle')?.texture).toMatch(/_Anim_0311_/);
+    for (const [name, count] of [['club-peer', 1], ['club-avatar', 1], ['club-actor-Plusle', 2]] as const) {
+        expect(state.actors.filter(actor => actor.name === name)).toHaveLength(count);
+    }
+    expect(state.actors.filter(actor => actor.visible && /^(club-peer|club-avatar|club-actor-)/.test(actor.name) && !actor.name.endsWith('-shadow')).every(actor => actor.intendedFrame)).toBe(true);
+    expect(state.violations).toEqual([]);
+    return state;
+}
+
+async function leave(page: Page): Promise<void> {
+    // Real input: leaving must still work with the CDN requests held.
+    await page.keyboard.press('Escape');
+    await scene(page, 'DistrictNorthScene');
+    await page.waitForFunction(() => (window as any).__pmdTestApi.districtStations()?.promptReady === true);
+}
+
+async function cleanup(page: Page, barriers: AtlasBarrier[]): Promise<void> {
+    try {
+        const results = await Promise.allSettled(barriers.map(barrier => barrier.dispose()));
+        const failed = results.find(result => result.status === 'rejected');
+        if (failed?.status === 'rejected') throw failed.reason;
+    } finally {
+        await page.evaluate(() => (window as any).__pmdTestApi.stadiumSpritesStop());
+    }
+}
+
+/** Cleanup releases owned instrumentation; gameplay departure is an assertion in
+ * the successful scenario, not a second navigation that can hide its failure. */
+async function withCleanup(page: Page, barriers: AtlasBarrier[], run: () => Promise<void>): Promise<void> {
+    let failed = false;
+    let primaryError: unknown;
+    try {
+        await run();
+    } catch (error) {
+        failed = true;
+        primaryError = error;
+    }
+    try {
+        await cleanup(page, barriers);
+    } catch (error) {
+        if (!failed) throw error;
+        await test.info().attach('secondary-cleanup-error', {
+            body: String(error), contentType: 'text/plain',
+        }).catch(() => undefined); // Preserve the original even if attachment reporting fails.
+    }
+    if (failed) throw primaryError;
+}
+
+// Real Phaser display objects, camera render lists and CDN loader timing are the
+// subject. The shared game is never rebooted and no readiness flag is forced.
+test.describe.configure({ mode: 'serial' });
+test.describe('Stadium sprite loading at rendered frames', () => {
+    test('held atlases hide pending bodies; release reveals bodies and matching worn reflections', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['feature/district/north.png']);
+        const barrier = new AtlasBarrier(page);
+        await withCleanup(page, [barrier], async () => {
+            await prepare(page);
+            await barrier.install();
+            await enter(page);
+            await heldFrames(page, barrier);
+            await page.keyboard.press('Tab');
+            await expect(page.locator('app-hub-menu .ground-menu')).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(page.locator('app-hub-menu .ground-menu')).toBeHidden();
+            await scene(page, 'ClubScene');
+            await barrier.finish('release');
+            await revealed(page);
+            await leave(page);
+        });
+    });
+
+    test('atlas failures never reveal placeholders and the exit remains usable', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['feature/district/north.png']);
+        const barrier = new AtlasBarrier(page);
+        await withCleanup(page, [barrier], async () => {
+            await prepare(page);
+            await barrier.install();
+            await enter(page);
+            await heldFrames(page, barrier);
+            await barrier.finish('fail');
+            await page.waitForFunction(() => !(window as any).__pmdTestApi.loadersBusy().some((loader: { scene: string }) => loader.scene === 'ClubScene'));
+            await nextFrame(page);
+            expect((await report(page)).actors.filter(actor => actor.name === 'club-peer' || actor.name === 'club-actor-Plusle').every(actor => !actor.visible && !actor.rendered)).toBe(true);
+            await leave(page);
+            expect((await report(page)).violations).toEqual([]);
+        });
+    });
+
+    test('departure and re-entry reject retired actors when the old requests finish late', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['feature/district/north.png']);
+        const old = new AtlasBarrier(page);
+        const current = new AtlasBarrier(page);
+        await withCleanup(page, [old, current], async () => {
+            await prepare(page);
+            await old.install();
+            await enter(page);
+            await heldFrames(page, old);
+            const retired = (await report(page)).actors.map(actor => actor.id);
+            expect(retired.length, 'the outgoing visit must contain actual named display objects').toBeGreaterThan(0);
+            await leave(page);
+            await page.unroute(ATLAS, old.handler);
+            await current.install();
+            await enter(page);
+            await heldFrames(page, current, false);
+            await old.finish('release');
+            const frameBeforeLateRelease = (await report(page)).frames;
+            await page.waitForFunction(frame => (window as any).__pmdTestApi.stadiumSprites().frames >= frame + 12, frameBeforeLateRelease);
+            const afterLateRelease = await report(page);
+            // A late response may populate Phaser's shared cache with a real
+            // matching atlas for this visit. That makes the current actors
+            // ready even while this visit's duplicate requests remain held.
+            // Keep the ownership guarantee: no retired object or invalid frame
+            // may become visible when the prior visit completes late.
+            expect(afterLateRelease.actors.some(actor => retired.includes(actor.id))).toBe(false);
+            expect(afterLateRelease.actors.filter(actor => actor.visible || actor.rendered)
+                .every(actor => actor.liveFrame && actor.registeredFrame && actor.intendedFrame)).toBe(true);
+            expect(afterLateRelease.violations).toEqual([]);
+            await current.finish('release');
+            const state = await revealed(page);
+            expect(state.actors.some(actor => retired.includes(actor.id))).toBe(false);
+            await leave(page);
+            await nextFrame(page);
+            expect((await report(page)).actors).toEqual([]);
+            expect((await report(page)).violations).toEqual([]);
+        });
+    });
+});

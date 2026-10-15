@@ -375,3 +375,73 @@ describe('no new multiplayer channel', () => {
         expect(imports.sort()).toEqual(['./district-stations', '@singularity/pmd-contracts']);
     });
 });
+
+const ANTHONY_CHOICE = {
+    id: 'square-anthony-name', prompt: 'story.square.townsfolk.anthony-hater.1',
+    options: [
+        { key: 'no', label: 'story.square.townsfolk.anthony-hater.1-opt.no', reply: 'story.square.townsfolk.anthony-hater.reply.no' },
+        { key: 'yes', label: 'story.square.townsfolk.anthony-hater.1-opt.yes', reply: 'story.square.townsfolk.anthony-hater.reply.yes' },
+    ],
+};
+
+function choiceRow() {
+    return row('anthony-hater', { x: 120, y: 100 }, {
+        kind: 'talk', lines: [ANTHONY_CHOICE.prompt, 'story.test.grudge'], choice: ANTHONY_CHOICE,
+    });
+}
+
+describe('an explicit walk-up choice', () => {
+    it.each(['yes', 'no'])('records the actual %s result and speaks only that branch', async answer => {
+        const registry = new InteractableRegistry();
+        const def = choiceRow(); registry.add(def);
+        const record = vi.fn(async () => true);
+        const lines: string[] = [];
+        const h = host({ say: async key => { lines.push(key); return { [ANTHONY_CHOICE.id]: answer }; },
+            recordChoice: record });
+        await runInteractable(registry, def.key, h.subject);
+        expect(record).toHaveBeenCalledWith(ANTHONY_CHOICE.id, answer, expect.any(Function));
+        expect(lines).toEqual([ANTHONY_CHOICE.prompt, ANTHONY_CHOICE.options.find(option => option.key === answer)!.reply]);
+        expect(h.busy).toEqual([true, false]);
+    });
+
+    it.each<Record<string, string>>([{}, { 'square-anthony-name': 'unknown' }])('does not invent a result for %j', async result => {
+        const registry = new InteractableRegistry(); const def = choiceRow(); registry.add(def);
+        const record = vi.fn(async () => true);
+        const say = vi.fn(async () => result);
+        await runInteractable(registry, def.key, host({ say, recordChoice: record }).subject);
+        expect(record).not.toHaveBeenCalled(); expect(say).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops a held answer and its old finally after visit ownership changes', async () => {
+        const registry = new InteractableRegistry(); const def = choiceRow(); registry.add(def);
+        let active = true; let release!: (result: Record<string, string>) => void;
+        const record = vi.fn(async () => true);
+        const h = host({ ownsInteraction: () => () => active, recordChoice: record,
+            say: () => new Promise(resolve => { release = resolve; }) });
+        const old = runInteractable(registry, def.key, h.subject);
+        active = false; registry.clear(); registry.add(choiceRow());
+        release({ [ANTHONY_CHOICE.id]: 'yes' }); await old;
+        expect(record).not.toHaveBeenCalled(); expect(h.busy).toEqual([true]);
+        expect(h.calls).not.toContain(`unface:${def.key}`);
+    });
+});
+
+it('does not deliver an old reply after a different definition replaces it during recording', async () => {
+    const registry = new InteractableRegistry(); const def = choiceRow(); registry.add(def);
+    let finish!: (recorded: boolean) => void;
+    const record = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+    const say = vi.fn(async () => ({ [ANTHONY_CHOICE.id]: 'yes' }));
+    const talking = runInteractable(registry, def.key, host({ say, recordChoice: record }).subject);
+    await vi.waitFor(() => expect(record).toHaveBeenCalled());
+    registry.add(choiceRow()); finish(true); await talking;
+    expect(say).toHaveBeenCalledTimes(1);
+});
+
+it('finishes the matching reply when a story revision rebuilds the same authored definition', async () => {
+    const registry = new InteractableRegistry(); const def = choiceRow(); registry.add(def);
+    const h = host({ say: async key => { h.calls.push(key); return { [ANTHONY_CHOICE.id]: 'no' }; },
+        recordChoice: async () => { registry.add({ ...def, response: { ...def.response } }); return true; } });
+    await runInteractable(registry, def.key, h.subject);
+    expect(h.calls).toContain(ANTHONY_CHOICE.options[0].reply);
+    expect(h.busy).toEqual([true, false]);
+});

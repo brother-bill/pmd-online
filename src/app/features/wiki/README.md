@@ -161,3 +161,15 @@ the initial bundle.
 Checks: app lint, all app/editor/spec typechecks, the full unit suite, and an
 Angular build (template compilation). Fleet runs leave browser/e2e and manual
 screen-reader testing to CI/review.
+
+
+### In-game Journal
+
+`JournalService.openJournal(section)` embeds this component in an ordinary
+CDK game dialog. Embedded chapter links retain their canonical `/wiki#id`
+hrefs but scroll locally without changing the game route. It hides the
+standalone Play link and discussion (no comments/patch-note network reads),
+and opens source links in a separate tab. The dialog keeps Close pinned and
+uses the existing pad/keyboard bridge. The public route remains unchanged.
+The handbook is still English; the new co-op rules and Journal chrome are
+translated. Scene replacement retires both pending loads and open dialogs.

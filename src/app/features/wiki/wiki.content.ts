@@ -1,3 +1,4 @@
+import { DANGER_RANGE_TILES } from '../../shared/lib/multiplayer/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
     WORLD_CAPACITY_DEFAULT, WORLD_NAMES_DEFAULT, isVaultEligible, stallSlotsForTier,
@@ -580,7 +581,7 @@ const HOME_STORAGE_BY_TIER = HOME_TIERS.map(
  * into this chunk), so `wiki.content.spec.ts` reads `MAIN_ROWS` out of
  * hub-menu.component.ts and holds this copy to it.
  */
-export const HUB_MENU_ROWS: readonly string[] = ['Bag', 'Moves', 'Team', 'Co-op Status', 'Zosma', 'Logs', 'Settings'];
+export const HUB_MENU_ROWS: readonly string[] = ['Bag', 'Moves', 'Team', 'Co-op Status', 'Zosma', 'Logs', 'Journal', 'Settings'];
 
 /** Which tiers have badge art and which still draw their emoji, from the ladder itself. */
 export const RANK_BADGE_ART = RANK_TIERS.filter(tier => tier.badge.image).map(tier => tier.name);
@@ -1489,6 +1490,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'multiplayer', title: 'Playing together',
         summary: 'A party is peer to peer, the dungeon is shared by its seed, the public town has one relay, and your save is always yours.',
         sources: [
+            'docs/design/10-multiplayer.md',
             'src/app/core/services/party/party-session.service.ts',
             'src/app/core/services/party/party-invite.service.ts',
             'src/app/shared/lib/multiplayer/world-room.ts',
@@ -1511,6 +1513,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'On a boss floor every player gets a starting tile of their own, worked out from the shape of the arena and handed out in party order, so nobody spawns inside anybody and nobody is shoved somewhere else to make room. The stand-ins in the cutscene finish their walk on the same tiles the real players take.',
                 'Anything you can do alone you can do offline. Saving is local first and synced afterwards; no door in the game waits on a server answer.',
             ], note: `A Decoy cast by one player is invisible to the others. Everything you send the host — a step, a strike, an item claim — is numbered and sent again every couple of seconds until the host confirms it, and the host ignores a repeat, so a lost message is retried rather than lost and never counts twice. If the host still has not answered, a Syncing… marker and then Reconnecting… appear while the game fetches a fresh copy of the floor. The host also checks every ${BALANCE.floorHashIntervalMs / 1000} seconds that everyone’s copy agrees, and repairs one that does not. A strike the host never answers prints that the move did not go through, rather than pretending it landed.` },
+            { title: 'Co-op turns', paragraphs: [
+                `A round waits only on players within ${DANGER_RANGE_TILES} tiles of an enemy in the shared floor state, or who have already spent an action. Everyone else walks freely. Attacking engages you even from farther away.`,
+                `Each waited-on player has their own ${BALANCE.coopTurnTimeoutMs / 1000}-second clock, starting when the round begins waiting on them. On expiry, the host waits out their remaining actions; it does not kick them from the party. The clock runs only with at least two players standing on the floor.`,
+                'Cutscene readers are exempt from the clock. Leaving a cinematic open is not a reason to lose your place in the party. These are the danger-scoped turn rules in doc 10 §2.1.',
+            ] },
             { title: 'Items on a shared floor', bullets: [
                 'First come, first served. The host settles every pickup, its own included, and the first claim it resolves wins: everybody else watches the item vanish and is told a teammate got there first.',
                 'Losing a race costs you nothing. The item leaves the tile, your bag is untouched, and the turn is not spent twice.',
@@ -1800,8 +1807,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
     },
     {
-        id: 'gaps', title: 'What is not built yet',
-        summary: 'One place that collects everything this guide marks as missing, so you can tell a gap from a bug.',
+        id: 'gaps', title: 'Remaining gaps & differences',
+        summary: 'Unfinished mechanics, built features awaiting authored content, and deliberate differences from the original games.',
         sources: [
             'docs/design/30-pmd-feature-gaps.md',
             'src/app/shared/lib/dungeon/turn-system/move-support.ts',
@@ -1820,19 +1827,19 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The Mystery Part and Secret Slab that the original games hide behind their own sealed doors are not in the game — a sealed chamber here holds a deposit box instead.',
                 'Darkness is built but not switched on anywhere. Dark floors, the Luminous Orb lifting them and the map only remembering what you saw all work; no dungeon is set dark yet, so in practice every floor is lit.',
                 `Move linking arranges adjacent slots only, the way the original games draw it, and caps a chain at ${BALANCE.maxLinkedMoves} moves rather than a full moveset. Each link made in a dungeon spends a Link Box, an item the original games have too.`,
-                'A handful of moves still play a stand-in effect chosen by their type rather than art drawn for that move — 5 of the 465 checked when this guide was last reviewed. Nothing is ever invisible.',
+                'Some moves use a stand-in effect chosen by their type when their own effect art is unavailable. This is a visual approximation rather than the original move animation.',
                 'The dungeon log is written in English, Spanish and Japanese, but the names inside every line — a Pokémon, a move, an item, a trap — stay English whatever the sentence around them is in.',
             ] },
             { title: 'Around the game', bullets: [
                 `Dungeon unlocking is a web now — ${REGIONS.length} regions, ${THREADS.length} lateral routes, and gates on the same declarative predicate the town places use. What has not moved with it is difficulty: a dungeon's level and its floor count are still computed from its number in the list, so a region's tier band is a label rather than a promise, and the back half is still long.`,
                 'The story anchors above Act 1 are declared and inert. Where a door is meant to open because of an Act 2 or Act 3 beat, it currently opens on the clears or the rank that beat would have followed; the beat is already written into the table and takes over when the act is.',
-                'Revisits pay nothing yet. There are no gang tokens, so the one door the design opens with three of them takes its other route instead. (The Keys that open a sealed staircase are a different thing entirely: they are spent in the dungeon that drops them and no door in the web reads one.)',
-                `The weekly raid does not scale to anybody. It is a flat level-${RAID_DUNGEON_LEVEL} wall offered from your first clear: nothing stops an under-levelled team walking in, and nothing about the raid softens for one either. Coming back with a veteran is the answer the game has.`,
+                'Boss revisits award their normal consumable drops. The separate gang-token progression system is not built: the route that asks for three acorns uses its alternate unlock conditions instead. Keys are different — they open a sealed staircase inside a dungeon, not a door in the travel web.',
+                `The weekly raid does not scale to your team's level. Enemies start at level ${RAID_DUNGEON_LEVEL} and grow stronger across its ${RAID_FLOORS} floors; the boss is level ${raidBossLevel()}. It is offered from your first clear, so an under-levelled team can enter a fight that is too hard for it. The difficulty stays fixed when a veteran joins.`,
                 ...(RANK_BADGE_GLYPH.length ? [`${RANK_BADGE_GLYPH.length} rank badges have no art yet: ${listAnd(RANK_BADGE_GLYPH)} still show an emoji. Every tier is announced by name wherever its badge is drawn, so a screen reader is not left guessing either way.`] : []),
                 'Wonder Mail does not exist as such. Rescue codes do — they are this game\'s own format, and the original games\' passwords cannot be typed into it.',
                 ...(UNUSED_TOOLS.length ? [`${UNUSED_TOOLS.length} crafting tools exist as items, but no recipe needs them yet (${listAnd(UNUSED_TOOLS)}).`] : []),
                 'Materials come only from a clear\'s haul, the Workshop shelf and the pond. Cutting trees, digging in the garden and breaking furniture down for parts are not in the game.',
-            ], note: 'This list is generated from the same registries the rest of the guide reads, so the counts above move on their own as things are built. The prose beside them is maintained by hand and reviewed with the page.' },
+            ], note: 'The counts read game registries and the curated support inventories used elsewhere in this guide. The explanations are maintained by hand. A deliberate difference, such as the move-link limit or an omitted original-game item, is not a promise of a future feature.' },
         ],
     },
     {
