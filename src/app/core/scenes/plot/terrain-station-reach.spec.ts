@@ -12,6 +12,12 @@ import RUB_A_DUB_RIVER from '../../../../testing/fixtures/zone-rub-a-dub-river-o
 import SCORCHED_PLAINS from '../../../../testing/fixtures/zone-scorched-plains-obstacles.json';
 import TRANSFORM_FOREST from '../../../../testing/fixtures/zone-transform-forest-obstacles.json';
 import TURTLESHELL_POND from '../../../../testing/fixtures/zone-turtleshell-pond-obstacles.json';
+import FRIGID_CAVERN from '../../../../testing/fixtures/zone-frigid-cavern-obstacles.json';
+import POISON_SWAMP from '../../../../testing/fixtures/zone-poison-swamp-obstacles.json';
+import FLYAWAY_FOREST from '../../../../testing/fixtures/zone-flyaway-forest-obstacles.json';
+import SKY_BLUE_PLAINS from '../../../../testing/fixtures/zone-sky-blue-plains-obstacles.json';
+import BOULDER_CAVE from '../../../../testing/fixtures/zone-boulder-cave-obstacles.json';
+import MAGNETIC_QUARRY from '../../../../testing/fixtures/zone-magnetic-quarry-obstacles.json';
 import { describe, expect, it } from 'vitest';
 import CANYON from '../../../../testing/fixtures/canyon-obstacles.json';
 import CAVESTOP from '../../../../testing/fixtures/cavestop-obstacles.json';
@@ -73,6 +79,12 @@ const FIXTURES: Record<TerrainId, ObstacleFixture> = {
     'scorched-plains': SCORCHED_PLAINS as ObstacleFixture,
     'transform-forest': TRANSFORM_FOREST as ObstacleFixture,
     'turtleshell-pond': TURTLESHELL_POND as ObstacleFixture,
+    'frigid-cavern': FRIGID_CAVERN as ObstacleFixture,
+    'poison-swamp': POISON_SWAMP as ObstacleFixture,
+    'flyaway-forest': FLYAWAY_FOREST as ObstacleFixture,
+    'sky-blue-plains': SKY_BLUE_PLAINS as ObstacleFixture,
+    'boulder-cave': BOULDER_CAVE as ObstacleFixture,
+    'magnetic-quarry': MAGNETIC_QUARRY as ObstacleFixture,
     forest: FOREST as ObstacleFixture,
     canyon: CANYON as ObstacleFixture,
     cliff: CLIFF as ObstacleFixture,

@@ -192,19 +192,23 @@ The square's painting is the one cited path that is real:
 `square-stations.ts:432`.)_
 
 _(corrected 2026-10-15: the base's ground is no longer one of seven camps
-picked at the deed by default. Since #945 a home may also stand on one of 14
-friend-area zones (`HOME_ZONE_IDS`), and by the owner's call of 2026-10-13
+picked at the deed by default. Since #945 homes also use native friend-area zones. The #2017 source
+cohort extends `HOME_ZONE_IDS` from 14 to 20, covering all existing primary-type
+fallbacks as well as the current partner lines, and by the owner's call of 2026-10-13
 the **tutorial plot grant puts it on the PARTNER's own friend area**:
 `starterTerrainFor()` in `shared/config/starter-home.config.ts` reads the
 partner's own Rescue Team row, then its own primary type's fallback zone,
 with no ancestor walk, and `HomeDeedsService.grantPlot()` writes it in the
 same patch as tier 0, onto a save with no ground yet. A Charmander hero with
 a Pikachu partner pitches the Charmander tent in Energetic Forest. A ground
-already chosen is never rewritten. A partner-less save, or a partner whose
-zone has no authored home map (an Ice type's Frigid Cavern, today), gets no
-ground from the grant and still stands on the default until Persian's free
-deed pick. Those zones are an unfinished map-authoring dependency, not a
-designed fallback. Neither the spring nor the forest camp is ever a granted
+already chosen is never rewritten. Ice, Poison, Flying, Psychic/Fairy, Rock and
+Steel fallbacks now have native homes at Frigid Cavern, Poison Swamp, Flyaway
+Forest, Sky Blue Plains, Boulder Cave and Magnetic Quarry respectively.
+A partner-less save, or an exact Rescue Team area outside the authored set
+(such as Articuno's Legendary Island), gets no granted ground and keeps
+Persian's free deed pick. This is a finite set of playable homes, not all 69
+friend areas; an unsupported own area is never silently replaced by a type
+fallback. Neither the spring nor the forest camp is ever a granted
 default.)_
 
 Layers, as in the hub: `Below Player`, `World (Collide)`, `Above Player`, an

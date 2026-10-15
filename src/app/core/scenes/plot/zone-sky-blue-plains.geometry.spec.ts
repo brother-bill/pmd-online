@@ -93,8 +93,8 @@ describe('sky-blue-plains native home geometry', () => {
         expect(sizedReach.standable({ x: exit.x + exit.w, y: spawn.y })).toBe(false);
     });
 
-    it('fits the real house, clears its south door and supplies every tier-1 yard slot', () => {
-        const house = getHouse('house')!;
+    it.each(['tent', 'house'])('fits the %s art and actual solid on the native grass', id => {
+        const house = getHouse(id)!;
         const solid = houseSolidBox(door, house);
         const art = houseArtBox(door, house);
         for (const box of [solid, art]) {
@@ -106,27 +106,72 @@ describe('sky-blue-plains native home geometry', () => {
         for (const collider of fixture.colliders) {
             if (collider.kind === 'rect') expect(overlaps(art, collider), JSON.stringify(collider)).toBe(false);
         }
-        expect(reach.approach(door).octants).toContain('S');
-        const size = exteriorSize(1);
-        const origin = yardOrigin(door, 1);
-        const blockedGround = blockedYardCells({ size, origin, door, house, colliders: fixture.colliders,
-            mapWidthPx: WIDTH, mapHeightPx: HEIGHT });
-        const capacity = BALANCE.homeExteriorSlotsByTier[1];
-        expect(size.w * size.h - blockedGround.size).toBeGreaterThanOrEqual(capacity);
+    });
 
-        const room: RoomLayout = { id: EXTERIOR_ID, ...size, placed: [] };
-        const flower = getFurnitureDef('flowers_town_3')!;
-        for (let y = 0; y < size.h && room.placed.length < capacity; y++) {
-            for (let x = 0; x < size.w && room.placed.length < capacity; x++) {
-                const position = { x: origin.x + (x + 0.5) * CELL_PX, y: origin.y + (y + 0.5) * CELL_PX };
-                if (!reach.standable(position)) continue;
-                const candidate: PlacedItem = { instanceId: `flower-${x}-${y}`, furnitureId: flower.id,
-                    layer: flower.layer, x, y, rot: 0 };
-                if (validatePlacement({ room, tier: 1, placedInBucket: room.placed.length, blockedGround }, candidate).ok) {
-                    room.placed.push(candidate);
+    describe.each(rosterBodies(FRAMES as SpriteFrameSizes))('$label after structure mounting', body => {
+        it.each(['tent', 'house'])('keeps the %s return, prompts, road and four yard slots usable', id => {
+            const house = getHouse(id)!;
+            const solid = houseSolidBox(door, house);
+            const occupied = mapReach(fixture, spawn, body.box, [solid]);
+            const targets = ['house', 'sign'].map(key => ({ key, ...marker(key) }));
+            expect(occupied.standable(spawn)).toBe(true);
+            const spots = targets.map(target => {
+                const spot = occupied.promptSpot(target.key, targets);
+                expect(spot, target.key).not.toBeNull();
+                expect(occupied.standable(spot!)).toBe(true);
+                expect(occupied.promptAt(spot!, targets)).toBe(target.key);
+                return spot;
+            });
+            expect(spots[0]).not.toEqual(spots[1]);
+            expect(occupied.approach(door).octants).toContain('S');
+            // HomeRoom returns one cell south of the same actual door anchor.
+            // This is a full Arcade body, not just an unblocked foot point.
+            const returned = { x: door.x, y: door.y + CELL_PX };
+            const returnedBody = {
+                x: returned.x + body.box.dx - body.box.halfWidth,
+                y: returned.y + body.box.dy - body.box.halfHeight,
+                w: body.box.halfWidth * 2, h: body.box.halfHeight * 2,
+            };
+            expect(occupied.standable(returned)).toBe(true);
+            expect(returnedBody.x).toBeGreaterThanOrEqual(0);
+            expect(returnedBody.y).toBeGreaterThanOrEqual(0);
+            expect(returnedBody.x + returnedBody.w).toBeLessThanOrEqual(WIDTH);
+            expect(returnedBody.y + returnedBody.h).toBeLessThanOrEqual(HEIGHT);
+            expect(overlaps(returnedBody, solid)).toBe(false);
+            for (const collider of fixture.colliders) {
+                if (collider.kind === 'rect') expect(overlaps(returnedBody, collider)).toBe(false);
+            }
+            // The southern grass lane avoids the real central tree; retain
+            // an actual physical route from the returned body back to spawn.
+            const south = { x: returned.x, y: 256 };
+            const east = { x: spawn.x, y: 256 };
+            expect(occupied.walk(returned, south).arrived).toBe(true);
+            expect(occupied.walk(south, east).arrived).toBe(true);
+            expect(occupied.walk(east, spawn).arrived).toBe(true);
+            const exit = data.exits.get('hub')!;
+            expect(occupied.walkInto(spawn, exit, 'E').arrived).toBe(true);
+
+            const size = exteriorSize(1);
+            const origin = yardOrigin(door, 1);
+            const blockedGround = blockedYardCells({ size, origin, door, house, colliders: fixture.colliders,
+                mapWidthPx: WIDTH, mapHeightPx: HEIGHT });
+            const capacity = BALANCE.homeExteriorSlotsByTier[1];
+            const room: RoomLayout = { id: EXTERIOR_ID, ...size, placed: [] };
+            const flower = getFurnitureDef('flowers_town_3')!;
+            for (let y = 0; y < size.h && room.placed.length < capacity; y++) {
+                for (let x = 0; x < size.w && room.placed.length < capacity; x++) {
+                    const position = {
+                        x: origin.x + (x + 0.5) * CELL_PX - body.box.dx,
+                        y: origin.y + (y + 0.5) * CELL_PX - body.box.dy,
+                    };
+                    if (!occupied.standable(position)) continue;
+                    const candidate: PlacedItem = { instanceId: `flower-${x}-${y}`, furnitureId: flower.id,
+                        layer: flower.layer, x, y, rot: 0 };
+                    if (validatePlacement({ room, tier: 1, placedInBucket: room.placed.length,
+                        blockedGround }, candidate).ok) room.placed.push(candidate);
                 }
             }
-        }
-        expect(room.placed).toHaveLength(capacity);
+            expect(room.placed).toHaveLength(capacity);
+        });
     });
 });

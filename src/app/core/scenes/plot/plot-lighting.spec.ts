@@ -12,6 +12,12 @@ import RUB_A_DUB_RIVER from '../../../../../public/maps/zone-rub-a-dub-river.jso
 import SCORCHED_PLAINS from '../../../../../public/maps/zone-scorched-plains.json';
 import TRANSFORM_FOREST from '../../../../../public/maps/zone-transform-forest.json';
 import TURTLESHELL_POND from '../../../../../public/maps/zone-turtleshell-pond.json';
+import FRIGID_CAVERN from '../../../../../public/maps/zone-frigid-cavern.json';
+import POISON_SWAMP from '../../../../../public/maps/zone-poison-swamp.json';
+import FLYAWAY_FOREST from '../../../../../public/maps/zone-flyaway-forest.json';
+import SKY_BLUE_PLAINS from '../../../../../public/maps/zone-sky-blue-plains.json';
+import BOULDER_CAVE from '../../../../../public/maps/zone-boulder-cave.json';
+import MAGNETIC_QUARRY from '../../../../../public/maps/zone-magnetic-quarry.json';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FOREST from '../../../../../public/maps/forest.json';
 import CLIFF from '../../../../../public/maps/cliff.json';
@@ -55,6 +61,12 @@ const maps = {
     'scorched-plains': SCORCHED_PLAINS,
     'transform-forest': TRANSFORM_FOREST,
     'turtleshell-pond': TURTLESHELL_POND,
+    'frigid-cavern': FRIGID_CAVERN,
+    'poison-swamp': POISON_SWAMP,
+    'flyaway-forest': FLYAWAY_FOREST,
+    'sky-blue-plains': SKY_BLUE_PLAINS,
+    'boulder-cave': BOULDER_CAVE,
+    'magnetic-quarry': MAGNETIC_QUARRY,
     forest: FOREST,
     cliff: CLIFF,
     cavestop: CAVESTOP,

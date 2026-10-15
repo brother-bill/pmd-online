@@ -7,6 +7,7 @@ import { DatabaseService } from '../database/database.service';
 import { fakeDatabaseService } from '../database/database.testing';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { TranslationService } from '@singularity/ngx-utils';
+import { getPMDSpecies } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 
 class FakeSave {
     home: Record<string, unknown> = { id: 'main', tier: 0 };
@@ -333,7 +334,7 @@ describe('tutorial plot handoff ownership — actual saved profile', () => {
                 ...(partner ? { partnerRosterId: 'partner' } : {}) }],
             roster: [
                 { id: 'hero', species: 'Charmander', dexNo: 4, partySlot: -1, recruitedAt: '2026-01-01' },
-                ...(partner ? [{ id: 'partner', species: partner, dexNo: partner === 'Pikachu' ? 25 : 615,
+                ...(partner ? [{ id: 'partner', species: partner, dexNo: getPMDSpecies(partner)?.num ?? 0,
                     partySlot: 1, recruitedAt: '2026-01-02' }] : []),
                 ...(partner ? [{ id: 'leader', species: 'Treecko', dexNo: 252, partySlot: 0, recruitedAt: '2026-01-03' }] : []),
             ], home,
@@ -491,8 +492,43 @@ describe('tutorial plot handoff ownership — actual saved profile', () => {
     });
 
     it.each([
+        ['Cryogonal', 'frigid-cavern'],
+        ['Trubbish', 'poison-swamp'],
+        ['Rookidee', 'flyaway-forest'],
+        ['Munna', 'sky-blue-plains'],
+        ['Roggenrola', 'boulder-cave'],
+        ['Klink', 'magnetic-quarry'],
+        ['Snorunt', 'frigid-cavern'],
+    ] as const)('persists %s native %s plot through the real grant and keeps it on re-entry', async (partner, terrain) => {
+        const { save, deeds, story, db } = realSetup([], partner);
+        await deeds.grantTutorialPlot();
+        const granted = await save.getHome();
+        expect(granted).toMatchObject({ tier: 0, visibility: 'private', terrain });
+        expect(db.collections.pmdHome.rows).toEqual([
+            expect.objectContaining({ id: 'main', tier: 0, visibility: 'private', terrain }),
+        ]);
+        expect(await story.hasBeat('square.plot')).toBe(true);
+        expect(db.collections.pmdUnlockLedger.rows.filter(row => row['kind'] === 'home-tier')).toHaveLength(1);
+        // The hero remains Charmander: only the partner selects the ground.
+        expect((await story.cast())?.original.hero.species).toBe('Charmander');
+        const upsert = vi.spyOn(db.collections.pmdHome, 'upsert');
+        await deeds.grantTutorialPlot();
+        expect(upsert).not.toHaveBeenCalled();
+        expect(await save.getHome()).toEqual(granted);
+        expect(db.collections.pmdUnlockLedger.rows.filter(row => row['kind'] === 'home-tier')).toHaveLength(1);
+    });
+
+    it.each(['forest', 'spring', 'frigid-cavern'] as const)(
+        'keeps an existing %s terrain when a newly supported fallback partner receives the plot', async terrain => {
+            const { save, deeds, story } = realSetup([{ id: 'main', terrain }], 'Klink');
+            await deeds.grantTutorialPlot();
+            expect(await save.getHome()).toMatchObject({ tier: 0, visibility: 'private', terrain });
+            expect(await story.hasBeat('square.plot')).toBe(true);
+        });
+
+    it.each([
         ['no partner', null],
-        ['a partner whose ground has no home map', 'Cryogonal'],
+        ['an unsupported own RT habitat, even though Ice now has a fallback', 'Articuno'],
     ] as const)('grants the plain tier 0 and no ground for %s', async (_, partner) => {
         const { save, deeds, story, db } = realSetup([], partner);
         await deeds.grantTutorialPlot();
