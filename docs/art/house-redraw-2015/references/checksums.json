@@ -72,8 +72,9 @@
     },
     {
       "file": "operator-preflight.json",
-      "bytes": 1269,
-      "sha256": "cd9fa200f23c60c4a5967e677c441ac2f8fc1118200285c95ad5fc12656f824d"
+      "bytes": 5057,
+      "sha256": "22403491a13d306e0a7f06338be953c1c4e4ec637b52252a6b7da048806f925f"
     }
-  ]
+  ],
+  "approval_amendment": "2026-10-15: operator-preflight.json extended with owner approval and separately reconciled current pilot charge/rejection; original zero-call preflight fields and all native images/schema/example checksums unchanged. Historical baseline hashes retained in themed compatibility evidence."
 }

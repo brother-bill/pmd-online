@@ -31,11 +31,99 @@
   },
   "proposal": {
     "estimated_total_generations": 12,
-    "separate_house_allocation_approved": false,
+    "separate_house_allocation_approved": true,
     "pilot_submitted": false
   },
   "additional_primary_sources": [
     "https://www.pixellab.ai/docs/tools/edit-image-pro",
     "https://www.pixellab.ai/pixellab-api"
-  ]
+  ],
+  "owner_approval": {
+    "recorded_on": "2026-10-15",
+    "scope": "Prepared 12-generation plain-house batch including prepared reference submission",
+    "art_accepted": false,
+    "publication_authorized": false,
+    "historical_preflight": "The original verified_on, paid_calls and source_reads above remain the original read-only preflight receipt; this approval amendment makes no new execution or charge claim."
+  },
+  "current_execution": {
+    "recorded_on": "2026-10-15",
+    "initial_allocation_generations": 12,
+    "charged_generations": 2,
+    "remaining_generations": 10,
+    "paid_submissions": 2,
+    "balance_before": 829,
+    "balance_after": 827,
+    "charge_reconciled": true,
+    "art_accepted": false,
+    "published": false,
+    "continuation": "Both existing jobs completed and charges reconciled. No pending reservation. Hold further paid calls for raw/context/revised-method review; no accepted asset, source activation or publication.",
+    "confirmed_charged_submissions": 2,
+    "pending_expected_generations_reserved": 0,
+    "unreserved_remaining_generations": 10,
+    "completed_records": [
+      {
+        "object_id": "2afe48ed-554a-4301-a141-f12f08e69299",
+        "background_job_id": "f6d1a4e5-828a-4431-993a-f26fc88ccd40",
+        "raw_sha256": "661d74af55fef4914b9a62da7219cd839671e748d0fb03e6b0c9af45503bbb0b",
+        "native_size": [
+          112,
+          112
+        ],
+        "alpha_bbox": [
+          25,
+          29,
+          85,
+          94
+        ],
+        "bottom_padding_rows": 18,
+        "review": "Rejected for wrong composition and ground contact; no crop, resize, activation or rerun. Revised method under read-only review using the existing accepted original 112\u00d7112 house, not this failed pilot.",
+        "charged_generations": 1,
+        "charge_reconciled": true,
+        "balance_before": 829,
+        "balance_after": 828,
+        "art_accepted": false,
+        "published": false,
+        "terminal_status": "COMPLETED"
+      },
+      {
+        "background_job_id": "f73ba29c-0943-42c6-aaf6-c455ed4e5fb7",
+        "generation_id": "9e62ff01-b936-42ca-9535-8cb61c909ffc",
+        "source_sha256": "a1835d9874ede93764965d5d7eddee5cea6d349076834a67bf4682d42279f192",
+        "source": "Accepted original house reference, not the rejected first pilot",
+        "native_size": [
+          112,
+          112
+        ],
+        "no_background": true,
+        "seed": 2015002,
+        "terminal_status": "COMPLETED",
+        "gallery_asset_id": "a8437604-99a1-5cbd-859b-e2a5cbdb3dd1",
+        "billing_charged": true,
+        "charged_generations": 1,
+        "charge_reconciled": true,
+        "balance_before": 828,
+        "balance_after": 827,
+        "raw_sha256": "69c00885dd48b613c2e6fe362151110ebaae5621eb1307241689c1660c70e776",
+        "alpha_bbox": [
+          9,
+          9,
+          103,
+          111
+        ],
+        "bottom_padding_rows": 1,
+        "partial_alpha_pixels": 0,
+        "opaque_colors": 25,
+        "alpha_pixels_different_from_input": 52,
+        "rgb_pixels_different_from_input": 6338,
+        "roof_pixels_different_from_input": 2877,
+        "constrained_static_edit_criteria_met": false,
+        "art_accepted": false,
+        "published": false,
+        "operator_repair": false,
+        "provider_download_variants_byte_identical": true,
+        "review": "Provisional new day candidate only. Broad roof/RGB and alpha changes fail the constrained static-edit criteria; not an accepted night/frame derivative or method proof. Context/geometry review remains pending."
+      }
+    ]
+  },
+  "proposal_scope": "Retained preflight proposal snapshot; paid_calls=0 and pilot_submitted=false describe that original preparation only. Current execution is recorded separately below."
 }

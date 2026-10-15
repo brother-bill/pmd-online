@@ -1,9 +1,47 @@
 # Tier-1 house: generation and acceptance brief
 
-Status: **UNAPPROVED — preparation only, 2026-10-15** (ticket 2449, house redraw 2015).
-No house allocation, paid call, reference upload, art acceptance, manifest change,
-CDN publication or deployment is authorized by this document. Ticket 2450 is held;
-2451–2454 depend on it serially. No generation was performed during preparation.
+Status: **OWNER-APPROVED 12-generation batch; two charged trials; art and method review pending,
+2026-10-15** (ticket 2449, house redraw 2015). The owner explicitly approved all
+12 prepared plain-house generations, including the prepared existing-art reference
+submission. Execution began with one native pilot and reconciled its charge/result
+before the single revised trial. The operator owns these external calls.
+The operator has completed two charged trials; this documentation reconciliation
+made no paid calls. The first was rejected and the second remains provisional;
+no output is accepted, registered or published. A possible larger batch is
+permitted as a direction, with no additional finite allocation recorded here. Furniture's
+114 reserved generations remain separate. Fleet gates are maintained by the operator,
+not by this document; 2451–2454 retain their actual art/source prerequisites.
+
+## Current execution receipt
+
+The single native 112×112 map-object pilot is complete: allocation 12, charged 1,
+remaining 11; balance 829→828 reconciled. Object `2afe48ed-554a-4301-a141-f12f08e69299`,
+background job `f6d1a4e5-828a-4431-993a-f26fc88ccd40`; raw SHA-256
+`661d74af55fef4914b9a62da7219cd839671e748d0fb03e6b0c9af45503bbb0b`.
+Its alpha bounds are (25,29)–(85,94) with 18 blank bottom rows. The operator rejected
+its composition and ground contact. No rerun, source crop, activation or publication
+followed. After method review the operator completed one `/edit-image-pixen` request using
+the accepted original 112×112 house (SHA-256 `a1835d9874ede93764965d5d7eddee5cea6d349076834a67bf4682d42279f192`),
+not the failed pilot: native 112×112, no background, seed 2015002. Generation
+`9e62ff01-b936-42ca-9535-8cb61c909ffc`, background job
+`f73ba29c-0943-42c6-aaf6-c455ed4e5fb7`, completed with reconciled charge 1 and
+balance 828→827. Gallery asset `a8437604-99a1-5cbd-859b-e2a5cbdb3dd1`; raw SHA-256
+`69c00885dd48b613c2e6fe362151110ebaae5621eb1307241689c1660c70e776`.
+It is native 112×112 with half-open alpha bounds (9,9)–(103,111), one blank bottom
+row, no partial alpha and 25 opaque colours. All provider download variants were
+byte-identical; no operator repair was applied.
+
+This second result is **only a provisional new day candidate**. Against its input,
+52 alpha pixels and 6,338 RGB pixels changed, including 2,877 roof pixels. It fails
+the constrained static-edit criteria; it is not an accepted night/frame derivative
+or proof of that method. Raw/context/geometry and revised-method review remain
+pending. No further paid call is authorized by this receipt alone.
+
+Total confirmed spend is **2 of 12 generations**, with **10 remaining** and no
+pending reservation. Both existing jobs and charges are reconciled. No output is
+accepted or published. The original
+zero-call preflight and zero-spend documentation-preparation counts remain historical
+facts, separate from this charge. Current usage is recorded in `budget.json` → `current_execution`.
 
 ## Fixed scope and geometry
 
@@ -118,17 +156,19 @@ advertised contracts:
 
 These contracts prove advertised capability, not quality, alignment, palette
 fidelity or billing. Async job polling uses `GET /v2/background-jobs/{job_id}`;
-no POST or polling was exercised here. Response usage examples (including zero
+the original read-only preflight exercised no POST or polling. Current execution
+is recorded separately above. Response usage examples (including zero
 or $0.02) are **not an authoritative tariff**. No credentials were read.
 
-## Proposed method, conditional on approval
+## Approved bounded method, with acceptance checkpoints
 
-Prefer `/map-objects` for up to four independent daytime closed-door stills,
-`image_size={width:112,height:112}` and transparent background. Use accepted
-native references through its supported conditioning fields only after reference
-submission is authorized; the existing 112² house can be an init reference and
-native ground a background/style reference. Record exact parameters, seeds,
-reference hashes, output count and charged usage for each approved call.
+The original plan allowed up to four `/map-objects` daytime stills at native
+112×112 with prepared references. Its first pilot failed size/contact review,
+so that method is stopped; the remaining candidate allowance is not an instruction
+to rerun it. The revised Pixen trial uses the accepted original 112² house as
+its input, not the rejected pilot. Its result remains provisional pending context
+and method review. Record exact parameters, seeds, reference hashes, output count
+and charged usage for every operation. Reference submission is authorized.
 Do not execute the unverified tent script unchanged at 120².
 
 Stop for still acceptance before making derivatives. Then propose `/edit-image-pixen`
@@ -142,7 +182,7 @@ rather than resampling, quantizing or silently repairing a failed result:
 
 | Stage | Maximum generated outputs | Dependency |
 |---|---:|---|
-| Day closed still candidates | 4 | Separate allocation and method approval |
+| Day closed still candidates | 4 | Approved separate 12-generation allocation; pilot charge/result review |
 | Night closed base | 1 | Accepted day still |
 | Day ajar/open; night ajar/open | 4 | Accepted corresponding day/night base |
 | Night flicker phases 1–3 | 3 | Accepted night base and window mask |
@@ -167,22 +207,23 @@ editing is a documented alternative, not the priced or approved method here.
 
 ## Cost and stop controls
 
-[budget.json](budget.json) is the machine-readable conditional ceiling.
+[budget.json](budget.json) is the machine-readable approved ceiling and pending execution state.
 The operator measured one generation per map-object candidate; the retained
 public OpenAPI operation `/edit-image-pixen` explicitly states one generation
 per edited image. The proposal therefore estimates **12 generations maximum**:
-up to four day stills plus eight edits. This is a separate, **unapproved** house
+up to four day stills plus eight edits. This is a separate, **owner-approved** house
 allocation, with zero extra rerolls. No USD/credit conversion is needed for the
 generation-unit proposal. This is not a guarantee of current account billing,
 failed-call charging or provider quality.
 
-Stage the authorization: first propose one native daytime still, expected one
+Stage execution: first submit one native daytime still, expected one
 generation, then inspect its raw result and actual charged usage before any
-further submission. An accepted still is required before derivatives. Keep the
-remaining proposal conditional on that result; stop on an unexplained charge
+further submission. An accepted still is required before derivatives. Keep continuation within the
+approved 12 dependent on that result; stop on an unexplained charge
 or rejected method. Record before/after account balances and the operation's
 usage receipt; delayed balance updates require reconciliation, not another POST.
-The first pilot is not authorized by this brief, and none has been submitted.
+The first pilot is authorized by the owner’s explicit approval. The separate current
+execution receipt above records both charged trials; it does not alter the original zero-call preparation receipt.
 
 The public Pro editing tool has a different published cost (10 generations for
 one frame up to 256 px); it is **not** the selected Pixen operation. Do not apply
@@ -194,8 +235,9 @@ recorded context only. Neither funds this house. The obsolete **976 estimate**
 grants nothing. Preserve the five held furniture originals and paired Square
 paintings unchanged. No asset from those holds enters this pack as a candidate.
 
-Stop before any paid call while prices/allocation/method remain unapproved.
-After authorization, stop on reaching either the approved output or monetary
+The prepared endpoint sequence, reference inputs and 12-generation allocation
+are approved; reconcile actual pilot charging before further submissions.
+Stop on reaching either the approved output or monetary
 ceiling, any unexplained charge, rejected geometry/palette/alignment, wrong
 output size/count, missing reference support, service failure or ambiguous job
 status. Reconcile the existing job and usage before any retry; never submit a
@@ -205,10 +247,10 @@ method instead of silently extending it.
 
 ## Separate checkpoints
 
-1. **Generation authorization — NOT GRANTED.** Operator verifies README/script,
-   the priced endpoint proposal and actual charge accounting, then owner approves the
-   exact endpoint sequence, reference submission, output cap and separate house
-   spending cap. This preparation ticket is not that approval.
+1. **Generation/reference authorization — GRANTED by the owner, 2026-10-15.**
+   All 12 prepared calls and prepared reference submission are approved. The
+   pilot-first charge/result checkpoint and no automatic POST retries remain.
+   No larger finite generation allocation follows from “could even do more”.
 2. **Still acceptance — NOT GRANTED.** Review native day candidate on accepted
    ground at actual scale and unchanged cameras. Record accepted file/hash;
    none accepted means stop, not automatic rerolls.
