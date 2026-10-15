@@ -1,3 +1,8 @@
+import { DistrictAmbience, readAmbiencePixels } from '../../../../core/scenes/district/ambience/district-ambience';
+import { BOSS_ARENA_AMBIENCE } from '../../../config/boss-arena-ambience.config';
+import { nativeCoverZoneAmbiencePresentation } from '../../zones/zone-ambience-presentation';
+import { lightingAtMinute } from '../../lighting/lighting-clock';
+import type { SheetLoaderService } from '../sheets/sheet-loader.service';
 import type { GameObjects, Scene } from 'phaser';
 import { mountPagedZoneAnimation } from '../../zones/zone-paged-animation';
 import { liveZoneAnimation } from '../../zones/live-zone-animation';
@@ -24,8 +29,15 @@ export function bossArenaRoom(arena: BossArena): { x: number; y: number; width: 
     };
 }
 
+export interface BossArenaBackdropDependencies {
+    sheets: Pick<SheetLoaderService, 'initFromCache' | 'get' | 'ensureLoaded' | 'frameNames'>;
+}
+
 /** Owns only client-local art. Destroy also cancels a pending load. */
 export class BossArenaBackdrop {
+    private generation = 0;
+    private ambience?: DistrictAmbience;
+    private readonly shutdown = () => this.destroy();
     private sprite?: GameObjects.Sprite;
     private paged?: LiveZoneAnimation;
     private stopMotion?: () => void;
@@ -33,7 +45,12 @@ export class BossArenaBackdrop {
     private destroyed = false;
     private hidden: GameObjects.Image[] = [];
 
-    constructor(private readonly scene: Scene) {}
+    constructor(private readonly scene: Scene, private readonly dependencies: BossArenaBackdropDependencies) {
+        scene.events.once('shutdown', this.shutdown);
+        scene.events.once('destroy', this.shutdown);
+    }
+
+    ambienceDiagnostics() { return this.ambience?.diagnostics(); }
 
     async show(
         dungeonId: string,
@@ -42,42 +59,62 @@ export class BossArenaBackdrop {
         resolveUrl: (key: string) => string,
         reducedMotion: boolean | (() => boolean),
     ): Promise<void> {
+        this.retire();
+        if (this.destroyed) return;
+        const generation = this.generation;
+        const current = () => !this.destroyed && this.generation === generation;
         const slug = BOSS_ARENAS[dungeonId];
         const zone = slug ? ZONE_REGISTRY.find(row => row.slug === slug) : undefined;
         if (!zone) return;
         const room = bossArenaRoom(arena);
+        const metadata = BOSS_ARENA_AMBIENCE[zone.slug];
+        if (!metadata) return;
+        const originalPaintingUrl = resolveUrl(zone.image);
+        const presentation = nativeCoverZoneAmbiencePresentation(metadata.painting, room, -0.5);
+        const crop = presentation.crop!;
         const applyCrop = (target: GameObjects.Sprite) => {
-            const scale = Math.max(1, Math.ceil(Math.max(room.width / target.width, room.height / target.height)));
-            const cropX = Math.floor((target.width - room.width / scale) / 2);
-            const cropY = Math.floor((target.height - room.height / scale) / 2);
-            target.setScale(scale).setPosition(room.x - cropX * scale, room.y - cropY * scale);
-            target.setCrop(cropX, cropY, room.width / scale, room.height / scale);
+            target.setScale(presentation.scale).setPosition(
+                room.x - crop.x * presentation.scale, room.y - crop.y * presentation.scale);
+            target.setCrop(crop.x, crop.y, crop.width, crop.height);
         };
         const paged = zone.frames && 'pages' in zone.frames;
         const key = `boss-arena:${zone.frames && 'sheet' in zone.frames ? zone.frames.sheet : zone.image}`;
         const readMotion = typeof reducedMotion === 'function' ? reducedMotion : () => reducedMotion;
-        if (!await this.load(paged ? { ...zone, frames: undefined } : zone, key, resolveUrl) || this.destroyed) return;
+        if (!await this.load(paged ? { ...zone, frames: undefined } : zone, key, resolveUrl) || !current()) return;
         const sprite = this.scene.add.sprite(0, 0, key, 0).setOrigin(0).setDepth(-1);
         applyCrop(sprite);
         this.sprite = sprite;
+        // Decoration has its own lifetime and failure boundary. Combat waits only
+        // for the existing base-art path, never sidecars, pixels or biome sheets.
+        this.dependencies.sheets.initFromCache(this.scene, ['bg']);
+        this.ambience = new DistrictAmbience(this.scene, {
+            slug: zone.slug, sidecarUrl: metadata.sidecarUrl, biome: zone, presentation,
+        }, {
+            isVisitValid: current, reducedMotion: readMotion,
+            lightingFrame: () => lightingAtMinute(0, { alwaysDaytime: true }),
+        }, {
+            paintingKey: key, painting: metadata.painting,
+            pixels: signal => readAmbiencePixels(originalPaintingUrl, current, signal),
+            sheets: this.dependencies.sheets, alwaysDaytime: () => true,
+        });
         if (zone.frames && 'pages' in zone.frames) {
             const frames = zone.frames;
             this.paged = liveZoneAnimation(this.scene, {
-                reducedMotion: readMotion, isCurrent: () => !this.destroyed,
+                reducedMotion: readMotion, isCurrent: current,
                 load: (signal, current) => mountPagedZoneAnimation(this.scene, frames, resolveUrl, {
                     reducedMotion: false, depth: -1, signal, isCurrent: current, onFrame: applyCrop,
                 }),
                 onLayer: layer => { if (layer) applyCrop(layer.sprite); sprite.setVisible(!layer); },
             });
             await this.paged.ready;
-            if (this.destroyed) return;
+            if (!current()) return;
         } else if (zone.frames && 'sheet' in zone.frames) {
             sprite.anims.create({
                 key, frames: Array.from({ length: zone.frames.count }, (_, frame) => ({ key, frame })),
                 frameRate: zone.frames.fps, repeat: -1,
             });
             const syncMotion = () => {
-                if (this.destroyed) return;
+                if (!current()) return;
                 if (readMotion()) sprite.stop().setFrame(0);
                 else sprite.play(key);
             };
@@ -127,7 +164,17 @@ export class BossArenaBackdrop {
     }
 
     destroy(): void {
+        if (this.destroyed) return;
         this.destroyed = true;
+        this.retire();
+        this.scene.events.off('shutdown', this.shutdown);
+        this.scene.events.off('destroy', this.shutdown);
+    }
+
+    private retire(): void {
+        ++this.generation;
+        this.ambience?.destroy();
+        this.ambience = undefined;
         this.cancelLoad?.();
         this.stopMotion?.();
         this.stopMotion = undefined;

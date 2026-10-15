@@ -32,7 +32,7 @@ function harness(cached = true) {
         }, load: loader,
         add: { sprite: vi.fn(() => sprite) },
     } as unknown as Scene;
-    return { scene, loader, sprite, floor, wall, animated, roots, textures, events, backdrop: new BossArenaBackdrop(scene) };
+    return { scene, loader, sprite, floor, wall, animated, roots, textures, events, backdrop: new BossArenaBackdrop(scene, { sheets: { initFromCache: vi.fn(), get: () => undefined, ensureLoaded: async () => false, frameNames: () => [] } }) };
 }
 
 const arena = buildBossArena();
@@ -120,6 +120,21 @@ describe('boss arena backdrop', () => {
         next.loader.emit('filecomplete-image-boss-arena:feature/zone/mt-blaze.png');
         expect(next.scene.add.sprite).not.toHaveBeenCalled();
         expect(next.loader.eventNames()).toEqual([]);
+    });
+
+    it('fences a replaced pending base-art generation before allocating sprites or hiding tiles', async () => {
+        const h = harness(false);
+        const first = h.backdrop.show('mt-blaze', arena, h.roots, url, false);
+        const replacement = h.backdrop.show('mt-thunder', arena, h.roots, url, false);
+        await first;
+        h.loader.emit('filecomplete-image-boss-arena:feature/zone/mt-blaze.png');
+        expect(h.scene.add.sprite).not.toHaveBeenCalled();
+        h.loader.emit('filecomplete-image-boss-arena:feature/zone/mt-thunder.png');
+        await replacement;
+        expect(h.scene.add.sprite).toHaveBeenCalledOnce();
+        expect(h.sprite.setCrop).toHaveBeenCalledWith(60, 44, 312, 264);
+        h.backdrop.destroy(); h.backdrop.destroy();
+        expect(h.sprite.destroy).toHaveBeenCalledOnce();
     });
 
     it('samples the live choice after sheet loading and responds to both toggle directions', async () => {

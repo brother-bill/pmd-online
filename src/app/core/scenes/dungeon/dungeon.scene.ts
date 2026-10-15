@@ -10719,7 +10719,7 @@ export class DungeonScene extends BaseScene {
             this.dungeonLoader.atlasKey(this.currentMapName),
         );
         this.dungeonRenderer.renderTiles(this.bossArena.tiles);
-        const backdrop = this.bossBackdrop = new BossArenaBackdrop(this);
+        const backdrop = this.bossBackdrop = new BossArenaBackdrop(this, { sheets: this.sheetLoader });
         await backdrop.show(
             def.id,
             this.bossArena,
