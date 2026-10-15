@@ -1836,7 +1836,12 @@
             },
             "wrongness1": {
                 "post": "ESCORT WANTED — Looking for a team to walk me home, down the old road past the Relic. I know the way. I'd just rather not walk it alone these days. — D.",
-                "cancel": "CANCELLED — I remember the road home. But where it stood, there's nothing. Sorry for the trouble. — D."
+                "cancel": "CANCELLED — I remember the road home. But where it stood, there's nothing. Sorry for the trouble. — D.",
+                "talk": "Talk to your partner",
+                "partner": {
+                    "1": "The road is gone, but someone remembers it. Your lost memories aren't all of you.",
+                    "2": "I promised we'd find your past together. I'm keeping that promise."
+                }
             },
             "moltres": {
                 "intro": {

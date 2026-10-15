@@ -322,10 +322,21 @@ at the following reset, unfulfilled.
   had the *chance* to see it, not proof they read it).
 - The cancellation now distinguishes remembering a place from its erasure,
   echoing the hero’s memory problem without claiming their past is erased.
-- **Pending private ticket #2354 (depends on #2009):** the runtime board currently shows only the
-  client’s post/cancellation. A Partner reaction renewing the promise needs
-  an actual owned reading/scene callsite; `.partner` is not a shipped key.
-- Keys: `story.act1.wrongness1.post`, `.cancel`. 2 total.
+- **Optional Partner response (#2354):** the displayed cancellation offers
+  “Talk to your partner” after its existing progression write settles. An
+  explicit click reads the genuine recorded Partner (including benched or
+  evolved forms), closes the board, and opens two portrait lines: the road
+  is gone but remembered; the beach promise to find the hero’s past stands.
+  This is a dialogue-only response, with no reward, choice or extra beat.
+- Rendering, refreshing or normally closing the board never starts it. A
+  per-board request latch and captured scene visit/emitter, account and save
+  generation drop retired reads and handoffs. The deliberate CDK close may
+  destroy the board before its closed event; only that handoff survives.
+  A replacement dialog blocks opening, and retirement closes only this
+  response. The original post → cancellation → gone cadence is unchanged.
+- Keys: `story.act1.wrongness1.post`, `.cancel`, `.talk`, `.partner.1–2`.
+  Five keys in EN/ES/JA. Browser reading/closing proof belongs to the next
+  combined artifact; source checks alone do not claim visual acceptance.
 
 ## A1-9 `lugia` — Surrounded Sea, the act finale (S, new)
 
