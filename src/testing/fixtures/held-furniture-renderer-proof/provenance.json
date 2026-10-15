@@ -1,0 +1,97 @@
+{
+  "status": "Rejected private diagnostic inputs only; not accepted art or live box configuration",
+  "pmd_canonical": "daed1f2055c3d12d38f1df2f7f1bad9a5c2fcce9",
+  "diagnostic_source": "3c9a467302f800cca25159de3f06ca1ab8666bfc",
+  "native_pixel_analysis": {
+    "untrimmed_size": [
+      48,
+      28
+    ],
+    "cropped_size": [
+      48,
+      18
+    ],
+    "fully_transparent_top_rows": 10,
+    "remaining_pixels_identical": true
+  },
+  "comparison_confound": {
+    "old_cut_top": 13.5,
+    "old_display_height": 19,
+    "old_standing_front_height": 5.5,
+    "cropped_cut_top": 7,
+    "cropped_display_height": 12.214285714285714,
+    "cropped_standing_front_height": 5.2142857142857135,
+    "conclusion": "Earlier comparison changed inferred cut and standing geometry, so it does not isolate a UV-only cause."
+  },
+  "live_dining": {
+    "sheet": "Dining_Table_Front.None",
+    "display": [
+      32,
+      19
+    ],
+    "footprint": [
+      2,
+      1
+    ],
+    "rotations": 1,
+    "boxTop": null,
+    "kind": "card; diagnostic box parameters were temporary lookup inputs"
+  },
+  "renderer_blobs": {
+    "src/app/features/home-3d/home-3d-box.ts": {
+      "diagnostic_blob": "09b9e54dac4236965969505570683806d0770905",
+      "canonical_blob": "09b9e54dac4236965969505570683806d0770905",
+      "same_file": true
+    },
+    "src/app/features/home-3d/home-3d-layout.ts": {
+      "diagnostic_blob": "60a71e2fadd5600115d2989e264a33883ef1d803",
+      "canonical_blob": "60a71e2fadd5600115d2989e264a33883ef1d803",
+      "same_file": true
+    },
+    "src/app/features/home-3d/home-3d-art.ts": {
+      "diagnostic_blob": "9e21592c61f6bc198d71d212eae119e9af0547b1",
+      "canonical_blob": "9e21592c61f6bc198d71d212eae119e9af0547b1",
+      "same_file": true
+    },
+    "src/app/features/home-3d/home-3d-room.ts": {
+      "diagnostic_blob": "4070ea7bcfa5308c1ceb579e73851dd60b4310b3",
+      "canonical_blob": "f8c77edb83df00cc43aac30a4d6910eca8fea61c",
+      "same_file": false
+    }
+  },
+  "not_authorized": [
+    "art adoption",
+    "new generation",
+    "registry changes",
+    "CDN publication",
+    "deployment"
+  ],
+  "fixtures": [
+    {
+      "file": "dining-cropped-rejected.json",
+      "bytes": 4893,
+      "sha256": "56a8244e9bf84ce1765cf770ada60d050caa27c51d26e9a3e52579dbc8382d69"
+    },
+    {
+      "file": "dining-cropped-rejected.png",
+      "bytes": 569,
+      "sha256": "78613a5eefe7486424302b8d8cf7b0dc4066f20588aa51a48af3e4b36ebefab5"
+    },
+    {
+      "file": "dining-untrimmed.json",
+      "bytes": 7453,
+      "sha256": "caa42876f3828c12cbeb11dab0e7f9d74164162ae18710164bbf38a22cc1be5f"
+    },
+    {
+      "file": "dining-untrimmed.png",
+      "bytes": 578,
+      "sha256": "b6e7400ca735094ac5836a55c5083c874bc10353cc79329127d74a58ef8a46d3"
+    },
+    {
+      "file": "retained-crop-experiment.json",
+      "bytes": 1656,
+      "sha256": "ae43eba5ef62c0067c3184fe0fe425af5c939ed67a786da4e0d917310b8e35be"
+    }
+  ],
+  "inventory_note": "All fixture paths are relative to this directory; provenance excludes its own hash. PNGs and decoded RGBA are rejected diagnostic evidence, never production art."
+}
