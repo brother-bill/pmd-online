@@ -10,6 +10,7 @@ import type { BossArenaBackdropObservation } from '../../../shared/lib/dungeon/b
 import type { BossEncounterState } from '../../scenes/dungeon/boss-cutscene';
 import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
 import { StadiumSpriteDiagnostics, evictStadiumTestSprites } from './stadium-sprite-diagnostics';
+import { liveZoneWaterTextures, observeZoneWater } from './zone-water-observation';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import type { ResetLifecycleOwner } from './reset-lifecycle-diagnostics';
 import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
@@ -1649,6 +1650,12 @@ export class TestApiService {
                 clearWaterProposal();
                 return true;
             },
+            /** Copied water/painting/lighting facts for the live zone; null anywhere else. */
+            zoneAmbience: () => (isDevMode() || environment.debugHooks)
+                ? observeZoneWater(this.scenes.getCurrentScene()) : null,
+            /** Whether earlier water atlases are still registered — the leave/re-entry release proof. */
+            zoneWaterTexturesLive: (keys: readonly string[]) => (isDevMode() || environment.debugHooks)
+                ? liveZoneWaterTextures(this.scenes.getCurrentScene()?.game, keys) : null,
             /** Enter a registry zone; production admin hooks do not open this gate. */
             enterZone: async (slug: string) => {
                 if (!isDevMode() && !environment.debugHooks) return false;
