@@ -1,3 +1,6 @@
+import type { DatabaseService } from '../database/database.service';
+import { signal } from '@angular/core';
+import { makeDb } from '../../../../testing/fake-save-db';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { StoryStateService } from './story-state.service';
@@ -170,5 +173,62 @@ describe('StoryStateService.cast()', () => {
     it('is null with an empty roster', async () => {
         const { story } = setup([]);
         expect(await story.cast()).toBeNull();
+    });
+});
+
+describe('owned NPC choice persistence', () => {
+    it('rechecks ownership inside the actual queued profile mutation', async () => {
+        const { service: rawDb, collections } = makeDb();
+        const db: DatabaseService = rawDb;
+        const save: SaveService = Object.assign(Object.create(SaveService.prototype),
+            { db, profileWrites: Promise.resolve() });
+        const story: StoryStateService = Object.assign(Object.create(StoryStateService.prototype),
+            { save, _revision: signal(0) });
+        let release!: () => void;
+        await save.getProfile();
+        let entered!: () => void;
+        const started = new Promise<void>(resolve => { entered = resolve; });
+        const held = new Promise<void>(resolve => { release = resolve; });
+        const upsert = collections.pmdProfile.upsert.bind(collections.pmdProfile);
+        vi.spyOn(collections.pmdProfile, 'upsert').mockImplementation(async row => {
+            entered(); await held; return upsert(row);
+        });
+        const blocker = save.updateProfile({ money: 42 });
+        await started;
+        let current = true;
+        const answer = story.setChoiceOwned('square-anthony-name', 'yes', () => current);
+        current = false; release(); await blocker;
+        expect(await answer).toBe(false);
+        expect(collections.pmdProfile.rows.get('main')?.['story']).toBeUndefined();
+        expect((Reflect.get(story, '_revision') as () => number)()).toBe(0);
+    });
+
+    it('drops a queued old answer after actual save replacement and retains legacy choices', async () => {
+        const { service: rawDb, collections } = makeDb();
+        const db: DatabaseService = rawDb;
+        const save: SaveService = Object.assign(Object.create(SaveService.prototype),
+            { db, profileWrites: Promise.resolve() });
+        const story: StoryStateService = Object.assign(Object.create(StoryStateService.prototype),
+            { save, _revision: signal(0) });
+        await story.setChoice('awakening-anthony', 'yes');
+        const generation = db.saveGeneration;
+        let release!: () => void; let started!: () => void;
+        const entered = new Promise<void>(resolve => { started = resolve; });
+        const held = new Promise<void>(resolve => { release = resolve; });
+        const blocker = db.withSaveMutation(generation, () => true, async () => { started(); await held; });
+        await entered;
+        const answer = db.withSaveMutation(generation, () => true,
+            owned => story.setChoiceOwned('square-anthony-name', 'yes', owned));
+        const replacement = db.replaceSave(async () => { collections.pmdProfile.rows.clear(); });
+        release(); await blocker; await replacement;
+        expect(await answer).toBeNull();
+        expect(await story.getChoice('square-anthony-name')).toBeNull();
+        await story.setChoice('awakening-anthony', 'yes');
+        expect(await story.setChoiceOwned('square-anthony-name', 'no', () => true)).toBe(true);
+        expect(await story.getChoice('awakening-anthony')).toBe('yes');
+        expect(await story.getChoice('square-anthony-name')).toBe('no');
+        await story.resetStory('act1');
+        expect(await story.getChoice('awakening-anthony')).toBeNull();
+        expect(await story.getChoice('square-anthony-name')).toBeNull();
     });
 });

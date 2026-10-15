@@ -540,7 +540,7 @@ for (const { key } of CONFIG_KEYS) {
 }
 // Choice prompts → their `-opt` option-label subtrees (doc 14 §4):
 const CHOICE_OPTIONS: Record<string, string[]> = {
-    'story.act1.awakening.anthony': ['yes', 'no'],
+    'story.square.townsfolk.anthony-hater.1': ['no', 'yes'],
     'story.act1.bell.5': ['ask', 'wait', 'sit-closer'],
     'story.act1.bidoof.savings': ['take', 'refuse'],
 };
