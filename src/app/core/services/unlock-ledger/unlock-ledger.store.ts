@@ -146,8 +146,9 @@ export class UnlockLedgerStore {
         kind: UnlockKind,
         unlockId: string,
         snapshot: UnlockPrereqSnapshot,
-        options: { occurredAt?: string } = {},
+        options: { occurredAt?: string; isActive?: () => boolean } = {},
     ): Promise<void> {
+        if (options.isActive?.() === false) return;
         const row: PmdUnlockLedgerRow = {
             id: newEventId(),
             kind,
@@ -165,6 +166,9 @@ export class UnlockLedgerStore {
         // here, and a thrown (or never-settling) one inside `awardRp` is not.
         await this.budgeted(async () => {
             const collections = await this.db.collections();
+            // Budget expiry can release the caller while preparation still
+            // runs. A retired owner must not append a false grant later.
+            if (options.isActive?.() === false) return;
             await collections.pmdUnlockLedger.insert(row);
         }, undefined);
     }

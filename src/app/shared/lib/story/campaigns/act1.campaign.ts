@@ -43,7 +43,8 @@ export const ACT1_CAMPAIGN = defineCampaign({
         },
         {
             id: 'act1.tutorial',
-            requires: { kind: 'beat', beat: 'home.arrival' },
+            // The plea follows the beach; the rescue earns the home handoff.
+            requires: { kind: 'beat', beat: 'act1.awakening' },
             home: { kind: 'hub' },
             patience: 0,
             priority: 95,

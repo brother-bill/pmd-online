@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { SaveService } from '../save/save.service';
+import { DatabaseService } from '../database/database.service';
 import { SyncService } from '../sync/sync.service';
 import {
     HOME_TIERS,
@@ -46,6 +47,7 @@ export interface DeedOffer {
 @Injectable({ providedIn: 'root' })
 export class HomeDeedsService {
     private readonly save = inject(SaveService);
+    private readonly db = inject(DatabaseService);
     private readonly sync = inject(SyncService);
     private readonly story = inject(StoryStateService);
     private readonly unlockLedger = inject(UnlockLedgerStore);
@@ -88,10 +90,19 @@ export class HomeDeedsService {
     }
 
     /** Tutorial reward handoff: grant the tent and open the existing road gate. */
-    async grantTutorialPlot(): Promise<void> {
-        await this.grantPlot();
-        await this.story.markBeat(PLOT_GRANT_BEAT);
-        this.sync.markDirty();
+    async grantTutorialPlot(isActive: () => boolean = () => true): Promise<void> {
+        const generation = this.db.saveGeneration;
+        const alive = () => this.db.saveGeneration === generation && isActive();
+        if (!alive()) return;
+        const home = await this.save.getHomeIfOwned(alive);
+        if (!home || !alive()) return;
+        // A reset/restore can retire the visit before any grant write starts.
+        await this.db.withSaveMutation(generation, alive, async owned => {
+            await this.grantPlot(owned);
+            if (!owned()) return;
+            await this.story.markBeat(PLOT_GRANT_BEAT, owned);
+            if (owned()) this.sync.markDirty();
+        });
     }
 
     /**
@@ -110,15 +121,21 @@ export class HomeDeedsService {
      * no tier 0 behind it — which is exactly what `home-tier-skipped` is for,
      * and it would be wrong every single time.
      */
-    async grantPlot(): Promise<void> {
-        // A resumed tutorial or a legacy beat must never downgrade a bought home.
-        if ((await this.save.getHome()).tier !== undefined) return;
-        await this.unlockLedger.record(
-            'home-tier',
-            '0',
-            await this.unlockLedger.snapshot(await this.save.getProfile()),
-        );
-        await this.save.updateHome({ tier: 0, visibility: 'private' });
+    async grantPlot(isActive?: () => boolean): Promise<void> {
+        const owned = isActive ?? (() => true);
+        if (!owned()) return;
+        // Recheck after preparation, and again inside the actual queued writer.
+        const home = isActive ? await this.save.getHomeIfOwned(owned) : await this.save.getHome();
+        if (!home || !owned() || home.tier !== undefined) return;
+        const profile = await this.save.getProfile();
+        if (!owned()) return;
+        const snapshot = await this.unlockLedger.snapshot(profile);
+        if (!owned()) return;
+        await this.unlockLedger.record('home-tier', '0', snapshot, { isActive: owned });
+        if (!owned()) return;
+        const patch = { tier: 0, visibility: 'private' as const };
+        if (isActive) await this.save.updateHomeIfOwned(patch, owned, current => current.tier === undefined);
+        else await this.save.updateHome(patch);
     }
 
     /**

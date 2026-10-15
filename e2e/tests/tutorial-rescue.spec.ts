@@ -1,5 +1,5 @@
 import { test, expect } from '../helpers/fixtures';
-import { HUB_ENTRY_BEATS, enterRoad, waitForFloor } from '../helpers/boot';
+import { HUB_ENTRY_BEATS, assetsReachable, openApp, enterRoad, waitForFloor } from '../helpers/boot';
 import { takeTurn } from '../helpers/dungeon-turn';
 import { nextFrame, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { TUTORIAL_REWARD } from '../../src/app/shared/config/tutorial.config';
@@ -97,12 +97,35 @@ async function towardStairs(page: Page): Promise<string | null> {
     });
 }
 
+// COLD BOOT: only the real quiz/Partner writes prepare this save. No story
+// beats manufacture a home or bypass the virgin beach-to-plea eligibility.
+test('the virgin beach hands straight to the lost-child plea before any home welcome', async ({ page }) => {
+    await openApp(page);
+    test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        await api.completeQuiz('Docile', 'Charmander');
+        await api.recruitPartner('Pikachu');
+    });
+    await page.getByRole('option', { name: /^play$/i }).press('Enter');
+    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene');
+    await expect(page.locator('app-story-text-dialog')).toBeVisible();
+    const go = page.getByRole('button', { name: "Let's go.", exact: true });
+    for (let line = 0; line < 20 && !(await go.isVisible()); line++) await advanceReadyLine(page);
+    await expect(go).toBeVisible();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('HubWorldScene');
+    const record = await page.evaluate(async () => (window as any).__pmdTestApi.getStoryRecord());
+    expect(record.beats['spine.act1.awakening']).toBe(true);
+    for (const beat of ['act1.tutorial', 'home.arrival', 'square.plot']) expect(record.beats[`spine.${beat}`]).not.toBe(true);
+});
+
 test('the solo plea rescues the child and pays the tutorial reward on return', async ({ game }) => {
     await game.skipWithoutAssets();
     const page = game.page;
     const journalRead = { value: false };
     // Reset has no Partner, so the plea stays due until we return with one.
-    await game.reset({ beats: [...HUB_ENTRY_BEATS.filter(beat => String(beat) !== 'act1.tutorial'), 'home.arrival'] });
+    await game.reset({ beats: HUB_ENTRY_BEATS.filter(beat =>
+        !['act1.tutorial', 'home.arrival', 'square.plot'].includes(String(beat))) });
     await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));
     const before = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
     await enterRoad(page, 'south', 'DistrictSouthScene');
@@ -199,4 +222,21 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
             .reduce((total: number, row: { qty: number }) => total + row.qty, 0);
         expect(qty).toBe(material.qty);
     }
+    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
+    await expect(dialog).toBeVisible();
+    // This is the real staged welcome, not a stamped home.arrival fixture.
+    for (let line = 0; line < 8; line++) {
+        const welcomed = await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.home.arrival']);
+        if (welcomed) break;
+        await advanceReadyLine(page);
+    }
+    await expect.poll(() => page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.home.arrival'])).toBe(true);
+    await waitForPlayerControl(page);
+    // Reload takes the same owned home without repeating intro or tutorial.
+    await openApp(page);
+    await page.getByRole('option', { name: /^play$/i }).press('Enter');
+    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+    await waitForPlayerControl(page);
+    await expect(dialog).toBeHidden();
 });

@@ -322,3 +322,22 @@ describe('UnlockLedgerStore queue drain', () => {
         expect(await store.queued()).toEqual([]);
     });
 });
+
+describe('captured tutorial grant ledger ownership', () => {
+    it('does not insert a grant whose owner retired while real collections were pending', async () => {
+        const { store, fake } = build();
+        const snapshot = await store.snapshot(profile());
+        let finish!: () => void; let started!: () => void;
+        const held = new Promise<void>(resolve => { finish = resolve; });
+        const entered = new Promise<void>(resolve => { started = resolve; });
+        const collections = fake.service.collections.bind(fake.service);
+        vi.spyOn(fake.service, 'collections').mockImplementationOnce(async () => { started(); await held; return collections(); });
+        let alive = true;
+        const record = store.record('home-tier', '0', snapshot, { isActive: () => alive });
+        await entered; alive = false; finish(); await record;
+        expect(fake.collections.pmdUnlockLedger.rows).toEqual([]);
+        await store.record('home-tier', '0', snapshot);
+        expect(fake.collections.pmdUnlockLedger.rows).toHaveLength(1);
+        expect(fake.collections.pmdUnlockLedger.rows[0]).toMatchObject({ kind: 'home-tier', unlockId: '0', status: 'queued' });
+    });
+});
