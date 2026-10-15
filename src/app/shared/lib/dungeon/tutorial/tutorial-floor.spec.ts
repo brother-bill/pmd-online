@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict';
 import { describe, expect, it, vi } from 'vitest';
 import { FloorLayout, HiddenStairsType, TerrainType, Tile } from '../../dungeon-mystery';
 import { DungeonGenerator } from '../dungeon-generator/dungeon-generator';
@@ -62,7 +63,9 @@ describe('tutorial floor post-pass', () => {
             })();
             expect(planTutorialFloor(tiles, spawn, stairs, seed, recipe), `seed ${seed}`).toEqual(plan);
             valid(plan, tiles, spawn, stairs);
-            expect(tiles).toEqual(before);
+            // Compare every nested tile field without Vitest's expensive recursive matcher.
+            // Strict equality also catches added undefined fields and sparse-array changes.
+            deepStrictEqual(tiles, before, `seed ${seed}: tutorial planning mutated the generated floor`);
             // PIGO flags one item even at density zero; clear it before authoring loot.
             const state = new DungeonStateManager();
             expect(rng).not.toHaveBeenCalled();
