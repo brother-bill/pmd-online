@@ -2,8 +2,10 @@
 
 ## Source implementation — job 2928
 
-All six recommendations were approved on 2026-10-13; no owner decision is
-pending. The source implementation supersedes the historical research below.
+All six recommended approaches were approved on 2026-10-13; those decisions
+are settled. The source implementation supersedes the historical research below.
+Future external messages still require approval of their exact destination and
+text under the owner's 2026-10-14 communication safeguard.
 Published PR851 history is preserved: merged `origin/main` at
 `d9dfa0c93a4d1958fa0cc78fbe877f4c677bc713`, retaining its newer zone,
 painting and audio provenance alongside the researched DumpAsset caveat.
@@ -39,24 +41,37 @@ The three recovery snapshots contain only already-retained app gitlinks.
   SilverDeoxys563 terms and the remaining third-party/per-file boundaries.
   This supersedes the pending-clarification status; no contact from this
   reconciliation task.
-- Keep the tested repository-relative stamp helper for the operator's
-  external pipeline and live CDN writes. Prepare one coordinated history
-  scrub after source changes land; see `../reference/history-scrub/README.md`.
+- The operator installed the repository-relative stamp helper at the actual
+  `ingest.sh` staging publication point. The live CDN stamp was normalized to
+  `root: "."`; a read-only check on 2026-10-14 confirmed it. The local
+  baseline keeps its absolute root. One coordinated history scrub remains
+  unfinished; see `../reference/history-scrub/README.md`.
 
-### Remaining wiring outside this dispatch's exact lease
+### Operator reconciliation — 2026-10-14
 
-The credits generator's actual target is
-`src/app/shared/lib/credits/credits.generated.ts`; this dispatch leases
-`src/app/shared/config/credits.generated.ts`, which does not exist. The
-runtime file was preserved through the main merge but cannot be edited in
-this lane. `../reference/asset-pipeline/credits-generated.patch` is the exact
-generator output for the final notices. It must be applied (or regenerated)
-before combined validation. `validate:credits` currently fails on that drift.
-The wiki's source list also still names the removed font in
-`src/app/features/wiki/wiki.content.ts`, outside this lane; its exact
-`wiki-font-reference.patch` is beside the credits patch and passes apply-check.
+PR851 landed as `bbebe05bf0e02a47c70487274aa22ff02780946c`, including the
+actual generated credits at `src/app/shared/lib/credits/credits.generated.ts`
+and the Pixel Operator citation in `src/app/features/wiki/wiki.content.ts`.
+Job 2928 originally leased the nonexistent `src/app/shared/config/credits.generated.ts`
+path; the operator corrected the real source before merge, validated generated
+credits, and removed the obsolete credits/wiki patch files. These are completed
+source changes, not outstanding patch-application instructions.
 
-### Validation
+PR907 (`29613916a4a3d37b3d084f06dcf13759ab350fff`) recorded
+[Audino's dated clarification](https://github.com/audinowho/PMDODump/issues/560#issuecomment-6160797871)
+in the attribution and release documentation. Preserve its separate Audino,
+SpriteCollab and SilverDeoxys563 terms; it assigns no blanket rights to unrelated
+game art or music and does not specify a version for Audino's own CC-BY-NC grant.
+
+The coordinated history scrub and retained-reference cleanup remain operator
+work after the final combined gate and a drained fleet/merge-publication freeze.
+Keep private backups, prove the rewritten main tree is unchanged, repair the
+superproject pointer normally, and verify clone recovery. GitHub Support
+submission requires the owner's approval of the exact destination and text;
+no Audino reply or acknowledgement is authorized. The owner's deployment and
+shared-metadata publication hold remains in force.
+
+### Historical worker validation — job 2928
 
 - Focused run: 58 files / 1,279 tests passed; the scale spec initially had
   a malformed assertion loop, corrected and rerun: 179 tests passed. Total
@@ -73,15 +88,19 @@ The wiki's source list also still names the removed font in
 - Python pipeline helper: 4 unittest cases passed.
 - `pnpm run validate:credits`: FAILED, expected stale unleased runtime target;
   `git apply --check docs/reference/asset-pipeline/credits-generated.patch`
-  passed. This is a release blocker until the generated patch is applied.
+  passed in that worker snapshot. The operator corrected the real generated
+  source before PR851 merged; this historical failure is resolved.
 - `git diff --check`: passed. Full Angular units/build and browser
 layout verification remain the operator's combined-batch gates. The existing
 desktop/phone browser probes now explicitly require the Pixel Operator file
 to load before measuring layout; they were not run in this fleet worker.
 
 Checked final font/layout input fingerprint (SHA-256 over ordered path, NUL,
-bytes, NUL for the font, styles, config/spec, metrics helper and browser probe):
-`41e8eb8821c6fabe3cbaf2b309f1b2cb4201249e901fd65346500bfd579c9766`. No source inputs changed after these checks.
+bytes, NUL for the font, styles, config/spec, metrics helper and browser probe
+in the worker snapshot):
+`41e8eb8821c6fabe3cbaf2b309f1b2cb4201249e901fd65346500bfd579c9766`.
+No source inputs changed within that worker snapshot after these checks; later
+operator fixes and combined-tree validation have their own evidence.
 
 ## Historical pre-approval evidence
 

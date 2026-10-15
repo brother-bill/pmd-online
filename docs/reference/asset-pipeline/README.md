@@ -1,24 +1,28 @@
 # Asset-pipeline changes kept in this repo
 
 The asset pipeline lives outside this repository, at `~/pokemon-assets/pipeline/`
-on the operator's machine (`docs/asset-pipeline.md`). A fix for it is kept
-here until the operator copies it across, like `../restaurant-art/pipeline/*.patch`.
+on the operator's machine (`docs/asset-pipeline.md`). The approved provenance
+stamp normalization is installed there; this directory preserves the helper
+and its installation procedure.
 
 ## `repo_relative.py`: the CDN stamp without the operator's home path
 
-`assets.tahatime.com/meta/versions.lock.json` serves `"root"` as the absolute
-path of the operator's pipeline checkout, and that path names a home folder.
+The 2026-10-13 scan found an absolute operator path in the served stamp.
+The operator installed the `ingest.sh` staging filter and corrected
+`assets.tahatime.com/meta/versions.lock.json`; a read-only check on 2026-10-14
+confirmed `"root": "."`. The local pipeline baseline remains unchanged.
 The game's own copy (`public/asset-attribution/versions.lock.json`) has
 written `root` as `"."` since 2026-10-12, through `scripts/assets/repo-relative.ts`.
 `repo_relative.py` is that function ported to Python. It is applied to the
-copy that gets uploaded, so the next upload drops the path.
+staging copy that gets uploaded, so subsequent ingests preserve the normalized
+public root. This installation and the live correction are complete.
 
 Fed the live stamp of 2026-10-13, it writes output byte-identical to the
 committed `public/asset-attribution/versions.lock.json`. The tests run with
 `python3 -m unittest discover -s docs/reference/asset-pipeline` and need no
 dependencies.
 
-### Installing it (operator)
+### Completed installation (operator reference)
 
 1. Copy `repo_relative.py` to `~/pokemon-assets/pipeline/bin/`.
 2. In `pipeline/bin/ingest.sh`, replace the provenance-stamp copy under
@@ -41,9 +45,10 @@ A raised `ValueError: Absolute path outside the stamp root at $.…` means a
 new field in the stamp carries a path from outside the checkout. Fix that
 field. Do not loosen the check.
 
-### Fixing the live file without waiting for an upload
+### Historical one-off live correction (completed)
 
-The served stamp can be corrected now, without regenerating any assets:
+The served stamp has been corrected. This recipe remains as operator
+reference for a future approved maintenance window:
 
 ```bash
 cd ~/pokemon-assets
@@ -52,7 +57,8 @@ python3 pipeline/bin/repo_relative.py < pipeline/versions.lock.json > /tmp/versi
 # then purge that URL from the zone's cache
 ```
 
-This is a write to the production bucket, so it happens only on the owner's go-ahead.
+Production bucket writes remain subject to the owner's deployment/publication
+hold. No repeat write is part of this completed correction.
 
 ## Source font wiring
 
