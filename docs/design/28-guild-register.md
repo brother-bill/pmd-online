@@ -282,6 +282,11 @@ the *inputs* to a fight honest; it does not arbitrate the fight. Together
 with "no ranked mode" (doc 19 §5.1) that is a fair game between friends and
 a pointless game for a cheater, which is the design goal.
 
+> **Gap found 2026-10-15 (doc 62).** As specified above the attestation is a
+> bearer document: it names an account, not the peer presenting it, so a
+> copy verifies from any other peer. Doc 62 binds it to a device key and a
+> per-lobby seat proof, and splits the backend and client work into lanes.
+
 ---
 
 ## §6 The roster cap: 1,000
