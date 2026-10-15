@@ -197,11 +197,6 @@ import { getPMDSpriteInfo } from '../../../lib/pokemon-data';
                 height: 21px;
             }
 
-            .twitch-button:focus-visible {
-                outline: 2px solid var(--pmd-gold);
-                outline-offset: 2px;
-            }
-
             .action {
                 padding: 8px 14px;
             }
