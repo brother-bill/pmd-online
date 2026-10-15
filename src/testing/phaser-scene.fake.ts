@@ -498,6 +498,13 @@ export function fakePhaserScene(
             },
         },
         events: {
+            once: (event: string, fn: () => void) => {
+                const once = () => {
+                    scene.events.off(event, once);
+                    fn();
+                };
+                scene.events.on(event, once);
+            },
             on: (event: string, fn: () => void) => {
                 sceneEvents.set(event, [...(sceneEvents.get(event) ?? []), fn]);
             },

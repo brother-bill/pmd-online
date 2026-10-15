@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasLiveAnimationFrames } from './animation-lifetime';
+import { hasLiveAnimationFrames, hasLiveTextureFrame } from './animation-lifetime';
 
 /** Phaser keeps the Frame object, but destroy() nulls its data and source. */
 function frame() {
@@ -29,4 +29,14 @@ describe('animation frame lifetime', () => {
         expect(hasLiveAnimationFrames({ frames: [] })).toBe(false);
         expect(hasLiveAnimationFrames({ frames: [{ frame: null }] })).toBe(false);
     });
+});
+
+
+it('checks selected frames without relying on a texture name', () => {
+    expect(hasLiveTextureFrame({ name: 'Idle-Anim_000_000.png' })).toBe(false);
+    const selected = frame();
+    expect(hasLiveTextureFrame(selected)).toBe(true);
+    selected.destroy();
+    expect(hasLiveTextureFrame(selected)).toBe(false);
+    expect(hasLiveTextureFrame(null)).toBe(false);
 });

@@ -64,7 +64,19 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 - **Scoped runs while iterating, ONE full suite at the end.** `pnpm run
   test:dir <dir>` is plain vitest on `vitest.dir.config.ts`; `ng test
   --include <dir>` is not a cheap scoped run, because the builder type-checks
-  and AOT-compiles the WHOLE spec program before vitest sees a file. Measured
+  and AOT-compiles the WHOLE spec program before vitest sees a file. When a
+  directory-scoped Angular AOT run is needed, carry the full test script's
+  4 GiB heap allowance explicitly:
+
+  ```bash
+  NODE_OPTIONS=--max-old-space-size=4096 pnpm exec ng test --watch=false --include='src/app/features/**/*.spec.ts'
+  ```
+
+  A bare `ng test` does not inherit the heap flag from `pnpm run test` and
+  can exhaust Node's default heap while compiling the spec program. Prefer
+  `pnpm run test:dir <dir>` during iteration; keep the include directory-scoped
+  for Angular AOT checks, since a single-spec include changes the compiler's
+  input and can report misleading template errors (see below). Measured
   2026-10-12 on the fleet box (4-CPU quota):
 
   | scope | `ng test --include` | `test:dir` cold | `test:dir` warm |

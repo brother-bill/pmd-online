@@ -1,5 +1,8 @@
 :host {
     display: block;
+    position: fixed;
+    inset: 0;
+    contain: layout paint;
     height: 100dvh;
     overflow: auto;
     background: #101a28;
@@ -31,7 +34,12 @@ p, li { max-width: 75ch; }
 .intro { font-size: 1.2rem; }
 a { color: var(--pmd-gold); text-decoration: underline; text-underline-offset: 0.2em; }
 a:hover { text-decoration-thickness: 0.15em; }
-:focus { outline: 3px solid var(--pmd-gold); outline-offset: 3px; }
+:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 3px solid var(--pmd-gold); outline-offset: 3px;
+}
+// Fragment destinations stay focusable for reading order, without drawing
+// a control ring around static headings or the whole header.
+:where(h1, h2, header, main)[tabindex="-1"]:focus { outline: none; }
 .layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 2.5rem; }
 nav { align-self: start; position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow: auto; }
 nav h2 { font-size: 1.1rem; }
@@ -66,9 +74,11 @@ footer { border-top: 1px solid #69778b; padding-top: 1rem; }
     :focus { outline-color: Highlight; }
 }
 
-
-// The Journal's declared child region owns all vertical scrolling.
-:host(.journal-embedded) {
+// The Journal's declared child region owns embedded-reader scrolling.
+:host(.journal-embedded), :host-context([data-pmd-scroll-region]) {
+    position: static;
+    inset: auto;
+    contain: none;
     height: auto;
     min-height: 0;
     overflow: visible;
