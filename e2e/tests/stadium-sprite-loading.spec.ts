@@ -127,8 +127,29 @@ async function cleanup(page: Page, barriers: AtlasBarrier[]): Promise<void> {
         if (failed?.status === 'rejected') throw failed.reason;
     } finally {
         await page.evaluate(() => (window as any).__pmdTestApi.stadiumSpritesStop());
-        if (await page.evaluate(() => (window as any).__pmdTestApi.currentScene()) === 'ClubScene') await leave(page);
     }
+}
+
+/** Cleanup releases owned instrumentation; gameplay departure is an assertion in
+ * the successful scenario, not a second navigation that can hide its failure. */
+async function withCleanup(page: Page, barriers: AtlasBarrier[], run: () => Promise<void>): Promise<void> {
+    let failed = false;
+    let primaryError: unknown;
+    try {
+        await run();
+    } catch (error) {
+        failed = true;
+        primaryError = error;
+    }
+    try {
+        await cleanup(page, barriers);
+    } catch (error) {
+        if (!failed) throw error;
+        await test.info().attach('secondary-cleanup-error', {
+            body: String(error), contentType: 'text/plain',
+        }).catch(() => undefined); // Preserve the original even if attachment reporting fails.
+    }
+    if (failed) throw primaryError;
 }
 
 // Real Phaser display objects, camera render lists and CDN loader timing are the
@@ -139,26 +160,27 @@ test.describe('Stadium sprite loading at rendered frames', () => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/north.png']);
         const barrier = new AtlasBarrier(page);
-        try {
+        await withCleanup(page, [barrier], async () => {
             await prepare(page);
             await barrier.install();
             await enter(page);
             await heldFrames(page, barrier);
             await page.keyboard.press('Tab');
-            await expect(page.locator('app-hub-menu')).toBeVisible();
+            await expect(page.locator('app-hub-menu .ground-menu')).toBeVisible();
             await page.keyboard.press('Escape');
-            await expect(page.locator('app-hub-menu')).toBeHidden();
+            await expect(page.locator('app-hub-menu .ground-menu')).toBeHidden();
             await scene(page, 'ClubScene');
             await barrier.finish('release');
             await revealed(page);
-        } finally { await cleanup(page, [barrier]); }
+            await leave(page);
+        });
     });
 
     test('atlas failures never reveal placeholders and the exit remains usable', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/north.png']);
         const barrier = new AtlasBarrier(page);
-        try {
+        await withCleanup(page, [barrier], async () => {
             await prepare(page);
             await barrier.install();
             await enter(page);
@@ -169,7 +191,7 @@ test.describe('Stadium sprite loading at rendered frames', () => {
             expect((await report(page)).actors.filter(actor => actor.name === 'club-peer' || actor.name === 'club-actor-Plusle').every(actor => !actor.visible && !actor.rendered)).toBe(true);
             await leave(page);
             expect((await report(page)).violations).toEqual([]);
-        } finally { await cleanup(page, [barrier]); }
+        });
     });
 
     test('departure and re-entry reject retired actors when the old requests finish late', async ({ game }) => {
@@ -177,7 +199,7 @@ test.describe('Stadium sprite loading at rendered frames', () => {
         await game.skipWithoutAssets(['feature/district/north.png']);
         const old = new AtlasBarrier(page);
         const current = new AtlasBarrier(page);
-        try {
+        await withCleanup(page, [old, current], async () => {
             await prepare(page);
             await old.install();
             await enter(page);
@@ -199,6 +221,6 @@ test.describe('Stadium sprite loading at rendered frames', () => {
             await nextFrame(page);
             expect((await report(page)).actors).toEqual([]);
             expect((await report(page)).violations).toEqual([]);
-        } finally { await cleanup(page, [old, current]); }
+        });
     });
 });
