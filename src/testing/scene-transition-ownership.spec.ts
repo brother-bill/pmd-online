@@ -1,3 +1,4 @@
+import { fakeDatabaseService } from '../app/core/services/database/database.testing';
 import { describe, expect, it, vi } from 'vitest';
 import Phaser from 'phaser';
 vi.mock('phaser', async () => (await import('./phaser.mock')).phaserModuleMock());
@@ -93,6 +94,9 @@ describe('district asset visit ownership', () => {
         });
         const scene = Object.assign(Object.create(DistrictScene.prototype), {
             events: new Phaser.Events.EventEmitter(), load, queueDistrictAssets: vi.fn(),
+            interactionDb: fakeDatabaseService().service,
+            interactionAuth: { accountVersion: 0, isSignedIn: () => false },
+            skipRecovery: { recoverPending: vi.fn(async () => true) },
             // This loader-only fixture queues no map JSON. Inspect the actual
             // empty cache after completion rather than fabricating support readiness.
             cache: { tilemap: { get: vi.fn(() => undefined) } },

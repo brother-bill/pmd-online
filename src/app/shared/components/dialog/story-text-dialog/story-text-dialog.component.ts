@@ -325,7 +325,6 @@ const EMOTION_ALIASES: Record<string, string[]> = {
         `
             .tutorial-skip-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
             .tutorial-pad-hint { font-size: 10px; line-height: 1.2; }
-            .tutorial-skip-actions button:focus-visible { outline: 2px solid var(--pmd-gold); outline-offset: 2px; }
 
             .party-announcement {
                 position: absolute;

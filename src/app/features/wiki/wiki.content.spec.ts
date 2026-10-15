@@ -442,15 +442,24 @@ describe('player wiki, the 2026-10-13 refresh', () => {
         const source = readFileSync(
             join(cwd(), 'src/app/shared/components/overlays/hub-menu/hub-menu.component.ts'), 'utf-8',
         );
-        const rows = /const MAIN_ROWS = \[([^\]]+)\]/.exec(source)?.[1]
-            .split(',').map(row => row.trim().replace(/'/g, '')).filter(Boolean);
+        // Read the initializer, allowing a readonly type annotation before
+        // it. Type brackets are not the menu's value; row labels are strings.
+        const initializer = /const\s+MAIN_ROWS\s*(?::[^=]+)?=\s*\[([^\]]+)\]/.exec(source)?.[1];
+        expect(initializer, 'MAIN_ROWS moved — re-read the menu section').toBeDefined();
+        const rows = [...(initializer ?? '').matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1]);
         const label: Record<string, string> = {
             bag: 'story.hub_menu.bag', moves: 'story.hub_menu.moves', team: 'story.hub_menu.team',
             coop: 'story.party.status.open', zosma: 'story.zosma.menu', logs: 'story.hub_menu.logs',
             journal: 'story.hub_menu.journal', settings: 'story.hub_menu.settings',
         };
-        expect(rows, 'MAIN_ROWS moved — re-read the menu section').toBeDefined();
-        expect(HUB_MENU_ROWS).toEqual(rows!.map(row => enText(label[row])));
+        // The handbook lists the ordinary town menu. Tutorial skip is an
+        // owner-eligible context action, not a permanent ninth town row.
+        // Prove its real runtime gate before excluding that one known row.
+        expect(rows.filter(row => row === 'skip')).toHaveLength(1);
+        expect(source).toMatch(/key\s*!==\s*['"]skip['"]\s*\|\|\s*this\.tutorialSkip\.eligible\(\)/);
+        const ordinaryRows = rows.filter(row => row !== 'skip');
+        expect(ordinaryRows).toEqual(Object.keys(label));
+        expect(HUB_MENU_ROWS).toEqual(ordinaryRows.map(row => enText(label[row])));
     });
 
     it('splits the rank badges exactly as the ladder does', () => {

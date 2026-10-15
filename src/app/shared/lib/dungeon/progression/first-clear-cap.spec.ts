@@ -270,7 +270,7 @@ describe('first-clear level cap (doc 02 §3.1)', () => {
         it('the scene writes bankedLevel back for the leader and every ally, never stats.level', () => {
             const source = readFileSync(SCENE_SRC, 'utf8');
             const persist =
-                /private\s+async\s+persistLeader\(\)[\s\S]*?\n {4}\}/.exec(source)?.[0] ?? '';
+                /private\s+async\s+persistLeader\([\s\S]*?\n {4}\}/.exec(source)?.[0] ?? '';
 
             expect(persist).not.toBe('');
             expect(persist.match(/level: bankedLevel\(/g)?.length).toBe(2);
