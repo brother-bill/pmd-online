@@ -337,14 +337,15 @@ describe('storage limits in the save (doc 57)', () => {
     });
     it.each(['usable', 'locked', 'spend', 'consume', 'normalize'] as const)('retains pending collapse receipts when %s empties a row', async operation => {
         const receipts = { 'frozen-a': true };
-        const { save } = harness({ storage: [{ itemId: 'oran_berry', qty: operation === 'locked' || operation === 'normalize' ? 0 : 2,
+        const { save, db } = harness({ storage: [{ itemId: 'oran_berry', qty: operation === 'locked' || operation === 'normalize' ? 0 : 2,
             lockedQty: operation === 'locked' ? 2 : 0, collapseReceipts: receipts }] });
         if (operation === 'usable') expect(await save.withdrawFromStorage('oran_berry', 2)).toBe(true);
         else if (operation === 'locked') expect(await save.withdrawLockedFromStorage('oran_berry', 2)).toBe(true);
         else if (operation === 'spend') expect(await save.spendItems([{ itemId: 'oran_berry', qty: 2, from: 'storage' }])).toBe(true);
         else if (operation === 'consume') expect(await save.consumeFromStorage('oran_berry', 2)).toBe(true);
         else await save.normalizeStorageOverflow();
-        expect(await save.getStorage()).toEqual([{ itemId: 'oran_berry', qty: 0, lockedQty: 0, collapseReceipts: receipts }]);
+        expect(await save.getStorage()).toEqual([]);
+        expect(db.collections.pmdStorage.rows[0]).toMatchObject({ itemId: 'oran_berry', qty: 0, collapseReceipts: receipts });
     });
 
 });
