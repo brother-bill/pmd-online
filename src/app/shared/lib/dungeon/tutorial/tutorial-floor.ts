@@ -4,7 +4,9 @@ import { isReachableOnFoot } from '../dungeon-generator/floor-reachability';
 import type { GridPoint } from '../dungeon-generator/floor-reachability';
 import { hash32, mixSeed } from '../rng';
 import { DungeonPathfinder } from '../turn-system/dungeon-pathfinder';
-import { chebyshev } from '../grid-util';
+import { CARDINAL_FIRST_OFFSETS, chebyshev } from '../grid-util';
+
+const CARDINAL_STEPS = CARDINAL_FIRST_OFFSETS.slice(0, 4);
 
 export interface TutorialFloorRecipe {
     items: readonly string[];
@@ -57,11 +59,28 @@ export function planTutorialFloor(
     const key = (pos: GridPoint) => `${pos.x},${pos.y}`;
     const occupied = new Set([key(spawn), key(stairs)]);
     const pathKeys = new Set(path.map(key));
+    // Every placement starts from the same spawn. Visit its ground component
+    // once instead of repeating a whole-floor BFS for each candidate cell.
+    const reachable = new Set([key(spawn)]);
+    const queue: GridPoint[] = [spawn];
+    for (let head = 0; head < queue.length; head++) {
+        const pos = queue[head];
+        for (const delta of CARDINAL_STEPS) {
+            const next = { x: pos.x + delta.x, y: pos.y + delta.y };
+            const nextKey = key(next);
+            if (reachable.has(nextKey) || !ground(next)) continue;
+            reachable.add(nextKey);
+            queue.push(next);
+        }
+    }
     const candidates: GridPoint[] = [];
+    // Keep x-major candidate order: seeded tie-breaking must not depend on
+    // the flood-fill traversal order.
     for (let x = 0; x < tiles.length; x++) {
         for (let y = 0; y < tiles[x].length; y++) {
             const pos = { x, y };
-            if (ground(pos) && !occupied.has(key(pos)) && isReachableOnFoot(tiles, spawn, pos)) {
+            const posKey = key(pos);
+            if (!occupied.has(posKey) && reachable.has(posKey)) {
                 candidates.push(pos);
             }
         }

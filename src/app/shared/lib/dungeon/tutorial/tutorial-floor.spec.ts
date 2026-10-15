@@ -27,6 +27,15 @@ function floor(seed: number) {
     };
 }
 
+function groundRectangle(width: number, height: number): Tile[][] {
+    return Array.from({ length: width }, () => Array.from({ length: height }, () => {
+        const tile = new Tile();
+        tile.terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
+        tile.room_index = 0;
+        return tile;
+    }));
+}
+
 function valid(plan: TutorialFloorPlan, tiles: Tile[][], spawn: GridPoint, stairs: GridPoint) {
     expect(plan.items.map(item => item.itemId)).toEqual(recipe.items);
     expect(plan.enemies.map(({ species, level }) => ({ species, level }))).toEqual(recipe.enemies);
@@ -80,12 +89,7 @@ describe('tutorial floor post-pass', () => {
     });
 
     it('orders the three items at 25%, 60% and 80%, with encounters beside the route and in the stairs room', () => {
-        const tiles = Array.from({ length: 25 }, () => Array.from({ length: 7 }, () => {
-            const tile = new Tile();
-            tile.terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
-            tile.room_index = 0;
-            return tile;
-        }));
+        const tiles = groundRectangle(25, 7);
         const spawn = { x: 0, y: 3 };
         const stairs = { x: 24, y: 3 };
         const plan = planTutorialFloor(tiles, spawn, stairs, 42, recipe);
@@ -94,6 +98,37 @@ describe('tutorial floor post-pass', () => {
         expect(chebyshev(plan.enemies[0].pos, { x: 11, y: 3 })).toBe(1);
         expect(chebyshev(plan.enemies[1].pos, stairs)).toBe(1);
         expect(tiles[plan.enemies[1].pos.x][plan.enemies[1].pos.y].room_index).toBe(0);
+    });
+
+    it('bounds terrain reads when considering the reachable placement cells', () => {
+        const tiles = groundRectangle(25, 7);
+        let terrainReads = 0;
+        for (const column of tiles) for (const tile of column) {
+            Object.defineProperty(tile.terrain_flags, 'terrain_type', {
+                get: () => { terrainReads++; return TerrainType.TERRAIN_NORMAL; },
+            });
+        }
+        const plan = planTutorialFloor(tiles, { x: 0, y: 3 }, { x: 24, y: 3 }, 42, recipe);
+        // Count work, not elapsed time: repeated whole-floor searches exceed
+        // this linear budget even on a fast or otherwise idle test runner.
+        expect(terrainReads).toBeLessThanOrEqual(25 * 7 * 20);
+        valid(plan, tiles, { x: 0, y: 3 }, { x: 24, y: 3 });
+    });
+
+    it('excludes an isolated ground pocket behind water from encounter candidates', () => {
+        const tiles = groundRectangle(9, 3);
+        for (let x = 1; x < 9; x++) for (let y = 1; y < 3; y++) {
+            tiles[x][y].terrain_flags.terrain_type = TerrainType.TERRAIN_WALL;
+        }
+        tiles[4][1].terrain_flags.terrain_type = TerrainType.TERRAIN_SECONDARY;
+        tiles[4][2].terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
+        const spawn = { x: 0, y: 0 };
+        const stairs = { x: 8, y: 0 };
+        const plan = planTutorialFloor(tiles, spawn, stairs, 42, recipe);
+        // The isolated pocket is closer to the first encounter's target
+        // than the reachable side pocket, so a ground-only filter is wrong.
+        expect(plan.enemies[0].pos.x).toBe(0);
+        valid(plan, tiles, spawn, stairs);
     });
 
     it('plans a repaired seeded floor after carveGroundPath connects split rooms', () => {
