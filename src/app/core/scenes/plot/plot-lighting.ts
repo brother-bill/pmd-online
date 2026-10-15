@@ -14,10 +14,25 @@ interface TerrainLighting extends LightingProfile {
 
 /** Inspected against the CDN paintings, 2026-10-03. These are landscapes,
  * not the separately drawn house. Even the cave mouth is not a lit doorway.
- * All seven use the shared local-clock cycle, including cavestop.
+ * All seven use the shared local-clock cycle, including cavestop. The
+ * fourteen home zones are sized to their maps' native px and light nothing
+ * of their own either.
  */
 export const PLOT_LIGHTING: Readonly<Record<TerrainId, TerrainLighting>> = {
     safari: { width: 480, height: 336, openings: [], pools: [], buildingShadows: [] }, // Acacias and dry grassland.
+    'beau-plains': { width: 480, height: 311, openings: [], pools: [], buildingShadows: [] },
+    'darkness-ridge': { width: 456, height: 312, openings: [], pools: [], buildingShadows: [] },
+    'dragon-cave': { width: 456, height: 312, openings: [], pools: [], buildingShadows: [] },
+    'energetic-forest': { width: 480, height: 336, openings: [], pools: [], buildingShadows: [] },
+    'mt-cleft': { width: 480, height: 336, openings: [], pools: [], buildingShadows: [] },
+    'mt-deepgreen': { width: 504, height: 336, openings: [], pools: [], buildingShadows: [] },
+    'mt-discipline': { width: 476, height: 334, openings: [], pools: [], buildingShadows: [] },
+    'overgrown-forest': { width: 480, height: 312, openings: [], pools: [], buildingShadows: [] },
+    'peanut-swamp': { width: 528, height: 336, openings: [], pools: [], buildingShadows: [] },
+    'rub-a-dub-river': { width: 480, height: 336, openings: [], pools: [], buildingShadows: [] },
+    'scorched-plains': { width: 456, height: 336, openings: [], pools: [], buildingShadows: [] },
+    'transform-forest': { width: 460, height: 309, openings: [], pools: [], buildingShadows: [] },
+    'turtleshell-pond': { width: 480, height: 336, openings: [], pools: [], buildingShadows: [] },
     forest: { width: 504, height: 552, openings: [], pools: [], buildingShadows: [] }, // Trees and clearing.
     cliff: { width: 792, height: 528, openings: [], pools: [], buildingShadows: [] }, // Fences and escarpment.
     cavestop: { width: 456, height: 456, openings: [], pools: [], buildingShadows: [] }, // Rock and grass.

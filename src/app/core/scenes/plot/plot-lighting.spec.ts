@@ -1,4 +1,17 @@
 import SAFARI from '../../../../../public/maps/zone-safari.json';
+import BEAU_PLAINS from '../../../../../public/maps/zone-beau-plains.json';
+import DARKNESS_RIDGE from '../../../../../public/maps/zone-darkness-ridge.json';
+import DRAGON_CAVE from '../../../../../public/maps/zone-dragon-cave.json';
+import ENERGETIC_FOREST from '../../../../../public/maps/zone-energetic-forest.json';
+import MT_CLEFT from '../../../../../public/maps/zone-mt-cleft.json';
+import MT_DEEPGREEN from '../../../../../public/maps/zone-mt-deepgreen.json';
+import MT_DISCIPLINE from '../../../../../public/maps/zone-mt-discipline.json';
+import OVERGROWN_FOREST from '../../../../../public/maps/zone-overgrown-forest.json';
+import PEANUT_SWAMP from '../../../../../public/maps/zone-peanut-swamp.json';
+import RUB_A_DUB_RIVER from '../../../../../public/maps/zone-rub-a-dub-river.json';
+import SCORCHED_PLAINS from '../../../../../public/maps/zone-scorched-plains.json';
+import TRANSFORM_FOREST from '../../../../../public/maps/zone-transform-forest.json';
+import TURTLESHELL_POND from '../../../../../public/maps/zone-turtleshell-pond.json';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FOREST from '../../../../../public/maps/forest.json';
 import CLIFF from '../../../../../public/maps/cliff.json';
@@ -26,7 +39,29 @@ import { newYorkTime } from '../../../../testing/civil-time';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
 
-const maps = { safari: SAFARI, forest: FOREST, cliff: CLIFF, cavestop: CAVESTOP, snow: SNOW, canyon: CANYON, spring: SPRING, garden: GARDEN };
+const maps = {
+    safari: SAFARI,
+    'beau-plains': BEAU_PLAINS,
+    'darkness-ridge': DARKNESS_RIDGE,
+    'dragon-cave': DRAGON_CAVE,
+    'energetic-forest': ENERGETIC_FOREST,
+    'mt-cleft': MT_CLEFT,
+    'mt-deepgreen': MT_DEEPGREEN,
+    'mt-discipline': MT_DISCIPLINE,
+    'overgrown-forest': OVERGROWN_FOREST,
+    'peanut-swamp': PEANUT_SWAMP,
+    'rub-a-dub-river': RUB_A_DUB_RIVER,
+    'scorched-plains': SCORCHED_PLAINS,
+    'transform-forest': TRANSFORM_FOREST,
+    'turtleshell-pond': TURTLESHELL_POND,
+    forest: FOREST,
+    cliff: CLIFF,
+    cavestop: CAVESTOP,
+    snow: SNOW,
+    canyon: CANYON,
+    spring: SPRING,
+    garden: GARDEN,
+} satisfies Record<TerrainId, unknown>;
 // Exercise the scene's real lifecycle methods without constructing its Angular services.
 const methods = PlotScene.prototype as unknown as {
     resolveDescriptor(): Promise<DistrictDescriptor>;
