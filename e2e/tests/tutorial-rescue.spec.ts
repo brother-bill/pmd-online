@@ -5,54 +5,8 @@ import { nextFrame, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { TUTORIAL_REWARD } from '../../src/app/shared/config/tutorial.config';
 import { getItemDef } from '../../src/app/shared/config/item-registry';
 import type { Page } from '@playwright/test';
-import { advanceReadyLine } from '../helpers/tutorial-story';
+import { advanceReadyLine, readStory } from '../helpers/tutorial-story';
 
-
-async function readStory(page: Page, journalRead: { value: boolean }): Promise<void> {
-    const box = page.locator('app-story-text-dialog');
-    for (let line = 0; line < 100; line++) {
-        // A turn can queue a coach line before its asynchronous script opens
-        // the dialog. Observe a real rendered frame and its actual input owner.
-        await nextFrame(page);
-        await expect.poll(async () => {
-            if (await box.isVisible()) return true;
-            return page.evaluate(() => {
-                const api = (window as any).__pmdTestApi;
-                const player = api.shopCheckoutDiagnostics()?.scene?.player;
-                return !!player && !player.uiCaptured && api.playerPromptReady() &&
-                    api.dungeonState().phase === 'player';
-            });
-        }).toBe(true);
-        if (!(await box.isVisible())) {
-            await expect(box).toBeHidden();
-            return;
-        }
-        const read = box.getByRole('button', { name: 'Read Journal', exact: true });
-        const advance = box.getByRole('button', { name: 'Continue', exact: true });
-        await expect.poll(async () => await read.isVisible() ||
-            await advance.evaluateAll(nodes => nodes.some(node => node.classList.contains('ready')))).toBe(true);
-        if (await read.isVisible()) {
-            await expect(box.getByRole('button', { name: 'Keep going', exact: true })).toBeVisible();
-            if (journalRead.value) {
-                await box.getByRole('button', { name: 'Keep going', exact: true }).click();
-            } else {
-                const originalUrl = page.url();
-                await read.click();
-                await expect(box).toBeHidden();
-                const journal = page.locator('app-journal-dialog');
-                await expect(journal).toBeVisible();
-                await expect(journal.locator('#recruitment')).toBeInViewport();
-                await expect(journal.getByRole('heading', { name: 'Recruitment & IQ', exact: true })).toBeVisible();
-                expect(page.url()).toBe(originalUrl);
-                expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('DungeonScene');
-                await journal.getByRole('button', { name: 'Close Journal', exact: true }).click();
-                await expect(journal).toBeHidden();
-                journalRead.value = true;
-            }
-        } else await advanceReadyLine(page);
-    }
-    await expect(box).toBeHidden();
-}
 
 /** Recompute from live terrain; walking into a stationary Partner swaps places. */
 async function towardStairs(page: Page): Promise<string | null> {
