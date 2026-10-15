@@ -14,7 +14,7 @@ HSL`40,65,0.5,0.4,0.9`. The yellow-only HSL seed correctly blocks the green clif
 The existing authorMap/mergeObstacles implementation emitted the final native map;
 no new generator or bitmap mask is shipped. The actual existing
 `emit-map-obstacles.ts zone-boulder-cave` reads that authored map and emits its fixture:
-60 rectangle colliders, three stations, one hub trigger.
+61 rectangle colliders, three stations, one hub trigger.
 
 Anchors: spawn(304,328), house(236,320), sign(304,272); hub exit(328,320,8,32).
 Only spawn/house/sign stations exist. The scene's usual exit presentation and
