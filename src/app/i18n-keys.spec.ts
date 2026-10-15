@@ -40,6 +40,7 @@ import { STORY_QUESTS } from './shared/config/story-quests';
 import { STARTER_HOME_THEMES } from './shared/config/starter-home.config';
 import type { BazaarServiceKind } from './shared/config/secret-bazaar.config';
 import type { SwatchSection } from './shared/config/swatch-registry';
+import { HOME_ZONE_IDS } from './shared/config/terrain-registry';
 import { TOWN_FEATURES } from './shared/config/town-features';
 import { PERSONA_LINE_SUFFIXES, YARD_PERSONAS } from './shared/config/yard-personas';
 import { ALLY_TACTICS } from './shared/lib/dungeon/turn-system/ally-tactics';
@@ -362,6 +363,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.home.room.*': one(['main', 'ext', EXTERIOR_ID]),
     // house-registry's starter tents, one per starter line.
     'story.home.house.tent_*.name': one(STARTER_HOME_THEMES),
+    // terrain-registry's HOME_ZONES build their keys from the zone slug.
+    'story.home.terrain.*.name': one(HOME_ZONE_IDS),
+    'story.home.terrain.*.blurb': one(HOME_ZONE_IDS),
     'story.home.garden.species.*': one(FLOWER_SPECIES),
     'story.home.garden.colour.*': one(FLOWER_COLOURS),
     'story.home.visit.visibility.*': one(HOME_VISIBILITIES),

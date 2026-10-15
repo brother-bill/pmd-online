@@ -15,7 +15,7 @@ import {
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { getTownFeature } from '../../../shared/config/town-features';
-import { TERRAINS } from '../../../shared/config/terrain-registry';
+import { CAMPS, HOME_ZONES, TERRAINS } from '../../../shared/config/terrain-registry';
 
 /**
  * Playtest 2026-09-12, the owner's own session: "What is the overgrown
@@ -134,11 +134,17 @@ describe('the west-road plot explains itself (playtest 2026-09-12)', () => {
             }
             expect(lookup('story.home.terrain.pond-elsewhere', locale).length).toBeGreaterThan(10);
         }
-        // Five dry camps and two with water: the pond note is not decoration,
-        // it is the only place a player is told the station moved.
-        expect(TERRAINS.filter(terrain => terrain.water).map(terrain => terrain.id)).toEqual([
+        // Five dry camps and two with water, and three wet homes among the
+        // fourteen: the pond note is not decoration, it is the only place a
+        // player is told the station moved.
+        expect(CAMPS.filter(terrain => terrain.water).map(terrain => terrain.id)).toEqual([
             'canyon',
             'spring',
+        ]);
+        expect(HOME_ZONES.filter(terrain => terrain.water).map(terrain => terrain.id)).toEqual([
+            'peanut-swamp',
+            'rub-a-dub-river',
+            'turtleshell-pond',
         ]);
         expect(lookup('story.home.terrain.pond-elsewhere').toLowerCase()).toContain('landing');
     });

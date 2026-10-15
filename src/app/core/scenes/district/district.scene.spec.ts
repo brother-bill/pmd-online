@@ -4,6 +4,19 @@ import { worldTextRasterOf } from '../../../shared/lib/canvas-text/canvas-text';
 import { vi } from 'vitest';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 import SAFARI from '../../../../../public/maps/zone-safari.json';
+import BEAU_PLAINS from '../../../../../public/maps/zone-beau-plains.json';
+import DARKNESS_RIDGE from '../../../../../public/maps/zone-darkness-ridge.json';
+import DRAGON_CAVE from '../../../../../public/maps/zone-dragon-cave.json';
+import ENERGETIC_FOREST from '../../../../../public/maps/zone-energetic-forest.json';
+import MT_CLEFT from '../../../../../public/maps/zone-mt-cleft.json';
+import MT_DEEPGREEN from '../../../../../public/maps/zone-mt-deepgreen.json';
+import MT_DISCIPLINE from '../../../../../public/maps/zone-mt-discipline.json';
+import OVERGROWN_FOREST from '../../../../../public/maps/zone-overgrown-forest.json';
+import PEANUT_SWAMP from '../../../../../public/maps/zone-peanut-swamp.json';
+import RUB_A_DUB_RIVER from '../../../../../public/maps/zone-rub-a-dub-river.json';
+import SCORCHED_PLAINS from '../../../../../public/maps/zone-scorched-plains.json';
+import TRANSFORM_FOREST from '../../../../../public/maps/zone-transform-forest.json';
+import TURTLESHELL_POND from '../../../../../public/maps/zone-turtleshell-pond.json';
 import { afterEach, describe, expect, it } from 'vitest';
 import NORTH from '../../../../../public/maps/north.json';
 import SOUTH from '../../../../../public/maps/south.json';
@@ -170,6 +183,8 @@ function fakeTextures(): FakeTextures {
 
 interface FakeScene {
     scene: unknown;
+    /** The scene's own emitter: mounted ground surfaces clear on its `shutdown`. */
+    readonly events: TestEventEmitter;
     /** Everything `add.*` handed out, in order. */
     readonly shapes: FakeShape[];
     /** Members of the static group the mount built. */
@@ -213,7 +228,9 @@ function fakeScene(opts: { tileset?: boolean; textures?: FakeTextures } = {}): F
         return object;
     };
 
+    const events = new TestEventEmitter();
     const scene = {
+        events,
         get shapes() {
             return shapes;
         },
@@ -228,6 +245,7 @@ function fakeScene(opts: { tileset?: boolean; textures?: FakeTextures } = {}): F
         },
         textures,
         shutdown() {
+            events.emit('shutdown');
             shapes.length = 0;
             grouped.length = 0;
             tileLayers.length = 0;
@@ -336,6 +354,19 @@ const TILE_DESCRIPTOR: DistrictDescriptor = {
 /** Committed home maps, by terrain id. */
 const CAMP_MAPS: Record<TerrainId, unknown> = {
     safari: SAFARI,
+    'beau-plains': BEAU_PLAINS,
+    'darkness-ridge': DARKNESS_RIDGE,
+    'dragon-cave': DRAGON_CAVE,
+    'energetic-forest': ENERGETIC_FOREST,
+    'mt-cleft': MT_CLEFT,
+    'mt-deepgreen': MT_DEEPGREEN,
+    'mt-discipline': MT_DISCIPLINE,
+    'overgrown-forest': OVERGROWN_FOREST,
+    'peanut-swamp': PEANUT_SWAMP,
+    'rub-a-dub-river': RUB_A_DUB_RIVER,
+    'scorched-plains': SCORCHED_PLAINS,
+    'transform-forest': TRANSFORM_FOREST,
+    'turtleshell-pond': TURTLESHELL_POND,
     forest: FOREST,
     canyon: CANYON,
     cliff: CLIFF,
