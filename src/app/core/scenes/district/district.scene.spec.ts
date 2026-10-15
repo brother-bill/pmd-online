@@ -1437,6 +1437,8 @@ function stagingHarness(hooks: {
     const scene: DistrictScene = Object.assign(Object.create(DistrictScene.prototype), fixture, {
         descriptor,
         lightingVisit: new DistrictLightingVisit(),
+        interactionDb: { saveGeneration: 0, getTutorialSkipSettlement: async () => null },
+        interactionAuth: { accountVersion: 0, isSignedIn: () => false },
         events: new TestEventEmitter(),
         scene: { isActive: () => true },
         cameras: { main: camera },
