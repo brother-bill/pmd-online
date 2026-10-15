@@ -95,9 +95,56 @@ it('captures an existing pass, sanitized files, unrelated errors and subsequent 
     expect(JSON.parse(before[1].message).file.key).toBe('unrelated-atlas');
     expect(JSON.parse(before[3].message).owners[0].loader).toMatchObject({ observedPass: 1, runningBeforeAttachment: false });
     expect(JSON.stringify(before)).not.toContain('secret');
+    expect(first.owners[0].loader).not.toHaveProperty('maxRetries');
+    expect(first.owners[0].loader.inflight.files[0]).not.toHaveProperty('retryAttempts');
+    expect(first.owners[0].loader.inflight.files[0]).not.toHaveProperty('useImageElementLoad');
     observer.close();
     const closed = retained.snapshot();
     emitter.emit('filecomplete', 'late', 'json', { privateResponse: true });
     observer.record('late');
     expect(retained.snapshot()).toEqual(closed);
+});
+
+it('copies transport mode and actual XHR scalars without reading bodies or settings credentials', () => {
+    const hub = owner('HubWorldScene', true, ['townsfolk']);
+    const xhr = {
+        readyState: 1, status: 0, timeout: 0, responseType: 'blob',
+        get response() { throw new Error('must not read body'); },
+        get responseText() { throw new Error('must not read text'); },
+    };
+    const settings = {
+        timeout: 0,
+        get headers() { throw new Error('must not read headers'); },
+        get password() { throw new Error('must not read credentials'); },
+    };
+    const file = { key: 'Idle_Anim_0285_0000', type: 'image', state: 11,
+        retryAttempts: 2, useImageElementLoad: false,
+        src: 'https://user:secret@assets.test/sprites/0285/0000/Idle-Anim.png?token=secret', xhrLoader: xhr };
+    Object.assign(hub.load!, { imageLoadType: 'XHR', maxRetries: 2, xhr: settings,
+        inflight: new Set([file]),
+    });
+    const retained = new ResetDiagnostics();
+    const observer = observeResetLifecycle(() => [hub], message => retained.receive(message));
+    const first = retained.snapshot()[0];
+    expect(JSON.parse(first.message)).toMatchObject({ owners: [{ loader: {
+        imageLoadType: 'XHR', maxRetries: 2, xhrTimeout: 0,
+        inflight: { files: [{ key: 'Idle_Anim_0285_0000', path: '/sprites/0285/0000/Idle-Anim.png',
+            retryAttempts: 2, useImageElementLoad: false,
+            xhr: { readyState: 1, status: 0, timeout: 0, responseType: 'blob' } }] },
+    } }] });
+    xhr.readyState = 4;
+    xhr.status = 200;
+    xhr.timeout = 123;
+    xhr.responseType = 'text';
+    settings.timeout = 456;
+    file.retryAttempts = 0;
+    file.useImageElementLoad = true;
+    hub.load!.maxRetries = 0;
+    expect(retained.snapshot()[0]).toEqual(first);
+    expect(first.message).not.toContain('secret');
+    observer.record('policy changed');
+    expect(JSON.parse(retained.snapshot().at(-1)!.message)).toMatchObject({ owners: [{ loader: {
+        maxRetries: 0, inflight: { files: [{ retryAttempts: 0, useImageElementLoad: true }] },
+    } }] });
+    observer.close();
 });

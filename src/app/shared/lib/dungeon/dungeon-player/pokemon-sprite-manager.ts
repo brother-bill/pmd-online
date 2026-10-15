@@ -355,10 +355,10 @@ export class PokemonSpriteManager {
             throw new Error(`Manifest not found for Pokemon ${this.pokemonId}`);
         }
 
-        this.currentVariant =
+        const initialVariant =
             pickSpriteVariant(this.getAvailableVariants(), variant)?.id ??
             this.manifest.default_variant;
-        await this.loadVariant(this.currentVariant);
+        await this.loadVariant(initialVariant);
     }
 
     /**
@@ -402,8 +402,9 @@ export class PokemonSpriteManager {
         const animationSet =
             opts?.animations ??
             (this.scopedAnimations ? [...this.scopedAnimations] : undefined);
-        this.queueAnimationFiles(variantId, this.scopedNames(variantId, animationSet));
-        return this.runLoad('variant', variantId, () => {
+        const names = this.scopedNames(variantId, animationSet);
+        this.queueAnimationFiles(variantId, names);
+        return this.runLoad('variant', variantId, names, () => {
             this.loadedVariants.add(variantId);
             this.currentVariant = variantId;
             this.parseAnimationData(variantId);
@@ -459,7 +460,7 @@ export class PokemonSpriteManager {
             // the upgrade with it.
             if (this.scopedAnimations) for (const n of missing) this.scopedAnimations.add(n);
             this.queueAnimationFiles(variantId, missing);
-            const load = this.runLoad('animations', variantId, () => {
+            const load = this.runLoad('animations', variantId, missing, () => {
                 this.parseAnimationData(variantId);
                 this.createAnimations(variantId, missing);
             }).finally(() => {
@@ -473,7 +474,28 @@ export class PokemonSpriteManager {
     }
 
     /** A scene shutdown aborts a pass; it never emits loader complete afterwards. */
-    private runLoad(phase: string, variant: string, complete: () => void): Promise<void> {
+    private runLoad(phase: string, variant: string, names: readonly string[], complete: () => void): Promise<void> {
+        // Keep only scalar resource identities. A shared atlas has an image and
+        // JSON File with the SAME key; neither failure belongs to another pass
+        // unless that pass also needs the resource and it is still absent.
+        const required = new Map<string, 'tex' | 'xml'>();
+        if (phase === 'variant') required.set(`xml:${this.getAnimDataKey(variant)}`, 'xml');
+        for (const name of names) {
+            const files = this.manifest?.variants[variant]?.animations[name]?.files;
+            for (const key of [
+                files?.Anim ? this.getAnimKey(name, variant) : undefined,
+                files?.Shadow ? this.getShadowKey(name, variant) : undefined,
+            ]) {
+                if (!key || this.scene.textures.exists(key)) continue;
+                required.set(`image:${key}`, 'tex');
+                required.set(`json:${key}`, 'tex');
+            }
+        }
+        const failed = new Set<string>();
+        const onError = (file: { key: string; type: string }) => {
+            const id = `${file.type}:${file.key}`;
+            if (required.has(id)) failed.add(id);
+        };
         const pass = ++this.diagnosticPass;
         this.diagnosticPasses.set(pass, { phase, variant });
         this.activeLoads++;
@@ -484,11 +506,24 @@ export class PokemonSpriteManager {
                 if (settled) return;
                 settled = true;
                 this.scene.load.off?.('complete', onComplete);
+                this.scene.load.off?.('loaderror', onError);
                 this.scene.events?.off('shutdown', onShutdown);
                 try {
                     if (aborted && !this.destroyed) reject(new Error(`Sprite load interrupted for ${this.pokemonId}`));
                     else {
-                        if (!this.destroyed) complete();
+                        if (!this.destroyed) {
+                            // COMPLETE includes failures. Only a reported failure
+                            // of a still-missing owned resource prevents publication.
+                            // Optional offset data keeps its existing best-effort path.
+                            for (const id of failed) {
+                                const key = id.slice(id.indexOf(':') + 1);
+                                const present = required.get(id) === 'tex'
+                                    ? this.scene.textures.exists(key)
+                                    : !!this.scene.cache.xml.get(key);
+                                if (!present) throw new Error(`Sprite resource failed for ${this.pokemonId}: ${id}`);
+                            }
+                            complete();
+                        }
                         resolve();
                     }
                 } catch (error) {
@@ -502,6 +537,7 @@ export class PokemonSpriteManager {
             };
             const onComplete = () => finish(false);
             const onShutdown = () => finish(true);
+            this.scene.load.on?.('loaderror', onError);
             this.scene.load.once('complete', onComplete);
             this.scene.events?.on('shutdown', onShutdown);
             this.scene.load.start();

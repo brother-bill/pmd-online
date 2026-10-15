@@ -106,6 +106,8 @@ interface DeferredFakeScene {
     scene: Scene;
     finishLoad: () => void;
     textureKeys: Set<string>;
+    failFile: (key: string, type: string) => void;
+    errorListeners: () => number;
 }
 
 /**
@@ -122,6 +124,7 @@ function makeDeferredFakeScene(manifest: PokemonManifest): DeferredFakeScene {
     // them fire on the next 'complete' emit. Track a list, not a single slot,
     // so two managers loading concurrently each get their callback invoked.
     let completeCbs: (() => void)[] = [];
+    const errors = new Set<(file: { key: string; type: string }) => void>();
     const scene = {
         load: {
             atlas: (key: string) => queuedAtlasKeys.push(key),
@@ -129,6 +132,13 @@ function makeDeferredFakeScene(manifest: PokemonManifest): DeferredFakeScene {
             xml: () => {},
             once: (event: string, cb: () => void) => {
                 if (event === 'complete') completeCbs.push(cb);
+            },
+            on: (event: string, cb: (file: { key: string; type: string }) => void) => {
+                if (event === 'loaderror') errors.add(cb);
+            },
+            off: (event: string, cb: (file: { key: string; type: string }) => void) => {
+                if (event === 'loaderror') errors.delete(cb);
+                if (event === 'complete') completeCbs = completeCbs.filter(entry => entry !== cb);
             },
             start: () => {},
         },
@@ -149,6 +159,8 @@ function makeDeferredFakeScene(manifest: PokemonManifest): DeferredFakeScene {
     return {
         scene,
         textureKeys,
+        failFile: (key, type) => { for (const cb of errors) cb({ key, type }); },
+        errorListeners: () => errors.size,
         finishLoad: () => {
             // Simulate Phaser inserting the queued atlases into the texture
             // manager as part of running the load, independent of anything
@@ -498,4 +510,42 @@ it('snapshots overlapping manager passes and shared keys without merging ownersh
     const independent = new PokemonSpriteManager(otherScene.scene, '25');
     expect(independent.debugLoadSnapshot().manager).toBe(1);
     second.destroy(); reentered.destroy(); independent.destroy();
+});
+
+
+describe('PokemonSpriteManager reported resource failure ownership', () => {
+    it('rejects owned XML failure before publication and removes its listener exactly once', async () => {
+        const f = makeDeferredFakeScene(makeManifest(['Idle']));
+        const manager = new PokemonSpriteManager(f.scene, '0352', { animations: ['Idle'] });
+        const changed = vi.fn();
+        manager.onVariantChange(changed);
+        const pending = manager.initialize();
+        const rejected = expect(pending).rejects.toThrow('xml:animData_0352_0000');
+        expect(f.errorListeners()).toBe(1);
+        f.failFile('animData_0352_0000', 'xml');
+        f.failFile('animData_0352_0000', 'xml');
+        f.finishLoad();
+        await rejected;
+        expect(manager.isReady()).toBe(false);
+        expect(changed).not.toHaveBeenCalled();
+        expect(f.scene.anims.create).not.toHaveBeenCalled();
+        expect(f.errorListeners()).toBe(0);
+        f.failFile('animData_0352_0000', 'xml');
+        f.finishLoad();
+        expect(manager.debugLoadSnapshot().outstanding).toEqual([]);
+        manager.destroy();
+    });
+
+    it('preserves optional offsets and ignores a matching key with an unrelated file type', async () => {
+        const f = makeDeferredFakeScene(makeManifest(['Idle']));
+        const manager = new PokemonSpriteManager(f.scene, '0352', { animations: ['Idle'] });
+        const pending = manager.initialize();
+        f.failFile('Idle_Offsets_0352_0000', 'json');
+        f.failFile('Idle_Anim_0352_0000', 'xml');
+        f.finishLoad();
+        await pending;
+        expect(manager.isReady()).toBe(true);
+        expect(f.errorListeners()).toBe(0);
+        manager.destroy();
+    });
 });
