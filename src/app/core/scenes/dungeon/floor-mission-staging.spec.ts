@@ -85,7 +85,7 @@ describe('mission staging is torn down with its floor', () => {
             findFreeMissionTile,
             spawnEscortClients,
             // ── what `cleanupTurnSystem` reads (see floor-advance.spec.ts) ──
-            testApi: { registerTurnEngine: vi.fn() },
+            testApi: { registerTurnEngine: vi.fn(), registerBossArenaAmbienceReader: vi.fn() },
             session: { isActive: () => false },
             floorSync: { stopFloor: vi.fn(), reportStairsWait: vi.fn() },
             stairsVote: null,
@@ -115,6 +115,7 @@ describe('mission staging is torn down with its floor', () => {
 
         // The stairs: the scene's own teardown, then the store moves on.
         call(h.scene, 'cleanupTurnSystem', true);
+        expect(h.scene.testApi.registerBossArenaAmbienceReader).toHaveBeenCalledExactlyOnceWith(undefined);
         expect(sprite.destroy).toHaveBeenCalledOnce();
         expect(h.dungeonState.clearMissionClient).toHaveBeenCalledExactlyOnceWith(
             CLIENT_TILE.x,
@@ -158,6 +159,7 @@ describe('mission staging is torn down with its floor', () => {
         expect(call(h.scene, 'unfinishedFloorMissions')).toEqual([findItem]);
 
         call(h.scene, 'cleanupTurnSystem', true);
+        expect(h.scene.testApi.registerBossArenaAmbienceReader).toHaveBeenCalledExactlyOnceWith(undefined);
         expect(h.scene.missionItemTiles.size).toBe(0);
         expect(call(h.scene, 'unfinishedFloorMissions')).toEqual([]);
     });
@@ -175,6 +177,7 @@ describe('mission staging is torn down with its floor', () => {
         const staging = call(h.scene, 'spawnMissionObjectives') as Promise<void>;
         await vi.waitFor(() => expect(h.loadPokemon).toHaveBeenCalled());
         call(h.scene, 'cleanupTurnSystem', true);
+        expect(h.scene.testApi.registerBossArenaAmbienceReader).toHaveBeenCalledExactlyOnceWith(undefined);
         finishLoad({});
         await staging;
         expect(draw).not.toHaveBeenCalled();

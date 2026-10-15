@@ -25,11 +25,17 @@ export interface BossArenaBackdropObjectObservation {
     readonly crop: Readonly<{ x: number; y: number; width: number; height: number }> | null;
 }
 
+export interface BossArenaBackdropTrackedObjectObservation extends BossArenaBackdropObjectObservation {
+    readonly objectId: number;
+}
+
 export interface BossArenaBackdropObservation {
+    readonly ownerId: number;
+    readonly generation: number;
     readonly state: 'absent' | 'loading' | 'ready' | 'suspended' | 'destroyed' | 'failed';
     readonly slug: string | null;
     readonly presentation: Readonly<{ scale: number; origin: Readonly<{ x: number; y: number }>; crop: Readonly<{ x: number; y: number; width: number; height: number }> | null; depth: number }> | null;
-    readonly objects: readonly BossArenaBackdropObjectObservation[];
+    readonly objects: readonly BossArenaBackdropTrackedObjectObservation[];
     readonly actors: readonly BossArenaBackdropObjectObservation[];
     readonly ambience: ReturnType<DistrictAmbience['diagnostics']> | null;
 }
@@ -55,6 +61,11 @@ export interface BossArenaBackdropDependencies {
 
 /** Owns only client-local art. Destroy also cancels a pending load. */
 export class BossArenaBackdrop {
+    // Diagnostic identity only: never consumes gameplay RNG or mutates rendered objects.
+    private static nextOwnerId = 0;
+    private readonly ownerId = ++BossArenaBackdrop.nextOwnerId;
+    private readonly objectIds = new WeakMap<GameObjects.GameObject, number>();
+    private nextObjectId = 0;
     private generation = 0;
     private ambience?: DistrictAmbience;
     private readonly shutdown = () => this.destroy();
@@ -79,8 +90,13 @@ export class BossArenaBackdrop {
     observation(): BossArenaBackdropObservation {
         const diagnostics = this.ambience?.diagnostics() ?? null;
         const state = this.destroyed ? 'destroyed' : diagnostics?.state ?? (this.baseFailed ? 'failed' : this.sprite ? 'loading' : 'absent');
-        const objects: BossArenaBackdropObjectObservation[] = [];
+        const objects: BossArenaBackdropTrackedObjectObservation[] = [];
         const readObject = (object: GameObjects.GameObject) => {
+            let objectId = this.objectIds.get(object);
+            if (objectId === undefined) {
+                objectId = ++this.nextObjectId;
+                this.objectIds.set(object, objectId);
+            }
             const live = object as GameObjects.GameObject & {
                 x: number; y: number; scaleX: number; scaleY: number; depth: number; visible: boolean;
                 name?: string; _crop?: { x?: number; y?: number; width?: number; height?: number };
@@ -88,7 +104,7 @@ export class BossArenaBackdrop {
             const crop = live._crop && [live._crop.x, live._crop.y, live._crop.width, live._crop.height]
                 .every(value => typeof value === 'number')
                 ? { x: live._crop.x!, y: live._crop.y!, width: live._crop.width!, height: live._crop.height! } : null;
-            objects.push({ name: live.name ?? '', x: live.x, y: live.y, scaleX: live.scaleX, scaleY: live.scaleY,
+            objects.push({ objectId, name: live.name ?? '', x: live.x, y: live.y, scaleX: live.scaleX, scaleY: live.scaleY,
                 depth: live.depth, visible: live.visible, crop });
         };
         if (this.sprite) readObject(this.sprite);
@@ -97,7 +113,7 @@ export class BossArenaBackdrop {
         }
         const presentation = this.presentation;
         return {
-            state, slug: this.slug,
+            ownerId: this.ownerId, generation: this.generation, state, slug: this.slug,
             presentation: presentation ? {
                 scale: presentation.scale, origin: { ...presentation.origin },
                 crop: presentation.crop ? { ...presentation.crop } : null, depth: presentation.depth ?? -1,
