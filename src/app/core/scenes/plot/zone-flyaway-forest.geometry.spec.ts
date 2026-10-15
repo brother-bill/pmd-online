@@ -92,11 +92,34 @@ describe('Flyaway Forest native home geometry', () => {
             });
             expect(spots[0]).not.toEqual(spots[1]);
             expect(reach.approach(door).octants).toContain('S');
-            expect(reach.standable({ x: door.x, y: door.y + CELL_PX })).toBe(true);
+            const returned = { x: door.x, y: door.y + CELL_PX };
+            expect(reach.standable(returned)).toBe(true);
             for (const house of HOUSES.filter(candidate => !candidate.awaitingArt)) {
                 const occupied = mapReach(fixture, spawn, body.box, [houseSolidBox(door, house)]);
                 expect(occupied.approach(door).octants, house.id).toContain('S');
-                expect(occupied.standable({ x: door.x, y: door.y + CELL_PX }), house.id).toBe(true);
+                expect(occupied.standable(returned), house.id).toBe(true);
+                const returnedBody = {
+                    x: returned.x + body.box.dx - body.box.halfWidth,
+                    y: returned.y + body.box.dy - body.box.halfHeight,
+                    w: body.box.halfWidth * 2, h: body.box.halfHeight * 2,
+                };
+                expect(returnedBody.x, house.id).toBeGreaterThanOrEqual(0);
+                expect(returnedBody.y, house.id).toBeGreaterThanOrEqual(0);
+                expect(returnedBody.x + returnedBody.w, house.id).toBeLessThanOrEqual(456);
+                expect(returnedBody.y + returnedBody.h, house.id).toBeLessThanOrEqual(312);
+                expect(overlaps(returnedBody, houseSolidBox(door, house)), house.id).toBe(false);
+                for (const collider of fixture.colliders) {
+                    if (collider.kind === 'rect') expect(overlaps(returnedBody, collider), house.id).toBe(false);
+                }
+                // Leave the actual room return by the front terrace, then
+                // around the east side of the mounted house to the road.
+                const front = { x: door.x, y: 212 };
+                const east = { x: 280, y: 212 };
+                const road = { x: 280, y: spawn.y };
+                expect(occupied.walk(returned, front).arrived, house.id).toBe(true);
+                expect(occupied.walk(front, east).arrived, house.id).toBe(true);
+                expect(occupied.walk(east, road).arrived, house.id).toBe(true);
+                expect(occupied.walk(road, spawn).arrived, house.id).toBe(true);
                 expect(occupied.promptSpot('house', targets), house.id).not.toBeNull();
                 expect(occupied.promptSpot('sign', targets), house.id).not.toBeNull();
             }

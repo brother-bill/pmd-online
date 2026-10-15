@@ -27,7 +27,7 @@ function overlaps(a: MapRect, b: MapRect): boolean {
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-// A short native canvas: the house stands ABOVE the eastern boulder, not on
+// A short native canvas: the house stands ABOVE the western boulder, not on
 // the bottom rail. Its roof may overhang scenery; its actual solid base may
 // not. The eastern exit is an internal ground strip BEFORE the quarry wall.
 describe('magnetic-quarry native home', () => {
@@ -40,7 +40,7 @@ describe('magnetic-quarry native home', () => {
         expect(fixture.stations).toEqual(data.stations.map(({ name, x, y }) => ({ name, x, y })));
         expect(fixture.exits).toEqual([...data.exits].map(([name, rect]) => ({ name, ...rect })));
         expect(fixture.stations?.map(row => row.name).sort()).toEqual(['house', 'sign', 'spawn']);
-        expect(door).toEqual({ x: 344, y: 152 });
+        expect(door).toEqual({ x: 136, y: 152 });
         expect(spawn).toEqual({ x: 384, y: 200 });
         for (const collider of fixture.colliders) {
             expect(collider.kind).toBe('rect');
@@ -53,8 +53,8 @@ describe('magnetic-quarry native home', () => {
     });
 
     it('fits the full native house and every available tent without cropping or solid ground overlap', () => {
-        expect(houseArtBox(door, house)).toEqual({ x: 288, y: 40, w: 112, h: 112 });
-        expect(houseSolidBox(door, house)).toEqual({ x: 304, y: 112, w: 80, h: 32 });
+        expect(houseArtBox(door, house)).toEqual({ x: 80, y: 40, w: 112, h: 112 });
+        expect(houseSolidBox(door, house)).toEqual({ x: 96, y: 112, w: 80, h: 32 });
         for (const structure of HOUSES.filter(row => !row.awaitingArt)) {
             const art = houseArtBox(door, structure);
             expect(art.x).toBeGreaterThanOrEqual(0);
@@ -68,65 +68,67 @@ describe('magnetic-quarry native home', () => {
         }
     });
 
-    describe.each(rosterBodies(FRAMES as SpriteFrameSizes))('$label body', body => {
-        const reach = mapReach(fixture, spawn, body.box, [houseSolidBox(door, house)]);
+    describe.each(HOUSES.filter(row => row.id === 'tent' || row.id === 'house'))('$id structure', structure => {
+        describe.each(rosterBodies(FRAMES as SpriteFrameSizes))('$label body', body => {
+            const reach = mapReach(fixture, spawn, body.box, [houseSolidBox(door, structure)]);
 
-        it('reaches separate prompts, the south-facing door and the actual indoor-return position', () => {
-            expect(reach.standable(spawn)).toBe(true);
-            const spots = targets.map(target => {
-                const point = reach.promptSpot(target.key, targets);
-                expect(point, target.key).not.toBeNull();
-                expect(reach.promptAt(point!, targets)).toBe(target.key);
-                return point;
-            });
-            expect(spots[0]).not.toEqual(spots[1]);
-            expect(reach.approach(door).octants).toContain('S');
-            const indoorReturn = { x: door.x, y: door.y + CELL_PX };
-            expect(reach.standable(indoorReturn)).toBe(true);
-            // Route around the real boulder, rather than a diagonal through it.
-            const turn = { x: 336, y: 200 };
-            const porch = { x: 336, y: indoorReturn.y };
-            expect(reach.walk(spawn, turn).arrived).toBe(true);
-            expect(reach.walk(turn, porch).arrived).toBe(true);
-            expect(reach.walk(porch, indoorReturn).arrived).toBe(true);
-        });
-
-        it('keeps an entry route and real eastward overlap before the outer cliff', () => {
-            const exit = fixture.exits?.find(row => row.name === 'hub');
-            expect(exit).toMatchObject({ x: 400, y: 192, w: 8, h: 32 });
-            expect(spawn.x + 8).toBeLessThan(exit!.x);
-            expect(reach.walk(spawn, { x: spawn.x - 48, y: spawn.y }).arrived).toBe(true);
-            expect(reach.walkInto(spawn, exit!, 'E').arrived).toBe(true);
-        });
-
-        it('does not tunnel through the cave, boulders, upper roots or enclosing cliffs', () => {
-            for (const point of [
-                { x: 240, y: 168 }, { x: 296, y: 160 },
-                { x: 104, y: 160 }, { x: 368, y: 160 },
-                { x: 344, y: 88 }, { x: 48, y: 208 }, { x: 432, y: 208 },
-            ]) expect(reach.standable(point), JSON.stringify(point)).toBe(false);
-        });
-
-        it('admits all four tier-one outdoor slots on reachable native ground using actual placements', () => {
-            const size = exteriorSize(1);
-            expect(size).toEqual({ w: 5, h: 5 });
-            const origin = yardOrigin(door, 1);
-            const blockedGround = blockedYardCells({ size, origin, door, house,
-                colliders: fixture.colliders, mapWidthPx: 480, mapHeightPx: 240 });
-            const room: RoomLayout = { id: EXTERIOR_ID, ...size, placed: [] };
-            const flower = getFurnitureDef('flowers_town_3')!;
-            for (let y = 0; y < size.h; y++) {
-                for (let x = 0; x < size.w && room.placed.length < BALANCE.homeExteriorSlotsByTier[1]; x++) {
-                    const point = { x: origin.x + (x + 0.5) * CELL_PX - body.box.dx,
-                        y: origin.y + (y + 0.5) * CELL_PX - body.box.dy };
-                    if (!reach.standable(point)) continue;
-                    const candidate: PlacedItem = { instanceId: `flower-${x}-${y}`,
-                        furnitureId: flower.id, layer: flower.layer, x, y, rot: 0 };
-                    if (validatePlacement({ room, tier: 1, placedInBucket: room.placed.length,
-                        blockedGround }, candidate).ok) room.placed.push(candidate);
+            it('reaches separate prompts, the south-facing door and the actual indoor-return position', () => {
+                expect(reach.standable(spawn)).toBe(true);
+                const spots = targets.map(target => {
+                    const point = reach.promptSpot(target.key, targets);
+                    expect(point, target.key).not.toBeNull();
+                    expect(reach.promptAt(point!, targets)).toBe(target.key);
+                    return point;
+                });
+                expect(spots[0]).not.toEqual(spots[1]);
+                expect(reach.approach(door).octants).toContain('S');
+                const indoorReturn = { x: door.x, y: door.y + CELL_PX };
+                expect(reach.standable(indoorReturn)).toBe(true);
+                // Walk below the real cave, then north between it and the western boulder.
+                const route = [spawn, { x: 336, y: 200 }, { x: 320, y: 216 },
+                    { x: 144, y: 216 }, { x: 136, y: 200 }, indoorReturn];
+                for (let index = 1; index < route.length; index++) {
+                    expect(reach.walk(route[index - 1], route[index]).arrived).toBe(true);
                 }
-            }
-            expect(room.placed).toHaveLength(BALANCE.homeExteriorSlotsByTier[1]);
+            });
+
+            it('keeps an entry route and real eastward overlap before the outer cliff', () => {
+                const exit = fixture.exits?.find(row => row.name === 'hub');
+                expect(exit).toMatchObject({ x: 400, y: 192, w: 8, h: 32 });
+                expect(spawn.x + 8).toBeLessThan(exit!.x);
+                expect(reach.walk(spawn, { x: spawn.x - 48, y: spawn.y }).arrived).toBe(true);
+                expect(reach.walkInto(spawn, exit!, 'E').arrived).toBe(true);
+            });
+
+            it('does not tunnel through the cave, boulders, upper roots or enclosing cliffs', () => {
+                for (const point of [
+                    { x: 240, y: 168 }, { x: 296, y: 160 },
+                    { x: 104, y: 160 }, { x: 368, y: 160 },
+                    { x: 344, y: 88 }, { x: 48, y: 208 }, { x: 432, y: 208 },
+                ]) expect(reach.standable(point), JSON.stringify(point)).toBe(false);
+            });
+
+            it('admits all four tier-one outdoor slots on reachable native ground using actual placements', () => {
+                const size = exteriorSize(1);
+                expect(size).toEqual({ w: 5, h: 5 });
+                const origin = yardOrigin(door, 1);
+                const blockedGround = blockedYardCells({ size, origin, door, house: structure,
+                    colliders: fixture.colliders, mapWidthPx: 480, mapHeightPx: 240 });
+                const room: RoomLayout = { id: EXTERIOR_ID, ...size, placed: [] };
+                const flower = getFurnitureDef('flowers_town_3')!;
+                for (let y = 0; y < size.h; y++) {
+                    for (let x = 0; x < size.w && room.placed.length < BALANCE.homeExteriorSlotsByTier[1]; x++) {
+                        const point = { x: origin.x + (x + 0.5) * CELL_PX - body.box.dx,
+                            y: origin.y + (y + 0.5) * CELL_PX - body.box.dy };
+                        if (!reach.standable(point)) continue;
+                        const candidate: PlacedItem = { instanceId: `flower-${x}-${y}`,
+                            furnitureId: flower.id, layer: flower.layer, x, y, rot: 0 };
+                        if (validatePlacement({ room, tier: 1, placedInBucket: room.placed.length,
+                            blockedGround }, candidate).ok) room.placed.push(candidate);
+                    }
+                }
+                expect(room.placed).toHaveLength(BALANCE.homeExteriorSlotsByTier[1]);
+            });
         });
     });
 });

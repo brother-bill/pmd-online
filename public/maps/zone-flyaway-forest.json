@@ -33,12 +33,34 @@
           "x": 0,
           "y": 0,
           "width": 456,
-          "height": 184,
+          "height": 176,
           "rotation": 0,
           "visible": true
         },
         {
           "id": 1006,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 176,
+          "width": 176,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1007,
+          "name": "",
+          "type": "",
+          "x": 272,
+          "y": 176,
+          "width": 184,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1008,
           "name": "",
           "type": "",
           "x": 0,
@@ -49,7 +71,7 @@
           "visible": true
         },
         {
-          "id": 1007,
+          "id": 1009,
           "name": "",
           "type": "",
           "x": 352,
@@ -60,7 +82,7 @@
           "visible": true
         },
         {
-          "id": 1008,
+          "id": 1010,
           "name": "",
           "type": "",
           "x": 0,
@@ -71,7 +93,7 @@
           "visible": true
         },
         {
-          "id": 1009,
+          "id": 1011,
           "name": "",
           "type": "",
           "x": 336,
@@ -82,7 +104,7 @@
           "visible": true
         },
         {
-          "id": 1010,
+          "id": 1012,
           "name": "",
           "type": "",
           "x": 0,
@@ -93,7 +115,7 @@
           "visible": true
         },
         {
-          "id": 1011,
+          "id": 1013,
           "name": "",
           "type": "",
           "x": 304,
@@ -104,7 +126,7 @@
           "visible": true
         },
         {
-          "id": 1012,
+          "id": 1014,
           "name": "",
           "type": "",
           "x": 0,
@@ -115,7 +137,7 @@
           "visible": true
         },
         {
-          "id": 1013,
+          "id": 1015,
           "name": "",
           "type": "",
           "x": 272,
@@ -126,7 +148,7 @@
           "visible": true
         },
         {
-          "id": 1014,
+          "id": 1016,
           "name": "",
           "type": "",
           "x": 0,
@@ -137,7 +159,7 @@
           "visible": true
         },
         {
-          "id": 1015,
+          "id": 1017,
           "name": "",
           "type": "",
           "x": 248,
@@ -148,7 +170,7 @@
           "visible": true
         },
         {
-          "id": 1016,
+          "id": 1018,
           "name": "",
           "type": "",
           "x": 0,
@@ -176,7 +198,7 @@
           "id": 1002,
           "name": "house",
           "x": 224,
-          "y": 224,
+          "y": 216,
           "point": true
         },
         {
@@ -204,6 +226,6 @@
       ]
     }
   ],
-  "nextobjectid": 1017,
+  "nextobjectid": 1019,
   "nextlayerid": 5
 }
