@@ -30,7 +30,8 @@ export function fakeStoryDirector(options: { held?: string[]; cleared?: string[]
         moments,
         beats,
         cleared,
-        moment: vi.fn(async (moment: StoryMoment): Promise<StoryMomentAnswer> => {
+        moment: vi.fn(async (moment: StoryMoment, owned: () => boolean = () => true): Promise<StoryMomentAnswer> => {
+            if (!owned()) return { due: null, nudgeKeys: [] };
             moments.push(moment);
             const result = runStoryMoment(
                 moment,
@@ -42,11 +43,12 @@ export function fakeStoryDirector(options: { held?: string[]; cleared?: string[]
                 state,
                 BUILT_IN_STORY_CAMPAIGNS,
             );
+            if (!owned()) return { due: null, nudgeKeys: [] };
             state = result.state;
             return { due: result.due, nudgeKeys: result.nudgeKeys };
         }),
-        played: vi.fn(async (due: DueStoryBeat) => {
-            beats.add(due.beat.id);
+        played: vi.fn(async (due: DueStoryBeat, owned: () => boolean = () => true) => {
+            if (owned()) beats.add(due.beat.id);
         }),
         /** Beat ids the director was told played, in order. */
         playedIds(): string[] {
