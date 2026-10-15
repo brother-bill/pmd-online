@@ -1,7 +1,7 @@
 import type { ZoneRegistryEntry, ZoneTag } from '../../../../../shared/lib/zones/zone-contract';
 import type { ZoneAmbienceBiome } from '../../../../../shared/lib/zones/zone-ambience-contract';
 
-export type BiomeEffect = ZoneAmbienceBiome | 'relic' | 'sea' | 'sky';
+export type BiomeEffect = ZoneAmbienceBiome | 'sea';
 export type MoteKind = 'dust' | 'embers' | 'sparkles' | 'bubbles' | 'fireflies';
 export interface BiomeSelection {
     readonly effect: BiomeEffect;

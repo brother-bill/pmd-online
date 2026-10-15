@@ -29,6 +29,12 @@ describe('biome selection', () => {
     ] as const)('maps group family %s to %s', (groups, effect) => {
         for (const group of groups) expect(selectBiome({ ...row, group })?.effect).toBe(effect);
     });
+    it('accepts sky and relic overrides without changing default boss inference', () => {
+        const boss = { ...row, group: 'Boss arenas' };
+        expect(selectBiome(boss)).toBeNull();
+        expect(selectBiome(boss, 'sky')?.sheets).toEqual(['Clouds_Overhead.1']);
+        expect(selectBiome(boss, 'relic')?.motes).toBe('sparkles');
+    });
     it('keeps group authority, ignores unknowns and honours sidecars first', () => {
         expect(selectBiome({ ...row, group: 'Caves', tags: ['forest'] })?.motes).toBe('dust');
         expect(selectBiome({ ...row, group: 'new-group', tags: ['forest'] })).toBeNull();
