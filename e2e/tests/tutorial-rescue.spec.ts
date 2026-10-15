@@ -17,8 +17,22 @@ import type { Page } from '@playwright/test';
  * a choice, a retired box or a changed line returns without any input.
  */
 async function advanceReadyLine(page: Page): Promise<void> {
-    await expect.poll(() => page.evaluate(() => !!document.querySelector(
-        'app-story-text-dialog :is(button.advance-hint, .choice-option)'))).toBe(true);
+    const scene = await page.evaluate(() => (window as any).__pmdTestApi.currentScene());
+    // The beach cutscene can close its story box while actors are staged. Wait
+    // on the rendered owner or scene transition, yielding a frame each time;
+    // the test's existing 90s case budget remains the outer bound.
+    while (true) {
+        const state = await page.evaluate(previous => {
+            if ((window as any).__pmdTestApi.currentScene() !== previous) return 'scene';
+            const box = document.querySelector('app-story-text-dialog');
+            if (!box) return 'waiting';
+            if (box.querySelector('.choice-option')) return 'choice';
+            return box.querySelector('button.advance-hint.ready') ? 'ready' : 'waiting';
+        }, scene);
+        if (state === 'scene' || state === 'choice') return;
+        if (state === 'ready') break;
+        await nextFrame(page);
+    }
     const owner = await page.evaluateHandle(() => {
         const box = document.querySelector('app-story-text-dialog');
         const line = box?.querySelector('.story-line-sizer') ?? null;
@@ -150,7 +164,7 @@ test('the virgin beach hands straight to the lost-child plea before any home wel
     await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene');
     await expect(page.locator('app-story-text-dialog')).toBeVisible();
     const go = page.getByRole('button', { name: "Let's go.", exact: true });
-    for (let line = 0; line < 20 && !(await go.isVisible()); line++) await advanceReadyLine(page);
+    while (!(await go.isVisible())) await advanceReadyLine(page);
     await expect(go).toBeVisible();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('HubWorldScene');
     const record = await page.evaluate(async () => (window as any).__pmdTestApi.getStoryRecord());
