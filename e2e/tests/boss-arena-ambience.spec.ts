@@ -15,7 +15,7 @@ interface ArenaObservation {
 interface ArenaApi {
     bossArenaAmbience(): ArenaObservation | null;
     dungeonState(): { phase: string; bossCount: number; endReason: string | null };
-    bossEncounter(): { outcome: 'fight' | 'pass' | null } | null;
+    bossEncounter(): { dungeonId: string; outcome: 'fight' | 'pass' | null } | null;
     walkerInput(): { cutsceneActive: boolean; uiOpen: boolean } | null;
     playerPromptReady(): boolean;
     phaserLoop(): { frame: number } | null;
@@ -36,6 +36,21 @@ const arenas = [
 
 test.describe.configure({ mode: 'serial' });
 
+// These scenarios share a page. Release the live run between cases so its
+// quicksave cannot turn the next case's fresh entry into a resume prompt.
+test.afterEach(async ({ game }) => {
+    const page = game.page;
+    const inDungeon = await page.evaluate(() =>
+        (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.currentScene() === 'DungeonScene',
+    );
+    if (!inDungeon) return;
+    const left = await page.evaluate(() => (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.leaveDungeon());
+    expect(left).toBe(true);
+    await expect.poll(() => page.evaluate(() =>
+        (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.currentScene(),
+    )).toBe('HubWorldScene');
+});
+
 async function observation(page: Page): Promise<ArenaObservation | null> {
     return page.evaluate(() => (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.bossArenaAmbience());
 }
@@ -53,6 +68,16 @@ async function introComplete(page: Page): Promise<boolean> {
     });
 }
 
+/** The authored dialog disappears before the encounter's real spawn, fade,
+ * camera release, and player input prompt. Treat that as a distinct phase so
+ * the dialogue poll does not expire while the genuine fight is loading. */
+async function fightStarted(page: Page): Promise<boolean> {
+    if (await page.locator('app-story-text-dialog').isVisible()) return false;
+    return page.evaluate(() =>
+        (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.bossEncounter()?.outcome === 'fight',
+    );
+}
+
 /** Capture the actual box, line and input; never retarget a replacement choice
  * with a locator's delayed Enter. Each choice intentionally selects its FIRST option. */
 async function advanceBossIntro(page: Page): Promise<void> {
@@ -66,7 +91,7 @@ async function advanceBossIntro(page: Page): Promise<void> {
         });
         let owner: Awaited<ReturnType<typeof capture>> | undefined;
         await expect.poll(async () => {
-            if (await introComplete(page)) return true;
+            if (await introComplete(page) || await fightStarted(page)) return true;
             const candidate = await capture();
             if (await candidate.evaluate(({ box, line, text, button, choice }) =>
                 !!box?.isConnected && !!line?.isConnected && text !== null &&
@@ -76,7 +101,10 @@ async function advanceBossIntro(page: Page): Promise<void> {
             await candidate.dispose();
             return false;
         }).toBe(true);
-        if (!owner) { expect(await introComplete(page)).toBe(true); return; }
+        if (!owner) {
+            if (!(await introComplete(page))) expect(await fightStarted(page)).toBe(true);
+            break;
+        }
         const captured = owner;
         const state = () => captured.evaluate(({ box, line, text, button, choice }) => {
             const changed = !box?.isConnected || document.querySelector('app-story-text-dialog') !== box ||
@@ -142,13 +170,16 @@ async function advanceBossIntro(page: Page): Promise<void> {
             await expect.poll(async () => {
                 const after = await state();
                 return after.changed || (initial.choiceAppeared ? !after.choiceOwned : after.choiceAppeared) ||
-                    (typing ? await typing.evaluate(watch => watch.restarted()) : false) || await introComplete(page);
+                    (typing ? await typing.evaluate(watch => watch.restarted()) : false) ||
+                    await introComplete(page) || await fightStarted(page);
             }).toBe(true);
         } finally {
             if (typing) { await typing.evaluate(watch => watch.disconnect()); await typing.dispose(); }
             await input?.dispose(); await captured.dispose();
         }
+        if (await fightStarted(page)) break;
     }
+    await expect.poll(() => introComplete(page), 'the real boss intro handoff reaches a live player prompt').toBe(true);
     expect(await introComplete(page), 'the authored intro completed within its 48-line input cap').toBe(true);
 }
 
@@ -217,7 +248,24 @@ for (const arena of arenas) {
             await expect.poll(() => page.evaluate(() =>
                 (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.currentScene(),
             )).toBe('HubWorldScene');
-            await enterBossFloor(page, arena.dungeon, 3216);
+            // Returning to the hub opens the real expedition board after its
+            // preload. Resume there, then prove a new scene owner was created.
+            const board = page.locator('app-expedition-board-dialog');
+            await expect(board).toBeVisible({ timeout: 60_000 });
+            const resume = board.getByRole('button', { name: 'Resume Mt. Thunder' });
+            await expect(resume).toBeVisible();
+            await resume.click();
+            await expect.poll(() => introComplete(page)).toBe(true);
+            const jumped = await page.evaluate(() =>
+                (window as unknown as { __pmdTestApi: ArenaApi & { jumpToFloor(floor: number): Promise<boolean> } })
+                    .__pmdTestApi.jumpToFloor(99),
+            );
+            expect(jumped).toBe(true);
+            await page.waitForFunction(id =>
+                (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.bossEncounter()?.dungeonId === id,
+                arena.dungeon,
+            );
+            await page.locator('app-story-text-dialog').waitFor({ state: 'visible' });
             await advanceBossIntro(page);
             await expect.poll(async () => (await observation(page))?.ambience?.state).toBe('ready');
             const reentered = await observation(page);

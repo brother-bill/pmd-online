@@ -7,7 +7,7 @@ interface EncounterTestApi {
     markCleared(id: string): Promise<boolean>;
     isDungeonCleared(id: string): boolean;
     bossEncounter(): { step: string | null } | null;
-    dungeonState(): { bossCount: number; endReason: string | null };
+    dungeonState(): { phase: string; bossCount: number; endReason: string | null };
     currentScene(): string | null;
 }
 
@@ -183,10 +183,14 @@ for (const side of ['Moltres', 'Zapdos'] as const) {
             if (!(await box.isVisible())) break;
             await advanceReadyEncounterLine(page);
         }
-        await expect(box).toBeHidden();
-        await page.waitForFunction(() => {
-            const state = (window as any).__pmdTestApi.dungeonState();
-            return state.phase === 'player' && state.bossCount === 1;
-        });
+        await expect(async () => {
+            let state = await page.evaluate(() => (window as any).__pmdTestApi.dungeonState());
+            if (state.phase !== 'player' || state.bossCount !== 1) {
+                if (await box.isVisible()) await advanceReadyEncounterLine(page);
+                state = await page.evaluate(() => (window as any).__pmdTestApi.dungeonState());
+            }
+            expect(state).toMatchObject({ phase: 'player', bossCount: 1 });
+            await expect(box).toBeHidden();
+        }).toPass({ timeout: 60_000 });
     });
 }
