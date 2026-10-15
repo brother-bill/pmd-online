@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { TestBed } from '@angular/core/testing';
-import type { Scene } from 'phaser';
+import type { Scene, Physics } from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { AssetService } from '../../core/services/asset.service';
@@ -25,16 +25,27 @@ import { ResetDiagnostics } from '../../../../e2e/helpers/reset-diagnostics';
  * No transport/progress timing or real-file processing is simulated here.
  */
 function loaderBarrier(fake: ReturnType<typeof fakePhaserScene>, events: EventEmitter) {
+    fake.coldManifest();
     const load = fake.scene.load;
-    const emitter = new EventEmitter();
+    const emitter = new EventEmitter().setMaxListeners(0);
     const originalOnce = load.once.bind(load);
+    const originalOn = load.on.bind(load);
+    const originalOff = load.off.bind(load);
     let state = 0;
     let starts = 0;
     fake.deferLoads(true);
     Object.assign(load, {
         get state() { return state; },
         isLoading: () => state === 1 || state === 2,
-        on: emitter.on.bind(emitter), once: emitter.once.bind(emitter), off: emitter.off.bind(emitter),
+        on: (event: string, callback: (...args: any[]) => void) => {
+            if (event === 'start' || event === 'complete') return emitter.on(event, callback);
+            return originalOn(event, callback);
+        },
+        once: (event: string, callback: (...args: any[]) => void) => {
+            if (event === 'start' || event === 'complete') return emitter.once(event, callback);
+            return originalOnce(event, callback);
+        },
+        off: (event: string, callback: (...args: any[]) => void) => { originalOff(event, callback); return emitter.off(event, callback); },
         start: () => {
             if (state !== 0 && state !== 3) return load;
             starts++;
@@ -65,7 +76,7 @@ function mount(deferManifest = false, variant?: SpriteVariant, readinessPolicy?:
     const fake = fakePhaserScene(
         makeSpriteManifest(['Idle', 'Walk', 'Attack'], { variants: ['0000', '0000/0001'] }),
     );
-    const events = new EventEmitter();
+    const events = new EventEmitter().setMaxListeners(0);
     const key = Object.assign(new EventEmitter(), { isDown: false });
     const addSprite = fake.scene.add.sprite;
     fake.scene.add.sprite = ((...args: Parameters<typeof addSprite>) => {
@@ -92,6 +103,7 @@ function mount(deferManifest = false, variant?: SpriteVariant, readinessPolicy?:
             setSize: vi.fn(), setOffset: vi.fn(), setCollideWorldBounds: vi.fn(), setVelocity: vi.fn(),
         } }) } },
     });
+    fake.coldManifest();
     fake.deferLoads(deferManifest);
     const loader = barrier ? loaderBarrier(fake, events) : undefined;
     const init = vi.spyOn(PokemonSpriteManager.prototype, 'initialize');
@@ -101,8 +113,7 @@ function mount(deferManifest = false, variant?: SpriteVariant, readinessPolicy?:
 
 /** Await the actual manager promise, not a timer or a wall-clock poll. */
 async function initialized(f: ReturnType<typeof mount>) {
-    await Promise.resolve(); // manifest await → manager.initialize()
-    await f.init.mock.results.at(-1)!.value;
+    await f.player.ready;
     expect(f.player.isReady()).toBe(true);
 }
 
@@ -128,23 +139,17 @@ describe('HubWorldPlayer.ready', () => {
         return state;
     }
 
-    it('stays pending for as long as the sheet is in flight, then resolves with the sprites built', async () => {
-        vi.useFakeTimers();
-        try {
-            const f = mount(true);
-            f.fake.flush(); // the manifest lands; the atlas is now in flight
-            await vi.advanceTimersByTimeAsync(60_000);
-            expect(await settledState(f.player.ready)).toBe('pending');
-            expect(f.player.isReady()).toBe(false);
-
-            f.fake.flush();
-            await f.player.ready;
-            expect(f.player.isReady()).toBe(true);
-            expect(f.player.sprite).toBeDefined();
-            f.player.destroy();
-        } finally {
-            vi.useRealTimers();
-        }
+    it('waits for its owned atlas publication, then resolves with sprites built', async () => {
+        const f = mount(true);
+        f.fake.flush();
+        await vi.waitFor(() => expect(f.init).toHaveBeenCalled());
+        expect(await settledState(f.player.ready)).toBe('pending');
+        expect(f.player.isReady()).toBe(false);
+        f.fake.flush();
+        await f.player.ready;
+        expect(f.player.isReady()).toBe(true);
+        expect(f.player.sprite).toBeDefined();
+        f.player.destroy();
     });
 
     it('resolves when the scene shuts down before the manifest lands, with no walker built', async () => {
@@ -159,7 +164,7 @@ describe('HubWorldPlayer.ready', () => {
     it('resolves when the scene shuts down with the atlas still in flight', async () => {
         const f = mount();
         f.fake.deferLoads(true);
-        await Promise.resolve(); // manifest done, atlas load now in flight
+        await vi.waitFor(() => expect(f.init).toHaveBeenCalled());
         f.events.emit('shutdown');
         expect(await settledState(f.player.ready)).toBe('resolved');
         expect(f.player.isReady()).toBe(false);
@@ -170,7 +175,7 @@ describe('HubWorldPlayer.ready', () => {
         const f = mount(true);
         f.fake.seedJson('pokemon_0025_manifest', null);
         f.fake.flush();
-        await expect(f.player.ready).rejects.toThrow('Manifest not found for Pokemon 0025');
+        await expect(f.player.ready).rejects.toThrow('Sprite resource failed json:pokemon_0025_manifest');
         expect(f.player.isReady()).toBe(false);
         expect(logged).toHaveBeenCalledWith('Failed to initialize HubWorldPlayer:', expect.any(Error));
     });
@@ -191,10 +196,10 @@ describe('HubWorldPlayer teardown', () => {
     it('cannot resurrect when atlas loading completes after shutdown', async () => {
         const f = mount();
         f.fake.deferLoads(true);
-        await Promise.resolve(); // manifest done, atlas load now in flight
+        await vi.waitFor(() => expect(f.init).toHaveBeenCalled());
         f.events.emit('shutdown');
         f.fake.flush();
-        await f.init.mock.results[0].value;
+        await f.player.ready;
         expect(f.fake.sprites).toHaveLength(0);
         expect(f.events.eventNames()).toEqual([]);
         expect(f.fake.liveAnimKeys()).toEqual([]);
@@ -294,7 +299,7 @@ describe('HubWorldPlayer teardown', () => {
         // Manifests, then both scoped atlas batches. Phaser's scene loader is
         // shared, so both requests hear the same completion edges.
         f.fake.flush();
-        await Promise.resolve();
+        await vi.waitFor(() => expect(f.player.debugLoadSnapshot().replacements.some(row => row.manager.outstanding.some(pass => pass.phase === 'variant'))).toBe(true));
         f.fake.flush();
         await Promise.all([oldEvolution, newestEvolution]);
 
@@ -451,12 +456,12 @@ describe('cold boot ownership barriers (real player/service/manager methods)', (
         const create = f.player.ready.then(() => { created = true; });
         await Promise.resolve();
         expect(created).toBe(false);
-        expect(f.player.debugLoadSnapshot()).toMatchObject({ consumer: 'direct player', phase: 'manifest wait', manager: { outstanding: [] } });
+        expect(f.player.debugLoadSnapshot()).toMatchObject({ consumer: 'direct player', phase: 'manifest wait', manager: { outstanding: [{ id: 1, phase: 'manifest wait' }] } });
         expect(f.init).not.toHaveBeenCalled();
         f.fake.flush();
-        await Promise.resolve(); // continuation starts variant pass AFTER COMPLETE emission
+        await vi.waitFor(() => expect(f.init).toHaveBeenCalled()); // owned manifest publication starts the variant
         expect(created).toBe(false);
-        expect(f.player.debugLoadSnapshot()).toMatchObject({ phase: 'variant wait', manager: { outstanding: [{ id: 1, phase: 'variant' }] } });
+        expect(f.player.debugLoadSnapshot()).toMatchObject({ phase: 'variant wait', manager: { outstanding: [{ id: 2, phase: 'variant' }] } });
         expect(f.loader!.starts()).toBe(2);
         const transitions = retained.snapshot().map(row => JSON.parse(row.message));
         const complete = transitions.findIndex(row => row.event === 'loader complete');
@@ -477,39 +482,27 @@ describe('cold boot ownership barriers (real player/service/manager methods)', (
         for (const phase of ['manifest', 'variant'] as const) {
             it(`retires direct ownership on ${event} during ${phase}, tolerates late completion and re-entry`, async () => {
                 const f = mount(true, undefined, undefined, true);
-                if (phase === 'variant') { f.fake.flush(); await Promise.resolve(); }
+                if (phase === 'variant') { f.fake.flush(); await vi.waitFor(() => expect(f.init).toHaveBeenCalled()); }
                 f.events.emit(event);
                 let settled = false;
                 f.player.ready.then(() => { settled = true; });
-                // Fixed continuation turns, no clocks or request timeouts.
-                for (let i = 0; i < 8; i++) await Promise.resolve();
-                // Manager runLoad listens for shutdown, not destroy. A destroy-only
-                // event with no preceding shutdown is tested as a separate schedule.
-                if (event === 'destroy' && phase === 'variant') {
-                    expect(settled).toBe(false);
-                    expect(f.player.debugLoadSnapshot().manager).toMatchObject({ destroyed: true, outstanding: [{ id: 1 }] });
-                    // Plugin destruction removed the completion listener: even
-                    // a late transport completion cannot release this wait.
-                    f.fake.flush();
-                    expect(settled).toBe(false);
-                } else {
-                    await f.player.ready;
-                    f.fake.flush();
-                    expect(f.player.debugLoadSnapshot()).toMatchObject({ phase: 'retired', active: false, manager: { destroyed: true, outstanding: [] } });
-                }
+                await f.player.ready;
+                expect(settled).toBe(true);
+                f.fake.flush();
+                expect(f.player.debugLoadSnapshot()).toMatchObject({ phase: 'retired', active: false, manager: { destroyed: true, outstanding: [] } });
                 expect(f.fake.sprites).toHaveLength(0);
                 // A shutdown scene can restart; a destroyed scene must be replaced.
                 const incoming = event === 'shutdown' ? f.fake : fakePhaserScene(makeSpriteManifest(['Idle']));
                 if (event === 'shutdown') f.loader!.reenter();
                 else {
-                    const events = new EventEmitter();
+                    const events = new EventEmitter().setMaxListeners(0);
                     Object.assign(incoming.scene, { events, input: f.fake.scene.input, physics: f.fake.scene.physics });
                     loaderBarrier(incoming, events);
                 }
                 Object.assign(incoming.scene, { debugLifecycleVisit: 2 });
                 const next = TestBed.runInInjectionContext(() => new HubWorldPlayer(incoming.scene, 1, 1, '0025', ['Idle']));
                 incoming.flush();
-                await Promise.resolve();
+                await vi.waitFor(() => expect(next.debugLoadSnapshot().phase).toMatch(/variant wait|ready/));
                 incoming.flush();
                 await next.ready;
                 expect(next.isReady()).toBe(true);
@@ -534,7 +527,8 @@ describe('cold boot ownership barriers (real player/service/manager methods)', (
         const replacement = service.loadPokemon(f.fake.scene, '0025', 'Pikachu', { animations: ['Idle'] });
         expect(service.debugLoadSnapshots(f.fake.scene)[0].manager?.manager).not.toBe(old.manager?.manager);
         f.fake.flush();
-        await Promise.resolve();
+        await vi.waitFor(() => expect(f.player.debugLoadSnapshot().phase).toBe('variant wait'));
+        await vi.waitFor(() => expect(service.debugLoadSnapshots(f.fake.scene)[0].phase).toBe('variant wait'));
         f.fake.flush();
         const manager = await replacement;
         await f.player.ready;
@@ -542,6 +536,38 @@ describe('cold boot ownership barriers (real player/service/manager methods)', (
         expect(f.player.isReady()).toBe(true);
         expect(service.debugLoadSnapshots(f.fake.scene)[0]).toMatchObject({ phase: 'settled', state: 'loaded' });
         service.unloadPokemon('0025');
+        f.player.destroy();
+    });
+});
+
+
+describe('owned player resource failures', () => {
+    it('rejects initial required atlas failure without making the intended player ready', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const f = mount(true, undefined, 'intended-only');
+        f.fake.failLoads('Idle_Anim_0025_0000');
+        f.fake.flush();
+        await vi.waitFor(() => expect(f.init).toHaveBeenCalled());
+        f.fake.flush();
+        await expect(f.player.ready).rejects.toThrow('image:Idle_Anim_0025_0000');
+        expect(f.player.isReady()).toBe(false);
+        expect(f.fake.sprites).toHaveLength(0);
+        f.player.destroy();
+    });
+
+    it('retains the old walker and controls when replacement art fails', async () => {
+        const f = mount();
+        await initialized(f);
+        const sprite = f.player.sprite;
+        f.fake.failLoads('Idle_Anim_0001_0000');
+        await expect(f.player.switchPokemon('0001')).rejects.toThrow('image:Idle_Anim_0001_0000');
+        expect(f.player.isReady()).toBe(true);
+        expect(f.player.sprite).toBe(sprite);
+        expect(f.player.currentPokemonId).toBe('0025');
+        expect(sprite.scene).toBe(f.fake.scene);
+        const body = sprite.body as Physics.Arcade.Body;
+        f.events.emit('update');
+        expect(body.setVelocity).toHaveBeenCalled();
         f.player.destroy();
     });
 });

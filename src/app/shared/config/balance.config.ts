@@ -112,6 +112,9 @@ const PARTY_MAX_PLAYERS = 8;
  * changing a value must never require another code edit.
  */
 export const BALANCE = {
+    /** Per sprite File transport budget; queueing and image decode are separate. */
+    spriteRequestTimeoutMs: 20_000,
+    spriteRequestMaxRetries: 0,
     /** Native zone paintings use an integer camera zoom, including homes. */
     zoneZoom: 4,
     /** Zone sidecars and both ambience renderers; all lengths are native painting pixels. */

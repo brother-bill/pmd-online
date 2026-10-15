@@ -1,5 +1,7 @@
 // PokemonSpriteManager.ts (updated sections)
 import type { Scene } from 'phaser';
+import { queueSpriteResource } from './sprite-request-policy';
+import type { SpriteResourceRequest } from './sprite-request-policy';
 import { hasLiveAnimationFrames } from './animation-lifetime';
 import { spriteLoadMeter } from './sprite-load-meter';
 import { ANIMATION_FALLBACKS } from '../../../config/sprite-animation-sets';
@@ -151,6 +153,11 @@ export class PokemonSpriteManager {
     private readonly counts: Map<string, number>;
     /** Eviction waits for active loader passes before relinquishing their warm art. */
     private activeLoads = 0;
+    private drainingResources = 0;
+    private readonly cancellation = new AbortController();
+    private manifestRequest?: SpriteResourceRequest;
+    private manifestLoad?: Promise<void>;
+    private queuedRequests: { request: SpriteResourceRequest; required: boolean }[] = [];
     private destroyed = false;
     /** Set when `initialize()` found no manifest — a 404, not "not yet". */
     private manifestMissing = false;
@@ -225,11 +232,7 @@ export class PokemonSpriteManager {
      * arrive, like `initialize()`.
      */
     async loadStandalone(variant?: SpriteVariant): Promise<void> {
-        this.preloadManifest();
-        await new Promise<void>(resolve => {
-            this.scene.load.once('complete', () => resolve());
-            this.scene.load.start();
-        });
+        await this.loadManifest();
         await this.initialize(variant);
     }
 
@@ -266,7 +269,42 @@ export class PokemonSpriteManager {
         this.manifestQueued = true;
         const manifestKey = this.getManifestKey();
         this.hold('json', manifestKey);
-        this.scene.load.json(manifestKey, this.url(`${this.baseRel}manifest.json`));
+        this.manifestRequest ??= this.retainResource(queueSpriteResource(this.scene, 'json', manifestKey,
+            () => !!this.scene.cache.json.get(manifestKey),
+            () => { this.scene.load.json(manifestKey, this.url(`${this.baseRel}manifest.json`)); }));
+    }
+
+    /** Await this manifest's publication, independently of other scene requests. */
+    loadManifest(): Promise<void> {
+        if (this.destroyed) return Promise.resolve();
+        if (this.manifestLoad) return this.manifestLoad;
+        this.preloadManifest();
+        this.queuedRequests.push({ request: this.manifestRequest!, required: true });
+        const load = this.runLoad('manifest wait', this.currentVariant, () => {});
+        this.manifestLoad = load;
+        void load.catch(() => {
+            // Failure is terminal for this attempt. A later explicit call may retry.
+            if (this.manifestLoad === load) {
+                this.manifestLoad = undefined;
+                this.manifestRequest = undefined;
+            }
+        });
+        return load;
+    }
+
+    private queueResource(type: 'json' | 'xml' | 'atlas', key: string, queue: () => void, required = true): void {
+        const present = () => type === 'atlas' ? this.scene.textures.exists(key)
+            : !!this.scene.cache[type].get(key);
+        this.queuedRequests.push({ request: this.retainResource(queueSpriteResource(this.scene, type, key, present, queue)), required });
+    }
+
+    private retainResource(request: SpriteResourceRequest): SpriteResourceRequest {
+        this.drainingResources++;
+        void request.drained.then(() => {
+            this.drainingResources--;
+            if (this.destroyed && this.drainingResources === 0 && this.activeLoads === 0) this.releaseHeld();
+        });
+        return request;
     }
 
     /**
@@ -347,6 +385,7 @@ export class PokemonSpriteManager {
      * downloads the normal coat's atlases first.
      */
     async initialize(variant?: SpriteVariant): Promise<void> {
+        if (this.destroyed) return;
         const manifestKey = this.getManifestKey();
         this.manifest = this.scene.cache.json.get(manifestKey);
 
@@ -358,6 +397,7 @@ export class PokemonSpriteManager {
         const initialVariant =
             pickSpriteVariant(this.getAvailableVariants(), variant)?.id ??
             this.manifest.default_variant;
+        if (this.loadedVariants.size === 0) this.currentVariant = initialVariant;
         await this.loadVariant(initialVariant);
     }
 
@@ -394,17 +434,16 @@ export class PokemonSpriteManager {
         // AnimData.xml
         const animDataKey = this.getAnimDataKey(variantId);
         this.hold('xml', animDataKey);
-        this.scene.load.xml(
-            animDataKey,
-            this.url(`${this.variantRel(variantId)}AnimData.xml`),
-        );
+        this.queueResource('xml', animDataKey, () => {
+            this.scene.load.xml(animDataKey, this.url(`${this.variantRel(variantId)}AnimData.xml`));
+        });
 
         const animationSet =
             opts?.animations ??
             (this.scopedAnimations ? [...this.scopedAnimations] : undefined);
         const names = this.scopedNames(variantId, animationSet);
         this.queueAnimationFiles(variantId, names);
-        return this.runLoad('variant', variantId, names, () => {
+        return this.runLoad('variant', variantId, () => {
             this.loadedVariants.add(variantId);
             this.currentVariant = variantId;
             this.parseAnimationData(variantId);
@@ -460,7 +499,7 @@ export class PokemonSpriteManager {
             // the upgrade with it.
             if (this.scopedAnimations) for (const n of missing) this.scopedAnimations.add(n);
             this.queueAnimationFiles(variantId, missing);
-            const load = this.runLoad('animations', variantId, missing, () => {
+            const load = this.runLoad('animations', variantId, () => {
                 this.parseAnimationData(variantId);
                 this.createAnimations(variantId, missing);
             }).finally(() => {
@@ -474,73 +513,41 @@ export class PokemonSpriteManager {
     }
 
     /** A scene shutdown aborts a pass; it never emits loader complete afterwards. */
-    private runLoad(phase: string, variant: string, names: readonly string[], complete: () => void): Promise<void> {
-        // Keep only scalar resource identities. A shared atlas has an image and
-        // JSON File with the SAME key; neither failure belongs to another pass
-        // unless that pass also needs the resource and it is still absent.
-        const required = new Map<string, 'tex' | 'xml'>();
-        if (phase === 'variant') required.set(`xml:${this.getAnimDataKey(variant)}`, 'xml');
-        for (const name of names) {
-            const files = this.manifest?.variants[variant]?.animations[name]?.files;
-            for (const key of [
-                files?.Anim ? this.getAnimKey(name, variant) : undefined,
-                files?.Shadow ? this.getShadowKey(name, variant) : undefined,
-            ]) {
-                if (!key || this.scene.textures.exists(key)) continue;
-                required.set(`image:${key}`, 'tex');
-                required.set(`json:${key}`, 'tex');
-            }
-        }
-        const failed = new Set<string>();
-        const onError = (file: { key: string; type: string }) => {
-            const id = `${file.type}:${file.key}`;
-            if (required.has(id)) failed.add(id);
-        };
+    private runLoad(phase: string, variant: string, complete: () => void): Promise<void> {
+        const requests = this.queuedRequests.splice(0);
         const pass = ++this.diagnosticPass;
         this.diagnosticPasses.set(pass, { phase, variant });
         this.activeLoads++;
         this.reportDiagnostic();
+        // Keep held cache keys until every physical File can no longer publish,
+        // even if cancellation has already settled the logical caller.
+        void Promise.all(requests.map(({ request }) => request.drained)).then(() => {
+            this.activeLoads--;
+            if (this.destroyed && this.activeLoads === 0 && this.drainingResources === 0) this.releaseHeld();
+        });
         return new Promise<void>((resolve, reject) => {
             let settled = false;
-            const finish = (aborted: boolean) => {
+            const finish = (error?: unknown) => {
                 if (settled) return;
                 settled = true;
-                this.scene.load.off?.('complete', onComplete);
-                this.scene.load.off?.('loaderror', onError);
-                this.scene.events?.off('shutdown', onShutdown);
+                this.diagnosticPasses.delete(pass);
+                this.reportDiagnostic();
+                this.cancellation.signal.removeEventListener('abort', cancel);
+                this.scene.events?.off('shutdown', shutdown);
                 try {
-                    if (aborted && !this.destroyed) reject(new Error(`Sprite load interrupted for ${this.pokemonId}`));
-                    else {
-                        if (!this.destroyed) {
-                            // COMPLETE includes failures. Only a reported failure
-                            // of a still-missing owned resource prevents publication.
-                            // Optional offset data keeps its existing best-effort path.
-                            for (const id of failed) {
-                                const key = id.slice(id.indexOf(':') + 1);
-                                const present = required.get(id) === 'tex'
-                                    ? this.scene.textures.exists(key)
-                                    : !!this.scene.cache.xml.get(key);
-                                if (!present) throw new Error(`Sprite resource failed for ${this.pokemonId}: ${id}`);
-                            }
-                            complete();
-                        }
-                        resolve();
-                    }
-                } catch (error) {
-                    reject(error);
-                } finally {
-                    this.activeLoads--;
-                    this.diagnosticPasses.delete(pass);
-                    this.reportDiagnostic();
-                    if (this.destroyed && this.activeLoads === 0) this.releaseHeld();
-                }
+                    if (this.destroyed) resolve();
+                    else if (error) reject(error);
+                    else { complete(); resolve(); }
+                } catch (failure) { reject(failure); }
             };
-            const onComplete = () => finish(false);
-            const onShutdown = () => finish(true);
-            this.scene.load.on?.('loaderror', onError);
-            this.scene.load.once('complete', onComplete);
-            this.scene.events?.on('shutdown', onShutdown);
-            this.scene.load.start();
+            const cancel = () => finish();
+            const shutdown = () => finish(new Error(`Sprite load interrupted for ${this.pokemonId}`));
+            this.cancellation.signal.addEventListener('abort', cancel, { once: true });
+            this.scene.events?.once('shutdown', shutdown);
+            void Promise.all(requests.filter(item => item.required).map(item => item.request.result))
+                .then(() => finish(), error => finish(error));
+            if (this.destroyed) { finish(); return; }
+            try { this.scene.load.start(); } catch (error) { finish(error); }
         });
     }
 
@@ -606,31 +613,28 @@ export class PokemonSpriteManager {
             if (!animData) continue;
             loaded.add(animName);
 
-            if (animData.files.Anim) {
+            const anim = animData.files.Anim;
+            const shadow = animData.files.Shadow;
+            if (anim) {
                 const key = this.getAnimKey(animName, variantId);
                 this.hold('tex', key);
-                if (!this.scene.textures.exists(key)) this.scene.load.atlas(
-                    key,
-                    this.url(`${rel}${animData.files.Anim.image}`),
-                    this.url(`${rel}${animData.files.Anim.json}`),
-                );
+                if (!this.scene.textures.exists(key)) this.queueResource('atlas', key, () => {
+                    this.scene.load.atlas(key, this.url(`${rel}${anim.image}`), this.url(`${rel}${anim.json}`));
+                });
             }
-            if (animData.files.Shadow) {
+            if (shadow) {
                 const key = this.getShadowKey(animName, variantId);
                 this.hold('tex', key);
-                if (!this.scene.textures.exists(key)) this.scene.load.atlas(
-                    key,
-                    this.url(`${rel}${animData.files.Shadow.image}`),
-                    this.url(`${rel}${animData.files.Shadow.json}`),
-                );
+                if (!this.scene.textures.exists(key)) this.queueResource('atlas', key, () => {
+                    this.scene.load.atlas(key, this.url(`${rel}${shadow.image}`), this.url(`${rel}${shadow.json}`));
+                });
             }
             if (animData.files.offset_data) {
                 const key = this.getOffsetKey(animName, variantId);
                 this.hold('json', key);
-                this.scene.load.json(
-                    key,
-                    this.url(`${rel}${animData.files.offset_data}`),
-                );
+                this.queueResource('json', key, () => {
+                    this.scene.load.json(key, this.url(`${rel}${animData.files.offset_data}`));
+                }, false);
             }
         }
 
@@ -876,13 +880,14 @@ export class PokemonSpriteManager {
      */
     destroy(): void {
         this.destroyed = true;
+        this.cancellation.abort();
         this.reportDiagnostic();
         this.onVariantChangeCallbacks = [];
         this.loadedVariants.clear();
         this.queuedAnimations.clear();
         this.pendingAnimations.clear();
         this.animationData = {};
-        if (this.activeLoads === 0) this.releaseHeld();
+        if (this.activeLoads === 0 && this.drainingResources === 0) this.releaseHeld();
     }
 
     private releaseHeld(): void {

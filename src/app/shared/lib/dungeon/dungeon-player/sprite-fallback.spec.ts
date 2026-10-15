@@ -63,9 +63,10 @@ function sceneWith(opts: { variants?: string[] } = {}): Scene {
     return { fake, faults };
 }
 
-async function loaded(fake: FakePhaserScene, id = '0025', variant?: { shiny?: boolean }) {
+async function loaded(fake: FakePhaserScene, id = '0025', variant?: { shiny?: boolean }, fails = false) {
     const manager = new PokemonSpriteManager(fake.scene, id, { animations: ANIMS });
-    await manager.loadStandalone(variant);
+    if (fails) await expect(manager.loadStandalone(variant)).rejects.toThrow('Sprite resource failed');
+    else await manager.loadStandalone(variant);
     return manager;
 }
 
@@ -140,34 +141,34 @@ describe('the fallback chain', () => {
         expect(faults).toEqual([{ species: '0025', variant: 'none', reason: 'no-manager' }]);
     });
 
-    it("a shiny variant whose atlases never arrived: the species' base coat, in place", async () => {
+    it("a rejected shiny load retains its intended coat without publishing readiness", async () => {
         const { fake, faults } = sceneWith();
         for (const anim of ANIMS) fake.failLoads(`${anim}_Anim_0025_${SHINY}`);
-        const manager = await loaded(fake, '0025', { shiny: true });
+        const manager = await loaded(fake, '0025', { shiny: true }, true);
         expect(manager.getCurrentVariantId()).toBe(SHINY);
         const { driver, body } = drive(fake, manager);
 
         driver.setIdle('down');
         await settle();
 
-        expect(manager.getCurrentVariantId()).toBe('0000');
-        expect(body.played).toContain('0025_0000_Idle_down');
-        expect(faults).toEqual([
-            { species: '0025', variant: 'Shiny', reason: 'no-playable-animation' },
-        ]);
+        expect(manager.getCurrentVariantId()).toBe(SHINY);
+        expect(manager.isReady()).toBe(false);
+        expect(body.played).toEqual([]);
+        expect(faults).toEqual([]);
     });
 
-    it('a base coat whose atlases never arrived goes straight to the Substitute', async () => {
+    it('a rejected base load cannot be satisfied by Substitute art', async () => {
         const { fake, faults } = sceneWith({ variants: ['0000'] });
         for (const anim of ANIMS) fake.failLoads(`${anim}_Anim_0025_0000`);
-        const manager = await loaded(fake);
+        const manager = await loaded(fake, '0025', undefined, true);
         const { driver, body } = drive(fake, manager);
 
         driver.setIdle('down');
         await settle();
 
-        expect(body.played).toEqual([`${SUBSTITUTE_SPRITE_ID}_0000_Idle_down`]);
-        expect(faults.map(fault => fault.reason)).toEqual(['no-playable-animation']);
+        expect(body.played).toEqual([]);
+        expect(manager.isReady()).toBe(false);
+        expect(faults).toEqual([]);
     });
 
     it('everything failing leaves the placeholder, and stops trying', async () => {
@@ -282,7 +283,7 @@ describe('intended-only failures', () => {
     it('retains the resolved shiny variant when its atlases fail and draws no recovery art', async () => {
         const { fake, faults } = sceneWith();
         for (const anim of ANIMS) fake.failLoads(`${anim}_Anim_0025_${SHINY}`);
-        const manager = await loaded(fake, '0025', { shiny: true });
+        const manager = await loaded(fake, '0025', { shiny: true }, true);
         const driver = new PMDAnimationDriver(fake.scene, manager, '0025', 'intended-only');
         const { sprite, shadow } = driver.initSprites(0, 0);
         driver.setIdle('down');
@@ -292,6 +293,15 @@ describe('intended-only failures', () => {
         expect(shadow.visible).toBe(false);
         expect(fake.loads.some(load => load.key === `pokemon_${SUBSTITUTE_SPRITE_ID}_manifest`)).toBe(false);
         expect(fake.scene.textures.exists(SPRITE_PLACEHOLDER_TEXTURE)).toBe(false);
-        expect(faults.map(fault => fault.reason)).toContain('no-playable-animation');
+        expect(manager.isReady()).toBe(false);
+        expect(faults).toEqual([]);
     });
+});
+
+it('loads the standalone Substitute through resource publication', async () => {
+    const { fake } = sceneWith();
+    const manager = await loaded(fake, SUBSTITUTE_SPRITE_ID);
+    expect(manager.isReady()).toBe(true);
+    expect(manager.getAnimationNames()).toContain('Idle');
+    manager.destroy();
 });
