@@ -1157,6 +1157,19 @@
         }
     },
     "story": {
+        "tutorial": {
+            "skip": {
+                "label": "Skip tutorial",
+                "menu": "Tutorial menu",
+                "title": "Skip the tutorial?",
+                "warning": "You will skip the tutorial reward: {{money}} Poké, {{rp}} RP, and starter crafting materials ({{wood}} wood, {{twigs}} twigs, {{plantFiber}} plant fiber). You keep items, money, levels and moves already earned in the dungeon. Your partner will show you your new home and the road to town.",
+                "confirm": "Skip tutorial",
+                "cancel": "Keep playing",
+                "busy": "Finishing your tutorial skip…",
+                "recoveryFailed": "Your tutorial skip could not finish. Your saved progress is kept. Please try again before continuing.",
+                "padHint": "START: tutorial menu · A: select · B: back"
+            }
+        },
         "rescue": {
             "claimed-by": "Claimed by {{name}}",
             "claimed": "Claimed",
