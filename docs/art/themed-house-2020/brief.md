@@ -1,16 +1,35 @@
 # Themed tier-1 exteriors: compatibility and decision input
 
-Preparation only, 2026-10-15, #2020 / job #3307. **No architecture has been
-selected and no themed art is authorized.** Per-zone architecture is an estimating
-default only. This preparation has no runtime/art prerequisite; the operator removed
-its inherited #2017 dependency only for this child. Parent #2020 still requires
-#2017 AND #2015; #2473/#2474 retain their hard dispatch holds.
+Architecture direction approved, 2026-10-15, #2020 / job #3307 preparation.
+**The 16 hero-starter designs are the primary selection.** Other home and zone
+designs are also allowed; they do not replace starter identity or partner-derived
+initial ground. The separate 12-generation plain-house batch and its prepared
+reference submission are approved. No additional finite themed generation budget,
+accepted themed art, registered identifier, runtime implementation, publication or
+deployment is recorded here. Parent #2020 still requires #2017 AND #2015; accepted
+art, templates, methods and the canonical producer remain real prerequisites.
+The original job’s dispatch/status/lease snapshot remains historical evidence.
 
 [compatibility.json](compatibility.json) is the complete enumerated inventory;
 [ownership.md](ownership.md) records the recovered chain and its leases.
 [validate.py](validate.py) checks source hashes, coverage, geometry, counts,
-reference hashes and repository links. Run `python3 docs/art/themed-house-2020/validate.py`
-from the app root.
+reference hashes and repository links against the recorded historical source.
+Run `python3 docs/art/themed-house-2020/validate.py --shared-root /path/to/singularity`
+from any directory. The shared repository must contain the exact recorded source
+commit; merely pointing at a current HEAD does not certify its integration.
+
+The default reports current evidence drift separately while validating the original
+inventory. Use `--report /tmp/themed-house-evidence.json` for copied JSON facts.
+Before downstream source work, use **`--strict-current`**: any changed or missing
+evidence path exits nonzero, including intentionally amended approval documents.
+Review each source change and deliberately version the downstream baseline evidence
+before integration; this script never refreshes hashes or treats drift as accepted.
+`--current-app-root /path/to/isolated/tree` can compare another actual evidence tree
+without touching this checkout. Counts, species/partner mappings and map coordinates
+remain proved against historical committed bytes; every consumed map path also
+participates in current drift/strict comparison, not only the original 20 anchors.
+Current reference files, native
+PNG dimensions, all frame examples, JSON and links are independently checked.
 
 ## Evidence and existing behaviour
 
@@ -18,7 +37,11 @@ Requested PMD main `aeddfc9ab608e38d2e0e31a2862f19e155e4c37a` equals dispatch HE
 All inventoried anchors were read at that commit; no source drift exists between
 these two points. This is dispatch evidence, not a claim about subsequent main.
 The inventory records SHA-256 for each inspected anchor, including the shared
-canonical home contract. Revalidate these before downstream implementation.
+home contract. The original dispatch did not record its root SHA. Recovered exact
+source commit `507999e523738ee909dee81b505a2a2273ba5079` has been verified against
+that original home.ts SHA-256; it identifies those bytes, not a claim about today’s
+root or native producer integration. Revalidate current drift before downstream
+implementation; the historical 20 SHA-256 records remain unchanged.
 
 The [starter configuration](../../../src/app/shared/config/starter-home.config.ts)
 and [spec](../../../src/app/shared/config/starter-home.config.spec.ts) enumerate
@@ -65,16 +88,18 @@ Do not confuse the 120² tent source with its display size. Keep each terrain's
 existing authored `Stations.house` point: all 21 coordinates and map paths are
 recorded in the inventory. The footprint blocks walls rather than roof overhang.
 
-## Reserved architecture choice and estimates
+## Approved primary architecture and estimates
 
-The owner retains the choice between per-zone and per-starter architecture.
-This document supplies comparable quantities only; no generation method, purchase,
-reference submission, candidate adoption or registry activation follows from it.
+The owner selected the 16 hero-starter designs as primary and allows additional
+home/zone designs. Per-zone counts remain comparison estimates, not a substitute
+selection or new paid allocation. The approved plain-house 12-call batch (two charged trials,10 remaining; no accepted art) is a
+separate prerequisite; themed method/budget, candidate acceptance and registry
+activation remain pending.
 
 | Option | Designs | Paired day/night source sheets | Atlas frames |
 |---|---:|---:|---:|
-| Literal authored-home zone architecture (estimating default) | 14 | 28 | 336 |
-| Hero starter-line architecture | 16 | 32 | 384 |
+| Literal authored-home zone architecture (additional option) | 14 | 28 | 336 |
+| Hero starter-line architecture (primary selected) | 16 | 32 | 384 |
 
 Each design is two sheets × three door rows × four phases = 24 atlas frames.
 These are authored deliverable counts, not generated-output or billing counts.
@@ -156,8 +181,8 @@ hashes, including the existing house hash
 
 Before downstream source work, require, per selected design:
 
-1. Owner architecture selection and separate themed method, reference-submission
-   and budget authorization. The unapproved twelve-generation **plain-house** trial
+1. Owner architecture selection is complete. Separate themed method, reference-submission
+   and finite budget authorization remain required. The approved twelve-generation **plain-house** trial
    and furniture allocation (136/250 spent, 114 reserved; balance 829 context only)
    confer **zero themed-art budget**. Do not scale a generation price from frame counts.
 2. Explicit accepted still, then accepted complete day/night/door/phase contact sheets,
@@ -186,7 +211,7 @@ No manifest, registry, asset or source file is edited by this preparation.
 
 Recommend a shared pure appearance resolver whose inputs are the already authoritative
 chosen ground, tier/structure choice and original hero species. For tier 0 it uses
-`starterHomeTheme`; for tier 1+ it applies only the eventually selected architecture
+`starterHomeTheme`; for tier 1+ it applies only the approved primary starter architecture
 and accepted trim policy to `house`. Keep dome/hut choices and styles intact. Read
 original partner only in the existing initial ground-grant flow; never recompute
 chosen ground from partner or current leader when resolving appearance.
@@ -235,7 +260,7 @@ do not invent them or assign overlapping ownership.
 
 ## Handoff and unresolved prerequisites
 
-The full downstream design is above: preserve identity and ground; select architecture;
+The full downstream design is above: preserve identity and ground; use the approved primary starter architecture;
 accept native paired art/masks; record hashes and publication evidence; extend the
 existing shared resolver/identifier path; reuse #2015 visual integration across 2D/3D;
 then validate the exact combined tree and visual evidence through the existing chain.
@@ -243,17 +268,29 @@ then validate the exact combined tree and visual evidence through the existing c
 claims only completed preparation, never the individual completion of #2017, #2015
 or #2449–#2454 from their statuses.
 
-Unresolved: reserved owner architecture choice; themed method and separate allocation;
+Unresolved: themed method and separate finite allocation;
 all themed still/sheet/mask acceptance and hashes; optional trim method (recommend
 exclude); neutral/legacy-ground art review; bucket/atlas/manifest receipts; accepted
 plain-house implementation prerequisites; canonical end-to-end identifier verification
 by the existing contract owners; combined full checks and visual captures. #2473/#2474
-remain held. These are downstream prerequisites, not a reason to block this preparation
+retain their art/source prerequisites; the architecture-choice hold is answered.
+These are downstream prerequisites, not a reason to block this preparation
 or to request an art purchase now. No generation, upload, reference submission, editing,
-adoption, publication, deployment or money was spent.
+adoption, publication, deployment or money was performed by this documentation work.
 
 Docs-only verification: JSON/coverage/counts, repository links, source and retained
 reference hashes, and `git diff --check`. Game lint/typecheck/unit runs are intentionally
 omitted under the brief's docs-only exemption. E2E/browser execution is left to the
 authorized final validation environment/CI. Full batch/release validation remains
 pending; deploy skip flags remain false and the owner deployment hold remains in force.
+
+## Approval and goods safety boundary
+
+The owner also approved the exact 18-path local tutorial recovery proposal. That
+separate local-code authorization must preserve durable receipts, interrupted
+recovery and serialization: no duplicated goods and no lost owned or owed items.
+It does not change this inventory, authorize production database operations, or
+prove recovery source implemented. The same goods-safety invariant applies to
+future house integration: appearance must not regrant, delete or move ownership,
+placement, inventory, furniture or progression. Do not use an art choice as a save
+migration or a second home producer.
