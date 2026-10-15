@@ -308,3 +308,75 @@ it('singleflights the actual welcome while Partner is speaking', async () => {
     await f.play(); expect(f.scene.runStoryScene).toHaveBeenCalledTimes(1);
     release(); await work; expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(false);
 });
+
+
+describe('the installed Plot fade callback reports only unexpected welcome failures', () => {
+    async function fadeFixture() {
+        const f = welcomeFixture();
+        const cameraOnce = vi.fn();
+        const capture = vi.fn();
+        const reportRejection = vi.fn((_context: string) => capture);
+        Object.assign(f.scene, {
+            stagingOwner: 1,
+            cameras: { main: { once: cameraOnce } },
+            plotCrashReports: { reportRejection },
+            loadShadowArt: vi.fn(async () => undefined),
+            loadGlintArt: vi.fn(async () => undefined),
+            rollGardenDay: vi.fn(async () => undefined),
+            seedCampFlowers: vi.fn(async () => undefined),
+            refreshYard: vi.fn(async () => undefined),
+            watchYard: vi.fn(),
+            createCampScenery: vi.fn(async () => undefined),
+            saySettledLine: vi.fn(async () => undefined),
+            time: { addEvent: vi.fn() },
+            input: { on: vi.fn(), keyboard: { on: vi.fn() } },
+            events: { on: vi.fn(), once: vi.fn(), off: vi.fn() },
+        });
+        await Reflect.get(PlotScene.prototype, 'onDistrictReady').call(f.scene);
+        expect(cameraOnce).toHaveBeenCalledOnce();
+        const fade = cameraOnce.mock.calls[0][1] as () => void;
+        return { ...f, capture, reportRejection, fade };
+    }
+
+    it('silently cancels the actual welcome when its session retires between dialogue batches', async () => {
+        const f = await fadeFixture();
+        let release!: () => void;
+        const held = new Promise<void>(resolve => { release = resolve; });
+        f.say.mockImplementationOnce(async () => { await held; return {}; });
+        f.fade();
+        await vi.waitFor(() => expect(f.say).toHaveBeenCalledOnce());
+        f.auth.signedIn = false;
+        release();
+        await vi.waitFor(() => expect(Reflect.get(f.scene, 'homeWelcome')).toBeUndefined());
+        // Flush the callback's rejection handler after the real welcome finally.
+        await Promise.resolve();
+        expect(f.capture).not.toHaveBeenCalled();
+        expect(f.say).toHaveBeenCalledOnce();
+        expect(f.markBeat).not.toHaveBeenCalled();
+        expect(f.mutate).not.toHaveBeenCalled();
+        expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(true);
+    });
+
+    it.each([new Error('cast load failed'), 'unexpected playback rejection'])(
+        'forwards an unexpected rejection unchanged through the home-arrival reporter: %s', async failure => {
+            const f = await fadeFixture();
+            f.scene.runStoryScene.mockRejectedValueOnce(failure);
+            f.fade();
+            await vi.waitFor(() => expect(f.capture).toHaveBeenCalledExactlyOnceWith(failure));
+            expect(f.reportRejection).toHaveBeenCalledWith('PlotScene.homeArrival');
+            expect(f.capture.mock.calls[0][0]).toBe(failure);
+            expect(f.markBeat).not.toHaveBeenCalled();
+            expect(f.mutate).not.toHaveBeenCalled();
+            expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(true);
+        },
+    );
+
+    it('still completes a current welcome through the installed fade callback', async () => {
+        const f = await fadeFixture();
+        f.fade();
+        await vi.waitFor(() => expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(false));
+        expect(f.say).toHaveBeenCalledTimes(2);
+        expect(f.markBeat).toHaveBeenCalledExactlyOnceWith(HOME_ARRIVAL_BEAT, expect.any(Function));
+        expect(f.capture).not.toHaveBeenCalled();
+    });
+});

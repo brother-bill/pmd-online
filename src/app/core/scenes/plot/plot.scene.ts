@@ -945,9 +945,10 @@ export class PlotScene extends DistrictScene {
         if (!this.roomScene && !this.visits.readOnly()) {
             this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
                 if (!this.stageOwns(stage)) return;
-                void this.maybeWelcomeHome(stage).catch(
-                    this.plotCrashReports.reportRejection('PlotScene.homeArrival'),
-                );
+                void this.maybeWelcomeHome(stage).catch(error => {
+                    if (error instanceof SceneLoadCancelled) return;
+                    this.plotCrashReports.reportRejection('PlotScene.homeArrival')(error);
+                });
             });
         }
         // The day roll BEFORE the first draw (doc 31 §2.1): walking onto the
