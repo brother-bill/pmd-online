@@ -7,6 +7,8 @@ import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
 import type { BossEncounterState } from '../../scenes/dungeon/boss-cutscene';
 import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
+import { StadiumSpriteDiagnostics, evictStadiumTestSprites } from './stadium-sprite-diagnostics';
+import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import type { ResetLifecycleOwner } from './reset-lifecycle-diagnostics';
 import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
 import type { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
@@ -803,6 +805,7 @@ export class TestApiService {
 
     private installHooks(): void {
         let clearWaterProposal = () => undefined as void;
+        let stadiumSprites: StadiumSpriteDiagnostics | undefined;
 
         this.hooksInstalled = true;
         this.shopDiagnosticsInstalled = true;
@@ -817,6 +820,26 @@ export class TestApiService {
         void this.installEventLogs();
 
         (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = {
+            stadiumSpritesStart: () => {
+                if (!isDevMode() && !environment.debugHooks) return false;
+                stadiumSprites?.stop();
+                const game = this.scenes.getCurrentScene()?.game;
+                if (!game) throw new Error('No Phaser game');
+                stadiumSprites = new StadiumSpriteDiagnostics(game);
+                return true;
+            },
+            stadiumSprites: () => (isDevMode() || environment.debugHooks) ? stadiumSprites?.report() ?? null : null,
+            stadiumSpritesStop: () => {
+                stadiumSprites?.stop();
+                stadiumSprites = undefined;
+            },
+            stadiumSpritesEvict: () => {
+                if (!isDevMode() && !environment.debugHooks) return false;
+                const game = this.scenes.getCurrentScene()?.game;
+                if (!game) throw new Error('No Phaser game');
+                const loader = this.injector.get(PokemonLoaderService);
+                return evictStadiumTestSprites(game, id => loader.unloadPokemon(id));
+            },
             // ─── read: live dungeon state ───
             dungeonState: () => ({
                 dungeonActive: this.store.dungeonActive(),
@@ -1764,6 +1787,8 @@ export class TestApiService {
                 /** Force (or refuse) the scene rebuild the leader check makes. */
                 rebuild?: boolean;
             }) => {
+                stadiumSprites?.stop();
+                stadiumSprites = undefined;
                 const resetGame = this.scenes.getCurrentScene()?.game;
                 const resetLoop = resetGame?.loop;
                 const renderPark = new PhaserLoopPark();
