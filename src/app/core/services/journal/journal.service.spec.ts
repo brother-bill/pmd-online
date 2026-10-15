@@ -1,0 +1,116 @@
+import { TestBed } from '@angular/core/testing';
+import { BehaviorSubject, Subject } from 'rxjs';
+import { TranslationService } from '@singularity/ngx-utils';
+import { DialogService } from '../dialog/dialog.service';
+import { SceneService } from '../scene/scene.service';
+import type * as JournalDialogModule from '../../../shared/components/dialog/journal-dialog/journal-dialog.component';
+import { JOURNAL_DIALOG_LOADER, JournalService } from './journal.service';
+
+describe('Journal visit ownership', () => {
+    function harness(loader?: () => Promise<typeof JournalDialogModule>) {
+        const handlers = new Map<string, Set<() => void>>();
+        const events = {
+            on: (name: string, callback: () => void) => {
+                const set = handlers.get(name) ?? new Set<() => void>(); set.add(callback); handlers.set(name, set);
+            },
+            off: (name: string, callback: () => void) => { handlers.get(name)?.delete(callback); },
+            emit: (name: string) => { for (const callback of [...(handlers.get(name) ?? [])]) callback(); },
+        };
+        const owner = { scene: { key: 'HubWorld' }, events };
+        const scenes = new BehaviorSubject(owner);
+        const closed = new Subject<void>();
+        const close = vi.fn(() => closed.next());
+        const config = { restoreFocus: true };
+        const open = vi.fn((_component: unknown, _config: unknown) => ({ closed, close, config }));
+        TestBed.configureTestingModule({ providers: [
+            ...(loader ? [{ provide: JOURNAL_DIALOG_LOADER, useValue: loader }] : []),
+            { provide: SceneService, useValue: { getCurrentScene: () => scenes.value, getSceneChanges: () => scenes } },
+            { provide: DialogService, useValue: { open } },
+            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+        ] });
+        return { journal: TestBed.inject(JournalService), scenes, owner, close, closed, open, config, handlers };
+    }
+
+    it('keeps one modal/promise and passes the requested chapter without changing scene', async () => {
+        const h = harness();
+        const opening = h.journal.openJournal('multiplayer');
+        expect(h.journal.openJournal('battle')).toBe(opening);
+        await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(1));
+        expect(h.open.mock.calls[0][1]).toMatchObject({ data: { section: 'multiplayer' }, autoFocus: '[data-journal-close]' });
+        expect(h.scenes.value).toBe(h.owner);
+        h.closed.next(); await opening;
+        const second = h.journal.openJournal('recruitment');
+        await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(2));
+        expect(h.open.mock.calls[1][1]).toMatchObject({ data: { section: 'recruitment' } });
+        h.closed.next(); await second;
+    });
+
+    it('retires an import pending during handoff rather than opening on the next scene', async () => {
+        const h = harness();
+        const pending = h.journal.openJournal('battle');
+        h.scenes.next({ ...h.owner, scene: { key: 'HomeRoom' } });
+        await pending;
+        expect(h.open).not.toHaveBeenCalled();
+        expect(h.scenes.observed).toBe(false);
+    });
+
+    it('closes an owned modal once on handoff, settling and releasing its subscription', async () => {
+        const h = harness(); const pending = h.journal.openJournal();
+        await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(1));
+        h.scenes.next({ ...h.owner, scene: { key: 'HomeRoom' } });
+        h.scenes.next({ ...h.owner, scene: { key: 'Plot' } });
+        await pending;
+        expect(h.close).toHaveBeenCalledTimes(1);
+        expect(h.scenes.observed).toBe(false);
+    });
+
+
+    it('rejects a late chunk after shutdown/restart of the SAME Phaser object and admits a fresh request', async () => {
+        const module = await import('../../../shared/components/dialog/journal-dialog/journal-dialog.component');
+        let resolveOld!: (value: typeof module) => void;
+        const old = new Promise<typeof module>(resolve => { resolveOld = resolve; });
+        const loader = vi.fn().mockReturnValueOnce(old).mockResolvedValue(module);
+        const h = harness(loader);
+        const retired = h.journal.openJournal('battle');
+        h.owner.events.emit('shutdown');
+        h.scenes.next(h.owner);
+        const fresh = h.journal.openJournal('multiplayer');
+        expect(fresh).not.toBe(retired);
+        await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(1));
+        resolveOld(module); await retired;
+        expect(h.open).toHaveBeenCalledTimes(1);
+        expect(h.open.mock.calls[0][1]).toMatchObject({ data: { section: 'multiplayer' } });
+        h.closed.next(); await fresh;
+        expect(h.scenes.observed).toBe(false);
+        expect([...h.handlers.values()].every(set => set.size === 0)).toBe(true);
+    });
+
+    it.each(['shutdown', 'destroy'])('closes on same-object %s without restoring obsolete scene focus', async event => {
+        const h = harness(); const pending = h.journal.openJournal();
+        await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(1));
+        h.owner.events.emit(event); await pending;
+        expect(h.close).toHaveBeenCalledTimes(1);
+        expect(h.config.restoreFocus).toBe(false);
+        expect(h.scenes.observed).toBe(false);
+    });
+
+    it('preserves a primary chunk rejection, releases ownership and admits a later valid request', async () => {
+        const module = await import('../../../shared/components/dialog/journal-dialog/journal-dialog.component');
+        const original = new Error('chunk unavailable');
+        const h = harness(vi.fn().mockRejectedValueOnce(original).mockResolvedValue(module));
+        await expect(h.journal.openJournal()).rejects.toBe(original);
+        expect(h.open).not.toHaveBeenCalled();
+        expect(h.scenes.observed).toBe(false);
+        const retry = h.journal.openJournal('battle');
+        await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(1));
+        h.closed.next(); await retry;
+    });
+
+    it('settles an externally closed modal such as reset-game closeAll without reopening', async () => {
+        const h = harness(); const pending = h.journal.openJournal();
+        await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(1));
+        h.close(); await pending;
+        expect(h.scenes.observed).toBe(false);
+        expect(h.open).toHaveBeenCalledTimes(1);
+    });
+});

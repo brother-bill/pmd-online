@@ -1,5 +1,8 @@
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input } from '@angular/core';
+import { BALANCE } from '../../shared/config/balance.config';
+import { DANGER_RANGE_TILES } from '../../shared/lib/multiplayer/floor-state';
+import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SECTIONS } from './wiki.content';
 import { WikiDiscussionComponent } from './wiki-discussion/wiki-discussion.component';
 
@@ -9,9 +12,14 @@ import { WikiDiscussionComponent } from './wiki-discussion/wiki-discussion.compo
     templateUrl: './wiki.component.html',
     styleUrl: './wiki.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { lang: 'en', '(click)': 'followWikiLink($event)' },
+    host: { lang: 'en', '(click)': 'followWikiLink($event)', '[class.journal-embedded]': 'embedded()' },
 })
 export class WikiComponent {
+    readonly embedded = input(false);
+    readonly section = input('');
+    private readonly translation = inject(TranslationService);
+    protected journalLanguage(): string { return this.translation.getCurrentLang() || 'en'; }
+    protected t(key: string): string { return this.translation.instant(key, { range: DANGER_RANGE_TILES, seconds: BALANCE.coopTurnTimeoutMs / 1000 }); }
     protected readonly sections = WIKI_SECTIONS;
     private readonly document = inject(DOCUMENT);
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -44,7 +52,7 @@ export class WikiComponent {
         const view = this.document.defaultView;
         // Embedded readers keep their enclosing page URL. Standalone links
         // preserve normal Back/Forward and the discussion's hash-driven tab.
-        if (view && this.scrollOwner() === this.element.nativeElement && url.hash !== view.location.hash) {
+        if (view && !this.embedded() && this.scrollOwner() === this.element.nativeElement && url.hash !== view.location.hash) {
             const oldURL = view.location.href;
             view.history.pushState(view.history.state, '', url.pathname + url.search + url.hash);
             view.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: view.location.href }));
@@ -56,7 +64,7 @@ export class WikiComponent {
     constructor() {
         const view = this.document.defaultView;
         if (view) {
-            const onHashChange = () => this.scrollTo(view.location.hash.slice(1));
+            const onHashChange = () => { if (!this.embedded()) this.scrollTo(view.location.hash.slice(1)); };
             const onResize = () => {
                 const active = this.document.activeElement;
                 if (active instanceof HTMLElement && active.id && this.element.nativeElement.contains(active)) {
@@ -73,6 +81,7 @@ export class WikiComponent {
         // Lazy content must exist before handling a direct fragment. Never
         // scrollIntoView: it also scrolls hidden outer document ancestors.
         afterNextRender(() => {
+            if (this.embedded()) { this.scrollTo(this.section() || 'wiki-title'); return; }
             const id = this.document.location.hash.slice(1);
             if (id) this.scrollTo(id);
             else this.element.nativeElement.querySelector<HTMLElement>('#wiki-title')?.focus({ preventScroll: true });

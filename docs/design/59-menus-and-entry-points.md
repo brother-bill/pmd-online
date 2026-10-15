@@ -269,3 +269,20 @@ Found while taking the inventory. Each is a ticket of its own:
   `loadPortraits`, for example `team-management-dialog`,
   `home-residents-dialog`, `partner-select-dialog` and
   `travelling-pokemon-pane`.
+
+
+## Journal (ticket 2002, 2026-10-14)
+
+The town Tab/START menu adds Journal between Logs and Settings. It opens the
+existing wiki inside a dialog, retaining the live Phaser scene rather than
+routing it away. `JournalService.openJournal(section)` accepts canonical
+wiki section IDs such as `multiplayer`, `battle`, `floors` and `recruitment`.
+The same chapters remain linkable at `/wiki#section` outside the game.
+Journal chapter links scroll inside the dialog. The pinned Close button,
+Escape and pad B use the existing dialog input/focus lifecycle; a scene
+handoff retires a pending or open Journal.
+
+The existing handbook remains an English edition. Journal chrome and the
+Co-op turns subsection are translated into en/es/ja. The subsection cites
+doc 10 §2.1: danger-scoped rounds, five tiles, a per-player 25-second clock,
+and exempt cutscene readers. No server authority or new co-op rule is added.
