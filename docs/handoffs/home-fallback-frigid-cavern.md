@@ -29,4 +29,5 @@ Treat the snowflake plaza as continuous ground with the surrounding snow basin, 
 
 ## Commit
 
-Commit: pending.
+Geometry, map and fixture commit: `d63dccc070d8f0b2c86aee7cc1052703cb1c2c72`.
+This documentation-only follow-up records that implementation commit.
