@@ -1,0 +1,41 @@
+{
+  "verified_on": "2026-10-15",
+  "paid_calls": 0,
+  "source_reads": {
+    "README.md": "495e93510717df03a44543248702562f7e2c9ffd5974a3ccc06eedeba2b818ab",
+    "tents.py": "7818e27a4fcf4a3ccdd0b5b00d412d051644e38e1002e646bb9b031ee49ade7c"
+  },
+  "public_schema": {
+    "url": "https://api.pixellab.ai/v2/openapi.json",
+    "retained_worker_sha256": "11352d92a6ffe1ba653bf94c40bf1e0b9db51781e3d8f47b88f73ed49206575a",
+    "operator_serialized_sha256": "11047809b29ee69e0695293e22855762a72ed962e237bb324b47e3fca0dc9518",
+    "parsed_json_equal": true
+  },
+  "recommended_edit": {
+    "endpoint": "/v2/edit-image-pixen",
+    "source": "paths./edit-image-pixen.post.description, Cost",
+    "published_generations_per_call": 1,
+    "native_source_target": [
+      112,
+      112
+    ],
+    "quality_or_alignment_guaranteed": false
+  },
+  "operator_script": {
+    "native_size": [
+      120,
+      120
+    ],
+    "automatic_rate_limit_retries": 20,
+    "suitable_for_house_execution": false
+  },
+  "proposal": {
+    "estimated_total_generations": 12,
+    "separate_house_allocation_approved": false,
+    "pilot_submitted": false
+  },
+  "additional_primary_sources": [
+    "https://www.pixellab.ai/docs/tools/edit-image-pro",
+    "https://www.pixellab.ai/pixellab-api"
+  ]
+}
