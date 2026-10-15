@@ -233,9 +233,13 @@ rows no longer carry `awaitingArt` and the fallback is only a safety net.
   (`starterTerrainFor()` beside `starterHomeTheme()` in
   `starter-home.config.ts`; doc 22 §3.1's 2026-10-15 note). So a Charmander
   hero with a Pikachu partner pitches the Charmander tent in Energetic Forest.
-  A partner whose zone has no authored home (an Ice type's Frigid Cavern,
-  today) gets no granted ground and keeps the free deed pick. That is an
-  unfinished map-authoring dependency, not a look decision.
+  The #2017 source cohort completes the six missing primary-type fallback
+  homes: Frigid Cavern, Poison Swamp, Flyaway Forest, Sky Blue Plains, Boulder
+  Cave and Magnetic Quarry. The 20 native homes retain the original partner
+  line coverage and seven optional camps. An exact Rescue Team area outside
+  that authored set (for example Legendary Island) still gets no granted
+  ground and keeps the free deed pick; it is not replaced by another area's
+  look. Native browser acceptance and deployment are separate release gates.
 
 ## 4. 3D view
 

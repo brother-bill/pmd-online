@@ -3149,6 +3149,30 @@
                 "turtleshell-pond": {
                     "name": "Estanque Caparazón",
                     "blurb": "Un hogar junto al agua, en la orilla sur del estanque."
+                },
+                "frigid-cavern": {
+                    "name": "Caverna Gélida",
+                    "blurb": "Una cuenca nevada bajo riscos y salientes de hielo."
+                },
+                "poison-swamp": {
+                    "name": "Pantano Venenoso",
+                    "blurb": "El suelo violeta serpentea entre columnas de piedra brillante y huecos oscuros."
+                },
+                "flyaway-forest": {
+                    "name": "Bosque Volador",
+                    "blurb": "Un claro sobre un gran tocón, rodeado de cielo abierto."
+                },
+                "sky-blue-plains": {
+                    "name": "Llanura Celeste",
+                    "blurb": "Un claro de hierba bajo un árbol solitario y montañas lejanas."
+                },
+                "boulder-cave": {
+                    "name": "Cueva Pedregosa",
+                    "blurb": "Un claro rocoso con escalones de piedra y una terraza elevada."
+                },
+                "magnetic-quarry": {
+                    "name": "Cantera Magnética",
+                    "blurb": "Un claro protegido entre rocas, bajo una antigua cueva de cantera."
                 }
             },
             "house": {
