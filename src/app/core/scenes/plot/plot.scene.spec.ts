@@ -208,3 +208,103 @@ describe('the unavailable notice belongs to the visit that opened it', () => {
         }
     });
 });
+
+
+import { signal } from '@angular/core';
+import { DatabaseService } from '../../services/database/database.service';
+import { StoryScript } from '../../../shared/lib/story/story-script';
+import { HOME_ARRIVAL_BEAT } from '../../../shared/lib/story/home-arrival';
+
+function welcomeFixture(historic = false) {
+    const epoch = signal(0);
+    const db = Object.assign(Object.create(DatabaseService.prototype), { saveEpoch: epoch, saveOperations: Promise.resolve() }) as DatabaseService;
+    const auth = { accountVersion: 1, signedIn: true, isSignedIn: () => auth.signedIn };
+    const beats = new Set(['act1.tutorial', 'square.plot', ...(historic ? [HOME_ARRIVAL_BEAT] : [])]);
+    const profile = { storyFlags: { 'tutorial-skip-home-pending': true, unrelated: true } };
+    const visit = { operation: 1, foreign: false }, mode = { overlay: false, walk: false };
+    const script = new StoryScript({ instant: key => key }, { hero: { species: 'Charmander', dexNo: 4, name: 'Hero' }, partner: { species: 'Pikachu', dexNo: 25, name: 'Partner' } });
+    const say = vi.fn(async (_lines: unknown[]) => ({}));
+    const walkTo = vi.fn(async () => undefined);
+    const markBeat = vi.fn(async (id: string, owned: () => boolean) => { if (owned()) beats.add(id); });
+    const mutate = vi.fn(async (write: (p: typeof profile) => { patch: Partial<typeof profile>; result: boolean }) => {
+        const mutation = write(profile); Object.assign(profile, mutation.patch); return mutation.result;
+    });
+    const scene = Object.assign(Object.create(PlotScene.prototype), {
+        interactionDb: db, interactionAuth: auth, roomScene: false, scene: { isActive: () => true },
+        stagingGeneration: 1, visits: { operation: () => visit.operation, readOnly: () => visit.foreign },
+        home3d: { isOpen: () => mode.overlay }, home3dWalk: { isOpen: () => mode.walk },
+        save: { getStoryFlag: async () => profile.storyFlags['tutorial-skip-home-pending'], getHome: async () => ({ tier: 0 }), mutateProfile: mutate },
+        storyState: { hasBeat: async (id: string) => beats.has(id), markBeat },
+        buildStoryScript: async () => script, homeDeeds: { healGrantedPlot: vi.fn() },
+        exitRects: new Map([['hub', { x: 300, y: 120, w: 8, h: 32 }]]),
+        player: { sprite: { x: 180, y: 180 } }, sayStory: say,
+        sceneStage: { spawn: vi.fn(async () => ({ sprite: {}, walkTo, face: vi.fn() })) },
+        sceneDirector: { panTo: vi.fn(async () => undefined), emote: vi.fn(async () => undefined) },
+        runStoryScene: vi.fn(async (_s: unknown, _portraits: number[], present: () => Promise<void>) => present()),
+    });
+    return { scene, db, auth, epoch, beats, profile, visit, mode, say, walkTo, markBeat, mutate,
+        play: () => Reflect.get(PlotScene.prototype, 'maybeWelcomeHome').call(scene, { generation: 1, owner: 1 }) as Promise<void> };
+}
+
+describe('the real unpaid 2D home welcome consumes only its owned pending presentation', () => {
+    it.each([false, true])('plays Partner and the actual road even with historic arrival %s; clears pending once', async historic => {
+        const f = welcomeFixture(historic); await f.play();
+        expect(f.say).toHaveBeenCalledTimes(2); expect(f.walkTo).toHaveBeenCalledWith({ x: 284, y: 136 });
+        expect(f.say.mock.calls[1][0]).toHaveLength(4);
+        expect(f.profile.storyFlags).toEqual({ 'tutorial-skip-home-pending': false, unrelated: true });
+        expect(f.beats.has(HOME_ARRIVAL_BEAT)).toBe(true);
+        expect(f.markBeat).toHaveBeenCalledTimes(historic ? 0 : 1);
+        await f.play(); expect(f.say).toHaveBeenCalledTimes(2);
+    });
+    it.each(['foreign', 'room', 'overlay', 'walk'])('cannot consume from a %s presentation', async reason => {
+        const f = welcomeFixture();
+        if (reason === 'foreign') f.visit.foreign = true; if (reason === 'room') f.scene.roomScene = true;
+        if (reason === 'overlay') f.mode.overlay = true; if (reason === 'walk') f.mode.walk = true;
+        await f.play(); expect(f.say).not.toHaveBeenCalled(); expect(f.mutate).not.toHaveBeenCalled();
+    });
+    it.each(['visit', 'account', 'session', 'save', 'shutdown'])('leaves pending after %s interrupts actual welcome playback', async reason => {
+        const f = welcomeFixture(); let release!: () => void;
+        const held = new Promise<void>(resolve => { release = resolve; });
+        f.say.mockImplementationOnce(async () => { await held; return {}; });
+        const work = f.play(); await vi.waitFor(() => expect(f.say).toHaveBeenCalled());
+        if (reason === 'visit') f.visit.operation++;
+        if (reason === 'account') f.auth.accountVersion++;
+        if (reason === 'session') f.auth.signedIn = false;
+        if (reason === 'save') f.epoch.update(n => n + 1);
+        if (reason === 'shutdown') f.scene.scene.isActive = () => false;
+        release(); await expect(work).rejects.toThrow('Scene load visit cancelled');
+        expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(true);
+        expect(f.markBeat).not.toHaveBeenCalled(); expect(f.mutate).not.toHaveBeenCalled();
+    });
+    it('leaves failed staging retryable instead of consuming its pending flag', async () => {
+        const f = welcomeFixture(); f.scene.runStoryScene.mockRejectedValueOnce(new Error('cast load failed'));
+        await expect(f.play()).rejects.toThrow('cast load failed'); expect(f.mutate).not.toHaveBeenCalled();
+        await f.play(); expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(false);
+    });
+    it('checks owner again inside the actual queued profile mutator', async () => {
+        const f = welcomeFixture(); let release!: () => void;
+        const held = new Promise<void>(resolve => { release = resolve; });
+        f.mutate.mockImplementationOnce(async write => { await held; const mutation = write(f.profile); Object.assign(f.profile, mutation.patch); return mutation.result; });
+        const work = f.play(); await vi.waitFor(() => expect(f.mutate).toHaveBeenCalled());
+        f.auth.signedIn = false; release(); await work;
+        expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(true);
+    });
+});
+
+
+it('does not let an old successful welcome clear pending in a replacement behind the real database queue', async () => {
+    const f = welcomeFixture(true); let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const blocker = f.db.withSaveMutation(0, () => true, async () => held);
+    const work = f.play(); await vi.waitFor(() => expect(f.say).toHaveBeenCalledTimes(2));
+    f.epoch.update(n => n + 1); release(); await Promise.all([blocker, work]);
+    expect(f.mutate).not.toHaveBeenCalled(); expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(true);
+});
+it('singleflights the actual welcome while Partner is speaking', async () => {
+    const f = welcomeFixture(true); let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    f.say.mockImplementationOnce(async () => { await held; return {}; });
+    const work = f.play(); await vi.waitFor(() => expect(f.say).toHaveBeenCalled());
+    await f.play(); expect(f.scene.runStoryScene).toHaveBeenCalledTimes(1);
+    release(); await work; expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(false);
+});
