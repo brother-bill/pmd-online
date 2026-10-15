@@ -211,6 +211,16 @@ Layers, as in the hub: `Below Player`, `World (Collide)`, `Above Player`, an
 `obstacles` object group, `Exits`, `Stations` (points: `door`, `mailbox`,
 `pond`, `table-1`, `table-2`, `spawn-east`).
 
+Tutorial skip (#2004, local integration): an explicit confirmed skip grants
+the same native Partner-derived plot and preserves a ground already chosen.
+It waives the rescue quest reward, rather than inventing a child-found or paid
+receipt. The genuine Partner-and-road welcome still runs on the owned 2D plot,
+including when a historical arrival beat already exists. Its separate pending
+marker clears only after that presentation finishes under the same save,
+account, session and visit owner; foreign homes and 3D previews do not consume
+it. Play recovers an interrupted local goods manifest before routing home.
+Full integrated browser acceptance remains pending.
+
 ### 3.2 The house exterior
 
 Per tier, an authored prop set placed at the plot's `door` anchor: the tent

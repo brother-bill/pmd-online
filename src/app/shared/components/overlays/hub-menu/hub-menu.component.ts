@@ -1,3 +1,4 @@
+import { TutorialSkipControlsService } from '../../../../core/services/tutorial-skip/tutorial-skip-controls.service';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -81,7 +82,7 @@ const PAD_ACTIONS = {
  * configured and the beta gate has not shut it (`zosmaShown`), so the rows
  * are indexed by key, never by a number that would shift under it.
  */
-const MAIN_ROWS = ['bag', 'moves', 'team', 'coop', 'zosma', 'logs', 'journal', 'settings'] as const;
+const MAIN_ROWS = ['bag', 'moves', 'team', 'coop', 'zosma', 'logs', 'journal', 'settings', 'skip'] as const;
 type MainRow = (typeof MAIN_ROWS)[number];
 
 /** The Logs page's rows, in order. */
@@ -267,6 +268,11 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 (click)="openAudioSettings()">
                 {{ t('story.hub_menu.settings') }}
             </button>
+            @if (tutorialSkip.eligible()) {
+                <button class="menu-item" [class.selected]="selectedIndex() === row('skip')"
+                    [disabled]="tutorialSkip.busy()" (mouseenter)="selectIndex(row('skip'))"
+                    (click)="skipTutorial()">{{ t('story.tutorial.skip.label') }}</button>
+            }
             } @case ('team') {
             <div class="menu-title">{{ t('story.hub_menu.team') }}</div>
             <!-- The same panel the dungeon shows, fed from the roster: base
@@ -448,6 +454,7 @@ export class HubMenuComponent {
     private readonly save = inject(SaveService);
     private readonly hubMenu = inject(HubMenuService);
     private readonly journal = inject(JournalService);
+    protected readonly tutorialSkip = inject(TutorialSkipControlsService);
     private readonly sceneService = inject(SceneService);
     private readonly dialogService = inject(DialogService);
     private readonly destroyRef = inject(DestroyRef);
@@ -480,7 +487,7 @@ export class HubMenuComponent {
         return zosmaShown(true, this.injector.get(PartySessionService).worldState());
     });
     protected readonly mainRows = computed<readonly MainRow[]>(() =>
-        this.zosmaShown() ? MAIN_ROWS : MAIN_ROWS.filter(key => key !== 'zosma'),
+        MAIN_ROWS.filter(key => (key !== 'zosma' || this.zosmaShown()) && (key !== 'skip' || this.tutorialSkip.eligible())),
     );
 
     protected row(key: MainRow): number {
@@ -940,6 +947,11 @@ export class HubMenuComponent {
         if (this.menuState() === 'moves') this.useMove(entry.key);
     }
 
+    protected skipTutorial(): void {
+        this.closeMenu();
+        void this.tutorialSkip.request();
+    }
+
     private confirmSelection(): void {
         if (this.menuState() === 'main') {
             switch (this.mainRows()[this.selectedIndex()]) {
@@ -950,6 +962,7 @@ export class HubMenuComponent {
                 case 'zosma': return this.openWorldRoster();
                 case 'logs': return this.openLogsPage();
                 case 'journal': return this.openJournal();
+                case 'skip': return this.skipTutorial();
                 case 'settings': return this.openAudioSettings();
             }
             return;

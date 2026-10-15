@@ -264,7 +264,7 @@ export const pmdRosterMigrations = {
  * identity migration instead of a rewrite of every save on disk.
  */
 export const pmdBagSchema = {
-    version: 1,
+    version: 2,
     primaryKey: 'itemId',
     type: 'object',
     properties: {
@@ -281,6 +281,7 @@ export const pmdBagSchema = {
          * until a Cleanse Orb frees them, and that has to survive a save.
          * Absent means none, which is exactly what a pre-v1 bag held.
          */
+        tutorialSkipReceipts: { type: 'object', additionalProperties: { type: 'boolean' } },
         stickyQty: {
             type: 'number',
         },
@@ -299,12 +300,13 @@ export const pmdBagSchema = {
  * arrives with nothing stuck, which is what it was.
  */
 export const pmdBagMigrations = {
+    2: (d: unknown) => d,
     1: (doc: unknown) => doc,
 };
 
 /** Kangaskhan storage inventory (doc 09 §1) — same shape as the bag. */
 export const pmdStorageSchema = {
-    version: 2,
+    version: 3,
     primaryKey: 'itemId',
     type: 'object',
     properties: {
@@ -325,6 +327,7 @@ export const pmdStorageSchema = {
             type: 'number',
         },
         /** Pending credits survive full withdrawal until settlement completes. */
+        tutorialSkipReceipts: { type: 'object', additionalProperties: { type: 'boolean' } },
         collapseReceipts: { type: 'object', additionalProperties: { type: 'boolean' } },
     },
     required: ['itemId', 'qty'],
@@ -739,7 +742,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 11,
+    version: 12,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -841,6 +844,26 @@ export const pmdRunStateSchema = {
             type: 'number',
         },
         /** Unique per frozen instance, including repeated offline same-seed runs. */
+        tutorialSkipSettlement: {
+            type: 'object', additionalProperties: false,
+            properties: {
+                id: { type: 'string', maxLength: 36 }, runInstanceId: { type: 'string', maxLength: 36 },
+                money: { type: 'integer', minimum: 0, maximum: 9007199254740991 },
+                goods: { type: 'array', maxItems: 256, items: { type: 'object', additionalProperties: false,
+                    properties: { itemId: { type: 'string', minLength: 1, maxLength: 64 },
+                        qty: { type: 'integer', minimum: 1, maximum: 2147483647 },
+                        stickyQty: { type: 'integer', minimum: 0, maximum: 2147483647 },
+                        destination: { type: 'string', enum: ['bag', 'storage', 'owed'] } },
+                    required: ['itemId', 'qty', 'stickyQty'] } },
+                members: { type: 'array', maxItems: 32, items: { type: 'object', additionalProperties: false,
+                    properties: { id: { type: 'string', minLength: 1, maxLength: 64 },
+                        level: { type: 'integer', minimum: 1, maximum: 100 }, xp: { type: 'integer', minimum: 0, maximum: 9007199254740991 },
+                        moves: { type: 'array', maxItems: 4, items: { type: 'string', minLength: 1, maxLength: 64 } },
+                        pp: { type: 'array', maxItems: 4, items: { type: 'integer', minimum: 0 } },
+                        moveLinks: { type: 'array', maxItems: 3, items: { type: 'boolean' } } },
+                    required: ['id', 'level', 'xp', 'moves'] } },
+            }, required: ['id', 'money', 'goods', 'members'],
+        },
         collapseSettlementId: { type: 'string', maxLength: 64 },
         updatedAt: {
             type: 'string',

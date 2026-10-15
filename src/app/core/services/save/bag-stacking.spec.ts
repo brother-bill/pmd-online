@@ -141,7 +141,7 @@ describe('saved bag — stacking + sticky (doc 30 §1.4)', () => {
 
     describe('migration from the previous schema version', () => {
         it('declares stickyQty without requiring it', () => {
-            expect(pmdBagSchema.version).toBe(1);
+            expect(pmdBagSchema.version).toBe(2);
             expect(pmdBagSchema.required).toEqual(['itemId', 'qty']);
             expect(pmdBagSchema.properties.stickyQty).toEqual({ type: 'number' });
         });

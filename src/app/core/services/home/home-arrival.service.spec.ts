@@ -85,3 +85,20 @@ describe('tutorial first-visit seam reload', () => {
         expect(record).toEqual(emptyCampaignsRecord());
     });
 });
+
+
+describe('unpaid tutorial skip home destination is a read-only preview', () => {
+    it.each([false, true])('owes the actual granted welcome even when historic arrival is %s', async historic => {
+        const { service, record } = setup(['act1.awakening', 'square.plot', ...(historic ? ['home.arrival'] : [])], [], { tier: 0 }, { 'tutorial-skip-home-pending': true });
+        expect(await service.coldStartAtHome()).toBe(true);
+        expect(record).toEqual(emptyCampaignsRecord());
+    });
+    it('does not manufacture an unowned home from a pending marker', async () => {
+        const { service } = setup(['act1.awakening', 'square.plot'], [], {}, { 'tutorial-skip-home-pending': true });
+        expect(await service.coldStartAtHome()).toBe(false);
+    });
+    it('still requires the actual plot grant beat', async () => {
+        const { service } = setup(['act1.awakening'], [], { tier: 0 }, { 'tutorial-skip-home-pending': true });
+        expect(await service.coldStartAtHome()).toBe(false);
+    });
+});

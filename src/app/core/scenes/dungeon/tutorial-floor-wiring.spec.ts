@@ -1,3 +1,7 @@
+import { TestBed } from '@angular/core/testing';
+import { SaveService } from '../../services/save/save.service';
+import { DatabaseService } from '../../services/database/database.service';
+import { fakeDatabaseService } from '../../services/database/database.testing';
 import { TutorialMemoryRoom } from './tutorial-memory-room';
 import { buildMemoryRoom } from '../../../shared/lib/dungeon/tutorial/memory-room';
 import { of, Subject } from 'rxjs';
@@ -26,6 +30,7 @@ function fixture() {
     vi.spyOn(SimpleDungeonRenderer.prototype, 'destroy').mockImplementation(() => undefined);
     const handlers = new Map<string, ((data: { x: number; y: number; itemKey: string; count: number }) => unknown)[]>();
     const state = new DungeonStateManager();
+    const database = fakeDatabaseService();
     let turn = 0;
     let phase = 'player';
     let active = true;
@@ -44,6 +49,7 @@ function fixture() {
             endRun: vi.fn(),
         },
         dungeonLoader: { load: async () => true, atlasKey: () => 'test', unloadAllExcept: vi.fn(), unload: vi.fn() },
+        tutorialSkip: { action: {} },
         tutorialChildFound: false,
         dungeonState: state,
         logger: { info: vi.fn() },
@@ -67,7 +73,7 @@ function fixture() {
         storySay: { close: vi.fn() },
         setGraypatch: vi.fn(),
         session: { updateLocalStatus: vi.fn() },
-        db: { saveRunState: vi.fn() },
+        db: Object.assign(database.service, { saveRunState: vi.fn() }),
         cleanupTurnSystem: vi.fn(), changeScene: vi.fn(),
         floorEntry: { begin: vi.fn(), clear: vi.fn(), card: () => null },
         storyDirector: { moment: vi.fn() },
@@ -216,8 +222,8 @@ describe('DungeonScene scripted tutorial floor', () => {
             runMoney: () => 20, endReason: () => reason,
         });
         await call(scene, 'returnToHub');
-        expect(returnLootToBag).toHaveBeenCalledWith([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }], 'tutorial:42');
-        expect(earnMoney).toHaveBeenCalledWith(20);
+        expect(returnLootToBag).toHaveBeenCalledWith([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }], 'tutorial:42', expect.any(Function));
+        expect(earnMoney).toHaveBeenCalledWith(20, expect.any(Function));
         expect(recordClear).not.toHaveBeenCalled();
         expect(clearRunState).not.toHaveBeenCalled();
         expect((scene as unknown as { dialogService: { open: () => void } }).dialogService.open).not.toHaveBeenCalled();
@@ -244,7 +250,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         await call(scene, 'returnToHub');
         expect(updateRosterEntry).toHaveBeenCalledExactlyOnceWith('hero', {
             level: 6, xp: 33, moves: ['Tackle', 'Growl'],
-        });
+        }, expect.any(Function));
         expect(writes).toEqual(['roster', 'bag']);
         expect((scene as unknown as { changeScene: () => void }).changeScene).toHaveBeenCalledOnce();
     });
@@ -274,7 +280,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         await Promise.all([first, duplicate]);
         await returnEvent(payload);
         expect(returnLootToBag).toHaveBeenCalledOnce();
-        expect(earnMoney).toHaveBeenCalledExactlyOnceWith(20);
+        expect(earnMoney).toHaveBeenCalledExactlyOnceWith(20, expect.any(Function));
         expect((scene as unknown as { run: { endRun: () => void } }).run.endRun).toHaveBeenCalledOnce();
         expect((scene as unknown as { changeScene: () => void }).changeScene).toHaveBeenCalledOnce();
     });
@@ -310,10 +316,14 @@ describe('DungeonScene scripted tutorial floor', () => {
         const script = { partner: vi.fn(), hero: vi.fn(), as: vi.fn() };
         const stage = { ensureLoaded: vi.fn().mockResolvedValue(undefined), spawn: vi.fn().mockResolvedValue(null) };
         let saved!: () => void;
-        const setStoryFlag = vi.fn(() => new Promise<void>(resolve => { saved = resolve; }));
+        const flags: Record<string, boolean> = {};
+        const mutateProfile = vi.fn(async (mutate: (profile: { storyFlags: Record<string, boolean> }) => { patch: { storyFlags?: Record<string, boolean> }; result: boolean }) => {
+            await new Promise<void>(resolve => { saved = resolve; });
+            const outcome = mutate({ storyFlags: flags }); Object.assign(flags, outcome.patch.storyFlags); return outcome.result;
+        });
         const end = vi.spyOn(scene as unknown as { returnToHub(): Promise<void> }, 'returnToHub').mockResolvedValue();
         const setEndReason = vi.fn();
-        Object.assign(scene, { cutsceneStage: stage, buildDungeonStoryScript: async () => script, saveService: { setStoryFlag } });
+        Object.assign(scene, { cutsceneStage: stage, buildDungeonStoryScript: async () => script, saveService: { mutateProfile } });
         Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, { setEndReason });
         let deps!: ConstructorParameters<typeof TutorialMemoryRoom>[0];
         vi.spyOn(TutorialMemoryRoom.prototype, 'start').mockImplementation(function(this: TutorialMemoryRoom) {
@@ -323,11 +333,12 @@ describe('DungeonScene scripted tutorial floor', () => {
         await call(scene, 'armTutorialMemoryRoom');
         expect(deps.child).toEqual(tutorialCast().child);
         const found = deps.onFound();
-        expect(setStoryFlag).toHaveBeenCalledWith('tutorial-child-found');
+        await vi.waitFor(() => expect(mutateProfile).toHaveBeenCalledOnce());
         expect(end).not.toHaveBeenCalled();
         saved();
         await found;
         expect(setEndReason).toHaveBeenCalledWith('clear');
+        expect(flags['tutorial-child-found']).toBe(true);
         expect(scene.tutorialState().childFound).toBe(true);
         expect(end).toHaveBeenCalledOnce();
     });
@@ -552,5 +563,38 @@ describe('tutorial Journal hint caller', () => {
         expect(call(h.scene, 'isDungeonInputCaptured')).toBe(true);
         closed.next({}); closed.complete(); await fresh;
         expect(call(h.scene, 'isDungeonInputCaptured')).toBe(false);
+    });
+});
+
+
+describe('tutorial found-child queued ownership', () => {
+    it('does not stamp a child found after its actual profile read resumes under a retired visit', async () => {
+        const { scene } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 2);
+        const database = fakeDatabaseService();
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: database.service }] });
+        const save = TestBed.inject(SaveService); await save.getProfile();
+        let active = true, release!: () => void, enter!: () => void;
+        const entered = new Promise<void>(resolve => { enter = resolve; });
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        const collections = database.service.collections.bind(database.service); let hold = true;
+        vi.spyOn(database.service, 'collections').mockImplementation(async () => {
+            const value = await collections(); if (hold) { hold = false; enter(); await gate; } return value;
+        });
+        Object.assign(scene, { db: database.service, saveService: save, tutorialVisitActive: () => active,
+            cutsceneStage: { spawn: async () => null },
+            buildDungeonStoryScript: async () => ({}), returnToHub: vi.fn() });
+        let room!: ConstructorParameters<typeof TutorialMemoryRoom>[0];
+        vi.spyOn(TutorialMemoryRoom.prototype, 'start').mockImplementation(function(this: TutorialMemoryRoom) {
+            room = (this as unknown as { deps: typeof room }).deps; return Promise.resolve();
+        });
+        await call(scene, 'armTutorialMemoryRoom');
+        const found = room.onFound(); await entered;
+        active = false; release(); await found;
+        expect(await save.getStoryFlag('tutorial-child-found')).toBe(false);
+        expect(scene.tutorialState().childFound).toBe(false);
+        expect(scene['returnToHub']).not.toHaveBeenCalled();
+        TestBed.resetTestingModule();
     });
 });

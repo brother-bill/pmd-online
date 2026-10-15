@@ -1,3 +1,5 @@
+import type { TutorialSkipRegistration } from '../../services/tutorial-skip/tutorial-skip-controls.service';
+import { DistrictScene } from '../district/district.scene';
 import { describe, expect, it, vi } from 'vitest';
 
 import { TestBed } from '@angular/core/testing';
@@ -73,7 +75,7 @@ function makeScene(
     const scene = Object.assign(Object.create(HubWorldScene.prototype), {
         hubVisitId: 0,
         db: database.service,
-        auth: { get accountVersion() { return ownership.account; } },
+        auth: { get accountVersion() { return ownership.account; }, isSignedIn: () => false },
         player: { sprite: { x: 200, y: 100 } },
         sceneStage: { spawn: vi.fn(async () => null), remove: vi.fn() }, sceneDirector: {},
         runStoryScene: vi.fn(async (_script, _portraits, play: () => Promise<unknown>) => play()),
@@ -626,5 +628,39 @@ describe('tutorial first-visit seam ownership', () => {
             expect(director.playedIds()).toEqual(['act1.tutorial']);
             expect(scene.transitionTo).toHaveBeenCalledOnce();
         } finally { log.mockRestore(); }
+    });
+});
+
+
+describe('owned tutorial plea skip staging', () => {
+    it('retires an actual inherited preload without opening late dialogue or unlocking its admitted visit', async () => {
+        const { scene, director } = makeScene({ held: ['act1.awakening'] });
+        let release!: () => void;
+        const entered = vi.fn();
+        const preload = new Promise<void>(resolve => { release = resolve; });
+        const register = vi.fn((_owner: TutorialSkipRegistration) => vi.fn());
+        const narrative = { say: vi.fn(async () => ({})), retire: vi.fn(), hold: async (work: () => Promise<unknown>) => work() };
+        const player = { sprite: { x: 200, y: 100 }, inputLocked: false };
+        Object.assign(scene, {
+            player, lightingVisit: { current: () => () => true },
+            addInjectableSceneIfNotExists: vi.fn(async () => Scenes.Plot), transitionToKey: vi.fn(),
+            tutorialSkip: { action: {}, register },
+            storySay: { createSession: () => narrative },
+            portraits: { preloadPortraitsFor: async () => { entered(); await preload; } }, pokemonLoader: {},
+            setStationSittersVisible: vi.fn(), setPlayerVisible: vi.fn(), restoreCameraFollow: vi.fn(),
+            runStoryScene: DistrictScene.prototype['runStoryScene'],
+            playTutorialPlea: HubWorldScene.prototype['playTutorialPlea'],
+        });
+        Object.assign(scene['session'], { updateLocalStatus: vi.fn() });
+        const work = enterSquare(scene);
+        await vi.waitFor(() => expect(entered).toHaveBeenCalledOnce());
+        const owner = register.mock.calls[0][0];
+        expect(owner.admit()).toBe(true); owner.retire();
+        release(); await work;
+        expect(narrative.say).not.toHaveBeenCalled(); expect(narrative.retire).toHaveBeenCalled();
+        expect(player.inputLocked).toBe(true); expect(scene['run'].startTutorialRun).not.toHaveBeenCalled();
+        expect(director.playedIds()).not.toContain('act1.tutorial');
+        expect(scene['transitionTo']).not.toHaveBeenCalled();
+        await owner.routeHome(); expect(scene['transitionToKey']).toHaveBeenCalledWith(Scenes.Plot);
     });
 });

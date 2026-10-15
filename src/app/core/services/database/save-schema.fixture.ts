@@ -377,37 +377,11 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdBag": {
-        "version": 1,
-        "fingerprint": "ded0b874",
-        "previous": {
-            "version": 0,
-            "commit": "a5e947ae",
-            "schema": {
-                "version": 0,
-                "primaryKey": "itemId",
-                "type": "object",
-                "properties": {
-                    "itemId": {
-                        "type": "string",
-                        "maxLength": 64
-                    },
-                    "qty": {
-                        "type": "number"
-                    }
-                },
-                "required": [
-                    "itemId",
-                    "qty"
-                ]
-            }
-        }
-    },
-    "pmdStorage": {
         "version": 2,
-        "fingerprint": "3b5851a5",
+        "fingerprint": "776817a8",
         "previous": {
             "version": 1,
-            "commit": "210556b8",
+            "commit": "67da46e9",
             "schema": {
                 "version": 1,
                 "primaryKey": "itemId",
@@ -420,8 +394,43 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                     "qty": {
                         "type": "number"
                     },
+                    "stickyQty": {
+                        "type": "number"
+                    }
+                },
+                "required": [
+                    "itemId",
+                    "qty"
+                ]
+            }
+        }
+    },
+    "pmdStorage": {
+        "version": 3,
+        "fingerprint": "6078d6e7",
+        "previous": {
+            "version": 2,
+            "commit": "3e8edb97",
+            "schema": {
+                "version": 2,
+                "primaryKey": "itemId",
+                "type": "object",
+                "properties": {
+                    "itemId": {
+                        "type": "string",
+                        "maxLength": 64
+                    },
+                    "qty": {
+                        "type": "number"
+                    },
                     "lockedQty": {
                         "type": "number"
+                    },
+                    "collapseReceipts": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "boolean"
+                        }
                     }
                 },
                 "required": [
@@ -506,13 +515,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRunState": {
-        "version": 11,
-        "fingerprint": "e9282ff5",
+        "version": 12,
+        "fingerprint": "f0ef70b2",
         "previous": {
-            "version": 10,
-            "commit": "d3c6cd64",
+            "version": 11,
+            "commit": "3e8edb97",
             "schema": {
-                "version": 10,
+                "version": 11,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -600,6 +609,10 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                     },
                     "restedBellyBonus": {
                         "type": "number"
+                    },
+                    "collapseSettlementId": {
+                        "type": "string",
+                        "maxLength": 64
                     },
                     "updatedAt": {
                         "type": "string"

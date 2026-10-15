@@ -373,3 +373,14 @@ describe('the bed floor face', () => {
         expect(floorTopDrawBox(getFurnitureDef('bench')!, item, ORIGIN)).toBeNull();
     });
 });
+
+describe('3D source padding is not a 2D drawing input', () => {
+    it('keeps original art, cut, feet, position and saved footprint drawing at every rotation', () => {
+        const def = getFurnitureDef('table')!;
+        const opted = { ...def, boxTopSourceInset: 10 };
+        for (const rot of [0, 1, 2, 3] as const) {
+            const item = { x: 2, y: 2, rot };
+            expect(propDrawBox(opted, item, { x: 0, y: 0 })).toStrictEqual(propDrawBox(def, item, { x: 0, y: 0 }));
+        }
+    });
+});

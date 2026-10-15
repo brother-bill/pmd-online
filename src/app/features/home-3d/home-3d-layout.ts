@@ -103,6 +103,8 @@ export interface Home3dWallDecal extends Home3dPieceBase {
  */
 export interface Home3dBox extends Home3dPieceBase {
     readonly kind: 'box';
+    /** Requested native-source prefix; the loaded renderer must validate its alpha. */
+    readonly boxTopSourceInset?: number;
     /** The footprint's centre on the floor: the box's pivot. `y` is its base, the floor. */
     readonly x: number;
     readonly y: number;
@@ -293,6 +295,8 @@ function home3dBox(grid: WorldGrid, def: FurnitureDef, item: PlacedItem, boxTop:
     return {
         ...shared,
         kind: 'box',
+        ...(def.boxTopSourceInset !== undefined && def.boxTopSourceInset !== 0
+            ? { boxTopSourceInset: def.boxTopSourceInset } : {}),
         x: centre.x,
         y: 0,
         z: centre.z,
