@@ -1,0 +1,57 @@
+{
+  "status": "OWNER_ACCEPTED_2026-10-15",
+  "decision": "Owner adopted the recommended 15-state authored-night set (review-authored-night.html) for #2015/#2450.",
+  "cdnKeys": [
+    "objects/House_Normal_V2.None.png",
+    "objects/House_Normal_V2.None.json",
+    "objects/House_Normal_V2.Night.png",
+    "objects/House_Normal_V2.Night.json"
+  ],
+  "publication": "pending operator upload (additive new keys + two manifest entries)",
+  "manifestEntries": [
+    {
+      "key": "House_Normal_V2.None",
+      "name": "House_Normal_V2",
+      "suffix": "None",
+      "image": "House_Normal_V2.None.png",
+      "json": "House_Normal_V2.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-10-15 (#2015/#2450): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Normal_V2.Night",
+      "name": "House_Normal_V2",
+      "suffix": "Night",
+      "image": "House_Normal_V2.Night.png",
+      "json": "House_Normal_V2.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-10-15 (#2015/#2450): 3 door rows x 4 night-flicker columns"
+      ]
+    }
+  ]
+}
