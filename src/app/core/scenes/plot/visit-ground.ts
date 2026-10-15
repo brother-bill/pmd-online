@@ -20,8 +20,12 @@ export function visitGround(
 /**
  * What a request to put the right ground on screen should do.
  *
- * - `stay`: the camp on screen is already the one wanted.
- * - `restart`: queue ONE scene restart onto the wanted camp.
+ * - `stay`: the camp on screen is already the one wanted, and the stage that
+ *   drew it is still the visit's own.
+ * - `restart`: queue ONE scene restart onto the wanted camp — or onto the
+ *   same camp, when the stage on screen was retired mid-flight by the visit
+ *   being begun or ended (`PlotScene.stageRetired`): nothing else will ever
+ *   finish that stage.
  * - `leaving`: a restart (or a room handoff) is already queued. Do not
  *   queue another. Phaser runs `restart` as a queued stop and start, and the
  *   first start resets the scene's per-visit state. So a second stop in the
@@ -45,8 +49,10 @@ export function groundMove(state: {
     leaving: boolean;
     /** A visit transition is in flight and the caller is not that visit. */
     heldByVisit: boolean;
+    /** The stage on screen was still in flight when its visit owner changed. */
+    retired?: boolean;
 }): GroundMove {
     if (state.leaving) return 'leaving';
-    if (state.wanted === state.onScreen) return 'stay';
+    if (state.wanted === state.onScreen && !state.retired) return 'stay';
     return state.heldByVisit ? 'held' : 'restart';
 }

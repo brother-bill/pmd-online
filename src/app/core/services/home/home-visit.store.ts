@@ -84,6 +84,24 @@ export class HomeVisitStore {
      */
     readonly plotKey = computed(() => this._visit()?.plotKey ?? this.session.selfId);
 
+    /**
+     * Which visit operation owns the plot right now. `begin`, `end` and
+     * `leftPlot` each start a new one; nothing else does. A live owner
+     * redecorating around us (`receiveSnap`) or leaving (`gone`) is the same
+     * operation, so a scene staged for this visit stays valid through them.
+     *
+     * Not a signal on purpose: it is read by work that has to know whether it
+     * still belongs to the visit it started under, never to trigger a redraw.
+     * A plot stage captures it when it resets and drops everything it was
+     * about to publish — a layout, a structure, an arrival line — the moment
+     * it moves (`PlotScene.stagingTicket`).
+     */
+    operation(): number {
+        return this.operationEpoch;
+    }
+
+    private operationEpoch = 0;
+
     private hostTimer?: ReturnType<typeof setInterval>;
     /** peerId → the snapshot body we last sent them, so we re-send on change. */
     private readonly sentTo = new Map<string, string>();
@@ -187,6 +205,7 @@ export class HomeVisitStore {
      * loading screen: every path ends in `ready` or in a narrated `empty`.
      */
     async begin(target: VisitTarget): Promise<VisitState> {
+        const operation = ++this.operationEpoch;
         const plotKey = targetKey(target);
         const pending: VisitState = {
             plotKey,
@@ -202,8 +221,10 @@ export class HomeVisitStore {
         this.session.updateLocalStatus({ location: 'plot', homeOwner: plotKey });
 
         const resolved = await this.resolve(target);
-        // The player may have backed out (or gone home) while we waited.
-        if (this._visit()?.plotKey !== plotKey) return this._visit() ?? pending;
+        // The player may have backed out, gone home or knocked again while
+        // we waited. The OPERATION decides, not the key: a second visit to
+        // the same house is a new visit, and this answer is the old one's.
+        if (operation !== this.operationEpoch) return this._visit() ?? pending;
 
         const next: VisitState = {
             ...pending,
@@ -271,6 +292,7 @@ export class HomeVisitStore {
 
     /** Go home. Presence goes back to our own plot; the layout is dropped. */
     end(): void {
+        this.operationEpoch++;
         const peerId = this._visit()?.plotKey;
         if (peerId) this.awaiting.delete(peerId);
         this._visit.set(null);
@@ -279,6 +301,7 @@ export class HomeVisitStore {
 
     /** Leaving the plot entirely (back to the hub): no plot, no ghosts. */
     leftPlot(): void {
+        this.operationEpoch++;
         this._visit.set(null);
         this.awaiting.clear();
         this.session.updateLocalStatus({ homeOwner: '' });
