@@ -926,7 +926,7 @@ The contract also exports:
 | Port, health | `8080`; `/health` (population per world), `/version`, `/worlds` |
 | Hostname | `world.pmd-online.com` (proxied CNAME to the `singularity-prod` tunnel) |
 | k8s | namespace `pmd-world`, region `eu`, replicas 1, `Recreate`, 64Mi/192Mi |
-| Env (config store `pmd-world`/`prod`) | `PMD_WORLD_TICKET_SECRET` (secret), `WORLD_RESUME_SECRET` (secret), `WORLD_NAMES`, `WORLD_CAPACITY`, `WORLD_MAX_WORLDS`, `WORLD_OPEN`, `WORLD_ALLOWED_ORIGINS`, `WORLD_BANNED_USER_IDS`, `WORLD_CHAT_KINDS`, `PORT`, `LOG_LEVEL` |
+| Env (config store `pmd-world`/`prod`) | `PMD_WORLD_TICKET_SECRET` (secret), `WORLD_RESUME_SECRET` (secret), `WORLD_NAMES`, `WORLD_CAPACITY`, `WORLD_MAX_WORLDS`, `WORLD_OPEN`, `WORLD_ALLOWED_ORIGINS`, `WORLD_BANNED_USER_IDS`, `WORLD_CHAT_KINDS`, `PORT`, `LOG_LEVEL`, `SENTRY_DSN` (optional; unset or empty sends nothing; errors only) |
 | api-time env | `PMD_WORLD_TICKET_SECRET`, `PMD_WORLD_ALLOWLIST` |
 | Client | `environment.worldUrl` (`wss://world.pmd-online.com`; the directory is the same host over https) |
 | Client BALANCE (#1114) | `partyMaxPlayers` (8), `partyInviteTimeoutMs` (30 000) |
