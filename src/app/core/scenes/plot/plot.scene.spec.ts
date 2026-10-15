@@ -147,6 +147,7 @@ describe('the unavailable notice belongs to the visit that opened it', () => {
             trans: { instant: (key: string) => key },
             transitionToKey,
             stagingGeneration: 0,
+            visits: { operation: () => 0 },
             sheetLoader: { initFromCache: vi.fn() },
             cache: { json: { get: () => undefined } },
         });
