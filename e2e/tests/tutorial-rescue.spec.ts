@@ -136,7 +136,15 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
     for (let line = 0; line < 7; line++) {
         await advanceReadyLine(page);
     }
-    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene');
+    // The scene key publishes before its async arrival/entry work. Start
+    // the unchanged dialogue deadline only once this Hub owns its staging:
+    // a retained old lifecycle label alone does not establish ownership.
+    await page.waitForFunction(() => {
+        const api = (window as any).__pmdTestApi;
+        return api.currentScene() === 'HubWorldScene' && api.walkerInput()?.cutsceneActive === true &&
+            api.resetLifecycleState().some((scene: { key: string; active: boolean; pending: string[] }) =>
+                scene.key === 'HubWorldScene' && scene.active && scene.pending.includes('story staging'));
+    });
     await expect(dialog).toBeVisible();
     // Both staged thankers speak before any of the five paid rewards.
     for (let line = 0; line < 5; line++) {
