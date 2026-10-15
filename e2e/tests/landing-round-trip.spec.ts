@@ -155,18 +155,8 @@ function currentScene(page: Page): Promise<string | null> {
 
 test.describe('the Landing round trip (doc 32 §6 H3)', () => {
     test('square → south road → the pier → a cast → back up to spawn-south', async ({ game }) => {
-        // The quiz, two scene stagings and a painted map, off the CDN, on a
-        // runner that renders in software.
-        //
-        // Generous, and deliberately so — the same trade `turn-pacing-probe`
-        // makes. Every walk below is bounded by PROGRESS rather than by
-        // seconds (`helpers/walk.ts`, rule 2), so a contended host makes this
-        // spec slower rather than redder, and a blocked route still fails in
-        // a second or two with its trail. What the budget has to cover is
-        // therefore the honest worst case: a runner measured at
-        // `simSecondsPerSecond: 0.19` walks the same beach five times over,
-        // which is more than the 90s every other test now lives inside.
-        test.slow();
+        // Keep the round trip inside the standard 90-second case budget.
+        // Walking retains its progress bounds and blocked-route diagnostics.
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/south.png']);
 
