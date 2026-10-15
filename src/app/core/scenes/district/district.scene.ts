@@ -624,6 +624,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             const json = this.mapJson();
             if (!json) {
                 console.error(`[District] ${this.descriptor.key}: map JSON missing from the cache`);
+                await this.onDistrictUnavailable(alive);
                 return;
             }
             await this.ensureGroundSurfaceAssets(json);
@@ -636,6 +637,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 from,
                 debug: isDevMode(),
             });
+            // A subclass may refuse a map that mounted without what it needs
+            // (a native home's painting or supports). Admission precedes the
+            // map's adoption, the lighting mount, ambience and the walker.
+            if (!this.districtMapReady(mounted)) {
+                await this.onDistrictUnavailable(alive);
+                return;
+            }
             this.adoptMap(mounted);
             if (this.descriptor.fitViewportWidth) {
                 this.releaseViewportFit = installDistrictViewportFit(this, this.descriptor.zoom, this.map.widthPx, zoom => {
@@ -797,6 +805,16 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected playerAnimations(leader?: PmdRosterEntry): readonly string[] {
         return animationsForMoves(leader?.moves, HUB_PLAYER_ANIMATIONS);
     }
+
+    /** Whether the mounted map may be adopted. Ordinary districts always admit it. */
+    protected districtMapReady(_mounted: MountedDistrictMap): boolean { return true; }
+
+    /**
+     * The map is missing or not ready, and this visit stops staging. A
+     * subclass may offer a recoverable fallback; `isCurrent` says whether
+     * this exact visit is still the scene's own.
+     */
+    protected async onDistrictUnavailable(_isCurrent: () => boolean): Promise<void> {}
 
     /** Props, stations and stores — the player and camera already exist. */
     protected async onDistrictCreate(): Promise<void> {}
