@@ -700,13 +700,29 @@ describe('skip-owned grants across actual background session rejection', () => {
             await auth.sessionReady;
             expect(auth.isSignedIn()).toBe(false);
             expect(auth.accountVersion, 'background rejection does not advance explicit account intent').toBe(epoch);
-            release();
-            await oldOperation;
-            expect((await store.get(id))?.status).toBe('queued');
-            expect((await save.getBag()).find(row => row.itemId === 'oran_berry')).toBeUndefined();
-            expect((await save.getStorage()).find(row => row.itemId === 'oran_berry')).toBeUndefined();
-            if (action === 'decline') await save.removeFromBag('session_filler_0');
-            expect(await grants.grant({ id, itemId: 'oran_berry', qty: 2 })).toBe('bag');
+            // A new guest request starts while the retired signed-in read is
+            // STILL held. It must not inherit that owner's in-flight promise.
+            let freshOperation: ReturnType<ItemGrantService['grant']> | undefined;
+            try {
+                if (action === 'delivery') {
+                    freshOperation = grants.grant({ id, itemId: 'oran_berry', qty: 2 });
+                    expect(freshOperation).not.toBe(oldOperation);
+                }
+            } finally {
+                // The negative control must release real storage work too.
+                release();
+            }
+            const oldResult = await oldOperation;
+            if (action === 'delivery') {
+                expect(oldResult).toBe('pending');
+                expect(await freshOperation).toBe('bag');
+            } else {
+                expect((await store.get(id))?.status).toBe('queued');
+                expect((await save.getBag()).find(row => row.itemId === 'oran_berry')).toBeUndefined();
+                expect((await save.getStorage()).find(row => row.itemId === 'oran_berry')).toBeUndefined();
+                await save.removeFromBag('session_filler_0');
+                expect(await grants.grant({ id, itemId: 'oran_berry', qty: 2 })).toBe('bag');
+            }
             expect((await save.getBag()).find(row => row.itemId === 'oran_berry')?.qty).toBe(2);
             expect(await grants.grant({ id, itemId: 'oran_berry', qty: 2 })).toBe('already-granted');
             expect((await save.getBag()).find(row => row.itemId === 'oran_berry')?.qty).toBe(2);
