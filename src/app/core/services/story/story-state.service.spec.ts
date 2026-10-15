@@ -24,7 +24,11 @@ function entry(
     return { id, species, dexNo, partySlot, recruitedAt } as PmdRosterEntry;
 }
 
-function setup(roster: PmdRosterEntry[], anchors: Partial<PmdProfile> = {}) {
+function setup(
+    roster: PmdRosterEntry[],
+    anchors: Partial<PmdProfile> = {},
+    beforeMutation?: () => void,
+) {
     let profile = { id: 'main', ...anchors } as PmdProfile;
     const save = {
         getProfile: async () => profile,
@@ -32,6 +36,7 @@ function setup(roster: PmdRosterEntry[], anchors: Partial<PmdProfile> = {}) {
         mutateProfile: async <T>(
             mutator: (current: PmdProfile) => { patch: Partial<PmdProfile>; result: T },
         ): Promise<T> => {
+            beforeMutation?.();
             const { patch, result } = mutator(profile);
             profile = { ...profile, ...patch };
             return result;
@@ -51,6 +56,18 @@ function setup(roster: PmdRosterEntry[], anchors: Partial<PmdProfile> = {}) {
     });
     return { story: TestBed.inject(StoryStateService), profile: () => profile };
 }
+
+describe('StoryStateService.markBeat()', () => {
+    it('does not write when ownership retires before the serialized profile mutation', async () => {
+        let owned = true;
+        const { story, profile } = setup([], {}, () => { owned = false; });
+
+        await story.markBeat('act1.wrongness-posted', () => owned);
+
+        expect(profile().story?.beats?.['spine.act1.wrongness-posted']).toBeUndefined();
+        expect(profile().storyFlags?.['act1-wrongness-posted']).toBeUndefined();
+    });
+});
 
 const STARTER = entry('hero', 'Charmander', 4, 0, '2026-09-01T00:00:00Z');
 const PICK = entry('pick', 'Pikachu', 25, 1, '2026-09-01T00:01:00Z');
