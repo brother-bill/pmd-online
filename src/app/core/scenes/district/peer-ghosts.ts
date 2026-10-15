@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { Direction8, IntendedSpritePolicy } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import {
     peerSpriteIdentity,
@@ -112,6 +112,8 @@ export interface PeerGhostOptions {
     sort(sprite: GhostSprite, shadow: GhostShadow): void;
     /** Animation set to load a ghost with; the hub NPC set by default. */
     animations?: readonly string[];
+    /** Omit to retain fallback art; intended-only waits for the peer's own frame. */
+    readinessPolicy?: IntendedSpritePolicy;
     /**
      * How far in front of / behind a ghost's body its accessories sort. The
      * dungeon's bracket by default, which is a quarter of a y-sorted room's
@@ -161,6 +163,8 @@ export class PeerGhostLayer {
     private readonly loading = new Map<string, string>();
     /** Newest presence row per peer, used to reject a late old-species atlas. */
     private readonly wanted = new Map<string, PeerPresence>();
+    /** A re-entered room must never adopt a previous visit's pending load. */
+    private generation = 0;
 
     constructor(
         private readonly scene: Phaser.Scene,
@@ -311,6 +315,7 @@ export class PeerGhostLayer {
     private async spawn(peer: PeerPresence): Promise<void> {
         const { peerId, species } = peer;
         const identity = peerSpriteIdentity(peer, 'town');
+        const generation = this.generation;
         try {
             const spriteInfo = getPMDSpriteInfo(species);
             // A ghost WALKS (`render` plays it), so unlike a district's station
@@ -326,6 +331,7 @@ export class PeerGhostLayer {
             const latest = this.wanted.get(peerId);
             if (!manager) return;
             if (
+                generation !== this.generation ||
                 !latest ||
                 peerSpriteIdentity(latest, 'town') !== identity ||
                 this.ghosts.has(peerId) ||
@@ -334,7 +340,7 @@ export class PeerGhostLayer {
                 manager.destroy();
                 return;
             }
-            const driver = new PMDAnimationDriver(this.scene, manager);
+            const driver = new PMDAnimationDriver(this.scene, manager, spriteInfo.spriteId, this.opts.readinessPolicy);
             const sprites = driver.initSprites(latest.x, latest.y);
             driver.ensureAnimations();
             const direction = (latest.dir as Direction8) || 'down';
@@ -372,7 +378,9 @@ export class PeerGhostLayer {
         } catch {
             /* a ghost sprite is flavor — the party sidebar still shows them */
         } finally {
-            if (this.loading.get(peerId) === identity) this.loading.delete(peerId);
+            if (generation === this.generation && this.loading.get(peerId) === identity) {
+                this.loading.delete(peerId);
+            }
         }
     }
 
@@ -395,6 +403,7 @@ export class PeerGhostLayer {
      * refuse to spawn a ghost whose previous fetch never resolved.
      */
     reset(): void {
+        this.generation++;
         this.destroyAll();
         this.loading.clear();
         this.wanted.clear();

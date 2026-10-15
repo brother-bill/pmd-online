@@ -262,3 +262,36 @@ describe('a one-shot always ends (whoever waits on it must not wait forever)', (
         expect(complete).toHaveBeenCalledTimes(2);
     });
 });
+
+
+describe('intended-only failures', () => {
+    it('reports a missing manager without minting a placeholder or loading a substitute', async () => {
+        const { fake, faults } = sceneWith();
+        const driver = new PMDAnimationDriver(fake.scene, undefined, '0025', 'intended-only');
+        const { sprite, shadow } = driver.initSprites(0, 0);
+        driver.setIdle('down');
+        driver.playAttack('down');
+        await settle();
+        expect(sprite.visible).toBe(false);
+        expect(shadow.visible).toBe(false);
+        expect(fake.loads).toEqual([]);
+        expect(fake.scene.textures.exists(SPRITE_PLACEHOLDER_TEXTURE)).toBe(false);
+        expect(faults).toHaveLength(1);
+    });
+
+    it('retains the resolved shiny variant when its atlases fail and draws no recovery art', async () => {
+        const { fake, faults } = sceneWith();
+        for (const anim of ANIMS) fake.failLoads(`${anim}_Anim_0025_${SHINY}`);
+        const manager = await loaded(fake, '0025', { shiny: true });
+        const driver = new PMDAnimationDriver(fake.scene, manager, '0025', 'intended-only');
+        const { sprite, shadow } = driver.initSprites(0, 0);
+        driver.setIdle('down');
+        await settle();
+        expect(manager.getCurrentVariantId()).toBe(SHINY);
+        expect(sprite.visible).toBe(false);
+        expect(shadow.visible).toBe(false);
+        expect(fake.loads.some(load => load.key === `pokemon_${SUBSTITUTE_SPRITE_ID}_manifest`)).toBe(false);
+        expect(fake.scene.textures.exists(SPRITE_PLACEHOLDER_TEXTURE)).toBe(false);
+        expect(faults.map(fault => fault.reason)).toContain('no-playable-animation');
+    });
+});
