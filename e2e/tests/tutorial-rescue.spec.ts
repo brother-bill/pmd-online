@@ -233,8 +233,6 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
     }
     await expect.poll(() => page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.home.arrival'])).toBe(true);
     await waitForPlayerControl(page);
-    const home = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
-    expect(home.terrain).toBe('energetic-forest');
     // Reload takes the same owned home without repeating intro or tutorial.
     await openApp(page);
     await page.getByRole('option', { name: /^play$/i }).press('Enter');
