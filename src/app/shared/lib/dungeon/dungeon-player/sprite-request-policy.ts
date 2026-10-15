@@ -136,7 +136,13 @@ function protect(scene: Scene, file: Loader.File): FileRecord {
     return record;
 }
 
-/** Queue a resource under a narrow ADD lease, or join its existing concrete Files. */
+/**
+ * Queue under a narrow ADD lease, or join the existing concrete Files. All
+ * Pokémon producers (the manager and the hub's default-manifest preload) enter
+ * here before request start. An in-flight join therefore reuses its FileRecord;
+ * it must not start a fresh budget at adoption. Phaser exposes no original send
+ * timestamp with which to reconstruct a deadline for an unguarded active File.
+ */
 export function queueSpriteResource(
     scene: Scene,
     type: 'json' | 'xml' | 'atlas',

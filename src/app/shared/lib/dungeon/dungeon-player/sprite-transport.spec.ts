@@ -632,6 +632,73 @@ describe('installed request policy (no application policy changes)', () => {
 describe('bounded owned sprite transport policy', () => {
     afterEach(() => vi.useRealTimers());
 
+    function preloadHub(h: ReturnType<typeof harness>) {
+        Object.assign(h.scene, {
+            assetService: { getAssetUrl: (path: string) => `/assets/${path}` },
+            particleLoader: { preloadManifest: vi.fn() },
+            sheetLoader: { preloadManifests: vi.fn() },
+        });
+        const preload = (HubWorldScene.prototype as unknown as {
+            onDistrictPreload(this: Phaser.Scene): void;
+        }).onDistrictPreload;
+        preload.call(h.scene);
+    }
+
+    it('guards the real hub preload before start and keeps its original deadline when a manager joins in flight', async () => {
+        vi.useFakeTimers();
+        const h = harness();
+        preloadHub(h);
+        const file = [...h.load.list].find(file => file.key === 'pokemon_0000_manifest')!;
+        expect(file.xhrSettings.timeout).toBe(20_000);
+        expect(file.retryAttempts).toBe(0);
+        // Preload admission itself consumes none of the transport budget.
+        await vi.advanceTimersByTimeAsync(40_000);
+        expect(DeferredXHR.requests).toHaveLength(0);
+        h.load.start();
+        const request = DeferredXHR.requests.find(request => request.responseURL.endsWith('sprites/0000/manifest.json'))!;
+        expect(request.timeout).toBe(20_000);
+        const lateLoad = request.onload, lateError = request.onerror;
+        await vi.advanceTimersByTimeAsync(19_000);
+        const manager = new PokemonSpriteManager(h.scene, '0000', { animations: ['Idle'] });
+        const rejected = expect(manager.loadManifest()).rejects.toThrow('json:pokemon_0000_manifest timeout');
+        expect(DeferredXHR.requests.filter(request => request.responseURL.endsWith('sprites/0000/manifest.json'))).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(999);
+        expect(request.aborts).toBe(0);
+        await vi.advanceTimersByTimeAsync(1);
+        await rejected;
+        expect(request.aborts).toBe(1);
+        expect(h.load.totalFailed).toBe(1);
+        expect(h.load.inflight.has(file)).toBe(false);
+        // Non-sprite preload requests remain owned by Phaser, untouched.
+        expect(h.load.inflight.size).toBe(2);
+        expect(DeferredXHR.requests.filter(other => other !== request).every(other => other.aborts === 0)).toBe(true);
+        lateLoad?.({ target: request }); lateError?.();
+        expect(h.load.totalFailed).toBe(1);
+        expect(h.scene.cache.json.exists('pokemon_0000_manifest')).toBe(false);
+        expect(manager.isReady()).toBe(false);
+        expect(manager.debugLoadSnapshot().outstanding).toEqual([]);
+        expect(vi.getTimerCount()).toBe(0);
+        manager.destroy();
+    });
+
+    it('lets a manager use the real hub manifest preload after publication without another request', async () => {
+        vi.useFakeTimers();
+        const h = harness();
+        preloadHub(h);
+        h.load.start();
+        const request = DeferredXHR.requests.find(request => request.responseURL.endsWith('sprites/0000/manifest.json'))!;
+        request.succeed(JSON.stringify({ ...manifest0285, id: '0000' }));
+        const manager = new PokemonSpriteManager(h.scene, '0000', { animations: ['Idle'] });
+        await manager.loadManifest();
+        await vi.advanceTimersByTimeAsync(40_000);
+        expect(DeferredXHR.requests.filter(request => request.responseURL.endsWith('sprites/0000/manifest.json'))).toHaveLength(1);
+        expect(request.aborts).toBe(0);
+        expect(h.load.totalFailed).toBe(0);
+        expect(h.scene.cache.json.exists('pokemon_0000_manifest')).toBe(true);
+        expect(vi.getTimerCount()).toBe(0);
+        manager.destroy();
+    });
+
     it.each(['manifest.json', 'AnimData.xml', 'Idle-Anim.json', 'Idle-Anim.png', 'Idle-Shadow.json', 'Idle-Shadow.png'])(
         'bounds a silent required %s and leaves intended readiness false', async suffix => {
             vi.useFakeTimers();
@@ -769,6 +836,33 @@ describe('bounded owned sprite transport policy', () => {
         expect(manager.isReady()).toBe(true);
         expect(h.textures.has('Idle_Anim_0285_0000')).toBe(true);
         manager.destroy();
+    });
+
+    it('joins guarded Files during image processing without starting another transport deadline', async () => {
+        vi.useFakeTimers();
+        const h = harness();
+        h.scene.cache.json.add('pokemon_0285_manifest', manifest0285);
+        const first = new PokemonSpriteManager(h.scene, '0285', { animations: ['Idle'] });
+        const one = first.initialize();
+        for (const request of DeferredXHR.requests) request.succeed(request.responseURL.endsWith('.xml') ? animXML : atlasJSON);
+        const second = new PokemonSpriteManager(h.scene, '0285', { animations: ['Idle'] });
+        const two = second.initialize();
+        const settled = vi.fn();
+        void Promise.all([one, two]).then(settled);
+        expect(vi.getTimerCount()).toBe(0);
+        await vi.advanceTimersByTimeAsync(40_000);
+        expect(settled).not.toHaveBeenCalled();
+        expect(h.load.totalFailed).toBe(0);
+        expect(DeferredXHR.requests).toHaveLength(3); // XML and the atlas children
+        expect(DeferredXHR.requests.every(request => request.aborts === 0)).toBe(true);
+        expect(first.isReady()).toBe(false);
+        expect(second.isReady()).toBe(false);
+        DeferredImage.images[0].decodeSuccess();
+        await Promise.all([one, two]);
+        expect(first.isReady()).toBe(true);
+        expect(second.isReady()).toBe(true);
+        expect(h.textures.has('Idle_Anim_0285_0000')).toBe(true);
+        first.destroy(); second.destroy();
     });
 
     it('shares the physical atlas across managers, keeps it alive after one owner cancels, and ignores unrelated silent work', async () => {

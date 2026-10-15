@@ -80,6 +80,7 @@ import {
     animationsForMoves,
 } from '../../../shared/config/sprite-animation-sets';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import { queueSpriteResource } from '../../../shared/lib/dungeon/dungeon-player/sprite-request-policy';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import {
     peerSpriteIdentity,
@@ -320,11 +321,13 @@ export class HubWorldScene extends DistrictScene {
     // ─── preload / create ───
 
     protected override onDistrictPreload(): void {
-        // Preload manifest for the default Pokémon sprite
-        this.load.json(
-            'pokemon_0000_manifest',
-            this.assetService.getAssetUrl('sprites/0000/manifest.json'),
-        );
+        // Install the sprite policy at admission, before preload starts. A later
+        // manager joins this File and its original deadline rather than adopting
+        // an unguarded request whose start time is no longer available.
+        const manifestKey = 'pokemon_0000_manifest';
+        queueSpriteResource(this, 'json', manifestKey,
+            () => this.cache.json.exists(manifestKey),
+            () => { this.load.json(manifestKey, this.assetService.getAssetUrl('sprites/0000/manifest.json')); });
         // Move-flourish particles (doc 08): same rig as the dungeon
         this.particleLoader.preloadManifest(this);
         // icon/objects/bg/beam registries (doc 30 §3), 404-tolerant — the hub
