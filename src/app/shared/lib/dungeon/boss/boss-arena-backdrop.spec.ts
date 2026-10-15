@@ -10,7 +10,8 @@ function harness(cached = true) {
         image: vi.fn(), spritesheet: vi.fn(), isLoading: () => false, start: vi.fn(),
     });
     const sprite = {
-        width: 536, height: 480,
+        width: 536, height: 480, x: -16, y: -36, scaleX: 1, scaleY: 1, depth: -1, visible: true, name: 'boss painting',
+        _crop: { x: 112, y: 108, width: 312, height: 264 },
         setOrigin: vi.fn().mockReturnThis(), setDepth: vi.fn().mockReturnThis(),
         setScale: vi.fn().mockReturnThis(), setPosition: vi.fn().mockReturnThis(),
         setVisible: vi.fn().mockReturnThis(), stop: vi.fn().mockReturnThis(), setFrame: vi.fn().mockReturnThis(),
@@ -24,21 +25,47 @@ function harness(cached = true) {
     const roots = [{ list: [floor, wall, animated] }] as unknown as GameObjects.GameObject[];
     const textures = new Set<string>();
     const events = new EventEmitter();
+    const children: object[] = [];
     const scene = {
         events, textures: {
             exists: (key: string) => key.startsWith('zone-page:') ? textures.has(key) : cached,
             addAtlas: vi.fn((key: string) => { textures.add(key); return {}; }),
             remove: vi.fn((key: string) => textures.delete(key)),
-        }, load: loader,
+        }, load: loader, children: { list: children },
         add: { sprite: vi.fn(() => sprite) },
     } as unknown as Scene;
-    return { scene, loader, sprite, floor, wall, animated, roots, textures, events, backdrop: new BossArenaBackdrop(scene, { sheets: { initFromCache: vi.fn(), get: () => undefined, ensureLoaded: async () => false, frameNames: () => [] } }) };
+    return { scene, loader, sprite, floor, wall, animated, roots, textures, events, children, backdrop: new BossArenaBackdrop(scene, { sheets: { initFromCache: vi.fn(), get: () => undefined, ensureLoaded: async () => false, frameNames: () => [] } }) };
 }
 
 const arena = buildBossArena();
 const url = (key: string) => `https://example.test/${key}`;
 
 describe('boss arena backdrop', () => {
+    it('copies presentation, lifecycle and current live object geometry without exposing sprites', async () => {
+        const h = harness();
+        expect(h.backdrop.observation()).toMatchObject({ state: 'absent', slug: null, objects: [], ambience: null });
+        vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+        await h.backdrop.show('mt-blaze', arena, h.roots, url, false);
+        const effect = { name: 'mt-blaze:biome:embers', x: 122, y: 144, scaleX: 3, scaleY: 3, depth: -0.5, visible: true,
+            _crop: { x: 1, y: 2, width: 3, height: 4 } };
+        h.children.push(effect);
+        const observed = h.backdrop.observation();
+        expect(observed).toMatchObject({ state: 'loading', slug: 'mt-blaze',
+            presentation: { scale: 1, origin: { x: 96, y: 72 }, crop: { x: 112, y: 108, width: 312, height: 264 }, depth: -0.5 },
+            objects: [
+                { name: 'boss painting', x: -16, y: -36, scaleX: 1, scaleY: 1, depth: -1, visible: true,
+                    crop: { x: 112, y: 108, width: 312, height: 264 } },
+                { name: 'mt-blaze:biome:embers', x: 122, y: 144, scaleX: 3, scaleY: 3, depth: -0.5, visible: true,
+                    crop: { x: 1, y: 2, width: 3, height: 4 } },
+            ], ambience: { state: 'loading' },
+        });
+        (observed.objects[1].crop as { x: number }).x = 99;
+        (observed.presentation!.origin as { x: number }).x = 99;
+        expect(h.backdrop.observation().objects[1].crop?.x).toBe(1);
+        expect(h.backdrop.observation().presentation?.origin.x).toBe(96);
+        h.backdrop.destroy();
+    });
+
     it('preserves the room crop when an exact-delay paged frame changes', async () => {
         const row = ZONE_REGISTRY.find(entry => entry.slug === 'mt-blaze')!;
         const paged = { frameW: 536, frameH: 480, count: 2,
@@ -104,6 +131,7 @@ describe('boss arena backdrop', () => {
         expect(h.scene.add.sprite).not.toHaveBeenCalled();
         expect(h.floor.setVisible).not.toHaveBeenCalled();
         expect(h.loader.listenerCount('loaderror')).toBe(0);
+        expect(h.backdrop.observation()).toMatchObject({ state: 'failed', slug: 'mt-blaze', presentation: null, objects: [] });
     });
 
     it('hides tiles only after success and cancels pending work on floor teardown', async () => {
