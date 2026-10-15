@@ -32,7 +32,7 @@ cracks and the small top pegs are texture, not invented elevation transitions.
 Every reviewed open interval contains zero blue/green sky/canopy pixels.
 
 House door: (224,216); sign: (128,184); spawn: (304,184).
-The east road-home trigger is the internal strip (336,184,8,16), on the same
+The east road-home trigger is the internal strip (328,184,8,16), on the same
 terrace before the cliff. It does not require an opening in the image edge.
 The standard 80×32 solid house base plus doorway row occupies
 (184,176,80,48). Its full 112×112 art box is (168,104,112,112), entirely inside
@@ -79,3 +79,22 @@ review were run in this lane. Root owns the combined six-map focused tests, actu
 No passing test or runtime/browser acceptance is claimed here. Native rendered
 roof/stump overlap and the narrow approach still require the combined visual
 review; do not silently substitute another terrain if that review rejects it.
+
+## East road boundary correction
+
+The first full Angular gate retained a stronger shared arrival criterion than
+the original per-map walkInto check: every body center before the exit must be
+standable, while the point beyond its far edge must be blocked. At spawn y=184,
+the actual 2px flood first reports x=328 closed because the full sampled body
+reaches the narrower next terrace row. Early partial trigger overlap at x=336
+therefore did not prove that stronger road contract.
+
+The trigger moves left 8px to (328,184,8,16), entirely on the same native top
+terrace. Colliders, spawn, native art and registry metadata are unchanged.
+Existing direct helper probes for all three roster bodies with both tent and
+house solids show every pre-trigger position open, x=336 beyond its far edge
+closed, and actual rightward overlap at body anchor (322,184). The per-map spec
+now retains these full-body pre-trigger/end checks for every shipped structure,
+in addition to the original physical walkInto, house access and yard criteria.
+Root owns the focused rerun; no new test/compiler/lint/build/browser run was
+performed in this correction lane.

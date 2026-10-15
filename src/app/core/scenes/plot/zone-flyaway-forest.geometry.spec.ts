@@ -127,13 +127,19 @@ describe('Flyaway Forest native home geometry', () => {
 
         it('spawns on the same terrace and walks east to the internal road before the cliff', () => {
             const exit = fixture.exits?.find(candidate => candidate.name === 'hub');
-            expect(exit).toEqual({ name: 'hub', x: 336, y: 184, w: 8, h: 16 });
+            expect(exit).toEqual({ name: 'hub', x: 328, y: 184, w: 8, h: 16 });
             expect(reach.standable(spawn)).toBe(true);
             expect(spawn.x + 8).toBeLessThan(exit!.x);
             expect(reach.walk(spawn, { x: spawn.x - 16, y: spawn.y }).arrived).toBe(true);
             expect(reach.walkInto(spawn, exit!, 'E').arrived).toBe(true);
             for (const house of HOUSES.filter(candidate => !candidate.awaitingArt)) {
                 const occupied = mapReach(fixture, spawn, body.box, [houseSolidBox(door, house)]);
+                // Keep every full body position before the trigger on the
+                // connected terrace; early partial overlap alone is weaker.
+                for (let x = spawn.x; x < exit!.x; x += 2) {
+                    expect(occupied.standable({ x, y: spawn.y }), `${house.id} road ${x}`).toBe(true);
+                }
+                expect(occupied.standable({ x: exit!.x + exit!.w, y: spawn.y }), house.id).toBe(false);
                 expect(occupied.walkInto(spawn, exit!, 'E').arrived, house.id).toBe(true);
             }
         });
