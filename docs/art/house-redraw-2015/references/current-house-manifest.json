@@ -1,0 +1,23 @@
+{
+  "retrieved_date": "2026-10-15",
+  "source": "https://assets.tahatime.com/objects/manifest.json",
+  "manifest_version": "1.0",
+  "sheet": {
+    "key": "House_Normal.None",
+    "name": "House_Normal",
+    "suffix": "None",
+    "image": "House_Normal.None.png",
+    "json": "House_Normal.None.json",
+    "width": 112,
+    "height": 112,
+    "rows": 1,
+    "frames_per_row": 1,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "down"
+    ],
+    "flip_hint": false,
+    "notes": []
+  }
+}
