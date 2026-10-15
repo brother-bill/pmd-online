@@ -3042,6 +3042,7 @@
                 "pond-elsewhere": "Aquí no hay agua: Whiscash conserva su muelle en el Embarcadero.",
                 "too-poor": "Sudowoodo: «¡Te faltan unos cuantos Pokés, amigo!»",
                 "failed": "Algo salió mal: tu base sigue exactamente donde estaba.",
+                "unavailable": "No se ha podido cargar este terreno con seguridad. Volverás a la plaza; tu terreno elegido no cambia.",
                 "ware": {
                     "name": "Cambio de terreno",
                     "info": "Muda la base entera a otro campamento. Tu casa, tu patio y todo lo que hay en él se van contigo. Hoy estás en {{ground}}.",
