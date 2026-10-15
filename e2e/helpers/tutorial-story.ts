@@ -105,8 +105,10 @@ export async function readStory(page: Page, journalRead: { value: boolean }): Pr
         }
         const read = box.getByRole('button', { name: 'Read Journal', exact: true });
         const advance = box.getByRole('button', { name: 'Continue', exact: true });
-        await expect.poll(async () => await read.isVisible() ||
-            await advance.evaluateAll(nodes => nodes.some(node => node.classList.contains('ready')))).toBe(true);
+        // Continue is already usable during the crawl: its first real Enter
+        // finishes typing. advanceReadyLine retains the captured owner and
+        // returns if that reveals choices instead of advancing another line.
+        await expect.poll(async () => await read.isVisible() || await advance.isVisible()).toBe(true);
         if (await read.isVisible()) {
             await expect(box.getByRole('button', { name: 'Keep going', exact: true })).toBeVisible();
             if (journalRead.value) {
