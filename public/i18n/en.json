@@ -3823,7 +3823,27 @@
                 "quiet": "The road is quiet today.",
                 "sign-in": "Sign in from the main menu to leave your own address here, and to see your friends' doors.",
                 "friends": {
-                    "none": "No friends have left a door open yet."
+                    "none": "No friends yet. Pick a home in the Directory and choose Add friend.",
+                    "signed-out": "Sign in from the main menu to see your friends and their doors.",
+                    "loading": "Checking your friend list…",
+                    "unknown": "Your friend list has not loaded yet.",
+                    "loaded": "Your friend list is up to date.",
+                    "stale": "Could not refresh your friend list. Showing the last one we had.",
+                    "retry": "Try again",
+                    "friend": "Friend",
+                    "incoming": "Wants to be your friend",
+                    "outgoing": "Request sent",
+                    "no-leader": "No leader listed",
+                    "actions": "Actions for {{team}}",
+                    "visiting": "Visiting {{team}}",
+                    "remove": {
+                        "label": "Remove friend",
+                        "name": "Remove friend: {{team}}",
+                        "title": "Remove friend?",
+                        "body": "{{team}} will no longer be on your friend list, and their friends-only door will close to you.",
+                        "confirm": "Remove",
+                        "cancel": "Keep"
+                    }
                 },
                 "model": {
                     "intro": "Three neighbours. They have always been here, and their doors have never been locked.",
@@ -7628,6 +7648,20 @@
                 "offline": "Could not reach the friends service. Please try again.",
                 "invalid-response": "The friends service returned an unexpected response. Please try again.",
                 "unavailable": "Friends are unavailable right now. Please try again."
+            },
+            "action": {
+                "add": "Add friend",
+                "add-name": "Add friend: {{team}}",
+                "accept": "Accept",
+                "accept-name": "Accept friend request from {{team}}",
+                "decline": "Decline",
+                "decline-name": "Decline friend request from {{team}}",
+                "friends": "Friends",
+                "sent": "Request sent",
+                "reason": {
+                    "signed-out": "Sign in from the main menu to add friends.",
+                    "busy": "Working on it…"
+                }
             }
         },
         "journal": {
