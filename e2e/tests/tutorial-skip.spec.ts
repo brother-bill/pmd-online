@@ -224,34 +224,42 @@ test('solo tutorial skip retains its real picked-up haul and live progression wi
 });
 
 
-/** Recompute from live terrain; walking into a stationary Partner swaps places. */
-async function towardStairs(page: Page): Promise<string | null> {
+/** Prefer a route around living wildlife; attack only an occupied next step. */
+async function towardStairs(page: Page): Promise<{ key: string; attack: boolean } | null> {
     return page.evaluate(() => {
         const api = (window as any).__pmdTestApi;
         const state = api.dungeonState();
         const start = state.player.position;
         const goal = api.stairs().find((stairs: { hidden: boolean }) => !stairs.hidden);
         if (!goal) throw new Error('the tutorial floor has no stairs');
-        const seen = new Set([`${start.x},${start.y}`]);
-        const queue = [{ ...start, first: '' }];
+        const enemies = new Set(state.enemies.filter((enemy: { hp: number }) => enemy.hp > 0)
+            .map((enemy: { x: number; y: number }) => `${enemy.x},${enemy.y}`));
         const steps = [
             { key: 'ArrowRight', x: 1, y: 0 }, { key: 'ArrowDown', x: 0, y: 1 },
             { key: 'ArrowLeft', x: -1, y: 0 }, { key: 'ArrowUp', x: 0, y: -1 },
         ];
-        for (let i = 0; i < queue.length; i++) {
-            const at = queue[i];
-            if (at.x === goal.x && at.y === goal.y) return at.first;
-            for (const step of steps) {
-                const pos = { x: at.x + step.x, y: at.y + step.y };
-                const id = `${pos.x},${pos.y}`;
-                if (seen.has(id)) continue;
-                seen.add(id);
-                if (api.tileAt(pos.x, pos.y)?.walkableForLeader) {
-                    queue.push({ ...pos, first: at.first || step.key });
+        const route = (avoidEnemies: boolean) => {
+            const seen = new Set([`${start.x},${start.y}`]);
+            const queue = [{ ...start, first: '' }];
+            for (let i = 0; i < queue.length; i++) {
+                const at = queue[i];
+                if (at.x === goal.x && at.y === goal.y) return at.first;
+                for (const step of steps) {
+                    const pos = { x: at.x + step.x, y: at.y + step.y };
+                    const id = `${pos.x},${pos.y}`;
+                    if (seen.has(id) || (avoidEnemies && enemies.has(id))) continue;
+                    seen.add(id);
+                    if (api.tileAt(pos.x, pos.y)?.walkableForLeader) {
+                        queue.push({ ...pos, first: at.first || step.key });
+                    }
                 }
             }
-        }
-        return null;
+            return null;
+        };
+        const key = route(true) ?? route(false);
+        if (!key) return null;
+        const next = steps.find(step => step.key === key)!;
+        return { key, attack: enemies.has(`${start.x + next.x},${start.y + next.y}`) };
     });
 }
 
@@ -336,27 +344,31 @@ test('second-floor tutorial skip retains the real haul and progression before fi
     const pickedStack = collapseStacks(pickedUp.stacks).find(row => row.itemId === initial.target.itemId);
     const carriedStack = collapseStacks(initial.stacks).find(row => row.itemId === initial.target.itemId);
     expect(pickedStack?.qty ?? 0).toBe((carriedStack?.qty ?? 0) + initial.pile.count);
-    // Keep all real wildlife and engine rules. This is the same terrain-only
-    // keyboard route as normal rescue, without its clearEnemies arrangement.
-    // A direction into wildlife remains an actual gameplay input; no entity,
-    // bag, money, XP or floor state is written by this fixture.
+    // Keep real wildlife. Avoid its current tiles where possible; at a
+    // chokepoint, a blocked direction only faces the enemy, so Space must
+    // spend the actual attack turn. Recompute after each genuine round.
     for (let turn = 0; turn < 200; turn++) {
         if (await page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.floor === 2)) break;
         await readStory(page, declineJournal);
-        const key = await towardStairs(page);
-        expect(key, 'the live first floor retains a real route to its stairs').toBeTruthy();
+        const step = await towardStairs(page);
+        expect(step, 'the live first floor retains a real route to its stairs').toBeTruthy();
         const lastStep = await page.evaluate(() => {
             const api = (window as any).__pmdTestApi;
             const pos = api.dungeonState().player.position;
             const stairs = api.stairs().find((tile: { hidden: boolean }) => !tile.hidden);
             return Math.abs(pos.x - stairs.x) + Math.abs(pos.y - stairs.y) === 1;
         });
-        if (lastStep) {
+        if (lastStep && !step!.attack) {
             // The outgoing turn counter resets on a floor rebuild.
-            await page.keyboard.press(key!);
+            await page.keyboard.press(step!.key);
             break;
         }
-        expect(await takeTurn(page, () => page.keyboard.press(key!)), 'a real tutorial turn was accepted').toBe(true);
+        if (step!.attack) {
+            await page.keyboard.press(step!.key);
+            await nextFrame(page);
+        }
+        expect(await takeTurn(page, () => page.keyboard.press(step!.attack ? 'Space' : step!.key)),
+            'a real tutorial movement or attack turn was accepted').toBe(true);
         await nextFrame(page);
     }
     await page.waitForFunction(() => (window as any).__pmdTestApi.tutorialState()?.floor === 2);
