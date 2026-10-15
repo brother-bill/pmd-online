@@ -1,5 +1,5 @@
 import { test, expect } from '../helpers/fixtures';
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import { enterBossFloor } from '../helpers/boot';
 
 interface ArenaObject {
@@ -7,14 +7,18 @@ interface ArenaObject {
     crop: { x: number; y: number; width: number; height: number } | null;
 }
 interface ArenaObservation {
-    state: string; slug: string | null;
+    ownerId: number; generation: number; state: string; slug: string | null;
     presentation: { scale: number; origin: { x: number; y: number }; crop: { x: number; y: number; width: number; height: number } | null; depth: number } | null;
-    objects: ArenaObject[]; actors: ArenaObject[];
+    objects: (ArenaObject & { objectId: number })[]; actors: ArenaObject[];
     ambience: { state: string; particleCount: number; issues: string[] } | null;
 }
 interface ArenaApi {
     bossArenaAmbience(): ArenaObservation | null;
-    dungeonState(): { phase: string; bossCount: number };
+    dungeonState(): { phase: string; bossCount: number; endReason: string | null };
+    bossEncounter(): { outcome: 'fight' | 'pass' | null } | null;
+    walkerInput(): { cutsceneActive: boolean; uiOpen: boolean } | null;
+    playerPromptReady(): boolean;
+    phaserLoop(): { frame: number } | null;
     leaveDungeon(): boolean;
     currentScene(): string | null;
 }
@@ -36,20 +40,127 @@ async function observation(page: Page): Promise<ArenaObservation | null> {
     return page.evaluate(() => (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.bossArenaAmbience());
 }
 
-/** Advance authored text and choices with their real controls until the boss room is playable. */
-async function advanceBossIntro(page: Page): Promise<void> {
-    const dialog = page.locator('app-story-text-dialog');
-    const advance = dialog.getByRole('button', { name: 'Continue', exact: true });
-    for (let lines = 0; lines < 48 && await dialog.isVisible(); lines++) {
-        const choices = dialog.locator('.choice-option');
-        await expect.poll(async () => await choices.first().isVisible() || await advance.evaluateAll(buttons =>
-            buttons.some(button => button.classList.contains('ready')),
-        )).toBeTruthy();
-        if (await choices.first().isVisible()) await choices.first().click();
-        else await advance.click();
-    }
-    await expect(dialog).toBeHidden();
+/** A real live input prompt proves combat readiness; an agreed pass instead
+ * completes with the actual clear result. Hidden inter-batch DOM is neither. */
+async function introComplete(page: Page): Promise<boolean> {
+    if (await page.locator('app-story-text-dialog').isVisible()) return false;
+    return page.evaluate(() => {
+        const api = (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi;
+        const input = api.walkerInput(), state = api.dungeonState();
+        if (!input || input.cutsceneActive || input.uiOpen) return false;
+        return (state.phase === 'player' && api.playerPromptReady()) ||
+            (api.bossEncounter()?.outcome === 'pass' && state.endReason === 'clear');
+    });
 }
+
+/** Capture the actual box, line and input; never retarget a replacement choice
+ * with a locator's delayed Enter. Each choice intentionally selects its FIRST option. */
+async function advanceBossIntro(page: Page): Promise<void> {
+    for (let lines = 0; lines < 48;) {
+        const capture = () => page.evaluateHandle(() => {
+            const box = document.querySelector('app-story-text-dialog');
+            const line = box?.querySelector('.story-line-sizer') ?? null;
+            return { box, line, text: line?.getAttribute('data-text') ?? null,
+                button: box?.querySelector<HTMLButtonElement>('button.advance-hint') ?? null,
+                choice: box?.querySelector<HTMLButtonElement>('.choice-option') ?? null };
+        });
+        let owner: Awaited<ReturnType<typeof capture>> | undefined;
+        await expect.poll(async () => {
+            if (await introComplete(page)) return true;
+            const candidate = await capture();
+            if (await candidate.evaluate(({ box, line, text, button, choice }) =>
+                !!box?.isConnected && !!line?.isConnected && text !== null &&
+                (!!choice?.isConnected || !!button?.isConnected))) {
+                owner = candidate; return true;
+            }
+            await candidate.dispose();
+            return false;
+        }).toBe(true);
+        if (!owner) { expect(await introComplete(page)).toBe(true); return; }
+        const captured = owner;
+        const state = () => captured.evaluate(({ box, line, text, button, choice }) => {
+            const changed = !box?.isConnected || document.querySelector('app-story-text-dialog') !== box ||
+                !line?.isConnected || box.querySelector('.story-line-sizer') !== line || line.getAttribute('data-text') !== text;
+            const firstChoice = box?.querySelector('.choice-option') ?? null;
+            return { changed, choiceAppeared: !!firstChoice,
+                choiceOwned: !!choice?.isConnected && firstChoice === choice,
+                buttonOwned: !!button?.isConnected && box?.querySelector('button.advance-hint') === button,
+                ready: !!button?.classList.contains('ready') };
+        });
+        let input: Awaited<ReturnType<typeof captured.getProperty>> | undefined;
+        try {
+            const initial = await state();
+            if (initial.changed) continue;
+            if (initial.choiceAppeared) {
+                if (!initial.choiceOwned) continue;
+                input = await captured.getProperty('choice');
+            } else {
+                await expect.poll(async () => {
+                    const current = await state();
+                    return current.changed || current.choiceAppeared || current.ready;
+                }).toBe(true);
+                const ready = await state();
+                if (ready.changed || ready.choiceAppeared) continue;
+                expect(ready.buttonOwned).toBe(true);
+                input = await captured.getProperty('button');
+            }
+            const element = input.asElement();
+            expect(element).not.toBeNull();
+            const current = await state();
+            if (current.changed || (initial.choiceAppeared ? !current.choiceOwned : current.choiceAppeared)) continue;
+            try {
+                await element!.press('Enter');
+                lines++;
+            } catch (error) {
+                const progressed = await state();
+                if (!(error instanceof Error && /element is not attached to the DOM/i.test(error.message) &&
+                    (progressed.changed || (initial.choiceAppeared ? !progressed.choiceOwned : progressed.choiceAppeared)))) throw error;
+            }
+            await expect.poll(async () => {
+                const after = await state();
+                return after.changed || (initial.choiceAppeared ? !after.choiceOwned : after.choiceAppeared) || await introComplete(page);
+            }).toBe(true);
+        } finally { await input?.dispose(); await captured.dispose(); }
+    }
+    expect(await introComplete(page), 'the authored intro completed within its 48-line input cap').toBe(true);
+}
+
+type ObjectIdentity = Pick<ArenaObservation, 'ownerId' | 'generation'> & { objectId: number };
+async function sampleObject(page: Page, identity: ObjectIdentity) {
+    return page.evaluate(want => {
+        const api = (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi;
+        const snapshot = api.bossArenaAmbience();
+        const object = snapshot?.ownerId === want.ownerId && snapshot.generation === want.generation
+            ? snapshot.objects.find(item => item.objectId === want.objectId) : undefined;
+        return { frame: api.phaserLoop()?.frame ?? -1, object: object ?? null };
+    }, identity);
+}
+
+// This must precede every successful painting load in this serial file. A warm
+// TextureManager entry would bypass the route and MUST fail the request proof.
+test('missing native boss art leaves the real boss floor playable with its tile fallback', async ({ game }) => {
+    await game.skipWithoutAssets();
+    const page = game.page;
+    const pattern = '**/feature/zone/mt-blaze.png*';
+    let aborted = 0;
+    const abortPainting = async (route: Route) => {
+        if (route.request().method() === 'GET' && new URL(route.request().url()).pathname.endsWith('/feature/zone/mt-blaze.png')) {
+            await route.abort('failed'); aborted++;
+        } else await route.continue();
+    };
+    await page.route(pattern, abortPainting);
+    try {
+        await enterBossFloor(page, 'mt-blaze', 3218);
+        await expect.poll(() => aborted, 'the actual native-painting GET was aborted').toBeGreaterThan(0);
+        await expect(page.locator('app-story-text-dialog')).toBeVisible();
+        await advanceBossIntro(page);
+        const rendered = await observation(page);
+        expect(rendered).toMatchObject({ state: 'failed', slug: 'mt-blaze', presentation: null });
+        expect(rendered?.objects).toEqual([]);
+        expect(rendered?.actors).toHaveLength(1);
+        expect(await introComplete(page)).toBe(true);
+    } finally { await page.unroute(pattern, abortPainting); }
+});
 
 for (const arena of arenas) {
     test(`${arena.slug}: renders its native painting through the genuine boss route`, async ({ game }, testInfo) => {
@@ -84,6 +195,7 @@ for (const arena of arenas) {
             await expect.poll(async () => (await observation(page))?.ambience?.state).toBe('ready');
             const reentered = await observation(page);
             expect(reentered).toMatchObject({ slug: arena.slug, presentation: oldObservation.presentation });
+            expect([reentered!.ownerId, reentered!.generation]).not.toEqual([oldObservation.ownerId, oldObservation.generation]);
             expect(reentered?.objects[0]).toMatchObject({ depth: -1, visible: true, crop: arena.crop });
         }
         await testInfo.attach(`${arena.slug}-boss-room`, { body: await page.screenshot(), contentType: 'image/png' });
@@ -101,43 +213,45 @@ for (const { dungeon, effect } of [
         await enterBossFloor(page, dungeon, 3217);
         await advanceBossIntro(page);
         await expect.poll(async () => (await observation(page))?.ambience?.state).toBe('ready');
-        const initial = (await observation(page))!;
-        const effectObject = initial.objects.find(item => item.name.includes(effect));
-        expect(effectObject, `${effect} object is part of the live rendered scene`).toBeDefined();
-        expect(effectObject).toMatchObject({ visible: true });
-        expect(effectObject!.depth).toBeGreaterThan(-1);
-        const start = { x: effectObject!.x, y: effectObject!.y };
-        await expect.poll(async () => {
-            const current = (await observation(page))?.objects.find(item => item.name.includes(effect));
-            return current && (current.x !== start.x || current.y !== start.y);
-        }).toBe(true);
+        try {
+            // First settle a real reduced layout so the chosen member is visible in
+            // both freeze samples, rather than accidentally selecting a clipped pool entry.
+            await page.emulateMedia({ reducedMotion: 'reduce' });
+            const before = await page.evaluate(() => (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.phaserLoop()?.frame);
+            expect(before).toBeDefined();
+            await page.waitForFunction(frame => (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.phaserLoop()!.frame >= frame + 2, before!);
+            const initial = (await observation(page))!;
+            const effectObject = initial.objects.find(item => item.name.includes(effect) && item.visible);
+            expect(effectObject, `${effect} has an actually visible member in this owner`).toBeDefined();
+            expect(effectObject).toMatchObject({ visible: true });
+            expect(effectObject!.depth).toBeGreaterThan(-1);
+            const identity = { ownerId: initial.ownerId, generation: initial.generation, objectId: effectObject!.objectId };
+            expect(Object.values(identity).every(Number.isFinite)).toBe(true);
+            const start = { x: effectObject!.x, y: effectObject!.y };
+            await page.emulateMedia({ reducedMotion: 'no-preference' });
+            await expect.poll(async () => {
+                const { object } = await sampleObject(page, identity);
+                return !!object && (object.x !== start.x || object.y !== start.y);
+            }).toBe(true);
 
-        await page.emulateMedia({ reducedMotion: 'reduce' });
-        const frozen = (await observation(page))!.objects.find(item => item.name.includes(effect))!;
-        const frozenAt = { x: frozen.x, y: frozen.y };
-        await expect.poll(async () => {
-            const current = (await observation(page))?.objects.find(item => item.name.includes(effect));
-            return current ? { x: current.x, y: current.y } : null;
-        }).toEqual(frozenAt);
-        await page.emulateMedia({ reducedMotion: 'no-preference' });
-        await expect.poll(async () => {
-            const current = (await observation(page))?.objects.find(item => item.name.includes(effect));
-            return current && (current.x !== frozenAt.x || current.y !== frozenAt.y);
-        }).toBe(true);
+            await page.emulateMedia({ reducedMotion: 'reduce' });
+            const changedAt = (await sampleObject(page, identity)).frame;
+            await expect.poll(async () => (await sampleObject(page, identity)).frame).toBeGreaterThanOrEqual(changedAt + 2);
+            const frozen = await sampleObject(page, identity);
+            expect(frozen.object).toMatchObject({ visible: true });
+            const frozenAt = { x: frozen.object!.x, y: frozen.object!.y };
+            // Each observation follows genuinely later rendered frames. An immediate
+            // equality sample cannot pass this freeze proof while the sprite moves.
+            for (const later of [4, 8, 12]) {
+                await expect.poll(async () => (await sampleObject(page, identity)).frame).toBeGreaterThanOrEqual(frozen.frame + later);
+                const current = await sampleObject(page, identity);
+                expect(current.object).toMatchObject({ ...frozenAt, visible: true });
+            }
+            await page.emulateMedia({ reducedMotion: 'no-preference' });
+            await expect.poll(async () => {
+                const { object } = await sampleObject(page, identity);
+                return !!object && (object.x !== frozenAt.x || object.y !== frozenAt.y);
+            }).toBe(true);
+        } finally { await page.emulateMedia({ reducedMotion: 'no-preference' }); }
     });
 }
-
-test('missing native boss art leaves the real boss floor playable with its tile fallback', async ({ game }) => {
-    await game.skipWithoutAssets();
-    const page = game.page;
-    await page.route('**/feature/zone/mt-blaze.png', route => route.abort());
-    await enterBossFloor(page, 'mt-blaze', 3218);
-    await expect.poll(() => page.evaluate(() =>
-        (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.dungeonState().phase,
-    )).toBe('player');
-    const rendered = await observation(page);
-    expect(rendered).toMatchObject({ state: 'failed', slug: 'mt-blaze', presentation: null });
-    expect(rendered?.objects).toEqual([]);
-    expect(rendered?.actors).toHaveLength(1);
-    await expect(page.locator('app-story-text-dialog')).toBeVisible();
-});
