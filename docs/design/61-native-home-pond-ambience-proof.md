@@ -7,9 +7,10 @@ It uses the existing native paintings, sidecar parser, resource budget, frame
 baker, lighting and visit-owned renderer. No map, collider, house footprint,
 source PNG, manifest or registry changes are involved.
 
-> **Browser status: PENDING, and blocked on canonical main.** Nothing on this
-> page is visual acceptance. The browser cases need a PlotScene that mounts
-> zone ambience for native homes (§4), and canonical main does not do that yet.
+> **Local browser acceptance: passed, 2026-10-15.** Both real home cases pass
+> motion, day/night, reduced-motion and retirement checks; all four actual
+> day/night captures were reviewed. This does not claim deployment or shared
+> home-contract readiness.
 
 ## 1. Native inputs
 
@@ -73,17 +74,23 @@ between 4-adjacent animated and static pixels of identical native colour is:
 
 | Zone | Shared still alpha only | With sidecar still `opacity` |
 | --- | --- | --- |
-| Peanut Swamp | 54.2 RGB levels (dark water lifts further) | — (Peanut does not opt in) |
+| Peanut Swamp | 54.2 RGB levels (dark water lifts further) | At most 8 RGB levels at `opacity: 0.14` |
 | Turtleshell Pond | 34.9 RGB levels | 7.5 RGB levels at `opacity: 0.22` |
 
-Turtle therefore opts into the optional still-region `opacity`. It is finite in
-[0, 1] and multiplies the completed surface alpha after foam. When absent (or
-1), every byte of the shared shimmer is unchanged. The parser rejects
-malformed values, and rejects `opacity` on flowing or falling water. Turtle's
-7.5 matches the 7 that the reviewed private run accepted. Peanut's 54 is higher
-than the 35 measured under the earlier opaque baker. The lane leaves Peanut
-unchanged by design, so its edges need their own look in the browser
-screenshots. These are CPU composites, not visual acceptance.
+Both ponds opt into optional still-region `opacity`. It is finite in [0, 1]
+and multiplies the completed surface alpha after foam. When absent (or 1),
+every byte of the shared shimmer is unchanged. The parser rejects malformed
+values, and rejects `opacity` on flowing or falling water. Turtle's 7.5 matches
+the 7 that the reviewed private run accepted.
+
+The first canonical Peanut captures showed conspicuous bright bands and hard
+mask endings. Its authored opacity is now 0.14, with all seven masks, native
+pixels and protected features unchanged. The native-frame regression now
+bounds **every** pixel's highlight lift to eight RGB levels, so a seam against
+identical static water cannot exceed that bound; it also requires lift above
+one, retaining visible motion. Peanut failed this bound at 56 before the data
+change. These CPU checks supplement the final real day/night captures, which
+were reviewed and accepted after the correction.
 
 ## 4. Verification
 
@@ -122,13 +129,25 @@ generic `sceneSprites`, `phaserLoop`, `cameraEffects` and
 
 The attachments are `<slug>-day`, `<slug>-night` and their `-facts` JSON.
 
-**Dependency.** On canonical main, the `HOME_ZONES` descriptors in
-`src/app/shared/config/terrain-registry.ts` carry no `ambience` options, so
-PlotScene never mounts a sidecar. The native-home mount (operator commit
-3ca98bddb: ``ambience: { slug: id, sidecarUrl: `zone-ambience/${id}.json`, biome: row }``)
-has not landed. Until it does, both browser cases fail at "water mounted in
-PlotScene". That is the honest result, not a flaky one. A CDN outage is an
-explicit skip and proves nothing visual.
+**Native home integration.** `litPlotDescriptor` now supplies the real native
+zone's slug, sidecar URL and biome to the existing `DistrictScene` ambience
+mount. It preserves map/cache/lighting identity and leaves the seven legacy
+camps unchanged. The shared district still owns loading, lighting, reduced
+motion, abort and retirement; there is no second home renderer or test hook.
+The descriptor regression failed before this bridge existed, and the actual
+PlotScene browser cases now prove both sidecars mount.
 
-No browser execution, visual acceptance, CDN upload or deployment is claimed
-here.
+Local acceptance passed both pond cases with one worker and zero retries.
+All four final day/night PNGs were reviewed: Peanut's strong bands are reduced
+and Turtle's reflection features, island, bridge and house remain intact.
+The initial combined browser run passed 21 cases but timed out on two tutorial
+cases; their test helper now uses the product's first-Enter typewriter
+completion before acknowledging the same owned line. Only those two cases
+were rerun and passed, without changing their assertions or 90-second cap.
+Only the changed pond JSON was copied into the existing verified local build
+for the final two pond cases; served bytes were hash-checked against source.
+No unchanged JavaScript was rebuilt for that authored-data correction.
+
+A CDN skip remains incomplete acceptance. No CDN upload, new paid art or
+production deployment occurred. The shared native home-wire contract remains
+a separate release dependency; local validation used its recorded candidate.
