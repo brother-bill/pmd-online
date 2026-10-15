@@ -23,6 +23,7 @@ import GARDEN from '../../../../../public/maps/garden.json';
 import { HOUSES, houseForTier } from '../../../shared/config/house-registry';
 import { TERRAINS, isHomeZone, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
+import { ZONE_REGISTRY } from '../../../shared/config/zone-registry';
 import { lightingCache } from '../../../shared/lib/lighting/lighting-textures';
 import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { canvasFixture, LightingSpriteFixture, sceneFixture, textureFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
@@ -119,6 +120,24 @@ describe('plot lighting profiles', () => {
         }
         expect(litPlotDescriptor(terrainFor('snow')).imageAbove).toBe('feature/district/snow-above.png');
         expect(PLOT_LIGHTING.snow.aboveOpenings).toEqual([]);
+    });
+
+    it('connects native home descriptors to the shared ambience mount without changing legacy camps', () => {
+        for (const terrain of TERRAINS) {
+            const descriptor = litPlotDescriptor(terrain);
+            if (isHomeZone(terrain.id)) {
+                expect(descriptor.ambience, `${terrain.id} must request its home water sidecar`).toEqual({
+                    slug: terrain.id,
+                    sidecarUrl: `zone-ambience/${terrain.id}.json`,
+                    biome: ZONE_REGISTRY.find(zone => zone.slug === terrain.id),
+                });
+            } else {
+                expect(descriptor.ambience).toBe(terrain.descriptor.ambience);
+            }
+            expect(descriptor.cacheKey).toBe(terrain.descriptor.cacheKey);
+            expect(descriptor.mapJson).toBe(terrain.descriptor.mapJson);
+            expect(descriptor.lighting).toBe(PLOT_LIGHTING[terrain.id]);
+        }
     });
 
     it('resolves successive visits using the host terrain without changing loader keys', async () => {
