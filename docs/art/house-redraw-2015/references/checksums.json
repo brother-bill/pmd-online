@@ -1,0 +1,74 @@
+{
+  "recorded_on": "2026-10-15",
+  "files": [
+    {
+      "file": "House_Normal.None.png",
+      "bytes": 4307,
+      "sha256": "a1835d9874ede93764965d5d7eddee5cea6d349076834a67bf4682d42279f192",
+      "native_dimensions": [
+        112,
+        112
+      ]
+    },
+    {
+      "file": "current-house-manifest.json",
+      "bytes": 516,
+      "sha256": "dc79d283afb754a4966ff600d22801d76dfa43c66960669b4c4936f160816273"
+    },
+    {
+      "file": "home-ground-spring.png",
+      "bytes": 283947,
+      "sha256": "477e2f504c235a5c0049e325e4553b20b01d267c0fcb8c018af83b384236dde5",
+      "native_dimensions": [
+        600,
+        600
+      ]
+    },
+    {
+      "file": "luminous-spring-frame0.png",
+      "bytes": 249910,
+      "sha256": "0c0e8ebff1a357176fb97a6f463db3a862577b5726e86b300f900229853f2561",
+      "native_dimensions": [
+        600,
+        600
+      ]
+    },
+    {
+      "file": "pixellab-openapi-20261015.json",
+      "bytes": 480655,
+      "sha256": "11352d92a6ffe1ba653bf94c40bf1e0b9db51781e3d8f47b88f73ed49206575a"
+    },
+    {
+      "file": "proposed-sheets.json",
+      "bytes": 12466,
+      "sha256": "9a0788e3a9f431184941c72e814e8e18e05b7708acbadfbe454a27bf93a6e08a"
+    },
+    {
+      "file": "yard-2d-night.png",
+      "bytes": 109619,
+      "sha256": "ad7f2e77a7cd040d4e94eb9f975bd47cd5e2eb656d93095e9495f2e6e0d5d63d",
+      "native_dimensions": [
+        1280,
+        960
+      ]
+    },
+    {
+      "file": "yard-2d-noon.png",
+      "bytes": 21274,
+      "sha256": "d3321712085286fbbf59a524964902533d4fb9c16f28ab0f4216edb971813561",
+      "native_dimensions": [
+        1280,
+        960
+      ]
+    },
+    {
+      "file": "yard-3d.png",
+      "bytes": 105579,
+      "sha256": "aa326cfa0c0ae0037e746afa3c0adc119517aabe8b2e3a02af233863bd90cda8",
+      "native_dimensions": [
+        1280,
+        960
+      ]
+    }
+  ]
+}
