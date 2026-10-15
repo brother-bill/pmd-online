@@ -1,0 +1,563 @@
+{
+  "status": "proposed_only_do_not_publish",
+  "manifest": {
+    "version": "PROPOSED-UNAPPROVED",
+    "category": "object",
+    "count": 2,
+    "frame_ms": null,
+    "sheets": [
+      {
+        "key": "House_Normal_V2.None",
+        "name": "House_Normal_V2",
+        "suffix": "None",
+        "image": "House_Normal_V2.None.png",
+        "json": "House_Normal_V2.None.json",
+        "width": 448,
+        "height": 336,
+        "rows": 3,
+        "frames_per_row": 4,
+        "frame_width": 112,
+        "frame_height": 112,
+        "row_directions": [
+          "closed",
+          "ajar",
+          "open"
+        ],
+        "flip_hint": false,
+        "notes": [
+          "Proposed; art and publication unapproved"
+        ]
+      },
+      {
+        "key": "House_Normal_V2.Night",
+        "name": "House_Normal_V2",
+        "suffix": "Night",
+        "image": "House_Normal_V2.Night.png",
+        "json": "House_Normal_V2.Night.json",
+        "width": 448,
+        "height": 336,
+        "rows": 3,
+        "frames_per_row": 4,
+        "frame_width": 112,
+        "frame_height": 112,
+        "row_directions": [
+          "closed",
+          "ajar",
+          "open"
+        ],
+        "flip_hint": false,
+        "notes": [
+          "Proposed; art and publication unapproved"
+        ]
+      }
+    ]
+  },
+  "atlases": {
+    "House_Normal_V2.None.json": {
+      "frames": {
+        "House_Normal_V2.None_000_000.png": {
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.None_000_001.png": {
+          "frame": {
+            "x": 112,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.None_000_002.png": {
+          "frame": {
+            "x": 224,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.None_000_003.png": {
+          "frame": {
+            "x": 336,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.None_001_000.png": {
+          "frame": {
+            "x": 0,
+            "y": 112,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.None_001_001.png": {
+          "frame": {
+            "x": 112,
+            "y": 112,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.None_001_002.png": {
+          "frame": {
+            "x": 224,
+            "y": 112,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.None_001_003.png": {
+          "frame": {
+            "x": 336,
+            "y": 112,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.None_002_000.png": {
+          "frame": {
+            "x": 0,
+            "y": 224,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.None_002_001.png": {
+          "frame": {
+            "x": 112,
+            "y": 224,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.None_002_002.png": {
+          "frame": {
+            "x": 224,
+            "y": 224,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.None_002_003.png": {
+          "frame": {
+            "x": 336,
+            "y": 224,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        }
+      },
+      "meta": {
+        "image": "House_Normal_V2.None.png",
+        "format": "RGBA8888",
+        "size": {
+          "w": 448,
+          "h": 336
+        },
+        "scale": "1"
+      }
+    },
+    "House_Normal_V2.Night.json": {
+      "frames": {
+        "House_Normal_V2.Night_000_000.png": {
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.Night_000_001.png": {
+          "frame": {
+            "x": 112,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.Night_000_002.png": {
+          "frame": {
+            "x": 224,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.Night_000_003.png": {
+          "frame": {
+            "x": 336,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.Night_001_000.png": {
+          "frame": {
+            "x": 0,
+            "y": 112,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.Night_001_001.png": {
+          "frame": {
+            "x": 112,
+            "y": 112,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.Night_001_002.png": {
+          "frame": {
+            "x": 224,
+            "y": 112,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.Night_001_003.png": {
+          "frame": {
+            "x": 336,
+            "y": 112,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.Night_002_000.png": {
+          "frame": {
+            "x": 0,
+            "y": 224,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.Night_002_001.png": {
+          "frame": {
+            "x": 112,
+            "y": 224,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.Night_002_002.png": {
+          "frame": {
+            "x": 224,
+            "y": 224,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        },
+        "House_Normal_V2.Night_002_003.png": {
+          "frame": {
+            "x": 336,
+            "y": 224,
+            "w": 112,
+            "h": 112
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 112
+          },
+          "sourceSize": {
+            "w": 112,
+            "h": 112
+          }
+        }
+      },
+      "meta": {
+        "image": "House_Normal_V2.Night.png",
+        "format": "RGBA8888",
+        "size": {
+          "w": 448,
+          "h": 336
+        },
+        "scale": "1"
+      }
+    }
+  }
+}

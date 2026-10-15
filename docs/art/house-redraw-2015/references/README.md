@@ -1,0 +1,29 @@
+# House reference pack — 2026-10-15
+
+Existing accepted references only. No new house candidate has been generated or
+accepted. These files are unchanged source bytes, not resampled reference boards.
+[checksums.json](checksums.json) records byte counts, SHA-256 and PNG dimensions
+for source images, schema, manifest extract and proposed examples. It intentionally
+does not hash itself or this inventory.
+
+Repository baseline inspected: `00be0bec595529fbe754fafbf450ea826de14a42`.
+
+| Local file | Provenance / role |
+|---|---|
+| [House_Normal.None.png](House_Normal.None.png) | Read-only GET `https://assets.tahatime.com/objects/House_Normal.None.png` on 2026-10-15; existing accepted house, 112×112 indexed PNG. Reference only; proposed deliverables must be RGBA. |
+| [current-house-manifest.json](current-house-manifest.json) | House entry extracted from read-only GET `https://assets.tahatime.com/objects/manifest.json` on 2026-10-15, with manifest version and source URL retained. Geometry agrees with repository fixture. |
+| [luminous-spring-frame0.png](luminous-spring-frame0.png) | Exact copy of `docs/reference/explorers-backgrounds/staging/feature/zone/eos/p14p01a-png-878/frame0.png`; accepted Explorers Luminous Spring, 600×600. Fixture `zone-manifest.json` identifies source `P14P01A`, Project Pokémon album 878. Palette and native ground reference. |
+| [home-ground-spring.png](home-ground-spring.png) | Read-only GET `https://assets.tahatime.com/feature/district/spring.png` on 2026-10-15; current spring camp painting selected by `terrain-registry.ts`. Native home ground, distinct from the original background. |
+| [yard-2d-noon.png](yard-2d-noon.png) | Exact copy of `docs/handoffs/2026-10-07-home-yard-after-2d-yard-noon.png`. Accepted yard ground/contact context, not a proposed redraw. |
+| [yard-2d-night.png](yard-2d-night.png) | Exact copy of `docs/handoffs/2026-10-07-home-yard-after-2d-yard-night.png`. Existing lighting context, not approval of the future baked night palette. |
+| [yard-3d.png](yard-3d.png) | Exact copy of `docs/handoffs/2026-10-07-home-yard-after-3d-yard.png`. Outdoor facade context; predates the current Stage camera. |
+| [pixellab-openapi-20261015.json](pixellab-openapi-20261015.json) | Verbatim unauthenticated GET `https://api.pixellab.ai/v2/openapi.json` on 2026-10-15. Public contract evidence only. SHA-256 `11352d92a6ffe1ba653bf94c40bf1e0b9db51781e3d8f47b88f73ed49206575a`. |
+| [proposed-sheets.json](proposed-sheets.json) | Locally authored documentation: exact proposed two manifest entries and two Phaser atlas examples, all 24 rectangles. No generated art, PNG sheet or live manifest update. |
+
+The brief links [doc 56 §1](../../../design/56-home-look.md#1-projection) and
+the [2026-10-07 handoff](../../../handoffs/2026-10-07-home-yard-outdoors.md).
+The local source script and README are unavailable; the supplied operator
+attestation is recorded separately in the brief, not represented as a local read.
+The operator schema's supplied hash differs from this retrieval; the operator's
+bytes were unavailable for comparison. No credentials, POST requests, generation,
+reference submission, remote edits or paid calls were used to collect this pack.
