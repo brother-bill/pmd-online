@@ -255,7 +255,7 @@ Behaviour (decided here, implementation lanes may collapse the keys):
 | No proof is possible here: signed out/guest, no cached attestation while offline, `no-key` | new `blocked-seal-unavailable`. The line says sparring with other players needs a filed team and the solo mazes are open. It does not mention keys or servers. |
 
 All are keyed refusals in the Spar tab's existing reason slot, never a dialog
-or a spinner (doc 25 OFF-1).
+or a spinner (doc 21 §6 OFF-1).
 
 The following stay open and are never gated: solo mazes, solo dojo, roster,
 cooperative dungeon play, menus and the offline save. A cached valid
